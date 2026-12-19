@@ -110,6 +110,18 @@ func (s Sources) Indexes(status string) []string {
 	return out
 }
 
+// Catalogued returns the index URL of every row that has one, whatever its
+// status: what CheckListed compares the docs site's list with.
+func (s Sources) Catalogued() []string {
+	var out []string
+	for _, row := range s.Sources {
+		if row.Index != "" {
+			out = append(out, row.Index)
+		}
+	}
+	return out
+}
+
 var (
 	errSourceOrder    = errors.New("is not after the row before it; rows are in ascending byte order")
 	errSourceRepeated = errors.New("is repeated")

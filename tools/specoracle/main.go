@@ -100,6 +100,25 @@ var Indexes = []string{
 	"https://docs.jfrog.com/governance/reference/jfrog-unified-policy-service-apis/llms.txt",
 	// P25: Evaluation.
 	"https://docs.jfrog.com/governance/reference/evaluation-service-api/llms.txt",
+	// P26: the OneModel GraphQL gateway's two REST operations (#2542). The
+	// schema behind them is not an OpenAPI operation; api/nonrest-contracts.json
+	// names it.
+	"https://docs.jfrog.com/integrations/reference/jfrog-platform-onemodel-api/llms.txt",
+	// P40: user plugins (execute, retrieve, reload, build staging and
+	// promotion).
+	"https://docs.jfrog.com/integrations/reference/jfrog-artifactory-plugins-api/llms.txt",
+	// JFrog listed three more administration families between 2026-12-18
+	// and 2026-12-19 (#2542). Get and Configure User Lock Policy moved out
+	// of the REST APIs index into System Configuration, so without that
+	// index the two operations leave the comparison; Reorder LDAP Settings
+	// and Get Effective Permissions are pages no index listed before.
+	"https://docs.jfrog.com/administration/reference/jfrog-platform-ldap-api/llms.txt",
+	"https://docs.jfrog.com/administration/reference/jfrog-platform-permissions-api/llms.txt",
+	"https://docs.jfrog.com/administration/reference/jfrog-platform-system-configuration-api/llms.txt",
+	// jfrog-platform-mission-control-api is left out: on 2026-12-19 each of
+	// its 19 pages repeated, under a slug ending -1, an operation the REST
+	// APIs index above already gives. It is a duplicate row of the
+	// catalogue; fetching it would only give every /mc key two families.
 }
 
 // BaselineFile is the committed list of accepted gaps, relative to -api.
@@ -116,13 +135,52 @@ const InventoryFile = "oracle-inventory.json"
 // it to Indexes, the inventory and api/src.
 const SourcesFile = "oracle-sources.json"
 
+// SiteIndex is the llms.txt of the whole docs site. fetch records the
+// family indexes it lists, and the parity test fails while it lists one the
+// source catalogue has no row for.
+const SiteIndex = "https://docs.jfrog.com/llms.txt"
+
+// siteIndex is what fetch reads the docs site's family list from. A
+// variable so a test can point the command at a model of the site.
+var siteIndex = SiteIndex
+
 // findings receives the lines the commands print about the docs site's
 // family list. A variable so a test can capture them.
 var findings io.Writer = os.Stderr
 
 // checkListed compares the families the docs site listed at the last fetch
-// with the rows of the source catalogue in the api directory.
-func checkListed(string, string) error { return nil }
+// into cache with the rows of the source catalogue in the api directory.
+func checkListed(cache, api string) error {
+	cat, err := specoracle.ReadSources(filepath.Join(api, SourcesFile))
+	if err != nil {
+		return err
+	}
+	return specoracle.CheckListed(cache, cat.Catalogued())
+}
+
+// listedProblems writes each problem checkListed found to findings and
+// returns their number. An uncatalogued family is written with its remedy;
+// the parity job's log is searched for lines that start this way.
+func listedProblems(cache, api string) int {
+	err := checkListed(cache, api)
+	if err == nil {
+		return 0
+	}
+	errs := []error{err}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		errs = joined.Unwrap()
+	}
+	for _, e := range errs {
+		var u *specoracle.UncataloguedError
+		if errors.As(e, &u) {
+			fmt.Fprintf(findings, "uncatalogued family: %s; add a row to api/%s\n",
+				u.Index, SourcesFile)
+			continue
+		}
+		fmt.Fprintf(findings, "%v\n", e)
+	}
+	return len(errs)
+}
 
 // serviceBases maps each service under srcDir (one directory per service,
 // each with an info.yaml) to the prefix its servers[0].url declares, so adding
@@ -271,18 +329,20 @@ func run(args []string) error {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer stop()
 		m, err := specoracle.Fetch(ctx, specoracle.FetchOptions{
-			Indexes:  Indexes,
-			CacheDir: *cache,
-			Known:    known,
+			Indexes:   Indexes,
+			CacheDir:  *cache,
+			Known:     known,
+			SiteIndex: siteIndex,
 		})
 		if err != nil {
 			return err
 		}
+		failed := fetchProblems(os.Stderr, m) + listedProblems(*cache, *api)
 		fmt.Printf(
 			"fetched %d pages, %d OpenAPI blocks, %d failures, cache %s\n",
 			len(m.Entries),
 			m.Blocks(),
-			fetchProblems(os.Stderr, m),
+			failed,
 			*cache,
 		)
 		// The cache is kept so it can be looked at, and the parity test
@@ -301,6 +361,7 @@ func run(args []string) error {
 			if families != nil {
 				fmt.Fprintf(os.Stderr, "%v\n%v\n", errIncompleteCache, families)
 			}
+			listedProblems(*cache, *api)
 			fmt.Print(report.String())
 			return nil
 		}

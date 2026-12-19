@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-19T20:56:44.454359Z",
-  "pages": 1003,
+  "generated_at": "2026-12-19T21:15:17.583232Z",
+  "pages": 1021,
   "schemas": [
     {
       "family": "administration-jfrog-artifactory-import-export-api",
@@ -1180,6 +1180,135 @@
         {
           "name": "watch_manager",
           "type": "boolean"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-permissions-api",
+      "name": "Actions",
+      "type": "object",
+      "fields": [
+        {
+          "name": "groups",
+          "type": "object"
+        },
+        {
+          "name": "users",
+          "type": "object"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-permissions-api",
+      "name": "EffectivePermission",
+      "type": "object",
+      "fields": [
+        {
+          "name": "actions",
+          "type": "object",
+          "ref": "Actions"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "resources",
+          "type": "array",
+          "items": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-permissions-api",
+      "name": "EffectivePermissionsResponse",
+      "type": "object",
+      "fields": [
+        {
+          "name": "cursor",
+          "type": "string"
+        },
+        {
+          "name": "groups",
+          "type": "array",
+          "items": "EffectivePrincipal"
+        },
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "permissions",
+          "type": "array",
+          "items": "EffectivePermission"
+        },
+        {
+          "name": "resource_type",
+          "type": "string"
+        },
+        {
+          "name": "roles",
+          "type": "array",
+          "items": "EffectiveRole"
+        },
+        {
+          "name": "target",
+          "type": "string"
+        },
+        {
+          "name": "users",
+          "type": "array",
+          "items": "EffectivePrincipal"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-permissions-api",
+      "name": "EffectivePrincipal",
+      "type": "object",
+      "fields": [
+        {
+          "name": "actions",
+          "type": "array",
+          "items": "string"
+        },
+        {
+          "name": "admin",
+          "type": "boolean"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-permissions-api",
+      "name": "EffectiveRole",
+      "type": "object",
+      "fields": [
+        {
+          "name": "actions",
+          "type": "object",
+          "ref": "Actions"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "project_key",
+          "type": "string"
         }
       ],
       "variants": 1,
@@ -5685,6 +5814,49 @@
       ],
       "variants": 1,
       "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-system-configuration-api",
+      "name": "UserLockPolicyConfig",
+      "type": "object",
+      "fields": [
+        {
+          "name": "adminPasswordExpirable",
+          "type": "boolean"
+        },
+        {
+          "name": "attempts",
+          "type": "integer"
+        },
+        {
+          "name": "baseLoginDelayMillis",
+          "type": "integer",
+          "format": "int64"
+        },
+        {
+          "name": "clientLoginSuspensionEnabled",
+          "type": "boolean"
+        },
+        {
+          "name": "maxLoginDelayIncorrectAttempts",
+          "type": "integer"
+        },
+        {
+          "name": "maxLoginDelayMillis",
+          "type": "integer",
+          "format": "int64"
+        },
+        {
+          "name": "passwordExpiryDays",
+          "type": "integer"
+        },
+        {
+          "name": "secondsToUnlock",
+          "type": "integer"
+        }
+      ],
+      "variants": 1,
+      "used_by": 2
     },
     {
       "family": "administration-jfrog-platform-workers-api",
@@ -19190,6 +19362,145 @@
       ],
       "variants": 1,
       "used_by": 2
+    },
+    {
+      "family": "integrations-jfrog-artifactory-plugins-api",
+      "name": "ErrorResponse",
+      "type": "object",
+      "fields": [
+        {
+          "name": "errors",
+          "type": "array",
+          "items": "object"
+        }
+      ],
+      "variants": 1,
+      "used_by": 7
+    },
+    {
+      "family": "integrations-jfrog-platform-onemodel-api",
+      "name": "Error",
+      "type": "object",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "variants": 1,
+      "used_by": 7
+    },
+    {
+      "family": "integrations-jfrog-platform-onemodel-api",
+      "name": "GraphQLError",
+      "type": "object",
+      "fields": [
+        {
+          "name": "extensions",
+          "type": "object"
+        },
+        {
+          "name": "locations",
+          "type": "array",
+          "items": "object"
+        },
+        {
+          "name": "message",
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "type": "array"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "integrations-jfrog-platform-onemodel-api",
+      "name": "GraphQLRequest",
+      "type": "object",
+      "fields": [
+        {
+          "name": "extensions",
+          "type": "object"
+        },
+        {
+          "name": "operationName",
+          "type": "string"
+        },
+        {
+          "name": "query",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "variables",
+          "type": "object"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "integrations-jfrog-platform-onemodel-api",
+      "name": "GraphQLResponse",
+      "type": "object",
+      "fields": [
+        {
+          "name": "data"
+        },
+        {
+          "name": "errors",
+          "type": "array",
+          "items": "GraphQLError"
+        },
+        {
+          "name": "extensions",
+          "type": "object"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "integrations-jfrog-platform-onemodel-api",
+      "name": "HealthOk",
+      "type": "object",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "variants": 1,
+      "used_by": 2
+    },
+    {
+      "family": "integrations-jfrog-platform-onemodel-api",
+      "name": "HealthUnavailable",
+      "type": "object",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "variants": 1,
+      "used_by": 3
     },
     {
       "family": "integrations-jfrog-platform-webhooks-api",
@@ -34200,6 +34511,102 @@
       }
     },
     {
+      "key": "POST /access/api/v1/ldap/settings/reorder",
+      "family": "administration-jfrog-platform-ldap-api",
+      "tag": "LDAP",
+      "id": "reorderLdapSettings",
+      "method": "POST",
+      "path": "/access/api/v1/ldap/settings/reorder",
+      "source": "https://docs.jfrog.com/administration/reference/reorderldapsettings.md",
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "[]string"
+        }
+      ],
+      "responses": {
+        "204": null,
+        "400": null,
+        "401": null,
+        "403": null,
+        "404": null
+      }
+    },
+    {
+      "key": "GET /access/api/v2/permissions/effective_permissions",
+      "family": "administration-jfrog-platform-permissions-api",
+      "tag": "Permissions",
+      "id": "getEffectivePermissions",
+      "method": "GET",
+      "path": "/access/api/v2/permissions/effective_permissions",
+      "source": "https://docs.jfrog.com/administration/reference/geteffectivepermissions.md",
+      "params": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "type": "integer",
+          "default": 100
+        },
+        {
+          "name": "path",
+          "in": "query",
+          "type": "string",
+          "default": "*"
+        },
+        {
+          "name": "principal_type",
+          "in": "query",
+          "type": "string",
+          "enum": [
+            "group",
+            "user"
+          ]
+        },
+        {
+          "name": "repo_type",
+          "in": "query",
+          "type": "string",
+          "enum": [
+            "local",
+            "remote"
+          ]
+        },
+        {
+          "name": "resource_type",
+          "in": "query",
+          "required": true,
+          "type": "string",
+          "enum": [
+            "artifact",
+            "build",
+            "release_bundle"
+          ]
+        },
+        {
+          "name": "target",
+          "in": "query",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "EffectivePermissionsResponse"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null
+      }
+    },
+    {
       "key": "DELETE /access/api/v1/environments/{}",
       "family": "administration-jfrog-platform-rest-apis",
       "tag": "Environments",
@@ -41045,6 +41452,51 @@
         "401": null,
         "403": null,
         "404": null
+      }
+    },
+    {
+      "key": "GET /access/api/v1/config/security/user_lock_policy",
+      "family": "administration-jfrog-platform-system-configuration-api",
+      "tag": "System Config",
+      "id": "getAccessUserLockPolicy",
+      "method": "GET",
+      "path": "/access/api/v1/config/security/user_lock_policy",
+      "source": "https://docs.jfrog.com/administration/reference/getaccessuserlockpolicy.md",
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "UserLockPolicyConfig"
+          }
+        ],
+        "401": null,
+        "403": null
+      }
+    },
+    {
+      "key": "PUT /access/api/v1/config/security/user_lock_policy",
+      "family": "administration-jfrog-platform-system-configuration-api",
+      "tag": "System Config",
+      "id": "configureAccessUserLockPolicy",
+      "method": "PUT",
+      "path": "/access/api/v1/config/security/user_lock_policy",
+      "source": "https://docs.jfrog.com/administration/reference/configureaccessuserlockpolicy.md",
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "UserLockPolicyConfig"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "UserLockPolicyConfig"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null
       }
     },
     {
@@ -64380,6 +64832,564 @@
           {
             "media": "application/json",
             "schema": "ErrorResponse"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /artifactory/api/plugins",
+      "family": "integrations-jfrog-artifactory-plugins-api",
+      "tag": "Plugins",
+      "id": "retrievePluginInfo",
+      "method": "GET",
+      "path": "/artifactory/api/plugins",
+      "source": "https://docs.jfrog.com/integrations/reference/retrieveplugininfo.md",
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "500": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /artifactory/api/plugins/build/staging/{}",
+      "family": "integrations-jfrog-artifactory-plugins-api",
+      "tag": "Plugins",
+      "id": "retrieveBuildStagingStrategy",
+      "method": "GET",
+      "path": "/artifactory/api/plugins/build/staging/{strategyName}",
+      "source": "https://docs.jfrog.com/integrations/reference/retrievebuildstagingstrategy.md",
+      "params": [
+        {
+          "name": "strategyName",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "buildName",
+          "in": "query",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "in": "query",
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "404": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "500": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /artifactory/api/plugins/download/{}",
+      "family": "integrations-jfrog-artifactory-plugins-api",
+      "tag": "Plugins",
+      "id": "retrievePluginCode",
+      "method": "GET",
+      "path": "/artifactory/api/plugins/download/{pluginName}",
+      "source": "https://docs.jfrog.com/integrations/reference/retrieveplugincode.md",
+      "params": [
+        {
+          "name": "pluginName",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "text/x-groovy-source",
+            "schema": "string"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "404": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "500": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /artifactory/api/plugins/{}",
+      "family": "integrations-jfrog-artifactory-plugins-api",
+      "tag": "Plugins",
+      "id": "retrievePluginInfoOfCertainType",
+      "method": "GET",
+      "path": "/artifactory/api/plugins/{pluginType}",
+      "source": "https://docs.jfrog.com/integrations/reference/retrieveplugininfoofcertaintype.md",
+      "params": [
+        {
+          "name": "pluginType",
+          "in": "path",
+          "required": true,
+          "type": "string",
+          "enum": [
+            "executions",
+            "staging"
+          ]
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "500": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ]
+      }
+    },
+    {
+      "key": "POST /artifactory/api/plugins/build/promote/{}/{}/{}",
+      "family": "integrations-jfrog-artifactory-plugins-api",
+      "tag": "Plugins",
+      "id": "executeBuildPromotion",
+      "method": "POST",
+      "path": "/artifactory/api/plugins/build/promote/{promotionName}/{buildName}/{buildNumber}",
+      "source": "https://docs.jfrog.com/integrations/reference/executebuildpromotion.md",
+      "params": [
+        {
+          "name": "buildName",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "buildNumber",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "promotionName",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "in": "query",
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "text/plain",
+            "schema": "string"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "500": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ]
+      }
+    },
+    {
+      "key": "POST /artifactory/api/plugins/execute/{}",
+      "family": "integrations-jfrog-artifactory-plugins-api",
+      "tag": "Plugins",
+      "id": "executePluginCode",
+      "method": "POST",
+      "path": "/artifactory/api/plugins/execute/{executionName}",
+      "source": "https://docs.jfrog.com/integrations/reference/executeplugincode.md",
+      "params": [
+        {
+          "name": "executionName",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "async",
+          "in": "query",
+          "type": "integer",
+          "enum": [
+            "0",
+            "1"
+          ]
+        },
+        {
+          "name": "params",
+          "in": "query",
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "text/plain",
+            "schema": "string"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "404": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "500": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ]
+      }
+    },
+    {
+      "key": "POST /artifactory/api/plugins/reload",
+      "family": "integrations-jfrog-artifactory-plugins-api",
+      "tag": "Plugins",
+      "id": "reloadPlugins",
+      "method": "POST",
+      "path": "/artifactory/api/plugins/reload",
+      "source": "https://docs.jfrog.com/integrations/reference/reloadplugins.md",
+      "responses": {
+        "200": [
+          {
+            "media": "text/plain",
+            "schema": "string"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "500": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /onemodel/api/v1/cosmo/metrics",
+      "family": "integrations-jfrog-platform-onemodel-api",
+      "tag": "Metrics",
+      "id": "getCosmoMetrics",
+      "method": "GET",
+      "path": "/onemodel/api/v1/cosmo/metrics",
+      "source": "https://docs.jfrog.com/integrations/reference/getcosmometrics.md",
+      "responses": {
+        "200": [
+          {
+            "media": "text/plain",
+            "schema": "string"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "Error"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "Error"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /onemodel/api/v1/metrics",
+      "family": "integrations-jfrog-platform-onemodel-api",
+      "tag": "Metrics",
+      "id": "getMetrics",
+      "method": "GET",
+      "path": "/onemodel/api/v1/metrics",
+      "source": "https://docs.jfrog.com/integrations/reference/getmetrics.md",
+      "responses": {
+        "200": [
+          {
+            "media": "text/plain",
+            "schema": "string"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "Error"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "Error"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /onemodel/api/v1/supergraph/schema",
+      "family": "integrations-jfrog-platform-onemodel-api",
+      "tag": "Supergraph",
+      "id": "getSupergraphSchema",
+      "method": "GET",
+      "path": "/onemodel/api/v1/supergraph/schema",
+      "source": "https://docs.jfrog.com/integrations/reference/getsupergraphschema.md",
+      "responses": {
+        "200": [
+          {
+            "media": "text/plain",
+            "schema": "string"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "Error"
+          }
+        ],
+        "404": [
+          {
+            "media": "application/json",
+            "schema": "Error"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /onemodel/api/v1/system/liveness",
+      "family": "integrations-jfrog-platform-onemodel-api",
+      "tag": "System",
+      "id": "getLiveness",
+      "method": "GET",
+      "path": "/onemodel/api/v1/system/liveness",
+      "source": "https://docs.jfrog.com/integrations/reference/getliveness.md",
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "HealthOk"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "Error"
+          }
+        ],
+        "503": [
+          {
+            "media": "application/json",
+            "schema": "HealthUnavailable"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /onemodel/api/v1/system/ping",
+      "family": "integrations-jfrog-platform-onemodel-api",
+      "tag": "System",
+      "id": "pingOneModel",
+      "method": "GET",
+      "path": "/onemodel/api/v1/system/ping",
+      "source": "https://docs.jfrog.com/integrations/reference/pingonemodel.md",
+      "responses": {
+        "200": [
+          {
+            "media": "text/plain",
+            "schema": "string"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "Error"
+          }
+        ],
+        "503": [
+          {
+            "media": "application/json",
+            "schema": "HealthUnavailable"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /onemodel/api/v1/system/readiness",
+      "family": "integrations-jfrog-platform-onemodel-api",
+      "tag": "System",
+      "id": "getReadiness",
+      "method": "GET",
+      "path": "/onemodel/api/v1/system/readiness",
+      "source": "https://docs.jfrog.com/integrations/reference/getreadiness.md",
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "HealthOk"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "Error"
+          }
+        ],
+        "503": [
+          {
+            "media": "application/json",
+            "schema": "HealthUnavailable"
+          }
+        ]
+      }
+    },
+    {
+      "key": "POST /onemodel/api/v1/graphql",
+      "family": "integrations-jfrog-platform-onemodel-api",
+      "tag": "GraphQL",
+      "id": "querySupergraph",
+      "method": "POST",
+      "path": "/onemodel/api/v1/graphql",
+      "source": "https://docs.jfrog.com/integrations/reference/querysupergraph.md",
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "GraphQLRequest"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "GraphQLResponse"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "Error"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "Error"
           }
         ]
       }

@@ -46,7 +46,8 @@ paths:
 // command the parity job runs, against a docs site where the family's own
 // index answers 404 as repositories-api's did on 2026-11-12. The pages the
 // committed inventory lists for the family find its section of the parent
-// index, so the family is still compared.
+// index, so the family is still compared. The same run reads the site index,
+// and names the family it lists that the catalogue in -api lacks.
 func TestAccFetchReadsKnownPagesFromTheCommittedInventory(t *testing.T) {
 	r := chi.NewRouter()
 	var base string
@@ -61,16 +62,37 @@ func TestAccFetchReadsKnownPagesFromTheCommittedInventory(t *testing.T) {
 			_, _ = w.Write([]byte(page))
 		},
 	)
+	r.Get("/llms.txt", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(
+			"- [Repositories](" + base + "/artifactory/reference/repositories-api/llms.txt)\n" +
+				"- [New](" + base + "/security/reference/new-api/llms.txt)\n"))
+	})
 	server := httptest.NewServer(r)
 	defer server.Close()
 	base = server.URL
 
-	saved := Indexes
-	t.Cleanup(func() { Indexes = saved })
+	saved, savedSite, savedFindings := Indexes, siteIndex, findings
+	var printed strings.Builder
+	t.Cleanup(func() { Indexes, siteIndex, findings = saved, savedSite, savedFindings })
 	index := base + "/artifactory/reference/repositories-api/llms.txt"
 	Indexes = []string{index}
+	siteIndex = base + "/llms.txt"
+	findings = &printed
 
 	api := t.TempDir()
+	catalogue, err := json.Marshal(specoracle.Sources{
+		Sources: []specoracle.Source{{
+			Slug: specoracle.FamilySlug(index), Index: index, Project: "artifactory",
+			Status: "fetched", Checked: "2026-12-19",
+		}},
+		Roots: []specoracle.Root{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(api, SourcesFile), catalogue, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	inv := specoracle.Inventory{Operations: []specoracle.OpRecord{{
 		Family: specoracle.FamilySlug(index),
 		Key:    "PUT /artifactory/api/repositories/{}",
@@ -87,6 +109,10 @@ func TestAccFetchReadsKnownPagesFromTheCommittedInventory(t *testing.T) {
 		filepath.Join(cache, "artifactory-repositories-api", "createrepository.json"),
 	); err != nil {
 		t.Fatalf("the family's page should be cached from the parent index: %v", err)
+	}
+	if want := "uncatalogued family: " + base + "/security/reference/new-api/llms.txt; " +
+		"add a row to api/oracle-sources.json\n"; printed.String() != want {
+		t.Errorf("fetch printed %q, want %q", printed.String(), want)
 	}
 	if err := specoracle.CheckFamilies(cache); err != nil {
 		t.Fatal(err)

@@ -24,6 +24,9 @@
 //     reads from api/oracle-inventory.json). The four evidenced administration
 //     aliases follow current pages to their endorsed full definitions (#1988);
 //     historical page URLs are discovery anchors, not perpetual membership.
+//   - Fetch, when FetchOptions.SiteIndex is set: the llms.txt of the whole
+//     docs site, read once after the families, for the family indexes it
+//     lists (ListedFamilies).
 //   - The cache directory, .specoracle by convention: one
 //     <family>/<page>.json file per block, and manifest.json (Load,
 //     BuildInventory, Scaffold).
@@ -37,7 +40,9 @@
 //
 //   - The cache and its Manifest: each page's file, status and checksum, or
 //     why it was skipped or failed, and each family's record: which index
-//     its pages came from, or why none did (CheckFamilies).
+//     its pages came from, or why none did (CheckFamilies). Listed holds
+//     the family indexes the site index listed, or ListedError why it could
+//     not be read (CheckListed).
 //   - A Report: the operations JFrog documents that we do not define,
 //     divergent operations with their findings, matched operations and our
 //     extras, with a per-family Summary and a String that diffs cleanly.
@@ -85,6 +90,12 @@
 //     and names the row. What needs the index list, the inventory or
 //     api/src is checked by tools/specoracle, which this library must not
 //     import.
+//   - A family JFrog lists is never absent from the catalogue without a
+//     failure: CheckListed returns one UncataloguedError for each family
+//     index the site index listed that has no catalogue row, and an error
+//     wrapping ErrSiteIndex when the manifest cannot show what the site
+//     lists. It checks one direction: the catalogue keeps retired indexes
+//     the site no longer lists. A failed site index does not fail Fetch.
 //   - A missing baseline file reads as an empty baseline, so a repository
 //     that forgot to commit it fails on every gap instead of passing.
 //   - TestAccSpecParity treats a cache without manifest.json as no cache and
@@ -108,7 +119,8 @@
 //
 // Implemented P0 (fetch, comparison and baseline) and P1 (inventory and
 // scaffold). Moved here in P9d. P20 added the source catalogue and the
-// Runtime Security base-path correction (#2533).
+// Runtime Security base-path correction (#2533), then the site-index record
+// and CheckListed (#2542).
 //
 // # Testing
 //
@@ -145,6 +157,13 @@
 //     contributes nothing, and an unmarked one beside it still does.
 //   - TestUnitBaselineRoundTrip: a written baseline reads back, Diff splits
 //     regressions from improvements, and an absent file reads as empty.
+//   - TestAccFetchRecordsListedFamilies: against the chi model with a site
+//     index, Fetch records exactly the family indexes it lists, records a
+//     site index that keeps failing or answers 404 without failing the
+//     crawl, and writes neither field without a site index.
+//     TestUnitCheckListed: nil when every listed family is catalogued, one
+//     error per family that is not, and ErrSiteIndex for a failed or absent
+//     listing.
 //   - TestUnitReadSources: a valid catalogue round-trips and each
 //     file-local mistake is refused with its row. TestUnitFamilyBasePath:
 //     Load, BuildInventory and Scaffold key a Runtime Security block under

@@ -126,9 +126,37 @@ func (e *UncataloguedError) Error() string {
 
 func (e *UncataloguedError) Unwrap() error { return ErrUncataloguedFamily }
 
-// CheckListed compares the family indexes the docs site listed at the last
-// fetch with the catalogued ones.
-func CheckListed(string, []string) error { return nil }
+// CheckListed returns an error for each family index the docs site listed
+// at the last fetch into cacheDir that is not among catalogued, the index
+// URLs of the source catalogue's rows. It checks one direction only: the
+// catalogue also keeps retired indexes the site no longer lists. A manifest
+// that cannot show what the site lists is an error wrapping ErrSiteIndex,
+// never a pass: otherwise a failed site index, or a cache fetched before
+// Fetch read one, would hide a family JFrog added.
+func CheckListed(cacheDir string, catalogued []string) error {
+	m, err := ReadManifest(cacheDir)
+	if err != nil {
+		return err
+	}
+	if m.ListedError != "" {
+		return fmt.Errorf("%w: %s", ErrSiteIndex, m.ListedError)
+	}
+	if len(m.Listed) == 0 {
+		return fmt.Errorf("%w: the manifest in %s lists no family; run make oracle-fetch again",
+			ErrSiteIndex, cacheDir)
+	}
+	have := make(map[string]bool, len(catalogued))
+	for _, index := range catalogued {
+		have[index] = true
+	}
+	var errs []error
+	for _, index := range m.Listed {
+		if !have[index] {
+			errs = append(errs, &UncataloguedError{Index: index})
+		}
+	}
+	return errors.Join(errs...)
+}
 
 // KnownPages reads, from an inventory WriteJSON wrote, the page URLs of each
 // family. The inventory is committed, so it records a good fetch even where

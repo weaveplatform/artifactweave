@@ -27,9 +27,14 @@ page is available as Markdown by appending `.md` to its URL. The site index is
 | Binary Management (Artifactory) | <https://docs.jfrog.com/artifactory/reference/llms.txt> | Artifacts and Storage (30 pages), Package Type Specific (48), Repositories (13), Federated (25), Replication (19), Searches (20), Trash Can and GC (5), Release Bundles v1 (6), Retention v1 (8), Distribution (56) |
 | Platform Administration | <https://docs.jfrog.com/administration/reference/llms.txt> | JFrog Platform REST APIs (Access: users, groups, permissions v2, tokens, roles, OIDC, SCIM, webhooks), Artifactory Security API (legacy `/api/security`), Artifactory System API, Import and Export, Loggers, Storage and Archive, AWS IAM, Access Federation |
 | Project Management | <https://docs.jfrog.com/projects/reference/llms.txt> | Projects, project roles, members, repository attach and share, environments |
-| Integrations | <https://docs.jfrog.com/integrations/reference/> | Webhooks, Live Logs, Plugins, the JFrog Go client |
+| Integrations | <https://docs.jfrog.com/integrations/reference/> | Plugins, Live Logs, Webhooks, OneModel, Build. The oracle fetches all five families; `jfrog-platform-onemodel-api` (the GraphQL gateway's REST operations, P26) and `jfrog-artifactory-plugins-api` (user plugins, P40) are parity-baseline entries |
 | JFrog Security (Xray) | <https://docs.jfrog.com/security/reference/> | Scanning, watches, policies, violations and SBOMs: P26; Advanced Security/Curation/PTC: P27. The oracle fetches four families: `xray-rest-apis` (P26, and P27 for its Advanced Security pages), `jfrog-curation-api`, `zero-touch-remediation-rest-apis` and `runtime-security-restful-api` (P27). Their operations are parity-baseline entries owned by P26 and P27. Currently a prefix stub; see [scope and availability](10-scope-and-tiers.md) |
 | Governance (AppTrust) | <https://docs.jfrog.com/governance/reference/> | Evidence P23; Lifecycle/RBv2 P24; AppTrust/Unified Policy P25. The oracle fetches six families: `jfrog-artifactory-evidence-api` (P23), `release-lifecycle-management-api` and `jfrog-platform-lifecycle-and-stages-api` (P24), `apptrust-service-api`, `jfrog-unified-policy-service-apis` and `evaluation-service-api` (P25). Their operations are parity-baseline entries owned by those phases. Prefix stubs or missing routes today |
+
+Advanced Security has no family of its own: its operations are pages of the Xray REST APIs
+family. Catalog is published only through OneModel GraphQL, and Pipelines has no reference
+family; `api/oracle-sources.json` records both as `unpublished` rows with their owning
+phases.
 
 The Artifactory reference index contains 230 endpoint pages. The seven families this
 project implements or shims were read page by page for
@@ -203,6 +208,14 @@ family the oracle fetches, a row with its reason for every family it leaves out,
 path prefixes the fetched operations use, each with the bundled spec that serves it or
 the phase that owns it. `TestUnitSourceCatalogue` in `tools/specoracle` holds that file,
 the index list and `api/oracle-inventory.json` to one another.
+
+The fetch also reads the site index and records the family indexes it lists.
+`CheckListed` compares that list with the catalogue, and `TestAccSpecParity` fails while
+JFrog lists a family the catalogue has no row for (an uncatalogued family), or while the
+site index could not be read. The remedy is to add a row to `api/oracle-sources.json`: a
+`prose-only` or `duplicate` row if no page of the family adds a definition, otherwise a
+`fetched` row with the index added to `Indexes` in `tools/specoracle/main.go`, followed
+by `make oracle-fetch`, `make oracle-inventory` and `make parity-baseline`.
 
 `make oracle-fetch` fills the cache (658 pages and 648 OpenAPI blocks across the 22 families
 listed in `tools/specoracle/main.go`, on 2026-10-18; the Builds family joined in

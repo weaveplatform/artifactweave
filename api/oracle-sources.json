@@ -50,8 +50,38 @@
       "checked": "2026-12-19"
     },
     {
+      "slug": "administration-jfrog-platform-ldap-api",
+      "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-ldap-api/llms.txt",
+      "project": "administration",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "administration-jfrog-platform-mission-control-api",
+      "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-mission-control-api/llms.txt",
+      "project": "administration",
+      "status": "duplicate",
+      "covered_by": "administration-jfrog-platform-rest-apis",
+      "reason": "its 19 pages repeat operations of that family under slugs ending -1",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "administration-jfrog-platform-permissions-api",
+      "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-permissions-api/llms.txt",
+      "project": "administration",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
       "slug": "administration-jfrog-platform-rest-apis",
       "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-rest-apis/llms.txt",
+      "project": "administration",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "administration-jfrog-platform-system-configuration-api",
+      "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-system-configuration-api/llms.txt",
       "project": "administration",
       "status": "fetched",
       "checked": "2026-12-19"
@@ -141,6 +171,17 @@
       "checked": "2026-12-19"
     },
     {
+      "slug": "catalog",
+      "project": "security",
+      "status": "unpublished",
+      "reason": "published as a OneModel GraphQL service; no REST reference family",
+      "reference": "https://docs.jfrog.com/security/docs/configure-catalog",
+      "phases": [
+        "P26"
+      ],
+      "checked": "2026-12-19"
+    },
+    {
       "slug": "governance-apptrust-service-api",
       "index": "https://docs.jfrog.com/governance/reference/apptrust-service-api/llms.txt",
       "project": "governance",
@@ -223,10 +264,41 @@
       "checked": "2026-12-19"
     },
     {
+      "slug": "integrations-jfrog-artifactory-plugins-api",
+      "index": "https://docs.jfrog.com/integrations/reference/jfrog-artifactory-plugins-api/llms.txt",
+      "project": "integrations",
+      "status": "fetched",
+      "phases": [
+        "P40"
+      ],
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "integrations-jfrog-platform-onemodel-api",
+      "index": "https://docs.jfrog.com/integrations/reference/jfrog-platform-onemodel-api/llms.txt",
+      "project": "integrations",
+      "status": "fetched",
+      "phases": [
+        "P26"
+      ],
+      "checked": "2026-12-19"
+    },
+    {
       "slug": "integrations-jfrog-platform-webhooks-api",
       "index": "https://docs.jfrog.com/integrations/reference/jfrog-platform-webhooks-api/llms.txt",
       "project": "integrations",
       "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "pipelines",
+      "project": "pipelines",
+      "status": "unpublished",
+      "reason": "end of life 2025-06-01; no reference family",
+      "reference": "https://docs.jfrog.com/releases/docs/pipeline-deprecation-end-of-life",
+      "phases": [
+        "P40"
+      ],
       "checked": "2026-12-19"
     },
     {
@@ -387,6 +459,13 @@
       "product": "Mission Control",
       "phases": [
         "P40"
+      ]
+    },
+    {
+      "prefix": "/onemodel",
+      "product": "OneModel GraphQL gateway",
+      "phases": [
+        "P26"
       ]
     },
     {

@@ -97,6 +97,20 @@ func TestUnitReadSources(t *testing.T) {
 		t.Errorf("Indexes(unpublished) = %v, want none: such a row has no index", got)
 	}
 
+	// Catalogued is every row with an index, whatever its status: a
+	// prose-only or duplicate row also answers for a family the site lists.
+	if diff := cmp.Diff(
+		[]string{
+			"https://docs.jfrog.com/artifactory/reference/a/llms.txt",
+			"https://docs.jfrog.com/security/reference/b/llms.txt",
+			"https://docs.jfrog.com/security/reference/c/llms.txt",
+			"https://docs.jfrog.com/security/reference/d/llms.txt",
+		},
+		got.Catalogued(),
+	); diff != "" {
+		t.Errorf("Catalogued (-want +got):\n%s", diff)
+	}
+
 	if _, err := ReadSources(filepath.Join(t.TempDir(), "absent.json")); err == nil ||
 		!strings.Contains(err.Error(), "absent.json") {
 		t.Errorf("a missing file = %v, want an error naming it", err)

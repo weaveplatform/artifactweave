@@ -47,11 +47,15 @@
 // in-scope surface of the seven JFrog-facing services); every later phase to
 // P9c added its operations. P13 added the eighth, peer.openapi.yaml, the
 // peer API of decision 0021, which has no JFrog counterpart and which
-// TestAccSpecParity does not compare.
+// TestAccSpecParity does not compare. P20 added oracle-sources.json and the
+// parity test's check that it covers every family the docs site lists.
 //
 // # Testing
 //
 //   - TestAccSpecParity: the documents keep parity with JFrog's published
 //     operations beyond what parity-baseline.json accepts. It skips without
-//     the oracle cache; the parity job in CI fetches it.
+//     the oracle cache; the parity job in CI fetches it. It also calls
+//     specoracle.CheckListed, and fails while docs.jfrog.com lists an API
+//     family oracle-sources.json has no row for, or while the site index
+//     could not be read.
 package api
