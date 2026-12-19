@@ -54,19 +54,50 @@ and they are not entries.
 
 ### JFrog MCP Server
 
-**[D]** [JFrog MCP Server Tools][mcp-tools] groups the tools of the SaaS server into
-toolsets. Each toolset heading is an `mcp-toolset` entry and each tool heading an
-`mcp-tool` entry whose `members` are its parameter names; `beta` is set where the page
-marks the tool Beta. The page states no server version, so `checked` in the file is the
-only version marker. It announces that the names of some Beta tools will change.
-
 **[D]** The server is a separate service, not part of Artifactory. On SaaS JFrog hosts
 it ([JFrog MCP Server for SaaS][mcp-saas]). On a self-managed platform it is installed
 beside the JPD and clients connect to `<platform URL>/mcp`
-([MCP Server Installation][mcp-self]). The self-managed releases have tool references of
-their own, one per release line, and on 2026-12-19 the General Availability reference
-listed tools the SaaS page does not and lacked some it does. The file lists the SaaS
-page only; see [Limits](#5-limits).
+([MCP Server Installation][mcp-self]). The self-managed server has two release lines:
+General Availability 1.0.x, which JFrog recommends for a new install, and Beta
+0.442.x / 0.606.x. Each line has a tools reference of its own.
+
+**[D]** The file lists two of those references, and `releases` on each MCP entry names
+the ones that list it:
+
+| `releases` value | Page | Server |
+|---|---|---|
+| `1.0` | [MCP Server Tools (1.0.x)][mcp-tools-v1] | self-managed General Availability, the form artifactweave mirrors ([10](10-scope-and-tiers.md#artifactory-7x-check)) |
+| `saas` | [JFrog MCP Server Tools][mcp-tools] | the server JFrog hosts; the page states no server version, so `checked` in the file is its only version marker |
+
+Both pages group tools into toolsets. Each toolset heading is an `mcp-toolset` entry and
+each tool heading an `mcp-tool` entry whose `members` are its parameter names. A tool
+both pages list is one entry with both values; a tool one page lists has that value
+alone. The pages differ in four ways, and the file follows the 1.0.x page wherever it
+lists the tool:
+
+- **Tools.** Each page lists tools the other does not. Three toolsets are on the 1.0.x
+  page only: `Artifactory: Troubleshooting`, `Evaluations` and `Unified Policy`. Every
+  tool only the SaaS page lists is a Beta tool there.
+- **Toolset headings.** Three toolsets hold the same tools under different headings.
+  The entry has the 1.0.x heading, and a tool only the SaaS page lists sits in the
+  1.0.x-named toolset: `Events` (SaaS: `Event`), `Grid` (SaaS:
+  `Platform Federation (Grid)`) and `JFrog AppTrust` (SaaS: `AppTrust`). The SaaS
+  headings are not entries.
+- **Parameters.** Tool names are the same on both pages for every tool both list. Two
+  of those tools differ in parameters: `artifactory_repositories_list` has `offset` and
+  `limit` on the 1.0.x page only, and `jfs_curation_query_cvs_audit_events` lists the
+  same names in another order. `members` holds the 1.0.x list.
+- **Beta.** `beta` is set where the page that is the entry's `source` marks the tool
+  Beta. The two pages agree on every tool both list. On 1.0.x a Beta tool is hidden
+  from clients unless the integration is registered with `beta_tools_approved`. The
+  SaaS page announces that the names of some Beta tools will change.
+
+`source` is the 1.0.x page for every entry that page lists and the SaaS page for the
+rest. A toolset's `releases` are those of its tools taken together.
+
+**[D]** The Beta lines 0.442.x and 0.606.x are not in the file. They need JFrog's Online
+Beta Agreement to install, JFrog points new installs at 1.0.x, and a release line that
+1.0.x supersedes is not the latest 7.x form.
 
 ### User plugins
 
@@ -95,16 +126,21 @@ the `integrations-jfrog-artifactory-plugins-api` family in `api/oracle-inventory
    `query` or `mutation` as its member. A field shown only inside an example is still
    **[D]**: the example is JFrog's documentation of it. Take every entity type the page
    names in its entity or type sections and as the type condition of an inline fragment.
-3. MCP: take every second-level heading after "Available Toolsets" as a toolset, every
-   third-level heading in backticks as a tool, and every backticked name that starts a
-   line of its parameter list as a member.
+3. MCP, for each of the two tools pages: take every second-level heading after
+   "Available Toolsets" that has a tool under it as a toolset, every third-level heading
+   in backticks as a tool, and every backticked name that starts a line of its parameter
+   list as a member. Join the two lists by tool name, never by position or count: set
+   `releases`, and take the toolset heading, `members`, `beta` and `source` from the
+   1.0.x page where it lists the tool.
 4. Plugins: take the first cell of each row of "Globally Bound Variables", each code
    block name of "Plugin Execution Points", and each closure and point of the template.
    A point the table names and the template omits has no members; a point only the
    template shows cites the template.
 5. Sort by `id` and run `GOWORK=off go test ./api/ -run '^TestUnitNonRESTContracts$'`.
-6. Compare the number of `mcp-tool` entries with the number of tool headings on the page:
-   `curl -fsS https://docs.jfrog.com/integrations/docs/jfrog-mcp-server-tools.md | grep -c -E '^[[:space:]]*### `'`.
+6. The test holds the tool headings of each page as a dated list and compares the file
+   with them, so update `mcpToolsV1` and `mcpToolsSaaS` in `api/nonrest_test.go`, and
+   their date, from the same read. The headings of a page are:
+   `curl -fsS <page URL>.md | grep -E '^[[:space:]]*### `'`.
 
 There is no generator in the repository. The test and these steps keep the file
 checkable; a rebuild is a re-read of the pages.
@@ -116,10 +152,13 @@ checkable; a rebuild is a re-read of the pages.
 | `graphql-service` | its own name | the service | none |
 | `graphql-field` | the service | `<namespace>.<field>` on the root query or mutation | `query` or `mutation` |
 | `graphql-type` | the service | an entity type the service's page names | none |
-| `mcp-toolset` | its own name | the toolset heading | none |
+| `mcp-toolset` | its own name | the toolset heading on the 1.0.x page | none |
 | `mcp-tool` | its toolset | the tool | its parameter names |
 | `plugin-point` | the closure | the execution point | the parameters it receives |
 | `plugin-variable` | `global` | the bound variable | its Java type |
+
+The two MCP kinds also carry `releases`: `1.0`, `saas` or both, in that order. No other
+kind has it.
 
 An `id` is `<kind>/<slug(group)>/<slug(name)>`, where the slug is the value in lower case
 with each run of characters outside `[a-z0-9._]` replaced by one `-`.
@@ -161,10 +200,11 @@ REST operation it calls. A recommended replacement does not erase the original
 - **[I]** The Catalog page says its list of namespaces is not complete, and documents no
   query under `customCatalogLabel` or `customLegalInfo`, only mutations. Which queries
   those namespaces hold is unobserved.
-- **[D]** The file lists the SaaS tools page. A self-managed MCP Server is a separate
-  install with its own release lines and tool references, which differ from the SaaS
-  list. **[I]** Which tools a given self-managed release exposes to a client, and their
-  input schemas beyond the parameter names, are unobserved.
+- **[D]** The file lists the tools of the self-managed 1.0.x reference and of the SaaS
+  page, as each page named them on the day in `checked`. It does not list the Beta
+  lines 0.442.x and 0.606.x. **[I]** What a live self-managed server answers to
+  `tools/list`, with and without `beta_tools_approved`, and the input schemas beyond the
+  parameter names, are unobserved.
 - **[D]** Beta tool names are announced to change, so a `beta` entry is the name on the
   day in `checked`.
 - **[D]** The plugin pages document the Groovy API by name. The types of the Artifactory
@@ -196,6 +236,7 @@ acceptance tests are the capability inventory's
 [gql-grid]: https://docs.jfrog.com/integrations/docs/platform-federation-onemodel-graphql
 [skills]: https://github.com/jfrog/jfrog-skills/blob/73060b7ccffc/skills/jfrog/references/catalog-entities.md
 [mcp-tools]: https://docs.jfrog.com/integrations/docs/jfrog-mcp-server-tools
+[mcp-tools-v1]: https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0
 [mcp-saas]: https://docs.jfrog.com/integrations/docs/jfrog-mcp-server
 [mcp-self]: https://docs.jfrog.com/installation/docs/mcp
 [plugins]: https://docs.jfrog.com/integrations/docs/write-plugins
