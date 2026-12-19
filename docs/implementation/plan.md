@@ -1976,6 +1976,17 @@ retains its feature scope, delivery history and complete acceptance matrix here.
 **Depends on:** P19's observation baseline and P19a implementation qualification. Scope planning and inventory discovery
 begin now; this phase delivers the contract tooling and executable coverage controls.
 
+**Backlog:** index [#2525](https://github.com/weaveplatform/artifactweave/issues/2525); epics
+[#2526](https://github.com/weaveplatform/artifactweave/issues/2526) source catalogue,
+[#2527](https://github.com/weaveplatform/artifactweave/issues/2527) inventory,
+[#2528](https://github.com/weaveplatform/artifactweave/issues/2528) CI guards,
+[#2529](https://github.com/weaveplatform/artifactweave/issues/2529) ownership and reconciliation,
+[#2530](https://github.com/weaveplatform/artifactweave/issues/2530) contract proof,
+[#2531](https://github.com/weaveplatform/artifactweave/issues/2531) OpenAPI 3.1 and
+[#2532](https://github.com/weaveplatform/artifactweave/issues/2532) qualification. Only the qualification
+ticket [#2567](https://github.com/weaveplatform/artifactweave/issues/2567) waits on P19 and P19a; every
+ticket is done tests first.
+
 **Tasks**
 1. Expand the oracle/source catalogue to Security, Governance, Evidence, Catalog and the
    hosted/estate families. Inventory every operation, native-client workflow, provider
