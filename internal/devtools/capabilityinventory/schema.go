@@ -1,0 +1,253 @@
+package capabilityinventory
+
+import "regexp"
+
+// SchemaVersion is the only value of "schema" a file may carry. It stays 1
+// while the project is pre-release: no reader for an older form is kept.
+const SchemaVersion = 1
+
+// GapsFile is the name of the gap register in the inventory directory.
+const GapsFile = "gaps.json"
+
+// The values of a row's "schema" field: whether a committed machine contract
+// declares the item.
+const (
+	SchemaPresent       = "present"
+	SchemaAbsent        = "absent"
+	SchemaDivergent     = "divergent"
+	SchemaNotApplicable = "not-applicable"
+)
+
+// The values of a row's "runtime" field: what the server does.
+const (
+	RuntimeDelivered = "delivered"
+	RuntimePartial   = "partial"
+	RuntimeStub      = "stub"
+	RuntimeRefused   = "refused"
+	RuntimeAbsent    = "absent"
+	RuntimeInert     = "inert"
+	RuntimeBinding   = "binding"
+)
+
+// The values of a gap's "status" field.
+const (
+	StatusOpen   = "open"
+	StatusClosed = "closed"
+)
+
+// SchemaValues lists the values of a row's "schema" field in the order the
+// schema reference gives them.
+var SchemaValues = []string{SchemaPresent, SchemaAbsent, SchemaDivergent, SchemaNotApplicable}
+
+// RuntimeValues lists the values of a row's "runtime" field in the order the
+// schema reference and the generated counts table give them.
+var RuntimeValues = []string{
+	RuntimeDelivered,
+	RuntimePartial,
+	RuntimeStub,
+	RuntimeRefused,
+	RuntimeAbsent,
+	RuntimeInert,
+	RuntimeBinding,
+}
+
+// Inventory is the decoded inventory directory: the gap register and the
+// kind files that are present. A kind with no file has no entry in Files and
+// no rows.
+type Inventory struct {
+	// Gaps is the content of gaps.json.
+	Gaps GapFile
+	// Files holds each kind file that Load decoded, keyed by the name of the
+	// kind the file table gives its file name, not by the file's own "kind"
+	// value, so a file that states the wrong kind is still validated.
+	Files map[string]KindFile
+}
+
+// KindFile is one kind's row file.
+type KindFile struct {
+	Schema int    `json:"schema"`
+	Kind   string `json:"kind"`
+	Rows   []Row  `json:"rows"`
+}
+
+// Row is one inventory row: an item of its kind, whether a committed contract
+// declares it, and what the server does about it. The fields are in the order
+// the canonical form writes them.
+type Row struct {
+	Subject   string            `json:"subject"`
+	Schema    string            `json:"schema"`
+	Runtime   string            `json:"runtime"`
+	Gap       string            `json:"gap,omitempty"`
+	Evidence  []Evidence        `json:"evidence,omitempty"`
+	CoveredBy []string          `json:"covered_by,omitempty"`
+	Attrs     map[string]string `json:"attrs,omitempty"`
+	Note      string            `json:"note,omitempty"`
+}
+
+// Evidence names a test that proves a row: a repository path and the scenario
+// title or test function in it.
+type Evidence struct {
+	Path   string `json:"path"`
+	Anchor string `json:"anchor"`
+}
+
+// GapFile is the gap register, gaps.json.
+type GapFile struct {
+	Schema int               `json:"schema"`
+	Areas  map[string]string `json:"areas"`
+	Gaps   []Gap             `json:"gaps"`
+}
+
+// Gap is one recorded gap. The fields are in the order the canonical form
+// writes them. DependsOn is never nil in the canonical form: Load reports a
+// gap object with no depends_on key, and Canonical writes [] for none.
+type Gap struct {
+	ID         string     `json:"id"`
+	Title      string     `json:"title"`
+	Current    string     `json:"current"`
+	Contract   []string   `json:"contract"`
+	Phase      string     `json:"phase"`
+	DependsOn  []string   `json:"depends_on"`
+	Acceptance Acceptance `json:"acceptance"`
+	Status     string     `json:"status"`
+	ClosedBy   int        `json:"closed_by,omitempty"`
+}
+
+// Acceptance names the test that will prove a gap closed and says what it
+// proves.
+type Acceptance struct {
+	Path   string `json:"path"`
+	Anchor string `json:"anchor"`
+	Proves string `json:"proves"`
+}
+
+// Problem is one fault of the inventory. File is a slash-separated name: a
+// file of the inventory directory, or the generated Markdown for drift.
+// Subject is the row subject or gap ID the fault belongs to, empty for a
+// fault of the file as a whole.
+type Problem struct {
+	File    string
+	Subject string
+	Message string
+}
+
+// String returns "<file>: <subject or id>: <message>", without the middle
+// part for a fault of the file as a whole.
+func (p Problem) String() string {
+	return ""
+}
+
+// Kind is one entry of the kind table.
+type Kind struct {
+	// Name is the value of a kind file's "kind".
+	Name string
+	// File is the kind's file name in the inventory directory.
+	File string
+	// Subject is the pattern every subject of the kind matches.
+	Subject *regexp.Regexp
+	// SubjectForm states Subject in words, for the problem a subject that
+	// does not match is reported with.
+	SubjectForm string
+	// Attrs lists the attribute names a row of the kind may carry.
+	Attrs []string
+	// Binding says whether a row of the kind may have runtime "binding".
+	Binding bool
+	// UnitEvidence is the unit_evidence flag: whether a TestUnit function
+	// resolves as evidence for the kind, beside TestAcc functions.
+	UnitEvidence bool
+}
+
+// anySubject is the pattern of a kind whose subject form a later ticket
+// sets: non-empty, no leading or trailing space.
+var anySubject = regexp.MustCompile(`^\S(.*\S)?$`)
+
+const anySubjectForm = "non-empty, with no leading or trailing space"
+
+// Kinds is the kind table: every kind a row file may hold, with its file,
+// subject pattern, allowed attribute names, whether binding is allowed and
+// its unit_evidence flag. The table in the directory's README.md repeats it
+// and is edited together with it.
+var Kinds = []Kind{
+	{
+		Name: "operation",
+		File: "operations.json",
+		// The API ledger's route strings and the oracle inventory's keys both
+		// have this form; neither holds a space inside the path.
+		Subject:     regexp.MustCompile(`^[A-Z]+ /\S*$`),
+		SubjectForm: "<METHOD> <path>",
+		Binding:     true,
+	},
+	{
+		Name: "refusal",
+		File: "refusals.json",
+		Subject: regexp.MustCompile(
+			`^[^\s#]+\.go#(package|[A-Za-z_]\w*|\(\*?[A-Za-z_]\w*\)\.[A-Za-z_]\w*)$`,
+		),
+		SubjectForm: "<path of a .go file>#<Func, (Recv).Method or package>",
+		Binding:     true,
+	},
+	{
+		Name:        "parity-exception",
+		File:        "parity.json",
+		Subject:     regexp.MustCompile(`^[A-Z]+ /\S* :: \S(.*\S)?$`),
+		SubjectForm: "<oracle key> :: <finding>",
+	},
+	{
+		Name:        "format-class",
+		File:        "formats.json",
+		Subject:     regexp.MustCompile(`^[a-z0-9]+/[LRVF]$`),
+		SubjectForm: "<package type>/<L, R, V or F>",
+	},
+	{Name: "client-workflow", File: "client-workflows.json", Subject: anySubject, SubjectForm: anySubjectForm},
+	{Name: "provider-resource", File: "provider-resources.json", Subject: anySubject, SubjectForm: anySubjectForm},
+	{Name: "inert-field", File: "inert-fields.json", Subject: anySubject, SubjectForm: anySubjectForm},
+	{Name: "worker-action", File: "worker-actions.json", Subject: anySubject, SubjectForm: anySubjectForm},
+	{Name: "webhook-event", File: "webhook-events.json", Subject: anySubject, SubjectForm: anySubjectForm},
+	{Name: "consumer", File: "consumers.json", Subject: anySubject, SubjectForm: anySubjectForm},
+}
+
+// The forms a file of the inventory directory can have; Load treats a file
+// by the form the file table gives it.
+const (
+	// FormProse is a file Load accepts without reading.
+	FormProse = "prose"
+	// FormGaps is the gap register, decoded strictly as a GapFile.
+	FormGaps = "gaps"
+	// FormJSON is a file another ticket owns the shape of: Load requires
+	// valid JSON and nothing more.
+	FormJSON = "json"
+)
+
+// FileEntry is one entry of the file table.
+type FileEntry struct {
+	// Name is a file name in the inventory directory, a path.Match pattern
+	// over one, or a directory name ending "/" that covers every file under
+	// that directory.
+	Name string
+	// Form is FormProse, FormGaps or FormJSON.
+	Form string
+}
+
+// Files is the file table: what the inventory directory may hold beside the
+// kind files, which Kinds names. Any other file fails the check until the
+// ticket that adds it registers it here.
+var Files = []FileEntry{
+	{Name: "README.md", Form: FormProse},
+	{Name: GapsFile, Form: FormGaps},
+	{Name: "unmapped-*.json", Form: FormJSON},
+	{Name: "changes.json", Form: FormJSON},
+	{Name: "sources/", Form: FormJSON},
+}
+
+// Row returns the row of the given kind with the given subject, and whether
+// the inventory has one.
+func (inv Inventory) Row(_, _ string) (Row, bool) {
+	return Row{}, false
+}
+
+// Mapped reports whether the row is mapped: it cites an open gap of gaps, or
+// is delivered or binding. A row that merely exists is not mapped. This is
+// the one definition the guards share.
+func (r Row) Mapped(_ GapFile) bool {
+	return false
+}
