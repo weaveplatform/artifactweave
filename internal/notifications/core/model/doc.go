@@ -22,13 +22,19 @@
 //   - WebhookDomain with its fifteen Domain* constants, and HandlerType with
 //     HandlerWebhook and HandlerCustomWebhook.
 //   - ValidateEventTypes and its sentinel ErrInvalidEventType.
+//   - WebhookDomains, the fifteen domains sorted, and WebhookEventTypes, a
+//     copy of a domain's event types (nil for Curation), which the capability
+//     inventory's check reads.
 //
 // # Invariants
 //
 //   - Event types are JFrog's names, which JFrog's Terraform provider
-//     validates client-side and expects back verbatim. The AppTrust and
-//     Curation domains document none, so any non-empty name is kept as
-//     given.
+//     validates client-side and expects back verbatim. The Curation domain
+//     documents none, so any non-empty name is kept as given.
+//   - The event type lists stay unexported: the readers return copies, so
+//     no caller can change what ValidateEventTypes accepts.
+//   - Accepting a pair is not delivering it. The capability inventory's
+//     webhook-events.json records which accepted pairs have a producer.
 //   - Handler secrets and named secret values have no JSON name: they are
 //     sealed in a table of their own (decision 0017) and never written into
 //     the subscription's document.
@@ -59,11 +65,14 @@
 //
 // Implemented P2: the webhook values among the shared domain types (pull
 // request 3). Moved here in P9d. The behaviour that uses them arrives with
-// P11.
+// P11. P20 INV-09 (#2539) adds WebhookDomains and WebhookEventTypes.
 //
 // # Testing
 //
-//   - webhook_test.go: TestUnitWebhookEventTypes (known event types of a
+//   - webhook_test.go: TestUnitWebhookDomains and
+//     TestUnitWebhookEventTypesReader (the fifteen domains sorted; the
+//     reader's copy, nil for Curation and an unknown domain), and
+//     TestUnitWebhookEventTypes (known event types of a
 //     listed domain and any name in an unlisted one; an unknown domain, no
 //     event types, a name the domain does not define and an empty name fail
 //     with ErrInvalidEventType; a handler's secrets stay out of its JSON).

@@ -17,8 +17,10 @@ import (
 )
 
 // actionMatrix is action_producers.json: P17's action coverage matrix
-// (QUA-02, #2268), kept as data so that P20's capability inventory can read
-// it without importing a test.
+// (QUA-02, #2268), kept as data so that the capability inventory can read
+// it without importing a test. The inventory's worker-actions.json repeats
+// its producer for each name, and TestUnitEveryActionHasAProducer keeps the
+// two equal.
 type actionMatrix struct {
 	Actions   []matrixAction `json:"actions"`
 	Scenarios []struct {

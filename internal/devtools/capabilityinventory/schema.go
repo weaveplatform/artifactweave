@@ -208,8 +208,32 @@ var Kinds = []Kind{
 	{Name: "client-workflow", File: "client-workflows.json", Subject: anySubject, SubjectForm: anySubjectForm},
 	{Name: "provider-resource", File: "provider-resources.json", Subject: anySubject, SubjectForm: anySubjectForm},
 	{Name: "inert-field", File: "inert-fields.json", Subject: anySubject, SubjectForm: anySubjectForm},
-	{Name: "worker-action", File: "worker-actions.json", Subject: anySubject, SubjectForm: anySubjectForm},
-	{Name: "webhook-event", File: "webhook-events.json", Subject: anySubject, SubjectForm: anySubjectForm},
+	{
+		Name: "worker-action",
+		File: "worker-actions.json",
+		// The catalogue's spelling, aliases included.
+		Subject:     regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`),
+		SubjectForm: "<ACTION NAME>, upper case with underscores",
+		// ticket and scenario name the hook ticket of the action matrix
+		// (internal/workers/action_producers.json) and its jf scenario;
+		// phase is the matrix's receiving phase of a name with no producer.
+		Attrs:        []string{"phase", "scenario", "ticket"},
+		AttrRuntimes: map[string][]string{"phase": {RuntimeAbsent}},
+		// Two of the matrix's 44 producer tests are unit tests: the hook
+		// sits below any route a TestAcc function can reach.
+		UnitEvidence: true,
+	},
+	{
+		Name: "webhook-event",
+		File: "webhook-events.json",
+		// A domain that accepts any event type is one row of its own.
+		Subject:     regexp.MustCompile(`^[a-z][a-z0-9_]*(/[a-z][a-z0-9_]*)?$`),
+		SubjectForm: "<domain>/<event_type>, or <domain> for a domain that accepts any name",
+		// topic is the module topic the delivery engine delivers the pair
+		// from, so only a delivered or partial row has one.
+		Attrs:        []string{"topic"},
+		AttrRuntimes: map[string][]string{"topic": {RuntimeDelivered, RuntimePartial}},
+	},
 	{Name: "consumer", File: "consumers.json", Subject: anySubject, SubjectForm: anySubjectForm},
 }
 

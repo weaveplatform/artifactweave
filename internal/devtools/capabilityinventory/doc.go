@@ -46,8 +46,11 @@
 //   - Schema parity is not runtime readiness: a row states "schema" and
 //     "runtime" apart, and only evidence that names an existing acceptance
 //     scenario or TestAcc function makes a row delivered. A TestUnit
-//     function counts only for a kind whose unit_evidence flag is on; none
-//     is.
+//     function counts only for a kind whose unit_evidence flag is on:
+//     worker-action alone.
+//   - A kind may limit an attribute to rows of some runtime values
+//     (Kind.AttrRuntimes): a worker-action's phase is for an absent row, a
+//     webhook-event's topic for a delivered or partial one.
 //   - A gap has exactly one owning phase, and the plan has a heading for it.
 //   - Within an area the gap numbers are 0001 to N with no hole, so an ID
 //     cannot be freed and reused inside the file. Deleting the highest and
@@ -69,8 +72,12 @@
 // # Status
 //
 // Implemented P20 (#2535, INV-01): the schema, the gap IDs and the checker.
-// The rows, the guards against other sources and the comparison with the
-// merge base arrive with the other P20 tickets.
+// INV-09 (#2539) sets the worker-action and webhook-event kinds and adds
+// their rows and EVENT gaps; the internal/workers and
+// internal/notifications/core/delivery tests keep the rows equal to the
+// action matrix and to the webhook model and topics. The other rows, the
+// guards against other sources and the comparison with the merge base
+// arrive with the other P20 tickets.
 //
 // # Testing
 //
@@ -84,6 +91,10 @@
 //   - TestUnitNextID: the next ID of a used, an empty and an unknown area.
 //   - TestUnitCommittedInventoryIsValid: Check passes on the committed
 //     inventory.
+//   - TestUnitNoEventGapIsOwnedByAClosedPhase: no gap of a worker-action or
+//     webhook-event row is owned by a phase the plan's Build status reports
+//     done or qualified, a worker-action row's gap has the row's phase, and
+//     the artifact_lifecycle gap is P28's.
 //   - TestUnitMappedAndRow, TestUnitKindTable, TestUnitEvidenceForms,
 //     TestUnitLoadProblems, TestUnitGenerate: the shared definitions, the
 //     kind table's patterns, the other evidence and read failures, and the

@@ -51,12 +51,36 @@ One file per kind. Unknown keys are rejected everywhere.
 | `client-workflow` | `client-workflows.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
 | `provider-resource` | `provider-resources.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
 | `inert-field` | `inert-fields.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
-| `worker-action` | `worker-actions.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
-| `webhook-event` | `webhook-events.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
+| `worker-action` | `worker-actions.json` | `<ACTION NAME>` as the Workers catalogue spells it, aliases included: upper case with underscores | no | on | `ticket`, `scenario`, `phase` (an `absent` row only) |
+| `webhook-event` | `webhook-events.json` | `<domain>/<event_type>`, or `<domain>` for a domain that accepts any event type (`curation`) | no | off | `topic` (a `delivered` or `partial` row only) |
 | `consumer` | `consumers.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
 
 A ticket that sets a kind's subject form, allows an attribute or turns `unit_evidence` on edits
-the kind table `Kinds` in `schema.go` and this table together.
+the kind table `Kinds` in `schema.go` and this table together. An attribute the table limits to
+some runtime values is rejected on a row with another.
+
+### Worker actions and webhook events
+
+`worker-actions.json` has one row per action name the Workers catalogue accepts. A name with a
+producer is `delivered`; its evidence is the producer test of the action matrix,
+`internal/workers/action_producers.json`, `ticket` is the matrix's hook ticket and `scenario` the
+title of that ticket's `jf` scenario where the matrix has one. A name with no producer is `absent`,
+`phase` is the matrix's receiving phase and its gap is owned by that phase.
+`TestUnitEveryActionHasAProducer` (`internal/workers`) keeps the rows and the matrix equal; two
+of the matrix's producer tests are `TestUnit` functions, so `unit_evidence` is on for the kind.
+
+`webhook-events.json` has one row per domain and event type the webhook model accepts, and one row
+`curation` for the domain that accepts any name. A pair the delivery engine has a topic for names
+that topic in `topic`, the module topic string, such as `artifact.deployed`. It is `delivered`
+when a delivery test subscribes to it and asserts the received payload, and `partial`, citing a
+gap, when no delivery test does. A pair with no topic is `absent`.
+`TestUnitEveryWebhookEventHasAProducerOrAGap` (`internal/notifications/core/delivery`) keeps the
+rows, the model and the topics equal.
+
+Neither kind has a machine contract: the specifications declare the worker and subscription
+operations, not the events that fire, so `schema` is `not-applicable` on every row. No gap of
+either kind is owned by a phase that the plan's Build status reports as done or qualified
+(`TestUnitNoEventGapIsOwnedByAClosedPhase`).
 
 ## Kind file
 
@@ -110,7 +134,7 @@ A row may cite only a gap that exists and is open.
 - `*.feature`: the exact title of a `Scenario:` or `Scenario Outline:`;
 - `*_test.go`: a top-level function in that file whose name starts `TestAcc`. For a kind whose
   `unit_evidence` flag is on, a function whose name starts `TestUnit` also resolves. The flag
-  is off for every kind today.
+  is on for `worker-action` only.
 
 A ticket that needs another form of proof adds a resolver to the table in `validate.go`.
 
