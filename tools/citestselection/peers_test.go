@@ -229,3 +229,121 @@ func checkPeerCoverage(t *testing.T, results string, env map[string]string, arti
 		run(artifacts, missing == "")
 	}
 }
+
+// peerFilterFlag finds a go test -run or -skip argument and its quoted
+// pattern in a workflow step.
+var peerFilterFlag = regexp.MustCompile(`(?:^|\s)-(run|skip)\s+(?:"([^"]*)"|'([^']*)')`)
+
+// TestUnitPeerJobsRunEachTestOnce: the peer jobs divide test/peers between
+// them by top-level name, so a pattern that matches no job loses a scenario
+// without any red row, and one two jobs match starts its clusters twice and
+// spends both jobs' budgets. Every job whose id starts acceptance-peers is
+// read from the workflow, its -run and -skip patterns expanded from its env,
+// and each top-level test must be selected by exactly one of them.
+//
+// The suite at one job reached its 30-minute -timeout on run 50544906421
+// (#2574): 1814.809s for 111 tests whose own times add to 6323.86s, about
+// 3.5 running at once. The slowest of them are pinned to the job that keeps
+// each job's share near half of that, at most 75% of its -timeout. A
+// rename that moves one of them must rebalance the jobs, not drift.
+func TestUnitPeerJobsRunEachTestOnce(t *testing.T) {
+	data, err := os.ReadFile("../../.github/workflows/quality-gate.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var workflow struct {
+		Jobs map[string]struct {
+			Env   map[string]string
+			Steps []struct{ Run string }
+		}
+	}
+	if err := yaml.Unmarshal(data, &workflow); err != nil {
+		t.Fatal(err)
+	}
+	type selection struct{ run, skip *regexp.Regexp }
+	jobs := map[string]selection{}
+	for id, job := range workflow.Jobs {
+		if !strings.HasPrefix(id, "acceptance-peers") {
+			continue
+		}
+		for _, step := range job.Steps {
+			if !strings.Contains(step.Run, "go test") || !strings.Contains(step.Run, "./test/peers/...") {
+				continue
+			}
+			if _, twice := jobs[id]; twice {
+				t.Fatalf("%s runs test/peers in more than one step", id)
+			}
+			var sel selection
+			for _, m := range peerFilterFlag.FindAllStringSubmatch(step.Run, -1) {
+				pattern := os.Expand(m[2]+m[3], func(name string) string {
+					value, ok := job.Env[name]
+					if !ok {
+						t.Fatalf("%s: -%s names $%s, which the job's env lacks", id, m[1], name)
+					}
+					return value
+				})
+				// go test splits a pattern at each slash into one level of
+				// subtest names; matching whole names here holds only for
+				// top-level patterns.
+				if strings.Contains(pattern, "/") {
+					t.Fatalf("%s: -%s %q reaches below top-level tests", id, m[1], pattern)
+				}
+				re := regexp.MustCompile(pattern)
+				if m[1] == "run" {
+					sel.run = re
+				} else {
+					sel.skip = re
+				}
+			}
+			jobs[id] = sel
+		}
+	}
+	guard := pinnedGuard{root: "../..", names: map[packageRef][]string{}}
+	tests, err := guard.testNames(packageRef{dir: "test/peers", recursive: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := map[string]string{}
+	counts := map[string]int{}
+	for _, name := range tests {
+		var owners []string
+		for id, sel := range jobs {
+			if (sel.run == nil || sel.run.MatchString(name)) && (sel.skip == nil || !sel.skip.MatchString(name)) {
+				owners = append(owners, id)
+			}
+		}
+		slices.Sort(owners)
+		if len(owners) != 1 {
+			t.Errorf("%s runs in %d peer jobs %v, want exactly one", name, len(owners), owners)
+			continue
+		}
+		owner[name] = owners[0]
+		counts[owners[0]]++
+	}
+	// Test times in seconds from job 155961563100 of run 50544906421.
+	for name, want := range map[string]string{
+		"TestAccPeersProtocolFailureDiagnostics": "acceptance-peers",              // 351.77
+		"TestAccFederatedFullSyncSQLite":         "acceptance-peers",              // 175.37
+		"TestAccFederatedAPIExitSQLite":          "acceptance-peers",              // 162.90
+		"TestAccFederatedFullSyncPostgres":       "acceptance-peers",              // 143.53
+		"TestAccPeerClientsSQLite":               "acceptance-peers-distribution", // 220.37
+		"TestAccPeerStreamSQLite":                "acceptance-peers-distribution", // 192.55
+		"TestAccPeerClientsPostgres":             "acceptance-peers-distribution", // 171.66
+		"TestAccPeerStreamPostgres":              "acceptance-peers-distribution", // 168.94
+		"TestAccDistributionStreamLostSQLite":    "acceptance-peers-distribution", // 138.73
+		"TestAccDistributionResetStopAllSQLite":  "acceptance-peers-distribution", // 120.75
+		"TestAccFederatedCloneSQLite":            "acceptance-peers-restore",      // 102.15 in its job
+	} {
+		if !slices.Contains(tests, name) {
+			t.Errorf("%s is no longer a test/peers test; rebalance the peer jobs from fresh times", name)
+		} else if owner[name] != want {
+			t.Errorf("%s runs in %q, want %s", name, owner[name], want)
+		}
+	}
+	for _, id := range []string{"acceptance-peers", "acceptance-peers-distribution", "acceptance-peers-restore"} {
+		if counts[id] == 0 {
+			t.Errorf("%s runs no test/peers test", id)
+		}
+	}
+	t.Logf("%d top-level tests: %v", len(tests), counts)
+}
