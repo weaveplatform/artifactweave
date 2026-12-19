@@ -192,7 +192,8 @@ func (s Stream) Recipients(ctx context.Context, stream string) ([]string, error)
 // AllowsStream admits only the stream's own peer: on the source its edge,
 // which must still report the edge role to be sent anything, and on the
 // edge its source. An edge admits a stream not registered yet from any
-// distribution peer, as its first entry, but only one registers it.
+// distribution peer, as its first entry, but only one registers it. A
+// source receives nothing more on a stream it found diverged (receivesFrom).
 func (s Stream) AllowsStream(ctx context.Context, stream string, p model.Peer, d streamsync.Direction) (bool, error) {
 	j, ok, err := s.job(ctx, stream)
 	switch {
@@ -207,8 +208,29 @@ func (s Stream) AllowsStream(ctx context.Context, stream string, p model.Peer, d
 		return false, nil
 	case j.Role == model.DistributionSource && d == streamsync.Send:
 		return p.EdgeRole, nil
+	case j.Role == model.DistributionSource:
+		return s.receivesFrom(ctx, j)
 	}
 	return true, nil
+}
+
+// receivesFrom refuses the edge's entries once the source's own cursor to
+// it is marked diverged (REC-04, #2580). The edge's status entries are a
+// separate direction the engine still finds healthy: a restored source
+// merely lags on them, so a full sync or the edge's re-push would hand the
+// abort the backup lacks to the job it holds open, depending only on
+// whether the edge's check got through before the restore. The diverged
+// stream carries nothing more (decision 0023); the refusal lets the edge
+// forget it (PushRefused), and the job ends as lost or by maintenance.
+func (s Stream) receivesFrom(ctx context.Context, j model.DistributionJob) (bool, error) {
+	c, err := s.Store.Outbox().Cursor(ctx, j.Peer, j.Stream)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return true, nil
+	case err != nil:
+		return false, fmt.Errorf("peer %s cursor on %s: %w", j.Peer, j.Stream, err)
+	}
+	return c.DivergedAt.IsZero(), nil
 }
 
 // References reports whether one of this instance's entries on stream,

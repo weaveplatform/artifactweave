@@ -12,6 +12,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/distfed"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
+	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 )
@@ -404,15 +405,19 @@ func TestUnitDivergedAndAbandonRefusals(t *testing.T) {
 
 // TestUnitDivergedAndAbandonStoreFaults: a store failure Diverged or
 // Abandon meets is returned, never taken for an answer, and a failed
-// Abandon forgets nothing.
+// Abandon forgets nothing. So is one the source meets reading its cursor
+// before it receives the edge's entries.
 func TestUnitDivergedAndAbandonStoreFaults(t *testing.T) {
 	ctx := t.Context()
-	_, src, _, stream := delivered(t)
+	_, src, edge, stream := delivered(t)
 	for _, name := range []string{"Get", "Cursor", "Applied"} {
 		_, tr := failing(src, name)
 		_, err := tr.Diverged(ctx, stream)
 		wantErr(t, "Diverged "+name, err)
 	}
+	k, _ := failing(src, "Cursor")
+	_, err := k.AllowsStream(ctx, stream, must(src.store.Peers().Get(ctx, edge.id)), streamsync.Receive)
+	wantErr(t, "AllowsStream Cursor", err)
 	for _, name := range []string{"Get", "DeleteStream"} {
 		_, tr := failing(src, name)
 		wantErr(t, "Abandon "+name, tr.Abandon(ctx, stream))
