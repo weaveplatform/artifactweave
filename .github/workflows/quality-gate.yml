@@ -97,6 +97,9 @@ jobs:
       - name: Verify package format inventory
         run: go run ./tools/formatinventory -check
 
+      - name: Verify capability inventory and guards
+        run: go run ./tools/capabilityinventory -check
+
       - name: Verify client connection recipes
         run: |
           python3 -m unittest discover -s tools/depsync -p '*_test.py'
