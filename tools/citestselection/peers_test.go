@@ -13,7 +13,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// TestUnitPeersLaneFollowsPeerAndFederationChanges: both peer jobs run on
+// TestUnitPeersLaneFollowsPeerAndFederationChanges: every peer job runs on
 // every full run and on any change to the harness, the federation module,
 // the access module or the releases module;
 // a change elsewhere, or to documentation alone, leaves it out. A peer root
@@ -136,9 +136,19 @@ func TestUnitPeerWorkflowPartitions(t *testing.T) {
 		"TestAccFederatedClonePostgres", "TestAccFederatedCloneSQLite",
 		"TestAccFederatedRestorePostgres", "TestAccFederatedRestoreSQLite",
 	}
-	for _, tc := range []struct{ id, result, flag, label, dir, logs string }{
-		{"acceptance-peers", "PEERS", "-skip", "Multi-instance scenarios", "accept-peers", "peer-logs"},
-		{"acceptance-peers-restore", "PEERS_RESTORE", "-run", "Peer restore scenarios", "accept-peers-restore", "peer-restore-logs"},
+	for _, tc := range []struct{ id, result, filter, label, dir, logs string }{
+		{
+			"acceptance-peers", "PEERS", `-skip "$PEER_RESTORE_TESTS|$PEER_DISTRIBUTION_TESTS"`,
+			"Multi-instance scenarios", "accept-peers", "peer-logs",
+		},
+		{
+			"acceptance-peers-distribution", "PEERS_DISTRIBUTION", `-run "$PEER_DISTRIBUTION_TESTS"`,
+			"Peer protocol and distribution scenarios", "accept-peers-distribution", "peer-distribution-logs",
+		},
+		{
+			"acceptance-peers-restore", "PEERS_RESTORE", `-run "$PEER_RESTORE_TESTS"`,
+			"Peer restore scenarios", "accept-peers-restore", "peer-restore-logs",
+		},
 	} {
 		job := workflow.Jobs[tc.id]
 		if job.Timeout != 45 || job.ContinueOnError {
@@ -147,7 +157,7 @@ func TestUnitPeerWorkflowPartitions(t *testing.T) {
 		run := required(tc.id, tc.label+" (race, shuffle, coverage)")
 		want := "mkdir -p cover/" + tc.dir + " go test -race -shuffle=on -count=1 -timeout=30m -v " +
 			"-cover -covermode=atomic -coverpkg=github.com/weaveplatform/artifactweave/... " +
-			tc.flag + ` "$PEER_RESTORE_TESTS" ./test/peers/... -args -test.gocoverdir="$PWD/cover/` + tc.dir + `"`
+			tc.filter + ` ./test/peers/... -args -test.gocoverdir="$PWD/cover/` + tc.dir + `"`
 		if got := strings.Join(strings.Fields(strings.ReplaceAll(run.Run, "\\\n", " ")), " "); got != want ||
 			run.Env["ARTIFACTWEAVE_REQUIRE_DOCKER"] != "1" || run.Env["ARTIFACTWEAVE_TEST_PROCESS_LOG_DIR"] != "${{ runner.temp }}/"+tc.logs {
 			t.Errorf("%s lost direct peer execution, coverage or diagnostics: %+v", tc.id, run)
@@ -177,9 +187,9 @@ func TestUnitPeerWorkflowPartitions(t *testing.T) {
 	download := required("coverage", "Download every coverage directory")
 	if download.With["pattern"] != "cover-*" || download.With["path"] != "cover" ||
 		!strings.Contains(required("coverage", "Merge and enforce the gate").Run, "make cover") {
-		t.Fatal("the coverage merge must include both peer artifacts")
+		t.Fatal("the coverage merge must include every peer artifact")
 	}
-	artifacts := required("coverage", "Require both peer coverage artifacts")
+	artifacts := required("coverage", "Require every peer coverage artifact")
 	if runtime.GOOS != "windows" {
 		checkPeerCoverage(t, check.Run, check.Env, artifacts.Run)
 	}
@@ -201,13 +211,13 @@ func checkPeerCoverage(t *testing.T, results string, env map[string]string, arti
 		}
 	}
 	run(results, true)
-	for _, key := range []string{"PEERS_RESULT", "PEERS_RESTORE_RESULT"} {
+	for _, key := range []string{"PEERS_RESULT", "PEERS_DISTRIBUTION_RESULT", "PEERS_RESTORE_RESULT"} {
 		for _, result := range []string{"failure", "cancelled", "skipped"} {
 			run(results, false, key+"="+result)
 		}
 	}
 	var files []string
-	for _, name := range []string{"cover-accept-peers", "cover-accept-peers-restore"} {
+	for _, name := range []string{"cover-accept-peers", "cover-accept-peers-distribution", "cover-accept-peers-restore"} {
 		path := filepath.Join(dir, "cover", name)
 		if err := os.MkdirAll(path, 0o755); err != nil {
 			t.Fatal(err)
