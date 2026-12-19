@@ -295,7 +295,7 @@
       "project": "pipelines",
       "status": "unpublished",
       "reason": "end of life 2025-06-01; no reference family",
-      "reference": "https://docs.jfrog.com/releases/docs/pipeline-deprecation-end-of-life",
+      "reference": "https://releases.jfrog.io/artifactory/legacydocs/JFrog-Pipelines-End-of-Life-Jun-1-2025.pdf",
       "phases": [
         "P40"
       ],
