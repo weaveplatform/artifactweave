@@ -134,7 +134,10 @@ type Problem struct {
 // String returns "<file>: <subject or id>: <message>", without the middle
 // part for a fault of the file as a whole.
 func (p Problem) String() string {
-	return ""
+	if p.Subject == "" {
+		return p.File + ": " + p.Message
+	}
+	return p.File + ": " + p.Subject + ": " + p.Message
 }
 
 // Kind is one entry of the kind table.
@@ -241,13 +244,29 @@ var Files = []FileEntry{
 
 // Row returns the row of the given kind with the given subject, and whether
 // the inventory has one.
-func (inv Inventory) Row(_, _ string) (Row, bool) {
+func (inv Inventory) Row(kind, subject string) (Row, bool) {
+	for _, r := range inv.Files[kind].Rows {
+		if r.Subject == subject {
+			return r, true
+		}
+	}
 	return Row{}, false
 }
 
 // Mapped reports whether the row is mapped: it cites an open gap of gaps, or
 // is delivered or binding. A row that merely exists is not mapped. This is
 // the one definition the guards share.
-func (r Row) Mapped(_ GapFile) bool {
+func (r Row) Mapped(gaps GapFile) bool {
+	if r.Runtime == RuntimeDelivered || r.Runtime == RuntimeBinding {
+		return true
+	}
+	if r.Gap == "" {
+		return false
+	}
+	for _, g := range gaps.Gaps {
+		if g.ID == r.Gap {
+			return g.Status == StatusOpen
+		}
+	}
 	return false
 }

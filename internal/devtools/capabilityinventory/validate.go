@@ -1,8 +1,460 @@
 package capabilityinventory
 
+import (
+	"cmp"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"maps"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// planPath is the plan whose phase headings a gap's phase resolves against.
+const planPath = "docs/implementation/plan.md"
+
+var (
+	areaKey = regexp.MustCompile(`^[A-Z]{2,8}$`)
+	// gapID splits an ID into its area and number without judging either, so
+	// an unknown area and a number that is not four digits are separate
+	// problems.
+	gapID       = regexp.MustCompile(`^GAP-([^-]*)-(.*)$`)
+	gapNumber   = regexp.MustCompile(`^[0-9]{4}$`)
+	phaseHeader = regexp.MustCompile(`(?m)^## (P[0-9]+[a-z]?): `)
+	// acceptanceRoots are the directories a gap's acceptance test may lie
+	// under: the ones that hold acceptance scenarios and TestAcc tests.
+	acceptanceRoots = []string{"test/", "internal/", "pkg/", "api/"}
+)
+
+// resolver resolves an evidence anchor in a file whose path has its suffix.
+// resolve returns an empty string when the anchor names a proof in body, and
+// otherwise what is wrong. unit is the kind's unit_evidence flag.
+type resolver struct {
+	suffix  string
+	resolve func(body []byte, anchor string, unit bool) string
+}
+
+// resolvers is the table of evidence forms, keyed by path suffix. A ticket
+// that needs another form of proof adds one entry.
+var resolvers = []resolver{
+	{suffix: ".feature", resolve: resolveScenario},
+	{suffix: "_test.go", resolve: resolveGoTest},
+}
+
 // Validate applies every rule of the schema reference to inv and returns
-// every problem, sorted. root is the repository root; listed is a guard's
-// unmapped list, and a nil listed accepts nothing.
-func Validate(_ Inventory, _ string, _ func(kind, subject string) bool) []Problem {
-	return nil
+// every problem, sorted by file, then subject, then message; it never stops
+// at the first. root is the repository root that evidence, contract and
+// acceptance paths and docs/implementation/plan.md are resolved against.
+// listed is a guard's unmapped list: a row whose runtime requires a gap and
+// has none is not a problem when listed accepts it. A nil listed accepts
+// nothing.
+func Validate(inv Inventory, root string, listed func(kind, subject string) bool) []Problem {
+	v := &validator{inv: inv, root: root, listed: listed, gaps: map[string]Gap{}, cited: map[string]bool{}}
+	if plan, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(planPath))); err == nil {
+		v.phases = map[string]bool{}
+		for _, m := range phaseHeader.FindAllSubmatch(plan, -1) {
+			v.phases[string(m[1])] = true
+		}
+	}
+	v.gapFile()
+	for _, k := range Kinds {
+		if file, ok := inv.Files[k.Name]; ok {
+			v.kindFile(k, file)
+		}
+	}
+	for _, g := range inv.Gaps.Gaps {
+		if g.Status == StatusOpen && !v.cited[g.ID] {
+			v.report(GapsFile, g.ID, "open gap is cited by no row")
+		}
+	}
+	sortProblems(v.problems)
+	return v.problems
+}
+
+// sortProblems sorts by file, then subject, then message.
+func sortProblems(problems []Problem) {
+	slices.SortFunc(problems, func(a, b Problem) int {
+		return cmp.Or(
+			strings.Compare(a.File, b.File),
+			strings.Compare(a.Subject, b.Subject),
+			strings.Compare(a.Message, b.Message),
+		)
+	})
+}
+
+type validator struct {
+	inv    Inventory
+	root   string
+	listed func(kind, subject string) bool
+	// phases holds every phase with a heading in the plan; nil when the plan
+	// cannot be read, so no phase resolves.
+	phases map[string]bool
+	// gaps holds the gaps by ID; cited the IDs a row cites.
+	gaps     map[string]Gap
+	cited    map[string]bool
+	problems []Problem
+}
+
+func (v *validator) report(file, subject, format string, args ...any) {
+	v.problems = append(v.problems, Problem{File: file, Subject: subject, Message: fmt.Sprintf(format, args...)})
+}
+
+// gapSubject names a gap in a problem: its ID, or its position when it has
+// none.
+func gapSubject(i int, id string) string {
+	if id == "" {
+		return "gaps[" + strconv.Itoa(i) + "]"
+	}
+	return id
+}
+
+func (v *validator) gapFile() {
+	file := v.inv.Gaps
+	if file.Schema != SchemaVersion {
+		v.report(GapsFile, "", "schema must be %d", SchemaVersion)
+	}
+	for _, area := range slices.Sorted(maps.Keys(file.Areas)) {
+		if !areaKey.MatchString(area) {
+			v.report(GapsFile, area, "area key must match [A-Z]{2,8}")
+		}
+	}
+	numbers := map[string][]int{}
+	for i, g := range file.Gaps {
+		subject := gapSubject(i, g.ID)
+		if _, dup := v.gaps[g.ID]; dup {
+			v.report(GapsFile, subject, "duplicate gap ID")
+			continue
+		}
+		v.gaps[g.ID] = g
+		if area, n, ok := v.gapID(subject, g.ID); ok {
+			numbers[area] = append(numbers[area], n)
+		}
+	}
+	for _, area := range slices.Sorted(maps.Keys(numbers)) {
+		slices.Sort(numbers[area])
+		for i, n := range numbers[area] {
+			if n != i+1 {
+				// Contiguity is what makes "never reused" checkable without
+				// history: inside the file a number cannot be freed.
+				v.report(
+					GapsFile,
+					fmt.Sprintf("GAP-%s-%04d", area, n),
+					"numbering of area %s has a hole: GAP-%s-%04d is missing",
+					area, area, i+1,
+				)
+				break
+			}
+		}
+	}
+	for i, g := range file.Gaps {
+		v.gap(gapSubject(i, g.ID), g)
+	}
+}
+
+// gapID checks the form of a gap ID and returns its area and number when
+// both are sound.
+func (v *validator) gapID(subject, id string) (area string, n int, ok bool) {
+	m := gapID.FindStringSubmatch(id)
+	if m == nil {
+		v.report(GapsFile, subject, "gap ID must have the form GAP-<AREA>-<NNNN>")
+		return "", 0, false
+	}
+	ok = true
+	if _, known := v.inv.Gaps.Areas[m[1]]; !known {
+		v.report(GapsFile, subject, "gap ID names unknown area %q; an area is a key of areas", m[1])
+		ok = false
+	}
+	if !gapNumber.MatchString(m[2]) {
+		v.report(GapsFile, subject, "gap ID number %q must be four digits", m[2])
+		return "", 0, false
+	}
+	n, _ = strconv.Atoi(m[2])
+	return m[1], n, ok
+}
+
+func (v *validator) gap(subject string, g Gap) {
+	for _, field := range []struct{ name, value string }{
+		{"title", g.Title}, {"current", g.Current}, {"phase", g.Phase},
+	} {
+		if strings.TrimSpace(field.value) == "" {
+			v.report(GapsFile, subject, "%s is empty", field.name)
+		}
+	}
+	if len(g.Contract) == 0 {
+		v.report(GapsFile, subject, "contract is empty; a gap cites at least one contract source")
+	}
+	for _, entry := range g.Contract {
+		v.contract(subject, entry)
+	}
+	if strings.TrimSpace(g.Phase) != "" && !v.phases[g.Phase] {
+		v.report(GapsFile, subject, "owning phase %q has no heading \"## %s: \" in %s", g.Phase, g.Phase, planPath)
+	}
+	for _, dep := range g.DependsOn {
+		switch {
+		case !strings.HasPrefix(dep, "GAP-"):
+			if !v.phases[dep] {
+				v.report(GapsFile, subject, "depends_on names phase %q, which has no heading in %s", dep, planPath)
+			}
+		case dep == g.ID:
+			v.report(GapsFile, subject, "gap depends on itself")
+		default:
+			if _, known := v.gaps[dep]; !known {
+				v.report(GapsFile, subject, "depends_on names unknown gap %q", dep)
+			}
+		}
+	}
+	if cycle := v.cycle(g.ID); cycle != nil {
+		v.report(GapsFile, subject, "dependency cycle: %s", strings.Join(cycle, " -> "))
+	}
+	v.acceptance(subject, g)
+}
+
+// cycle returns a dependency path from the gap back to itself through at
+// least one other gap, or nil. A gap that names itself is reported apart.
+func (v *validator) cycle(id string) []string {
+	seen := map[string]bool{}
+	var walk func(at string, trail []string) []string
+	walk = func(at string, trail []string) []string {
+		for _, dep := range v.gaps[at].DependsOn {
+			if dep == at {
+				continue
+			}
+			if dep == id {
+				return append(trail, dep)
+			}
+			if _, known := v.gaps[dep]; !known || seen[dep] {
+				continue
+			}
+			seen[dep] = true
+			if found := walk(dep, append(slices.Clone(trail), dep)); found != nil {
+				return found
+			}
+		}
+		return nil
+	}
+	return walk(id, []string{id})
+}
+
+func (v *validator) contract(subject, entry string) {
+	if strings.HasPrefix(entry, "https://") {
+		if u, err := url.Parse(entry); err == nil && u.Host != "" {
+			return
+		}
+	}
+	file, _, _ := strings.Cut(entry, "#")
+	if strings.Contains(entry, "://") || !repoPath(file) {
+		v.report(GapsFile, subject, "contract %q is neither an https:// URL nor a repository path", entry)
+		return
+	}
+	if !v.exists(file) {
+		v.report(GapsFile, subject, "contract path %q does not exist", file)
+	}
+}
+
+func (v *validator) acceptance(subject string, g Gap) {
+	a := g.Acceptance
+	sound := true
+	if !repoPath(a.Path) || !slices.ContainsFunc(acceptanceRoots, func(r string) bool { return strings.HasPrefix(a.Path, r) }) {
+		v.report(GapsFile, subject, "acceptance path %q must lie under test/, internal/, pkg/ or api/", a.Path)
+		sound = false
+	}
+	if !strings.HasSuffix(a.Path, ".feature") && !strings.HasSuffix(a.Path, "_test.go") {
+		v.report(GapsFile, subject, "acceptance path %q must end .feature or _test.go", a.Path)
+		sound = false
+	}
+	switch g.Status {
+	case StatusOpen:
+		if g.ClosedBy != 0 {
+			v.report(GapsFile, subject, "open gap carries closed_by")
+		}
+	case StatusClosed:
+		if g.ClosedBy <= 0 {
+			v.report(GapsFile, subject, "closed gap needs closed_by, the number of the pull request that delivered it")
+		}
+		// While a gap is open its test need not exist. Once it is closed the
+		// test is the proof, so it must resolve as evidence does.
+		if sound {
+			if problem := v.resolve(a.Path, a.Anchor, false); problem != "" {
+				v.report(GapsFile, subject, "closed gap's acceptance test does not resolve: %s", problem)
+			}
+		}
+	default:
+		v.report(GapsFile, subject, "unknown status %q; it is open or closed", g.Status)
+	}
+}
+
+func (v *validator) kindFile(k Kind, file KindFile) {
+	if file.Schema != SchemaVersion {
+		v.report(k.File, "", "schema must be %d", SchemaVersion)
+	}
+	if file.Kind != k.Name {
+		v.report(k.File, "", "kind %q does not match the file, which holds kind %q", file.Kind, k.Name)
+	}
+	seen := map[string]bool{}
+	for i, r := range file.Rows {
+		subject := r.Subject
+		if subject == "" {
+			subject = "rows[" + strconv.Itoa(i) + "]"
+		}
+		if seen[r.Subject] {
+			v.report(k.File, subject, "duplicate subject")
+		}
+		seen[r.Subject] = true
+		v.row(k, subject, r)
+	}
+}
+
+func (v *validator) row(k Kind, subject string, r Row) {
+	if !k.Subject.MatchString(r.Subject) {
+		v.report(k.File, subject, "subject does not match the form of kind %s: %s", k.Name, k.SubjectForm)
+	}
+	if !slices.Contains(SchemaValues, r.Schema) {
+		v.report(k.File, subject, "unknown schema value %q", r.Schema)
+	}
+	switch r.Runtime {
+	case RuntimeDelivered:
+		// Only a test of runtime behaviour makes a row delivered: a spec or
+		// a generated stub is what the schema field records.
+		if r.Gap != "" {
+			v.report(k.File, subject, "delivered row cites a gap")
+		}
+		if len(r.Evidence) == 0 {
+			v.report(k.File, subject, "delivered row has no evidence")
+		}
+	case RuntimeBinding:
+		if !k.Binding {
+			v.report(k.File, subject, "kind %s does not allow runtime binding", k.Name)
+		}
+		if len(r.CoveredBy) == 0 {
+			v.report(k.File, subject, "binding row has no covered_by")
+		}
+		if r.Gap != "" {
+			v.report(k.File, subject, "binding row cites a gap")
+		}
+		if len(r.Evidence) != 0 {
+			v.report(k.File, subject, "binding row carries evidence")
+		}
+	case RuntimePartial, RuntimeStub, RuntimeRefused, RuntimeAbsent, RuntimeInert:
+		if r.Gap == "" && (v.listed == nil || !v.listed(k.Name, r.Subject)) {
+			v.report(k.File, subject, "runtime %s requires a gap", r.Runtime)
+		}
+	default:
+		v.report(k.File, subject, "unknown runtime value %q", r.Runtime)
+	}
+	if r.Gap != "" {
+		v.cited[r.Gap] = true
+		if g, known := v.gaps[r.Gap]; !known {
+			v.report(k.File, subject, "row cites unknown gap %q", r.Gap)
+		} else if g.Status == StatusClosed {
+			v.report(k.File, subject, "row cites closed gap %s", r.Gap)
+		}
+	}
+	if r.Runtime != RuntimeBinding && len(r.CoveredBy) != 0 {
+		v.report(k.File, subject, "covered_by is for a binding row only")
+	}
+	for _, ref := range r.CoveredBy {
+		v.coveredBy(k, subject, ref)
+	}
+	for _, e := range r.Evidence {
+		if problem := v.resolve(e.Path, e.Anchor, k.UnitEvidence); problem != "" {
+			v.report(k.File, subject, "evidence %s", problem)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(r.Attrs)) {
+		if !slices.Contains(k.Attrs, name) {
+			v.report(k.File, subject, "attribute %q is not allowed for kind %s", name, k.Name)
+		}
+	}
+}
+
+// coveredBy checks one "<kind> <subject>" reference of a binding row. A
+// trailing * makes the subject a prefix, which must match at least one row.
+func (v *validator) coveredBy(k Kind, subject, ref string) {
+	kind, target, _ := strings.Cut(ref, " ")
+	rows := v.inv.Files[kind].Rows
+	if prefix, wild := strings.CutSuffix(target, "*"); wild {
+		if !slices.ContainsFunc(rows, func(r Row) bool { return strings.HasPrefix(r.Subject, prefix) }) {
+			v.report(k.File, subject, "covered_by prefix %q matches no row", ref)
+		}
+		return
+	}
+	if !slices.ContainsFunc(rows, func(r Row) bool { return r.Subject == target }) {
+		v.report(k.File, subject, "covered_by %q names a row that does not exist", ref)
+	}
+}
+
+// repoPath reports whether p is a slash-separated path inside the
+// repository: relative, clean and not the root itself.
+func repoPath(p string) bool {
+	return p != "." && fs.ValidPath(p)
+}
+
+func (v *validator) exists(p string) bool {
+	_, err := os.Stat(filepath.Join(v.root, filepath.FromSlash(p)))
+	return err == nil
+}
+
+// resolve returns an empty string when anchor names a proof in the file at
+// p, by the resolver for the path's form, and otherwise what is wrong.
+func (v *validator) resolve(p, anchor string, unit bool) string {
+	if !repoPath(p) {
+		return fmt.Sprintf("path %q is not a repository path", p)
+	}
+	for _, r := range resolvers {
+		if !strings.HasSuffix(p, r.suffix) {
+			continue
+		}
+		body, err := os.ReadFile(filepath.Join(v.root, filepath.FromSlash(p)))
+		if err != nil {
+			return fmt.Sprintf("path %q does not exist", p)
+		}
+		if problem := r.resolve(body, anchor, unit); problem != "" {
+			return p + ": " + problem
+		}
+		return ""
+	}
+	return fmt.Sprintf("path %q has no evidence form; it ends .feature or _test.go", p)
+}
+
+// resolveScenario resolves the exact title of a Scenario or Scenario Outline.
+func resolveScenario(body []byte, anchor string, _ bool) string {
+	for line := range strings.SplitSeq(string(body), "\n") {
+		line = strings.TrimSpace(line)
+		for _, prefix := range []string{"Scenario: ", "Scenario Outline: "} {
+			if title, ok := strings.CutPrefix(line, prefix); ok && title == anchor {
+				return ""
+			}
+		}
+	}
+	return fmt.Sprintf("no scenario titled %q", anchor)
+}
+
+// resolveGoTest resolves a top-level TestAcc function, and a TestUnit
+// function when the kind's unit_evidence flag is on.
+func resolveGoTest(body []byte, anchor string, unit bool) string {
+	switch {
+	case strings.HasPrefix(anchor, "TestUnit"):
+		if !unit {
+			return fmt.Sprintf("%q is a unit test, and the kind's unit_evidence flag is off", anchor)
+		}
+	case !strings.HasPrefix(anchor, "TestAcc"):
+		return fmt.Sprintf("anchor %q must start TestAcc", anchor)
+	}
+	file, err := parser.ParseFile(token.NewFileSet(), "", body, parser.SkipObjectResolution)
+	if err != nil {
+		return "does not parse as Go"
+	}
+	for _, decl := range file.Decls {
+		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == anchor {
+			return ""
+		}
+	}
+	return fmt.Sprintf("no top-level function %s", anchor)
 }
