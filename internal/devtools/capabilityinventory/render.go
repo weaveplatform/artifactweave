@@ -154,6 +154,7 @@ func cell(s string) string {
 func Check(dir, output, root string) []Problem {
 	inv, problems := Load(dir)
 	problems = append(problems, Validate(inv, root, nil)...)
+	problems = append(problems, CheckDeviations(dir, root)...)
 	committed, err := os.ReadFile(output)
 	// A checkout on Windows gives the Markdown CRLF line ends (.gitattributes
 	// pins LF for JSON only), which is not drift.
@@ -186,7 +187,13 @@ func Generate(dir, output, root string) ([]Problem, error) {
 	if err := os.WriteFile(output, Render(inv), 0o600); err != nil {
 		return nil, fmt.Errorf("write the generated Markdown: %w", err)
 	}
-	return Validate(inv, root, nil), nil
+	if err := writeDeviations(dir, root, inv.Gaps); err != nil {
+		return nil, err
+	}
+	problems = Validate(inv, root, nil)
+	problems = append(problems, CheckDeviations(dir, root)...)
+	sortProblems(problems)
+	return problems, nil
 }
 
 // NextID returns the next free gap ID of the area: one more than the highest

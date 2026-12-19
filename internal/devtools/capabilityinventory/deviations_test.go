@@ -220,3 +220,120 @@ func TestUnitDeviationCheckRejects(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitDeviationRuleMessages(t *testing.T) {
+	inv, _ := Load(repopath.Path(t, inventoryDir))
+	reg := readRegister(repopath.Read(t, RegisterPath))
+	base := func() DeviationFile {
+		return readDeviations(t, repopath.Read(t, inventoryDir+"/"+DeviationsFile))
+	}
+	at := func(f *DeviationFile, n int) *DeviationRow {
+		i := slices.IndexFunc(f.Rows, func(r DeviationRow) bool { return r.ID == devID(n) })
+		return &f.Rows[i]
+	}
+	yes, no := true, false
+	cases := []struct {
+		name   string
+		change func(f *DeviationFile)
+		want   string
+	}{
+		{"schema", func(f *DeviationFile) { f.Schema = 2 }, "schema must be 1"},
+		{"retired-without-by", func(f *DeviationFile) { f.Retired[0].By = "" }, "names nothing that retired it"},
+		{"not-retired", func(f *DeviationFile) { f.Retired = nil }, "retired in the register's"},
+		{"bad-range", func(f *DeviationFile) { f.Skipped[0] = [2]int{5, 4} }, "is not a range"},
+		{"above-next", func(f *DeviationFile) { f.NextID-- }, "is not below next_id"},
+		{"twice", func(f *DeviationFile) { f.Rows = append(f.Rows, f.Rows[0]) }, "row occurs twice"},
+		{"no-limits", func(f *DeviationFile) { at(f, 1).LimitsCapability = nil }, "limits_capability is absent"},
+		{"no-reason", func(f *DeviationFile) { at(f, 1).Reason = " " }, "reason is empty"},
+		{"false-with-gap", func(f *DeviationFile) { at(f, 1).Gap = "GAP-DEV-0001" }, "limits no capability has no disposition"},
+		{"unknown-gap", func(f *DeviationFile) { at(f, 9).Gap = "GAP-DEV-9999" }, "not an open gap"},
+		{"gap-mismatch", func(f *DeviationFile) { at(f, 9).Gap = "GAP-DEV-0001" }, "deviation-limits.json cites"},
+		{"gap-with-replacement", func(f *DeviationFile) { at(f, 9).Replacement = at(f, 3).Replacement }, "carries a replacement"},
+		{"gap-without-row", func(f *DeviationFile) {
+			r := at(f, 1)
+			r.LimitsCapability, r.Disposition, r.Gap = &yes, DispositionGap, "GAP-DEV-0001"
+		}, "has no row in deviation-limits.json"},
+		{"replacement-without-name", func(f *DeviationFile) {
+			r := at(f, 3)
+			r.Replacement = &Replacement{Migration: "m"}
+		}, "needs replacement.name"},
+		{"replacement-bad-evidence", func(f *DeviationFile) {
+			rep := *at(f, 3).Replacement
+			rep.Evidence = []ReplacementEvidence{{URL: "u", Mark: "[X]", Checked: "today", States: "s"}}
+			at(f, 3).Replacement = &rep
+		}, "replacement evidence 0 needs"},
+		{"replacement-with-gap", func(f *DeviationFile) { at(f, 3).Gap = "GAP-DEV-0001" }, "cites a gap"},
+		{"unclassified-limit", func(f *DeviationFile) { at(f, 1).LimitsCapability = &yes }, "has no disposition: gap or replacement"},
+		{"clean-false", func(f *DeviationFile) { at(f, 1).LimitsCapability = &no }, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := base()
+			tc.change(&f)
+			got := problemTexts(slices.Concat(registerProblems(reg, f), dispositionProblems(f, inv)))
+			if tc.want == "" {
+				if len(got) != 0 {
+					t.Fatalf("problems:\n%s", strings.Join(got, "\n"))
+				}
+				return
+			}
+			if !slices.ContainsFunc(got, func(p string) bool { return strings.Contains(p, tc.want) }) {
+				t.Fatalf("no problem contains %q; got:\n%s", tc.want, strings.Join(got, "\n"))
+			}
+		})
+	}
+}
+
+func TestUnitDeviationGenerate(t *testing.T) {
+	root, dir := deviationRepo(t)
+	region := func() string {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(RegisterPath)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return readRegister(data).Region
+	}
+	want := region()
+	// A stale table and a deviations.json out of canonical order are both
+	// reported, and Generate rewrites both.
+	edit(t, root, RegisterPath, regionBegin+"\n| ID |", regionBegin+"\n| Stale |")
+	data, err := os.ReadFile(filepath.Join(dir, DeviationsFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, dir, DeviationsFile, strings.Replace(string(data), "  ", "    ", 1))
+	got := problemTexts(CheckDeviations(dir, root))
+	for _, msg := range []string{notCanonical, "the generated table of deviation limits"} {
+		if !slices.ContainsFunc(got, func(p string) bool { return strings.Contains(p, msg) }) {
+			t.Errorf("no problem contains %q; got:\n%s", msg, strings.Join(got, "\n"))
+		}
+	}
+	output := filepath.Join(t.TempDir(), "gaps.md")
+	problems, err := Generate(dir, output, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The copy holds no source tree, so Validate's path rules report the
+	// kind files; only the register's own problems count here.
+	problems = slices.DeleteFunc(problems, func(p Problem) bool {
+		return p.File != DeviationsFile && p.File != RegisterPath
+	})
+	if len(problems) != 0 || region() != want {
+		t.Fatalf("after Generate: %v; region\n%s", problemTexts(problems), region())
+	}
+	// A repository with no register has nothing to check; one with only half
+	// of it is a problem.
+	if got := CheckDeviations(t.TempDir(), t.TempDir()); len(got) != 0 {
+		t.Errorf("empty repository: %v", problemTexts(got))
+	}
+	if err := os.Remove(filepath.Join(dir, DeviationsFile)); err != nil {
+		t.Fatal(err)
+	}
+	if got := CheckDeviations(dir, root); len(got) != 1 {
+		t.Errorf("register without deviations.json: %v", problemTexts(got))
+	}
+	writeFile(t, dir, DeviationsFile, "{\"unknown\": 1}\n")
+	if got := CheckDeviations(dir, root); len(got) != 1 || !strings.Contains(got[0].Message, "does not decode") {
+		t.Errorf("undecodable deviations.json: %v", problemTexts(got))
+	}
+}

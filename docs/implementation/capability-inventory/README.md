@@ -30,9 +30,10 @@ ticket that adds it registers it by name in the file table (`Files` in `schema.g
 | --- | --- | --- |
 | `README.md` | This schema reference | Not read |
 | `gaps.json` | The gap register | Decoded strictly; every gap rule below |
-| The ten kind files below | One file of rows per kind. A kind file may be absent; absent means zero rows | Decoded strictly; every row rule below |
+| The eleven kind files below | One file of rows per kind. A kind file may be absent; absent means zero rows | Decoded strictly; every row rule below |
 | `unmapped-*.json` | The guards' unmapped lists, `unmapped-gaps.json` and `unmapped-clients.json` | Valid JSON; the guard that adds the list owns its shape |
 | `changes.json` | The change guard's record of changes that need an explanation | Valid JSON; the guard owns its shape |
+| `deviations.json` | The classification of every row of the [deviations register](../deviations.md) | Decoded strictly; every rule of [Deviations](#deviations) |
 | `sources/` | Derived facts that a guard compares the inventory with, such as generated name lists | Every file under it is valid JSON; the ticket that adds a file owns its shape |
 
 Only derived facts are committed: names, paths, counts and the project's own wording. A
@@ -54,6 +55,7 @@ One file per kind. Unknown keys are rejected everywhere.
 | `worker-action` | `worker-actions.json` | `<ACTION NAME>` as the Workers catalogue spells it, aliases included: upper case with underscores | no | on | `ticket`, `scenario`, `phase` (an `absent` row only) |
 | `webhook-event` | `webhook-events.json` | `<domain>/<event_type>`, or `<domain>` for a domain that accepts any event type (`curation`) | no | off | `topic` (a `delivered` or `partial` row only) |
 | `consumer` | `consumers.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
+| `deviation` | `deviation-limits.json` | `DV-NNN`, the register ID of a capability-limiting deviation whose disposition is a gap | no | off | none |
 
 A ticket that sets a kind's subject form, allows an attribute or turns `unit_evidence` on edits
 the kind table `Kinds` in `schema.go` and this table together. An attribute the table limits to
@@ -81,6 +83,31 @@ Neither kind has a machine contract: the specifications declare the worker and s
 operations, not the events that fire, so `schema` is `not-applicable` on every row. No gap of
 either kind is owned by a phase that the plan's Build status reports as done or qualified
 (`TestUnitNoEventGapIsOwnedByAClosedPhase`).
+
+### Deviations
+
+`deviations.json` classifies every row of [deviations.md](../deviations.md). It holds `next_id`,
+the number the next register row takes; `retired`, each number whose row was removed, with the
+issue or pull request that retired it (`by`); `skipped`, the `[first, last]` ranges below
+`next_id` that never had a row; and `rows`, one per register row:
+
+| Field | Content |
+| --- | --- |
+| `id` | The register ID |
+| `section` | The register section the row is in |
+| `limits_capability` | `true` when the row removes or refuses something a 7.x user, script or client can do; `false` otherwise. Required |
+| `reason` | One sentence that justifies the value |
+| `disposition` | On a `true` row only: `gap` or `replacement` |
+| `gap` | With `gap`: an open gap, the one the `deviation` row of the same ID cites |
+| `replacement` | With `replacement`: `name`, the newer interface; `evidence`, each `{url, mark, checked, states}` with a research mark (`[S]`, `[D]`, `[KB]`, `[J]` or `[I]`) and a `YYYY-MM-DD` date; and `migration`, the path a user takes |
+
+`-check` fails when a register row has other than six cells or a malformed ID, an ID occurs
+twice, the register's rows or its Retired numbers differ from `rows` or `retired`, a number below
+`next_id` is not exactly one of live, retired or skipped, a `true` row has no valid disposition,
+the `deviation` rows differ from the `gap` dispositions, any file of the repository cites a
+`DV-NNN` that is neither live nor retired, or the register's generated table of deviation limits
+differs from `deviations.json`. `make capability-inventory` rewrites `deviations.json` in
+canonical form (rows and `retired` by ID, `skipped` ascending) and regenerates the table.
 
 ## Kind file
 

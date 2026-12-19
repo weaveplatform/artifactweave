@@ -16,10 +16,13 @@
 //     default: gaps.json (GapFile), one row file per kind (KindFile, named
 //     by Kinds; an absent file is zero rows), and the files the file table
 //     Files accepts without owning (README.md, unmapped-*.json, changes.json
-//     and everything under sources/).
+//     and everything under sources/), and deviations.json (DeviationFile),
+//     the classification of the deviations register.
 //   - The repository root, for the paths that evidence, a gap's contract
 //     and a closed gap's acceptance test name, and for the phase headings of
-//     docs/implementation/plan.md.
+//     docs/implementation/plan.md, the deviations register
+//     docs/implementation/deviations.md, and every file the DV reference
+//     walk reads.
 //   - A guard's listed predicate (Validate): the rows its unmapped list
 //     excuses from citing a gap.
 //
@@ -33,10 +36,15 @@
 //   - Canonical and Write: the canonical bytes of an inventory file, and the
 //     directory rewritten in that form.
 //   - Render: the review surface, docs/implementation/capability-gaps.md.
-//   - Check: Load, Validate with no predicate and the drift of the committed
-//     Markdown, for the command's -check.
-//   - Generate: the directory rewritten and the Markdown written, for the
-//     command without -check; nothing is written from a partial read.
+//   - CheckDeviations: every register rule: the register against
+//     deviations.json, the retired and skipped numbers, the dispositions of
+//     capability-limiting rows, the DV references across the tree and the
+//     drift of the register's generated table.
+//   - Check: Load, Validate with no predicate, CheckDeviations and the
+//     drift of the committed Markdown, for the command's -check.
+//   - Generate: the directory rewritten, the Markdown written and the
+//     register's generated table rewritten, for the command without -check;
+//     nothing is written from a partial read.
 //   - NextID: the next free gap ID of an area.
 //   - Row.Mapped and Inventory.Row: the one definition of a mapped row, and
 //     the lookup the guards share.
@@ -57,6 +65,11 @@
 //     reusing its number is visible only against the merge base (GRD-02).
 //   - A guard's unmapped list, through listed, is the only way for a row to
 //     lack the gap its runtime requires. No flag or comment relaxes a rule.
+//   - A DV number is used once: live, retired or skipped, never two, and
+//     every DV-NNN cited anywhere is live or retired. The reference walk
+//     skips this package, whose tests build IDs that must not resolve.
+//   - A capability-limiting deviation has an open gap or an evidenced
+//     replacement; the deviation kind's rows are exactly its gaps.
 //   - Problems and the generated Markdown use forward slashes and hold no
 //     date and no commit, so they are the same on every OS and every run.
 //
@@ -77,7 +90,8 @@
 // internal/notifications/core/delivery tests keep the rows equal to the
 // action matrix and to the webhook model and topics. The other rows, the
 // guards against other sources and the comparison with the merge base
-// arrive with the other P20 tickets.
+// arrive with the other P20 tickets. MAP-03 (#2540) adds deviations.json,
+// the deviation kind and its DEV gaps, and the register rules.
 //
 // # Testing
 //
@@ -95,6 +109,13 @@
 //     webhook-event row is owned by a phase the plan's Build status reports
 //     done or qualified, a worker-action row's gap has the row's phase, and
 //     the artifact_lifecycle gap is P28's.
+//   - TestUnitDeviationRegisterAgrees, TestUnitDeviationReferencesResolve,
+//     TestUnitDeviationLimitsHaveDisposition: the committed register and
+//     classification agree, every DV reference resolves, and every
+//     capability limit has a disposition, the roadmap's owned rows included.
+//   - TestUnitDeviationCheckRejects, TestUnitDeviationRuleMessages,
+//     TestUnitDeviationGenerate: each register mutation is rejected naming
+//     its ID, each rule's message, and the rewrite of the generated table.
 //   - TestUnitMappedAndRow, TestUnitKindTable, TestUnitEvidenceForms,
 //     TestUnitLoadProblems, TestUnitGenerate: the shared definitions, the
 //     kind table's patterns, the other evidence and read failures, and the

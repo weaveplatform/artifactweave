@@ -235,6 +235,15 @@ var Kinds = []Kind{
 		AttrRuntimes: map[string][]string{"topic": {RuntimeDelivered, RuntimePartial}},
 	},
 	{Name: "consumer", File: "consumers.json", Subject: anySubject, SubjectForm: anySubjectForm},
+	{
+		// One row per capability-limiting deviation whose disposition is a
+		// gap: these rows are what cite the DEV gaps. deviations.json holds
+		// the classification of every deviation.
+		Name:        "deviation",
+		File:        "deviation-limits.json",
+		Subject:     regexp.MustCompile(`^DV-[0-9]{3}$`),
+		SubjectForm: "DV-NNN",
+	},
 }
 
 // The forms a file of the inventory directory can have; Load treats a file
@@ -267,6 +276,9 @@ var Files = []FileEntry{
 	{Name: GapsFile, Form: FormGaps},
 	{Name: "unmapped-*.json", Form: FormJSON},
 	{Name: "changes.json", Form: FormJSON},
+	// The classification of the deviations register; CheckDeviations
+	// decodes it strictly and owns its rules.
+	{Name: DeviationsFile, Form: FormJSON},
 	{Name: "sources/", Form: FormJSON},
 }
 
