@@ -70,6 +70,8 @@
 //     endings and a missing final newline survive.
 //   - TestUnitConvertErrors: a fragment that does not parse and each layout
 //     that cannot be rewritten.
+//   - TestUnitConvertEdges: an empty fragment, a list, an alias, wide
+//     characters, quoted flow text and comments inside a rewritten schema.
 //   - TestUnitResults: the results file round trip and its refusals.
 //   - TestUnitTrialResultsCommitted: the form of the committed results.
 package openapi31
