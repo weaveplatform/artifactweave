@@ -863,8 +863,8 @@ func TestUnitKindTable(t *testing.T) {
 			t.Errorf("kind %s: binding allowed = %t", k.Name, k.Binding)
 		}
 	}
-	if len(Kinds) != 10 {
-		t.Errorf("%d kinds, want 10", len(Kinds))
+	if len(Kinds) != 11 {
+		t.Errorf("%d kinds, want 11", len(Kinds))
 	}
 	for _, tc := range []struct {
 		kind, subject string
@@ -894,6 +894,8 @@ func TestUnitKindTable(t *testing.T) {
 		{"webhook-event", "/deployed", false},
 		{"webhook-event", "artifact//deployed", false},
 		{"webhook-event", "artifact/deployed/x", false},
+		{"deviation", devID(9), true},
+		{"deviation", "DV-9", false},
 		{"client-workflow", "npm/local/publish", true},
 		{"consumer", " padded", false},
 		{"consumer", "", false},
@@ -906,8 +908,8 @@ func TestUnitKindTable(t *testing.T) {
 			t.Errorf("%s subject %q: match = %t, want %t", tc.kind, tc.subject, got, tc.want)
 		}
 	}
-	if slices.ContainsFunc(Kinds, func(k Kind) bool { return k.Name == "deviation" }) {
-		t.Error("kind deviation is registered; MAP-03 registers it")
+	if !slices.ContainsFunc(Kinds, func(k Kind) bool { return k.Name == "deviation" && k.File == "deviation-limits.json" }) {
+		t.Error("kind deviation is not registered with deviation-limits.json; MAP-03 registers it")
 	}
 }
 
