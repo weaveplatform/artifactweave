@@ -66,6 +66,12 @@
     "PUT /mc/api/v1/system/backup/import"
   ],
   "divergent": {
+    "GET /artifactory/api/build": [
+      "missing query parameter projectKey"
+    ],
+    "GET /artifactory/api/build/{}": [
+      "missing query parameter projectKey"
+    ],
     "GET /artifactory/api/docker/{}/v2/_catalog": [
       "missing response 400 property errors[].status",
       "missing response 401 property errors[].status",
