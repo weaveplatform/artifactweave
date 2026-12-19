@@ -317,6 +317,13 @@ func TestUnitSourceCatalogue(t *testing.T) {
 		{"security-jfrog-curation-api", "fetched", []string{"P27"}},
 		{"security-zero-touch-remediation-rest-apis", "fetched", []string{"P27"}},
 		{"security-jfrog-security-apis", "prose-only", nil},
+		{"governance-jfrog-artifactory-evidence-api", "fetched", []string{"P23"}},
+		{"governance-release-lifecycle-management-api", "fetched", []string{"P24"}},
+		{"governance-jfrog-platform-lifecycle-and-stages-api", "fetched", []string{"P24"}},
+		{"governance-apptrust-service-api", "fetched", []string{"P25"}},
+		{"governance-jfrog-unified-policy-service-apis", "fetched", []string{"P25"}},
+		{"governance-evaluation-service-api", "fetched", []string{"P25"}},
+		{"governance-governance-lifecycle-api-reference", "prose-only", nil},
 	} {
 		i := slices.IndexFunc(cat.Sources, func(s specoracle.Source) bool {
 			return s.Slug == want.slug
@@ -334,6 +341,11 @@ func TestUnitSourceCatalogue(t *testing.T) {
 	for _, want := range []wantRoot{
 		{"/xray", []string{"P26", "P27"}},
 		{"/runtime", []string{"P27"}},
+		{"/evidence", []string{"P23"}},
+		{"/lifecycle", []string{"P24"}},
+		{"/apptrust", []string{"P25"}},
+		{"/unifiedpolicy", []string{"P25"}},
+		{"/evaluation", []string{"P25"}},
 	} {
 		i := slices.IndexFunc(cat.Roots, func(r specoracle.Root) bool {
 			return r.Prefix == want.prefix
