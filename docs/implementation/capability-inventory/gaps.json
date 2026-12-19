@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "areas": {
+    "ACC": "Access: identity, authentication, tokens, SCIM, projects",
+    "API": "REST operations of Artifactory core and the platform not covered by another area: items, search, builds, system and configuration, import and export",
+    "CLIENT": "Native-client and JFrog CLI workflows",
+    "DEV": "Recorded deviations that are capability limits",
+    "DIST": "Distribution, release bundles and Release Lifecycle Management",
+    "EST": "Estate and hosted services: Mission Control, MyJFrog, JFConnect, bridges, Pipelines",
+    "EVENT": "Workers actions without a producer and webhook event types without a topic",
+    "FIELD": "Stored-but-inert fields",
+    "FMT": "Package formats and repository classes",
+    "GOV": "Evidence, AppTrust and Unified Policy",
+    "NONREST": "Consumers REST parity cannot see: GraphQL, MCP tools, user plugins",
+    "OPS": "Operations: database, high availability, backup, observability, external integrations",
+    "PROVIDER": "Terraform provider resources and data sources",
+    "REP": "Remote, virtual, replication and federation behaviour",
+    "SEC": "Xray, Advanced Security, Curation and Catalog",
+    "UI": "Web console and UI-only routes",
+    "WRK": "Workers runtime and API"
+  },
+  "gaps": []
+}

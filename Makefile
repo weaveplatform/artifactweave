@@ -251,6 +251,10 @@ client-recipes:
 	python3 tools/depsync/sync.py
 	$(GO) run ./tools/clientrecipes
 
+## capability-inventory: rewrite the capability inventory in canonical form and regenerate capability-gaps.md
+capability-inventory:
+	$(GO) run ./tools/capabilityinventory
+
 ## deps-sync: synchronize current dependency references and generated client evidence
 deps-sync: client-recipes
 
@@ -315,4 +319,4 @@ parity-baseline:
 ## gate: local Go checks with both test kinds; native clients and Terraform are separate targets
 gate: vet lint test accept-go cover vuln build
 
-.PHONY: deps-sync client-recipes api-ledger jfrog-providers oci-conformance docker bundle oracle-inventory scaffold oracle-fetch parity parity-baseline help init fmt fmt-check lint vet test accept-go accept conan-accept e2e cover vuln build generate verify-generate gate terraform deploy-check deploy-docs capture-aql
+.PHONY: deps-sync client-recipes capability-inventory api-ledger jfrog-providers oci-conformance docker bundle oracle-inventory scaffold oracle-fetch parity parity-baseline help init fmt fmt-check lint vet test accept-go accept conan-accept e2e cover vuln build generate verify-generate gate terraform deploy-check deploy-docs capture-aql
