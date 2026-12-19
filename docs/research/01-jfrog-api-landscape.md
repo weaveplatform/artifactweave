@@ -217,10 +217,11 @@ site index could not be read. The remedy is to add a row to `api/oracle-sources.
 `fetched` row with the index added to `Indexes` in `tools/specoracle/main.go`, followed
 by `make oracle-fetch`, `make oracle-inventory` and `make parity-baseline`.
 
-`make oracle-fetch` fills the cache (658 pages and 648 OpenAPI blocks across the 22 families
-listed in `tools/specoracle/main.go`, on 2026-10-18; the Builds family joined in
-[#194](https://github.com/weaveplatform/artifactweave/pull/194)). `make parity` normalises both sides through one walker,
-`internal/specoracle`, and compares every documented operation with
+`make oracle-fetch` fills the cache with the families `var Indexes` in
+`tools/specoracle/main.go` lists; the first line of
+[research 14](14-data-model-inventory.md) gives the page, operation and schema counts of
+the last committed fetch. `make parity` normalises both sides through one walker,
+`internal/devtools/specoracle`, and compares every documented operation with
 `api/*.openapi.yaml`: method and path (parameter names ignored), query and header
 parameters and their enums, request media types and property paths, response status
 codes and property paths. Descriptions are never compared and never stored.
@@ -238,8 +239,11 @@ and native-client acceptance checks in the
 
 At the 2026-10-21 review the committed baseline has 63 missing operations and eight
 operation-shape divergences. The additional project-scoped repository operations and
-upstream-project fields belong to P9/P11. The 22 fetched indexes are not comprehensive
-Security/Governance coverage and do not capture GraphQL or native package workflows.
+upstream-project fields belong to P9/P11. A family is covered only when
+`var Indexes` lists it. REST parity never covers GraphQL, MCP tools, the user-plugin API
+or native package workflows: `api/nonrest-contracts.json`
+([research 42](42-non-rest-contracts.md)) names the first three, and the capability
+inventory owns all four.
 P20's [capability inventory](../implementation/capability-roadmap.md) assigns every
 such gap an owner and adds an unmapped-gap guard. Catalog and OneModel belong to P26,
 PTC to P27, and Mission Control/MyJFrog/JFConnect/bridges and legacy integrations to
