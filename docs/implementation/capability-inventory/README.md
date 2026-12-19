@@ -1,0 +1,241 @@
+# Capability inventory
+
+This directory is the canonical, machine-readable record of what artifactweave does about
+every capability in scope ([decision 0042](../../research/decisions/0042-capability-scope-and-supersession.md)).
+A gap is stated once, here, with its ID, current behaviour, contract source, owning phase,
+dependencies and acceptance test. The generated review surface is
+[capability-gaps.md](../capability-gaps.md); the prose [capability roadmap](../capability-roadmap.md)
+remains the narrative.
+
+`go run ./tools/capabilityinventory -check` verifies everything on this page. It runs in the
+`Select CI tests` job of the quality gate on every pull request, whatever profile the job
+selects. The rules live in `internal/devtools/capabilityinventory`; this page and the tables in
+its `schema.go` are edited together.
+
+Two things are recorded separately on every row, because a schema is not a capability
+([definition of done](../definition-of-done.md#every-phase), item 5):
+
+- `schema`: does a committed machine contract declare the item;
+- `runtime`: does the server do it, with a test that proves it.
+
+A generated stub or a spec alone never makes a row `delivered`. Only evidence that names an
+existing test of runtime behaviour does.
+
+## Files
+
+The file table says what the directory may hold. Any other file fails the check until the
+ticket that adds it registers it by name in the file table (`Files` in `schema.go`).
+
+| File | Content | Checked as |
+| --- | --- | --- |
+| `README.md` | This schema reference | Not read |
+| `gaps.json` | The gap register | Decoded strictly; every gap rule below |
+| The ten kind files below | One file of rows per kind. A kind file may be absent; absent means zero rows | Decoded strictly; every row rule below |
+| `unmapped-*.json` | The guards' unmapped lists, `unmapped-gaps.json` and `unmapped-clients.json` | Valid JSON; the guard that adds the list owns its shape |
+| `changes.json` | The change guard's record of changes that need an explanation | Valid JSON; the guard owns its shape |
+| `sources/` | Derived facts that a guard compares the inventory with, such as generated name lists | Every file under it is valid JSON; the ticket that adds a file owns its shape |
+
+Only derived facts are committed: names, paths, counts and the project's own wording. A
+contract is cited by URL or path and never copied.
+
+## Kinds
+
+One file per kind. Unknown keys are rejected everywhere.
+
+| Kind | File | Row subject | `binding` allowed | `unit_evidence` | Attributes |
+| --- | --- | --- | --- | --- | --- |
+| `operation` | `operations.json` | `<METHOD> <path>`. For a route the API ledger lists: its `route` string, verbatim. For an operation only JFrog's catalogue lists: its `key` in `api/oracle-inventory.json`, verbatim (parameters written `{}`) | yes | off | none |
+| `refusal` | `refusals.json` | `<repository path of a .go file>#<enclosing top-level function>`, the function written `Func` or `(Recv).Method`, or `package` for a package-level declaration | yes | off | none |
+| `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | none |
+| `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | none |
+| `client-workflow` | `client-workflows.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
+| `provider-resource` | `provider-resources.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
+| `inert-field` | `inert-fields.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
+| `worker-action` | `worker-actions.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
+| `webhook-event` | `webhook-events.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
+| `consumer` | `consumers.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
+
+A ticket that sets a kind's subject form, allows an attribute or turns `unit_evidence` on edits
+the kind table `Kinds` in `schema.go` and this table together.
+
+## Kind file
+
+```json
+{
+  "schema": 1,
+  "kind": "operation",
+  "rows": [
+    {
+      "subject": "GET /access/api/v1/scim/v2/Users",
+      "schema": "present",
+      "runtime": "stub",
+      "gap": "GAP-ACC-0001"
+    }
+  ]
+}
+```
+
+The file's `schema` is 1 and its `kind` is the kind its file name belongs to. A row has exactly
+one `gap`; an item with several scopes is written as one row per scope.
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `subject` | yes | Unique within the file; matches the kind's subject form |
+| `schema` | yes | `present` (a committed machine contract declares the item), `absent` (none does), `divergent` (one does and it differs from JFrog's published definition), `not-applicable` (the kind has no machine contract) |
+| `runtime` | yes | One of the seven values below |
+| `gap` | see the rules below | The ID of an open gap in `gaps.json` |
+| `evidence` | see the rules below | List of `{"path": …, "anchor": …}`; each must resolve |
+| `covered_by` | `binding` only | List of `<kind> <subject>` references to other rows; a trailing `*` matches every subject with that prefix and must match at least one |
+| `attrs` | no | String-to-string map. The kind table lists the attribute names each kind allows; any other name is rejected |
+| `note` | no | One line in the project's own words |
+
+### Runtime values
+
+| Value | Meaning | Rule |
+| --- | --- | --- |
+| `delivered` | The server does it and a test proves it | No `gap`. At least one `evidence` entry |
+| `partial` | Some of the contract works | `gap` required; `evidence` optional |
+| `stub` | Routed, answers the generated or hand-written 501 | `gap` required |
+| `refused` | Hand-written code refuses it (501 or a 4xx naming the unsupported feature) | `gap` required |
+| `absent` | Not routed, not registered, or no code | `gap` required |
+| `inert` | Stored and returned, changes no behaviour | `gap` required |
+| `binding` | Not a capability of its own; the rows it names own its behaviour. For an `operation`: a wildcard or all-method mount, or a second pattern for an inventoried operation. For a `refusal`: a 501 that guards a missing dependency inside an operation whose own row states what the server does | Kinds `operation` and `refusal` only. `covered_by` required. No `gap`, no `evidence` |
+
+A row may cite only a gap that exists and is open.
+
+### Evidence
+
+`path` is a repository path that exists. The anchor is resolved by the path's form:
+
+- `*.feature`: the exact title of a `Scenario:` or `Scenario Outline:`;
+- `*_test.go`: a top-level function in that file whose name starts `TestAcc`. For a kind whose
+  `unit_evidence` flag is on, a function whose name starts `TestUnit` also resolves. The flag
+  is off for every kind today.
+
+A ticket that needs another form of proof adds a resolver to the table in `validate.go`.
+
+### Mapped and unmapped rows
+
+A row is *mapped* when it cites an open gap, or is `delivered` or `binding`. A row that merely
+exists is not mapped. The library exports that one definition as `Row.Mapped(gaps)`, with
+`Inventory.Row(kind, subject)` to find a row.
+
+A row whose `runtime` requires a gap and has none is *unmapped*. "`gap` required" has one
+exception: the guard that carries the row on its unmapped list says so. `Validate` takes a
+predicate `listed(kind, subject string) bool`; an unmapped row the predicate accepts is not a
+problem. A guard's unmapped list is the only way to be unmapped: no flag, environment variable
+or comment relaxes a rule.
+
+The unmapped lists belong to the guards, not to this schema: `unmapped-gaps.json` and
+`unmapped-clients.json`, in this directory, each holding keys in the `<kind> <subject>` form.
+The guards own the lists' shape, the rule that a listed item that is mapped is stale, the
+predicate they pass to `Validate`, and the comparison with the merge base that lets a list only
+shrink. An item with no row at all is also the guards' question. Until a guard exists the
+command passes a predicate that accepts nothing, so the check is strict.
+
+## Gap register
+
+`gaps.json`:
+
+```json
+{
+  "schema": 1,
+  "areas": {"ACC": "Access: identity, authentication, tokens, SCIM, projects"},
+  "gaps": [
+    {
+      "id": "GAP-ACC-0001",
+      "title": "SCIM user and group provisioning",
+      "current": "The 16 /access/api/v1/scim operations answer the generated 501.",
+      "contract": ["https://docs.jfrog.com/…", "docs/research/05-platform-identity-and-security-apis.md"],
+      "phase": "P22",
+      "depends_on": ["P21"],
+      "acceptance": {
+        "path": "test/acceptance/features/scim.feature",
+        "anchor": "An identity provider provisions and deactivates a user",
+        "proves": "A SCIM client creates, updates and deactivates a user and the user's tokens stop working."
+      },
+      "status": "open"
+    }
+  ]
+}
+```
+
+(The example is compact; the canonical form below writes one list item per line.)
+
+| Field | Rule |
+| --- | --- |
+| `id` | `GAP-<AREA>-<NNNN>`; `<AREA>` is a key of `areas`; `<NNNN>` is four digits. Within an area the numbers are exactly 0001 to N with no hole, so a row is never deleted. A closed gap keeps its row for ever |
+| `title` | One line, the project's own words |
+| `current` | What artifactweave does today, one or two sentences |
+| `contract` | At least one entry. Each is an `https://` URL, or a repository path that exists, optionally followed by `#fragment` |
+| `phase` | Exactly one phase. `docs/implementation/plan.md` has a heading `## <phase>: ` |
+| `depends_on` | Always present, may be `[]`. Each entry is the `id` of another gap or a phase that resolves as `phase` does. No gap depends on itself, directly or through other gaps |
+| `acceptance` | `path` ends `.feature` or `_test.go` and lies under `test/`, `internal/`, `pkg/` or `api/`; `anchor` is the scenario title or `TestAcc…` function that will prove the gap closed; `proves` is one sentence. While the gap is open the file and anchor need not exist. Once it is closed they must resolve as evidence does |
+| `status` | `open` or `closed` |
+| `closed_by` | Required when `closed`, forbidden when `open`: the number of the pull request that delivered it |
+
+A gap may be cited by rows of several kinds; a gap's kinds are derived from the rows that cite
+it and are not stored. One gap normally covers many rows (all SCIM operations, not one gap per
+operation). An open gap that no row cites, and a closed gap that a row still cites, both fail.
+"Later" without an owner is not a disposition: every gap has one owning phase that the plan has
+a heading for.
+
+### Areas
+
+An area is a namespace for IDs. Each key matches `[A-Z]{2,8}`; adding one is a reviewed edit to
+`areas` in `gaps.json`.
+
+| Area | Covers |
+| --- | --- |
+| `ACC` | Access: identity, authentication, tokens, SCIM, projects |
+| `API` | REST operations of Artifactory core and the platform not covered by another area: items, search, builds, system and configuration, import and export |
+| `FMT` | Package formats and repository classes |
+| `REP` | Remote, virtual, replication and federation behaviour |
+| `DIST` | Distribution, release bundles and Release Lifecycle Management |
+| `GOV` | Evidence, AppTrust and Unified Policy |
+| `SEC` | Xray, Advanced Security, Curation and Catalog |
+| `WRK` | Workers runtime and API |
+| `EVENT` | Workers actions without a producer and webhook event types without a topic |
+| `OPS` | Operations: database, high availability, backup, observability, external integrations |
+| `EST` | Estate and hosted services: Mission Control, MyJFrog, JFConnect, bridges, Pipelines |
+| `UI` | Web console and UI-only routes |
+| `NONREST` | Consumers REST parity cannot see: GraphQL, MCP tools, user plugins |
+| `CLIENT` | Native-client and JFrog CLI workflows |
+| `PROVIDER` | Terraform provider resources and data sources |
+| `FIELD` | Stored-but-inert fields |
+| `DEV` | Recorded deviations that are capability limits |
+
+**Choosing an area.** Choose by the kind of gap, not by who will close it: an area implies no
+owner, which is the `phase`. Take the most specific area that describes what is missing; `API`
+is for REST operations that no other area covers. A gap keeps its ID, and so its area, for
+ever, even when its phase moves.
+
+### Gap IDs are never reused
+
+- The contiguity rule is what makes "never reused" checkable without history: within the file
+  an ID cannot be freed. Deleting the highest-numbered gap and reusing its number is invisible
+  to this checker; the change guard catches it against the merge base.
+- Two open pull requests can both take the same next ID. The one that rebases second renumbers
+  its new gaps and the rows that cite them. Those IDs were never on main, so this is not reuse.
+
+## Canonical form
+
+Two-space indent; rows sorted by `subject` and gaps by `id`; the keys of a row and of a gap in
+the order of the field tables above (a row: `subject`, `schema`, `runtime`, `gap`, `evidence`,
+`covered_by`, `attrs`, `note`); `attrs` keys sorted by name; empty optional fields omitted; one
+trailing newline. `-check` fails when a file is not byte-identical to its canonical form.
+`make capability-inventory` rewrites every file in it.
+
+## How to add a row
+
+1. For a new gap, run `go run ./tools/capabilityinventory -next <AREA>` to get the next free ID,
+   such as `GAP-ACC-0001`, and add the gap to `gaps.json` with every field of the table above.
+2. Edit the kind's file: add the row, citing the gap, or as `delivered` with evidence that
+   names an existing test.
+3. Run `make capability-inventory`. It rewrites the JSON files in canonical form, regenerates
+   [capability-gaps.md](../capability-gaps.md) and prints every problem.
+4. Commit the JSON and the Markdown together. `go run ./tools/capabilityinventory -check` is
+   what CI runs.
+
+When a gap is delivered, close it in place: set `status` to `closed` and `closed_by` to the pull
+request's number, and move its rows to `delivered` with evidence. The gap's row stays.
