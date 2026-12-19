@@ -123,6 +123,7 @@ type Acceptance struct {
 
 // Problem is one fault of the inventory. File is a slash-separated name: a
 // file of the inventory directory, or the generated Markdown for drift.
+// A format rule that cannot read its sources reports under formats.json.
 // Subject is the row subject or gap ID the fault belongs to, empty for a
 // fault of the file as a whole.
 type Problem struct {
@@ -200,6 +201,9 @@ var Kinds = []Kind{
 		File:        "formats.json",
 		Subject:     regexp.MustCompile(`^[a-z0-9]+/[LRVF]$`),
 		SubjectForm: "<package type>/<L, R, V or F>",
+		// client is the format inventory's client; recipe says which of the
+		// recipe's publish and install classes name the pair's class.
+		Attrs: []string{"client", "recipe"},
 	},
 	{Name: "client-workflow", File: "client-workflows.json", Subject: anySubject, SubjectForm: anySubjectForm},
 	{Name: "provider-resource", File: "provider-resources.json", Subject: anySubject, SubjectForm: anySubjectForm},
