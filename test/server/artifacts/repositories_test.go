@@ -741,6 +741,31 @@ func TestAccRepositoriesAs7x(t *testing.T) {
 		400,
 	)
 	create("hex-federated", `{"rclass":"federated","packageType":"hex"}`, 200)
+	// A client may federate build info, as the federated package-type page
+	// lists buildinfo; 6.20 refuses a remote or virtual build-info
+	// repository and a second local one, and 7.x creates the local ones
+	// itself (#2583).
+	create("builds-federated", `{"rclass":"federated","packageType":"buildinfo"}`, 200)
+	create("builds-local", `{"rclass":"local","packageType":"buildinfo"}`, 400)
+	create(
+		"builds-remote",
+		`{"rclass":"remote","packageType":"buildinfo","url":"https://up.example"}`,
+		400,
+	)
+	create("builds-virtual", `{"rclass":"virtual","packageType":"buildinfo"}`, 400)
+	type listed struct{ Key, Type, PackageType string }
+	var builds []listed
+	jsonBody(
+		t,
+		w.do("GET", "/artifactory/api/repositories?packageType=buildinfo", "admin", ""),
+		&builds,
+	)
+	if !slices.Equal(builds, []listed{
+		{api.BuildInfoRepository, "LOCAL", "BuildInfo"},
+		{"builds-federated", "FEDERATED", "BuildInfo"},
+	}) {
+		t.Errorf("build-info list %+v", builds)
+	}
 	if c := w.stored("tf-federated"); c.TerraformType != repo.TerraformModule {
 		t.Errorf("federated terraformType %q", c.TerraformType)
 	}
