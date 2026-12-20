@@ -101,6 +101,7 @@ assigns implementation work and names what could not be verified from public sou
 | [33-package-formats.md](33-package-formats.md) | P9b LuaRocks, NVIDIA NIM, Skills, Agent Plugins and Agent Packages: class matrix, native contracts, SaaS/self-managed boundary, owner tickets and P19 captures |
 | [34-vcs.md](34-vcs.md) | VCS remote archive and ref REST contract, GitLab subgroup path evidence, upstream/security boundaries and inferred response shapes |
 | [41-open-metrics-7x.md](41-open-metrics-7x.md) | Artifactory, Distribution and Workers metrics, permissions, exposition, family inventory and P18 assignments |
+| [42-non-rest-contracts.md](42-non-rest-contracts.md) | The contracts the spec oracle cannot see: OneModel GraphQL services, JFrog MCP Server tools and user-plugin execution points; where each is published, how `api/nonrest-contracts.json` was built, limits and owners |
 | [glossary.md](glossary.md) | Terms used across the set |
 | [decisions/](decisions/README.md) | Decision records, with their index |
 

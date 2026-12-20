@@ -503,3 +503,207 @@ func TestUnitParentURLAndSections(t *testing.T) {
 		t.Fatalf("sections (-want +got):\n%s", diff)
 	}
 }
+
+// siteIndex is the shape of docs.jfrog.com/llms.txt: each project links its
+// own index, its guides, and the index of each API family of its reference.
+const siteIndex = `# Welcome to JFrog Docs Documentation
+
+## Binary Management
+
+- [Binary Management]({URL}/artifactory/llms.txt)
+
+### Guides
+
+- [Artifactory]({URL}/artifactory/docs/artifactory/llms.txt)
+
+### API Reference
+
+- [API Reference index]({URL}/artifactory/reference/llms.txt): full section index
+- [JFrog Artifactory Repositories API]({URL}/artifactory/reference/repositories-api/llms.txt)
+- [Artifacts & Storage API]({URL}/artifactory/reference/artifacts-storage-api/llms.txt)
+- [Artifacts & Storage API again]({URL}/artifactory/reference/artifacts-storage-api/llms.txt)
+
+## JFrog Security
+
+- [Xray REST APIs]({URL}/security/reference/xray-rest-apis/llms.txt)
+- [A page, not an index]({URL}/security/reference/xray-rest-apis/summary.md)
+- [Deeper than a family]({URL}/security/reference/xray-rest-apis/v2/llms.txt)
+- [Upper case is no family slug]({URL}/security/reference/Xray/llms.txt)
+`
+
+// TestAccFetchRecordsListedFamilies: the site index is the only place a
+// family JFrog adds shows up before someone edits Indexes, so Fetch records
+// the family indexes it lists, and records a failure to read it instead of
+// failing the crawl.
+func TestAccFetchRecordsListedFamilies(t *testing.T) {
+	newSite := func(t *testing.T) (*docsSite, string) {
+		t.Helper()
+		site := newDocsSite(t, map[string]string{"getstorageitem": theirRepoPage})
+		site.index(
+			"/artifactory/reference/artifacts-storage-api/llms.txt",
+			http.StatusOK,
+			"- [Get Storage Item]({URL}/artifactory/reference/getstorageitem.md): d\n",
+		)
+		return site, site.url("/artifactory/reference/artifacts-storage-api/llms.txt")
+	}
+	fetch := func(t *testing.T, site *docsSite, dir, index, siteIndex string) Manifest {
+		t.Helper()
+		m, err := Fetch(context.Background(), FetchOptions{
+			Indexes:   []string{index},
+			CacheDir:  dir,
+			Client:    site.server.Client(),
+			Delay:     time.Millisecond,
+			Retries:   3,
+			SiteIndex: siteIndex,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	onDisk := func(t *testing.T, dir string) (Manifest, string) {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join(dir, ManifestFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := ReadManifest(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m, string(raw)
+	}
+
+	t.Run("a site index that lists three families", func(t *testing.T) {
+		site, index := newSite(t)
+		site.index("/llms.txt", http.StatusOK, siteIndex)
+		dir := t.TempDir()
+		m := fetch(t, site, dir, index, site.url("/llms.txt"))
+		want := []string{
+			site.url("/artifactory/reference/artifacts-storage-api/llms.txt"),
+			site.url("/artifactory/reference/repositories-api/llms.txt"),
+			site.url("/security/reference/xray-rest-apis/llms.txt"),
+		}
+		if diff := cmp.Diff(want, m.Listed); diff != "" {
+			t.Errorf("Listed (-want +got):\n%s", diff)
+		}
+		if m.ListedError != "" {
+			t.Errorf("ListedError = %q, want none", m.ListedError)
+		}
+		written, _ := onDisk(t, dir)
+		if diff := cmp.Diff(want, written.Listed); diff != "" {
+			t.Errorf("the manifest on disk lists (-want +got):\n%s", diff)
+		}
+		if m.Blocks() != 1 {
+			t.Errorf("blocks = %d, want the family's page", m.Blocks())
+		}
+	})
+
+	t.Run("a site index that answers 500 three times", func(t *testing.T) {
+		site, index := newSite(t)
+		site.parent("/llms.txt", http.StatusInternalServerError, "down")
+		dir := t.TempDir()
+		m := fetch(t, site, dir, index, site.url("/llms.txt"))
+		if len(m.Listed) != 0 || !strings.Contains(m.ListedError, "giving up after 3 attempts") {
+			t.Errorf("Listed %v, ListedError %q; want none and the give-up", m.Listed, m.ListedError)
+		}
+		if n := site.parents["/llms.txt"].Load(); n != 3 {
+			t.Errorf("the site index was read %d times, want 3", n)
+		}
+		written, _ := onDisk(t, dir)
+		if written.ListedError != m.ListedError {
+			t.Errorf("the manifest on disk has ListedError %q", written.ListedError)
+		}
+		// The crawl itself is whole: a failed site index is not a failed fetch.
+		if m.Blocks() != 1 || CheckFamilies(dir) != nil {
+			t.Errorf("blocks = %d, CheckFamilies = %v", m.Blocks(), CheckFamilies(dir))
+		}
+	})
+
+	t.Run("a site index that answers 404", func(t *testing.T) {
+		site, index := newSite(t)
+		site.index("/llms.txt", http.StatusNotFound, "Not Found")
+		m := fetch(t, site, t.TempDir(), index, site.url("/llms.txt"))
+		if len(m.Listed) != 0 || !strings.Contains(m.ListedError, "status 404") {
+			t.Errorf("Listed %v, ListedError %q; want none and status 404", m.Listed, m.ListedError)
+		}
+	})
+
+	t.Run("no site index", func(t *testing.T) {
+		site, index := newSite(t)
+		site.parent("/llms.txt", http.StatusOK, siteIndex)
+		dir := t.TempDir()
+		m := fetch(t, site, dir, index, "")
+		_, raw := onDisk(t, dir)
+		if len(m.Listed) != 0 || m.ListedError != "" || strings.Contains(raw, "listed") {
+			t.Errorf("a fetch without a site index wrote a listing:\n%s", raw)
+		}
+		if n := site.parents["/llms.txt"].Load(); n != 0 {
+			t.Errorf("the site index was read %d times, want 0", n)
+		}
+	})
+}
+
+// TestUnitCheckListed: listed implies catalogued, one error per family that
+// is not; and a manifest that cannot show what the site lists is an error,
+// never a pass.
+func TestUnitCheckListed(t *testing.T) {
+	write := func(t *testing.T, m Manifest) string {
+		t.Helper()
+		data, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, ManifestFile), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	const (
+		a = "https://d/artifactory/reference/a/llms.txt"
+		b = "https://d/security/reference/b/llms.txt"
+		c = "https://d/security/reference/c/llms.txt"
+	)
+	listed := write(t, Manifest{Listed: []string{a, b, c}})
+
+	// A catalogue may hold more than the site lists: retired indexes stay.
+	if err := CheckListed(listed, []string{c, "https://d/retired/llms.txt", b, a}); err != nil {
+		t.Errorf("every listed family is catalogued: %v", err)
+	}
+
+	err := CheckListed(listed, []string{b})
+	if !errors.Is(err, ErrUncataloguedFamily) || errors.Is(err, ErrSiteIndex) {
+		t.Fatalf("CheckListed = %v, want ErrUncataloguedFamily", err)
+	}
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok || len(joined.Unwrap()) != 2 {
+		t.Fatalf("CheckListed = %v, want one error for each of the two families", err)
+	}
+	for i, want := range []string{a, c} {
+		one := joined.Unwrap()[i]
+		var u *UncataloguedError
+		if !errors.Is(one, ErrUncataloguedFamily) || !errors.As(one, &u) || u.Index != want ||
+			!strings.Contains(one.Error(), want) {
+			t.Errorf("error %d = %v, want one naming %s", i, one, want)
+		}
+	}
+	if strings.Contains(err.Error(), b) {
+		t.Errorf("the catalogued family is named: %v", err)
+	}
+
+	failed := write(t, Manifest{ListedError: "https://d/llms.txt: giving up after 3 attempts"})
+	if err := CheckListed(failed, []string{a}); !errors.Is(err, ErrSiteIndex) ||
+		!strings.Contains(err.Error(), "giving up after 3 attempts") {
+		t.Errorf("a failed site index = %v, want ErrSiteIndex with the reason", err)
+	}
+	// A manifest from before Fetch read the site index, or a fetch without
+	// one, cannot show an uncatalogued family.
+	if err := CheckListed(write(t, Manifest{}), []string{a}); !errors.Is(err, ErrSiteIndex) {
+		t.Errorf("a manifest with no listing = %v, want ErrSiteIndex", err)
+	}
+	if err := CheckListed(t.TempDir(), []string{a}); err == nil ||
+		errors.Is(err, ErrSiteIndex) || errors.Is(err, ErrUncataloguedFamily) {
+		t.Errorf("a cache without a manifest = %v, want the read error", err)
+	}
+}
