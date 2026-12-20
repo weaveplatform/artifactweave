@@ -4,7 +4,7 @@
 
 Read the [common setup and credential rules](README.md) first. [All recipes](index.md).
 
-Client: **JFrog CLI 2.131.0; Cursor installation adapter**. Registered classes: **local**.
+Client: **JFrog CLI 2.131.0; Cursor installation adapter**. Registered classes: **local, federated**.
 
 Endpoint: `${AW_URL}/artifactory/${AW_REPO}/cursor-marketplace.json`
 
@@ -73,11 +73,11 @@ env HOME="$AW_PLUGIN_HOME" jf agent plugins install hello-standard --harness cur
 
 ## Limits
 
-Classes outside **local** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
+Classes outside **local, federated** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
 
 - Claude marketplace JSON and ZIP authorization are tested, but this recipe claims the actual Cursor adapter install performed by JFrog CLI, not a Claude desktop install.
 - vscode-marketplace.json is served and tested as JSON, but no pinned client reads it: JFrog CLI installs --harness vscode from marketplace.json, and VS Code has no native connection to an HTTP marketplace of ZIP sources.
-- Remote, virtual and federated classes are unsupported.
+- Remote and virtual classes are unsupported. A federated repository can be created, as Artifactory 7.x allows, but the plugin API does not serve it yet.
 
 ## Verification sources
 

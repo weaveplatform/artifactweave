@@ -37,7 +37,7 @@
     ]
   },
   "limitations": [
-    "Local and federated P2 classes are unsupported.",
+    "The local P2 class is unsupported. A federated P2 repository can be created, as Artifactory 7.x allows, but no P2 client is proved against it.",
     "An anonymous grant makes the allowed repository content publicly readable; only use it for content the operator intends to expose.",
     "Earlier P2 tests used a TLS credential-injecting gateway; the explicit-grant recipe has a separate acceptance scenario."
   ],

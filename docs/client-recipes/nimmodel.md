@@ -4,7 +4,7 @@
 
 Read the [common setup and credential rules](README.md) first. [All recipes](index.md).
 
-Client: **curl for metadata; crane 0.22.1 for the paired image**. Registered classes: **remote**.
+Client: **curl for metadata; crane 0.22.1 for the paired image**. Registered classes: **remote, federated**.
 
 Endpoint: `${AW_URL}/artifactory/api/nimmodel/${AW_REPO}/v2/nim/metadata`
 
@@ -50,10 +50,11 @@ crane pull --format oci "$AW_REGISTRY/$AW_IMAGE_REPO/nim/meta/llama:1.3" "$AW_WO
 
 ## Limits
 
-Classes outside **remote** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
+Classes outside **remote, federated** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
 
 - The retained proof is metadata HTTP plus a real registry-client pull. It is not proof that the NGC CLI can be pointed at artifactweave.
 - NIM metadata and Docker image caches are separate; both must be warmed before an offline transfer.
+- A federated NIM repository can be created, as Artifactory 7.x allows, but the NIM API does not serve it.
 
 ## Verification sources
 

@@ -27120,7 +27120,7 @@ components:
         packageType:
           allOf:
             - $ref: '#/components/schemas/PackageTypeFederated'
-          description: Optional within this object. Package types a federated repository may serve. Every type is allowed except terraformbackend, vcs, p2, hex, aieditorextensions and jetbrainsplugins. Defaults to generic. A type without a package handler is stored and echoed only.
+          description: Optional within this object. Package types a federated repository may serve. Every type is allowed except terraformbackend. Defaults to generic. A type without a package handler is stored and echoed only.
         primaryKeyPairRef:
           description: Optional within this object. Name of the key pair used to sign metadata for formats that need it (Debian, RPM, Alpine, Terraform provider packages). Must name an existing key pair, a GPG pair on a Terraform repository whose terraformType is PROVIDER. An ECDSA pair on an npm repository signs each version's dist.signatures, and changing it queues a reindex that signs every version again (decision 0034).
           type: string
@@ -28665,7 +28665,7 @@ components:
         - includedPackages
       type: object
     PackageTypeFederated:
-      description: Package types a federated repository may serve. Every type is allowed except terraformbackend, vcs, p2, hex, aieditorextensions and jetbrainsplugins.
+      description: Package types a federated repository may serve. Every type is allowed except terraformbackend.
       enum:
         - alpine
         - cargo
@@ -28702,10 +28702,18 @@ components:
         - ansible
         - bazelmodules
         - generic
+        - vcs
+        - p2
+        - hex
         - nix
         - machinelearning
+        - aieditorextensions
+        - jetbrainsplugins
         - releasebundles
         - luarocks
+        - nimmodel
+        - skills
+        - agentplugins
         - agentpackages
       type: string
     PackageTypeLocal:

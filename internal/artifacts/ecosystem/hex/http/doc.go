@@ -17,8 +17,8 @@
 // # Inputs
 //
 //   - Driving: the server, which mounts Protocol through the router kit
-//     (pkgroute) for repositories of package type hex, local, remote or
-//     virtual. A tarball is published through the generic item routes, not
+//     (pkgroute) for repositories of package type hex, local, federated,
+//     remote or virtual. A tarball is published through the generic item routes, not
 //     through this protocol; the format's Handler admits it there.
 //   - Driven: the router kit (pkgroute.Kit), whose store (pkgroute.Store)
 //     the handlers also reach through DB(), and which resolves the
@@ -35,7 +35,7 @@
 //   - Protocol and Options: the routes, the source of each repository
 //     class and the Artifactory error profile.
 //   - Answers: the public key as PEM; names, versions and packages/NAME,
-//     signed; and tarballs: a local repository's stored item, a remote's
+//     signed; and tarballs: a local or federated repository's stored item, a remote's
 //     upstream tarball once it matches its signed release, or the first
 //     member of a virtual repository, in order, that the caller may read
 //     and that holds it.

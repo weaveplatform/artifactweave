@@ -274,8 +274,8 @@ func TestUnitHexAdmissionAuthenticatesPackageBytesAndClass(t *testing.T) {
 	}
 	federated := c
 	federated.Class = repo.Federated
-	if _, err := h.Admit(ctx, env, federated, w); err == nil {
-		t.Fatal("unsupported federated Hex write accepted")
+	if _, err := h.Admit(ctx, env, federated, w); err != nil {
+		t.Fatalf("federated Hex package rejected: %v", err)
 	}
 	for _, path := range []string{"versions", "packages/decimal", "README.md"} {
 		if _, err := h.Admit(

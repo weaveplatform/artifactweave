@@ -76,7 +76,7 @@ func legacyPackages(project string, raw []byte) (packageRule, error) {
 			return packageRule{}, invalidSelection("packageRepos accepts repository keys")
 		}
 	}
-	q.PackageTypes = slices.Concat(repo.AllowedPackageTypes(repo.Local), repo.AllowedPackageTypes(repo.Federated))
+	q.PackageTypes = archivableTypes()
 	if form.PackageType != "" {
 		q.PackageTypes, err = archivePackageTypes([]string{form.PackageType})
 		if err != nil {
@@ -195,12 +195,19 @@ func packageRepositories(project string) artifactsapi.IndexRepositoryQuery {
 	}
 }
 
+// archivableTypes is the package types a package archive policy may name:
+// the local types. Every type a federated repository holds a package index
+// for is a local type too; the federated class also accepts the remote-only
+// types (VCS, P2, AI Editor Extensions, JetBrains Plugins, NIM), whose
+// repositories index no packages, and admitting them here would change the
+// policy's answers with no 7.x evidence for it (#2577).
+func archivableTypes() []repo.PackageType { return repo.AllowedPackageTypes(repo.Local) }
+
 func archivePackageTypes(names []string) ([]repo.PackageType, error) {
 	out := make([]repo.PackageType, 0, len(names))
 	for _, name := range names {
 		types := slices.DeleteFunc(repo.PackageTypesNamed(name), func(typ repo.PackageType) bool {
-			return !slices.Contains(repo.AllowedPackageTypes(repo.Local), typ) &&
-				!slices.Contains(repo.AllowedPackageTypes(repo.Federated), typ)
+			return !slices.Contains(archivableTypes(), typ)
 		})
 		if len(types) == 0 {
 			return nil, invalidSelection(fmt.Sprintf("unknown package type %q", name))

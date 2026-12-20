@@ -28,9 +28,21 @@ func TestAccRepositoryClassesForLuaRocksNIMAndAgentFormats(t *testing.T) {
 				repo.Federated: true,
 			},
 		},
-		{repo.NIMModel, "NimModel", map[repo.Class]bool{repo.Remote: true}},
-		{repo.Skills, "Skills", map[repo.Class]bool{repo.Local: true}},
-		{repo.AgentPlugins, "AgentPlugins", map[repo.Class]bool{repo.Local: true}},
+		{
+			repo.NIMModel,
+			"NimModel",
+			map[repo.Class]bool{repo.Remote: true, repo.Federated: true},
+		},
+		{
+			repo.Skills,
+			"Skills",
+			map[repo.Class]bool{repo.Local: true, repo.Federated: true},
+		},
+		{
+			repo.AgentPlugins,
+			"AgentPlugins",
+			map[repo.Class]bool{repo.Local: true, repo.Federated: true},
+		},
 		{
 			repo.AgentPackages,
 			"AgentPackages",

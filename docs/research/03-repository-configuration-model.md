@@ -89,7 +89,7 @@ Five types are newer than the JSON page's lists:
   the provider's map adds federated ones;
 - Hex, with virtual repositories in the same release, from [7.111.4](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71114-self-managed);
   the [Hex page](https://docs.jfrog.com/artifactory/docs/hex-repositories.md) describes local,
-  remote and virtual repositories, and no source has a federated one;
+  remote and virtual repositories, and federated ones follow the federation rule below;
 - Nix, local, remote, virtual and federated, from [7.146.7](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71467-self-managed),
   and the [Nix page](https://docs.jfrog.com/artifactory/docs/nix-repositories.md) says
   "Artifactory supports federated Nix repositories". The provider has no federated Nix;
@@ -108,17 +108,30 @@ original 44 types, the refused sets are:
 | local | `vcs`, `p2`, `aieditorextensions`, `jetbrainsplugins` |
 | remote | `terraformbackend`, `vagrant`, `machinelearning`, `releasebundles` |
 | virtual | `cargo`, `vagrant`, `terraformbackend`, `machinelearning`, `vcs`, `aieditorextensions`, `jetbrainsplugins`, `releasebundles` |
-| federated | `terraformbackend`, `vcs`, `p2`, `hex`, `aieditorextensions`, `jetbrainsplugins` |
+| federated | `terraformbackend` |
 
 Each class accepts every original type it does not refuse, of the local list above and of
 `vcs`, `p2`, `hex`, `nix`, `machinelearning`, `aieditorextensions`, `jetbrainsplugins` and
 `releasebundles`.
 
+The federated row follows Artifactory's own rule rather than the union of the sources above
+([#2577](https://github.com/weaveplatform/artifactweave/issues/2577)): its
+`unsupported.federation.packages.types` defaults to `terraformbackend` alone **[S]**
+([research 40 section 4](40-federated-repositories-7x.md#4-package-types)), and the
+[federated package-type page](https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types.md)
+(updated 2026-11-11) excludes only Terraform Backend **[D]**. It outranks a type's own page
+that names local repositories only (Skills, Agent Plugins) or describes a remote-only type
+(VCS, P2, AI Editor Extensions, JetBrains Plugins, NIM). Of those, only Hex has a native
+protocol that serves a federated repository; the others are accepted and stored, as on 7.x,
+and served by no package handler (GAP-FMT-0002, GAP-FMT-0018 and GAP-FMT-0020 in the
+[capability inventory](../implementation/capability-inventory/gaps.json)).
+
 P9b adds five types, bringing configuration admission to **49** types. The
 [versioned P9b contract](33-package-formats.md) gives the guide evidence and the
 target-version uncertainties. `luarocks` (L/R/V/F), `nimmodel` (R), `skills` (L),
 `agentplugins` (L) and `agentpackages` (L/F) are accepted, and every other
-combination of these five is rejected. The `luarocks`, `nimmodel` and `skills`
+combination of these five is rejected, except that #2577 adds F for `nimmodel`,
+`skills` and `agentplugins` under the federation rule above. The `luarocks`, `nimmodel` and `skills`
 repository JSON keys are **[I]**, derived from documented native prefixes while
 JFrog's published management enum lags them. The list display names `LuaRocks`,
 `NimModel`, `Skills`, `AgentPlugins` and `AgentPackages` are also **[I]** pending
