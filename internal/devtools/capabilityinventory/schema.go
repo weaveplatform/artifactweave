@@ -154,6 +154,10 @@ type Kind struct {
 	SubjectForm string
 	// Attrs lists the attribute names a row of the kind may carry.
 	Attrs []string
+	// AttrRuntimes limits an attribute of Attrs to rows with one of the
+	// listed runtime values; an attribute it does not name may appear on a
+	// row with any runtime.
+	AttrRuntimes map[string][]string
 	// Binding says whether a row of the kind may have runtime "binding".
 	Binding bool
 	// UnitEvidence is the unit_evidence flag: whether a TestUnit function
@@ -208,9 +212,42 @@ var Kinds = []Kind{
 	{Name: "client-workflow", File: "client-workflows.json", Subject: anySubject, SubjectForm: anySubjectForm},
 	{Name: "provider-resource", File: "provider-resources.json", Subject: anySubject, SubjectForm: anySubjectForm},
 	{Name: "inert-field", File: "inert-fields.json", Subject: anySubject, SubjectForm: anySubjectForm},
-	{Name: "worker-action", File: "worker-actions.json", Subject: anySubject, SubjectForm: anySubjectForm},
-	{Name: "webhook-event", File: "webhook-events.json", Subject: anySubject, SubjectForm: anySubjectForm},
+	{
+		Name: "worker-action",
+		File: "worker-actions.json",
+		// The catalogue's spelling, aliases included.
+		Subject:     regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`),
+		SubjectForm: "<ACTION NAME>, upper case with underscores",
+		// ticket and scenario name the hook ticket of the action matrix
+		// (internal/workers/action_producers.json) and its jf scenario;
+		// phase is the matrix's receiving phase of a name with no producer.
+		Attrs:        []string{"phase", "scenario", "ticket"},
+		AttrRuntimes: map[string][]string{"phase": {RuntimeAbsent}},
+		// Two of the matrix's 44 producer tests are unit tests: the hook
+		// sits below any route a TestAcc function can reach.
+		UnitEvidence: true,
+	},
+	{
+		Name: "webhook-event",
+		File: "webhook-events.json",
+		// A domain that accepts any event type is one row of its own.
+		Subject:     regexp.MustCompile(`^[a-z][a-z0-9_]*(/[a-z][a-z0-9_]*)?$`),
+		SubjectForm: "<domain>/<event_type>, or <domain> for a domain that accepts any name",
+		// topic is the module topic the delivery engine delivers the pair
+		// from, so only a delivered or partial row has one.
+		Attrs:        []string{"topic"},
+		AttrRuntimes: map[string][]string{"topic": {RuntimeDelivered, RuntimePartial}},
+	},
 	{Name: "consumer", File: "consumers.json", Subject: anySubject, SubjectForm: anySubjectForm},
+	{
+		// One row per capability-limiting deviation whose disposition is a
+		// gap: these rows are what cite the DEV gaps. deviations.json holds
+		// the classification of every deviation.
+		Name:        "deviation",
+		File:        "deviation-limits.json",
+		Subject:     regexp.MustCompile(`^DV-[0-9]{3}$`),
+		SubjectForm: "DV-NNN",
+	},
 }
 
 // The forms a file of the inventory directory can have; Load treats a file
@@ -243,6 +280,9 @@ var Files = []FileEntry{
 	{Name: GapsFile, Form: FormGaps},
 	{Name: "unmapped-*.json", Form: FormJSON},
 	{Name: "changes.json", Form: FormJSON},
+	// The classification of the deviations register; CheckDeviations
+	// decodes it strictly and owns its rules.
+	{Name: DeviationsFile, Form: FormJSON},
 	{Name: "sources/", Form: FormJSON},
 }
 
