@@ -47,7 +47,7 @@ One file per kind. Unknown keys are rejected everywhere.
 | `operation` | `operations.json` | `<METHOD> <path>`. For a route the API ledger lists: its `route` string, verbatim. For an operation only JFrog's catalogue lists: its `key` in `api/oracle-inventory.json`, verbatim (parameters written `{}`) | yes | off | none |
 | `refusal` | `refusals.json` | `<repository path of a .go file>#<enclosing top-level function>`, the function written `Func` or `(Recv).Method`, or `package` for a package-level declaration | yes | off | none |
 | `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | none |
-| `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | none |
+| `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
 | `client-workflow` | `client-workflows.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
 | `provider-resource` | `provider-resources.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
 | `inert-field` | `inert-fields.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
@@ -217,6 +217,49 @@ ever, even when its phase moves.
   to this checker; the change guard catches it against the merge base.
 - Two open pull requests can both take the same next ID. The one that rebases second renumbers
   its new gaps and the rows that cite them. Those IDs were never on main, so this is not reuse.
+
+## Format and class pairs
+
+`formats.json` holds one `format-class` row for each pair of a package type and one letter of
+its `classes` in `docs/implementation/package-format-inventory.json`, keyed `<type>/<L|R|V|F>`.
+That file is held to `repo.AllowedPackageTypes` by `tools/formatinventory`, so its classes are
+the registered pairs. A registered class is not native support: a pair is `delivered` only on
+an acceptance scenario or `TestAcc` test in which the format's native client publishes to or
+resolves from a repository of that class. A repository create or a generic item upload is not
+evidence. F means one-node behaviour; cross-peer convergence belongs to P13.
+
+The attribute `client` is the format inventory's `client`. `recipe` is `publish`, `install` or
+`publish,install`: which of `publish.classes` and `install.classes` of
+`docs/client-recipes/src/<type>.json` name the pair's class. It is absent when neither does or
+the type has no recipe.
+
+The rules apply whenever the format inventory exists under the root:
+
+| Rule | Requirement |
+| --- | --- |
+| F1 | Every registered pair has a row with `schema: present` |
+| F2 | A row whose pair is not registered has `schema: absent`, `runtime: absent` and a gap. Such a row records a class JFrog documents and the repository API rejects. A pair JFrog and artifactweave both refuse has no row: that is a compatibility rule, not a gap |
+| F3 | A `delivered` row for class V has at least one evidence entry equal to a `virtual_evidence` entry of kind `client` of its type. A V pair proved only by a `server` anchor is `partial` |
+| F4 | Every registered pair of a type whose format-inventory `status` is `gap` or `planned` is `partial` and cites a gap; none is `delivered` |
+| F5 | A `delivered` row's evidence paths are each the type's `evidence` file, a `virtual_evidence` path of the type, or an `evidence[].path` of its recipe. A scenario in another file is added to the recipe's `evidence` (and `make client-recipes` run), not excused here |
+
+F4 says the type has no retained native-client proof per class: no recipe, or no client
+evidence. It does not say nothing runs. Such a row may carry `evidence` for what already runs,
+and its gap's `current` states that apart from what is missing. `releasebundles` is the case
+today: its status stays `planned` because `tools/clientrecipes` requires a recipe for every
+`native` or `core` type and it has none. `releasebundles/L` and `releasebundles/F` are
+`partial`, carry evidence in `test/acceptance/features/release_bundles.feature` (the v1
+signing, storage and distribution P15 delivers) and cite one gap owned by P24 for the missing
+client recipe and per-class proof.
+
+`make capability-inventory-sync` runs `-sync formats` and then the rewrite. For each registered
+pair the sync creates a missing row with `schema: present`, the two attributes and a default
+`runtime`: `delivered` with the type's `client` virtual anchors for a V pair of a type whose
+status is `native` or `core`, otherwise `partial` with no gap, which the check rejects until a
+reviewer decides the pair. On an existing row of a registered pair it rewrites `schema` (to
+`present`), `attrs.client` and `attrs.recipe`, and keeps `runtime`, `gap`, `evidence` and
+`note`. It leaves a row whose pair is not registered untouched, attributes included, and never
+deletes a row; F2 judges such a row in `-check`. A second run changes no file.
 
 ## Canonical form
 
