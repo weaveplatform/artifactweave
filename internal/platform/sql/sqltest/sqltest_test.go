@@ -15,6 +15,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/platform/crypt"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/dialect"
+	"github.com/weaveplatform/artifactweave/internal/platform/sql/postgres"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
 )
 
@@ -309,10 +310,14 @@ const brokenMigration = `migrate: sqlcommon: migration: broken 1_broken: "NOT SQ
 var failures = map[string]struct {
 	provoke func(t *testing.T)
 	want    []string
+	// postgres hands the child the parent's server, so it starts no
+	// container of its own.
+	postgres bool
 }{
 	"OpenSQLite migration": {
 		func(t *testing.T) { sqltest.OpenSQLite(t, broken) },
 		[]string{brokenMigration},
+		false,
 	},
 	"RunModule migration": {
 		func(t *testing.T) {
@@ -324,20 +329,46 @@ var failures = map[string]struct {
 			"--- FAIL: TestAccHarnessFailsTheTest/file",
 			brokenMigration,
 		},
+		false,
 	},
 	"AfterMigrate": {
 		func(t *testing.T) { sqltest.OpenSQLite(t, hookFails) },
 		[]string{"hooked after migrate: hook failed"},
+		false,
 	},
 	"Exec": {
 		func(t *testing.T) { sqltest.Exec(t, sqltest.OpenSQLite(t).DB(), "SELECT 1", "NOT SQL") },
 		[]string{"NOT SQL: "},
+		false,
 	},
 	"Fails": {
 		func(t *testing.T) {
 			sqltest.Fails(t, map[string]error{"the call": nil, "a failing call": errors.New("x")})
 		},
 		[]string{"the call succeeded"},
+		false,
+	},
+	"Template prepare": {
+		func(t *testing.T) {
+			sqltest.Template(t, sqltest.PostgresDSN(t), func(context.Context, string) error {
+				return errors.New("prepare failed")
+			})
+		},
+		[]string{"prepare template template_", "prepare failed"},
+		true,
+	},
+	"Template sessions": {
+		func(t *testing.T) {
+			sqltest.Template(t, sqltest.PostgresDSN(t), func(ctx context.Context, dsn string) error {
+				db, err := postgres.OpenDB(dsn, postgres.Options{})
+				if err != nil {
+					return err
+				}
+				return db.PingContext(ctx) // and leaves the session open
+			})
+		},
+		[]string{"still has 1 sessions after prepare returned"},
+		true,
 	},
 }
 
@@ -362,6 +393,9 @@ func TestAccHarnessFailsTheTest(t *testing.T) {
 			defer cancel()
 			cmd := exec.CommandContext(ctx, exe, "-test.run=^TestAccHarnessFailsTheTest$")
 			cmd.Env = append(os.Environ(), failCase+"="+name)
+			if failures[name].postgres {
+				cmd.Env = append(cmd.Env, "ARTIFACTWEAVE_TEST_POSTGRES_DSN="+sqltest.PostgresDSN(t))
+			}
 			out, err := cmd.CombinedOutput()
 			var exit *exec.ExitError
 			if !errors.As(err, &exit) {
