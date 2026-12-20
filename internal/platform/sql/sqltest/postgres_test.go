@@ -1,6 +1,7 @@
 package sqltest_test
 
 import (
+	"context"
 	"database/sql"
 	"net/url"
 	"os"
@@ -112,6 +113,88 @@ func TestAccScratchDSN(t *testing.T) {
 			if err != nil || n != 0 {
 				t.Fatalf("schema %s outlived its test (%d, %v)", schema, n, err)
 			}
+		}
+	}
+}
+
+// TestAccTemplate checks, for a DSN in URL and in key=value form, that each
+// copy holds what prepare wrote to the template and nothing another copy
+// wrote, and that every copy is gone once the test that asked for it has
+// ended and the template once the test that made it has.
+func TestAccTemplate(t *testing.T) {
+	dsn := sqltest.PostgresDSN(t)
+	admin := openPostgres(t, dsn)
+	exists := func(t *testing.T, name string) bool {
+		t.Helper()
+		var n int
+		q := "SELECT COUNT(*) FROM pg_database WHERE datname = $1"
+		if err := admin.QueryRowContext(t.Context(), q, name).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n == 1
+	}
+	database := func(t *testing.T, db *sql.DB) string {
+		t.Helper()
+		var name string
+		if err := db.QueryRowContext(t.Context(), "SELECT current_database()").Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		return name
+	}
+	for _, form := range []struct{ name, dsn string }{{"url", dsn}, {"key-value", keyValue(t, dsn)}} {
+		var template string
+		var copies []string
+		t.Run(form.name, func(t *testing.T) {
+			copyOf := sqltest.Template(t, form.dsn, func(ctx context.Context, dsn string) error {
+				db, err := postgres.OpenDB(dsn, postgres.Options{})
+				if err != nil {
+					return err
+				}
+				defer func() { _ = db.Close() }()
+				if err := db.QueryRowContext(ctx, "SELECT current_database()").Scan(&template); err != nil {
+					return err
+				}
+				_, err = db.ExecContext(ctx, "CREATE TABLE seed (v text); INSERT INTO seed VALUES ('template')")
+				return err
+			})
+			for i := range 2 {
+				t.Run("copy", func(t *testing.T) {
+					db := openPostgres(t, copyOf(t))
+					name := database(t, db)
+					copies = append(copies, name)
+					if !strings.HasPrefix(name, "copy_") || name == template {
+						t.Fatalf("copy %d is database %q of template %q; want a copy_ database of its own", i, name, template)
+					}
+					var rows []string
+					r, err := db.QueryContext(t.Context(), "SELECT v FROM seed ORDER BY v")
+					if err != nil {
+						t.Fatal(err)
+					}
+					for r.Next() {
+						var v string
+						if err := r.Scan(&v); err != nil {
+							t.Fatal(err)
+						}
+						rows = append(rows, v)
+					}
+					if err := r.Err(); err != nil || !slices.Equal(rows, []string{"template"}) {
+						t.Fatalf("copy %d holds %v (%v); want only the template's row", i, rows, err)
+					}
+					// The next copy must not see this row.
+					if _, err := db.ExecContext(t.Context(), "INSERT INTO seed VALUES ('copy')"); err != nil {
+						t.Fatal(err)
+					}
+				})
+				if exists(t, copies[len(copies)-1]) {
+					t.Fatalf("copy %s outlived its test", copies[len(copies)-1])
+				}
+			}
+			if !exists(t, template) {
+				t.Fatalf("template %s is gone before the test that made it ended", template)
+			}
+		})
+		if !strings.HasPrefix(template, "template_") || exists(t, template) {
+			t.Fatalf("template %q outlived its test, or is not a template_ database", template)
 		}
 	}
 }
