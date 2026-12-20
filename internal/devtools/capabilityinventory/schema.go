@@ -190,11 +190,13 @@ var Kinds = []Kind{
 		// have this form; neither holds a space inside the path.
 		Subject:     regexp.MustCompile(`^[A-Z]+ /\S*$`),
 		SubjectForm: "<METHOD> <path>",
-		// The operations sync writes all five. spec, operation_id and
+		// The operations sync writes all six. spec, operation_id and
 		// ledger_state copy the ledger row of a spec operation; oracle_key is
 		// that operation's key in JFrog's catalogue, when it has one; origin
-		// marks a row whose subject is a catalogue key that no spec declares.
-		Attrs:      []string{"ledger_state", "operation_id", "oracle_key", "origin", "spec"},
+		// marks a row whose subject is a catalogue key that no spec declares;
+		// handler, with ledger_state, copies the ledger row of a route that
+		// no spec declares.
+		Attrs:      []string{"handler", "ledger_state", "operation_id", "oracle_key", "origin", "spec"},
 		AttrValues: map[string][]string{"origin": {OriginOracle}},
 		Binding:    true,
 	},

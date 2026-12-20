@@ -42,6 +42,9 @@ func Check(inv capabilityinventory.Inventory, items []Item, lists map[string][]s
 func gapContradiction(it Item) string {
 	switch it.Label {
 	case LabelStub:
+		if slices.Contains(it.Runtimes, capabilityinventory.RuntimeBinding) {
+			return "the ledger records stub: 501 on a second pattern of a stub operation; the row is stub or binding"
+		}
 		return "the ledger records stub: 501"
 	case LabelProductRefusal:
 		return "the ledger records a product refusal; the row is refused"

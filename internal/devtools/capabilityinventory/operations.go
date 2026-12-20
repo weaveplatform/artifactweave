@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/devtools/specoracle"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 )
 
 // operationKind is the kind the operations sync writes.
@@ -35,6 +36,14 @@ const (
 	attrLedgerState = "ledger_state"
 	attrOracleKey   = "oracle_key"
 	attrOrigin      = "origin"
+	attrHandler     = "handler"
+)
+
+// The handlers of the products artifactweave does not implement, as the
+// ledger names them: a route one of them serves is refused, or absent.
+const (
+	handlerNotSupported = "internal/app.notSupported.func1"
+	handlerNotFound     = "internal/app.notFound"
 )
 
 var errEmptySource = errors.New("holds no operation, which a truncated read would look like")
@@ -106,10 +115,13 @@ func OracleKey(route string) string {
 	return method + " " + specoracle.NormalisePath(path)
 }
 
-// syncOperations returns file with a row for every spec operation of the
-// ledger and for every catalogue key that no spec declares. On an existing
-// row it rewrites schema and the attributes, which the sources determine,
-// and nothing a person decides.
+// syncOperations returns file with a row for every route of the ledger and
+// for every catalogue key that no spec declares. On an existing row of a
+// spec operation or a catalogue key it rewrites schema and the attributes,
+// which the sources determine, and nothing a person decides. On an existing
+// row of a route no spec declares it rewrites the two attributes only: that
+// row's schema is a person's decision, since no machine contract says
+// whether JFrog documents the route.
 func syncOperations(file KindFile, src operationSource) KindFile {
 	file.Schema, file.Kind = SchemaVersion, operationKind
 	rows := slices.Clone(file.Rows)
@@ -126,8 +138,15 @@ func syncOperations(file KindFile, src operationSource) KindFile {
 		rows = append(rows, r)
 	}
 	specKeys := map[string]bool{}
+	aliases := specAliases(src.ledger)
 	for _, op := range src.ledger {
 		if op.Spec == "" {
+			attrs := map[string]string{attrLedgerState: op.State, attrHandler: op.Handler}
+			if i, found := index[op.Route]; found {
+				rows[i].Attrs = attrs
+				continue
+			}
+			put(newHandwrittenRow(op, aliases[op.Route], attrs))
 			continue
 		}
 		specKeys[OracleKey(op.Route)] = true
@@ -174,6 +193,55 @@ func newSpecRow(op ledgerRow, src operationSource) Row {
 		r.Runtime = RuntimeDelivered
 		r.Evidence = []Evidence{{Path: LedgerPath, Anchor: op.Route}}
 	case LedgerStub:
+		r.Runtime = RuntimeStub
+	}
+	return r
+}
+
+// specAliases returns, for each ledger route that no spec declares, the
+// routes of the spec operations it is a second chi pattern of: the same
+// method, and the route's pattern is one of httpkit.ChiPatterns of the spec
+// path. The router registers a trailing parameter twice, so one spec
+// operation appears in the ledger under a second pattern with no spec.
+func specAliases(ledger []ledgerRow) map[string][]string {
+	patterns := map[string][]string{}
+	for _, op := range ledger {
+		if op.Spec == "" {
+			continue
+		}
+		method, path, _ := strings.Cut(op.Route, " ")
+		for _, pattern := range httpkit.ChiPatterns(path) {
+			patterns[method+" "+pattern] = append(patterns[method+" "+pattern], op.Route)
+		}
+	}
+	aliases := map[string][]string{}
+	for _, op := range ledger {
+		if routes := patterns[op.Route]; op.Spec == "" && len(routes) != 0 {
+			aliases[op.Route] = slices.Sorted(slices.Values(routes))
+		}
+	}
+	return aliases
+}
+
+// newHandwrittenRow is the row the sync creates for a route that no spec
+// declares. The defaults are tried in this order: a binding to the spec
+// operations the route is a second pattern of; refused or absent where the
+// handler is one of the two that answer for a product artifactweave lacks;
+// stub for any other route in the stub state; otherwise partial with no gap,
+// which the check rejects until a reviewer decides the pattern.
+func newHandwrittenRow(op ledgerRow, aliases []string, attrs map[string]string) Row {
+	r := Row{Subject: op.Route, Schema: SchemaNotApplicable, Runtime: RuntimePartial, Attrs: attrs}
+	switch {
+	case len(aliases) != 0:
+		r.Runtime = RuntimeBinding
+		for _, route := range aliases {
+			r.CoveredBy = append(r.CoveredBy, operationKind+" "+route)
+		}
+	case strings.HasSuffix(op.Handler, handlerNotSupported):
+		r.Runtime = RuntimeRefused
+	case strings.HasSuffix(op.Handler, handlerNotFound):
+		r.Runtime = RuntimeAbsent
+	case op.State == LedgerStub:
 		r.Runtime = RuntimeStub
 	}
 	return r

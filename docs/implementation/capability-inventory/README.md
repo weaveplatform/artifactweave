@@ -47,7 +47,7 @@ One file per kind. Unknown keys are rejected everywhere.
 
 | Kind | File | Row subject | `binding` allowed | `unit_evidence` | Attributes |
 | --- | --- | --- | --- | --- | --- |
-| `operation` | `operations.json` | `<METHOD> <path>`. For a route the API ledger lists: its `route` string, verbatim. For an operation only JFrog's catalogue lists: its `key` in `api/oracle-inventory.json`, verbatim (parameters written `{}`) | yes | off | `spec`, `operation_id`, `ledger_state`, `oracle_key`, `origin` (`oracle` only); see [Operations](#operations) |
+| `operation` | `operations.json` | `<METHOD> <path>`. For a route the API ledger lists: its `route` string, verbatim. For an operation only JFrog's catalogue lists: its `key` in `api/oracle-inventory.json`, verbatim (parameters written `{}`) | yes | off | `spec`, `operation_id`, `ledger_state`, `oracle_key`, `origin` (`oracle` only), `handler`; see [Operations](#operations) and [Bindings](#bindings) |
 | `refusal` | `refusals.json` | `<repository path of a .go file>#<enclosing top-level function>`, the function written `Func` or `(Recv).Method`, or `package` for a package-level declaration | yes | off | none |
 | `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | none |
 | `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
@@ -369,8 +369,10 @@ ever, even when its phase moves.
 
 ## Operations
 
-`operations.json` holds one row for each operation of the eight bundled specs and one for each
-operation that `api/oracle-inventory.json` lists and no spec declares.
+`operations.json` holds one row for each operation of the eight bundled specs, one for each
+operation that `api/oracle-inventory.json` lists and no spec declares, and one for each route
+the router serves that no spec declares ([Bindings](#bindings)), so the inventory and the API
+ledger hold the same routes.
 `TestAccCapabilityInventoryOperations` (`internal/app`) holds the rows to the committed API
 ledger, the catalogue and the parity baseline; it reads the ledger and never recomputes it.
 
@@ -402,6 +404,56 @@ oracle-only row, and `partial` with no gap for the other two states, which the c
 until a reviewer decides the row. On an existing row it rewrites `schema` and the attributes,
 dropping one that no longer applies, and keeps `runtime`, `gap`, `evidence`, `covered_by` and
 `note`. It never deletes a row, and a second run changes no file.
+
+## Bindings
+
+A ledger row without a `spec` is a route the production router serves that no spec declares.
+Its row's `subject` is the ledger's `route`; `attrs.ledger_state` and `attrs.handler` copy the
+ledger's `state` and `handler`. The unit of review is the pattern: every method bound under
+one pattern takes the same decision, and a method the handler rejects is still the same
+binding.
+
+A `binding` is not a claim that anything works. It moves the question to the rows it names,
+in one of two forms of `covered_by`, never mixed on one row:
+
+- `operation <route>`: the route is a second chi pattern of that spec operation. The router
+  registers a trailing path parameter twice, as one segment and as a wildcard, so one spec
+  operation is served under two patterns.
+- `format-class <type>/*`: the route is a native protocol mount, whose handler is in a package
+  under `internal/artifacts/ecosystem/` or is a `pkgroute` mount. One reference for each
+  package type that package serves, found through `route_file` in
+  `docs/implementation/package-format-inventory.json`. The format and class rows own what the
+  mount does.
+
+`TestAccCapabilityInventoryOperations` holds these rows as well:
+
+| Rule | Requirement |
+| --- | --- |
+| K1 | Every ledger row without a `spec` has a row with the two attributes |
+| K2 | A route served by `notSupported` is `refused`, and one served by `notFound` is `absent`. A route in ledger state `stub: 501` that is the second pattern of no spec operation is `stub` |
+| K3 | Any other such row is `binding`, `delivered` or `partial` |
+| K4 | An `operation` reference names a spec operation with the same method for which the row's pattern is one of `httpkit.ChiPatterns` of the spec path. A route for which such an operation exists must be a `binding` to it, whatever its handler and ledger state: the spec operation's own row states the answer, and a 501 there is held to a gap by that row |
+| K5 | A `delivered` row has a scenario or `TestAcc` anchor; the ledger does not resolve these states |
+| K6 | A `partial` row cites a gap |
+
+A route that is neither a second pattern nor a native mount is an operation in its own right:
+`schema: absent` when JFrog documents it and no spec declares it, `schema: not-applicable`
+for an artifactweave-only route; then `delivered` with an anchor, or `partial` with a gap. A
+compatibility sink, which answers so that a client does not fail and does no work, is
+`partial` and cites the gap of the capability it stands in for.
+
+On a row without a `spec` the operations sync sets `schema`, `runtime`, `covered_by` and
+`evidence` only when it creates the row. The defaults are tried in this order: `binding` to
+the spec operations K4 finds; K2's value; `stub` for another route in state `stub: 501`;
+otherwise `partial` with no gap. On an existing row it rewrites `attrs.ledger_state` and
+`attrs.handler` only, and keeps `schema`, `runtime`, `gap`, `evidence`, `covered_by` and
+`note`: this is the one row type whose `schema` a person sets. When a refactor renames a
+handler symbol, `make api-ledger` then `make capability-inventory-sync` update the attribute
+and no decision is lost.
+
+The gap guard accepts `binding` beside `stub` for a ledger row in a stub state that has no
+`spec` and that K4 binds to a spec operation in the same state; every other stub item
+requires `stub`.
 
 ## Format and class pairs
 

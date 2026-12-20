@@ -107,6 +107,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2535
 //   - https://github.com/weaveplatform/artifactweave/issues/2538
 //   - https://github.com/weaveplatform/artifactweave/issues/2547
+//   - https://github.com/weaveplatform/artifactweave/issues/2549
 //
 // # Status
 //
@@ -123,7 +124,11 @@
 // INV-02a (#2547) adds the operation attributes, the rule that a gap's
 // acceptance anchor and proves are not empty, the ledger resolver, the
 // operations sync and the rows of every specified and oracle-only
-// operation; Generate takes the listed predicate as Check does.
+// operation; Generate takes the listed predicate as Check does. INV-02b
+// (#2549) adds the handler attribute and the rows of the routes no spec
+// declares, which the operations sync creates as bindings to the spec
+// operations they are a second chi pattern of, as refused or absent for
+// the product prefixes, and otherwise for a reviewer to decide.
 // The other rows arrive with the other P20 tickets.
 //
 // # Testing
@@ -139,7 +144,8 @@
 //     TestUnitSyncErrors: the sync's defaults, its second run, the decisions
 //     and unregistered rows it keeps, and what it refuses to rewrite.
 //   - TestUnitSyncOperations, TestUnitSyncOperationsKeepsDecisions,
-//     TestUnitSyncOperationsSources, TestUnitLedgerEvidence: the operations
+//     TestUnitSyncOperationsSources, TestUnitSyncHandwrittenOperations,
+//     TestUnitLedgerEvidence: the operations
 //     sync's defaults and second run, the decisions it keeps, the sources it
 //     refuses, and the ledger states that resolve as evidence.
 //   - TestUnitValidateReportsEveryProblem: every fault is reported, sorted.

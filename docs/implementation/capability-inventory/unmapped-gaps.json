@@ -127,7 +127,6 @@
     "operation GET /artifactory/api/cleanup/bundles/policies/{policyKey}",
     "operation GET /artifactory/api/config/storage/checksumReplication",
     "operation GET /artifactory/api/curation/interfaceSettings",
-    "operation GET /artifactory/api/download/{repoKey}/*",
     "operation GET /artifactory/api/download/{repoKey}/{filePath}",
     "operation GET /artifactory/api/export/system",
     "operation GET /artifactory/api/import/system",

@@ -1056,8 +1056,8 @@ func TestUnitKindTable(t *testing.T) {
 		}
 		files[k.File] = true
 		// INV-09 sets the worker-action and webhook-event forms, INV-05
-		// allows the format-class attributes and INV-02a the operation
-		// attributes; every other kind still has INV-01's: no attribute and
+		// allows the format-class attributes and INV-02a and INV-02b the
+		// operation attributes; every other kind still has INV-01's: no attribute and
 		// the flag off.
 		want := map[string]struct {
 			attrs    []string
@@ -1077,7 +1077,7 @@ func TestUnitKindTable(t *testing.T) {
 				attrs: []string{"client", "recipe"},
 			},
 			"operation": {
-				attrs: []string{"ledger_state", "operation_id", "oracle_key", "origin", "spec"},
+				attrs: []string{"handler", "ledger_state", "operation_id", "oracle_key", "origin", "spec"},
 			},
 		}[k.Name]
 		if k.UnitEvidence != want.unit || !slices.Equal(k.Attrs, want.attrs) ||

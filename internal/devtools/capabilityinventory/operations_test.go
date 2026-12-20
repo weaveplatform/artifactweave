@@ -18,6 +18,8 @@ const (
 	routeStub        = "POST /artifactory/api/system/configuration"
 	keyOracleOnly    = "GET /mc/api/v1/services/{}"
 	keyNative        = "GET /artifactory/api/docker/{}/v2/_catalog"
+	routeMount       = "GET /v2/*"
+	stateMounted     = "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
 )
 
 func fixtureLedger() []ledgerRow {
@@ -26,8 +28,8 @@ func fixtureLedger() []ledgerRow {
 		{Route: routeNative, Spec: "artifactory.openapi.yaml", OperationID: "listDockerRepositories", State: LedgerNative},
 		{Route: routeLimited, Spec: "artifactory.openapi.yaml", OperationID: "searchArtifact", State: LedgerLimited},
 		{Route: routeStub, Spec: "artifactory.openapi.yaml", OperationID: "saveConfiguration", State: LedgerStub},
-		// A hand-written-only binding has no spec and no row from this sync.
-		{Route: "GET /v2/*", State: "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"},
+		// A hand-written-only binding: no spec, and a row of its own.
+		{Route: routeMount, State: stateMounted, Handler: "internal/app/router.go: docker.serveRoot-fm"},
 	}
 }
 
@@ -82,6 +84,11 @@ func TestUnitSyncOperations(t *testing.T) {
 		{Subject: routeLimited, Schema: SchemaPresent, Runtime: RuntimePartial, Attrs: spec("searchArtifact", LedgerLimited, "")},
 		{Subject: routeStub, Schema: SchemaPresent, Runtime: RuntimeStub, Attrs: spec("saveConfiguration", LedgerStub, "")},
 	}
+	// The mount sorts before the other rows: "GET /v" follows "GET /m".
+	want = slices.Insert(want, 3, Row{
+		Subject: routeMount, Schema: SchemaNotApplicable, Runtime: RuntimePartial,
+		Attrs: map[string]string{"ledger_state": stateMounted, "handler": "internal/app/router.go: docker.serveRoot-fm"},
+	})
 	got := inv.Files[operationKind].Rows
 	if len(got) != len(want) {
 		t.Fatalf("Sync wrote %d rows, want %d: %+v", len(got), len(want), got)
@@ -209,5 +216,77 @@ func TestUnitLedgerEvidence(t *testing.T) {
 		if !containing(got, want) {
 			t.Errorf("no problem contains %q; got %q", want, got)
 		}
+	}
+}
+
+func TestUnitSyncHandwrittenOperations(t *testing.T) {
+	const (
+		aliasOfStub   = "GET /artifactory/api/download/{repoKey}/*"
+		specOfAlias   = "GET /artifactory/api/download/{repoKey}/{filePath}"
+		refused       = "POST /xray/*"
+		absent        = "GET /mc/*"
+		stubAlone     = "GET /artifactory/api/other/*"
+		stubHandler   = "internal/app/router.go: handwrittenStub"
+		mountHandler  = "internal/app/router.go: docker.serveRoot-fm"
+		movedHandler  = "internal/app/router.go: docker.serve-fm"
+		formatBinding = "format-class npm/*"
+	)
+	ledger := []ledgerRow{
+		{Route: specOfAlias, Spec: "artifactory.openapi.yaml", OperationID: "artifactSyncDownload", State: LedgerStub, Handler: stubHandler},
+		{Route: aliasOfStub, State: LedgerStub, Handler: stubHandler},
+		{Route: refused, State: stateMounted, Handler: "internal/app/router.go: internal/app.notSupported.func1"},
+		{Route: absent, State: stateMounted, Handler: "internal/app/router.go: internal/app.notFound"},
+		{Route: stubAlone, State: LedgerStub, Handler: stubHandler},
+		{Route: routeMount, State: stateMounted, Handler: mountHandler},
+	}
+	f := validFixture()
+	f.ops.Rows = nil
+	root, dir := f.write(t)
+	writeOperationSources(t, root, ledger)
+	if err := Sync(dir, root, SyncOperations); err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+	inv, found := Load(dir)
+	if len(found) != 0 {
+		t.Fatalf("Load after Sync: %v", found)
+	}
+	// One case for each default, tried in the order the sync tries them.
+	for subject, want := range map[string]Row{
+		aliasOfStub: {Runtime: RuntimeBinding, CoveredBy: []string{"operation " + specOfAlias}},
+		refused:     {Runtime: RuntimeRefused},
+		absent:      {Runtime: RuntimeAbsent},
+		stubAlone:   {Runtime: RuntimeStub},
+		routeMount:  {Runtime: RuntimePartial},
+	} {
+		got, ok := inv.Row(operationKind, subject)
+		if !ok || got.Schema != SchemaNotApplicable || got.Runtime != want.Runtime || !slices.Equal(got.CoveredBy, want.CoveredBy) ||
+			got.Gap != "" || len(got.Evidence) != 0 || len(got.Attrs) != 2 || got.Attrs["handler"] == "" || got.Attrs["ledger_state"] == "" {
+			t.Errorf("%s: %+v, want runtime %s covered by %v", subject, got, want.Runtime, want.CoveredBy)
+		}
+	}
+
+	// A reviewer decides the mount: JFrog documents it, and a format owns
+	// it. Both survive a sync in which the handler's symbol has moved.
+	file := inv.Files[operationKind]
+	for i := range file.Rows {
+		if file.Rows[i].Subject == routeMount {
+			file.Rows[i].Schema, file.Rows[i].Runtime = SchemaAbsent, RuntimeBinding
+			file.Rows[i].CoveredBy = []string{formatBinding}
+		}
+	}
+	inv.Files[operationKind] = file
+	if err := Write(dir, inv); err != nil {
+		t.Fatal(err)
+	}
+	ledger[5].Handler = movedHandler
+	writeOperationSources(t, root, ledger)
+	if err := Sync(dir, root, SyncOperations); err != nil {
+		t.Fatalf("second Sync: %v", err)
+	}
+	inv, _ = Load(dir)
+	got, _ := inv.Row(operationKind, routeMount)
+	if got.Schema != SchemaAbsent || got.Runtime != RuntimeBinding || !slices.Equal(got.CoveredBy, []string{formatBinding}) ||
+		got.Attrs["handler"] != movedHandler {
+		t.Errorf("the mount after a sync that moved its handler: %+v", got)
 	}
 }
