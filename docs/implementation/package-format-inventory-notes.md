@@ -22,8 +22,9 @@ The 45 guide-catalog types plus four accepted types without a dedicated guide
 page (`generic`, `ivy`, `helmoci`, `releasebundles`) make 49 registered types.
 Terraform registry and backend are separate rows even though they share a
 guide. The 28 `p9c` rows are the accelerated work; each changes from `gap` to
-`native` when its client evidence lands. `releasebundles` remains
-owned by P15/P24. The per-type virtual column now identifies the delivered P10 mechanism and separately anchored client/server evidence; it makes no P13 peer-convergence claim.
+`native` when its client evidence lands. `releasebundles` v1
+signing, storage and distribution are delivered in P15; P24 owns its client
+recipe, its per-class proof and the v2 workflows. The per-type virtual column now identifies the delivered P10 mechanism and separately anchored client/server evidence; it makes no P13 peer-convergence claim.
 
 The [connection recipe index](../client-recipes/index.md) narrows each action to
 its retained native-client evidence. Registered classes remain distinct from the virtual client/server scenarios now linked by the matrix and from qualified one-node/federated recipes.
@@ -79,8 +80,13 @@ editor extension client matrix.
 The CI command `go run ./tools/formatinventory -check` checks every registered
 type and class against the inventory, requires an owner and per-class operation
 entry for each gap, verifies route-owner and evidence files, and compares the
-generated matrix. P20 will extend this format guard to the wider product API
-and client-operation inventory.
+generated matrix. The capability inventory states delivery per pair in
+[`capability-inventory/formats.json`](capability-inventory/formats.json): one
+row for each registered type and class, delivered only on a scenario or
+`TestAcc` test in which the native client uses a repository of that class, and
+otherwise citing a gap. `go run ./tools/capabilityinventory -check` holds those
+rows to this inventory and its recipes with rules F1 to F5 of the
+[schema reference](capability-inventory/README.md#format-and-class-pairs).
 
 
 ## Chef native evidence (2026-10-28)

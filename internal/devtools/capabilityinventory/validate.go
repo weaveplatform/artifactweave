@@ -51,7 +51,8 @@ var resolvers = []resolver{
 // Validate applies every rule of the schema reference to inv and returns
 // every problem, sorted by file, then subject, then message; it never stops
 // at the first. root is the repository root that evidence, contract and
-// acceptance paths and docs/implementation/plan.md are resolved against.
+// acceptance paths and docs/implementation/plan.md are resolved against; when
+// the package format inventory exists under it, rules F1 to F5 also apply.
 // listed is a guard's unmapped list: a row whose runtime requires a gap and
 // has none is not a problem when listed accepts it. A nil listed accepts
 // nothing.
@@ -69,6 +70,7 @@ func Validate(inv Inventory, root string, listed func(kind, subject string) bool
 			v.kindFile(k, file)
 		}
 	}
+	v.formatRules()
 	for _, g := range inv.Gaps.Gaps {
 		if g.Status == StatusOpen && !v.cited[g.ID] {
 			v.report(GapsFile, g.ID, "open gap is cited by no row")

@@ -25,6 +25,11 @@
 //     walk reads.
 //   - A guard's listed predicate (Validate): the rows its unmapped list
 //     excuses from citing a gap.
+//   - The package format inventory,
+//     docs/implementation/package-format-inventory.json, and the client
+//     recipes, docs/client-recipes/src/<type>.json, under the root: the
+//     registered format and class pairs that rules F1 to F5 and the formats
+//     sync read. Both are decoded leniently, since their tools own them.
 //
 // # Outputs
 //
@@ -46,6 +51,8 @@
 //     register's generated table rewritten, for the command without -check;
 //     nothing is written from a partial read.
 //   - NextID: the next free gap ID of an area.
+//   - Sync: the rows of one kind created and refreshed from that kind's
+//     source (SyncFormats: the format-class rows), for the command's -sync.
 //   - Row.Mapped and Inventory.Row: the one definition of a mapped row, and
 //     the lookup the guards share.
 //
@@ -70,6 +77,10 @@
 //     skips this package, whose tests build IDs that must not resolve.
 //   - A capability-limiting deviation has an open gap or an evidenced
 //     replacement; the deviation kind's rows are exactly its gaps.
+//   - A registered format and class pair is delivered only on the evidence
+//     of a native client using a repository of that class, in a file the
+//     format's own guards watch (F5). Sync never changes a decision: it sets
+//     runtime and evidence only on a row it creates, and never deletes one.
 //   - Problems and the generated Markdown use forward slashes and hold no
 //     date and no commit, so they are the same on every OS and every run.
 //
@@ -81,6 +92,7 @@
 //     docs/research/decisions/0042-capability-scope-and-supersession.md.
 //   - docs/implementation/definition-of-done.md, "Every phase", item 5.
 //   - https://github.com/weaveplatform/artifactweave/issues/2535
+//   - https://github.com/weaveplatform/artifactweave/issues/2538
 //
 // # Status
 //
@@ -88,17 +100,25 @@
 // INV-09 (#2539) sets the worker-action and webhook-event kinds and adds
 // their rows and EVENT gaps; the internal/workers and
 // internal/notifications/core/delivery tests keep the rows equal to the
-// action matrix and to the webhook model and topics. The other rows, the
+// action matrix and to the webhook model and topics. MAP-03 (#2540) adds
+// deviations.json, the deviation kind and its DEV gaps, and the register
+// rules. INV-05 (#2538) adds the format-class rows, rules F1 to F5, the
+// client and recipe attributes and the formats sync. The other rows, the
 // guards against other sources and the comparison with the merge base
-// arrive with the other P20 tickets. MAP-03 (#2540) adds deviations.json,
-// the deviation kind and its DEV gaps, and the register rules.
+// arrive with the other P20 tickets.
 //
 // # Testing
 //
 //   - TestUnitValidateAcceptsACompleteInventory: a complete inventory, with
 //     the files the table accepts without owning and one listed row, has no
 //     problem.
-//   - TestUnitValidateRejects: one case for each rule of the schema.
+//   - TestUnitValidateRejects: one case for each rule of the schema, F1 to
+//     F5 included.
+//   - TestUnitFormatRulesReadTheirSources: the format rules without the
+//     format inventory, with an unreadable source and with no recipe.
+//   - TestUnitSyncFormatsDefaults, TestUnitSyncFormatsKeepsDecisions,
+//     TestUnitSyncErrors: the sync's defaults, its second run, the decisions
+//     and unregistered rows it keeps, and what it refuses to rewrite.
 //   - TestUnitValidateReportsEveryProblem: every fault is reported, sorted.
 //   - TestUnitRenderAndDrift: the Markdown's counts, schema-only line and
 //     register, and Check's drift.
