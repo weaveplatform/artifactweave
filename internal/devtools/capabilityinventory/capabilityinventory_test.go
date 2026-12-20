@@ -19,6 +19,9 @@ const (
 
 	featurePath = "test/acceptance/features/scim.feature"
 	goTestPath  = "test/server/ping_test.go"
+	// recipePath is the one evidence file of the fixture's npm recipe.
+	recipePath = "test/acceptance/features/recipe.feature"
+	npmRecipe  = "docs/client-recipes/src/npm.json"
 
 	opDelivered = "GET /access/api/v1/system/ping"
 	opPartial   = "GET /access/api/v1/scim/v2/Users"
@@ -39,6 +42,10 @@ type fixture struct {
 	gaps    GapFile
 	ops     KindFile
 	formats KindFile
+	// catalog is the package format inventory and recipes the client recipes
+	// by type, which the format rules F1 to F5 read from the root.
+	catalog formatCatalog
+	recipes map[string]clientRecipe
 }
 
 func validFixture() *fixture {
@@ -129,14 +136,43 @@ func validFixture() *fixture {
 			Kind:   "format-class",
 			Rows: []Row{
 				{
-					Subject:  "npm/L",
-					Schema:   SchemaNotApplicable,
-					Runtime:  RuntimeDelivered,
-					Evidence: []Evidence{{Path: featurePath, Anchor: "A client installs <package>"}},
+					Subject: "npm/L",
+					Schema:  SchemaPresent,
+					Runtime: RuntimeDelivered,
+					Evidence: []Evidence{
+						{Path: featurePath, Anchor: "A client installs <package>"},
+						{Path: recipePath, Anchor: "A client publishes a package"},
+					},
+					Attrs: map[string]string{"client": "npm", "recipe": "publish,install"},
 				},
-				{Subject: "npm/V", Schema: SchemaNotApplicable, Runtime: RuntimePartial, Gap: gapFormat},
+				{
+					Subject: "npm/V",
+					Schema:  SchemaPresent,
+					Runtime: RuntimePartial,
+					Gap:     gapFormat,
+					Attrs:   map[string]string{"client": "npm", "recipe": "install"},
+				},
+				// npm/F is not registered: its row records a class the
+				// contract documents and the repository API rejects.
+				{Subject: "npm/F", Schema: SchemaAbsent, Runtime: RuntimeAbsent, Gap: gapFormat},
 			},
 		},
+		catalog: formatCatalog{Rows: []formatRow{{
+			Type:     "npm",
+			Classes:  "LV",
+			Client:   "npm",
+			Status:   "native",
+			Evidence: featurePath,
+			VirtualEvidence: []virtualProof{
+				{Kind: "client", Path: featurePath, Anchor: "A client installs <package>"},
+				{Kind: "server", Path: goTestPath, Anchor: "TestAccPing"},
+			},
+		}}},
+		recipes: map[string]clientRecipe{"npm": {
+			Publish:  recipeOperation{Classes: "L"},
+			Install:  recipeOperation{Classes: "LV"},
+			Evidence: []recipeEvidence{{Path: recipePath}},
+		}},
 	}
 }
 
@@ -147,6 +183,12 @@ func (f *fixture) row(file *KindFile, subject string) *Row {
 		}
 	}
 	panic("fixture has no row " + subject)
+}
+
+// isSubject returns a predicate for slices.DeleteFunc that matches the row
+// with the given subject.
+func isSubject(subject string) func(Row) bool {
+	return func(r Row) bool { return r.Subject == subject }
 }
 
 func (f *fixture) gap(id string) *Gap {
@@ -203,6 +245,7 @@ func (f *fixture) write(t *testing.T) (root, dir string) {
 	writeFile(t, root, featurePath, "Feature: Fixture\n\n"+
 		"  Scenario: A client pings Access\n    Given a server\n\n"+
 		"  Scenario Outline: A client installs <package>\n    Given a server\n")
+	writeFile(t, root, recipePath, "Feature: Recipe\n\n  Scenario: A client publishes a package\n    Given a server\n")
 	writeFile(t, root, goTestPath, "package server\n\n"+
 		"import \"testing\"\n\n"+
 		"type suite struct{}\n\n"+
@@ -218,6 +261,10 @@ func (f *fixture) write(t *testing.T) (root, dir string) {
 	writeFile(t, root, inventoryDir+"/gaps.json", encode(t, f.gaps))
 	writeFile(t, root, inventoryDir+"/operations.json", encode(t, f.ops))
 	writeFile(t, root, inventoryDir+"/formats.json", encode(t, f.formats))
+	writeFile(t, root, FormatInventoryPath, encode(t, f.catalog))
+	for typ, rec := range f.recipes {
+		writeFile(t, root, recipeDir+"/"+typ+".json", encode(t, rec))
+	}
 	writeFile(t, root, inventoryDir+"/README.md", "# Capability inventory\n")
 	writeFile(t, root, inventoryDir+"/unmapped-gaps.json", "{\"keys\": [\"operation "+opStub+"\"]}\n")
 	writeFile(t, root, inventoryDir+"/changes.json", "{\"changes\": []}\n")
@@ -270,8 +317,8 @@ func TestUnitValidateAcceptsACompleteInventory(t *testing.T) {
 	if got := len(inv.Files["operation"].Rows); got != len(RuntimeValues) {
 		t.Errorf("Load returned %d operation rows, want one for each of the %d runtime values", got, len(RuntimeValues))
 	}
-	if got := len(inv.Files["format-class"].Rows); got != 2 {
-		t.Errorf("Load returned %d format-class rows, want 2", got)
+	if got := len(inv.Files["format-class"].Rows); got != 3 {
+		t.Errorf("Load returned %d format-class rows, want 3", got)
 	}
 	if _, present := inv.Files["refusal"]; present {
 		t.Error("Load returned a file for a kind that has none")
@@ -568,9 +615,98 @@ func TestUnitValidateRejects(t *testing.T) {
 			want:   "closed gap's acceptance test does not resolve",
 		},
 		{
-			name:   "open gap cited by no row",
-			mutate: func(f *fixture) { f.row(&f.formats, "npm/V").Gap = gapOpen },
-			want:   gapFormat + ": open gap is cited by no row",
+			name: "open gap cited by no row",
+			mutate: func(f *fixture) {
+				f.row(&f.formats, "npm/V").Gap = gapOpen
+				f.row(&f.formats, "npm/F").Gap = gapOpen
+			},
+			want: gapFormat + ": open gap is cited by no row",
+		},
+		{
+			name:   "F1: a registered pair with no row",
+			mutate: func(f *fixture) { f.formats.Rows = slices.DeleteFunc(f.formats.Rows, isSubject("npm/L")) },
+			want: "formats.json: npm/L: F1: " + FormatInventoryPath +
+				" registers this pair and formats.json has no row for it",
+		},
+		{
+			name:   "F1: a registered pair whose schema is not present",
+			mutate: func(f *fixture) { f.row(&f.formats, "npm/V").Schema = SchemaNotApplicable },
+			want:   `npm/V: F1: registered pair has schema "not-applicable"; a registered pair's schema is present`,
+		},
+		{
+			name: "F2: an unregistered pair with schema present",
+			mutate: func(f *fixture) {
+				f.formats.Rows = append(f.formats.Rows, Row{
+					Subject: "cargo/V", Schema: SchemaPresent, Runtime: RuntimeAbsent, Gap: gapFormat,
+				})
+			},
+			want: "cargo/V: F2: " + FormatInventoryPath +
+				" does not register this pair, so its row has schema absent, runtime absent and a gap",
+		},
+		{
+			name: "F2: an unregistered pair that is partial",
+			mutate: func(f *fixture) {
+				f.row(&f.formats, "npm/F").Runtime = RuntimePartial
+			},
+			want: "npm/F: F2: ",
+		},
+		{
+			name:   "F2: an unregistered pair with no gap",
+			mutate: func(f *fixture) { f.row(&f.formats, "npm/F").Gap = "" },
+			want:   "npm/F: F2: ",
+		},
+		{
+			name: "F3: a delivered virtual pair proved only by a server anchor",
+			mutate: func(f *fixture) {
+				r := f.row(&f.formats, "npm/V")
+				r.Runtime, r.Gap = RuntimeDelivered, ""
+				r.Evidence = []Evidence{{Path: goTestPath, Anchor: "TestAccPing"}}
+			},
+			want: "npm/V: F3: delivered virtual pair has no evidence entry equal to a virtual_evidence entry of kind client of type npm",
+		},
+		{
+			name: "F4: a delivered pair of a planned type",
+			mutate: func(f *fixture) {
+				f.catalog.Rows = append(f.catalog.Rows, formatRow{Type: "releasebundles", Classes: "L", Status: "planned"})
+				f.formats.Rows = append(f.formats.Rows, Row{
+					Subject:  "releasebundles/L",
+					Schema:   SchemaPresent,
+					Runtime:  RuntimeDelivered,
+					Evidence: []Evidence{{Path: featurePath, Anchor: "A client pings Access"}},
+				})
+			},
+			want: "releasebundles/L: F4: type releasebundles has format-inventory status planned, so its pair is partial and cites a gap",
+		},
+		{
+			name: "F4: a partial pair of a gap type with no gap",
+			mutate: func(f *fixture) {
+				f.catalog.Rows = append(f.catalog.Rows, formatRow{Type: "skills", Classes: "L", Status: "gap"})
+				f.formats.Rows = append(f.formats.Rows, Row{Subject: "skills/L", Schema: SchemaPresent, Runtime: RuntimePartial})
+			},
+			want: "skills/L: F4: type skills has format-inventory status gap",
+		},
+		{
+			name: "F5: delivered evidence in a file no format source lists",
+			mutate: func(f *fixture) {
+				r := f.row(&f.formats, "npm/L")
+				r.Evidence = append(r.Evidence, Evidence{Path: "test/acceptance/features/other.feature", Anchor: "Elsewhere"})
+			},
+			after: func(t *testing.T, root string) {
+				writeFile(t, root, "test/acceptance/features/other.feature", "Feature: Other\n\n  Scenario: Elsewhere\n")
+			},
+			want: `npm/L: F5: evidence path "test/acceptance/features/other.feature" is not the type's evidence file, ` +
+				"a virtual_evidence path of the type or an evidence path of docs/client-recipes/src/npm.json",
+		},
+		{
+			name:  "the format inventory does not decode",
+			after: func(t *testing.T, root string) { writeFile(t, root, FormatInventoryPath, "{") },
+			want: "formats.json: the format rules cannot read their sources: " + FormatInventoryPath +
+				" does not decode",
+		},
+		{
+			name:  "a client recipe does not decode",
+			after: func(t *testing.T, root string) { writeFile(t, root, npmRecipe, "[]") },
+			want:  "formats.json: the format rules cannot read their sources: " + npmRecipe + " does not decode",
 		},
 		{
 			name: "a file not in canonical form",
@@ -642,13 +778,14 @@ func TestUnitRenderAndDrift(t *testing.T) {
 		"[README.md](capability-inventory/README.md)",
 		"| Kind | `delivered` | `partial` | `stub` | `refused` | `absent` | `inert` | `binding` | Total |",
 		"| `operation` | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 7 |",
-		"| `format-class` | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 2 |",
+		"| `format-class` | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 3 |",
 		"| `consumer` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |",
-		"| Total | 2 | 2 | 1 | 1 | 1 | 1 | 1 | 9 |",
+		"| Total | 2 | 2 | 1 | 1 | 2 | 1 | 1 | 10 |",
 		// Present or divergent, and neither delivered nor binding: the
-		// partial (divergent), stub, refused and inert operations. Counting
-		// present alone gives 3, and counting the binding row gives 5.
-		"\n4 rows have a committed schema and are not delivered at runtime.\n",
+		// partial (divergent), stub, refused and inert operations and the
+		// partial npm/V. Counting present alone gives 4, and counting the
+		// binding row gives 6.
+		"\n5 rows have a committed schema and are not delivered at runtime.\n",
 		"| ID | Title | Current behaviour | Contract | Phase | Depends on | Acceptance | Rows by kind | Status |",
 		"| " + gapOpen + " | SCIM user provisioning | The SCIM operations answer the generated 501. | " +
 			"<https://example.test/scim>, `docs/research/contract.md#scim` | P22 | P21 | " +
@@ -656,7 +793,7 @@ func TestUnitRenderAndDrift(t *testing.T) {
 			"A SCIM client deactivates a user and the user's tokens stop working. | operation 5 | open |",
 		"| none | closed by [#1234](https://github.com/weaveplatform/artifactweave/pull/1234) |",
 		"| " + gapOpen + " | `A client installs through a virtual repository` in",
-		"| format-class 1 | open |",
+		"| format-class 2 | open |",
 	} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("Render lacks %q in:\n%s", want, rendered)
@@ -701,6 +838,52 @@ func TestUnitRenderAndDrift(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("Check:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestUnitFormatRulesReadTheirSources(t *testing.T) {
+	// Without the format inventory under the root no format rule applies,
+	// so a registered-looking pair with no row is no problem.
+	f := validFixture()
+	f.formats.Rows = slices.DeleteFunc(f.formats.Rows, isSubject("npm/L"))
+	root, dir := f.write(t)
+	if err := os.Remove(filepath.Join(root, filepath.FromSlash(FormatInventoryPath))); err != nil {
+		t.Fatal(err)
+	}
+	if got := problems(t, dir, root, listedStub); len(got) != 0 {
+		t.Errorf("format rules without the format inventory: %q", got)
+	}
+
+	// A type with no recipe file has no recipe evidence paths; a source that
+	// cannot be read is one problem, not a rule per pair.
+	for _, tc := range []struct {
+		name, dir, want string
+	}{
+		{"format inventory", FormatInventoryPath, FormatInventoryPath + " cannot be read"},
+		{"recipe", npmRecipe, npmRecipe + " cannot be read"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root, dir := validFixture().write(t)
+			path := filepath.Join(root, filepath.FromSlash(tc.dir))
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(path, 0o750); err != nil {
+				t.Fatal(err)
+			}
+			got := problems(t, dir, root, listedStub)
+			if len(got) != 1 || !strings.Contains(got[0], tc.want) {
+				t.Errorf("problems: %q, want one containing %q", got, tc.want)
+			}
+		})
+	}
+
+	f = validFixture()
+	f.recipes = nil
+	f.row(&f.formats, "npm/L").Evidence = f.row(&f.formats, "npm/L").Evidence[:1]
+	root, dir = f.write(t)
+	if got := problems(t, dir, root, listedStub); len(got) != 0 {
+		t.Errorf("a type without a recipe: %q", got)
 	}
 }
 
@@ -771,8 +954,16 @@ func TestUnitKindTable(t *testing.T) {
 			t.Errorf("kind %q: file %q is repeated or a field is empty", k.Name, k.File)
 		}
 		files[k.File] = true
-		if k.UnitEvidence || len(k.Attrs) != 0 {
-			t.Errorf("kind %s: INV-01 turns no unit_evidence flag on and allows no attribute", k.Name)
+		if k.UnitEvidence {
+			t.Errorf("kind %s: no ticket turns a unit_evidence flag on", k.Name)
+		}
+		// INV-05 allows the format-class attributes; no other kind has one.
+		wantAttrs := []string(nil)
+		if k.Name == "format-class" {
+			wantAttrs = []string{"client", "recipe"}
+		}
+		if !slices.Equal(k.Attrs, wantAttrs) {
+			t.Errorf("kind %s: attributes %q, want %q", k.Name, k.Attrs, wantAttrs)
 		}
 		if k.Binding != (k.Name == "operation" || k.Name == "refusal") {
 			t.Errorf("kind %s: binding allowed = %t", k.Name, k.Binding)

@@ -1087,7 +1087,7 @@
       "catalog": false,
       "classes": "LF",
       "client": "JFrog release bundles",
-      "operations": "P15/P24 release bundle workflows",
+      "operations": "P15 delivers v1 signing, storage and distribution; P24 owns the client recipe, the per-class proof and the v2 workflows",
       "route": "/artifactory/{repo-key}/{path} (item reads; writes only through release bundle signing and distribution)",
       "metadata": "release bundle metadata",
       "lifecycle": "see evidence or owner",
@@ -1097,7 +1097,7 @@
       "source": "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
       "route_file": "internal/artifacts/adapters/http/items.go",
       "p9c": false,
-      "owner_phase": "P15/P24",
+      "owner_phase": "P24",
       "virtual": "not supported"
     },
     {

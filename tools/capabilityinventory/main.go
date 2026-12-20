@@ -14,10 +14,17 @@ func main() {
 	output := flag.String("output", "docs/implementation/capability-gaps.md", "generated Markdown")
 	root := flag.String("root", ".", "repository root that paths in the inventory are resolved against")
 	next := flag.String("next", "", "print the next free gap ID of this `AREA` and exit")
+	sync := flag.String("sync", "", "create and refresh the rows of this `KIND` from its source (formats) and exit")
 	flag.Parse()
 
 	var problems []capabilityinventory.Problem
 	switch {
+	case *sync != "":
+		if err := capabilityinventory.Sync(*dir, *root, *sync); err != nil {
+			fmt.Fprintln(os.Stderr, "capabilityinventory:", err)
+			os.Exit(1)
+		}
+		return
 	case *next != "":
 		inv, found := capabilityinventory.Load(*dir)
 		id, err := capabilityinventory.NextID(inv, *next)
