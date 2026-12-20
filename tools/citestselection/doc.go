@@ -26,7 +26,7 @@
 //
 //   - The profile (full, format, deployment or docs) and the reason for it,
 //     with the selected unit packages, acceptance tags and native clients,
-//     and whether both multi-instance jobs run: on every
+//     and whether the three multi-instance jobs run: on every
 //     full run and for test/peers and the federation module (peers.go),
 //     written to the GitHub Actions output and step summary files
 //     (-github-output, -summary). test/peers is left out of the package
@@ -51,5 +51,7 @@
 // 1924). P18 verifies the full-profile release image job (issue 2359) and
 // records the outbound CRL wiring tests under shared app ownership (issue 2370).
 // REC-04 (#2358) checks that the peer jobs partition all tests and that
-// the required gates enforce both results and coverage contributions.
+// the required gates enforce their results and coverage contributions.
+// CI-PEERS (#2574) splits the rest of the suite into a third job and checks
+// that each top-level test runs in exactly one peer job.
 package main

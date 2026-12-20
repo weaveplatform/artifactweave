@@ -451,7 +451,7 @@ func TestUnitWorkflowKeepsOneRequiredGateForSelectedProfiles(t *testing.T) {
 			t.Errorf("%s is not selected by its own Terraform impact flag", name)
 		}
 	}
-	for _, id := range []string{"acceptance-peers", "acceptance-peers-restore"} {
+	for _, id := range []string{"acceptance-peers", "acceptance-peers-distribution", "acceptance-peers-restore"} {
 		peers := workflow.Jobs[id]
 		if !contains(peers.Needs, "impact") || peers.If != "needs.impact.outputs.peers == 'true'" ||
 			!contains(workflow.Jobs["coverage"].Needs, id) || !contains(workflow.Jobs["gate"].Needs, id) {
@@ -743,7 +743,7 @@ func TestUnitRequiredGateExecutesTheFourLanePolicy(t *testing.T) {
 		"AFFECTED_COVERAGE": "skipped", "PARITY": "skipped", "JVM": "skipped",
 		"TERRAFORM": "skipped", "PROVIDER_SELECTED": "false", "OCI": "skipped",
 		"DEPLOY": "skipped", "DEPLOY_SELECTED": "false",
-		"PEERS": "skipped", "PEERS_RESTORE": "skipped", "PEERS_SELECTED": "false",
+		"PEERS": "skipped", "PEERS_DISTRIBUTION": "skipped", "PEERS_RESTORE": "skipped", "PEERS_SELECTED": "false",
 	}
 	full := map[string]string{
 		"RELEASE_IMAGE": "success",
@@ -754,7 +754,8 @@ func TestUnitRequiredGateExecutesTheFourLanePolicy(t *testing.T) {
 		"JVM":      "success",
 		"COVERAGE": "success", "PARITY": "success", "TERRAFORM": "success",
 		"PROVIDER_SELECTED": "true", "OCI": "success", "DEPLOY": "success",
-		"DEPLOY_SELECTED": "true", "PEERS": "success", "PEERS_RESTORE": "success", "PEERS_SELECTED": "true",
+		"DEPLOY_SELECTED": "true", "PEERS": "success", "PEERS_DISTRIBUTION": "success", "PEERS_RESTORE": "success",
+		"PEERS_SELECTED": "true",
 	}
 	fullWith := func(key, value string) map[string]string {
 		values := maps.Clone(full)
@@ -827,6 +828,12 @@ func TestUnitRequiredGateExecutesTheFourLanePolicy(t *testing.T) {
 		{"full rejects failed multi-instance peers", "success", fullWith("PEERS", "failure"), false},
 		{"full rejects skipped multi-instance peers", "success", fullWith("PEERS", "skipped"), false},
 		{"full rejects cancelled multi-instance peers", "success", fullWith("PEERS", "cancelled"), false},
+		{"full rejects failed peer distribution", "success", fullWith("PEERS_DISTRIBUTION", "failure"), false},
+		{"full rejects skipped peer distribution", "success", fullWith("PEERS_DISTRIBUTION", "skipped"), false},
+		{"full rejects cancelled peer distribution", "success", fullWith("PEERS_DISTRIBUTION", "cancelled"), false},
+		{"docs rejects unexpected peer distribution", "", map[string]string{
+			"DOCS": "success", "PEERS_DISTRIBUTION": "success",
+		}, false},
 		{"full rejects failed peer restores", "success", fullWith("PEERS_RESTORE", "failure"), false},
 		{"full rejects skipped peer restores", "success", fullWith("PEERS_RESTORE", "skipped"), false},
 		{"full rejects cancelled peer restores", "success", fullWith("PEERS_RESTORE", "cancelled"), false},

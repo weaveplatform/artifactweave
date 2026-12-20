@@ -350,7 +350,7 @@ func refName(ref string) string {
 // inventoryOps extracts every operation of one block with schema names rather
 // than flattened property paths, which is what spec authors need.
 func inventoryOps(b block) []OpRecord {
-	base := serverBasePath(b.doc)
+	base := familyBasePath(b.family, b.doc)
 	paths, _ := b.doc["paths"].(map[string]any)
 	r := resolver{doc: b.doc}
 	var out []OpRecord
