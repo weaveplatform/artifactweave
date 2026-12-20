@@ -563,12 +563,11 @@
           "pass": true
         },
         "H4": {
-          "pass": false,
-          "first_failure": "go build"
+          "pass": true
         },
         "H5": {
           "pass": false,
-          "first_failure": "internal/app [build]"
+          "first_failure": "internal/app TestAccAccessPermissionPayloadMatchesBundledSchema"
         },
         "H6": {
           "pass": true
@@ -661,9 +660,9 @@
       ],
       "changes_required": [
         {
-          "path": "internal/app",
+          "path": "internal/app/permission_schema_test.go",
           "criterion": "H5",
-          "reason": "internal/app [build]"
+          "reason": "internal/app TestAccAccessPermissionPayloadMatchesBundledSchema"
         }
       ],
       "verdict": "fail"
