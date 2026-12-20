@@ -1147,3 +1147,67 @@ func TestUnitMavenToolsStayInRequiredNativeOwners(t *testing.T) {
 		}
 	}
 }
+
+// The capability guards compare the unmapped lists with the merge base, which
+// only the impact job computes (the output merge_base of its step plan). The
+// step takes that value as it is: an empty one skips the comparisons and
+// nothing else, so a fallback expression would compare with the wrong commit.
+func TestUnitWorkflowRunsCapabilityGuards(t *testing.T) {
+	data, err := os.ReadFile("../../.github/workflows/quality-gate.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var workflow struct {
+		Jobs map[string]struct {
+			If    string `yaml:"if"`
+			Steps []struct {
+				ID   string            `yaml:"id"`
+				Name string            `yaml:"name"`
+				If   string            `yaml:"if"`
+				Env  map[string]string `yaml:"env"`
+				Run  string            `yaml:"run"`
+			} `yaml:"steps"`
+		} `yaml:"jobs"`
+	}
+	if err := yaml.Unmarshal(data, &workflow); err != nil {
+		t.Fatal(err)
+	}
+	impact, ok := workflow.Jobs["impact"]
+	if !ok {
+		t.Fatal("the impact job is missing")
+	}
+	if impact.If != "" {
+		t.Errorf("the impact job has if: %q; the guards run on every profile", impact.If)
+	}
+	plan, guard := -1, -1
+	for i, step := range impact.Steps {
+		if step.ID == "plan" {
+			plan = i
+		}
+		if strings.Contains(step.Run, "tools/capabilityinventory -check") {
+			if guard != -1 {
+				t.Errorf("steps %q and %q both run the capability check; it has one step", impact.Steps[guard].Name, step.Name)
+			}
+			guard = i
+		}
+	}
+	if plan == -1 || guard == -1 {
+		t.Fatalf("the impact job lacks the plan step (index %d) or the capability check (index %d)", plan, guard)
+	}
+	step := impact.Steps[guard]
+	if step.Name != "Verify capability inventory and guards" {
+		t.Errorf("the capability check's step is named %q", step.Name)
+	}
+	if got, want := strings.TrimSpace(step.Run), `go run ./tools/capabilityinventory -check -base "$MERGE_BASE"`; got != want {
+		t.Errorf("the capability check runs %q, want %q", got, want)
+	}
+	if got, want := step.Env["MERGE_BASE"], "${{ steps.plan.outputs.merge_base }}"; got != want {
+		t.Errorf("MERGE_BASE is %q, want %q with no fallback", got, want)
+	}
+	if step.If != "" {
+		t.Errorf("the capability check has if: %q", step.If)
+	}
+	if guard < plan {
+		t.Error("the capability check runs before the step that computes the merge base")
+	}
+}
