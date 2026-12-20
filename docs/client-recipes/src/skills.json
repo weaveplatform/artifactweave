@@ -48,7 +48,7 @@
     ]
   },
   "limitations": [
-    "Only local repositories are registered. This recipe does not claim malware or policy scanning."
+    "Only local repositories are served. A federated repository can be created, as Artifactory 7.x allows, but the skills API does not serve it yet. This recipe does not claim malware or policy scanning."
   ],
   "evidence": [
     {

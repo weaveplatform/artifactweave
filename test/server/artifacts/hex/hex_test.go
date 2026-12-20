@@ -218,8 +218,7 @@ func TestUnitHexLocalAndVirtualSignedRegistry(t *testing.T) {
 				gotPackages, err)
 		}
 	}
-	// A federated member is local during a nested walk, even though Hex's
-	// direct federated protocol and repository creation remain unsupported.
+	// A federated member is local during a nested walk.
 	member, err := w.db.Repos().Get(t.Context(), "hex-local")
 	if err != nil {
 		t.Fatal(err)

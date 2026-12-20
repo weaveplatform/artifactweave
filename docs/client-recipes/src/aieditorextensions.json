@@ -41,7 +41,7 @@
   "limitations": [
     "The checked Linux container runs as an isolated process with --no-sandbox; ordinary desktop use should keep its sandbox enabled.",
     "Signature verification remains enabled; the Linux image includes the library required by the bundled verifier.",
-    "Local, virtual and federated classes are unsupported."
+    "Local and virtual classes are unsupported. A federated repository can be created, as Artifactory 7.x allows, but the gallery API does not serve it."
   ],
   "evidence": [
     {

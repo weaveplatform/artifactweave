@@ -49,11 +49,11 @@ is recorded in its acceptance feature. The target Artifactory version remains
 an oracle question under #216. A target build that rejects an extra class
 should narrow `internal/artifacts/api/repo` and update this inventory in the same PR.
 
-Hex is explicitly L/R/V in both its current guide and the class table. The
-native client recipe and the boundary test are in
-[the Hex guide](hex-client.md). A configured federated Hex repository is
-rejected by the API; the native router also rejects a stored legacy F config
-instead of serving generic files.
+Hex is L/R/V in its current guide and the class table, and F under
+Artifactory's federation rule, which excludes only Terraform Backend
+([research 40 section 4](../research/40-federated-repositories-7x.md#4-package-types),
+#2577). The native client recipe is in [the Hex guide](hex-client.md). A
+federated Hex repository is served as a local one on each instance.
 
 The [JetBrains plugin guide](https://docs.jfrog.com/artifactory/docs/jetbrains-plugins-repositories)
 and [AI editor extension guide](https://docs.jfrog.com/artifactory/docs/ai-editor-extension-repositories)

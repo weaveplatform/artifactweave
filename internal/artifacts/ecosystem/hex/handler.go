@@ -46,9 +46,9 @@ func (Handler) Inspect(
 	return inspection{sha: w.Checksums.SHA256, path: w.Path, pkg: p}, nil
 }
 
-// Admit refuses every write to a federated repository (400), since Hex has
-// no federated class, then applies the generic deploy policy, and passes a
-// checksum write. Any other write must be a tarball at its canonical
+// Admit applies the generic deploy policy, and passes a checksum write. A
+// federated repository is admitted as a local one: replication to its peers
+// is the federation service's, not the format's. Any other write must be a tarball at its canonical
 // path: a write of a registry resource that is not cached is refused with
 // 409, and any other path, or a tarball whose name and version do not give
 // its path, with 400. A remote's copy at any other path is kept as a plain
@@ -57,12 +57,6 @@ func (Handler) Inspect(
 func (Handler) Admit(
 	ctx context.Context, env format.Env, c repo.Config, w format.Write,
 ) (format.Write, error) {
-	if c.Class == repo.Federated {
-		return w, format.Rejectf(
-			http.StatusBadRequest,
-			"Hex does not support federated repositories",
-		)
-	}
 	w, err := generic.Handler{}.Admit(ctx, env, c, w)
 	if err != nil {
 		return w, fmt.Errorf("hex: generic admission: %w", err)
