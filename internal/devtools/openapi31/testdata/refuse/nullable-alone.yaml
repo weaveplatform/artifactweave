@@ -1,0 +1,11 @@
+components:
+  schemas:
+    Bad:
+      properties:
+        field:
+          description: Optional within this object. No type and no composition.
+          nullable: true
+          properties:
+            inner:
+              type: string
+      type: object

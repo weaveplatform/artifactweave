@@ -1,0 +1,18 @@
+paths:
+  /api/ping:
+    get:
+      operationId: ping
+      responses:
+        '200':
+          content:
+            text/plain:
+              schema:
+                example: OK
+                type: string
+              example: Execution was submitted successfully.
+            application/json:
+              examples:
+                none:
+                  value:
+                    nullable: true
+          description: The answer.

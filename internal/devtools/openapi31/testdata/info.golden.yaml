@@ -1,0 +1,7 @@
+# The head of a service: the bundler takes openapi, info and servers from it.
+openapi: 3.1.0
+info:
+  title: Fixture API
+  version: 1.0.0
+servers:
+- url: /fixture
