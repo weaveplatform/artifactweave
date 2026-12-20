@@ -80,9 +80,9 @@ const (
 	// offers it. No package handler serves it yet.
 	ReleaseBundles PackageType = "releasebundles"
 	// BuildInfo is the type of the built-in artifactory-build-info
-	// repository. It is in no AllowedPackageTypes list, so the repositories
-	// API cannot create another; an update of that one repository keeps it
-	// (ValidateStored).
+	// repository and of each project's <project>-build-info. Only the
+	// federated class allows it, so the repositories API cannot create a
+	// local one; an update of a stored one keeps it (ValidateStored).
 	BuildInfo PackageType = "buildinfo"
 	// Distribution is the type 7.x gives a create that sends
 	// enableDistRepoSupport and no packageType (Defaults). It is in no
