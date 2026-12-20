@@ -165,6 +165,9 @@ type Kind struct {
 	// AttrValues limits an attribute of Attrs to the listed values; an
 	// attribute it does not name may hold any value.
 	AttrValues map[string][]string
+	// AttrForms holds, for an attribute of Attrs, the form its value must
+	// match.
+	AttrForms map[string]*regexp.Regexp
 	// Binding says whether a row of the kind may have runtime "binding".
 	Binding bool
 	// UnitEvidence is the unit_evidence flag: whether a TestUnit function
@@ -207,7 +210,12 @@ var Kinds = []Kind{
 			`^[^\s#]+\.go#(package|[A-Za-z_]\w*|\(\*?[A-Za-z_]\w*\)\.[A-Za-z_]\w*)$`,
 		),
 		SubjectForm: "<path of a .go file>#<Func, (Recv).Method or package>",
-		Binding:     true,
+		// status is the HTTP status the client receives from the function's
+		// refusal. A person reads it from the function: the detector reports
+		// the function only, and no guard compares the value.
+		Attrs:     []string{"status"},
+		AttrForms: map[string]*regexp.Regexp{"status": regexp.MustCompile(`^[0-9]{3}$`)},
+		Binding:   true,
 	},
 	{
 		Name:        "parity-exception",

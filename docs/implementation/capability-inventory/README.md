@@ -48,7 +48,7 @@ One file per kind. Unknown keys are rejected everywhere.
 | Kind | File | Row subject | `binding` allowed | `unit_evidence` | Attributes |
 | --- | --- | --- | --- | --- | --- |
 | `operation` | `operations.json` | `<METHOD> <path>`. For a route the API ledger lists: its `route` string, verbatim. For an operation only JFrog's catalogue lists: its `key` in `api/oracle-inventory.json`, verbatim (parameters written `{}`) | yes | off | `spec`, `operation_id`, `ledger_state`, `oracle_key`, `origin` (`oracle` only), `handler`; see [Operations](#operations) and [Bindings](#bindings) |
-| `refusal` | `refusals.json` | `<repository path of a .go file>#<enclosing top-level function>`, the function written `Func` or `(Recv).Method`, or `package` for a package-level declaration | yes | off | none |
+| `refusal` | `refusals.json` | `<repository path of a .go file>#<enclosing top-level function>`, the function written `Func` or `(Recv).Method`, or `package` for a package-level declaration | yes | off | `status`; see [Stubs and refusals](#stubs-and-refusals) |
 | `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | none |
 | `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
 | `client-workflow` | `client-workflows.json` | `<package type>/<L, R, V or F>/<publish or install>` for a format cell, which the client guard checks. Otherwise non-empty with no leading or trailing space, until the tickets that add the finer workflow rows set their forms | no | off | none |
@@ -454,6 +454,37 @@ and no decision is lost.
 The gap guard accepts `binding` beside `stub` for a ledger row in a stub state that has no
 `spec` and that K4 binds to a spec operation in the same state; every other stub item
 requires `stub`.
+
+## Stubs and refusals
+
+Every place where artifactweave answers "not implemented" names the gap that owns it.
+`TestAccCapabilityInventoryOperations` holds the operations to it:
+
+| Rule | Requirement |
+| --- | --- |
+| S1 | Each route of `distributionRetained` (`internal/app/distribution_test.go`) cites a gap whose `phase` is the phase that list gives. The phase a retained operation moved to is stated there, in its spec description and in its gap, and the three agree |
+| S2 | Every `operation` row with `runtime: stub` cites a gap |
+| S3 | Every row K2 fixes as `refused` or `absent` cites a gap, and the methods of one pattern cite the same gap |
+
+A gap groups the stubs a later phase delivers as a unit: the sixteen SCIM operations are one
+gap. Its `current` names the status and the message a client receives today.
+
+`refusals.json` holds one row for each function the gap guard's detector reports: a top-level
+function or method of hand-written production code that refers to `apierror.ErrNotImplemented`,
+`apierror.NotSupported` or `http.StatusNotImplemented`. `schema` is `not-applicable`. The
+attribute `status` is the HTTP status the client receives, three digits, read from the function
+by a person; no guard compares it, and the row stores no count of sites. Read the condition,
+not the return, and choose:
+
+| Runtime | When |
+| --- | --- |
+| `refused` with a `gap` | The function declines a capability: a mode, a class, a parameter, a repository type. Reuse the gap of the operation it sits in when the cause is the same |
+| `delivered` with a scenario or `TestAcc` anchor | The refusal is the target's own documented behaviour and the anchored test asserts it. `note` names the source |
+| `binding` with `covered_by` | The 501 is reached only when a dependency is not wired, or the function is a call site of `notSupported` or `handwrittenStub`. `covered_by` names the operation rows the function serves, or `format-class <type>/*` for a native handler; those rows state what the server does |
+
+A function that only declares or forwards the answer, or that reads a status an upstream sent,
+is not a refusal: it gets no row and an entry with its reason in `notRefusals`
+(`internal/devtools/capabilityguard/gaps.go`).
 
 ## Format and class pairs
 

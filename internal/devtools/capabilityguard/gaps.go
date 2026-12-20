@@ -83,6 +83,12 @@ var notRefusals = map[string]string{
 	"internal/platform/httpkit/apierror/apierror.go#defaultCode":  "maps the status to the code UNSUPPORTED",
 	"internal/app/router.go#notSupported":                         "the helper; its call sites are the items",
 	"internal/app/router.go#handwrittenStub":                      "the helper; its call sites are the items",
+	// A 501 an upstream sent, or one built for an upstream's failure, is
+	// not artifactweave declining anything (INV-03, #2556).
+	"internal/artifacts/adapters/http/pkgroute/source.go#SourceError":                "maps a source's unsupported answer to the status",
+	"internal/artifacts/adapters/upstream/client.go#(*Client).fetch":                 "reads the status an upstream sent to choose a fallback request",
+	"internal/artifacts/core/remote/discovery.go#discoveryMappingError":              "builds the error for an upstream protocol failure",
+	"internal/artifacts/ecosystem/docker/remote_probe.go#(*RegistryContent).Missing": "reads the status an upstream registry sent",
 }
 
 var (

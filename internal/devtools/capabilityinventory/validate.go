@@ -451,6 +451,11 @@ func (v *validator) row(k Kind, subject string, r Row) {
 			v.report(k.File, subject, "evidence %s", problem)
 		}
 	}
+	v.attrs(k, subject, r)
+}
+
+// attrs checks a row's attributes against the kind's rules.
+func (v *validator) attrs(k Kind, subject string, r Row) {
 	for _, name := range slices.Sorted(maps.Keys(r.Attrs)) {
 		if !slices.Contains(k.Attrs, name) {
 			v.report(k.File, subject, "attribute %q is not allowed for kind %s", name, k.Name)
@@ -461,6 +466,9 @@ func (v *validator) row(k Kind, subject string, r Row) {
 		}
 		if values, limited := k.AttrValues[name]; limited && !slices.Contains(values, r.Attrs[name]) {
 			v.report(k.File, subject, "attribute %q is %q; it is %s", name, r.Attrs[name], strings.Join(values, " or "))
+		}
+		if form, limited := k.AttrForms[name]; limited && !form.MatchString(r.Attrs[name]) {
+			v.report(k.File, subject, "attribute %q is %q; it matches %s", name, r.Attrs[name], form)
 		}
 	}
 }

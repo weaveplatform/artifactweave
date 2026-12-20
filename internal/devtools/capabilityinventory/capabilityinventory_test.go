@@ -31,9 +31,11 @@ const (
 	opInert     = "PATCH /access/api/v1/scim/v2/Users/{id}"
 	opBinding   = "HEAD /access/api/v1/system/ping"
 
-	gapOpen   = "GAP-ACC-0001"
-	gapClosed = "GAP-ACC-0002"
-	gapFormat = "GAP-FMT-0001"
+	gapOpen = "GAP-ACC-0001"
+	// refusalSite is a subject of kind refusal.
+	refusalSite = "internal/app/router.go#(Server).Handle"
+	gapClosed   = "GAP-ACC-0002"
+	gapFormat   = "GAP-FMT-0001"
 )
 
 // fixture is a complete, valid inventory. A test changes it and writes it,
@@ -776,6 +778,16 @@ func TestUnitValidateRejects(t *testing.T) {
 			want:   opAbsent + `: attribute "origin" is "research"; it is oracle`,
 		},
 		{
+			name: "refusal status that is not three digits",
+			mutate: func(f *fixture) {
+				f.addRow("refusal", Row{
+					Subject: refusalSite, Schema: SchemaNotApplicable, Runtime: RuntimeRefused, Gap: gapOpen,
+					Attrs: map[string]string{"status": "5xx"},
+				})
+			},
+			want: refusalSite + `: attribute "status" is "5xx"; it matches ^[0-9]{3}$`,
+		},
+		{
 			name:   "gap with an empty acceptance anchor",
 			mutate: func(f *fixture) { f.gap(gapOpen).Acceptance.Anchor = "" },
 			want:   gapOpen + ": acceptance anchor is empty",
@@ -1078,6 +1090,9 @@ func TestUnitKindTable(t *testing.T) {
 			},
 			"operation": {
 				attrs: []string{"handler", "ledger_state", "operation_id", "oracle_key", "origin", "spec"},
+			},
+			"refusal": {
+				attrs: []string{"status"},
 			},
 		}[k.Name]
 		if k.UnitEvidence != want.unit || !slices.Equal(k.Attrs, want.attrs) ||

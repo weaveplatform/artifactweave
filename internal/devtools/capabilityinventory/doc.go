@@ -108,6 +108,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2538
 //   - https://github.com/weaveplatform/artifactweave/issues/2547
 //   - https://github.com/weaveplatform/artifactweave/issues/2549
+//   - https://github.com/weaveplatform/artifactweave/issues/2556
 //
 // # Status
 //
@@ -128,7 +129,9 @@
 // (#2549) adds the handler attribute and the rows of the routes no spec
 // declares, which the operations sync creates as bindings to the spec
 // operations they are a second chi pattern of, as refused or absent for
-// the product prefixes, and otherwise for a reviewer to decide.
+// the product prefixes, and otherwise for a reviewer to decide. INV-03
+// (#2556) adds the refusal kind's status attribute, held to three digits
+// (Kind.AttrForms), and the gaps of every stub and refusal.
 // The other rows arrive with the other P20 tickets.
 //
 // # Testing

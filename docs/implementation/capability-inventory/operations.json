@@ -18,6 +18,7 @@
       "subject": "CONNECT /apptrust/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -131,6 +132,7 @@
       "subject": "CONNECT /evidence/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -140,6 +142,7 @@
       "subject": "CONNECT /lifecycle/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -149,6 +152,7 @@
       "subject": "CONNECT /mc/*",
       "schema": "not-applicable",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notFound",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -186,6 +190,7 @@
       "subject": "CONNECT /xray/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -207,6 +212,7 @@
       "subject": "DELETE /access/api/v1/aws/iam_role/{username}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "deleteAwsIamRole",
@@ -456,6 +462,7 @@
       "subject": "DELETE /access/api/v1/saml/{name}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0004",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "deleteSamlSetting",
@@ -467,6 +474,7 @@
       "subject": "DELETE /access/api/v1/scim/v2/Groups/{groupName}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "deleteScimGroup",
@@ -478,6 +486,7 @@
       "subject": "DELETE /access/api/v1/scim/v2/Users/{username}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "deleteScimUser",
@@ -540,6 +549,7 @@
       "subject": "DELETE /access/api/v1/vault/configs/{vault_key}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0004",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "deleteVaultConfiguration",
@@ -659,6 +669,7 @@
       "subject": "DELETE /apptrust/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -826,6 +837,7 @@
       "subject": "DELETE /artifactory/api/cleanup/builds/policies/{policyKey}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-API-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "deleteBuildCleanupPolicy",
@@ -837,6 +849,7 @@
       "subject": "DELETE /artifactory/api/cleanup/bundles/policies/{policyKey}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-DIST-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "deleteReleaseBundleCleanupPolicy",
@@ -1343,6 +1356,7 @@
       "subject": "DELETE /artifactory/api/system/licenses",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-EST-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "deleteHALicense",
@@ -1371,6 +1385,7 @@
       "subject": "DELETE /artifactory/api/system/support/bundle/{bundleId}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0013",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "deleteSupportBundle",
@@ -1523,6 +1538,7 @@
       "subject": "DELETE /artifactory/api/v2/repositories/{repoName}/keyPairs/primary",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-GOV-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "deletePrimaryKey",
@@ -1534,6 +1550,7 @@
       "subject": "DELETE /artifactory/api/v2/repositories/{repoName}/keyPairs/secondary",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-GOV-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "deleteSecondaryKey",
@@ -1545,6 +1562,7 @@
       "subject": "DELETE /artifactory/api/v2/repositories/{repoName}/keyPairs/{keyName}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-GOV-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "deleteRepositoryKey",
@@ -1731,6 +1749,7 @@
       "subject": "DELETE /distribution/api/v1/system/support/bundle/{bundle_id}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0013",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "deleteSupportBundle",
@@ -1759,6 +1778,7 @@
       "subject": "DELETE /evidence/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -1801,6 +1821,7 @@
       "subject": "DELETE /lifecycle/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -1850,6 +1871,7 @@
       "subject": "DELETE /mc/*",
       "schema": "not-applicable",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notFound",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -1875,6 +1897,7 @@
       "subject": "DELETE /pfed/api/v1/federation/fullsync/{id}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-SEC-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "cancelFullSyncJob",
@@ -2061,6 +2084,7 @@
       "subject": "DELETE /xray/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -2154,6 +2178,7 @@
       "subject": "GET /access/api/v1/aws/iam_role/{username}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getAwsIamRole",
@@ -2165,6 +2190,7 @@
       "subject": "GET /access/api/v1/cert/ca",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getCaCertificate",
@@ -2176,6 +2202,7 @@
       "subject": "GET /access/api/v1/cert/root",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getRootCertificate",
@@ -2238,6 +2265,7 @@
       "subject": "GET /access/api/v1/crowd",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getCrowdConfiguration",
@@ -2266,6 +2294,7 @@
       "subject": "GET /access/api/v1/httpsso",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getHttpSsoConfiguration",
@@ -2634,6 +2663,7 @@
       "subject": "GET /access/api/v1/saml",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0004",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getAllSamlSettings",
@@ -2645,6 +2675,7 @@
       "subject": "GET /access/api/v1/saml/general_settings",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0004",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getSamlGeneralSettings",
@@ -2656,6 +2687,7 @@
       "subject": "GET /access/api/v1/saml/{name}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0004",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getSamlSettingByName",
@@ -2667,6 +2699,7 @@
       "subject": "GET /access/api/v1/scim/v2/Groups",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getScimGroups",
@@ -2678,6 +2711,7 @@
       "subject": "GET /access/api/v1/scim/v2/Groups/{groupName}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getScimGroupByName",
@@ -2689,6 +2723,7 @@
       "subject": "GET /access/api/v1/scim/v2/ResourceTypes",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getScimResourceTypes",
@@ -2700,6 +2735,7 @@
       "subject": "GET /access/api/v1/scim/v2/Schemas",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getScimSchemas",
@@ -2711,6 +2747,7 @@
       "subject": "GET /access/api/v1/scim/v2/Schemas/{schemaId}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getScimSchemaById",
@@ -2722,6 +2759,7 @@
       "subject": "GET /access/api/v1/scim/v2/ServiceProviderConfig",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getScimServiceProviderConfig",
@@ -2733,6 +2771,7 @@
       "subject": "GET /access/api/v1/scim/v2/Users",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getScimUsers",
@@ -2744,6 +2783,7 @@
       "subject": "GET /access/api/v1/scim/v2/Users/{username}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getScimUserByUsername",
@@ -2888,6 +2928,7 @@
       "subject": "GET /access/api/v1/vault/configs",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0004",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getVaultConfigurations",
@@ -3139,6 +3180,7 @@
       "subject": "GET /apptrust/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -3951,6 +3993,7 @@
       "subject": "GET /artifactory/api/cleanup/builds/policies",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-API-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getAllBuildCleanupPolicies",
@@ -3961,6 +4004,7 @@
       "subject": "GET /artifactory/api/cleanup/builds/policies/{policyKey}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-API-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getBuildCleanupPolicy",
@@ -3972,6 +4016,7 @@
       "subject": "GET /artifactory/api/cleanup/bundles/policies",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-DIST-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getAllReleaseBundleCleanupPolicies",
@@ -3983,6 +4028,7 @@
       "subject": "GET /artifactory/api/cleanup/bundles/policies/{policyKey}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-DIST-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getReleaseBundleCleanupPolicy",
@@ -4209,6 +4255,7 @@
       "subject": "GET /artifactory/api/config/storage/checksumReplication",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-REP-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getChecksumReplication",
@@ -4237,6 +4284,7 @@
       "subject": "GET /artifactory/api/curation/interfaceSettings",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-SEC-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getCurationInterfaceSettings",
@@ -4348,6 +4396,7 @@
       "subject": "GET /artifactory/api/download/{repoKey}/{filePath}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-API-0004",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "artifactSyncDownload",
@@ -4359,6 +4408,7 @@
       "subject": "GET /artifactory/api/export/system",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getExportSystemSettingsExample",
@@ -5269,6 +5319,7 @@
       "subject": "GET /artifactory/api/import/system",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getImportSystemSettingsExample",
@@ -6023,6 +6074,7 @@
       "subject": "GET /artifactory/api/replications/channels/{repoKey}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-REP-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getRemoteRepositoriesRegisteredForReplication",
@@ -6211,6 +6263,7 @@
       "subject": "GET /artifactory/api/search/archive",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-API-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "searchArchive",
@@ -6358,6 +6411,7 @@
       "subject": "GET /artifactory/api/search/license",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-API-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "searchLicense",
@@ -6961,6 +7015,7 @@
       "subject": "GET /artifactory/api/system",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0010",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getSystemInfo",
@@ -7057,6 +7112,7 @@
       "subject": "GET /artifactory/api/system/licenses",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-EST-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getHALicenseInfo",
@@ -7068,6 +7124,7 @@
       "subject": "GET /artifactory/api/system/locks",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0010",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getClusterLocks",
@@ -7079,6 +7136,7 @@
       "subject": "GET /artifactory/api/system/locks/local",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0010",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getNodeLocks",
@@ -7090,6 +7148,7 @@
       "subject": "GET /artifactory/api/system/logs/config",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0012",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getLiveLogsConfig",
@@ -7101,6 +7160,7 @@
       "subject": "GET /artifactory/api/system/logs/data",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0012",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getLiveLogsData",
@@ -7180,6 +7240,7 @@
       "subject": "GET /artifactory/api/system/storage/prune/status",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0007",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getPudProcessStatus",
@@ -7191,6 +7252,7 @@
       "subject": "GET /artifactory/api/system/support/bundle/{bundleId}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0013",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getSupportBundleMetadata",
@@ -7202,6 +7264,7 @@
       "subject": "GET /artifactory/api/system/support/bundle/{bundleId}/archive",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0013",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getSupportBundle",
@@ -7213,6 +7276,7 @@
       "subject": "GET /artifactory/api/system/support/bundles",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0013",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "listSupportBundles",
@@ -7241,6 +7305,7 @@
       "subject": "GET /artifactory/api/tasks",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0010",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getBackgroundTasks",
@@ -7464,6 +7529,7 @@
       "subject": "GET /artifactory/api/v1/metrics/application",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0015",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getArtifactoryApplicationMetrics",
@@ -7621,6 +7687,7 @@
       "subject": "GET /artifactory/api/v2/repositories/{repoName}/keyPairs/primary/public",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-GOV-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "downloadPrimaryKey",
@@ -7632,6 +7699,7 @@
       "subject": "GET /artifactory/api/v2/repositories/{repoName}/keyPairs/secondary/public",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-GOV-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "downloadSecondaryPublicKey",
@@ -8638,6 +8706,7 @@
       "subject": "GET /distribution/api/v1/system/support/bundle/{bundle_id}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0013",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getSupportBundleInfo",
@@ -8649,6 +8718,7 @@
       "subject": "GET /distribution/api/v1/system/support/bundle/{bundle_id}/archive",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0013",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "downloadSupportBundle",
@@ -8660,6 +8730,7 @@
       "subject": "GET /distribution/api/v1/system/support/bundles",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0013",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "listSupportBundles",
@@ -8671,6 +8742,7 @@
       "subject": "GET /distribution/api/v2/distribution/key/{key_name}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-DIST-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getPublicSigningKeyForDistribution",
@@ -8682,6 +8754,7 @@
       "subject": "GET /distribution/api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-DIST-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getReleaseBundleV2DistributionTrackers",
@@ -8693,6 +8766,7 @@
       "subject": "GET /distribution/api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version}/{distribution_tracker}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-DIST-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getDistributionStatusDetailsByTrackerId",
@@ -8763,6 +8837,7 @@
       "subject": "GET /evidence/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -8946,6 +9021,7 @@
       "subject": "GET /lifecycle/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -9139,6 +9215,7 @@
       "subject": "GET /mc/*",
       "schema": "not-applicable",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notFound",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -9260,6 +9337,7 @@
       "subject": "GET /pfed/api/v1/federation/fullsync",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-SEC-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "listFullSyncJobs",
@@ -9271,6 +9349,7 @@
       "subject": "GET /pfed/api/v1/federation/fullsync/{id}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-SEC-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "getFullSyncJob",
@@ -9947,6 +10026,7 @@
       "subject": "GET /xray/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -10456,6 +10536,7 @@
       "subject": "HEAD /apptrust/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -11339,6 +11420,7 @@
       "subject": "HEAD /evidence/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -11348,6 +11430,7 @@
       "subject": "HEAD /lifecycle/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -11357,6 +11440,7 @@
       "subject": "HEAD /mc/*",
       "schema": "not-applicable",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notFound",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -11394,6 +11478,7 @@
       "subject": "HEAD /xray/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -11415,6 +11500,7 @@
       "subject": "OPTIONS /apptrust/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -11528,6 +11614,7 @@
       "subject": "OPTIONS /evidence/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -11537,6 +11624,7 @@
       "subject": "OPTIONS /lifecycle/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -11546,6 +11634,7 @@
       "subject": "OPTIONS /mc/*",
       "schema": "not-applicable",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notFound",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -11583,6 +11672,7 @@
       "subject": "OPTIONS /xray/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -11621,6 +11711,7 @@
       "subject": "PATCH /access/api/v1/scim/v2/Groups/{groupName}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "patchScimGroup",
@@ -11632,6 +11723,7 @@
       "subject": "PATCH /access/api/v1/scim/v2/Users/{username}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "patchScimUser",
@@ -11761,6 +11853,7 @@
       "subject": "PATCH /apptrust/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -11960,6 +12053,7 @@
       "subject": "PATCH /evidence/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -11986,6 +12080,7 @@
       "subject": "PATCH /lifecycle/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -12003,6 +12098,7 @@
       "subject": "PATCH /mc/*",
       "schema": "not-applicable",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notFound",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -12040,6 +12136,7 @@
       "subject": "PATCH /xray/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -12214,6 +12311,7 @@
       "subject": "POST /access/api/v1/logshipping/config",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "enableCloudLogCollection",
@@ -12361,6 +12459,7 @@
       "subject": "POST /access/api/v1/saml",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0004",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "createSamlSetting",
@@ -12372,6 +12471,7 @@
       "subject": "POST /access/api/v1/scim/v2/Groups",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "createScimGroup",
@@ -12383,6 +12483,7 @@
       "subject": "POST /access/api/v1/scim/v2/Users",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "createScimUser",
@@ -12424,6 +12525,7 @@
       "subject": "POST /access/api/v1/system/backup/export",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "exportAccessConfiguration",
@@ -12435,6 +12537,7 @@
       "subject": "POST /access/api/v1/system/backup/import",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "importAccessConfiguration",
@@ -12497,6 +12600,7 @@
       "subject": "POST /access/api/v1/vault/configs/test",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0004",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "testVaultConfiguration",
@@ -12715,6 +12819,7 @@
       "subject": "POST /apptrust/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -12897,6 +13002,7 @@
       "subject": "POST /artifactory/api/archive/buildArtifacts",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-API-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "retrieveBuildArtifactsArchive",
@@ -12959,6 +13065,7 @@
       "subject": "POST /artifactory/api/artifactexport/repository",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "exportRepositoryWithMetadata",
@@ -13101,6 +13208,7 @@
       "subject": "POST /artifactory/api/checksum/sha256",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0006",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "setItemSha256Checksum",
@@ -13148,6 +13256,7 @@
       "subject": "POST /artifactory/api/cleanup/builds/policies/{policyKey}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-API-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "createBuildCleanupPolicy",
@@ -13159,6 +13268,7 @@
       "subject": "POST /artifactory/api/cleanup/builds/policies/{policyKey}/enablement",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-API-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "enableDisableBuildCleanupPolicy",
@@ -13170,6 +13280,7 @@
       "subject": "POST /artifactory/api/cleanup/bundles/policies/{policyKey}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-DIST-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "createReleaseBundleCleanupPolicy",
@@ -13181,6 +13292,7 @@
       "subject": "POST /artifactory/api/cleanup/bundles/policies/{policyKey}/enablement",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-DIST-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "enableDisableReleaseBundleCleanupPolicy",
@@ -13399,6 +13511,7 @@
       "subject": "POST /artifactory/api/deb/indexCached/{repoKey}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-FMT-0023",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "calculateCachedRemoteDebianRepositoryCoordinates",
@@ -13444,6 +13557,7 @@
       "subject": "POST /artifactory/api/deleteDirectoryTrashProperty/start",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0007",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "deleteRedundantRecordsToTrashCanDirectories",
@@ -13455,6 +13569,7 @@
       "subject": "POST /artifactory/api/distribute",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-API-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "distributeArtifact",
@@ -13556,6 +13671,7 @@
       "subject": "POST /artifactory/api/export/system",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "exportSystem",
@@ -14194,6 +14310,7 @@
       "subject": "POST /artifactory/api/import/repositories",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "importRepositoryContent",
@@ -14205,6 +14322,7 @@
       "subject": "POST /artifactory/api/import/system",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "fullSystemImport",
@@ -14336,6 +14454,7 @@
       "subject": "POST /artifactory/api/maven",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-FMT-0024",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "calculateMavenIndex",
@@ -14405,6 +14524,7 @@
       "subject": "POST /artifactory/api/metadata_server/reindex",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0008",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "reindexMetadataServer",
@@ -14703,6 +14823,7 @@
       "subject": "POST /artifactory/api/replications/channels/release",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-REP-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "closeEventBasedPullReplicationChannels",
@@ -14748,6 +14869,7 @@
       "subject": "POST /artifactory/api/replications/multiple/{repoKey}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-REP-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "updateMultiPushReplication",
@@ -15244,6 +15366,7 @@
       "subject": "POST /artifactory/api/signed/url",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0009",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "createSignedUrl",
@@ -15255,6 +15378,7 @@
       "subject": "POST /artifactory/api/signed/url/key",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0009",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "replaceSignedUrlKey",
@@ -15312,6 +15436,7 @@
       "subject": "POST /artifactory/api/system/configuration",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0011",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "saveSystemConfiguration",
@@ -15391,6 +15516,7 @@
       "subject": "POST /artifactory/api/system/license",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-EST-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "installLicense",
@@ -15402,6 +15528,7 @@
       "subject": "POST /artifactory/api/system/licenses",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-EST-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "installHALicenses",
@@ -15413,6 +15540,7 @@
       "subject": "POST /artifactory/api/system/migration/sha2/start",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0006",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "startSha256Migration",
@@ -15424,6 +15552,7 @@
       "subject": "POST /artifactory/api/system/migration/sha2/stop",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0006",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "stopSha256Migration",
@@ -15520,6 +15649,7 @@
       "subject": "POST /artifactory/api/system/storage/prune/start",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0007",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "startPudProcess",
@@ -15531,6 +15661,7 @@
       "subject": "POST /artifactory/api/system/storage/prune/stop",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0007",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "stopPudProcess",
@@ -15542,6 +15673,7 @@
       "subject": "POST /artifactory/api/system/support/bundle",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0013",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "createSupportBundle",
@@ -15570,6 +15702,7 @@
       "subject": "POST /artifactory/api/system/verifyconnection",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0014",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "verifyConnection",
@@ -15971,6 +16104,7 @@
       "subject": "POST /artifactory/api/v2/repositories/{repoName}/keyPairs",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-GOV-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "setRepositoryKey",
@@ -15982,6 +16116,7 @@
       "subject": "POST /artifactory/api/v2/repositories/{repoName}/keyPairs/primary",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-GOV-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "setPrimaryKey",
@@ -15993,6 +16128,7 @@
       "subject": "POST /artifactory/api/v2/repositories/{repoName}/keyPairs/promote",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-GOV-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "promoteSecondaryKey",
@@ -16004,6 +16140,7 @@
       "subject": "POST /artifactory/api/v2/repositories/{repoName}/keyPairs/secondary",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-GOV-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "setSecondaryKey",
@@ -16031,7 +16168,8 @@
     {
       "subject": "POST /artifactory/api/yum/{repoKey}",
       "schema": "present",
-      "runtime": "delivered",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0028",
       "evidence": [
         {
           "path": "docs/research/api-reliability/operations.json",
@@ -16393,6 +16531,7 @@
       "subject": "POST /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/trigger_xray_scan",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-SEC-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "triggerXrayScanReleaseBundleV1Version",
@@ -16455,6 +16594,7 @@
       "subject": "POST /distribution/api/v1/system/support/bundle",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0013",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "createSupportBundle",
@@ -16466,6 +16606,7 @@
       "subject": "POST /distribution/api/v2/distribution/distribute/{release_bundle_name}/{release_bundle_version}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-DIST-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "distributeReleaseBundleV2Version",
@@ -16477,6 +16618,7 @@
       "subject": "POST /distribution/api/v2/distribution/key/propagate/{key_name}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-DIST-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "propagatePublicSigningKey",
@@ -16488,6 +16630,7 @@
       "subject": "POST /distribution/api/v2/distribution/remote_delete/{release_bundle_name}/{release_bundle_version}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-DIST-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "remoteDeleteReleaseBundleV2Distribution",
@@ -16533,6 +16676,7 @@
       "subject": "POST /evidence/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -16608,6 +16752,7 @@
       "subject": "POST /lifecycle/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -16705,6 +16850,7 @@
       "subject": "POST /mc/*",
       "schema": "not-applicable",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notFound",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -16762,6 +16908,7 @@
       "subject": "POST /pfed/api/v1/federation/fullsync",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-SEC-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "triggerFederationFullSync",
@@ -17191,6 +17338,7 @@
       "subject": "POST /xray/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -17796,6 +17944,7 @@
       "subject": "PUT /access/api/v1/aws/iam_role",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "putAwsIamRole",
@@ -17875,6 +18024,7 @@
       "subject": "PUT /access/api/v1/crowd",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "upsertCrowdConfiguration",
@@ -17886,6 +18036,7 @@
       "subject": "PUT /access/api/v1/httpsso",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "upsertHttpSsoConfiguration",
@@ -18101,6 +18252,7 @@
       "subject": "PUT /access/api/v1/saml/general_settings",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0004",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "updateSamlGeneralSettings",
@@ -18112,6 +18264,7 @@
       "subject": "PUT /access/api/v1/saml/{name}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0004",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "updateSamlSetting",
@@ -18123,6 +18276,7 @@
       "subject": "PUT /access/api/v1/scim/v2/Groups/{groupName}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "updateScimGroup",
@@ -18134,6 +18288,7 @@
       "subject": "PUT /access/api/v1/scim/v2/Users/{username}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-ACC-0005",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "updateScimUser",
@@ -18162,6 +18317,7 @@
       "subject": "PUT /access/api/v1/vault/configs/{vault_key}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0004",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "setVaultConfiguration",
@@ -18224,6 +18380,7 @@
       "subject": "PUT /apptrust/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -18439,6 +18596,7 @@
       "subject": "PUT /artifactory/api/cleanup/builds/policies/{policyKey}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-API-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "updateBuildCleanupPolicy",
@@ -18450,6 +18608,7 @@
       "subject": "PUT /artifactory/api/cleanup/builds/policies/{policyKey}/run",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-API-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "runBuildCleanupPolicy",
@@ -18461,6 +18620,7 @@
       "subject": "PUT /artifactory/api/cleanup/bundles/policies/{policyKey}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-DIST-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "updateReleaseBundleCleanupPolicy",
@@ -18472,6 +18632,7 @@
       "subject": "PUT /artifactory/api/cleanup/bundles/policies/{policyKey}/run",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-DIST-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "runReleaseBundleCleanupPolicy",
@@ -18604,6 +18765,7 @@
       "subject": "PUT /artifactory/api/config/storage/checksumReplication",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-REP-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "configureChecksumReplication",
@@ -18615,6 +18777,7 @@
       "subject": "PUT /artifactory/api/curation/interfaceSettings",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-SEC-0002",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "updateCurationInterfaceSettings",
@@ -19120,6 +19283,7 @@
       "subject": "PUT /artifactory/api/replications/multiple/{repoKey}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-REP-0001",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "createOrReplaceMultiPushReplication",
@@ -19667,6 +19831,7 @@
       "subject": "PUT /distribution/api/v1/system/support/bundle/{bundle_id}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-OPS-0013",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "createSpecificSupportBundle",
@@ -19678,6 +19843,7 @@
       "subject": "PUT /distribution/api/v2/distribution/abort/{release_bundle_name}/{release_bundle_version}",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-DIST-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "abortReleaseBundleV2Distribution",
@@ -19689,6 +19855,7 @@
       "subject": "PUT /distribution/api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version}/{distribution_tracker}/priority",
       "schema": "present",
       "runtime": "stub",
+      "gap": "GAP-DIST-0003",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "updateReleaseBundleV2DistributionPriority",
@@ -19733,6 +19900,7 @@
       "subject": "PUT /evidence/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -19742,6 +19910,7 @@
       "subject": "PUT /lifecycle/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -19767,6 +19936,7 @@
       "subject": "PUT /mc/*",
       "schema": "not-applicable",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notFound",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -19942,6 +20112,7 @@
       "subject": "PUT /xray/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -20067,6 +20238,7 @@
       "subject": "QUERY /apptrust/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -20180,6 +20352,7 @@
       "subject": "QUERY /evidence/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -20189,6 +20362,7 @@
       "subject": "QUERY /lifecycle/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -20198,6 +20372,7 @@
       "subject": "QUERY /mc/*",
       "schema": "not-applicable",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notFound",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -20235,6 +20410,7 @@
       "subject": "QUERY /xray/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -20256,6 +20432,7 @@
       "subject": "TRACE /apptrust/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -20369,6 +20546,7 @@
       "subject": "TRACE /evidence/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -20378,6 +20556,7 @@
       "subject": "TRACE /lifecycle/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -20387,6 +20566,7 @@
       "subject": "TRACE /mc/*",
       "schema": "not-applicable",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notFound",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
@@ -20424,6 +20604,7 @@
       "subject": "TRACE /xray/*",
       "schema": "not-applicable",
       "runtime": "refused",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "handler": "internal/app/router.go: internal/app.notSupported.func1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
