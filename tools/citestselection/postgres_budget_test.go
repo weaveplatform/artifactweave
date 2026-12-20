@@ -28,6 +28,11 @@ var acceptGoTimeout = regexp.MustCompile(`(?m)^accept-go:[^\n]*\n(?:\t[^\n]*\n)*
 // shared server, the least any case took was 0.43s. The package took 666.9s
 // on #2586 (job 156253564340) and timed out at 900.257s on #2587 (job
 // 156292190663) (#2588).
+//
+// Template migrates one database and gives each store a copy of it, 0.08s a
+// store. The seven slowest cases took 7.74s locally where they had taken
+// 41.99s, 18%; 18% of the timed-out run is the projection below until the
+// pull request's own run measures it.
 func TestUnitPostgresAdapterContractWithinItsTimeout(t *testing.T) {
 	makefile, err := os.ReadFile("../../Makefile")
 	if err != nil {
@@ -45,6 +50,7 @@ func TestUnitPostgresAdapterContractWithinItsTimeout(t *testing.T) {
 	// Worst case seconds on the packages job by the helper the factory calls.
 	worst := map[string]float64{
 		"ScratchDSN": 900.257, // timed out, so at least this
+		"Template":   166,     // projected
 	}
 	helpers := contractStoreHelpers(t, "../../internal/app/adapters/sql/postgres/postgres_test.go")
 	var known []string
