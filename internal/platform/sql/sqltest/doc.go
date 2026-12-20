@@ -38,6 +38,8 @@
 //   - OpenSQLite: one fresh in-memory store.
 //   - PostgresDSN, the DSN of the shared server, and ScratchDSN, a DSN whose
 //     connections start in an empty schema of their own.
+//   - Template: a database prepared once, and for each test that asks a
+//     DSN of a copy of it of its own.
 //   - Reset: the tables of the given modules emptied.
 //   - Exec, Fails, Err, Err3, FailTrigger and DropTable: the fault-test
 //     helpers.
@@ -115,8 +117,8 @@
 //     TestAccReset the other two entry points.
 //   - TestAccHarnessFailsTheTest provokes each failure in a child run of the
 //     test binary and checks that it fails the test with its message.
-//   - TestAccPostgresDSN and TestAccScratchDSN run on the shared server and
-//     skip with it.
+//   - TestAccPostgresDSN, TestAccScratchDSN and TestAccTemplate run on the
+//     shared server and skip with it.
 //   - TestUnitFaultStatements, TestUnitErrKeepsTheError and
 //     TestAccFaultHelpers cover the fault-test helpers.
 //   - The composite store's PostgreSQL runs, TestAccContract and
