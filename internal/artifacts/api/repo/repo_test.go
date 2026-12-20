@@ -691,7 +691,7 @@ func TestUnitAllowedPackageTypes(t *testing.T) {
 			repo.JetBrainsPlugins, repo.Cargo, repo.LuaRocks, repo.NIMModel,
 		}, []repo.PackageType{
 			repo.TerraformBackend, repo.Vagrant, repo.MachineLearning, repo.ReleaseBundles,
-			repo.Skills, repo.AgentPlugins, repo.AgentPackages,
+			repo.Skills, repo.AgentPlugins, repo.AgentPackages, repo.BuildInfo,
 		}},
 		repo.Virtual: {37, []repo.PackageType{
 			repo.CocoaPods, repo.Opkg, repo.P2, repo.Hex, repo.Nix, repo.HuggingFaceML,
@@ -699,16 +699,17 @@ func TestUnitAllowedPackageTypes(t *testing.T) {
 		}, []repo.PackageType{
 			repo.Cargo, repo.Vagrant, repo.TerraformBackend, repo.MachineLearning, repo.VCS,
 			repo.AIEditorExtensions, repo.JetBrainsPlugins, repo.ReleaseBundles, repo.NIMModel,
-			repo.Skills, repo.AgentPlugins, repo.AgentPackages,
+			repo.Skills, repo.AgentPlugins, repo.AgentPackages, repo.BuildInfo,
 		}},
 		// Every type but terraformbackend: Artifactory's
 		// unsupported.federation.packages.types defaults to it alone, and the
-		// federated package-type page excludes nothing else (research 40 § 4).
-		repo.Federated: {48, []repo.PackageType{
+		// federated package-type page excludes nothing else and names
+		// buildinfo among the supported types (research 40 § 4, #2583).
+		repo.Federated: {49, []repo.PackageType{
 			repo.Swift, repo.Pub, repo.Terraform, repo.Nix, repo.MachineLearning, repo.Vagrant,
 			repo.Cargo, repo.ReleaseBundles, repo.LuaRocks, repo.AgentPackages,
 			repo.VCS, repo.P2, repo.Hex, repo.AIEditorExtensions, repo.JetBrainsPlugins,
-			repo.NIMModel, repo.Skills, repo.AgentPlugins,
+			repo.NIMModel, repo.Skills, repo.AgentPlugins, repo.BuildInfo,
 		}, []repo.PackageType{
 			repo.TerraformBackend,
 		}},

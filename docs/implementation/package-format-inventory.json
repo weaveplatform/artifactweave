@@ -1191,6 +1191,24 @@
       "route_file": "internal/artifacts/ecosystem/agentpackages/http/agentpackages.go",
       "p9c": false,
       "virtual": "not supported"
+    },
+    {
+      "type": "buildinfo",
+      "catalog": false,
+      "classes": "F",
+      "client": "JFrog CLI build-info (jf rt build-publish)",
+      "operations": "the repositories API stores and echoes a federated build-info repository; builds keep publishing to artifactory-build-info and <project>-build-info, and replicating build info between members is P28's",
+      "route": "/artifactory/{repo-key}/{path} (item reads; writes only through the build API)",
+      "metadata": "build-info documents",
+      "lifecycle": "see evidence or owner",
+      "status": "planned",
+      "owner_issue": 0,
+      "evidence": "",
+      "source": "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types",
+      "route_file": "internal/artifacts/adapters/http/items.go",
+      "p9c": false,
+      "owner_phase": "P28",
+      "virtual": "not supported"
     }
   ]
 }
