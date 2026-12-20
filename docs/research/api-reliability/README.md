@@ -21,8 +21,8 @@ Each entry includes the operation ID, served contract, actual implementation
 state, handler, direct source calls where a generated operation has a concrete
 method, effect/retry classification, incoming cost policy, declared pagination
 controls, response collection locations, persistence review family and evidence.
-The 134 stub bindings are explicitly marked 501 with no business query or effect:
-131 generated operations, and 2 hand-written operations and 1 of their aliases
+The 131 stub bindings are explicitly marked 501 with no business query or effect:
+128 generated operations, and 2 hand-written operations and 1 of their aliases
 (`GET /artifactory/api/download/{repoKey}/*`) that the router mounts with
 `handwrittenStub`. Their schemas do not establish
 implementation. Partial entries retain unsupported modes and native dispatch

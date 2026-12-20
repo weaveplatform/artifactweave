@@ -9,7 +9,7 @@ field, value and rule.
 
 | Kind | `delivered` | `partial` | `stub` | `refused` | `absent` | `inert` | `binding` | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `operation` | 605 | 16 | 133 | 40 | 433 | 0 | 379 | 1606 |
+| `operation` | 608 | 16 | 130 | 40 | 433 | 0 | 379 | 1606 |
 | `refusal` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `parity-exception` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `format-class` | 147 | 17 | 0 | 5 | 2 | 0 | 0 | 171 |
@@ -20,9 +20,9 @@ field, value and rule.
 | `webhook-event` | 22 | 10 | 0 | 0 | 37 | 0 | 0 | 69 |
 | `consumer` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `deviation` | 0 | 3 | 0 | 5 | 9 | 0 | 0 | 17 |
-| Total | 818 | 46 | 133 | 50 | 484 | 0 | 379 | 1910 |
+| Total | 821 | 46 | 130 | 50 | 484 | 0 | 379 | 1910 |
 
-172 rows have a committed schema and are not delivered at runtime.
+169 rows have a committed schema and are not delivered at runtime.
 
 ## Gap register
 

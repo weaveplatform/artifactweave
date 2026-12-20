@@ -8150,12 +8150,19 @@
     {
       "subject": "GET /artifactweave/peer/v1/repositories/{repoKey}",
       "schema": "present",
-      "runtime": "stub",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/app/peer_api_test.go",
+          "anchor": "TestAccPeerOperationsSignedBetweenInstances"
+        }
+      ],
       "attrs": {
-        "ledger_state": "stub: 501",
+        "ledger_state": "partial: handwritten override of generated operation",
         "operation_id": "getRepositoryConfiguration",
         "spec": "peer.openapi.yaml"
-      }
+      },
+      "note": "The anchored test proves the signed read is served and refuses a caller that is not a member."
     },
     {
       "subject": "GET /artifactweave/peer/v1/status",
@@ -16086,9 +16093,15 @@
     {
       "subject": "POST /artifactweave/peer/v1/repositories/{repoKey}/cleanup-exclusions",
       "schema": "present",
-      "runtime": "stub",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/server/federation/cleanup_coordination_test.go",
+          "anchor": "TestAccCleanupCoordinatedExclusionSQL"
+        }
+      ],
       "attrs": {
-        "ledger_state": "stub: 501",
+        "ledger_state": "partial: handwritten override of generated operation",
         "operation_id": "coordinateRepositoryCleanup",
         "spec": "peer.openapi.yaml"
       }
@@ -16128,9 +16141,15 @@
     {
       "subject": "POST /artifactweave/peer/v1/streams/{stream}/resync",
       "schema": "present",
-      "runtime": "stub",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/server/federation/repo_fullsync_test.go",
+          "anchor": "TestAccRepositoryFullSyncSQLite"
+        }
+      ],
       "attrs": {
-        "ledger_state": "stub: 501",
+        "ledger_state": "partial: handwritten override of generated operation",
         "operation_id": "requestResync",
         "spec": "peer.openapi.yaml"
       }
