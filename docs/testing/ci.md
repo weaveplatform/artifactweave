@@ -198,7 +198,11 @@ and native package-client operations.
   `delivered`: a provider resource is delivered only when a scenario applies it, and a client
   operation only when the recipe claims it for that class.
 - **The list.** An item with no mapped row must be a key of `unmapped-clients.json`, which
-  only shrinks, as `unmapped-gaps.json` does.
+  only shrinks, as `unmapped-gaps.json` does. Every client operation has a row in
+  `client-workflows.json` and the list holds no `client-workflow` key, so a new format row or
+  class letter fails this guard as `unmapped client operation` until it has a row; a new
+  recipe limitation sentence fails `TestUnitEveryRecipeLimitationIsReviewed` until a row
+  cites it or `reviewed_limitations` gives its reason.
 - **Failures.** Beside the unmapped, stale-key and list-grew failures of the gap guard:
   `provider-resource … is "delivered" but no scenario under deploy/artifactweave/terraform declares it`;
   `client-workflow npm/F/publish is "delivered" but docs/client-recipes/src/npm.json does not claim publish for class F`;

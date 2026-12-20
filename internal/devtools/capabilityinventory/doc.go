@@ -28,8 +28,9 @@
 //   - The package format inventory,
 //     docs/implementation/package-format-inventory.json, and the client
 //     recipes, docs/client-recipes/src/<type>.json, under the root: the
-//     registered format and class pairs that rules F1 to F5 and the formats
-//     sync read. Both are decoded leniently, since their tools own them.
+//     registered format and class pairs that rules F1 to F5, rules C1 to C7
+//     and the formats sync read, and the recipes' limitation sentences.
+//     Both are decoded leniently, since their tools own them.
 //
 // # Outputs
 //
@@ -103,7 +104,10 @@
 // action matrix and to the webhook model and topics. MAP-03 (#2540) adds
 // deviations.json, the deviation kind and its DEV gaps, and the register
 // rules. INV-05 (#2538) adds the format-class rows, rules F1 to F5, the
-// client and recipe attributes and the formats sync. GRD-01 (#2544): Check
+// client and recipe attributes and the formats sync. INV-06 (#2548) adds the
+// client-workflow rows, one per publish and install cell and one per client
+// limitation that is a gap, their CLIENT gaps, reviewed_limitations and
+// rules C1 to C7. GRD-01 (#2544): Check
 // takes the guards' listed predicate; the guards against other sources and
 // the comparison with the merge base are internal/devtools/capabilityguard.
 // The other rows arrive with the other P20 tickets.
@@ -114,7 +118,13 @@
 //     the files the table accepts without owning and one listed row, has no
 //     problem.
 //   - TestUnitValidateRejects: one case for each rule of the schema, F1 to
-//     F5 included.
+//     F5 and C1 to C7 included.
+//   - TestUnitClientWorkflowRules: a valid client-workflow file and the
+//     faults of rules C2 to C7 the reject cases do not show.
+//   - TestUnitClientCellsLeaveTheUnmappedList: the committed client list
+//     holds no client-workflow key.
+//   - TestUnitEveryRecipeLimitationIsReviewed: each recipe limitation
+//     sentence is a row's limitation or a reviewed limitation.
 //   - TestUnitFormatRulesReadTheirSources: the format rules without the
 //     format inventory, with an unreadable source and with no recipe.
 //   - TestUnitSyncFormatsDefaults, TestUnitSyncFormatsKeepsDecisions,

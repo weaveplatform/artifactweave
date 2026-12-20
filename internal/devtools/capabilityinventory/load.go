@@ -201,7 +201,8 @@ func canonical(name string, v any, data []byte) bool {
 // file's name and v its decoded value, a KindFile or a GapFile. The form is
 // two-space indent, rows sorted by subject and gaps by id, keys in the order
 // of the schema reference's field tables, attrs keys sorted, empty optional
-// fields omitted, and one trailing newline. v is not changed.
+// fields omitted, reviewed_limitations sorted by ref, and one trailing
+// newline. v is not changed.
 func Canonical(name string, v any) ([]byte, error) {
 	switch file := v.(type) {
 	case KindFile:
@@ -210,6 +211,8 @@ func Canonical(name string, v any) ([]byte, error) {
 			file.Rows = []Row{}
 		}
 		slices.SortStableFunc(file.Rows, func(a, b Row) int { return strings.Compare(a.Subject, b.Subject) })
+		file.ReviewedLimitations = slices.Clone(file.ReviewedLimitations)
+		slices.SortStableFunc(file.ReviewedLimitations, func(a, b ReviewedLimitation) int { return strings.Compare(a.Ref, b.Ref) })
 		v = file
 	case GapFile:
 		sortGaps(&file)

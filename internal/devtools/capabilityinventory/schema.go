@@ -226,11 +226,11 @@ var Kinds = []Kind{
 	{
 		Name: "client-workflow",
 		File: "client-workflows.json",
-		// The client guard's cells have the form <type>/<class>/<publish or
-		// install>, which the open pattern takes; the tickets that add the
-		// finer workflow rows state their forms as alternatives here.
-		Subject:     anySubject,
-		SubjectForm: "<package type>/<L, R, V or F>/<publish or install>, or " + anySubjectForm,
+		// A publish or install cell of the format inventory, which the client
+		// guard checks, or a recorded client limitation that is a gap, named
+		// by a lower-case slug.
+		Subject:     regexp.MustCompile(`^[a-z0-9]+/([LRVF]/(publish|install)|limitation/[a-z0-9]+(-[a-z0-9]+)*)$`),
+		SubjectForm: "<package type>/<L, R, V or F>/<publish or install>, or <package type>/limitation/<slug>",
 		// recipe is the type's recipe source, client the format inventory's
 		// client and limitation a sentence reference (LimitationRef).
 		Attrs:               []string{"client", "limitation", "recipe"},

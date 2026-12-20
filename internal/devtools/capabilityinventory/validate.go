@@ -300,6 +300,9 @@ func (v *validator) kindFile(k Kind, file KindFile) {
 	if file.Kind != k.Name {
 		v.report(k.File, "", "kind %q does not match the file, which holds kind %q", file.Kind, k.Name)
 	}
+	if len(file.ReviewedLimitations) != 0 && !k.ReviewedLimitations {
+		v.report(k.File, "", "kind %s has no reviewed_limitations", k.Name)
+	}
 	seen := map[string]bool{}
 	for i, r := range file.Rows {
 		subject := r.Subject

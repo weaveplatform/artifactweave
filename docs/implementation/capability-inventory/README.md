@@ -51,7 +51,7 @@ One file per kind. Unknown keys are rejected everywhere.
 | `refusal` | `refusals.json` | `<repository path of a .go file>#<enclosing top-level function>`, the function written `Func` or `(Recv).Method`, or `package` for a package-level declaration | yes | off | none |
 | `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | none |
 | `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
-| `client-workflow` | `client-workflows.json` | `<package type>/<L, R, V or F>/<publish or install>` for a format cell, which the client guard checks. Otherwise non-empty with no leading or trailing space, until the tickets that add the finer workflow rows set their forms | no | off | none |
+| `client-workflow` | `client-workflows.json` | `<package type>/<L, R, V or F>/<publish or install>` for a format cell, which the client guard checks, or `<package type>/limitation/<slug>` for a recorded client limitation that is a gap, the slug in lower case with hyphens. See [Client workflows](#client-workflows) | no | off | `recipe`, `client`, `limitation` |
 | `provider-resource` | `provider-resources.json` | `jfrog/<provider>/resource/<name>` or `jfrog/<provider>/data/<name>`, the name as the provider spells it | no | off | none |
 | `inert-field` | `inert-fields.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
 | `worker-action` | `worker-actions.json` | `<ACTION NAME>` as the Workers catalogue spells it, aliases included: upper case with underscores | no | on | `ticket`, `scenario`, `phase` (an `absent` row only) |
@@ -141,6 +141,9 @@ one `gap`; an item with several scopes is written as one row per scope.
 | `covered_by` | `binding` only | List of `<kind> <subject>` references to other rows; a trailing `*` matches every subject with that prefix and must match at least one |
 | `attrs` | no | String-to-string map. The kind table lists the attribute names each kind allows; any other name is rejected |
 | `note` | no | One line in the project's own words |
+
+A kind file has one kind-level field beside its rows: `reviewed_limitations`, which only the
+`client-workflow` file may carry (see [Client workflows](#client-workflows)).
 
 ### Runtime values
 
@@ -400,13 +403,54 @@ reviewer decides the pair. On an existing row of a registered pair it rewrites `
 `note`. It leaves a row whose pair is not registered untouched, attributes included, and never
 deletes a row; F2 judges such a row in `-check`. A second run changes no file.
 
+## Client workflows
+
+`client-workflows.json` holds one `client-workflow` row for each publish and install cell the
+client guard computes: each class letter of each format-inventory row, with `publish` and
+`install`, except `publish` to a remote repository. It also holds a row
+`<type>/limitation/<slug>` for each recorded client limitation that is a gap and explains no
+cell. `schema` is `not-applicable` on every row: a client workflow has no machine contract.
+
+A cell is `delivered` only when its recipe claims the class for the operation and the
+evidence is a scenario or `TestAcc` test in which the native client performs the operation
+against a repository of that class; a recipe claim alone is not a passed run. A claimed cell
+with no such test is `partial` with a gap, and an unclaimed cell is `partial`, `refused` or
+`absent` with a gap, as the server behaves today. Where the pair's `format-class` row cites a
+gap for the same missing proof, the cell cites that gap.
+
+A limitation sentence is one element of a recipe's `limitations` array. Its reference is
+`<type>#` and the first 12 hex characters of the SHA-256 of the element's bytes as decoded
+from JSON, so an edited sentence is reviewed again. Each sentence is either a gap, named in
+`attrs.limitation` of the cell row it explains or of a limitation row, or no gap, listed in
+`reviewed_limitations` as `{"ref": "<type>#<hash>", "reason": "<one line>"}`.
+`TestUnitEveryRecipeLimitationIsReviewed` fails while a sentence is neither.
+
+| Attribute | Meaning |
+| --- | --- |
+| `recipe` | The type's recipe source, `docs/client-recipes/src/<type>.json`; on every row of a type that has one and on no row of a type that has none (`releasebundles`) |
+| `client` | The format inventory's `client` of the type; on every cell row |
+| `limitation` | A limitation reference; optional |
+
+The rules apply whenever the format inventory exists under the root:
+
+| Rule | Requirement |
+| --- | --- |
+| C1 | The subject has one of the kind's two forms |
+| C2 | `attrs.recipe` is an existing file under `docs/client-recipes/src/` and is the type's own recipe |
+| C3 | A `delivered` row's evidence paths are each the type's `evidence` file, a `virtual_evidence` path of the type, or an `evidence[].path` of its recipe: rule F5 of [Format and class pairs](#format-and-class-pairs) |
+| C4 | The row's type is in the format inventory; `attrs.recipe` is present exactly when the type has a recipe source |
+| C5 | A cell row's `attrs.client` is the format inventory's `client` of the type |
+| C6 | `attrs.limitation` is the reference of a limitation sentence of the type's recipe |
+| C7 | Each `reviewed_limitations` entry has a non-empty `reason` and a `ref` that is the reference of a limitation sentence of a recipe |
+
 ## Canonical form
 
 Two-space indent; rows sorted by `subject` and gaps by `id`; the keys of a row and of a gap in
 the order of the field tables above (a row: `subject`, `schema`, `runtime`, `gap`, `evidence`,
-`covered_by`, `attrs`, `note`); `attrs` keys sorted by name; empty optional fields omitted; one
-trailing newline. `-check` fails when a file is not byte-identical to its canonical form.
-`make capability-inventory` rewrites every file in it.
+`covered_by`, `attrs`, `note`); `attrs` keys sorted by name; `reviewed_limitations` after
+`rows`, sorted by `ref`; empty optional fields omitted; one trailing newline. `-check` fails
+when a file is not byte-identical to its canonical form. `make capability-inventory` rewrites
+every file in it.
 
 ## How to add a row
 
