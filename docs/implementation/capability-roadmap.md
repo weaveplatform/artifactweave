@@ -214,8 +214,8 @@ Terraform Cloud execution platform, and identify the execution-service design re
 by any retained runs/cloud capability. Its result and any receiving phase must be
 recorded before closure; local `remote`-backend execution is not proof of remote execution.
 
-Architecture alternatives are decisions rather than user features: P20 owns the
-OpenAPI 3.1 migration decision and generator/client/parity proof; P35 owns the internal
+Architecture alternatives are decisions rather than user features: the OpenAPI 3.1.0 migration was decided on 2026-12-20
+([decision 0002](../research/decisions/0002-spec-first-flat-crud-handwritten-item-paths.md)); P35 owns the internal
 RPC/protobuf decision if multi-node consumers require it. Neither can indefinitely hide
 a missing public contract behind an undecided implementation technology.
 

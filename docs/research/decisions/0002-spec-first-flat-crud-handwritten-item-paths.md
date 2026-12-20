@@ -2,7 +2,7 @@
 
 Status: Accepted (2026-12-10)
 
-Implementation status (2026-12-10): **implemented in P0 (Done 2026-10-12) and P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). The spec pipeline, strict routers and hand-written item handlers have route-ownership tests. P19 owns the vendor HEAD and base-URL comparison, and P20 owns the inventory and generated-client proofs ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)).
+Implementation status (2026-12-20): **implemented in P0 (Done 2026-10-12) and P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). The spec pipeline, strict routers and hand-written item handlers have route-ownership tests. P19 owns the vendor HEAD and base-URL comparison, and P20 owns the inventory and generated-client proofs ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)). The OpenAPI version decision (2026-12-20) is recorded below; its migration is owned by P20.
 
 Checked against: Artifactory 7.161.32; audited against KB, Jira and client sources on
 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
@@ -24,18 +24,25 @@ return 204, a folder PUT returns 201.
 
 ## Decision
 
-**One spec per service, strict servers for the flat families only.** One OpenAPI 3.0.3
+**One spec per service, strict servers for the flat families only.** One OpenAPI
 spec per service, bundled from `api/src/<service>/`: `api/artifactory.openapi.yaml`,
 `api/access.openapi.yaml` and `api/event.openapi.yaml`, since P1b
 `api/distribution.openapi.yaml`, `api/pfed.openapi.yaml`, `api/grid.openapi.yaml` and
 `api/worker.openapi.yaml`, and since P13 `api/peer.openapi.yaml`, artifactweave's own
 peer API under `/artifactweave/peer/v1` ([0021](0021-peer-trust-and-sync-protocol.md)).
 The peer API has no JFrog counterpart: its `info` carries `x-artifactweave-extension`,
-so the parity oracle leaves the whole document out. Each generates an oapi-codegen v2.8 strict chi server into
+so the parity oracle leaves the whole document out. Each generates an oapi-codegen strict chi server into
 `internal/platform/gen/<service>` and a Go client into `pkg/client/<service>`. The strict
 servers cover the families whose operations have single-segment parameters and one
 response shape: repositories, the legacy security shims, Access v2 users, groups and
 permissions, tokens, roles, environments, projects, webhooks, cleanup policies and system.
+
+**OpenAPI version.** The specs declare OpenAPI `3.1.0`.
+The generator is oapi-codegen v2.9.0, in the `minimal` variant of the trial
+([research 43](../43-openapi-3-1-trial.md)).
+**Not delivered (owner: P20).** The OpenAPI 3.1.0 migration
+([OAS-03](https://github.com/weaveplatform/artifactweave/issues/2543)) converts the specs
+and pins the generator; until then the specs in `api/` are still 3.0.3.
 
 **Hand-written handlers for item paths.** Operations with multi-segment path parameters or
 mode-switch responses (artifact deploy and download, storage item info, properties, copy,
@@ -203,6 +210,14 @@ streaming operations through it would mean fighting the generator on every path;
 them by hand against chi keeps them readable and lets them stream. Keeping them in the
 spec preserves one documented contract.
 
+OpenAPI 3.1.0 is the current OpenAPI version, and the trial shows the toolchain accepts it
+(`docs/research/evidence/openapi-3.1-trial.json`, reported in
+[research 43](../43-openapi-3-1-trial.md)). v2.9.0 is chosen over v2.8.0 because v2.8.0
+generates `UpdatePropertiesRequest.props` as an anonymous struct with no JSON form
+(research 43 sections 4 and 7), while v2.9.0 generates the same named union as today.
+hostweave stays on 3.0.3, so artifactweave now differs from the pattern it copied; hostweave's
+version is not binding here.
+
 **Alternatives considered:**
 - *Everything hand-written*: full control, but no mechanical drift detection for the
   roughly two hundred flat operations.
@@ -210,11 +225,14 @@ spec preserves one documented contract.
   patterns and the mode-switch responses would need one operation per mode.
 - *huma or another code-first framework*: the Go code would become the contract, and the
   wire shapes are dictated by JFrog anyway.
+- *Stay on 3.0.3*: avoids the conversion, but keeps the specs on a superseded OpenAPI
+  version when the trial shows the current one works.
 
 ## Constraints
 
 - The spec is written before the handler. Review checks the spec first.
-- oapi-codegen's OpenAPI 3.1 support is partial, so the specs stay on 3.0.3.
+- Every reader of the specs (the generator, kin-openapi, the bundler, the operation table,
+  the parity oracle) must accept 3.1; a dependency update that breaks one is refused.
 - The tagliatelle `overrides` setting requires the version bundled with golangci-lint v2.
   The [CI version pin](../../../.github/golangci-lint-version) records the version in use.
 - The status-code contract is only as good as the research tables; a code that is not in
@@ -247,12 +265,15 @@ spec preserves one documented contract.
 - Error-response tests per profile.
 - Base-URL resolver tests over the four sources for every format that embeds URLs.
 - The generation drift check runs in CI.
+- `docs/research/evidence/openapi-3.1-trial.json` holds the verdicts for criteria H1 to H7;
+  `TestUnitTrialResultsCommitted` fails when it is stale.
 
 ## References
 
 - [02-artifactory-core-api-inventory](../02-artifactory-core-api-inventory.md)
 - [05-platform-identity-and-security-apis](../05-platform-identity-and-security-apis.md)
 - [09-jfrog-cli-compatibility](../09-jfrog-cli-compatibility.md)
+- [43-openapi-3-1-trial](../43-openapi-3-1-trial.md)
 - `weaveplatform/hostweave@main`, `docs/research/decisions/0012-api-openapi-spec-first.md`
 - <https://github.com/oapi-codegen/oapi-codegen>
 - <https://github.com/ldez/tagliatelle>
