@@ -50,7 +50,7 @@ func TestUnitPostgresAdapterContractWithinItsTimeout(t *testing.T) {
 	// Worst case seconds on the packages job by the helper the factory calls.
 	worst := map[string]float64{
 		"ScratchDSN": 900.257, // timed out, so at least this
-		"Template":   166,     // projected
+		"Template":   123.202, // #2589 job 156368616943
 	}
 	helpers := contractStoreHelpers(t, "../../internal/app/adapters/sql/postgres/postgres_test.go")
 	var known []string
