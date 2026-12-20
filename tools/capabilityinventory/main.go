@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/devtools/capabilityguard"
 	"github.com/weaveplatform/artifactweave/internal/devtools/capabilityinventory"
@@ -18,7 +20,7 @@ func main() {
 	root := flag.String("root", ".", "repository root that paths in the inventory are resolved against")
 	next := flag.String("next", "", "print the next free gap ID of this `AREA` and exit")
 	sync := flag.String("sync", "", "create and refresh the rows of this `KIND` from its source (formats) and exit")
-	base := flag.String("base", "", "with -check: the `commit` to compare the unmapped lists with; empty skips the comparisons")
+	base := flag.String("base", "", "with -check: the `commit` to compare the inventory and the unmapped lists with; empty skips the comparisons")
 	writeUnmapped := flag.String("write-unmapped", "", "rewrite the unmapped `LIST` (gaps) from the items with no mapped row and exit")
 	flag.Parse()
 	baseGiven := false
@@ -73,7 +75,8 @@ func main() {
 }
 
 // checkAll is -check: the inventory's own rules with the guards' lists as
-// the predicate, then each guard, then the comparisons with the base when
+// the predicate, then each guard, the form of the change log, and the
+// comparisons with the base (changes that need a record, list growth) when
 // -base names a commit.
 func checkAll(dir, output, root string, baseGiven bool, base string) []capabilityinventory.Problem {
 	lists, err := capabilityguard.ReadLists(dir)
@@ -95,6 +98,14 @@ func checkAll(dir, output, root string, baseGiven bool, base string) []capabilit
 	if notice != "" {
 		fmt.Fprintln(os.Stderr, notice)
 	}
+	var baseInv capabilityinventory.Inventory
+	var baseLog []capabilityguard.Change
+	if compare {
+		baseInv, baseLog = inventoryAtBase(dir, base)
+	}
+	problems = append(problems, capabilityguard.CheckChanges(
+		compare, root, filepath.Join(dir, capabilityguard.ChangesFile), baseInv, inv, baseLog,
+	)...)
 	if compare {
 		before := map[string][]string{}
 		for _, name := range capabilityguard.ListNames {
@@ -114,6 +125,55 @@ func checkAll(dir, output, root string, baseGiven bool, base string) []capabilit
 		problems = append(problems, capabilityguard.Growth(before, lists)...)
 	}
 	return problems
+}
+
+// inventoryAtBase loads the inventory directory and the change log as the
+// commit base has them. A directory or a log the commit lacks is empty: the
+// pull request that adds either has a base without it.
+func inventoryAtBase(dir, base string) (capabilityinventory.Inventory, []capabilityguard.Change) {
+	// #nosec G204 -- as in showAtBase: the developer's own checkout and -base.
+	list := exec.Command("git", "-C", dir, "ls-tree", "-r", "--name-only", base, "--", ".")
+	list.Stderr = os.Stderr
+	names, err := list.Output()
+	if err != nil {
+		fail(fmt.Errorf("git ls-tree %s: %w", base, err))
+	}
+	tmp, err := os.MkdirTemp("", "capabilityinventory-base-")
+	if err != nil {
+		fail(err)
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
+	var baseLog []capabilityguard.Change
+	for _, name := range strings.Split(strings.TrimSpace(string(names)), "\n") {
+		if name == "" {
+			continue
+		}
+		data, _, err := showAtBase(dir, base, name)
+		if err != nil {
+			fail(err)
+		}
+		if name == capabilityguard.ChangesFile {
+			// Its form was checked in the pull request that wrote it.
+			baseLog, _ = capabilityguard.ParseChanges(data)
+		}
+		target := filepath.Join(tmp, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
+			fail(err)
+		}
+		if err := os.WriteFile(target, data, 0o600); err != nil {
+			fail(err)
+		}
+	}
+	if len(names) == 0 {
+		return capabilityinventory.Inventory{}, baseLog
+	}
+	inv, found := capabilityinventory.Load(tmp)
+	if len(found) != 0 {
+		// The head is not failed for the base's formatting: what loaded is
+		// compared, and one line says the base was not clean.
+		fmt.Fprintf(os.Stderr, "capabilityinventory: the inventory at %s has %d problems of its own; comparing what loaded\n", base, len(found))
+	}
+	return inv, baseLog
 }
 
 // guardItems returns the live set of the guard that owns the named list.

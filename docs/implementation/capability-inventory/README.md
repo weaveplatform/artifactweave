@@ -34,7 +34,7 @@ ticket that adds it registers it by name in the file table (`Files` in `schema.g
 | `gaps.json` | The gap register | Decoded strictly; every gap rule below |
 | The ten kind files below | One file of rows per kind. A kind file may be absent; absent means zero rows | Decoded strictly; every row rule below |
 | `unmapped-*.json` | The guards' [unmapped lists](#unmapped-lists): `unmapped-gaps.json` today, `unmapped-clients.json` with the client guard | Decoded strictly by the guards; only a registered list name is accepted |
-| `changes.json` | The change guard's record of changes that need an explanation | Valid JSON; the guard owns its shape |
+| `changes.json` | The change guard's [change records](#changing-a-row-or-a-gap-when-a-change-record-is-required) | Decoded strictly by the change guard; canonical form; append-only against the merge base |
 | `sources/` | Derived facts that a guard compares the inventory with, such as generated name lists | Every file under it is valid JSON; the ticket that adds a file owns its shape |
 
 Only derived facts are committed: names, paths, counts and the project's own wording. A
@@ -168,6 +168,57 @@ exact strings.
 - **The generator.** `go run ./tools/capabilityinventory -write-unmapped gaps` rewrites the
   list as the items that have no mapped row. It is for the pull request that introduces or
   shrinks a list; CI never passes it.
+
+## Changing a row or a gap: when a change record is required
+
+In CI the check compares the inventory with the merge base (`-check -base <commit>`). A change
+that could make a capability disappear needs a record in `changes.json`, added in the same
+pull request (GRD-02, [#2545](https://github.com/weaveplatform/artifactweave/issues/2545)).
+
+```json
+{
+  "schema": 1,
+  "changes": [
+    {
+      "subject": "GAP-ACC-0001",
+      "change": "moved",
+      "from": "P22",
+      "to": "P24",
+      "reason": "SCIM waits for the identity provider work of P24.",
+      "evidence": "docs/implementation/plan.md"
+    }
+  ]
+}
+```
+
+| `change` | When | `subject` | `from` | `to` |
+| --- | --- | --- | --- | --- |
+| `"moved"` | A gap's `phase` differs | Gap ID | The gap's `phase` at the base | Its `phase` at the head |
+| `"reaccepted"` | A gap's `acceptance.path` or `anchor` differs | Gap ID | `<path>#<anchor>` of `acceptance` at the base | `<path>#<anchor>` at the head |
+| `"reopened"` | A gap goes from `closed` to `open` | Gap ID | omitted | omitted |
+| `"removed"` | A row at the base is absent at the head | `<kind> <subject>` of the row at the base | omitted | omitted |
+| `"renamed"` | A row at the base is absent at the head because its subject changed | `<kind> <subject>` of the row at the base | omitted | `<kind> <subject>` of a row at the head that was not at the base |
+| `"rehomed"` | A row's `gap` changes from one ID to another | `<kind> <subject>` | The gap ID at the base | The gap ID at the head |
+| `"regressed"` | A row's `runtime` goes from `delivered` to any other value | `<kind> <subject>` | `delivered` | The `runtime` at the head |
+
+- **Fields.** `reason` says why, in the project's own words. `evidence` is a repository path,
+  optionally followed by `#fragment`. A field the table marks omitted must be absent. No pull
+  request number goes into a record: it is not known when the commit is written.
+- **Form.** The file is decoded strictly and kept in canonical form: two-space indent, the
+  keys in the order above, records in file order and never sorted, one trailing newline.
+- **Append-only.** A record at the merge base may not be removed, edited or reordered.
+- **Checked once.** A record is held to the change it describes, and its evidence path must
+  exist, only in the pull request that adds it. A new record that explains no change fails. A
+  record already at the base is checked for form only.
+- **A gap is never deleted.** A gap at the base that is absent at the head fails whatever
+  records exist: a gap is closed, never removed. A reused number shows as a gap whose phase
+  and acceptance test changed, which is why those two fields need a record.
+- **No record needed.** Adding a row or a gap; editing a gap's `title`, `current`, `contract`
+  or `depends_on`, the `proves` sentence of its acceptance test, or a row's `note`; moving a
+  row to `delivered` with evidence; closing a gap with `closed_by`.
+
+A refusal row's subject holds a function name, so renaming the function removes one row and
+adds another: that is a `renamed` record whose `to` is the new `<kind> <subject>`.
 
 ## Gap register
 

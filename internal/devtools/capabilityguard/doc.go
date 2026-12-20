@@ -1,6 +1,8 @@
 // Package capabilityguard holds the guards that compare the capability
-// inventory with what the repository does: every place where artifactweave
-// answers "not here" needs an inventory row that says who owns it.
+// inventory with what the repository does and with its own previous state:
+// every place where artifactweave answers "not here" needs an inventory row
+// that says who owns it, and a change that could make a capability disappear
+// needs a committed record.
 //
 // # Role
 //
@@ -25,6 +27,8 @@
 //   - The decoded inventory (capabilityinventory.Inventory).
 //   - The unmapped lists of the inventory directory, unmapped-<name>.json for
 //     each name of ListNames, at the head and, for Growth, at the merge base.
+//   - The change log of the inventory directory, changes.json, at the head
+//     and at the merge base, and the inventory at the merge base.
 //
 // # Outputs
 //
@@ -39,6 +43,12 @@
 //   - ReadLists, ParseList, WriteList and ListFile: the lists read strictly
 //     and written in canonical form.
 //   - Growth: a problem for each key a list gained against the merge base.
+//   - ReadChanges and ParseChanges: the change log decoded strictly, with
+//     the problems of its form.
+//   - ChangeProblems: the problems of the head against the merge base: an
+//     edited log, a deleted gap, a change with no record, a new record that
+//     explains nothing or names evidence that does not exist.
+//   - CheckChanges: the two together, as the command calls them.
 //   - BaseMode: whether -base asks for the comparisons with the base, and the
 //     notice to print when it does not.
 //
@@ -57,6 +67,11 @@
 //   - An unmapped list only shrinks: a key is never added after the pull
 //     request that registers the list, and a key whose item is mapped, or is
 //     gone and has no row, must be removed.
+//   - A gap is never deleted and its ID never reused: no record excuses a
+//     gap the head lacks, and a gap whose phase or acceptance test changed
+//     needs a record, which is what a reused number looks like.
+//   - The change log is append-only, and a record is checked against its
+//     change and its evidence only in the pull request that adds it.
 //   - A refusal subject names a function, not a line, so reformatting or a
 //     second 501 in the same function changes nothing; renaming the function
 //     reports the old row and the new function.
@@ -68,13 +83,16 @@
 //   - docs/implementation/capability-inventory/README.md, "Unmapped lists".
 //   - Decision 0042:
 //     docs/research/decisions/0042-capability-scope-and-supersession.md.
+//   - docs/implementation/capability-inventory/README.md, "Changing a row or
+//     a gap: when a change record is required".
 //   - https://github.com/weaveplatform/artifactweave/issues/2544
+//   - https://github.com/weaveplatform/artifactweave/issues/2545
 //
 // # Status
 //
 // Implemented P20 (#2544, GRD-01): the gap guard, the unmapped lists and the
-// comparison with the merge base. The change guard (GRD-02) and the client
-// guard (GRD-03) join this package.
+// comparison with the merge base. P20 (#2545, GRD-02): the change guard and
+// the change log. The client guard (GRD-03) joins this package.
 //
 // # Testing
 //
@@ -87,4 +105,14 @@
 //   - TestUnitUnmappedListsMayOnlyShrink, TestUnitUnmappedListForm: growth
 //     against the base, unregistered lists, and the strict list form.
 //   - TestUnitBaseMode: the three values of -base.
+//   - TestUnitChangeGuardRequiresARecord,
+//     TestUnitChangeGuardNeverAcceptsADeletedGap,
+//     TestUnitChangeGuardAllowsSelfExplainingChanges: the six changes that
+//     need a record, the one no record excuses, and the ones that need none.
+//   - TestUnitChangeRecordsHaveAValidForm, TestUnitChangeRecordsAreAppendOnly,
+//     TestUnitChangeGuardChecksNewRecordsOnly: the log's form, its history
+//     and which records are held to a change.
+//   - TestUnitChangeGuardSkipsWithoutABase,
+//     TestUnitChangeGuardPassesOnTheRepository: the form check alone without
+//     a base, and the committed log.
 package capabilityguard

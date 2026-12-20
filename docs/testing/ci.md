@@ -141,8 +141,46 @@ The gap guard fails in four ways:
 | Stale key | `stale unmapped key (mapped): operation …` or `stale unmapped key (no longer a gap): operation …` | Remove the key from the list |
 | List grew | `unmapped list gaps grew: <key>`; an `unmapped-*.json` whose name is not registered fails as `not a registered unmapped list` | Remove the key and add the row |
 
-Locally, `GOWORK=off go run ./tools/capabilityinventory -check -base origin/main` runs what CI
-runs. Without `-base` the comparisons with the base are skipped and one line says so.
+### The change guard
+
+The checker judges one snapshot of the inventory. The change guard compares the inventory at
+the head with the merge base and requires a record in
+`docs/implementation/capability-inventory/changes.json` for each change that could make a
+capability disappear. It has no unmapped list: a change is measured against the merge base, so
+nothing existed before the guard that it would have to exempt.
+
+Six changes need a record. Each record also carries `reason` and `evidence`, a repository
+path; they are left out of the examples.
+
+| Change between base and head | Failure without a record | Record |
+|---|---|---|
+| A gap's `phase` differs | `GAP-ACC-0001 moved from P22 to P24 without a "moved" record` | `{"subject": "GAP-ACC-0001", "change": "moved", "from": "P22", "to": "P24"}` |
+| A gap's `acceptance.path` or `anchor` differs | `GAP-ACC-0001 changed its acceptance test without a "reaccepted" record` | `{"subject": "GAP-ACC-0001", "change": "reaccepted", "from": "test/acceptance/features/scim.feature#A user is provisioned", "to": "test/acceptance/features/scim.feature#A user is deactivated"}` |
+| A gap goes from `closed` to `open` | `GAP-ACC-0002 was reopened without a "reopened" record` | `{"subject": "GAP-ACC-0002", "change": "reopened"}` |
+| A row at the base is absent at the head | `operation GET /x was removed without a "removed" record` | `{"subject": "operation GET /x", "change": "removed"}`, or for a row whose subject changed `{"subject": "operation GET /x", "change": "renamed", "to": "operation GET /x2"}`, where `to` is a row at the head that was not at the base |
+| A row's `gap` changes from one ID to another | `operation GET /x moved from GAP-ACC-0001 to GAP-ACC-0002 without a "rehomed" record` | `{"subject": "operation GET /x", "change": "rehomed", "from": "GAP-ACC-0001", "to": "GAP-ACC-0002"}` |
+| A row's `runtime` goes from `delivered` to another value | `operation GET /y is no longer delivered, without a "regressed" record` | `{"subject": "operation GET /y", "change": "regressed", "from": "delivered", "to": "partial"}` |
+
+- **No record needed.** Adding rows and gaps; editing a gap's `title`, `current`, `contract`
+  or `depends_on`, or a row's `note`; moving a row to `delivered` with evidence; closing a gap
+  with `closed_by`. The inventory's schema already makes those changes explain themselves.
+- **A gap is never deleted.** A gap at the merge base that is absent at the head fails with
+  `was deleted; a gap is closed, never removed`, whatever records exist.
+- **Records are append-only.** A record at the base that is missing, altered or reordered at
+  the head fails with `record <n> was removed or edited`.
+- **A record is checked against its change only in the pull request that adds it.** There it
+  must match a change between base and head (`record <n> explains no change in this pull
+  request`) and name evidence that exists (`evidence path <p> does not exist`). A record
+  already at the base is checked for form only, so a later rename of its evidence file does
+  not fail.
+
+With an empty merge base only the form of `changes.json` is checked. The inventory's README
+gives the [record table](../implementation/capability-inventory/README.md#changing-a-row-or-a-gap-when-a-change-record-is-required).
+
+### Running the guards locally
+
+`GOWORK=off go run ./tools/capabilityinventory -check -base origin/main` runs what CI runs.
+Without `-base` the comparisons with the base are skipped and one line says so.
 
 ## Quality-gate profiles
 
@@ -2216,7 +2254,7 @@ The `release-image-smoke` artifact retains the item results and both service log
 | `make accept` | The acceptance job (needs Docker). `ARTIFACTWEAVE_JF_BIN`, `ARTIFACTWEAVE_CRANE_BIN`, `ARTIFACTWEAVE_ORAS_BIN`, `ARTIFACTWEAVE_COSIGN_BIN`, `ARTIFACTWEAVE_HELM_BIN` and `ARTIFACTWEAVE_TERRAFORM_BIN` name the pinned `jf` (`.github/actions/jfrog-cli`) and `crane`, `oras`, `cosign`, `helm` and `terraform` (`.github/actions/registry-clients`); their scenarios skip without them, and the `docker` scenarios run on Linux only, where the daemon shares the binary's 127.0.0.1. `ARTIFACTWEAVE_NODE_IMAGE`, `ARTIFACTWEAVE_NPM12_IMAGE`, `ARTIFACTWEAVE_MAVEN_IMAGE`, `ARTIFACTWEAVE_MAVEN39_IMAGE`, `ARTIFACTWEAVE_PYTHON_IMAGE`, `ARTIFACTWEAVE_DOTNET_IMAGE` and `ARTIFACTWEAVE_DOTNET10_IMAGE` name the npm 11, npm 12, Maven 3.10, Maven 3.9, Python, newest .NET and .NET 10 images built from `test/acceptance/clients`, and their scenarios skip without them or off Linux. `jf npm`, `jf mvn` and `jf gradle` run the `npm`, `mvn` and `gradle` on `PATH` and skip without them. `ARTIFACTWEAVE_ACCEPT_TAGS` takes a godog tag expression, such as `~@gradle`. `ARTIFACTWEAVE_MAVEN_TOOLS` names the verified build-tool object cache; run `clients/maven-tools.py prepare` before Maven scenarios. The `@go` scenarios need only `go` on `PATH` |
 | `make oci-conformance` | The OCI conformance job (needs network the first time, to fetch and build the suite into `.tools/`); reports in `oci-report/` |
 | `make generate` | Regenerate servers and clients; CI fails on drift |
-| `GOWORK=off go run ./tools/capabilityinventory -check -base origin/main` | The step `Verify capability inventory and guards`: the inventory's rules, the guards and the comparison of the unmapped lists with `origin/main` |
+| `GOWORK=off go run ./tools/capabilityinventory -check -base origin/main` | The step `Verify capability inventory and guards`: the inventory's rules, the guards and the comparison of the inventory, the change records and the unmapped lists with `origin/main` |
 | `make terraform TERRAFORM_MODE=apply` | The terraform job (needs `terraform`; without the mode it only validates) |
 | `make deploy-check` | The deploy-terraform job (fetches pinned tools into `.tools/`; set `GITHUB_TOKEN` if tflint hits GitHub's rate limit) |
 | `test/smoke/run.sh <image>` | The release image job on Linux with Docker and the pinned clients |

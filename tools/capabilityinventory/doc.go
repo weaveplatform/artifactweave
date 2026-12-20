@@ -21,9 +21,10 @@
 //     the client recipes under the root.
 //   - With -check: the unmapped lists of the directory, the API ledger, the
 //     parity baseline and the production Go source under the root, which the
-//     guards of internal/devtools/capabilityguard read; and -base <commit>,
-//     the commit whose lists the head's are compared with, read through git
-//     show. An empty or absent -base skips only those comparisons.
+//     guards of internal/devtools/capabilityguard read; the change log
+//     changes.json; and -base <commit>, the commit whose inventory, change
+//     log and lists the head's are compared with, read through git show. An
+//     empty or absent -base skips only those comparisons.
 //   - -write-unmapped <LIST>, to rewrite an unmapped list: gaps.
 //
 // # Outputs
@@ -35,9 +36,11 @@
 //     error and exit status 1 when the inventory breaks a rule of its schema,
 //     a file is not in canonical form, the committed Markdown differs, a
 //     guard finds an item with no mapped row and no list key, a row
-//     contradicts its source, a list key is stale or, against -base, a list
-//     grew. Without a commit to compare with, one line says the comparisons
-//     with the base were skipped.
+//     contradicts its source, a list key is stale, a change record has an
+//     invalid form or, against -base, a list grew, a gap was deleted, a
+//     change that needs a record has none or the change log was edited.
+//     Without a commit to compare with, one line says the comparisons with
+//     the base were skipped.
 //   - With -write-unmapped: unmapped-<LIST>.json rewritten in canonical form
 //     as the items with no mapped row. It is for the pull request that
 //     introduces or shrinks a list; CI never passes it.
@@ -56,13 +59,14 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2535
 //   - https://github.com/weaveplatform/artifactweave/issues/2538
 //   - https://github.com/weaveplatform/artifactweave/issues/2544
+//   - https://github.com/weaveplatform/artifactweave/issues/2545
 //   - docs/testing/ci.md, "Capability inventory guards".
 //
 // # Status
 //
 // Implemented P20 (#2535, INV-01; #2538, INV-05 adds -sync formats and
 // rules F1 to F5; #2544, GRD-01 adds the gap guard, -base and
-// -write-unmapped). A row may lack the gap its runtime requires only while a
+// -write-unmapped; #2545, GRD-02 adds the change guard). A row may lack the gap its runtime requires only while a
 // guard's unmapped list names it. The client guard joins the same command
 // with GRD-03.
 package main
