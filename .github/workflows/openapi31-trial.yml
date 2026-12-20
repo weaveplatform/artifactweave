@@ -1,0 +1,59 @@
+name: go | OpenAPI 3.1 trial
+
+# Reruns the OpenAPI 3.1 trial (OAS-01, #2536) with the generator and
+# kin-openapi versions that docs/research/evidence/openapi-3.1-trial.json
+# records, and fails when the committed results no longer reproduce. It passes
+# whatever the verdicts in that file are, and it never resolves a newest tag,
+# so a release published after the results were committed cannot fail it. It
+# is not in the Quality gate's needs: it reports, it does not block.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'api/**'
+      - 'Makefile'
+      - 'go.mod'
+      - 'tools/openapi31trial/**'
+      - 'internal/devtools/openapi31/**'
+      - 'internal/devtools/openapibundle/**'
+      - 'internal/devtools/optable/**'
+      - 'internal/devtools/specoracle/**'
+      - 'tools/stubgen/**'
+      - '.github/workflows/openapi31-trial.yml'
+
+permissions:
+  contents: read
+
+env:
+  GOWORK: 'off'
+
+jobs:
+  openapi31-trial:
+    name: 'OpenAPI 3.1 trial reproduces'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      # The trial takes a git worktree of HEAD for every generator and
+      # variant, which a shallow checkout cannot give.
+      - name: Check Out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Download Go modules
+        uses: ./.github/actions/go-mod-download
+
+      - name: The committed trial results reproduce
+        run: make openapi31-trial-check

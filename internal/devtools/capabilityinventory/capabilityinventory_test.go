@@ -42,10 +42,25 @@ type fixture struct {
 	gaps    GapFile
 	ops     KindFile
 	formats KindFile
+	// extra holds kind files a case adds, written under their kind's file
+	// name; the valid fixture has none.
+	extra []KindFile
 	// catalog is the package format inventory and recipes the client recipes
 	// by type, which the format rules F1 to F5 read from the root.
 	catalog formatCatalog
 	recipes map[string]clientRecipe
+}
+
+// addRow adds a row to the fixture's extra file of the kind, creating the
+// file when the fixture has none.
+func (f *fixture) addRow(kind string, r Row) {
+	for i := range f.extra {
+		if f.extra[i].Kind == kind {
+			f.extra[i].Rows = append(f.extra[i].Rows, r)
+			return
+		}
+	}
+	f.extra = append(f.extra, KindFile{Schema: 1, Kind: kind, Rows: []Row{r}})
 }
 
 func validFixture() *fixture {
@@ -261,6 +276,14 @@ func (f *fixture) write(t *testing.T) (root, dir string) {
 	writeFile(t, root, inventoryDir+"/gaps.json", encode(t, f.gaps))
 	writeFile(t, root, inventoryDir+"/operations.json", encode(t, f.ops))
 	writeFile(t, root, inventoryDir+"/formats.json", encode(t, f.formats))
+	for _, file := range f.extra {
+		i := slices.IndexFunc(Kinds, func(k Kind) bool { return k.Name == file.Kind })
+		if i < 0 {
+			t.Fatalf("fixture adds a file of unknown kind %s", file.Kind)
+		}
+		sort.SliceStable(file.Rows, func(a, b int) bool { return file.Rows[a].Subject < file.Rows[b].Subject })
+		writeFile(t, root, inventoryDir+"/"+Kinds[i].File, encode(t, file))
+	}
 	writeFile(t, root, FormatInventoryPath, encode(t, f.catalog))
 	for typ, rec := range f.recipes {
 		writeFile(t, root, recipeDir+"/"+typ+".json", encode(t, rec))
@@ -485,6 +508,45 @@ func TestUnitValidateRejects(t *testing.T) {
 				f.row(&f.ops, opInert).Attrs = map[string]string{"colour": "blue"}
 			},
 			want: `attribute "colour" is not allowed for kind operation`,
+		},
+		{
+			name: "a worker-action subject that is not upper case with underscores",
+			mutate: func(f *fixture) {
+				f.addRow("worker-action", Row{
+					Subject: "before_download", Schema: SchemaNotApplicable, Runtime: RuntimeAbsent, Gap: gapOpen,
+				})
+			},
+			want: "before_download: subject does not match the form of kind worker-action",
+		},
+		{
+			name: "a webhook-event subject with an empty segment",
+			mutate: func(f *fixture) {
+				f.addRow("webhook-event", Row{
+					Subject: "artifact/", Schema: SchemaNotApplicable, Runtime: RuntimeAbsent, Gap: gapOpen,
+				})
+			},
+			want: "artifact/: subject does not match the form of kind webhook-event",
+		},
+		{
+			name: "attrs.phase on a delivered worker-action row",
+			mutate: func(f *fixture) {
+				f.addRow("worker-action", Row{
+					Subject: "BEFORE_DOWNLOAD", Schema: SchemaNotApplicable, Runtime: RuntimeDelivered,
+					Evidence: []Evidence{{Path: goTestPath, Anchor: "TestAccPing"}},
+					Attrs:    map[string]string{"phase": "P27"},
+				})
+			},
+			want: `BEFORE_DOWNLOAD: attribute "phase" is not allowed on a row with runtime delivered`,
+		},
+		{
+			name: "attrs.topic on an absent webhook-event row",
+			mutate: func(f *fixture) {
+				f.addRow("webhook-event", Row{
+					Subject: "artifact_lifecycle/archive", Schema: SchemaNotApplicable, Runtime: RuntimeAbsent,
+					Gap: gapOpen, Attrs: map[string]string{"topic": "artifact.archived"},
+				})
+			},
+			want: `artifact_lifecycle/archive: attribute "topic" is not allowed on a row with runtime absent`,
 		},
 		{
 			name:   "an areas key not matching [A-Z]{2,8}",
@@ -954,23 +1016,42 @@ func TestUnitKindTable(t *testing.T) {
 			t.Errorf("kind %q: file %q is repeated or a field is empty", k.Name, k.File)
 		}
 		files[k.File] = true
-		if k.UnitEvidence {
-			t.Errorf("kind %s: no ticket turns a unit_evidence flag on", k.Name)
+		// INV-09 sets the worker-action and webhook-event forms and INV-05
+		// allows the format-class attributes; every other kind still has
+		// INV-01's: no attribute and the flag off.
+		want := map[string]struct {
+			attrs    []string
+			runtimes map[string][]string
+			unit     bool
+		}{
+			"worker-action": {
+				attrs:    []string{"phase", "scenario", "ticket"},
+				runtimes: map[string][]string{"phase": {RuntimeAbsent}},
+				unit:     true,
+			},
+			"webhook-event": {
+				attrs:    []string{"topic"},
+				runtimes: map[string][]string{"topic": {RuntimeDelivered, RuntimePartial}},
+			},
+			"format-class": {
+				attrs: []string{"client", "recipe"},
+			},
+		}[k.Name]
+		if k.UnitEvidence != want.unit || !slices.Equal(k.Attrs, want.attrs) ||
+			len(k.AttrRuntimes) != len(want.runtimes) {
+			t.Errorf("kind %s: unit_evidence %t, attributes %v, runtime limits %v", k.Name, k.UnitEvidence, k.Attrs, k.AttrRuntimes)
 		}
-		// INV-05 allows the format-class attributes; no other kind has one.
-		wantAttrs := []string(nil)
-		if k.Name == "format-class" {
-			wantAttrs = []string{"client", "recipe"}
-		}
-		if !slices.Equal(k.Attrs, wantAttrs) {
-			t.Errorf("kind %s: attributes %q, want %q", k.Name, k.Attrs, wantAttrs)
+		for name, runtimes := range want.runtimes {
+			if !slices.Equal(k.AttrRuntimes[name], runtimes) {
+				t.Errorf("kind %s: attribute %s is limited to %v, want %v", k.Name, name, k.AttrRuntimes[name], runtimes)
+			}
 		}
 		if k.Binding != (k.Name == "operation" || k.Name == "refusal") {
 			t.Errorf("kind %s: binding allowed = %t", k.Name, k.Binding)
 		}
 	}
-	if len(Kinds) != 10 {
-		t.Errorf("%d kinds, want 10", len(Kinds))
+	if len(Kinds) != 11 {
+		t.Errorf("%d kinds, want 11", len(Kinds))
 	}
 	for _, tc := range []struct {
 		kind, subject string
@@ -989,6 +1070,19 @@ func TestUnitKindTable(t *testing.T) {
 		{"parity-exception", "GET /artifactory/api/docker/{}/v2/_catalog", false},
 		{"format-class", "npm/L", true},
 		{"format-class", "npm/LR", false},
+		{"worker-action", "BEFORE_DOWNLOAD", true},
+		{"worker-action", "AFTER_WORKLOAD_STATE_CHANGE_REQUEST", true},
+		{"worker-action", "before_download", false},
+		{"worker-action", "BEFORE DOWNLOAD", false},
+		{"webhook-event", "artifact/deployed", true},
+		{"webhook-event", "app_trust/entry_gate_evaluation_started", true},
+		{"webhook-event", "curation", true},
+		{"webhook-event", "artifact/", false},
+		{"webhook-event", "/deployed", false},
+		{"webhook-event", "artifact//deployed", false},
+		{"webhook-event", "artifact/deployed/x", false},
+		{"deviation", devID(9), true},
+		{"deviation", "DV-9", false},
 		{"client-workflow", "npm/local/publish", true},
 		{"consumer", " padded", false},
 		{"consumer", "", false},
@@ -1001,8 +1095,8 @@ func TestUnitKindTable(t *testing.T) {
 			t.Errorf("%s subject %q: match = %t, want %t", tc.kind, tc.subject, got, tc.want)
 		}
 	}
-	if slices.ContainsFunc(Kinds, func(k Kind) bool { return k.Name == "deviation" }) {
-		t.Error("kind deviation is registered; MAP-03 registers it")
+	if !slices.ContainsFunc(Kinds, func(k Kind) bool { return k.Name == "deviation" && k.File == "deviation-limits.json" }) {
+		t.Error("kind deviation is not registered with deviation-limits.json; MAP-03 registers it")
 	}
 }
 

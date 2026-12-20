@@ -16,11 +16,34 @@ unverified Artifactory comparison until its capture phase (P19 for the original 
 P20–P41 for the expanded work), even when artifactweave's behaviour is tested.
 
 The 2026-10-21 [scope direction](capability-roadmap.md) means a deviation is not authority
-to discard a capability. Entries that describe a missing feature remain current behavior
-until their owning phase resolves them: Docker port routing and list cleanup (DV-009,
-DV-084), copy timestamps (DV-062), Builds Diff (DV-088), NuGet normalization modes (DV-111), and Helm global policy
-(DV-121) belong to P28; separate cold-instance interoperability (DV-019) belongs to P37.
-P20 reviews every remaining capability-limiting entry for an owner or evidenced replacement.
+to discard a capability. Entries that limit a capability remain current behaviour until
+their owning phase resolves them. The table is generated from the capability inventory.
+
+<!-- capability-inventory:begin deviation-limits -->
+| ID | Disposition | Gap or replacement | Phase |
+|---|---|---|---|
+| DV-003 | replacement | Reference and identity tokens | none |
+| DV-008 | gap | GAP-DEV-0001 | P37 |
+| DV-009 | gap | GAP-DEV-0002 | P28 |
+| DV-019 | gap | GAP-DEV-0003 | P37 |
+| DV-034 | replacement | Docker image manifest v2 schema 2 and the OCI image manifest | none |
+| DV-037 | replacement | X-JFrog-Override-Base-Url | none |
+| DV-041 | gap | GAP-DEV-0004 | P28 |
+| DV-062 | gap | GAP-DEV-0005 | P28 |
+| DV-084 | gap | GAP-DEV-0006 | P28 |
+| DV-088 | gap | GAP-DEV-0007 | P28 |
+| DV-092 | gap | GAP-DEV-0008 | P21 |
+| DV-100 | gap | GAP-DEV-0009 | P28 |
+| DV-111 | gap | GAP-DEV-0010 | P28 |
+| DV-121 | gap | GAP-DEV-0011 | P28 |
+| DV-148 | replacement | A token in the Authorization header | none |
+| DV-202 | gap | GAP-DEV-0012 | P28 |
+| DV-204 | gap | GAP-DEV-0013 | P28 |
+| DV-205 | gap | GAP-DEV-0001 | P37 |
+| DV-206 | gap | GAP-DEV-0014 | P37 |
+| DV-207 | gap | GAP-DEV-0014 | P37 |
+| DV-214 | gap | GAP-DEV-0015 | P38 |
+<!-- capability-inventory:end deviation-limits -->
 
 ## Scope
 
@@ -38,8 +61,16 @@ P20 reviews every remaining capability-limiting entry for an owner or evidenced 
 
 ## Adding an entry
 
-Add a row to the section that fits and give it the next free number. The decision record
-that makes the choice links back here from its Rationale.
+Add a row to the section that fits and give it the number in `next_id` of
+[`docs/implementation/capability-inventory/deviations.json`](capability-inventory/deviations.json).
+The same pull request adds the entry's row to `deviations.json`, with `limits_capability`, a
+one-sentence `reason` and, for an entry that limits a capability, its disposition (a gap, or a
+replacement with evidence and a migration path), and increments `next_id`. The decision record
+that makes the choice links back here from its Rationale. Retiring an entry removes its row
+from the tables and moves its ID to [Retired numbers](#retired-numbers) and to `retired` in
+`deviations.json`; a retired or skipped number is never assigned again.
+`go run ./tools/capabilityinventory -check` enforces all of it, and every `DV-NNN` cited in
+the repository must be a live or retired ID.
 
 | Field | Content |
 |---|---|
@@ -183,3 +214,11 @@ Artifactory disagree and artifactweave follows Artifactory.
 | DV-072 | Its Build Artifacts Search page makes `buildNumber` required and `buildStatus` a filter beside it, with an example that sends `"buildNumber": "LATEST", "buildStatus": "Released"` ([Search Build Artifacts](https://docs.jfrog.com/artifactory/reference/searchbuildartifacts)). Artifactory's handler answers both fields together with 400 and takes `buildStatus` alone (7.161.26, `BuildArtifactsSearchResource.get`). The page's "can be anonymous" agrees with the handler, which refuses only a caller that is not authenticated, as the anonymous user is while anonymous access is on | Does what the handler does, the anonymous user's search included, with the run's read and each file's read still required (#2496) | Where JFrog's pages and Artifactory's handlers disagree, clients were written against the server, so the handlers win | none. A request copied from the page's example gets 400 | [0012 Decision](../research/decisions/0012-search-and-aql.md#decision), [0012 Rationale](../research/decisions/0012-search-and-aql.md#rationale), [research 22](../research/22-aql-searches-build-info.md#2-searches) |
 | DV-153 | Its [List Docker Repositories](https://docs.jfrog.com/artifactory/reference/listdockerrepositories.md) and [List Docker Tags](https://docs.jfrog.com/artifactory/reference/listdockertags.md) pages declare their 400, 401, 403, 404 and 500 with the Searches pages' shared body, `{"errors":[{"status","message"}]}`, and no 405. Artifactory answers these registry endpoints in the registry envelope, `{"errors":[{"code","message","detail"}]}`: a tags list of an unknown image answers 404 `NAME_UNKNOWN` ([J] [RTFACT-29193](https://jfrog.atlassian.net/browse/RTFACT-29193), 7.46.11). The catalog's error bodies are [I] | Answers every error of both operations in the registry envelope with its OCI code, 405 `UNSUPPORTED` for unsupported methods included; remote and virtual catalog/tag reads are implemented, and its spec declares that envelope for each status | Registry clients read the error `code`; the pages give the shared body of the Searches family, not what these endpoints send | none for a registry client. The generated Go client decodes these errors as `RegistryErrorResponse`, not `ErrorResponse`, and `api/parity-baseline.json` records the missing `errors[].status` | [0031 Operations and errors](../research/decisions/0031-docker-oci-registry.md#operations-and-errors), [research 23 §1.3](../research/23-docker-oci-registry.md#13-error-codes) |
 | DV-220 | Its [All Builds](https://docs.jfrog.com/integrations/reference/getallbuilds.md) and [Build Runs](https://docs.jfrog.com/integrations/reference/getbuildruns.md) pages name the optional project filter `projectKey`. That is the name of the value, not of the parameter: the pages these replaced gave the same table and then the requests `GET /api/build?project=projectKey` and `GET /api/build/my-build?project=projectKey` ([All Builds, archived 2025-02-18](https://web.archive.org/web/20250218164652/https://jfrog.com/help/r/jfrog-rest-apis/all-builds), [Build Runs, archived 2024-11-09](https://web.archive.org/web/20241109132934/https://jfrog.com/help/r/jfrog-rest-apis/build-runs)). JFrog's clients send `project` to the runs operation: jfrog-client-go `sendGetBuildInfo` (`artifactory/services/utils/artifactoryutils.go`, `391ab4e0`), which `jf rt build-publish --overwrite` uses for a project's build, and build-info's `GetAllBuildNumbers` with `UrlUtils.BUILD_PROJECT_PARAM` (`e4f1aacb`). The other five Builds pages that take a project name it `project`. No JFrog client lists all builds, so `project` on that operation rests on the archived page. Whether Artifactory also reads `projectKey` is [I] | Reads `project` on both operations and does not read `projectKey` | The clients were written against the server and send `project`; no KB article or public Jira issue records a rename (the release notes now need a JFrog sign-in and were not read), and the pages' own requests use `project` | none for a JFrog client. A request written from the current pages' parameter table (`?projectKey=`) is answered for the default project; `api/parity-baseline.json` records the two missing `projectKey` parameters | [#2570](https://github.com/weaveplatform/artifactweave/issues/2570), [0014 Decision](../research/decisions/0014-build-info.md#decision) |
+
+## Retired numbers
+
+A retired number has no row in the tables above and is never assigned again.
+
+| ID | Retired by | What replaced it |
+|---|---|---|
+| DV-213 | [#2146](https://github.com/weaveplatform/artifactweave/issues/2146) | Both release bundle v1 delete operations with `archive=true` keep the version and its stored copy, mark it `archived`, and answer 204, or 404 when missing, as Distribution 1.x documented ([P16 record](p16-qualification.md)) |

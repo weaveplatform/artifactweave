@@ -2,6 +2,7 @@ package workers
 
 import (
 	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -16,21 +17,27 @@ import (
 )
 
 // actionMatrix is action_producers.json: P17's action coverage matrix
-// (QUA-02, #2268), kept as data so that P20's capability inventory can read
-// it without importing a test.
+// (QUA-02, #2268), kept as data so that the capability inventory can read
+// it without importing a test. The inventory's worker-actions.json repeats
+// its producer for each name, and TestUnitEveryActionHasAProducer keeps the
+// two equal.
 type actionMatrix struct {
-	Actions []struct {
-		Name   string `json:"name"`
-		Ticket string `json:"ticket"`
-		File   string `json:"file"`
-		Test   string `json:"test"`
-		Phase  string `json:"phase"`
-	} `json:"actions"`
+	Actions   []matrixAction `json:"actions"`
 	Scenarios []struct {
 		Ticket   string `json:"ticket"`
 		Feature  string `json:"feature"`
 		Scenario string `json:"scenario"`
 	} `json:"scenarios"`
+}
+
+// matrixAction is one entry of the matrix's actions: a producer test, or
+// the phase that will supply the producer.
+type matrixAction struct {
+	Name   string `json:"name"`
+	Ticket string `json:"ticket"`
+	File   string `json:"file"`
+	Test   string `json:"test"`
+	Phase  string `json:"phase"`
 }
 
 // receivingPhases are the only names P17 accepts without producing them:
@@ -57,9 +64,12 @@ var producerTickets = []string{
 // only the two workload-state names name P27 and only
 // BEFORE_STATISTICS_REPLICATION P37; each producer test is declared in the
 // file named and that file names the action, so a renamed or moved test
-// fails here rather than leaving P20 a dead reference; and each hook
-// ticket names a jf scenario of its feature that exists.
+// fails here rather than leaving P20 a dead reference; each hook ticket
+// names a jf scenario of its feature that exists; and the capability
+// inventory's worker-action rows agree with the matrix.
 func TestUnitEveryActionHasAProducer(t *testing.T) {
+	t.Run("inventory comparison", inventoryProblemCases)
+
 	var m actionMatrix
 	if err := json.Unmarshal(repopath.Read(t, "internal/workers/action_producers.json"), &m); err != nil {
 		t.Fatal(err)
@@ -135,6 +145,204 @@ func TestUnitEveryActionHasAProducer(t *testing.T) {
 		if strings.HasPrefix(ticket, "HOOK-") && !hooks[ticket] {
 			t.Errorf("%s has no acceptance scenario", ticket)
 		}
+	}
+
+	var inventory struct {
+		Rows []inventoryRow `json:"rows"`
+	}
+	if err := json.Unmarshal(repopath.Read(t, workerActionsInventory), &inventory); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range inventoryProblems(accepted, m, inventory.Rows) {
+		t.Error(p)
+	}
+}
+
+// inventoryRow is a row of a capability inventory kind file, with the
+// fields this check reads. It is decoded here, not through
+// internal/devtools/capabilityinventory, because a module imports nothing
+// outside the shared tiers (internal/layout, row 16); that package's checker
+// owns the file's full schema.
+type inventoryRow struct {
+	Subject  string              `json:"subject"`
+	Runtime  string              `json:"runtime"`
+	Gap      string              `json:"gap"`
+	Evidence []inventoryEvidence `json:"evidence"`
+	Attrs    map[string]string   `json:"attrs"`
+}
+
+// inventoryEvidence is one evidence entry of an inventory row.
+type inventoryEvidence struct {
+	Path   string `json:"path"`
+	Anchor string `json:"anchor"`
+}
+
+// The runtime values the check compares, as the inventory schema spells
+// them.
+const (
+	runtimeDelivered = "delivered"
+	runtimeAbsent    = "absent"
+)
+
+// workerActionsInventory is the capability inventory's worker-action file,
+// which repeats the matrix's producer for each accepted name.
+const workerActionsInventory = "docs/implementation/capability-inventory/worker-actions.json"
+
+// inventoryProblems compares the inventory's worker-action rows with the
+// accepted names and the matrix: one row per accepted name; a produced name
+// delivered, with the matrix's file and test as its only evidence and its
+// ticket and that ticket's jf scenario as attributes; a phase-owned name
+// absent, naming its receiving phase. Each problem names the action.
+func inventoryProblems(accepted []string, m actionMatrix, rows []inventoryRow) []string {
+	scenarios := map[string]string{}
+	for _, s := range m.Scenarios {
+		scenarios[s.Ticket] = s.Scenario
+	}
+	byName := map[string]inventoryRow{}
+	var problems []string
+	for _, r := range rows {
+		if _, dup := byName[r.Subject]; dup {
+			problems = append(problems, r.Subject+": two rows in "+workerActionsInventory)
+		}
+		byName[r.Subject] = r
+		if !slices.Contains(accepted, r.Subject) {
+			problems = append(problems, r.Subject+": has a row in "+workerActionsInventory+" and the catalogue does not accept it")
+		}
+	}
+	for _, name := range accepted {
+		r, ok := byName[name]
+		if !ok {
+			problems = append(problems, name+": the catalogue accepts it and "+workerActionsInventory+" has no row")
+			continue
+		}
+		i := slices.IndexFunc(m.Actions, func(a matrixAction) bool { return a.Name == name })
+		if i < 0 {
+			// The matrix checks above report a name it lacks.
+			continue
+		}
+		a := m.Actions[i]
+		if a.Phase != "" {
+			if r.Runtime != runtimeAbsent || r.Attrs["phase"] != receivingPhases[name] {
+				problems = append(problems, fmt.Sprintf("%s: row is %s with phase %q, want absent with phase %q",
+					name, r.Runtime, r.Attrs["phase"], receivingPhases[name]))
+			}
+			continue
+		}
+		want := []inventoryEvidence{{Path: a.File, Anchor: a.Test}}
+		if r.Runtime != runtimeDelivered || !slices.Equal(r.Evidence, want) {
+			problems = append(problems, fmt.Sprintf("%s: row is %s with evidence %v, want delivered with %v",
+				name, r.Runtime, r.Evidence, want))
+		}
+		if r.Attrs["ticket"] != a.Ticket || r.Attrs["scenario"] != scenarios[a.Ticket] {
+			problems = append(problems, fmt.Sprintf("%s: row names ticket %q and scenario %q, want %q and %q",
+				name, r.Attrs["ticket"], r.Attrs["scenario"], a.Ticket, scenarios[a.Ticket]))
+		}
+	}
+	slices.Sort(problems)
+	return problems
+}
+
+// inventoryProblemCases runs inventoryProblems over synthetic input: the
+// agreeing input has no problem, and each case returns one naming the
+// action.
+func inventoryProblemCases(t *testing.T) {
+	var m actionMatrix
+	if err := json.Unmarshal([]byte(`{
+		"actions": [
+			{"name": "AFTER_CREATE", "ticket": "HOOK-02", "file": "internal/app/a_test.go", "test": "TestAccA"},
+			{"name": "GENERIC_EVENT", "ticket": "EXE-02", "file": "internal/app/g_test.go", "test": "TestAccG"},
+			{"name": "BEFORE_STATISTICS_REPLICATION", "phase": "P37"}
+		],
+		"scenarios": [{"ticket": "HOOK-02", "feature": "f.feature", "scenario": "an AFTER_CREATE worker runs"}]
+	}`), &m); err != nil {
+		t.Fatal(err)
+	}
+	accepted := []string{"AFTER_CREATE", "BEFORE_STATISTICS_REPLICATION", "GENERIC_EVENT"}
+	rows := func() []inventoryRow {
+		return []inventoryRow{
+			{
+				Subject: "AFTER_CREATE", Runtime: runtimeDelivered,
+				Evidence: []inventoryEvidence{{Path: "internal/app/a_test.go", Anchor: "TestAccA"}},
+				Attrs:    map[string]string{"ticket": "HOOK-02", "scenario": "an AFTER_CREATE worker runs"},
+			},
+			{
+				Subject: "BEFORE_STATISTICS_REPLICATION", Runtime: runtimeAbsent,
+				Gap: "GAP-EVENT-0002", Attrs: map[string]string{"phase": "P37"},
+			},
+			{
+				Subject: "GENERIC_EVENT", Runtime: runtimeDelivered,
+				Evidence: []inventoryEvidence{{Path: "internal/app/g_test.go", Anchor: "TestAccG"}},
+				Attrs:    map[string]string{"ticket": "EXE-02"},
+			},
+		}
+	}
+	if got := inventoryProblems(accepted, m, rows()); len(got) != 0 {
+		t.Fatalf("agreeing input: %q", got)
+	}
+	cases := []struct {
+		name     string
+		accepted []string
+		rows     func() []inventoryRow
+		want     string
+	}{
+		{
+			name:     "an accepted name with no row",
+			accepted: append(slices.Clone(accepted), "AFTER_MOVE"),
+			rows:     rows,
+			want:     "AFTER_MOVE: the catalogue accepts it",
+		},
+		{
+			name:     "a row for a name that is not accepted",
+			accepted: accepted,
+			rows: func() []inventoryRow {
+				return append(rows(), inventoryRow{Subject: "AFTER_NOTHING", Runtime: runtimeAbsent})
+			},
+			want: "AFTER_NOTHING: has a row",
+		},
+		{
+			name:     "a produced row whose evidence differs from the matrix",
+			accepted: accepted,
+			rows: func() []inventoryRow {
+				r := rows()
+				r[0].Evidence = []inventoryEvidence{{Path: "internal/app/a_test.go", Anchor: "TestAccB"}}
+				return r
+			},
+			want: "AFTER_CREATE: row is delivered with evidence",
+		},
+		{
+			name:     "a produced row naming another ticket",
+			accepted: accepted,
+			rows: func() []inventoryRow {
+				r := rows()
+				r[2].Attrs["scenario"] = "a scenario EXE-02 does not have"
+				return r
+			},
+			want: "GENERIC_EVENT: row names ticket",
+		},
+		{
+			name:     "a phase-owned row naming another phase",
+			accepted: accepted,
+			rows: func() []inventoryRow {
+				r := rows()
+				r[1].Attrs["phase"] = "P27"
+				return r
+			},
+			want: "BEFORE_STATISTICS_REPLICATION: row is absent with phase \"P27\"",
+		},
+		{
+			name:     "two rows for one name",
+			accepted: accepted,
+			rows:     func() []inventoryRow { return append(rows(), rows()[1]) },
+			want:     "BEFORE_STATISTICS_REPLICATION: two rows",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := inventoryProblems(tc.accepted, m, tc.rows())
+			if !slices.ContainsFunc(got, func(p string) bool { return strings.HasPrefix(p, tc.want) }) {
+				t.Fatalf("no problem starts %q; got %q", tc.want, got)
+			}
+		})
 	}
 }
 
