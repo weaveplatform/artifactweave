@@ -294,6 +294,14 @@ func TestAccCapabilityInventoryOperations(t *testing.T) {
 		}
 	}
 	capInvStubsAndRefusals(t, src)
+	// P1: an operation only the catalogue lists may not rest on the unmapped
+	// list: its row names the gap of the product it belongs to.
+	for _, key := range src.missing {
+		row, found := src.rows[key]
+		if !found || row.Attrs["origin"] != capabilityinventory.OriginOracle || row.Gap == "" {
+			t.Errorf("P1: %s is missing from every spec; its origin: oracle row cites no gap", key)
+		}
+	}
 	t.Logf("joined %d specified, %d oracle-only and %d hand-written-only operations", specified, oracleOnly, handwritten)
 }
 
