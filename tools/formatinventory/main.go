@@ -102,8 +102,8 @@ func validate(c catalog) error {
 	if c.Schema != 1 || c.Reviewed == "" || c.Target == "" || c.ClassSource == "" {
 		return errors.New("catalog schema, reviewed date, target and class source are required")
 	}
-	if len(c.Rows) != 49 {
-		return fmt.Errorf("catalog has %d rows; expected 49 registered types", len(c.Rows))
+	if len(c.Rows) != 50 {
+		return fmt.Errorf("catalog has %d rows; expected 50 registered types", len(c.Rows))
 	}
 	registered := map[repo.PackageType]string{}
 	for _, class := range []struct {
