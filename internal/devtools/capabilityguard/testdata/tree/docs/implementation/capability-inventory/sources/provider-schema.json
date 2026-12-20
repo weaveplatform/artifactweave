@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "providers": [
+    {
+      "source": "registry.terraform.io/jfrog/artifactory",
+      "version": "1.2.3",
+      "resources": [
+        {
+          "name": "artifactory_local_npm_repository"
+        },
+        {
+          "name": "artifactory_old_thing",
+          "deprecated": true
+        }
+      ],
+      "data_sources": [
+        {
+          "name": "artifactory_file"
+        }
+      ]
+    },
+    {
+      "source": "registry.terraform.io/jfrog/platform",
+      "version": "4.5.6",
+      "resources": [
+        {
+          "name": "platform_scim_user"
+        }
+      ],
+      "data_sources": [],
+      "ephemeral_resources": [
+        {
+          "name": "platform_token"
+        }
+      ]
+    }
+  ]
+}

@@ -4,5 +4,15 @@ if [ "$1" = version ]; then
 	if [ "${2:-}" = -json ]; then echo '{"terraform_version":"1.17.1"}'; else echo 'Terraform v1.17.1'; fi
 else
 	[[ "$1" = -chdir=* ]]
-	case "$2" in init|validate|apply|plan|destroy) echo "$2" >>"$DRIVER_TEST_ROOT/terraform.calls";; *) exit 2;; esac
+	case "$2" in
+		init|validate|apply|plan|destroy) echo "$2" >>"$DRIVER_TEST_ROOT/terraform.calls";;
+		providers)
+			# The schema step: the whole call is kept, and a schema with no
+			# provider stands in for the pinned providers' on stdout.
+			echo "$2" >>"$DRIVER_TEST_ROOT/terraform.calls"
+			echo "$*" >>"$DRIVER_TEST_ROOT/terraform.schema"
+			echo '{"format_version":"1.0","provider_schemas":{}}'
+			;;
+		*) exit 2;;
+	esac
 fi
