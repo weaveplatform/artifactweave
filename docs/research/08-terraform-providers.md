@@ -75,6 +75,10 @@ availability. [Research 10](10-scope-and-tiers.md) distinguishes implemented han
 generated/prefix stubs and missing routes. P20 inventories every resource and assigns
 its runtime and native acceptance owner; a successful provider configure step does
 not prove a resource works.
+The generated list of every resource and data source name of the pinned providers is
+`docs/implementation/capability-inventory/sources/provider-schema.json`; the `terraform` job
+holds it to the providers, and the capability inventory's client guard requires a row for
+each name.
 
 ### Repository resources
 

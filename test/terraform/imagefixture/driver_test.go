@@ -177,7 +177,7 @@ func TestAccImageFixtureStartsContainer(t *testing.T) {
 			t.Fatalf("inherited %s", key)
 		}
 	}
-	if calls := d.read(t, "terraform.calls"); calls != "init\nvalidate\napply\nplan\ndestroy\n" {
+	if calls := d.read(t, "terraform.calls"); calls != "init\nproviders\ninit\nvalidate\napply\nplan\ndestroy\n" {
 		t.Fatal(calls)
 	}
 }
@@ -206,7 +206,7 @@ func TestAccImageFixtureFailsClosedWithoutContainerPID(t *testing.T) {
 				t.Fatal(output)
 			}
 			d.absent(t, "requests.jsonl")
-			if calls := d.read(t, "terraform.calls"); calls != "init\nvalidate\n" {
+			if calls := d.read(t, "terraform.calls"); calls != "init\nproviders\ninit\nvalidate\n" {
 				t.Fatal(calls)
 			}
 		})
@@ -282,4 +282,78 @@ func TestAccImageFixtureRefusesMissingLocalImage(t *testing.T) {
 		t.Fatal("attempted to start a missing image")
 	}
 	d.absent(t, "child-pid")
+}
+
+// The schema step holds the committed provider name list to the pinned
+// providers before any scenario runs. It is the terraform job's check, not
+// the impact job's, so it passes no -base; TERRAFORM_SCHEMA=write rewrites
+// the list instead, and TERRAFORM_GO_ROOT names the module to run the reducer
+// from when the tree is a partial copy.
+func TestAccProviderSchemaStep(t *testing.T) {
+	script := string(repopath.Read(t, "test/terraform/run.sh"))
+	var pins []string
+	for _, provider := range []string{"artifactory", "platform", "project"} {
+		_, rest, found := strings.Cut(script, "\n"+strings.ToUpper(provider)+"_VERSION=")
+		if !found {
+			t.Fatalf("run.sh pins no %s version", provider)
+		}
+		version, _, _ := strings.Cut(rest, "\n")
+		pins = append(pins, provider+"="+strings.TrimSpace(version))
+	}
+	for _, tc := range []struct {
+		name, schema string
+		goRoot       bool
+		wantCheck    bool
+	}{
+		{name: "check", wantCheck: true},
+		{name: "write", schema: "write"},
+		{name: "another module", goRoot: true, wantCheck: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := setupDriver(t)
+			if err := os.Unsetenv("TERRAFORM_IMAGE"); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("TERRAFORM_SCHEMA", tc.schema)
+			module := d.root
+			if tc.goRoot {
+				module = t.TempDir()
+				t.Setenv("TERRAFORM_GO_ROOT", module)
+			}
+			d.shell(t, true, "test/terraform/run.sh", "validate", scenario)
+
+			// One init and one schema call, in the generated root, before
+			// the scenario's own init.
+			if calls := d.read(t, "terraform.calls"); calls != "init\nproviders\ninit\nvalidate\n" {
+				t.Fatal(calls)
+			}
+			schema := strings.TrimSpace(d.read(t, "terraform.schema"))
+			chdir, call, _ := strings.Cut(schema, " ")
+			if call != "providers schema -json" || !strings.HasPrefix(chdir, "-chdir=") || !strings.HasSuffix(chdir, "/schema") ||
+				strings.Contains(chdir, "/scenarios/") {
+				t.Fatalf("schema call %q is not providers schema -json in the generated root", schema)
+			}
+			var reducer string
+			for line := range strings.SplitSeq(d.read(t, "go.calls"), "\n") {
+				if strings.Contains(line, "./tools/capabilityinventory") {
+					if reducer != "" {
+						t.Fatalf("the reducer ran twice:\n%s\n%s", reducer, line)
+					}
+					reducer = line
+				}
+			}
+			want := "-C " + module + " run ./tools/capabilityinventory -root " + d.root +
+				" -provider-schema " + strings.TrimPrefix(chdir, "-chdir=") + "/schema.json" +
+				" -provider-versions " + strings.Join(pins, ",")
+			if tc.wantCheck {
+				want += " -check"
+			}
+			if reducer != want {
+				t.Fatalf("reducer call\n got %s\nwant %s", reducer, want)
+			}
+			if strings.Contains(reducer, "-base") {
+				t.Fatal("the schema step passes -base")
+			}
+		})
+	}
 }
