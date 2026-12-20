@@ -52,8 +52,12 @@ type topic struct {
 }
 
 // topics are every module topic a webhook domain is delivered from. The
-// repository topics have no webhook domain; artifact_lifecycle (P16), RBv2
+// repository topics have no webhook domain; artifact_lifecycle (P28), RBv2
 // (P24), AppTrust (P25), Xray (P26) and Curation (P27) have no producer.
+// docs/implementation/capability-inventory/webhook-events.json records each
+// accepted pair with its topic and delivery test or its gap, and
+// TestUnitEveryWebhookEventHasAProducerOrAGap fails when this map, the model
+// and that file disagree.
 var topics = map[string]topic{
 	artapi.ArtifactDeployed: {model.DomainArtifact, "deployed", artifactFacts},
 	artapi.ArtifactDeleted:  {model.DomainArtifact, "deleted", artifactFacts},

@@ -58,7 +58,9 @@
 //
 // Diverged reports a source's stream the sync engine marked diverged from
 // its edge (REC-04), and Abandon forgets such a stream at once, sending
-// nothing, when releases' UNLOCK_STUCK ends its job (DIST-RESET-01).
+// nothing, when releases' UNLOCK_STUCK ends its job (DIST-RESET-01). The
+// source refuses the edge's entries on such a stream, so a status the
+// restored source lags on is not taken by a full sync or re-push (#2580).
 //
 // # References
 //

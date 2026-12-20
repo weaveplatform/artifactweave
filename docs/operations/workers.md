@@ -42,7 +42,10 @@ code and type definitions are artifactweave's own. Four older action names,
 saved with one: it keeps the name it was saved with, is listed under either
 name, and is bound to `AFTER_CREATE`, `BEFORE_UPLOAD`, `BEFORE_REMOTE_INFO`
 or `AFTER_WORKLOAD_STATE_CHANGE`. Nothing raises `AFTER_WORKLOAD_STATE_CHANGE`
-until P27 or `BEFORE_STATISTICS_REPLICATION` until P37.
+until P27 or `BEFORE_STATISTICS_REPLICATION` until P37. A worker for one of
+these three names is accepted and never runs; the capability inventory's
+[`worker-actions.json`](../implementation/capability-inventory/worker-actions.json)
+records the producer of every other name and the gap of these three.
 
 ### Code samples
 

@@ -106,6 +106,25 @@ var webhookEventTypes = map[WebhookDomain][]string{
 	DomainCuration: nil,
 }
 
+// WebhookDomains returns every domain a subscription may name, sorted.
+func WebhookDomains() []WebhookDomain {
+	out := make([]WebhookDomain, 0, len(webhookEventTypes))
+	for d := range webhookEventTypes {
+		out = append(out, d)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// WebhookEventTypes returns a copy of the event types the domain defines, in
+// the order JFrog lists them; nil for a domain that accepts any non-empty
+// name (curation) and for an unknown domain. It is a copy so that the
+// capability inventory's check can read the list and no caller can change
+// what ValidateEventTypes accepts.
+func WebhookEventTypes(d WebhookDomain) []string {
+	return slices.Clone(webhookEventTypes[d])
+}
+
 // ValidateEventTypes checks that every event type belongs to the domain.
 func ValidateEventTypes(d WebhookDomain, types []string) error {
 	known, ok := webhookEventTypes[d]
