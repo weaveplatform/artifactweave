@@ -20,7 +20,7 @@ const ListGaps = "gaps"
 // ListNames holds the registered unmapped lists. A list file that is new at
 // the head of a pull request is accepted only when the same diff adds its
 // name here, which is a reviewed code change.
-var ListNames = []string{ListGaps}
+var ListNames = []string{ListGaps, ListClients}
 
 const (
 	listPrefix = "unmapped-"

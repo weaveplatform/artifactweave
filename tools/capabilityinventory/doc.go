@@ -25,7 +25,11 @@
 //     changes.json; and -base <commit>, the commit whose inventory, change
 //     log and lists the head's are compared with, read through git show. An
 //     empty or absent -base skips only those comparisons.
-//   - -write-unmapped <LIST>, to rewrite an unmapped list: gaps.
+//   - -write-unmapped <LIST>, to rewrite an unmapped list: gaps or clients.
+//   - -provider-schema <FILE> with -provider-versions
+//     artifactory=<v>,platform=<v>,project=<v>: the output of terraform
+//     providers schema -json for the pinned providers, which
+//     test/terraform/run.sh passes. A mode of its own; it takes no -base.
 //
 // # Outputs
 //
@@ -41,6 +45,10 @@
 //     change that needs a record has none or the change log was edited.
 //     Without a commit to compare with, one line says the comparisons with
 //     the base were skipped.
+//   - With -provider-schema: sources/provider-schema.json under the root
+//     rewritten as the providers' resource and data source names; with
+//     -check nothing is written and a list that differs is a problem with
+//     its diff. No inventory rule and no guard runs.
 //   - With -write-unmapped: unmapped-<LIST>.json rewritten in canonical form
 //     as the items with no mapped row. It is for the pull request that
 //     introduces or shrinks a list; CI never passes it.
@@ -60,13 +68,14 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2538
 //   - https://github.com/weaveplatform/artifactweave/issues/2544
 //   - https://github.com/weaveplatform/artifactweave/issues/2545
+//   - https://github.com/weaveplatform/artifactweave/issues/2546
 //   - docs/testing/ci.md, "Capability inventory guards".
 //
 // # Status
 //
 // Implemented P20 (#2535, INV-01; #2538, INV-05 adds -sync formats and
 // rules F1 to F5; #2544, GRD-01 adds the gap guard, -base and
-// -write-unmapped; #2545, GRD-02 adds the change guard). A row may lack the gap its runtime requires only while a
-// guard's unmapped list names it. The client guard joins the same command
-// with GRD-03.
+// -write-unmapped; #2545, GRD-02 adds the change guard; #2546, GRD-03 adds
+// the client guard and -provider-schema). A row may lack the gap its runtime
+// requires only while a guard's unmapped list names it.
 package main

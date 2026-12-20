@@ -21,6 +21,16 @@ make terraform TERRAFORM_MODE=apply TERRAFORM_IMAGE=artifactweave:local  # Linux
 pinned release zips, checks each against the SHA-256 in the script, and then against each
 scenario's committed `.terraform.lock.hcl`. No run contacts registry.terraform.io.
 
+Before any scenario, `run.sh` asks the pinned providers for their schema
+(`terraform providers schema -json`, in a generated root that requires exactly the pinned
+versions) and holds the committed name list
+`docs/implementation/capability-inventory/sources/provider-schema.json` to it: the resource
+and data source names of the three providers, their versions and a deprecation flag. A list
+that differs fails the run. `make terraform TERRAFORM_SCHEMA=write` rewrites it, and
+`deploy/ci/jfrog-providers.sh update` does so on every bump. The capability inventory's
+client guard reads the list on every pull request and requires an inventory row for each name
+([CI guide](../../docs/testing/ci.md#the-client-guard)).
+
 The providers authenticate only with a Bearer access token (`access_token`). The apply run
 starts one `-cover` artifactweave and mints an admin token from its token API with the
 bootstrap admin's password, starting the server with `token.allow_basic_auth` on so that the

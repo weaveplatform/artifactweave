@@ -33,9 +33,9 @@ ticket that adds it registers it by name in the file table (`Files` in `schema.g
 | `README.md` | This schema reference | Not read |
 | `gaps.json` | The gap register | Decoded strictly; every gap rule below |
 | The ten kind files below | One file of rows per kind. A kind file may be absent; absent means zero rows | Decoded strictly; every row rule below |
-| `unmapped-*.json` | The guards' [unmapped lists](#unmapped-lists): `unmapped-gaps.json` today, `unmapped-clients.json` with the client guard | Decoded strictly by the guards; only a registered list name is accepted |
+| `unmapped-*.json` | The guards' [unmapped lists](#unmapped-lists): `unmapped-gaps.json` and `unmapped-clients.json` | Decoded strictly by the guards; only a registered list name is accepted |
 | `changes.json` | The change guard's [change records](#changing-a-row-or-a-gap-when-a-change-record-is-required) | Decoded strictly by the change guard; canonical form; append-only against the merge base |
-| `sources/` | Derived facts that a guard compares the inventory with, such as generated name lists | Every file under it is valid JSON; the ticket that adds a file owns its shape |
+| `sources/` | Generated name lists that a guard compares the inventory with. Each is checked for drift by the job that has its tool: `sources/provider-schema.json`, the resource and data source names of the pinned JFrog Terraform providers, by the `terraform` job | Every file under it is valid JSON; the guard that reads a file decodes it strictly |
 
 Only derived facts are committed: names, paths, counts and the project's own wording. A
 contract is cited by URL or path and never copied.
@@ -50,8 +50,8 @@ One file per kind. Unknown keys are rejected everywhere.
 | `refusal` | `refusals.json` | `<repository path of a .go file>#<enclosing top-level function>`, the function written `Func` or `(Recv).Method`, or `package` for a package-level declaration | yes | off | none |
 | `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | none |
 | `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
-| `client-workflow` | `client-workflows.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
-| `provider-resource` | `provider-resources.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
+| `client-workflow` | `client-workflows.json` | `<package type>/<L, R, V or F>/<publish or install>` for a format cell, which the client guard checks. Otherwise non-empty with no leading or trailing space, until the tickets that add the finer workflow rows set their forms | no | off | none |
+| `provider-resource` | `provider-resources.json` | `jfrog/<provider>/resource/<name>` or `jfrog/<provider>/data/<name>`, the name as the provider spells it | no | off | none |
 | `inert-field` | `inert-fields.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
 | `worker-action` | `worker-actions.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
 | `webhook-event` | `webhook-events.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
@@ -137,9 +137,10 @@ everything else from its first day. The rules live in `internal/devtools/capabil
 | List | File | Guard | Items |
 | --- | --- | --- | --- |
 | `gaps` | `unmapped-gaps.json` | Gap guard (GRD-01, [#2544](https://github.com/weaveplatform/artifactweave/issues/2544)) | Stubs, product refusals and absences, missing routes, parity exceptions and refusal sites |
+| `clients` | `unmapped-clients.json` | Client guard (GRD-03, [#2546](https://github.com/weaveplatform/artifactweave/issues/2546)) | Provider resources and data sources, and the publish and install cells of each registered format and class pair |
 
-`gaps` is the only registered list name (`ListNames`). An `unmapped-*.json` file under any other
-name fails the check: a new list is accepted only when the same pull request registers its
+`gaps` and `clients` are the registered list names (`ListNames`). An `unmapped-*.json` file under
+any other name fails the check: a new list is accepted only when the same pull request registers its
 name, which is a reviewed code change.
 
 ```json
@@ -165,8 +166,8 @@ exact strings.
   (`-check -base <commit>`); a key the head adds fails. A list that is absent at the base is
   not growth, which is what lets the pull request that registers a list introduce it. A
   ticket that maps items removes their keys in the same pull request and adds none.
-- **The generator.** `go run ./tools/capabilityinventory -write-unmapped gaps` rewrites the
-  list as the items that have no mapped row. It is for the pull request that introduces or
+- **The generator.** `go run ./tools/capabilityinventory -write-unmapped gaps` (or `clients`)
+  rewrites the list as the items that have no mapped row. It is for the pull request that introduces or
   shrinks a list; CI never passes it.
 
 ## Changing a row or a gap: when a change record is required

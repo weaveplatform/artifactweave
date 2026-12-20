@@ -21,7 +21,13 @@ func main() {
 	next := flag.String("next", "", "print the next free gap ID of this `AREA` and exit")
 	sync := flag.String("sync", "", "create and refresh the rows of this `KIND` from its source (formats) and exit")
 	base := flag.String("base", "", "with -check: the `commit` to compare the inventory and the unmapped lists with; empty skips the comparisons")
-	writeUnmapped := flag.String("write-unmapped", "", "rewrite the unmapped `LIST` (gaps) from the items with no mapped row and exit")
+	writeUnmapped := flag.String("write-unmapped", "", "rewrite the unmapped `LIST` (gaps or clients) from the items with no mapped row and exit")
+	providerSchema := flag.String(
+		"provider-schema",
+		"",
+		"reduce this `FILE`, the output of terraform providers schema -json, to the name list under -root; with -check only compare",
+	)
+	providerVersions := flag.String("provider-versions", "", "with -provider-schema: the pinned `VERSIONS`, artifactory=<v>,platform=<v>,project=<v>")
 	flag.Parse()
 	baseGiven := false
 	flag.Visit(func(f *flag.Flag) { baseGiven = baseGiven || f.Name == "base" })
@@ -44,6 +50,14 @@ func main() {
 		}
 		fmt.Println(id)
 		return
+	case *providerSchema != "":
+		// A mode of its own: the Terraform job has the providers, and holds
+		// the committed name list to them. It runs no inventory rule and no
+		// guard, so it neither needs nor takes -base.
+		if baseGiven {
+			fail(errBaseWithSchema)
+		}
+		problems = providerNames(*providerSchema, *providerVersions, *root, *check)
 	case *writeUnmapped != "":
 		// A list written from a partial read would drop the rows that were
 		// not read and list their items as unmapped.
@@ -90,6 +104,11 @@ func checkAll(dir, output, root string, baseGiven bool, base string) []capabilit
 		fail(err)
 	}
 	problems = append(problems, capabilityguard.Check(inv, items, lists)...)
+	clients, err := capabilityguard.ReadClientSources(root)
+	if err != nil {
+		fail(err)
+	}
+	problems = append(problems, capabilityguard.CheckClients(inv, clients, lists)...)
 
 	compare, notice, err := capabilityguard.BaseMode(baseGiven, base)
 	if err != nil {
@@ -181,13 +200,48 @@ func guardItems(list, root string) ([]capabilityguard.Item, error) {
 	switch list {
 	case capabilityguard.ListGaps:
 		return capabilityguard.GapItems(root)
+	case capabilityguard.ListClients:
+		return capabilityguard.ClientItems(root)
 	}
 	return nil, fmt.Errorf("%w: %q", errNoGuard, list)
 }
 
+// providerNames is -provider-schema: it reduces the schema the pinned
+// Terraform printed to the name list and writes it under root, or with check
+// compares it with the committed list and returns the drift.
+func providerNames(schema, pinned, root string, check bool) []capabilityinventory.Problem {
+	versions, err := capabilityguard.ParseProviderVersions(pinned)
+	if err != nil {
+		fail(fmt.Errorf("-provider-versions: %w", err))
+	}
+	// #nosec G304 -- the file is the caller's own -provider-schema.
+	printed, err := os.Open(schema)
+	if err != nil {
+		fail(err)
+	}
+	defer func() { _ = printed.Close() }()
+	reduced, err := capabilityguard.ReduceProviderSchema(printed, versions)
+	if err != nil {
+		fail(err)
+	}
+	committed := filepath.Join(root, filepath.FromSlash(capabilityguard.ProviderSchemaPath))
+	if !check {
+		if err := capabilityguard.WriteProviderSchema(committed, reduced); err != nil {
+			fail(err)
+		}
+		return nil
+	}
+	list, err := capabilityguard.ReadProviderSchema(committed)
+	if err != nil {
+		fail(err)
+	}
+	return capabilityguard.ProviderSchemaDrift(list, reduced)
+}
+
 var (
-	errNoGuard = errors.New("no guard owns the unmapped list")
-	errNoBase  = errors.New("is not a commit of this repository")
+	errNoGuard        = errors.New("no guard owns the unmapped list")
+	errBaseWithSchema = errors.New("-provider-schema compares the name list only and takes no -base")
+	errNoBase         = errors.New("is not a commit of this repository")
 )
 
 // showAtBase returns the content of the file name of the inventory directory

@@ -205,8 +205,22 @@ var Kinds = []Kind{
 		// recipe's publish and install classes name the pair's class.
 		Attrs: []string{"client", "recipe"},
 	},
-	{Name: "client-workflow", File: "client-workflows.json", Subject: anySubject, SubjectForm: anySubjectForm},
-	{Name: "provider-resource", File: "provider-resources.json", Subject: anySubject, SubjectForm: anySubjectForm},
+	{
+		Name: "client-workflow",
+		File: "client-workflows.json",
+		// The client guard's cells have the form <type>/<class>/<publish or
+		// install>, which the open pattern takes; the tickets that add the
+		// finer workflow rows state their forms as alternatives here.
+		Subject:     anySubject,
+		SubjectForm: "<package type>/<L, R, V or F>/<publish or install>, or " + anySubjectForm,
+	},
+	{
+		Name: "provider-resource",
+		File: "provider-resources.json",
+		// The names are the providers' own: lower case, digits and "_".
+		Subject:     regexp.MustCompile(`^jfrog/[a-z0-9]+/(resource|data)/[a-z0-9_]+$`),
+		SubjectForm: "jfrog/<provider>/<resource or data>/<name>",
+	},
 	{Name: "inert-field", File: "inert-fields.json", Subject: anySubject, SubjectForm: anySubjectForm},
 	{Name: "worker-action", File: "worker-actions.json", Subject: anySubject, SubjectForm: anySubjectForm},
 	{Name: "webhook-event", File: "webhook-events.json", Subject: anySubject, SubjectForm: anySubjectForm},

@@ -990,6 +990,12 @@ func TestUnitKindTable(t *testing.T) {
 		{"format-class", "npm/L", true},
 		{"format-class", "npm/LR", false},
 		{"client-workflow", "npm/local/publish", true},
+		{"client-workflow", "npm/F/publish", true},
+		{"provider-resource", "jfrog/artifactory/resource/artifactory_local_npm_repository", true},
+		{"provider-resource", "jfrog/platform/data/platform_oidc_configuration", true},
+		{"provider-resource", "jfrog/artifactory/artifactory_local_npm_repository", false},
+		{"provider-resource", "artifactory_local_npm_repository", false},
+		{"provider-resource", "jfrog/artifactory/ephemeral/artifactory_x", false},
 		{"consumer", " padded", false},
 		{"consumer", "", false},
 	} {

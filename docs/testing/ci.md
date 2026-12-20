@@ -177,10 +177,48 @@ path; they are left out of the examples.
 With an empty merge base only the form of `changes.json` is checked. The inventory's README
 gives the [record table](../implementation/capability-inventory/README.md#changing-a-row-or-a-gap-when-a-change-record-is-required).
 
+### The client guard
+
+The client guard covers the two consumer surfaces beside the API: Terraform provider resources
+and native package-client operations.
+
+| Item | Source | Row it needs | Covered when |
+|---|---|---|---|
+| provider resource | Each `resources` and `ephemeral_resources` name of `docs/implementation/capability-inventory/sources/provider-schema.json` | `provider-resource jfrog/<provider>/resource/<name>` | A scenario under `deploy/artifactweave/terraform` declares `resource "<name>"` |
+| provider data source | Each `data_sources` name of the same file | `provider-resource jfrog/<provider>/data/<name>` | A scenario declares `data "<name>"` |
+| client operation | Each row of the format inventory, each letter of its `classes`, and `publish` and `install`, except `publish` to a remote repository, which no client does | `client-workflow <type>/<class>/<publish or install>` | The type's recipe in `docs/client-recipes/src` lists the letter in that operation's `classes` |
+
+- **The name list.** `sources/provider-schema.json` holds the resource and data source names
+  of the three pinned JFrog providers, with each provider's version and a deprecation flag,
+  and nothing else of their schema. The `impact` job has no Terraform, so the list is a
+  committed file: the `terraform` job regenerates it from the pinned providers and fails when
+  it differs (see [Terraform scenarios](#terraform-scenarios)), while this guard reads it
+  statically on every profile.
+- **Covered.** A covered item's row may have any `runtime`. An uncovered item's row may not be
+  `delivered`: a provider resource is delivered only when a scenario applies it, and a client
+  operation only when the recipe claims it for that class.
+- **The list.** An item with no mapped row must be a key of `unmapped-clients.json`, which
+  only shrinks, as `unmapped-gaps.json` does.
+- **Failures.** Beside the unmapped, stale-key and list-grew failures of the gap guard:
+  `provider-resource … is "delivered" but no scenario under deploy/artifactweave/terraform declares it`;
+  `client-workflow npm/F/publish is "delivered" but docs/client-recipes/src/npm.json does not claim publish for class F`;
+  a row in one of the three forms that `matches no provider resource` or `matches no format cell`;
+  a scenario that declares a type `which sources/provider-schema.json does not list`; and a
+  recipe that claims a class `which the format inventory does not register`.
+- **A provider bump.** The updater regenerates the name list with the new pins. A new resource
+  type then fails this guard as `unmapped provider resource` until the bump's pull request
+  adds a row with a gap and an owning phase. The updater never adds a list key.
+
+Rows of the two kinds in other forms (a recipe limitation, a `jf` command, a provider as a
+whole) are not this guard's.
+
 ### Running the guards locally
 
 `GOWORK=off go run ./tools/capabilityinventory -check -base origin/main` runs what CI runs.
-Without `-base` the comparisons with the base are skipped and one line says so.
+Without `-base` the comparisons with the base are skipped and one line says so. CI compares
+with the merge base, so on a branch that is behind `origin/main` pass
+`-base "$(git merge-base origin/main HEAD)"`: against the tip, what main gained since the
+branch was cut reads as removed.
 
 ## Quality-gate profiles
 
@@ -385,7 +423,7 @@ tests run as part of `make deploy-check`.
 | `acceptance-gradle` | `ubuntu-latest` | P9 | Runs the `@gradle` scenario independently as informational evidence, records its outcome and uploads `cover-gradle` when available. Its outcome does not gate merge |
 | `parity` | `ubuntu-latest` | P0 | Restores or fetches the gitignored `.specoracle` cache of JFrog's published OpenAPI blocks and runs `TestAccSpecParity` against `api/parity-baseline.json`. Required since P1 (in the gate's `needs`): the baseline records unimplemented product contracts and explicitly assigned gaps, including the project-scoped remote fields and admin endpoints in [#487](https://github.com/weaveplatform/artifactweave/issues/487). Passing parity means no unrecorded drift, not that every operation is implemented. docs.jfrog.com is contacted only on a cache miss. The cache key carries the ISO week as well as the hash of the discovery code and committed inventory, so the first run of each week crawls afresh and a page JFrog changed reaches the check within a week ([#419](https://github.com/weaveplatform/artifactweave/issues/419)); a new family in the index list is crawled at once. A local `.specoracle` is never refreshed by itself: run `make oracle-fetch` again after the index list changes. When a family's own `llms.txt` fails, the fetch takes the family's pages from the section of its parent index that lists the pages `api/oracle-inventory.json` records for it. Groups, Artifactory System, AWS IAM and Access Federation instead follow evidenced current pages to their endorsed full definitions when old indexes fail; only verified current operation membership establishes their canonical ownership (#1988). The last three of those indexes are retired, so the fetch reports their 404s as notes, not a failure; the definition file each page names is pinned, and a renamed file leaves the family missing until the fetch follows it ([#2270](https://github.com/weaveplatform/artifactweave/issues/2270)). Manifest-backed loads ignore orphan files from older publications and reject unsafe, absent, corrupt or checksum-mismatched declared blocks. A family that still has no page in the cache fails `TestAccSpecParity`, which names the family and its index URL, and `make parity-baseline` and `make oracle-inventory` refuse that cache; `actions/cache` saves only after a passing job, so such a crawl is not kept for the week ([#1308](https://github.com/weaveplatform/artifactweave/issues/1308)). `api/oracle-sources.json` and `TestUnitSourceCatalogue` (a unit test of `tools/specoracle`, so it runs in the unit jobs) hold the index list, the inventory and the catalogue together. The fetch also records the family indexes the site index `https://docs.jfrog.com/llms.txt` lists, and `TestAccSpecParity` calls `CheckListed`: it fails, naming each index, while JFrog lists a family the catalogue has no row for, and fails when the site index could not be read (rerun the job). The remedy for an uncatalogued family is one row in `api/oracle-sources.json`, `prose-only` or `duplicate` when no page of it adds a definition, otherwise `fetched` with the index added to `Indexes` and the three committed files regenerated |
 | `oci-conformance` (`OCI conformance`) | `ubuntu-latest` | P6 | Builds `opencontainers/distribution-spec`'s conformance suite at the commit of tag `v1.1.1`, starts one `-cover` binary on SQLite and the fs blob store with two local `docker` repositories and a user with Read, Deploy and Delete on both, and runs the categories switched on in the Makefile; see [OCI conformance](#oci-conformance). Uploads the JUnit and HTML reports as `oci-conformance-report` and the coverage as `cover-oci` |
-| `terraform` | `ubuntu-latest` | P3 | Installs the pinned `jfrog/artifactory`, `jfrog/platform` and `jfrog/project` providers from a filesystem mirror of their release zips (checked against the release SHA-256s and the committed lock files) and validates all 19 scenarios in `deploy/artifactweave/terraform`: `repositories`, `identity`, `oidc`, `cdn-repositories`, `remote-repositories`, `virtual-repositories`, `webhooks`, `single-replication`, `projects`, `package-cleanup`, `archive-policy`, `configuration`, `reverse-proxy`, `general-security`, `ldap-groups`, `trashcan`, `federated-repositories`, `distribution-keys` and `workers`. Then it starts one `-cover` binary, mints an admin access token, and for each scenario applies, requires an empty `terraform plan` and destroys (`make terraform TERRAFORM_MODE=apply`, from P4, #69, #85 and #83); uploads `cover-terraform` |
+| `terraform` | `ubuntu-latest` | P3 | Installs the pinned `jfrog/artifactory`, `jfrog/platform` and `jfrog/project` providers from a filesystem mirror of their release zips (checked against the release SHA-256s and the committed lock files) and validates all 19 scenarios in `deploy/artifactweave/terraform`: `repositories`, `identity`, `oidc`, `cdn-repositories`, `remote-repositories`, `virtual-repositories`, `webhooks`, `single-replication`, `projects`, `package-cleanup`, `archive-policy`, `configuration`, `reverse-proxy`, `general-security`, `ldap-groups`, `trashcan`, `federated-repositories`, `distribution-keys` and `workers`. Then it starts one `-cover` binary, mints an admin access token, and for each scenario applies, requires an empty `terraform plan` and destroys (`make terraform TERRAFORM_MODE=apply`, from P4, #69, #85 and #83); uploads `cover-terraform`. Before the scenarios it fails when the committed provider name list `sources/provider-schema.json` differs from what the pinned providers report (P20, #2546) |
 | `acceptance-peers` (`Go acceptance (Linux, multi-instance peers)`) | `ubuntu-latest` | P13 | Runs all [multi-instance scenarios](#multi-instance-scenarios-acceptance-peers) outside the restore and distribution groups: federation, Access Federation, platform federation, topology and the harness's own scenarios. Uploads `cover-accept-peers` and, on failure, `peer-logs` |
 | `acceptance-peers-distribution` (`Go acceptance (Linux, peer protocol and distribution)`) | `ubuntu-latest` | P20 | Runs the peer protocol, stream, event time, liveness and native client scenarios and the distribution, release bundle and release webhook scenarios, with the pinned Maven tools, JFrog CLI, crane and Node and Maven client images they need. Uploads `cover-accept-peers-distribution` and, on failure, `peer-distribution-logs` |
 | `acceptance-peers-restore` (`Go acceptance (Linux, peer restores)`) | `ubuntu-latest` | P18 | Runs repository, clone and Access Federation restore scenarios on SQLite and PostgreSQL. Uploads `cover-accept-peers-restore` and, on failure, `peer-restore-logs` |
@@ -445,9 +483,7 @@ No new job is planned. `acceptance-peers`, planned here until P13, is now a
 current job: P13 adds its federated repository scenarios to it, P14 Access
 Federation and topology, and P15 release bundle distribution to an edge. The
 step `Verify capability inventory and guards` of the `Select CI tests` job is
-described under [Capability inventory guards](#capability-inventory-guards);
-the guard against the client fixtures joins the same step with GRD-03
-([#2546](https://github.com/weaveplatform/artifactweave/issues/2546)). The
+described under [Capability inventory guards](#capability-inventory-guards). The
 [capability roadmap](../implementation/capability-roadmap.md) assigns the
 missing behaviors to phases through P41.
 
@@ -1767,6 +1803,14 @@ for example `make oci-conformance OCI_TEST_CONTENT_MANAGEMENT=0`, runs without t
 
 All deployment roots require Terraform **1.17 or later**; CI pins **1.17.1**.
 
+Before any scenario, `run.sh` runs a schema step in both modes: it initialises a generated
+root that requires the three providers at exactly the pinned versions, from the same
+filesystem mirror, runs `terraform providers schema -json`, and reduces the output to names
+with `go run ./tools/capabilityinventory -provider-schema … -check`. The run fails when the
+committed `docs/implementation/capability-inventory/sources/provider-schema.json` differs.
+`make terraform TERRAFORM_SCHEMA=write` rewrites the file instead;
+`deploy/ci/jfrog-providers.sh update` does that on every bump. The step contacts no server.
+
 `make terraform` runs `test/terraform/run.sh` over `TERRAFORM_SCENARIOS`: the 19 references
 in `deploy/artifactweave/terraform/` named `repositories`, `identity`, `oidc`,
 `cdn-repositories`, `remote-repositories`, `virtual-repositories`, `webhooks`,
@@ -2256,6 +2300,7 @@ The `release-image-smoke` artifact retains the item results and both service log
 | `make generate` | Regenerate servers and clients; CI fails on drift |
 | `GOWORK=off go run ./tools/capabilityinventory -check -base origin/main` | The step `Verify capability inventory and guards`: the inventory's rules, the guards and the comparison of the inventory, the change records and the unmapped lists with `origin/main` |
 | `make terraform TERRAFORM_MODE=apply` | The terraform job (needs `terraform`; without the mode it only validates) |
+| `make terraform TERRAFORM_SCHEMA=write` | Regenerate `docs/implementation/capability-inventory/sources/provider-schema.json` from the pinned providers (needs `terraform`) |
 | `make deploy-check` | The deploy-terraform job (fetches pinned tools into `.tools/`; set `GITHUB_TOKEN` if tflint hits GitHub's rate limit) |
 | `test/smoke/run.sh <image>` | The release image job on Linux with Docker and the pinned clients |
 | `make deploy-docs` | Rewrite the terraform-docs sections of the READMEs |

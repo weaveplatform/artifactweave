@@ -138,9 +138,12 @@ func GapItems(root string) ([]Item, error) {
 	return items, nil
 }
 
+// pathUnder returns the file at the slash-separated path rel under root.
+func pathUnder(root, rel string) string { return filepath.Join(root, filepath.FromSlash(rel)) }
+
 // readJSON decodes the file at the slash-separated path rel under root.
 func readJSON(root, rel string, v any) error {
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+	data, err := os.ReadFile(pathUnder(root, rel))
 	if err != nil {
 		return fmt.Errorf("%s: %w", rel, err)
 	}
