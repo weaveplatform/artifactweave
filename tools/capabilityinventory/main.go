@@ -19,7 +19,7 @@ func main() {
 	output := flag.String("output", "docs/implementation/capability-gaps.md", "generated Markdown")
 	root := flag.String("root", ".", "repository root that paths in the inventory are resolved against")
 	next := flag.String("next", "", "print the next free gap ID of this `AREA` and exit")
-	sync := flag.String("sync", "", "create and refresh the rows of this `KIND` from its source (formats or operations) and exit")
+	sync := flag.String("sync", "", "create and refresh the rows of this `KIND` from its source (formats, operations or parity) and exit")
 	base := flag.String("base", "", "with -check: the `commit` to compare the inventory and the unmapped lists with; empty skips the comparisons")
 	writeUnmapped := flag.String("write-unmapped", "", "rewrite the unmapped `LIST` (gaps or clients) from the items with no mapped row and exit")
 	providerSchema := flag.String(

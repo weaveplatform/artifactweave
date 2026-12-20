@@ -2,6 +2,7 @@ package capabilityinventory
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -288,5 +289,52 @@ func TestUnitSyncHandwrittenOperations(t *testing.T) {
 	if got.Schema != SchemaAbsent || got.Runtime != RuntimeBinding || !slices.Equal(got.CoveredBy, []string{formatBinding}) ||
 		got.Attrs["handler"] != movedHandler {
 		t.Errorf("the mount after a sync that moved its handler: %+v", got)
+	}
+}
+
+func TestUnitSyncParity(t *testing.T) {
+	const (
+		first  = keyNative + " :: missing response 400 property errors[].status"
+		second = keyNative + " :: missing response 404"
+		gone   = keyNative + " :: missing response 500"
+	)
+	f := validFixture()
+	f.ops.Rows = nil
+	// A row a person decided, and one whose finding is no longer in the
+	// baseline.
+	f.addRow(parityKind, Row{Subject: first, Schema: SchemaDivergent, Runtime: RuntimePartial, Gap: gapOpen, Note: "decided"})
+	f.addRow(parityKind, Row{Subject: gone, Schema: SchemaDivergent, Runtime: RuntimePartial, Gap: gapOpen})
+	root, dir := f.write(t)
+	writeOperationSources(t, root, fixtureLedger())
+	baseline := func(divergent map[string][]string) {
+		writeFile(t, root, BaselinePath, encode(t, map[string]any{"missing": []string{keyOracleOnly}, "divergent": divergent}))
+	}
+	baseline(map[string][]string{keyNative: {"missing response 400 property errors[].status", "missing response 404"}})
+	for _, kind := range []string{SyncOperations, SyncParity, SyncParity} {
+		if err := Sync(dir, root, kind); err != nil {
+			t.Fatalf("Sync %s: %v", kind, err)
+		}
+	}
+	inv, _ := Load(dir)
+	rows := inv.Files[parityKind].Rows
+	operation := map[string]string{"operation": routeNative}
+	want := []Row{
+		{Subject: first, Schema: SchemaDivergent, Runtime: RuntimePartial, Gap: gapOpen, Note: "decided", Attrs: operation},
+		{Subject: second, Schema: SchemaDivergent, Runtime: RuntimePartial, Attrs: operation},
+	}
+	if !reflect.DeepEqual(rows, want) {
+		t.Fatalf("parity rows after the sync:\n%+v\nwant:\n%+v", rows, want)
+	}
+
+	// A baseline key that is the oracle key of no spec operation, as after
+	// a path is renamed in a spec and not in the baseline, is named.
+	baseline(map[string][]string{"GET /artifactory/api/renamed/{}": {"missing response 404"}})
+	err := Sync(dir, root, SyncParity)
+	if !errors.Is(err, errParityOperation) || !strings.Contains(err.Error(), "GET /artifactory/api/renamed/{}") {
+		t.Fatalf("Sync with a key no operation has: %v", err)
+	}
+	writeFile(t, root, BaselinePath, "{")
+	if err := Sync(dir, root, SyncParity); !errors.Is(err, errSyncSources) {
+		t.Fatalf("Sync with a baseline that does not decode: %v", err)
 	}
 }

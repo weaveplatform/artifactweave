@@ -222,6 +222,11 @@ var Kinds = []Kind{
 		File:        "parity.json",
 		Subject:     regexp.MustCompile(`^[A-Z]+ /\S* :: \S(.*\S)?$`),
 		SubjectForm: "<oracle key> :: <finding>",
+		// operation is the subject of the operation row the finding is
+		// about; deviation is the DV row that records a deliberate
+		// difference.
+		Attrs:     []string{"deviation", "operation"},
+		AttrForms: map[string]*regexp.Regexp{"deviation": regexp.MustCompile(`^DV-[0-9]+$`)},
 	},
 	{
 		Name:        "format-class",

@@ -109,6 +109,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2547
 //   - https://github.com/weaveplatform/artifactweave/issues/2549
 //   - https://github.com/weaveplatform/artifactweave/issues/2556
+//   - https://github.com/weaveplatform/artifactweave/issues/2550
 //
 // # Status
 //
@@ -131,7 +132,10 @@
 // operations they are a second chi pattern of, as refused or absent for
 // the product prefixes, and otherwise for a reviewer to decide. INV-03
 // (#2556) adds the refusal kind's status attribute, held to three digits
-// (Kind.AttrForms), and the gaps of every stub and refusal.
+// (Kind.AttrForms), and the gaps of every stub and refusal. INV-04 (#2550)
+// adds the parity sync, the operation and deviation attributes of a
+// parity-exception row with their rules, and the gap of every entry of
+// the parity baseline.
 // The other rows arrive with the other P20 tickets.
 //
 // # Testing
@@ -148,6 +152,7 @@
 //     and unregistered rows it keeps, and what it refuses to rewrite.
 //   - TestUnitSyncOperations, TestUnitSyncOperationsKeepsDecisions,
 //     TestUnitSyncOperationsSources, TestUnitSyncHandwrittenOperations,
+//     TestUnitSyncParity,
 //     TestUnitLedgerEvidence: the operations
 //     sync's defaults and second run, the decisions it keeps, the sources it
 //     refuses, and the ledger states that resolve as evidence.

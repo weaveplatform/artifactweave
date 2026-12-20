@@ -131,6 +131,23 @@
       "status": "open"
     },
     {
+      "id": "GAP-ACC-0006",
+      "title": "read of the effective permissions of the caller",
+      "current": "1 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/geteffectivepermissions.md",
+        "docs/research/05-platform-identity-and-security-apis.md"
+      ],
+      "phase": "P21",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/access/effective_permissions_test.go",
+        "anchor": "TestAccEffectivePermissions",
+        "proves": "The read returns the permissions the calling identity holds on each resource."
+      },
+      "status": "open"
+    },
+    {
       "id": "GAP-API-0001",
       "title": "archive of the artifacts of a build",
       "current": "1 operation answers 501 in the Artifactory error envelope: retrieveBuildArtifactsArchive. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
@@ -219,6 +236,41 @@
         "path": "test/server/artifacts/search_archive_test.go",
         "anchor": "TestAccArchiveAndLicenseSearch",
         "proves": "The archive search finds a class inside a stored archive, and the license search lists artifacts by licence status."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-API-0006",
+      "title": "the build list reads take the project as `project`, not `projectKey`",
+      "current": "GET /artifactory/api/build and GET /artifactory/api/build/{buildName} read the project filter from the query parameter `project` and do not read `projectKey`, which JFrog's pages name; a request with `projectKey` is answered for the default project. DV-220 records the difference; whether 7.x also reads `projectKey` is inferred.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/reference/getallbuilds.md",
+        "docs/implementation/deviations.md",
+        "docs/research/22-aql-searches-build-info.md"
+      ],
+      "phase": "P19a",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/builds_project_test.go",
+        "anchor": "TestAccBuildListProjectParameter",
+        "proves": "The two build list reads answer a request that names the project as a live 7.x answers it, for `project` and for `projectKey`."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-API-0007",
+      "title": "read of a repository configuration declares no 403",
+      "current": "GET /artifactory/api/repositories/{repoKey}/configuration declares and answers 200, 400, 401 and 404, and never 403, which JFrog's definition lists. The 7.161.26 source admits every signed-in user and answers a request without credentials 401, so no caller is refused with 403; the spec records the reading.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/getremoterepositoryconfiguration.md",
+        "docs/research/03-repository-configuration-model.md"
+      ],
+      "phase": "P19a",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/repo_configuration_status_test.go",
+        "anchor": "TestAccRepositoryConfigurationForbidden",
+        "proves": "The read answers a caller without permission on the repository as a live 7.x answers it."
       },
       "status": "open"
     },
@@ -566,6 +618,23 @@
       "status": "open"
     },
     {
+      "id": "GAP-DIST-0005",
+      "title": "lifecycle stages and the lifecycle of a project in Access",
+      "current": "8 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/governance/reference/createlifecyclestage-1.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P24",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/access/stages_test.go",
+        "anchor": "TestAccLifecycleStages",
+        "proves": "A stage is created, read, updated and deleted, and the lifecycle of a project lists its stages in order."
+      },
+      "status": "open"
+    },
+    {
       "id": "GAP-EST-0001",
       "title": "service-trust pairing for the Mission Control and bridge use cases",
       "current": "The service-trust pairing operations serve the federated-repository, platform-federation and distribution use cases. The use cases mission-control and bridge answer 501.",
@@ -630,6 +699,74 @@
         "path": "test/server/estate/mission_control_api_test.go",
         "anchor": "TestAccMissionControlAPI",
         "proves": "A Mission Control client lists the registered platform deployments through /mc/api."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EST-0005",
+      "title": "MyJFrog account API",
+      "current": "20 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/%20addtenanttoallowlist.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/estate/myjfrog_test.go",
+        "anchor": "TestAccMyJFrogAccountAPI",
+        "proves": "A MyJFrog client manages the allow list, private links and TLS certificates of the account."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EST-0006",
+      "title": "SaaS bridge client and bridge server",
+      "current": "17 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/blockbridge.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/estate/bridge_test.go",
+        "anchor": "TestAccBridgeClientAndServer",
+        "proves": "A bridge client and a bridge server pair, and the bridge lists and removes its connections."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EST-0007",
+      "title": "JFConnect registration, entitlement, usage export and offline registration",
+      "current": "8 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/applyentitlementsairgappedjpd.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/estate/jfconnect_test.go",
+        "anchor": "TestAccJFConnectRegistration",
+        "proves": "An instance registers online and offline, reads its entitlements and exports its usage."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EST-0008",
+      "title": "user plugins: list, download, execute, reload and build promotion",
+      "current": "7 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/integrations/reference/executebuildpromotion.md",
+        "docs/research/10-scope-and-tiers.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/user_plugins_test.go",
+        "anchor": "TestAccUserPlugins",
+        "proves": "A loaded plugin is listed and downloaded, its execution point runs, and a reload picks up a changed plugin."
       },
       "status": "open"
     },
@@ -1280,6 +1417,41 @@
       "status": "open"
     },
     {
+      "id": "GAP-FMT-0029",
+      "title": "docker catalog and tag list errors carry no `errors[].status`",
+      "current": "GET /artifactory/api/docker/{repoKey}/v2/_catalog and .../tags/list answer their 400, 401, 403, 404 and 500 in the registry envelope {\"errors\":[{\"code\",\"message\",\"detail\"}]}, without the `status` property JFrog's pages declare. DV-153 records the difference.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/listdockerrepositories.md",
+        "docs/implementation/deviations.md",
+        "docs/research/23-docker-oci-registry.md"
+      ],
+      "phase": "P19a",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/docker/list_errors_test.go",
+        "anchor": "TestAccDockerListErrorEnvelope",
+        "proves": "An error of the catalog and of the tag list has the body a live 7.x sends for the same request."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0030",
+      "title": "puppet v3 lists nest the paging fields under `pagination`",
+      "current": "GET /artifactory/api/puppet/{repoKey}/v3/modules and .../v3/releases answer 200 with limit, offset, previous, current, next and total under the object `pagination`, the Forge's shape, and not at the top level where JFrog's schema draws them. JFrog's own sample answer nests them; which of the two 7.x sends is inferred.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/getpuppetmodules.md",
+        "docs/research/33-package-formats.md"
+      ],
+      "phase": "P19a",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/puppet/list_shape_test.go",
+        "anchor": "TestAccPuppetListPagination",
+        "proves": "The module and release lists place the paging fields where a live 7.x places them."
+      },
+      "status": "open"
+    },
+    {
       "id": "GAP-GOV-0001",
       "title": "repository signing key pairs (primary and secondary)",
       "current": "9 operations answer 501 in the Artifactory error envelope: deletePrimaryKey, deleteRepositoryKey, deleteSecondaryKey, downloadPrimaryKey, downloadSecondaryPublicKey, promoteSecondaryKey, setPrimaryKey, setRepositoryKey, setSecondaryKey. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
@@ -1335,6 +1507,23 @@
         "path": "test/server/governance/evidence_api_test.go",
         "anchor": "TestAccEvidenceAPI",
         "proves": "A signed evidence document is attached to an artifact and read back through /evidence/api."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-GOV-0004",
+      "title": "Unified Policy and policy evaluations",
+      "current": "16 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/governance/reference/listevaluations.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P25",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/governance/unified_policy_test.go",
+        "anchor": "TestAccUnifiedPolicy",
+        "proves": "A policy and its rules are created, and an evaluation of an application version reports the decision of each."
       },
       "status": "open"
     },
@@ -1720,6 +1909,74 @@
         "path": "test/server/artifacts/xray_api_test.go",
         "anchor": "TestAccXrayAPI",
         "proves": "An Xray client reads the version and scans an artifact through /xray/api, and gets findings."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-SEC-0005",
+      "title": "package rerouting configuration",
+      "current": "4 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/security/reference/deleteregistryconfig.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P27",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/package_reroute_test.go",
+        "anchor": "TestAccPackageRerouteConfiguration",
+        "proves": "A reroute configuration is stored, read and deleted, and a request for a rerouted package resolves through it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-SEC-0006",
+      "title": "Runtime: clusters, workloads and image integrity",
+      "current": "58 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/security/reference/add-trusted-registry.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P27",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/governance/runtime_test.go",
+        "anchor": "TestAccRuntimeAPI",
+        "proves": "A cluster reports its workloads, and the running images are listed with their vulnerabilities."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-SEC-0007",
+      "title": "OneModel GraphQL gateway",
+      "current": "7 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/integrations/reference/getcosmometrics.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P26",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/governance/onemodel_test.go",
+        "anchor": "TestAccOneModelGateway",
+        "proves": "A GraphQL query through the gateway returns the packages and versions of a repository."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-WRK-0001",
+      "title": "the worker list answers an object, not the array JFrog's page shows",
+      "current": "GET /worker/api/v1/workers answers 200 with {\"workers\":[...]}, as the pinned JFrog CLI reads it, and not the bare array of workers JFrog's page declares, so the eight item properties are not at [] (decision 0026, user decision 2026-12-06). Which shape 7.x sends is inferred.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/getworkers.md",
+        "docs/research/decisions/0026-workers-runtime.md"
+      ],
+      "phase": "P19a",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/workers/list_shape_test.go",
+        "anchor": "TestAccWorkerListShape",
+        "proves": "The worker list has the shape a live 7.x sends, and the pinned JFrog CLI lists the workers from it."
       },
       "status": "open"
     }

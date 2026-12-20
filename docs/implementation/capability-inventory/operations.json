@@ -612,6 +612,7 @@
       "subject": "DELETE /access/api/v2/stages/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -637,6 +638,7 @@
       "subject": "DELETE /api/jmis/v1/allowlist/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -645,6 +647,7 @@
       "subject": "DELETE /api/jmis/v1/allowlist/{}/tenant",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -653,6 +656,7 @@
       "subject": "DELETE /api/jmis/v1/private-link/delete",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -661,6 +665,7 @@
       "subject": "DELETE /api/jmis/v1/ssl/delete/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -679,6 +684,7 @@
       "subject": "DELETE /apptrust/api/v1/applications/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -687,6 +693,7 @@
       "subject": "DELETE /apptrust/api/v1/applications/{}/packages/{}/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -695,6 +702,7 @@
       "subject": "DELETE /apptrust/api/v1/applications/{}/versions/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -703,6 +711,7 @@
       "subject": "DELETE /apptrust/api/v1/applications/{}/versions/{}/export",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -711,6 +720,7 @@
       "subject": "DELETE /apptrust/api/v1/integrations/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -1103,6 +1113,7 @@
       "subject": "DELETE /artifactory/api/package-reroute/config/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -1648,6 +1659,7 @@
       "subject": "DELETE /bridge-client/api/v1/bridges/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -1656,6 +1668,7 @@
       "subject": "DELETE /bridge-server/api/v1/blacklist/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -1788,6 +1801,7 @@
       "subject": "DELETE /evidence/api/v1/entity/{}/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "origin": "oracle"
       }
@@ -1796,6 +1810,7 @@
       "subject": "DELETE /evidence/api/v1/evidence/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "origin": "oracle"
       }
@@ -1831,6 +1846,7 @@
       "subject": "DELETE /lifecycle/api/v2/distribution/export/delete/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -1839,6 +1855,7 @@
       "subject": "DELETE /lifecycle/api/v2/release_bundle/export/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -1847,6 +1864,7 @@
       "subject": "DELETE /lifecycle/api/v2/release_bundle/received/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -1855,6 +1873,7 @@
       "subject": "DELETE /lifecycle/api/v2/release_bundle/records/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -1863,6 +1882,7 @@
       "subject": "DELETE /lifecycle/api/v2/release_bundle/records/{}/{}/tag",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -1881,6 +1901,7 @@
       "subject": "DELETE /mc/api/v1/buckets/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -1889,6 +1910,7 @@
       "subject": "DELETE /mc/api/v1/jpds/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -1943,6 +1965,7 @@
       "subject": "DELETE /runtime/api/v1/aws/ecs/tasks/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -1951,6 +1974,7 @@
       "subject": "DELETE /runtime/api/v1/aws/secrets/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -1959,6 +1983,7 @@
       "subject": "DELETE /runtime/api/v1/registration_token/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -1967,6 +1992,7 @@
       "subject": "DELETE /runtime/api/v1/trusted_registries/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -1975,6 +2001,7 @@
       "subject": "DELETE /runtime/api/v1/ui/clusters/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -1983,6 +2010,7 @@
       "subject": "DELETE /unifiedpolicy/api/v1/policies/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -1991,6 +2019,7 @@
       "subject": "DELETE /unifiedpolicy/api/v1/rules/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -1999,6 +2028,7 @@
       "subject": "DELETE /unifiedpolicy/api/v1/templates/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -2094,6 +2124,7 @@
       "subject": "DELETE /xray/api/v1/curation/conditions/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -2102,6 +2133,7 @@
       "subject": "DELETE /xray/api/v1/curation/policies/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -2110,6 +2142,7 @@
       "subject": "DELETE /xray/api/v1/events/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -2118,6 +2151,7 @@
       "subject": "DELETE /xray/api/v1/ignore_rules/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -2126,6 +2160,7 @@
       "subject": "DELETE /xray/api/v1/policies/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -2134,6 +2169,7 @@
       "subject": "DELETE /xray/api/v1/reports/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -2142,6 +2178,7 @@
       "subject": "DELETE /xray/api/v1/ticketing/jira-integrations/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -2150,6 +2187,7 @@
       "subject": "DELETE /xray/api/v2/policies/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -2158,6 +2196,7 @@
       "subject": "DELETE /xray/api/v2/watches/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -2974,6 +3013,7 @@
       "subject": "GET /access/api/v2/lifecycle",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -2999,6 +3039,7 @@
       "subject": "GET /access/api/v2/permissions/effective_permissions",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-ACC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -3058,6 +3099,7 @@
       "subject": "GET /access/api/v2/stages",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -3066,6 +3108,7 @@
       "subject": "GET /access/api/v2/stages/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -3108,6 +3151,7 @@
       "subject": "GET /api/jmis/v1/allowlist/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -3116,6 +3160,7 @@
       "subject": "GET /api/jmis/v1/allowlist/{}/tenant",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -3124,6 +3169,7 @@
       "subject": "GET /api/jmis/v1/ip-ranges",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -3132,6 +3178,7 @@
       "subject": "GET /api/jmis/v1/private-link/servers/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -3140,6 +3187,7 @@
       "subject": "GET /api/jmis/v1/private-link/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -3148,6 +3196,7 @@
       "subject": "GET /api/jmis/v1/regions",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -3156,6 +3205,7 @@
       "subject": "GET /api/jmis/v1/servers",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -3164,6 +3214,7 @@
       "subject": "GET /api/jmis/v1/ssl",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -3172,6 +3223,7 @@
       "subject": "GET /api/usage/v1/export/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0007",
       "attrs": {
         "origin": "oracle"
       }
@@ -3190,6 +3242,7 @@
       "subject": "GET /apptrust/api/v1/activity/log",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3198,6 +3251,7 @@
       "subject": "GET /apptrust/api/v1/applications",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3206,6 +3260,7 @@
       "subject": "GET /apptrust/api/v1/applications/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3214,6 +3269,7 @@
       "subject": "GET /apptrust/api/v1/applications/{}/evaluations",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3222,6 +3278,7 @@
       "subject": "GET /apptrust/api/v1/applications/{}/packages",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3230,6 +3287,7 @@
       "subject": "GET /apptrust/api/v1/applications/{}/packages/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3238,6 +3296,7 @@
       "subject": "GET /apptrust/api/v1/applications/{}/versions",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3246,6 +3305,7 @@
       "subject": "GET /apptrust/api/v1/applications/{}/versions/{}/content",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3254,6 +3314,7 @@
       "subject": "GET /apptrust/api/v1/applications/{}/versions/{}/distributions",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3262,6 +3323,7 @@
       "subject": "GET /apptrust/api/v1/applications/{}/versions/{}/distributions/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3270,6 +3332,7 @@
       "subject": "GET /apptrust/api/v1/applications/{}/versions/{}/evaluations",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3278,6 +3341,7 @@
       "subject": "GET /apptrust/api/v1/applications/{}/versions/{}/evaluations/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3286,6 +3350,7 @@
       "subject": "GET /apptrust/api/v1/applications/{}/versions/{}/export/status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3294,6 +3359,7 @@
       "subject": "GET /apptrust/api/v1/applications/{}/versions/{}/promotions",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3302,6 +3368,7 @@
       "subject": "GET /apptrust/api/v1/applications/{}/versions/{}/promotions/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3310,6 +3377,7 @@
       "subject": "GET /apptrust/api/v1/applications/{}/versions/{}/properties",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3318,6 +3386,7 @@
       "subject": "GET /apptrust/api/v1/applications/{}/versions/{}/status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3326,6 +3395,7 @@
       "subject": "GET /apptrust/api/v1/grid/readiness",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3334,6 +3404,7 @@
       "subject": "GET /apptrust/api/v1/metrics",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3342,6 +3413,7 @@
       "subject": "GET /apptrust/api/v1/projects/{}/lifecycle/stages",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3350,6 +3422,7 @@
       "subject": "GET /apptrust/api/v1/projects/{}/stages",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3358,6 +3431,7 @@
       "subject": "GET /apptrust/api/v1/projects/{}/stages/release",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3366,6 +3440,7 @@
       "subject": "GET /apptrust/api/v1/system/liveness",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3374,6 +3449,7 @@
       "subject": "GET /apptrust/api/v1/system/ping",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3382,6 +3458,7 @@
       "subject": "GET /apptrust/api/v1/system/readiness",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -3390,6 +3467,7 @@
       "subject": "GET /apptrust/api/v1/system/service_id",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -5683,6 +5761,7 @@
       "subject": "GET /artifactory/api/package-reroute/config",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -5691,6 +5770,7 @@
       "subject": "GET /artifactory/api/package-reroute/config/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -5699,6 +5779,7 @@
       "subject": "GET /artifactory/api/plugins",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0008",
       "attrs": {
         "origin": "oracle"
       }
@@ -5707,6 +5788,7 @@
       "subject": "GET /artifactory/api/plugins/build/staging/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0008",
       "attrs": {
         "origin": "oracle"
       }
@@ -5715,6 +5797,7 @@
       "subject": "GET /artifactory/api/plugins/download/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0008",
       "attrs": {
         "origin": "oracle"
       }
@@ -5723,6 +5806,7 @@
       "subject": "GET /artifactory/api/plugins/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0008",
       "attrs": {
         "origin": "oracle"
       }
@@ -8284,6 +8368,7 @@
       "subject": "GET /bridge-client/api/v1/bridges/debug",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -8292,6 +8377,7 @@
       "subject": "GET /bridge-client/api/v1/bridges/{}/config",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -8300,6 +8386,7 @@
       "subject": "GET /bridge-client/api/v1/metrics",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -8308,6 +8395,7 @@
       "subject": "GET /bridge-client/api/v1/system/liveness",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -8316,6 +8404,7 @@
       "subject": "GET /bridge-client/api/v1/system/readiness",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -8324,6 +8413,7 @@
       "subject": "GET /bridge-server/api/v1/blacklist",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -8778,6 +8868,7 @@
       "subject": "GET /evaluation/api/v1/evaluations",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -8847,6 +8938,7 @@
       "subject": "GET /evidence/api/v1/entity/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "origin": "oracle"
       }
@@ -8855,6 +8947,7 @@
       "subject": "GET /evidence/api/v1/evidence-by-id/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "origin": "oracle"
       }
@@ -8863,6 +8956,7 @@
       "subject": "GET /evidence/api/v1/evidence-search",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "origin": "oracle"
       }
@@ -8871,6 +8965,7 @@
       "subject": "GET /evidence/api/v1/subject/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "origin": "oracle"
       }
@@ -8981,6 +9076,7 @@
       "subject": "GET /jfconnect/api/v1/offline/start_register",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0007",
       "attrs": {
         "origin": "oracle"
       }
@@ -8989,6 +9085,7 @@
       "subject": "GET /jfconnect/api/v1/system/jpd_id",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0007",
       "attrs": {
         "origin": "oracle"
       }
@@ -8997,6 +9094,7 @@
       "subject": "GET /jfconnect/api/v1/system/liveness",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0007",
       "attrs": {
         "origin": "oracle"
       }
@@ -9005,6 +9103,7 @@
       "subject": "GET /jfconnect/api/v1/system/readiness",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0007",
       "attrs": {
         "origin": "oracle"
       }
@@ -9013,6 +9112,7 @@
       "subject": "GET /jfconnect/api/v1/system/service_id",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0007",
       "attrs": {
         "origin": "oracle"
       }
@@ -9031,6 +9131,7 @@
       "subject": "GET /lifecycle/api/v2/distribution/export/status/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9039,6 +9140,7 @@
       "subject": "GET /lifecycle/api/v2/distribution/trackers/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9047,6 +9149,7 @@
       "subject": "GET /lifecycle/api/v2/distribution/trackers/{}/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9055,6 +9158,7 @@
       "subject": "GET /lifecycle/api/v2/promotion/records/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9063,6 +9167,7 @@
       "subject": "GET /lifecycle/api/v2/promotion/records/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9071,6 +9176,7 @@
       "subject": "GET /lifecycle/api/v2/promotion/records/{}/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9079,6 +9185,7 @@
       "subject": "GET /lifecycle/api/v2/promotion/release-bundles-by-environment/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9087,6 +9194,7 @@
       "subject": "GET /lifecycle/api/v2/promotion/statuses/{}/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9095,6 +9203,7 @@
       "subject": "GET /lifecycle/api/v2/promotion/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9103,6 +9212,7 @@
       "subject": "GET /lifecycle/api/v2/release_bundle/export/{}/{}/status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9111,6 +9221,7 @@
       "subject": "GET /lifecycle/api/v2/release_bundle/groups",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9119,6 +9230,7 @@
       "subject": "GET /lifecycle/api/v2/release_bundle/names",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9127,6 +9239,7 @@
       "subject": "GET /lifecycle/api/v2/release_bundle/received",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9135,6 +9248,7 @@
       "subject": "GET /lifecycle/api/v2/release_bundle/received/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9143,6 +9257,7 @@
       "subject": "GET /lifecycle/api/v2/release_bundle/received/{}/{}/artifacts",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9151,6 +9266,7 @@
       "subject": "GET /lifecycle/api/v2/release_bundle/received/{}/{}/status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9159,6 +9275,7 @@
       "subject": "GET /lifecycle/api/v2/release_bundle/records/deleted",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9167,6 +9284,7 @@
       "subject": "GET /lifecycle/api/v2/release_bundle/records/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9175,6 +9293,7 @@
       "subject": "GET /lifecycle/api/v2/release_bundle/records/{}/latest",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9183,6 +9302,7 @@
       "subject": "GET /lifecycle/api/v2/release_bundle/records/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9191,6 +9311,7 @@
       "subject": "GET /lifecycle/api/v2/release_bundle/search-by-artifact",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9199,6 +9320,7 @@
       "subject": "GET /lifecycle/api/v2/release_bundle/signatures/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9207,6 +9329,7 @@
       "subject": "GET /lifecycle/api/v2/release_bundle/statuses/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9225,6 +9348,7 @@
       "subject": "GET /mc/api/v1/buckets",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9233,6 +9357,7 @@
       "subject": "GET /mc/api/v1/buckets/{}/report",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9241,6 +9366,7 @@
       "subject": "GET /mc/api/v1/federation",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9249,6 +9375,7 @@
       "subject": "GET /mc/api/v1/federation/candidates",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9257,6 +9384,7 @@
       "subject": "GET /mc/api/v1/federation/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9265,6 +9393,7 @@
       "subject": "GET /mc/api/v1/jpds",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9273,6 +9402,7 @@
       "subject": "GET /mc/api/v1/jpds/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9281,6 +9411,7 @@
       "subject": "GET /mc/api/v1/system/ping",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9289,6 +9420,7 @@
       "subject": "GET /onemodel/api/v1/cosmo/metrics",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0007",
       "attrs": {
         "origin": "oracle"
       }
@@ -9297,6 +9429,7 @@
       "subject": "GET /onemodel/api/v1/metrics",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0007",
       "attrs": {
         "origin": "oracle"
       }
@@ -9305,6 +9438,7 @@
       "subject": "GET /onemodel/api/v1/supergraph/schema",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0007",
       "attrs": {
         "origin": "oracle"
       }
@@ -9313,6 +9447,7 @@
       "subject": "GET /onemodel/api/v1/system/liveness",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0007",
       "attrs": {
         "origin": "oracle"
       }
@@ -9321,6 +9456,7 @@
       "subject": "GET /onemodel/api/v1/system/ping",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0007",
       "attrs": {
         "origin": "oracle"
       }
@@ -9329,6 +9465,7 @@
       "subject": "GET /onemodel/api/v1/system/readiness",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0007",
       "attrs": {
         "origin": "oracle"
       }
@@ -9469,6 +9606,7 @@
       "subject": "GET /runtime/api/v1/application_versions",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9477,6 +9615,7 @@
       "subject": "GET /runtime/api/v1/aws/credentials",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9485,6 +9624,7 @@
       "subject": "GET /runtime/api/v1/aws/ecs/tasks",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9493,6 +9633,7 @@
       "subject": "GET /runtime/api/v1/aws/ecs/tasks/by-secret/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9501,6 +9642,7 @@
       "subject": "GET /runtime/api/v1/aws/ecs/tasks/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9509,6 +9651,7 @@
       "subject": "GET /runtime/api/v1/base_url",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9517,6 +9660,7 @@
       "subject": "GET /runtime/api/v1/clusters/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9525,6 +9669,7 @@
       "subject": "GET /runtime/api/v1/dashboard/overview/widgets/live-assessment-highlights",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9533,6 +9678,7 @@
       "subject": "GET /runtime/api/v1/dashboard/overview/widgets/running-images-chart",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9541,6 +9687,7 @@
       "subject": "GET /runtime/api/v1/dashboard/overview/widgets/vulnerability-prioritization",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9549,6 +9696,7 @@
       "subject": "GET /runtime/api/v1/live/autocomplete",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9557,6 +9705,7 @@
       "subject": "GET /runtime/api/v1/live/image/details",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9565,6 +9714,7 @@
       "subject": "GET /runtime/api/v1/live/image/details/clusters",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9573,6 +9723,7 @@
       "subject": "GET /runtime/api/v1/live/image/vulnerabilities",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9581,6 +9732,7 @@
       "subject": "GET /runtime/api/v1/live/images",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9589,6 +9741,7 @@
       "subject": "GET /runtime/api/v1/live/processgroups",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9597,6 +9750,7 @@
       "subject": "GET /runtime/api/v1/live/processgroups/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9605,6 +9759,7 @@
       "subject": "GET /runtime/api/v1/live/processgroups/{}/accessed_files",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9613,6 +9768,7 @@
       "subject": "GET /runtime/api/v1/live/processgroups/{}/details",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9621,6 +9777,7 @@
       "subject": "GET /runtime/api/v1/live/processgroups/{}/vulnerabilities",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9629,6 +9786,7 @@
       "subject": "GET /runtime/api/v1/registration_token/status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9637,6 +9795,7 @@
       "subject": "GET /runtime/api/v1/trusted_registries",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9645,6 +9804,7 @@
       "subject": "GET /runtime/api/v1/trusted_registries/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9653,6 +9813,7 @@
       "subject": "GET /runtime/api/v1/ui/clusters/count_by_provider",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9661,6 +9822,7 @@
       "subject": "GET /runtime/api/v1/ui/clusters/count_by_status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9669,6 +9831,7 @@
       "subject": "GET /runtime/api/v1/ui/clusters/count_by_version",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9677,6 +9840,7 @@
       "subject": "GET /runtime/api/v1/user_agreement",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9685,6 +9849,7 @@
       "subject": "GET /runtime/api/v1/vulnerability-dashboard/widgets/runtime-status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9693,6 +9858,7 @@
       "subject": "GET /runtime/api/v1/vulnerability-dashboard/widgets/stats",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9701,6 +9867,7 @@
       "subject": "GET /runtime/api/v1/workers/events",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -9749,6 +9916,7 @@
       "subject": "GET /unifiedpolicy/api/v1/policies",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9757,6 +9925,7 @@
       "subject": "GET /unifiedpolicy/api/v1/policies/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9765,6 +9934,7 @@
       "subject": "GET /unifiedpolicy/api/v1/rules",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9773,6 +9943,7 @@
       "subject": "GET /unifiedpolicy/api/v1/rules/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9781,6 +9952,7 @@
       "subject": "GET /unifiedpolicy/api/v1/templates",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -9789,6 +9961,7 @@
       "subject": "GET /unifiedpolicy/api/v1/templates/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10036,6 +10209,7 @@
       "subject": "GET /xray/api/v1/binMgr",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10044,6 +10218,7 @@
       "subject": "GET /xray/api/v1/binMgr/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10052,6 +10227,7 @@
       "subject": "GET /xray/api/v1/binMgr/{}/builds",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10060,6 +10236,7 @@
       "subject": "GET /xray/api/v1/binMgr/{}/release_bundle_v2",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10068,6 +10245,7 @@
       "subject": "GET /xray/api/v1/binMgr/{}/repos",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10076,6 +10254,7 @@
       "subject": "GET /xray/api/v1/component/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10084,6 +10263,7 @@
       "subject": "GET /xray/api/v1/configuration/workersCount",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10092,6 +10272,7 @@
       "subject": "GET /xray/api/v1/curation/audit/compliant-versions",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10100,6 +10281,7 @@
       "subject": "GET /xray/api/v1/curation/audit/compliant-versions/package-versions/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10108,6 +10290,7 @@
       "subject": "GET /xray/api/v1/curation/audit/packages",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10116,6 +10299,7 @@
       "subject": "GET /xray/api/v1/curation/condition_templates",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10124,6 +10308,7 @@
       "subject": "GET /xray/api/v1/curation/conditions",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10132,6 +10317,7 @@
       "subject": "GET /xray/api/v1/curation/conditions/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10140,6 +10326,7 @@
       "subject": "GET /xray/api/v1/curation/policies",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10148,6 +10335,7 @@
       "subject": "GET /xray/api/v1/curation/policies/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10156,6 +10344,7 @@
       "subject": "GET /xray/api/v1/curation/waiver_requests",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10164,6 +10353,7 @@
       "subject": "GET /xray/api/v1/cve_applicability",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10172,6 +10362,7 @@
       "subject": "GET /xray/api/v1/details/release_bundle/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10180,6 +10371,7 @@
       "subject": "GET /xray/api/v1/details/release_bundle_v2/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10188,6 +10380,7 @@
       "subject": "GET /xray/api/v1/git/repositories",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10196,6 +10389,7 @@
       "subject": "GET /xray/api/v1/git/repositories/{}/branches",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10204,6 +10398,7 @@
       "subject": "GET /xray/api/v1/git/repositories/{}/commits",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10212,6 +10407,7 @@
       "subject": "GET /xray/api/v1/git/repositories/{}/commits/{}/scan-results",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10220,6 +10416,7 @@
       "subject": "GET /xray/api/v1/ignore_rules",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10228,6 +10425,7 @@
       "subject": "GET /xray/api/v1/ignore_rules/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10236,6 +10434,7 @@
       "subject": "GET /xray/api/v1/licensesNames",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10244,6 +10443,7 @@
       "subject": "GET /xray/api/v1/metrics",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10252,6 +10452,7 @@
       "subject": "GET /xray/api/v1/metrics/repo/status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10260,6 +10461,7 @@
       "subject": "GET /xray/api/v1/policies",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10268,6 +10470,7 @@
       "subject": "GET /xray/api/v1/policies/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10276,6 +10479,7 @@
       "subject": "GET /xray/api/v1/reports/export/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10284,6 +10488,7 @@
       "subject": "GET /xray/api/v1/reports/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10292,6 +10497,7 @@
       "subject": "GET /xray/api/v1/repos_config/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10300,6 +10506,7 @@
       "subject": "GET /xray/api/v1/repository/advancedScan/{}/scanStatus",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10308,6 +10515,7 @@
       "subject": "GET /xray/api/v1/system/liveness",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10316,6 +10524,7 @@
       "subject": "GET /xray/api/v1/system/ping",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10324,6 +10533,7 @@
       "subject": "GET /xray/api/v1/system/readiness",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10332,6 +10542,7 @@
       "subject": "GET /xray/api/v1/system/version",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10340,6 +10551,7 @@
       "subject": "GET /xray/api/v1/ticketing/integrations/status/check",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10348,6 +10560,7 @@
       "subject": "GET /xray/api/v1/ticketing/jira-integrations/{}/details",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10356,6 +10569,7 @@
       "subject": "GET /xray/api/v1/updates/getStatus",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10364,6 +10578,7 @@
       "subject": "GET /xray/api/v1/violations/ignored/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10372,6 +10587,7 @@
       "subject": "GET /xray/api/v1/ztr/audit/packages",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10380,6 +10596,7 @@
       "subject": "GET /xray/api/v1/{}/results",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10388,6 +10605,7 @@
       "subject": "GET /xray/api/v1/{}/results/details",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10396,6 +10614,7 @@
       "subject": "GET /xray/api/v1/{}/results/details/findings",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10404,6 +10623,7 @@
       "subject": "GET /xray/api/v1/{}/results/details/findings/evidences",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10412,6 +10632,7 @@
       "subject": "GET /xray/api/v1/{}/results/details/findings/evidences/rows",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10420,6 +10641,7 @@
       "subject": "GET /xray/api/v2/binMgr",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10428,6 +10650,7 @@
       "subject": "GET /xray/api/v2/binMgr/builds",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10436,6 +10659,7 @@
       "subject": "GET /xray/api/v2/binMgr/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10444,6 +10668,7 @@
       "subject": "GET /xray/api/v2/ci/build/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10452,6 +10677,7 @@
       "subject": "GET /xray/api/v2/component/data/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10460,6 +10686,7 @@
       "subject": "GET /xray/api/v2/cve_applicability",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10468,6 +10695,7 @@
       "subject": "GET /xray/api/v2/events/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10476,6 +10704,7 @@
       "subject": "GET /xray/api/v2/policies",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10484,6 +10713,7 @@
       "subject": "GET /xray/api/v2/policies/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10492,6 +10722,7 @@
       "subject": "GET /xray/api/v2/search/impactedResources",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10500,6 +10731,7 @@
       "subject": "GET /xray/api/v2/summary/build",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10508,6 +10740,7 @@
       "subject": "GET /xray/api/v2/watches",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -10516,6 +10749,7 @@
       "subject": "GET /xray/api/v2/watches/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -11786,6 +12020,7 @@
       "subject": "PATCH /access/api/v2/lifecycle",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -11811,6 +12046,7 @@
       "subject": "PATCH /access/api/v2/stages/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -11863,6 +12099,7 @@
       "subject": "PATCH /apptrust/api/v1/applications/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -11871,6 +12108,7 @@
       "subject": "PATCH /apptrust/api/v1/applications/{}/versions/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -12045,6 +12283,7 @@
       "subject": "PATCH /bridge-client/api/v1/bridges/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -12090,6 +12329,7 @@
       "subject": "PATCH /lifecycle/api/v2/release_bundle",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -12646,6 +12886,7 @@
       "subject": "POST /access/api/v2/stages",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -12654,6 +12895,7 @@
       "subject": "POST /access/api/v2/stages/{}/rename",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -12747,6 +12989,7 @@
       "subject": "POST /api/jmis/v1/allowlist/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -12755,6 +12998,7 @@
       "subject": "POST /api/jmis/v1/allowlist/{}/tenant",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -12763,6 +13007,7 @@
       "subject": "POST /api/jmis/v1/private-link/add",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -12771,6 +13016,7 @@
       "subject": "POST /api/jmis/v1/private-link/fix",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -12779,6 +13025,7 @@
       "subject": "POST /api/jmis/v1/ssl/manage_domains",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -12787,6 +13034,7 @@
       "subject": "POST /api/jmis/v1/ssl/renew",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -12795,6 +13043,7 @@
       "subject": "POST /api/jmis/v1/ssl/submit",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -12803,6 +13052,7 @@
       "subject": "POST /api/jmis/v1/ssl/validate",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -12811,6 +13061,7 @@
       "subject": "POST /api/v1/offline_register",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0007",
       "attrs": {
         "origin": "oracle"
       }
@@ -12829,6 +13080,7 @@
       "subject": "POST /apptrust/api/v1/applications",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -12837,6 +13089,7 @@
       "subject": "POST /apptrust/api/v1/applications/batch",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -12845,6 +13098,7 @@
       "subject": "POST /apptrust/api/v1/applications/import",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -12853,6 +13107,7 @@
       "subject": "POST /apptrust/api/v1/applications/{}/export",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -12861,6 +13116,7 @@
       "subject": "POST /apptrust/api/v1/applications/{}/packages",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -12869,6 +13125,7 @@
       "subject": "POST /apptrust/api/v1/applications/{}/unsync_integration",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -12877,6 +13134,7 @@
       "subject": "POST /apptrust/api/v1/applications/{}/versions",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -12885,6 +13143,7 @@
       "subject": "POST /apptrust/api/v1/applications/{}/versions/{}/distribute",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -12893,6 +13152,7 @@
       "subject": "POST /apptrust/api/v1/applications/{}/versions/{}/distributions/abort",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -12901,6 +13161,7 @@
       "subject": "POST /apptrust/api/v1/applications/{}/versions/{}/export",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -12909,6 +13170,7 @@
       "subject": "POST /apptrust/api/v1/applications/{}/versions/{}/integration_event",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -12917,6 +13179,7 @@
       "subject": "POST /apptrust/api/v1/applications/{}/versions/{}/promote",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -12925,6 +13188,7 @@
       "subject": "POST /apptrust/api/v1/applications/{}/versions/{}/release",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -12933,6 +13197,7 @@
       "subject": "POST /apptrust/api/v1/applications/{}/versions/{}/remote-delete",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -12941,6 +13206,7 @@
       "subject": "POST /apptrust/api/v1/applications/{}/versions/{}/rollback",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -14675,6 +14941,7 @@
       "subject": "POST /artifactory/api/plugins/build/promote/{}/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0008",
       "attrs": {
         "origin": "oracle"
       }
@@ -14683,6 +14950,7 @@
       "subject": "POST /artifactory/api/plugins/execute/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0008",
       "attrs": {
         "origin": "oracle"
       }
@@ -14691,6 +14959,7 @@
       "subject": "POST /artifactory/api/plugins/reload",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0008",
       "attrs": {
         "origin": "oracle"
       }
@@ -16296,6 +16565,7 @@
       "subject": "POST /bridge-client/api/v1/bridges",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -16304,6 +16574,7 @@
       "subject": "POST /bridge-client/api/v1/bridges/{}/reset",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -16312,6 +16583,7 @@
       "subject": "POST /bridge-client/api/v1/bridges/{}/restart",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -16320,6 +16592,7 @@
       "subject": "POST /bridge-client/api/v1/bridges/{}/stop",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -16328,6 +16601,7 @@
       "subject": "POST /bridge-client/api/v1/system/support/bundle",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -16336,6 +16610,7 @@
       "subject": "POST /bridge-server/api/v1/bridges/{}/reset",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -16686,6 +16961,7 @@
       "subject": "POST /evidence/api/v1/entity/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "origin": "oracle"
       }
@@ -16694,6 +16970,7 @@
       "subject": "POST /evidence/api/v1/evidence/prepare",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "origin": "oracle"
       }
@@ -16702,6 +16979,7 @@
       "subject": "POST /evidence/api/v1/subject/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0003",
       "attrs": {
         "origin": "oracle"
       }
@@ -16744,6 +17022,7 @@
       "subject": "POST /jfconnect/api/v1/offline/register",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0007",
       "attrs": {
         "origin": "oracle"
       }
@@ -16762,6 +17041,7 @@
       "subject": "POST /lifecycle/api/v2/distribution/distribute/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16770,6 +17050,7 @@
       "subject": "POST /lifecycle/api/v2/distribution/export/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16778,6 +17059,7 @@
       "subject": "POST /lifecycle/api/v2/distribution/key/propagate/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16786,6 +17068,7 @@
       "subject": "POST /lifecycle/api/v2/distribution/remote_delete/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16794,6 +17077,7 @@
       "subject": "POST /lifecycle/api/v2/promotion/records/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16802,6 +17086,7 @@
       "subject": "POST /lifecycle/api/v2/promotion/rollback/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16810,6 +17095,7 @@
       "subject": "POST /lifecycle/api/v2/release_bundle",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16818,6 +17104,7 @@
       "subject": "POST /lifecycle/api/v2/release_bundle/export/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16826,6 +17113,7 @@
       "subject": "POST /lifecycle/api/v2/release_bundle/import",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16834,6 +17122,7 @@
       "subject": "POST /lifecycle/api/v2/release_bundle/records/{}/{}/restore",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16842,6 +17131,7 @@
       "subject": "POST /lifecycle/api/v2/release_bundle/{}/{}/finalize",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16860,6 +17150,7 @@
       "subject": "POST /mc/api/v1/buckets",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16868,6 +17159,7 @@
       "subject": "POST /mc/api/v1/buckets/{}/acquire",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16876,6 +17168,7 @@
       "subject": "POST /mc/api/v1/buckets/{}/deploy",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16884,6 +17177,7 @@
       "subject": "POST /mc/api/v1/buckets/{}/release",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16892,6 +17186,7 @@
       "subject": "POST /mc/api/v1/jpds",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -16900,6 +17195,7 @@
       "subject": "POST /onemodel/api/v1/graphql",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0007",
       "attrs": {
         "origin": "oracle"
       }
@@ -16949,6 +17245,7 @@
       "subject": "POST /runtime/api/v1/application_versions/images/status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -16957,6 +17254,7 @@
       "subject": "POST /runtime/api/v1/artifacts/status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -16965,6 +17263,7 @@
       "subject": "POST /runtime/api/v1/aws/credentials",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -16973,6 +17272,7 @@
       "subject": "POST /runtime/api/v1/aws/ecs/tasks",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -16981,6 +17281,7 @@
       "subject": "POST /runtime/api/v1/clusters",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -16989,6 +17290,7 @@
       "subject": "POST /runtime/api/v1/dashboard/vulnerabilities",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -16997,6 +17299,7 @@
       "subject": "POST /runtime/api/v1/dashboard/vulnerabilities/unique-count",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -17005,6 +17308,7 @@
       "subject": "POST /runtime/api/v1/detected",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -17013,6 +17317,7 @@
       "subject": "POST /runtime/api/v1/images/running",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -17021,6 +17326,7 @@
       "subject": "POST /runtime/api/v1/images/tags",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -17029,6 +17335,7 @@
       "subject": "POST /runtime/api/v1/registration_token",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -17037,6 +17344,7 @@
       "subject": "POST /runtime/api/v1/scan_list/images/status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -17045,6 +17353,7 @@
       "subject": "POST /runtime/api/v1/scan_list/images_repository/artifacts/status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -17053,6 +17362,7 @@
       "subject": "POST /runtime/api/v1/scan_list/images_repository/artifacts/statuses",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -17061,6 +17371,7 @@
       "subject": "POST /runtime/api/v1/system/support/bundle",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -17069,6 +17380,7 @@
       "subject": "POST /runtime/api/v1/trusted_registries/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -17077,6 +17389,7 @@
       "subject": "POST /runtime/api/v1/ui/clusters/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -17085,6 +17398,7 @@
       "subject": "POST /runtime/api/v1/user_agreement",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -17093,6 +17407,7 @@
       "subject": "POST /runtime/api/v1/vulnerabilities",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -17101,6 +17416,7 @@
       "subject": "POST /runtime/api/v1/vulnerabilities/related-images",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -17109,6 +17425,7 @@
       "subject": "POST /runtime/api/v1/workloads",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -17137,6 +17454,7 @@
       "subject": "POST /unifiedpolicy/api/v1/policies",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17145,6 +17463,7 @@
       "subject": "POST /unifiedpolicy/api/v1/rules",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17153,6 +17472,7 @@
       "subject": "POST /unifiedpolicy/api/v1/templates",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17348,6 +17668,7 @@
       "subject": "POST /xray/api/v1/applyWatch",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17356,6 +17677,7 @@
       "subject": "POST /xray/api/v1/artifact/contextualAnalysis/cancelScan",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17364,6 +17686,7 @@
       "subject": "POST /xray/api/v1/artifact/contextualAnalysis/scan",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17372,6 +17695,7 @@
       "subject": "POST /xray/api/v1/artifact/contextualAnalysis/scanStatus",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17380,6 +17704,7 @@
       "subject": "POST /xray/api/v1/artifact/exposures/cancelScan",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17388,6 +17713,7 @@
       "subject": "POST /xray/api/v1/artifact/exposures/scan",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17396,6 +17722,7 @@
       "subject": "POST /xray/api/v1/artifact/exposures/scanStatus",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17404,6 +17731,7 @@
       "subject": "POST /xray/api/v1/artifact/status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17412,6 +17740,7 @@
       "subject": "POST /xray/api/v1/binMgr/builds",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17420,6 +17749,7 @@
       "subject": "POST /xray/api/v1/binMgr/release_bundle_v2",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17428,6 +17758,7 @@
       "subject": "POST /xray/api/v1/build/status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17436,6 +17767,7 @@
       "subject": "POST /xray/api/v1/component/searchByCves",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17444,6 +17776,7 @@
       "subject": "POST /xray/api/v1/component/searchCvesByComponents",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17452,6 +17785,7 @@
       "subject": "POST /xray/api/v1/configuration/export",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17460,6 +17794,7 @@
       "subject": "POST /xray/api/v1/configuration/import",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17468,6 +17803,7 @@
       "subject": "POST /xray/api/v1/curation/conditions",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17476,6 +17812,7 @@
       "subject": "POST /xray/api/v1/curation/policies",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17484,6 +17821,7 @@
       "subject": "POST /xray/api/v1/curation/waiver_requests",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17492,6 +17830,7 @@
       "subject": "POST /xray/api/v1/curation/waiver_requests/{}/decision",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17500,6 +17839,7 @@
       "subject": "POST /xray/api/v1/dependencyGraph/artifact",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17508,6 +17848,7 @@
       "subject": "POST /xray/api/v1/dependencyGraph/artifactDelta",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17516,6 +17857,7 @@
       "subject": "POST /xray/api/v1/dependencyGraph/build",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17524,6 +17866,7 @@
       "subject": "POST /xray/api/v1/dependencyGraph/buildDelta",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17532,6 +17875,7 @@
       "subject": "POST /xray/api/v1/diff/build",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17540,6 +17884,7 @@
       "subject": "POST /xray/api/v1/events",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17548,6 +17893,7 @@
       "subject": "POST /xray/api/v1/forceReindex",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17556,6 +17902,7 @@
       "subject": "POST /xray/api/v1/ignore_rules",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17564,6 +17911,7 @@
       "subject": "POST /xray/api/v1/index/repository/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17572,6 +17920,7 @@
       "subject": "POST /xray/api/v1/licenses/assign",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17580,6 +17929,7 @@
       "subject": "POST /xray/api/v1/licensesNames/customLicense",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17588,6 +17938,7 @@
       "subject": "POST /xray/api/v1/licensesNames/priorities",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17596,6 +17947,7 @@
       "subject": "POST /xray/api/v1/on_demand/delete",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17604,6 +17956,7 @@
       "subject": "POST /xray/api/v1/policies",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17612,6 +17965,7 @@
       "subject": "POST /xray/api/v1/policies/{}/assign",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17620,6 +17974,7 @@
       "subject": "POST /xray/api/v1/releaseBundle/status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17628,6 +17983,7 @@
       "subject": "POST /xray/api/v1/release_bundle_v2/status",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17636,6 +17992,7 @@
       "subject": "POST /xray/api/v1/remediation",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17644,6 +18001,7 @@
       "subject": "POST /xray/api/v1/reports",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17652,6 +18010,7 @@
       "subject": "POST /xray/api/v1/reports/abort/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17660,6 +18019,7 @@
       "subject": "POST /xray/api/v1/reports/cveSearch",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17668,6 +18028,7 @@
       "subject": "POST /xray/api/v1/reports/cveSearch/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17676,6 +18037,7 @@
       "subject": "POST /xray/api/v1/reports/cveSearchList",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17684,6 +18046,7 @@
       "subject": "POST /xray/api/v1/reports/exposures",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17692,6 +18055,7 @@
       "subject": "POST /xray/api/v1/reports/exposures/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17700,6 +18064,7 @@
       "subject": "POST /xray/api/v1/reports/licenses",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17708,6 +18073,7 @@
       "subject": "POST /xray/api/v1/reports/licenses/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17716,6 +18082,7 @@
       "subject": "POST /xray/api/v1/reports/operationalRisks",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17724,6 +18091,7 @@
       "subject": "POST /xray/api/v1/reports/operationalRisks/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17732,6 +18100,7 @@
       "subject": "POST /xray/api/v1/reports/violations",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17740,6 +18109,7 @@
       "subject": "POST /xray/api/v1/reports/violations/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17748,6 +18118,7 @@
       "subject": "POST /xray/api/v1/reports/vulnerabilities",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17756,6 +18127,7 @@
       "subject": "POST /xray/api/v1/reports/vulnerabilities/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17764,6 +18136,7 @@
       "subject": "POST /xray/api/v1/repository/advancedScan/scan",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17772,6 +18145,7 @@
       "subject": "POST /xray/api/v1/repository/advancedScan/{}/cancelScan",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17780,6 +18154,7 @@
       "subject": "POST /xray/api/v1/scanArtifact",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17788,6 +18163,7 @@
       "subject": "POST /xray/api/v1/scanBuild",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17796,6 +18172,7 @@
       "subject": "POST /xray/api/v1/stats/indexStatus",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17804,6 +18181,7 @@
       "subject": "POST /xray/api/v1/summary/artifact",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17812,6 +18190,7 @@
       "subject": "POST /xray/api/v1/ticketing/jira-integrations",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17820,6 +18199,7 @@
       "subject": "POST /xray/api/v1/updates/start",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17828,6 +18208,7 @@
       "subject": "POST /xray/api/v1/violations",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17836,6 +18217,7 @@
       "subject": "POST /xray/api/v1/violations/ignored",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17844,6 +18226,7 @@
       "subject": "POST /xray/api/v1/vulnerability_metrics",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17852,6 +18235,7 @@
       "subject": "POST /xray/api/v1/ztr/patches",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17860,6 +18244,7 @@
       "subject": "POST /xray/api/v2/ci/build",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17868,6 +18253,7 @@
       "subject": "POST /xray/api/v2/component/attribution",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17876,6 +18262,7 @@
       "subject": "POST /xray/api/v2/component/exportDetails",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17884,6 +18271,7 @@
       "subject": "POST /xray/api/v2/index",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17892,6 +18280,7 @@
       "subject": "POST /xray/api/v2/policies",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17900,6 +18289,7 @@
       "subject": "POST /xray/api/v2/reports/vulnerabilities/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17908,6 +18298,7 @@
       "subject": "POST /xray/api/v2/summary/artifact",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17916,6 +18307,7 @@
       "subject": "POST /xray/api/v2/violations",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -17924,6 +18316,7 @@
       "subject": "POST /xray/api/v2/watches",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -18390,6 +18783,7 @@
       "subject": "PUT /apptrust/api/v1/applications/{}/versions/{}/distributions/{}/priority",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -18398,6 +18792,7 @@
       "subject": "PUT /apptrust/api/v1/integrations/config",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -18406,6 +18801,7 @@
       "subject": "PUT /apptrust/api/v1/system/support/bundle/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0002",
       "attrs": {
         "origin": "oracle"
       }
@@ -19263,6 +19659,7 @@
       "subject": "PUT /artifactory/api/package-reroute/config/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0005",
       "attrs": {
         "origin": "oracle"
       }
@@ -19747,6 +20144,7 @@
       "subject": "PUT /bridge-client/api/v1/service_trust/pairing/bridge/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -19755,6 +20153,7 @@
       "subject": "PUT /bridge-server/api/v1/blacklist/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -19920,6 +20319,7 @@
       "subject": "PUT /lifecycle/api/v2/distribution/abort/{}/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -19928,6 +20328,7 @@
       "subject": "PUT /lifecycle/api/v2/release_bundle/records/{}/{}/tag",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-DIST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -19946,6 +20347,7 @@
       "subject": "PUT /mc/api/v1/federation/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -19954,6 +20356,7 @@
       "subject": "PUT /mc/api/v1/jpds/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -19962,6 +20365,7 @@
       "subject": "PUT /mc/api/v1/system/backup/export",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -19970,6 +20374,7 @@
       "subject": "PUT /mc/api/v1/system/backup/import",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-EST-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -19995,6 +20400,7 @@
       "subject": "PUT /runtime/api/v1/system/support/bundle/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -20003,6 +20409,7 @@
       "subject": "PUT /runtime/api/v1/trusted_registries",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0006",
       "attrs": {
         "origin": "oracle"
       }
@@ -20011,6 +20418,7 @@
       "subject": "PUT /unifiedpolicy/api/v1/policies/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -20019,6 +20427,7 @@
       "subject": "PUT /unifiedpolicy/api/v1/rules/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -20027,6 +20436,7 @@
       "subject": "PUT /unifiedpolicy/api/v1/templates/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-GOV-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -20122,6 +20532,7 @@
       "subject": "PUT /xray/api/v1/binMgr/{}/builds",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -20130,6 +20541,7 @@
       "subject": "PUT /xray/api/v1/binMgr/{}/release_bundle_v2",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -20138,6 +20550,7 @@
       "subject": "PUT /xray/api/v1/binMgr/{}/repos",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -20146,6 +20559,7 @@
       "subject": "PUT /xray/api/v1/configuration/workersCount",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -20154,6 +20568,7 @@
       "subject": "PUT /xray/api/v1/curation/conditions/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -20162,6 +20577,7 @@
       "subject": "PUT /xray/api/v1/curation/policies/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -20170,6 +20586,7 @@
       "subject": "PUT /xray/api/v1/events/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -20178,6 +20595,7 @@
       "subject": "PUT /xray/api/v1/policies/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -20186,6 +20604,7 @@
       "subject": "PUT /xray/api/v1/repos_config",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -20194,6 +20613,7 @@
       "subject": "PUT /xray/api/v1/ticketing/jira-integrations/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -20202,6 +20622,7 @@
       "subject": "PUT /xray/api/v2/binMgr/builds",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -20210,6 +20631,7 @@
       "subject": "PUT /xray/api/v2/policies/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }
@@ -20218,6 +20640,7 @@
       "subject": "PUT /xray/api/v2/watches/{}",
       "schema": "absent",
       "runtime": "absent",
+      "gap": "GAP-SEC-0004",
       "attrs": {
         "origin": "oracle"
       }

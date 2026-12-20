@@ -17,7 +17,7 @@ const SyncFormats = "formats"
 const SyncOperations = "operations"
 
 // syncKinds lists the kind arguments of Sync, for the error that names them.
-var syncKinds = []string{SyncFormats, SyncOperations}
+var syncKinds = []string{SyncFormats, SyncOperations, SyncParity}
 
 var (
 	errUnknownSync     = errors.New("unknown sync kind")
@@ -59,6 +59,16 @@ func Sync(dir, root, kind string) error {
 			return fmt.Errorf("%w: %w", errSyncSources, err)
 		}
 		inv.Files[operationKind] = syncOperations(inv.Files[operationKind], src)
+	case SyncParity:
+		findings, err := loadFindings(root)
+		if err != nil {
+			return fmt.Errorf("%w: %w", errSyncSources, err)
+		}
+		file, err := syncParity(inv.Files[parityKind], findings, inv.Files[operationKind])
+		if err != nil {
+			return fmt.Errorf("%w: %w", errSyncSources, err)
+		}
+		inv.Files[parityKind] = file
 	}
 	return Write(dir, inv)
 }

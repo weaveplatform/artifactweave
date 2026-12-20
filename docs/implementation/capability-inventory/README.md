@@ -49,7 +49,7 @@ One file per kind. Unknown keys are rejected everywhere.
 | --- | --- | --- | --- | --- | --- |
 | `operation` | `operations.json` | `<METHOD> <path>`. For a route the API ledger lists: its `route` string, verbatim. For an operation only JFrog's catalogue lists: its `key` in `api/oracle-inventory.json`, verbatim (parameters written `{}`) | yes | off | `spec`, `operation_id`, `ledger_state`, `oracle_key`, `origin` (`oracle` only), `handler`; see [Operations](#operations) and [Bindings](#bindings) |
 | `refusal` | `refusals.json` | `<repository path of a .go file>#<enclosing top-level function>`, the function written `Func` or `(Recv).Method`, or `package` for a package-level declaration | yes | off | `status`; see [Stubs and refusals](#stubs-and-refusals) |
-| `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | none |
+| `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | `operation`, `deviation`; see [Parity baseline](#parity-baseline) |
 | `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
 | `client-workflow` | `client-workflows.json` | `<package type>/<L, R, V or F>/<publish or install>` for a format cell, which the client guard checks. Otherwise non-empty with no leading or trailing space, until the tickets that add the finer workflow rows set their forms | no | off | none |
 | `provider-resource` | `provider-resources.json` | `jfrog/<provider>/resource/<name>` or `jfrog/<provider>/data/<name>`, the name as the provider spells it | no | off | none |
@@ -485,6 +485,35 @@ not the return, and choose:
 A function that only declares or forwards the answer, or that reads a status an upstream sent,
 is not a refusal: it gets no row and an entry with its reason in `notRefusals`
 (`internal/devtools/capabilityguard/gaps.go`).
+
+## Parity baseline
+
+`api/parity-baseline.json` lists what the comparison with JFrog's published definitions
+accepts: operations no spec declares (`missing`) and findings on operations a spec declares
+(`divergent`). Each entry is explained here, and the gap guard holds it to a row.
+
+A `missing` key is the subject of an `origin: oracle` operation row. Assertion P1 of
+`TestAccCapabilityInventoryOperations` requires that row to cite a gap. One gap covers the
+operations of a product that one phase delivers as a unit, and `current` states what the
+server answers for those paths today.
+
+A finding is a `parity-exception` row in `parity.json`. `make capability-inventory-sync`
+writes one row for each finding, its subject the baseline key, ` :: ` and the finding, byte
+for byte, with `schema: divergent` and the attribute `operation`: the subject of the one
+spec operation row whose `oracle_key` is the baseline key. None or several such rows is a
+sync error that names the key. A row whose finding has left the baseline is deleted. The
+sync keeps `runtime`, `gap`, `evidence`, `note` and `deviation` of an existing row; a new
+row is `partial` with no gap. The direction of every finding is the same: JFrog's definition
+has the parameter, response or property, and the artifactweave spec does not.
+
+| Decision | Row |
+| --- | --- |
+| The difference is owed, or is not yet settled | `partial` with a `gap` whose `current` names the missing parameter, response or property. Findings of one cause share one gap |
+| The difference is deliberate and the maintainer has approved that classification | `delivered`, with `deviation` naming the DV row of `docs/implementation/deviations.md` and an anchor to the test that asserts artifactweave's answer |
+
+`deviation` stands on a `delivered` row only, and a `delivered` row must have it. A DV row
+that already describes a finding does not classify it: until the maintainer approves, the
+row stays `partial` with its gap.
 
 ## Format and class pairs
 

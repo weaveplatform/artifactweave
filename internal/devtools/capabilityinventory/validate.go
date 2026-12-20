@@ -175,6 +175,9 @@ type validator struct {
 	ledger        map[string]string
 	ledgerDecoded bool
 	ledgerRead    bool
+	// register holds the IDs of the deviation register's rows once a
+	// parity-exception row names one.
+	register map[string]bool
 }
 
 func (v *validator) report(file, subject, format string, args ...any) {
@@ -452,6 +455,9 @@ func (v *validator) row(k Kind, subject string, r Row) {
 		}
 	}
 	v.attrs(k, subject, r)
+	if k.Name == parityKind {
+		v.parityRow(k, subject, r)
+	}
 }
 
 // attrs checks a row's attributes against the kind's rules.

@@ -778,6 +778,36 @@ func TestUnitValidateRejects(t *testing.T) {
 			want:   opAbsent + `: attribute "origin" is "research"; it is oracle`,
 		},
 		{
+			name: "parity exception whose operation is not a row",
+			mutate: func(f *fixture) {
+				f.addRow("parity-exception", parityRow(RuntimePartial, map[string]string{"operation": "GET /nothing"}))
+			},
+			want: parityFinding + `: attribute "operation" names "GET /nothing", which is not the subject of an operation row`,
+		},
+		{
+			name: "parity exception whose deviation is not in the register",
+			mutate: func(f *fixture) {
+				f.addRow("parity-exception", parityRow(RuntimeDelivered, map[string]string{"operation": opDelivered, "deviation": "DV-9"}))
+			},
+			after: func(t *testing.T, root string) { writeFile(t, root, RegisterPath, parityRegister) },
+			want:  parityFinding + `: attribute "deviation" names DV-9, which is not a row of ` + RegisterPath,
+		},
+		{
+			name: "delivered parity exception without a deviation",
+			mutate: func(f *fixture) {
+				f.addRow("parity-exception", parityRow(RuntimeDelivered, map[string]string{"operation": opDelivered}))
+			},
+			want: parityFinding + ": a delivered parity exception names the deviation that records the difference",
+		},
+		{
+			name: "parity exception with a deviation beside a gap",
+			mutate: func(f *fixture) {
+				f.addRow("parity-exception", parityRow(RuntimePartial, map[string]string{"operation": opDelivered, "deviation": "DV-1"}))
+			},
+			after: func(t *testing.T, root string) { writeFile(t, root, RegisterPath, parityRegister) },
+			want:  parityFinding + `: attribute "deviation" is for a delivered row; a row with runtime partial cites a gap`,
+		},
+		{
 			name: "refusal status that is not three digits",
 			mutate: func(f *fixture) {
 				f.addRow("refusal", Row{
@@ -1094,6 +1124,9 @@ func TestUnitKindTable(t *testing.T) {
 			"refusal": {
 				attrs: []string{"status"},
 			},
+			"parity-exception": {
+				attrs: []string{"deviation", "operation"},
+			},
 		}[k.Name]
 		if k.UnitEvidence != want.unit || !slices.Equal(k.Attrs, want.attrs) ||
 			len(k.AttrRuntimes) != len(want.runtimes) {
@@ -1361,4 +1394,21 @@ func TestUnitGenerate(t *testing.T) {
 	if err := Write(dir, inv); err == nil || !strings.Contains(err.Error(), "write gaps.json") {
 		t.Errorf("Write over a directory: %v", err)
 	}
+}
+
+// parityFinding is a subject of kind parity-exception, and parityRegister a
+// deviation register that holds DV-1 alone.
+const (
+	parityFinding  = "GET /access/api/v1/system/ping :: missing response 403"
+	parityRegister = "# Deviations\n\n## Section\n\n| DV-1 | a | b | c | d | e |\n"
+)
+
+// parityRow returns a parity-exception row with the runtime and attributes;
+// one that is not delivered cites the fixture's open gap.
+func parityRow(runtime string, attrs map[string]string) Row {
+	r := Row{Subject: parityFinding, Schema: SchemaDivergent, Runtime: runtime, Attrs: attrs}
+	if runtime != RuntimeDelivered {
+		r.Gap = gapOpen
+	}
+	return r
 }
