@@ -115,7 +115,7 @@ func TestUnitMergeKeepsCaseRespeltClassAndType(t *testing.T) {
 }
 
 // The seeded build-info repository takes updates and keeps its package
-// type; no other repository may have it (#472).
+// type; no other local repository may have it (#472).
 func TestUnitMergeUpdatesTheBuildInfoRepository(t *testing.T) {
 	buildInfo := repo.Config{
 		Key: accessapi.BuildInfoRepository, Class: repo.Local, PackageType: repo.BuildInfo,
@@ -127,8 +127,9 @@ func TestUnitMergeUpdatesTheBuildInfoRepository(t *testing.T) {
 	if _, err := update(t, buildInfo, `{"packageType": "generic"}`); err == nil {
 		t.Error("the build-info repository changed its package type")
 	}
-	// A stored repository of another key with the type, which no write path
-	// can make, is still refused.
+	// A stored local repository of another key with the type, which only
+	// converting a client's federated build-info repository to local can
+	// make (#2583), is still refused.
 	other := repo.Config{Key: "builds-copy", Class: repo.Local, PackageType: repo.BuildInfo}
 	if _, err := update(t, other, `{"description": "x"}`); err == nil ||
 		!strings.Contains(err.Error(), `"buildinfo" is not allowed`) {
