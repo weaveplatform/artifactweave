@@ -24,12 +24,21 @@ func TestAccContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	opts := postgres.Options{Options: appsql.Options{Keyring: k}, MaxOpenConns: 8}
+	// Production Open migrates the template once; each case gets a copy, which
+	// Open then finds migrated, as a restarted server does. Migrating an empty
+	// schema per case took the package to its timeout (#2588).
+	// TestAccSchemaGolden and TestAccStreamsMigrateAlone migrate from empty and
+	// exercise the down migrations.
+	copyOf := platsqltest.Template(t, dsn, func(ctx context.Context, dsn string) error {
+		s, err := postgres.Open(ctx, dsn, opts)
+		if err != nil {
+			return err
+		}
+		return s.Close()
+	})
 	appstoretest.Run(t, func(t *testing.T) appstoretest.Store {
-		// Each case starts with a fresh schema and applies the same migrations as
-		// production Open. TestAccSchemaGolden and TestAccStreamsMigrateAlone
-		// exercise the down migrations explicitly.
-		s, err := postgres.Open(t.Context(), platsqltest.ScratchDSN(t, dsn),
-			postgres.Options{Options: appsql.Options{Keyring: k}, MaxOpenConns: 8})
+		s, err := postgres.Open(t.Context(), copyOf(t), opts)
 		if err != nil {
 			t.Fatal(err)
 		}
