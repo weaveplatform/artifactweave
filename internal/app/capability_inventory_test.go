@@ -293,6 +293,7 @@ func TestAccCapabilityInventoryOperations(t *testing.T) {
 			t.Errorf("J7: %s is partial and cites no gap; a partial row may not rest on the unmapped list", subject)
 		}
 	}
+	capInvStubsAndRefusals(t, src)
 	t.Logf("joined %d specified, %d oracle-only and %d hand-written-only operations", specified, oracleOnly, handwritten)
 }
 
@@ -359,5 +360,52 @@ func capInvOracleRow(t *testing.T, key string, row capabilityinventory.Row) {
 		}
 	default:
 		t.Errorf("J5: %s: runtime %q; an oracle-only row is absent, or delivered or partial with an anchor", key, row.Runtime)
+	}
+}
+
+// capInvStubsAndRefusals applies S1 to S3: every place the router answers
+// "not implemented" names the gap that owns it.
+func capInvStubsAndRefusals(t *testing.T, src capInvSources) {
+	t.Helper()
+	gaps := map[string]capabilityinventory.Gap{}
+	for _, g := range src.inv.Gaps.Gaps {
+		gaps[g.ID] = g
+	}
+	// S1: a retained Distribution operation keeps its receiving phase in
+	// distributionRetained, in its spec description and in its gap, and the
+	// three agree.
+	for _, c := range distributionRetained {
+		row := src.rows[c.route]
+		gap, found := gaps[row.Gap]
+		switch {
+		case !found:
+			t.Errorf("S1: %s: the row cites no gap that exists; distributionRetained gives it to %s", c.route, c.phase)
+		case gap.Phase != c.phase:
+			t.Errorf("S1: %s: gap %s is owned by %s, distributionRetained gives it to %s", c.route, gap.ID, gap.Phase, c.phase)
+		}
+	}
+	// S3: the methods of one product prefix share one pattern, and one gap.
+	prefixGap := map[string]string{}
+	for _, op := range src.ledger {
+		row, found := src.rows[op.Route]
+		if !found {
+			continue
+		}
+		// S2: a stub may not rest on the unmapped list.
+		if row.Runtime == capabilityinventory.RuntimeStub && row.Gap == "" {
+			t.Errorf("S2: %s answers the 501 stub and cites no gap", op.Route)
+		}
+		if op.Spec != "" || (!strings.HasSuffix(op.Handler, capInvNotSupported) && !strings.HasSuffix(op.Handler, capInvNotFound)) {
+			continue
+		}
+		_, pattern, _ := strings.Cut(op.Route, " ")
+		if row.Gap == "" {
+			t.Errorf("S3: %s is %s and cites no gap", op.Route, row.Runtime)
+			continue
+		}
+		if first, seen := prefixGap[pattern]; seen && first != row.Gap {
+			t.Errorf("S3: %s cites %s, another method of %s cites %s", op.Route, row.Gap, pattern, first)
+		}
+		prefixGap[pattern] = row.Gap
 	}
 }
