@@ -134,6 +134,7 @@
       "bootstrap_cdn_test.go",
       "bootstrap_ldap_test.go",
       "bootstrap_test.go",
+      "builds_project_filter_test.go",
       "builds_status_test.go",
       "bundle_retention_test.go",
       "bundle_signing_keys_test.go",

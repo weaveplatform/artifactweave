@@ -1,0 +1,343 @@
+{
+  "schema": 1,
+  "areas": {
+    "ACC": "Access: identity, authentication, tokens, SCIM, projects",
+    "API": "REST operations of Artifactory core and the platform not covered by another area: items, search, builds, system and configuration, import and export",
+    "CLIENT": "Native-client and JFrog CLI workflows",
+    "DEV": "Recorded deviations that are capability limits",
+    "DIST": "Distribution, release bundles and Release Lifecycle Management",
+    "EST": "Estate and hosted services: Mission Control, MyJFrog, JFConnect, bridges, Pipelines",
+    "EVENT": "Workers actions without a producer and webhook event types without a topic",
+    "FIELD": "Stored-but-inert fields",
+    "FMT": "Package formats and repository classes",
+    "GOV": "Evidence, AppTrust and Unified Policy",
+    "NONREST": "Consumers REST parity cannot see: GraphQL, MCP tools, user plugins",
+    "OPS": "Operations: database, high availability, backup, observability, external integrations",
+    "PROVIDER": "Terraform provider resources and data sources",
+    "REP": "Remote, virtual, replication and federation behaviour",
+    "SEC": "Xray, Advanced Security, Curation and Catalog",
+    "UI": "Web console and UI-only routes",
+    "WRK": "Workers runtime and API"
+  },
+  "gaps": [
+    {
+      "id": "GAP-FMT-0001",
+      "title": "agentplugins signed Evidence on publish and native Claude Code install",
+      "current": "jf agent plugins publish, install and update work against a local repository for the Cursor and VS Code harnesses; plugins carry no signed Evidence, and the Claude Code marketplace is checked over HTTP only, not with a native Claude Code install.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/agent-plugins-repositories"
+      ],
+      "phase": "P23",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/agent_plugins_clients.feature",
+        "anchor": "publish a plugin with signed evidence and install it natively with Claude Code",
+        "proves": "A plugin published with signed Evidence installs through a native Claude Code marketplace and the signature verifies."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0002",
+      "title": "agentplugins federated repositories",
+      "current": "The repository API rejects this class for this type.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/agent-plugins-repositories",
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/agent_plugins_clients.feature",
+        "anchor": "publish and install a plugin through a one-node federated repository",
+        "proves": "A federated agent plugins repository is created and jf agent plugins publishes to and installs from it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0003",
+      "title": "docker one-node federated native-client proof",
+      "current": "Federated Docker repositories are created and replicate raw /v2 pushes across peers (test/peers); docker push and pull are proved only against local, remote and virtual repositories.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/registry_clients.feature",
+        "anchor": "docker builds, pushes and pulls an image in a federated repository",
+        "proves": "The docker client pushes to and pulls from a one-node federated Docker repository."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0004",
+      "title": "generic one-node federated native-client proof",
+      "current": "jf rt creates and updates federated generic repositories, and raw HTTP deploys replicate across peers; jf rt uploads and downloads are proved only against local, remote and virtual repositories.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/repository-support-for-package-clients",
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/round_trip.feature",
+        "anchor": "jf rt uploads to and downloads from a federated repository",
+        "proves": "jf rt uploads to and downloads from a one-node federated generic repository with the same bytes."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0005",
+      "title": "go one-node federated native-client proof",
+      "current": "The repository API accepts federated Go repositories and the protocol serves them as hosted, but no go or jf go-publish run publishes to or resolves from one; the recipe lists L and V only.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/go.feature",
+        "anchor": "jf go-publish publishes to a one-node federated Go repository and go builds against it",
+        "proves": "jf go-publish publishes a module to a one-node federated Go repository and go downloads and builds it from there."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0006",
+      "title": "go direct remote repository routes",
+      "current": "The go client resolves remote-only modules through a virtual over a remote, cold and offline; GOPROXY pointed at the remote repository itself answers 501, and the remote proxies neither the checksum database nor VCS-backed modules.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "docs/client-recipes/src/go.json"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/go.feature",
+        "anchor": "go downloads and builds a module through a remote Go repository and again offline",
+        "proves": "go with GOPROXY set to a remote Go repository downloads, verifies and builds a module, and again with the upstream gone."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0007",
+      "title": "helm one-node federated native-client proof",
+      "current": "The recipe lists F for publish and install and the protocol serves federated helm repositories as hosted, but no helm run targets a federated repository.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/helm_classic.feature",
+        "anchor": "helm verifies and renders a signed chart from a one-node federated repository",
+        "proves": "helm installs, verifies and renders a chart published to a one-node federated helm repository."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0008",
+      "title": "helmoci one-node federated native-client proof",
+      "current": "The recipe lists F for publish and install and the protocol serves federated Helm OCI repositories as hosted, but helm push and pull against one are unproved.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/helm_oci.feature",
+        "anchor": "helm pushes and pulls a chart through a one-node federated Helm OCI repository",
+        "proves": "helm pushes an OCI chart to a one-node federated Helm OCI repository and pulls the same digest back."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0009",
+      "title": "hex federated repositories",
+      "current": "The repository API rejects this class for this type, and the native router refuses a stored federated Hex configuration.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/hex-repositories",
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/hex.feature",
+        "anchor": "mix hex publishes to and resolves from a one-node federated repository",
+        "proves": "A federated Hex repository is created and mix hex publishes a package to it and resolves it in a fresh project."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0010",
+      "title": "maven one-node federated native-client proof",
+      "current": "Federated Maven repositories accept item PUTs and cleanup runs on them, and the recipe lists F, but neither mvn nor jf mvn deploys to or resolves from a federated repository.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/maven.feature",
+        "anchor": "<maven> deploys a release and a snapshot to a one-node federated repository, and a build resolves both with strict checksums",
+        "proves": "mvn and jf mvn deploy to a one-node federated Maven repository and a fresh build resolves both artifacts with strict checksums."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0011",
+      "title": "nimmodel model-file reads and native NGC client through a remote",
+      "current": "NIM metadata resolves through the nimmodel remote cold and offline and crane pulls the matching image through a Docker remote; model-file reads through the remote and an NGC or NIM-container consumer are unproved, and the runtime wire is inferred (#216).",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/nvidia-nim-repositories"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/nimmodel_remote.feature",
+        "anchor": "the NGC client downloads a NIM model's files through a remote cold and offline",
+        "proves": "The NGC client downloads a NIM model's files through a nimmodel remote, cold and again with the upstream gone, with verified bytes."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0012",
+      "title": "npm one-node federated native-client proof",
+      "current": "Federated npm repositories are accepted and served as hosted, but npm publish and install against one are unproved; the recipe lists L and V for publish and L, R and V for install.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/npm.feature",
+        "anchor": "<npm> publishes to and installs from a one-node federated repository",
+        "proves": "npm publishes to a one-node federated npm repository and installs the package from it in a fresh project."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0013",
+      "title": "nuget one-node federated native-client proof",
+      "current": "Federated NuGet repositories are routed like local ones and the recipe lists F for publish, but neither dotnet nuget push nor dotnet restore runs against a federated repository, and the recipe has no F install.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/nuget_publish.feature",
+        "anchor": "<dotnet> publishes and restores through a one-node federated repository",
+        "proves": "dotnet nuget push publishes to a one-node federated NuGet repository and dotnet restore restores the package from it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0014",
+      "title": "oci one-node federated native-client proof",
+      "current": "ORAS push, pull, attach and discover are proved against local, remote and virtual repositories; federated OCI repositories are registered but no client uses one.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/registry_clients.feature",
+        "anchor": "oras pushes and pulls an artifact in a federated OCI repository",
+        "proves": "oras pushes an artifact to a one-node federated OCI repository and pulls the same digest back."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0015",
+      "title": "pypi one-node federated native-client proof",
+      "current": "Native clients publish and install against local, remote and virtual PyPI repositories; federated PyPI repositories are registered, but no client publishes to or installs from one.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/pypi_clients.feature",
+        "anchor": "uv publishes to and pip installs from a federated repository",
+        "proves": "uv publishes a distribution to a one-node federated PyPI repository and pip installs it from there."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0016",
+      "title": "releasebundles client recipe and per-class native-client proof",
+      "current": "P15 delivers release bundle v1 signing, storage and distribution, with test/acceptance/features/release_bundles.feature as proof; docs/client-recipes/src/releasebundles.json does not exist, and no scenario proves the release-bundles repository per class with a fresh client.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/release-bundle-repositories"
+      ],
+      "phase": "P24",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/release_bundles.feature",
+        "anchor": "a fresh jf creates and reads a release bundle in a local and a federated release-bundles repository",
+        "proves": "A fresh JFrog CLI creates, signs and reads a release bundle stored in a local and in a one-node federated release-bundles repository, following a committed client recipe."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0017",
+      "title": "skills malware and policy scanning on publish",
+      "current": "Native publish, discovery, search, install, update and delete work against a local skills repository; the client runs with --skip-scan and no malware or policy scan is performed.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/skills-repositories"
+      ],
+      "phase": "P26",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/skills.feature",
+        "anchor": "jf agent skills publish scans a skill without --skip-scan",
+        "proves": "jf agent skills publish without --skip-scan has the skill scanned, and a skill that fails the scan is refused."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0018",
+      "title": "skills federated repositories",
+      "current": "The repository API rejects this class for this type.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/skills-repositories",
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/skills.feature",
+        "anchor": "publish and install a skill through a one-node federated repository",
+        "proves": "A federated skills repository is created and jf agent skills publishes to and installs from it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0019",
+      "title": "terraform one-node federated native-client proof",
+      "current": "Terraform module and provider installs are proved against local, remote and virtual repositories; federated Terraform repositories have no client proof.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/terraform_registry.feature",
+        "anchor": "terraform init resolves a module from a federated repository",
+        "proves": "terraform init installs a module and a provider published to a one-node federated Terraform repository."
+      },
+      "status": "open"
+    }
+  ]
+}

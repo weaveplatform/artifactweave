@@ -343,9 +343,14 @@ lifecycle cases also run in the `test/server/artifacts/agentpackages` suite.
 
 No new job is planned. `acceptance-peers`, planned here until P13, is now a
 current job: P13 adds its federated repository scenarios to it, P14 Access
-Federation and topology, and P15 release bundle distribution to an edge. P20
-adds an operation/client/format inventory check to reject unmapped capability
-gaps; the current schema parity test does not provide that guarantee. The
+Federation and topology, and P15 release bundle distribution to an edge. The
+step `Verify capability inventory and guards` of the `Select CI tests` job runs
+`go run ./tools/capabilityinventory -check` on every profile: it checks the
+[capability inventory](../implementation/capability-inventory/README.md)'s form,
+its rules and the generated `capability-gaps.md`, and the guards against the
+router, the specs and the client fixtures join the same step with GRD-01
+([#2544](https://github.com/weaveplatform/artifactweave/issues/2544)) and GRD-03
+([#2546](https://github.com/weaveplatform/artifactweave/issues/2546)). The
 [capability roadmap](../implementation/capability-roadmap.md) assigns the
 missing behaviors to phases through P41.
 

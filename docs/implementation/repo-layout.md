@@ -72,7 +72,7 @@ internal/
     adapters/                  # the composite stores: inmem, sql (sqlite, postgres)
     apptest/ storetest/        # test support that needs the composite stores
   layout/                      # repository-wide layout, documentation and guard tests
-  devtools/                    # configurationproof and spec-generation libraries behind tools/
+  devtools/                    # configurationproof, capabilityinventory and spec-generation libraries behind tools/
 pkg/
   client/<service>/            # generated Go clients (oapi-codegen), used by tests
   containertest/               # gates the tests that start containers (Docker on Linux)
@@ -97,6 +97,7 @@ tools/
   citestselection/             # CI profile, package and test selection; test_ownership.json
   testnames/                   # enforces TestUnit/TestAcc names and reviewed TestMain/fuzz owners
   formatinventory/             # validates the format inventory and generates the class/client matrix
+  capabilityinventory/         # thin command over the capability inventory checker and gap register generator
   clientrecipes/               # validates and renders the client connection recipes
   coverexec/                   # isolates each test binary's coverage output before merging
   gpgkey/                      # generates temporary OpenPGP keys for Terraform scenarios
