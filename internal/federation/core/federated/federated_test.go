@@ -633,6 +633,7 @@ func TestUnitOperationsMigrate(t *testing.T) {
 		repo.Config{Key: "tf", Class: repo.Local, PackageType: repo.TerraformBackend},
 		repo.Config{Key: "pushed", Class: repo.Local, PackageType: repo.Generic},
 		repo.Config{Key: "remote", Class: repo.Remote, PackageType: repo.Generic},
+		repo.Config{Key: "artifactory-build-info", Class: repo.Local, PackageType: repo.BuildInfo},
 	)
 	if err := s.Replications().Put(t.Context(), model.Replication{RepoKey: "pushed", Key: "r1", URL: "https://x.example/artifactory/t"}); err != nil {
 		t.Fatal(err)
@@ -649,6 +650,15 @@ func TestUnitOperationsMigrate(t *testing.T) {
 	refusal(t, ops.Migrate(t.Context(), "remote"), "Repository 'remote' is not a local repository")
 	refusal(t, ops.Migrate(t.Context(), "pushed"), "has push replication configured")
 	refusal(t, ops.Migrate(t.Context(), "tf"), "terraformbackend")
+	// 7.x converts the build-info repository to federated (RTFACT-29474), and
+	// the federated class accepts buildinfo (#2583).
+	if err := ops.Migrate(t.Context(), "artifactory-build-info"); err != nil {
+		t.Fatal(err)
+	}
+	if got := repos.values["artifactory-build-info"]; got.Class != repo.Federated ||
+		got.PackageType != repo.BuildInfo {
+		t.Fatalf("build-info migrated = %+v", got)
+	}
 	repos.getErr = kernel.ErrStore
 	if err := ops.Migrate(t.Context(), "local"); !errors.Is(err, kernel.ErrStore) {
 		t.Fatalf("read failure: %v", err)

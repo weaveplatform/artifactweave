@@ -322,6 +322,15 @@
       }
     },
     {
+      "subject": "buildinfo/F",
+      "schema": "present",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0021",
+      "attrs": {
+        "client": "JFrog CLI build-info (jf rt build-publish)"
+      }
+    },
+    {
       "subject": "cargo/F",
       "schema": "present",
       "runtime": "delivered",

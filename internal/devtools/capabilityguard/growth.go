@@ -141,12 +141,26 @@ func WriteList(dir, name string, keys []string) error {
 	return nil
 }
 
+// SourcePaths are the slash-separated repository paths that GapItems and
+// ClientItems read. The command materialises them at the merge base to learn
+// which keys the base itself derives unmapped, so a source a guard starts to
+// read belongs here too: one left out makes that guard's items unreadable at
+// the base, and every key the list gains is then growth.
+var SourcePaths = slices.Concat(sourceRoots, []string{
+	LedgerPath, BaselinePath, ProviderSchemaPath, ScenariosPath, FormatInventoryPath, RecipesPath,
+})
+
 // Growth compares the unmapped lists at the head with those at the merge
 // base, both keyed by list name, and returns a problem for each key the head
 // adds. A list with no entry in base was absent there: its keys are not
 // growth, which is what lets the pull request that registers a list
-// introduce it.
-func Growth(base, head map[string][]string) []capabilityinventory.Problem {
+// introduce it. derived holds, by list name, the keys the base commit itself
+// derives unmapped from its own sources and inventory. A key added from it
+// is not growth either: the pull request did not introduce the item, the
+// list was stale at the base, which is what two pull requests that each
+// passed alone leave behind when one adds an item and the other writes the
+// list from an older main.
+func Growth(base, head, derived map[string][]string) []capabilityinventory.Problem {
 	var problems []capabilityinventory.Problem
 	for name, keys := range head {
 		before, present := base[name]
@@ -154,7 +168,7 @@ func Growth(base, head map[string][]string) []capabilityinventory.Problem {
 			continue
 		}
 		for _, key := range keys {
-			if !slices.Contains(before, key) {
+			if !slices.Contains(before, key) && !slices.Contains(derived[name], key) {
 				problems = append(problems, capabilityinventory.Problem{
 					File:    ListFile(name),
 					Message: "unmapped list " + name + " grew: " + key,
