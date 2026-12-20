@@ -823,3 +823,92 @@ paths:
 		t.Fatal(diff)
 	}
 }
+
+// TestUnitFamilyBasePath: the Runtime family's blocks declare a development
+// address, and its operations are keyed under the service's real prefix by
+// every reader of the cache. The correction is bound to that family and to
+// that exact wrong value, so a block JFrog repairs, and the same address in
+// another family, keep what the block declares.
+func TestUnitFamilyBasePath(t *testing.T) {
+	const runtime = "security-runtime-security-restful-api"
+	block := func(server string) string {
+		return `{
+  "openapi": "3.1.0",
+  "info": {"title": "x", "version": "1"},
+  "servers": [{"url": "` + server + `"}],
+  "paths": {"/live/image/details/clusters": {"get": {
+    "operationId": "clusters",
+    "responses": {"200": {"description": "ok"}}
+  }}}
+}`
+	}
+	for _, tc := range []struct {
+		name, family, server, key, scaffoldBase string
+	}{
+		{
+			"the Runtime family's declared development address",
+			runtime, "http://localhost:9999/v1",
+			"GET /runtime/api/v1/live/image/details/clusters", "/runtime",
+		},
+		{
+			"the Runtime family with a repaired address",
+			runtime, "https://{jfrog_url}/runtime/api/v1",
+			"GET /runtime/api/v1/live/image/details/clusters", "/runtime",
+		},
+		{
+			"the Runtime family with another address",
+			runtime, "http://localhost:9999/v2",
+			"GET /v2/live/image/details/clusters", "/v2",
+		},
+		{
+			"the Runtime family with the address and a trailing slash",
+			runtime, "http://localhost:9999/v1/",
+			"GET /v1/live/image/details/clusters", "/v1",
+		},
+		{
+			"the same address in another family",
+			"security-xray-rest-apis", "http://localhost:9999/v1",
+			"GET /v1/live/image/details/clusters", "/v1",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeCache(t, dir, tc.family, "clusters.json", block(tc.server))
+
+			o, err := Load(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := keys(o.Ops); len(got) != 1 || got[0] != tc.key {
+				t.Errorf("Load keys = %v, want %q", got, tc.key)
+			}
+
+			inv, err := BuildInventory(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(inv.Operations) != 1 || inv.Operations[0].Key != tc.key ||
+				"GET "+inv.Operations[0].Path != tc.key {
+				t.Errorf("BuildInventory operations = %+v, want key and path %q",
+					inv.Operations, tc.key)
+			}
+
+			// Scaffold emits only what lies under the service base, so an
+			// operation keyed under the wrong prefix is skipped by name.
+			res, err := Scaffold(ScaffoldOptions{
+				CacheDir: dir, Family: tc.family, ServiceBase: tc.scaffoldBase,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Operations != 1 || len(res.Skipped) != 0 {
+				t.Errorf("Scaffold under %s: %d operations, skipped %v, want 1 and none",
+					tc.scaffoldBase, res.Operations, res.Skipped)
+			}
+			rel := strings.TrimPrefix(strings.TrimPrefix(tc.key, "GET "), tc.scaffoldBase)
+			if !strings.Contains(string(res.YAML), rel+":") {
+				t.Errorf("Scaffold lacks the path %s:\n%s", rel, res.YAML)
+			}
+		})
+	}
+}

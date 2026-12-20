@@ -18,8 +18,15 @@
 // inventory refuse a cache that lacks a family or a declared file. Four
 // evidenced administration aliases follow current published pages to their
 // endorsed full definitions when old indexes fail (#1988). Reads ignore orphan
-// files from older publications and verify every declared block. The
-// subcommands:
+// files from older publications and verify every declared block.
+// api/oracle-sources.json is the source catalogue: a row for every family in
+// Indexes, a row with its reason for every family left out, and the path
+// prefixes of the inventory's operations. fetch also reads the site index,
+// https://docs.jfrog.com/llms.txt, and records the family indexes it lists;
+// fetch and report then run CheckListed against the catalogue and print
+// "uncatalogued family: <index>; add a row to api/oracle-sources.json" for
+// each listed family without a row. baseline is unaffected: an uncatalogued
+// family does not make the cache incomplete. The subcommands:
 //
 //	specoracle fetch    [-cache .specoracle]            download the documented blocks
 //	specoracle report   [-cache .specoracle] [-api api] print the comparison
@@ -48,5 +55,23 @@
 // # Status
 //
 // Implemented P0 (fetch, report and baseline), P1 (inventory and scaffold)
-// and P5 (the Builds API family).
+// and P5 (the Builds API family). P20 added the source catalogue and the
+// four Security families (#2533), then the six Governance families (#2537),
+// then OneModel, user plugins, three new administration families and the
+// site-index check (#2542).
+//
+// # Testing
+//
+//   - TestUnitSourceCatalogue: api/oracle-sources.json, Indexes,
+//     api/oracle-inventory.json and api/src agree: the fetched rows are
+//     Indexes, every inventory family is a fetched row, and every operation
+//     is under exactly one longest catalogued prefix.
+//   - TestUnitFetchAndReportNameUncataloguedFamilies: checkListed and the
+//     report command name a listed family the catalogue lacks, are silent
+//     once the row exists, and say so when there is no catalogue to check.
+//   - TestAccFetchReadsKnownPagesFromTheCommittedInventory,
+//     TestUnitCommandsRefuseACacheMissingAFamily,
+//     TestUnitFetchProblemsNotesVerifiedDefinitions: the fetch fallback and
+//     its uncatalogued-family line, the refusal of an incomplete cache, and
+//     what counts as a fetch failure.
 package main

@@ -3,7 +3,7 @@ package main
 import "strings"
 
 // peerRoots are the trees whose change selects the multi-instance lane
-// (acceptance-peers and acceptance-peers-restore): the scenarios and their harness, the federation
+// (acceptance-peers, acceptance-peers-distribution and acceptance-peers-restore): the scenarios and their harness, the federation
 // module and its server suite, and the access module, whose identity feed,
 // token keys and apply contract the Access Federation scenarios carry
 // across instances (P14 QUA-01), and the releases module, whose
@@ -15,7 +15,7 @@ var peerRoots = []string{
 	"test/peers/", "internal/federation/", "test/server/federation/", "internal/access/", "internal/releases/",
 }
 
-// peersLane reports whether the run selects both peer jobs: every full
+// peersLane reports whether the run selects the three peer jobs: every full
 // run, and any other code run that changes a peer root. A documentation run
 // never does, so a README under test/peers stays on the docs profile.
 func (p plan) peersLane() bool {

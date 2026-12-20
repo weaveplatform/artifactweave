@@ -130,7 +130,7 @@ func TestUnitWorkflowSchedulesHarnessGuardsForDeploymentChanges(t *testing.T) {
 		"terraform": true, "deploy-terraform": true,
 		"docs": false, "acceptance-go": false, "acceptance": false, "sqlite-windows": false,
 		"coverage": false, "affected-coverage": false, "vuln": false, "build": false,
-		"acceptance-peers": false, "acceptance-peers-restore": false,
+		"acceptance-peers": false, "acceptance-peers-distribution": false, "acceptance-peers-restore": false,
 	}
 	for job, want := range scheduled {
 		got, err := evalCondition(workflow.Jobs[job].If, outputs)

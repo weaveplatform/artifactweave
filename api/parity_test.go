@@ -34,6 +34,17 @@ func TestAccSpecParity(t *testing.T) {
 		t.Errorf("the oracle cache cannot be compared in full; rerun make oracle-fetch, "+
 			"and never run make parity-baseline on this cache:\n%v", err)
 	}
+	// JFrog adds API families without notice, and a family that is in
+	// neither the index list nor the catalogue is compared by nothing. Add a
+	// row to api/oracle-sources.json, and the index to tools/specoracle's
+	// Indexes if a page of it has a definition (docs/testing/ci.md).
+	cat, err := specoracle.ReadSources(filepath.Join(root, "api", "oracle-sources.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := specoracle.CheckListed(cache, cat.Catalogued()); err != nil {
+		t.Errorf("docs.jfrog.com lists an API family api/oracle-sources.json does not:\n%v", err)
+	}
 	theirs, err := specoracle.Load(cache)
 	if err != nil {
 		t.Fatal(err)
