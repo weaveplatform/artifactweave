@@ -97,7 +97,8 @@ func Validate(c *Config) error {
 // skips the key rules, which that key met when a client created it or which
 // the server set aside when it created the repository under a name they
 // reserve. Server-owned global and project build-info repositories also keep
-// their package type, buildinfo, which no class allows a client to choose.
+// their package type, buildinfo, which only the federated class allows a
+// client to choose.
 func ValidateStored(c *Config) error {
 	return validate(c, false)
 }
@@ -203,7 +204,8 @@ func validate(c *Config, keyRules bool) error {
 	}
 	// Project deletion unassigns repositories without destroying their contents,
 	// so a retained build-info repository can no longer depend on ProjectKey.
-	// Creation still rejects buildinfo and Merge forbids changing a stored type.
+	// Creation still rejects a local buildinfo and Merge forbids changing a
+	// stored type.
 	projectBuildInfo := strings.HasSuffix(c.Key, "-build-info") && len(c.Key) > len("-build-info")
 	storedBuildInfo := !keyRules && class == Local && c.PackageType == BuildInfo &&
 		(c.Key == buildInfoKey || projectBuildInfo)

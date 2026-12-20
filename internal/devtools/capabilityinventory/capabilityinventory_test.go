@@ -865,7 +865,7 @@ func TestUnitRenderAndDrift(t *testing.T) {
 	output := filepath.Join(root, filepath.FromSlash(gapsMarkdown))
 	check := func() []string {
 		var text []string
-		for _, p := range Check(dir, output, root) {
+		for _, p := range Check(dir, output, root, nil) {
 			text = append(text, p.String())
 		}
 		return text
@@ -971,7 +971,7 @@ func TestUnitCommittedInventoryIsValid(t *testing.T) {
 	if _, err := os.Stat(repopath.Path(t, inventoryDir+"/gaps.json")); err != nil {
 		t.Fatalf("capability inventory missing: %v", err)
 	}
-	for _, p := range Check(repopath.Path(t, inventoryDir), repopath.Path(t, gapsMarkdown), root) {
+	for _, p := range Check(repopath.Path(t, inventoryDir), repopath.Path(t, gapsMarkdown), root, nil) {
 		t.Error(p)
 	}
 }
@@ -1084,6 +1084,12 @@ func TestUnitKindTable(t *testing.T) {
 		{"deviation", devID(9), true},
 		{"deviation", "DV-9", false},
 		{"client-workflow", "npm/local/publish", true},
+		{"client-workflow", "npm/F/publish", true},
+		{"provider-resource", "jfrog/artifactory/resource/artifactory_local_npm_repository", true},
+		{"provider-resource", "jfrog/platform/data/platform_oidc_configuration", true},
+		{"provider-resource", "jfrog/artifactory/artifactory_local_npm_repository", false},
+		{"provider-resource", "artifactory_local_npm_repository", false},
+		{"provider-resource", "jfrog/artifactory/ephemeral/artifactory_x", false},
 		{"consumer", " padded", false},
 		{"consumer", "", false},
 	} {

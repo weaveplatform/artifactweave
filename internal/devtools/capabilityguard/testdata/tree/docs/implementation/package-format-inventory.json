@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "rows": [
+    {
+      "type": "generic",
+      "classes": "LR"
+    },
+    {
+      "type": "npm",
+      "classes": "LRVF"
+    }
+  ]
+}
