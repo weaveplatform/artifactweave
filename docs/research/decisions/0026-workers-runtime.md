@@ -335,7 +335,9 @@ documented results carry only `status` and `message`, so artifactweave supports 
 replacement content, status or headers **[I]**.
 The workload-state actions require a runtime-workload event source that P17 does not
 yet supply. P27 owns that integration contract and producer; accepting their names is
-not complete support. P20 maps every advertised action to an owning producer and test.
+not complete support. The capability inventory's
+[`worker-actions.json`](../../implementation/capability-inventory/worker-actions.json) maps every
+accepted action to its producer and test, or to a gap with its owning phase.
 `GENERIC_EVENT` workers run from `POST /worker/api/v1/execute/{workerKey}` in the P17 design.
 
 **Download gates.** Since HOOK-01 the artifacts module asks a gate, the `Gate` contract in
@@ -1021,7 +1023,7 @@ Alternatives considered (by the owner):
   (`workers.feature`, `workers_execution.feature`).
 - Every action name the catalogue accepts has a producer test or a receiving phase:
   `internal/workers/action_producers.json`, kept true by `TestUnitEveryActionHasAProducer`,
-  which P20 reads.
+  which the capability inventory reads (`worker-actions.json`).
 - All 44 produced actions together, since QUA-04 ([#2326](https://github.com/weaveplatform/artifactweave/issues/2326)),
   in `workers_integrated.feature` on SQLite and PostgreSQL with jf 2.131.0: one instance
   with an enabled worker for each, and a decoy bound to an untouched repository for each

@@ -1,0 +1,8 @@
+components:
+  schemas:
+    Bad:
+      properties:
+        field:
+          nullable: true
+          type: [string, integer]
+      type: object

@@ -147,14 +147,15 @@ func cell(s string) string {
 	return strings.NewReplacer("|", "\\|", "\r\n", " ", "\n", " ").Replace(s)
 }
 
-// Check is the command's -check path: Load, Validate and the comparison of
-// the Markdown at output with Render. It returns the problems of all three,
-// sorted. dir is the inventory directory, output the generated Markdown and
+// Check is the command's -check path: Load, Validate, CheckDeviations and
+// the comparison of the Markdown at output with Render. It returns the
+// problems of all four, sorted. dir is the inventory directory, output the generated Markdown and
 // root the repository root. listed is Validate's: the guards' unmapped lists
 // (capabilityguard.Listed), or nil to accept no row without its gap.
 func Check(dir, output, root string, listed func(kind, subject string) bool) []Problem {
 	inv, problems := Load(dir)
 	problems = append(problems, Validate(inv, root, listed)...)
+	problems = append(problems, CheckDeviations(dir, root)...)
 	committed, err := os.ReadFile(output)
 	// A checkout on Windows gives the Markdown CRLF line ends (.gitattributes
 	// pins LF for JSON only), which is not drift.
@@ -187,7 +188,13 @@ func Generate(dir, output, root string) ([]Problem, error) {
 	if err := os.WriteFile(output, Render(inv), 0o600); err != nil {
 		return nil, fmt.Errorf("write the generated Markdown: %w", err)
 	}
-	return Validate(inv, root, nil), nil
+	if err := writeDeviations(dir, root, inv.Gaps); err != nil {
+		return nil, err
+	}
+	problems = Validate(inv, root, nil)
+	problems = append(problems, CheckDeviations(dir, root)...)
+	sortProblems(problems)
+	return problems, nil
 }
 
 // NextID returns the next free gap ID of the area: one more than the highest

@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "kind": "deviation",
+  "rows": [
+    {
+      "subject": "DV-008",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-DEV-0001"
+    },
+    {
+      "subject": "DV-009",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-DEV-0002"
+    },
+    {
+      "subject": "DV-019",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-DEV-0003"
+    },
+    {
+      "subject": "DV-041",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-DEV-0004"
+    },
+    {
+      "subject": "DV-062",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-DEV-0005"
+    },
+    {
+      "subject": "DV-084",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DEV-0006"
+    },
+    {
+      "subject": "DV-088",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DEV-0007"
+    },
+    {
+      "subject": "DV-092",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-DEV-0008"
+    },
+    {
+      "subject": "DV-100",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DEV-0009"
+    },
+    {
+      "subject": "DV-111",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-DEV-0010"
+    },
+    {
+      "subject": "DV-121",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-DEV-0011"
+    },
+    {
+      "subject": "DV-202",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-DEV-0012"
+    },
+    {
+      "subject": "DV-204",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-DEV-0013"
+    },
+    {
+      "subject": "DV-205",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DEV-0001"
+    },
+    {
+      "subject": "DV-206",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DEV-0014"
+    },
+    {
+      "subject": "DV-207",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-DEV-0014"
+    },
+    {
+      "subject": "DV-214",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-DEV-0015"
+    }
+  ]
+}
