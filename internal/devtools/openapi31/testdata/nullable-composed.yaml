@@ -1,0 +1,33 @@
+components:
+  schemas:
+    Holder:
+      properties:
+        owner:
+          nullable: true
+          $ref: '#/components/schemas/Owner'
+        wrapped:
+          allOf:
+          - $ref: '#/components/schemas/Owner'
+          description: Optional within this object. The owner, null when there is none.
+          nullable: true
+        either:
+          description: Optional within this object. One value or several; null removes the
+            key.
+          nullable: true
+          oneOf:
+          - description: A single value.
+            type: string
+          - description: Several values.
+            items:
+              nullable: true
+              type: string
+            type: array
+
+        any:
+          anyOf:
+          - type: string
+          - type: integer
+          nullable: true
+      type: object
+    Owner:
+      type: object

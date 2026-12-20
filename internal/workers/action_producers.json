@@ -1,5 +1,5 @@
 {
-  "description": "The P17 action coverage matrix (QUA-02, #2268): every action name the Workers catalogue accepts, with the producer test that proves the operation raising it runs its workers, or the phase that will supply its producer. Paths are relative to the repository root. TestUnitEveryActionHasAProducer (internal/workers/catalogue_matrix_test.go) keeps it true; P20's capability inventory reads it.",
+  "description": "The P17 action coverage matrix (QUA-02, #2268): every action name the Workers catalogue accepts, with the producer test that proves the operation raising it runs its workers, or the phase that will supply its producer. Paths are relative to the repository root. TestUnitEveryActionHasAProducer (internal/workers/catalogue_matrix_test.go) keeps it true and keeps the capability inventory's docs/implementation/capability-inventory/worker-actions.json equal to it.",
   "actions": [
     {"name": "AFTER_BUILD_INFO_SAVE", "ticket": "HOOK-07", "file": "internal/app/workers_build_test.go", "test": "TestAccWorkersBuildInfoOverStores"},
     {"name": "AFTER_COPY", "ticket": "HOOK-04", "file": "internal/app/workers_copy_move_delete_test.go", "test": "TestAccWorkersCopyMoveDeleteOverStores"},

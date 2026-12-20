@@ -12,6 +12,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/distfed"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
+	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 )
@@ -264,6 +265,32 @@ func TestUnitRestoredSourceEdgeFinished(t *testing.T) {
 	}
 }
 
+// TestUnitRestoredSourceRefusesLateStatus is case 2 when the edge's check
+// of its status position has not got through by the time the source finds
+// the stream diverged (#2580): in the peers run the edge's check was cut
+// off with the source down, and its retry reached the restored source
+// after both sides had marked the divergence. The source lags on the
+// edge's status entries, which the backup lacks, so the engine alone would
+// take the abort status again, by a full sync or the edge's re-push, and
+// end the job the backup holds open. The source refuses the edge's entries
+// of a stream it has diverged on instead, which "carries nothing more"
+// (decision 0023): its job stays open until it is lost or an operator ends
+// it. The edge's restart stands for the check that never got through.
+func TestUnitRestoredSourceRefusesLateStatus(t *testing.T) {
+	w, src, edge, stream := restoredFinished(t, false)
+	w.boot(edge, edge.kind.EdgeRole)
+	if err := edge.engine.Dispatch(t.Context(), src.id, stream); err != nil {
+		t.Fatal(err)
+	}
+	w.settle(t)
+	if !stillOpen(t, src, stream) || len(src.sink.all()) != 0 {
+		t.Fatalf("the diverged source took the edge's status: %+v %+v", src.jobs(), src.sink.all())
+	}
+	if !must(src.transport.Diverged(t.Context(), stream)) {
+		t.Fatal("Diverged reads false")
+	}
+}
+
 // TestUnitRestoredEdge is case 3: the edge's backup holds the job staged,
 // and since then it completed and the source took its status. The
 // restored edge completes the job again under a status entry of its own,
@@ -378,15 +405,19 @@ func TestUnitDivergedAndAbandonRefusals(t *testing.T) {
 
 // TestUnitDivergedAndAbandonStoreFaults: a store failure Diverged or
 // Abandon meets is returned, never taken for an answer, and a failed
-// Abandon forgets nothing.
+// Abandon forgets nothing. So is one the source meets reading its cursor
+// before it receives the edge's entries.
 func TestUnitDivergedAndAbandonStoreFaults(t *testing.T) {
 	ctx := t.Context()
-	_, src, _, stream := delivered(t)
+	_, src, edge, stream := delivered(t)
 	for _, name := range []string{"Get", "Cursor", "Applied"} {
 		_, tr := failing(src, name)
 		_, err := tr.Diverged(ctx, stream)
 		wantErr(t, "Diverged "+name, err)
 	}
+	k, _ := failing(src, "Cursor")
+	_, err := k.AllowsStream(ctx, stream, must(src.store.Peers().Get(ctx, edge.id)), streamsync.Receive)
+	wantErr(t, "AllowsStream Cursor", err)
 	for _, name := range []string{"Get", "DeleteStream"} {
 		_, tr := failing(src, name)
 		wantErr(t, "Abandon "+name, tr.Abandon(ctx, stream))

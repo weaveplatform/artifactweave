@@ -21,6 +21,443 @@
   },
   "gaps": [
     {
+      "id": "GAP-DEV-0001",
+      "title": "DV-008, DV-205: peering, federation and service trust with Artifactory",
+      "current": "Peers only with artifactweave over its own signed protocol; the service-trust token exchange answers 400.",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "docs/research/decisions/0021-peer-trust-and-sync-protocol.md"
+      ],
+      "phase": "P37",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/peers/artifactory_interop_test.go",
+        "anchor": "TestAccPeeringWithArtifactory",
+        "proves": "An artifactweave instance pairs with an Artifactory 7.x instance through service trust and a federated repository converges across both."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DEV-0002",
+      "title": "DV-009: Docker port-per-repository access",
+      "current": "Routes `/v2/{repo}/...` on one port; port per repository is not offered.",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "docs/research/decisions/0003-repository-model.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/docker_port_test.go",
+        "anchor": "TestAccDockerPortPerRepository",
+        "proves": "A repository bound to its own port serves `/v2/` without the repository key."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DEV-0003",
+      "title": "DV-019: archive to a separate cold instance",
+      "current": "Archives to a cold store inside the same instance; the `artifactory-cold` pairing use case answers 404.",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "docs/research/decisions/0024-cold-storage-tier.md",
+        "https://docs.jfrog.com/administration/docs/archive.md"
+      ],
+      "phase": "P37",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/peers/cold_instance_test.go",
+        "anchor": "TestAccArchiveToSeparateColdInstance",
+        "proves": "An archive policy moves an item to a paired cold instance through the `artifactory-cold` use case and restores it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DEV-0004",
+      "title": "DV-041: npm repositories without strict layout",
+      "current": "Every npm local repository is strict and there is no switch.",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "docs/research/decisions/0034-npm.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/npm_strict_layout_test.go",
+        "anchor": "TestAccNpmRepositoryWithoutStrictLayout",
+        "proves": "An npm local repository created with strict layout off indexes a tarball deployed off its canonical path, and npm installs it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DEV-0005",
+      "title": "DV-062: operation time as a copy's creation time",
+      "current": "Always keeps the source's creation and last-modified times and offers no setting for the other mode.",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "docs/research/02-artifactory-core-api-inventory.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/copy_timestamps_test.go",
+        "anchor": "TestAccCopyTakesOperationTimeAsCreated",
+        "proves": "With the setting on, a copied or moved artifact's `created` is the operation's time and its last-modified time is kept."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DEV-0006",
+      "title": "DV-084: complete list manifest overwrite",
+      "current": "A list that overwrites a list keeps the previous platform manifests, and a descriptor PATCH carrying the setting is refused.",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "docs/research/decisions/0031-docker-oci-registry.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/docker_list_overwrite_test.go",
+        "anchor": "TestAccDockerCompleteListManifestOverwrite",
+        "proves": "With `completeListManifestOverwrite` on, pushing a list manifest over a list removes the previous platform manifests."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DEV-0007",
+      "title": "DV-088: Builds Diff",
+      "current": "Makes 6.20's checks on `?diff=`, then answers 501.",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "docs/research/decisions/0014-build-info.md",
+        "https://docs.jfrog.com/integrations/reference/getbuildinfo.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/builds_diff_test.go",
+        "anchor": "TestAccBuildsDiff",
+        "proves": "`GET /api/build/{name}/{number}?diff=<older>` answers the diff of artifacts, dependencies and properties."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DEV-0008",
+      "title": "DV-092: resource scopes that grant access",
+      "current": "A token's `artifact:` scope only narrows what its user and groups hold through permission targets.",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "docs/research/decisions/0006-authorization-native-permission-model.md",
+        "https://docs.jfrog.com/administration/reference/create-scoped-token"
+      ],
+      "phase": "P21",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/token_resource_scope_test.go",
+        "anchor": "TestAccResourceScopedTokenGrantsAccess",
+        "proves": "A token whose resource scope names a repository reads it for a user with no permission target on it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DEV-0009",
+      "title": "DV-100: layout translation of scoped npm tarballs",
+      "current": "A translation that would build a scoped tarball in a layout without `[scope]` is refused.",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "docs/research/03-repository-configuration-model.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/layout_translation_test.go",
+        "anchor": "TestAccLayoutTranslationKeepsScopedNpmPath",
+        "proves": "Copying a scoped npm tarball with translation into a layout without `[scope]` keeps its path."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DEV-0010",
+      "title": "DV-111: NuGet repositories without Enforce Layout",
+      "current": "Every NuGet local repository is normalised and there is no switch.",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "docs/research/decisions/0038-nuget.md",
+        "https://docs.jfrog.com/artifactory/docs/nuget-repositories"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/nuget_enforce_layout_test.go",
+        "anchor": "TestAccNugetRepositoryWithoutEnforceLayout",
+        "proves": "A NuGet local repository created without Enforce Layout stores a package under its nuspec version and accepts a pre-release pushed over itself."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DEV-0011",
+      "title": "DV-121: global Helm Enforce Layout",
+      "current": "Offers only the per-repository fields; a descriptor PATCH carrying the global setting is refused.",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "docs/research/decisions/0039-helm.md",
+        "https://docs.jfrog.com/artifactory/docs/kubernetes-helm-chart-repositories.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/helm_global_enforcement_test.go",
+        "anchor": "TestAccHelmGlobalEnforceLayout",
+        "proves": "Turning the global Helm enforcement on makes a repository created without the fields enforce them."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DEV-0012",
+      "title": "DV-202: download response system properties",
+      "current": "Answers with each property's default; the file name, the browsing policy and the engine list cannot be changed.",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "docs/research/decisions/0032-package-format-handlers.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/download_properties_test.go",
+        "anchor": "TestAccDownloadResponseSystemProperties",
+        "proves": "Setting the three properties changes `Content-Disposition`, the browsing `Content-Security-Policy` and which user agents count as browsers."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DEV-0013",
+      "title": "DV-204: transitive AQL remote member limit",
+      "current": "Searches the first five remote members; the limit cannot be changed.",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "docs/research/decisions/0012-search-and-aql.md",
+        "https://docs.jfrog.com/artifactory/docs/aql-repository-queries.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/aql_transitive_limit_test.go",
+        "anchor": "TestAccAqlTransitiveRemoteLimitSetting",
+        "proves": "Setting the limit changes how many remote members a `.transitive()` query searches."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DEV-0014",
+      "title": "DV-206, DV-207: Federation Comparison",
+      "current": "A full sync with `isDry=true` answers 400 and `compareResult` answers 404 for every file.",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "docs/research/decisions/0022-federated-repositories.md",
+        "https://docs.jfrog.com/artifactory/reference/federatedrepositoryfullsync.md"
+      ],
+      "phase": "P37",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/peers/federation_compare_test.go",
+        "anchor": "TestAccFederationFullSyncDryRun",
+        "proves": "A full sync with `isDry=true` writes a comparison file that `compareResult` returns, and synchronises nothing."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DEV-0015",
+      "title": "DV-214: worker HTTP responses over 8 MiB",
+      "current": "A `platformHttp` or `axios` response whose body is over 8 MiB rejects with `response too large`.",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "docs/research/decisions/0026-workers-runtime.md",
+        "https://docs.jfrog.com/administration/docs/typescript-code-for-workers.md"
+      ],
+      "phase": "P38",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/workers_response_limit_test.go",
+        "anchor": "TestAccWorkerHttpResponseOverEightMiB",
+        "proves": "A worker reads a response body over 8 MiB through `platformHttp` and `axios`, up to a limit the operator sets."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EVENT-0001",
+      "title": "No producer for the Workers action AFTER_WORKLOAD_STATE_CHANGE or its alias",
+      "current": "A worker can be saved for the name (`GET /worker/api/v2/actions` lists the canonical name, not the alias `AFTER_WORKLOAD_STATE_CHANGE_REQUEST`); it never runs.",
+      "contract": [
+        "https://docs.jfrog.com/administration/docs/worker-event-types.md",
+        "docs/research/decisions/0026-workers-runtime.md#decision"
+      ],
+      "phase": "P27",
+      "depends_on": [
+        "P27"
+      ],
+      "acceptance": {
+        "path": "test/acceptance/features/workers_workload_hooks.feature",
+        "anchor": "an AFTER_WORKLOAD_STATE_CHANGE worker runs when a workload changes state on <backend>",
+        "proves": "A worker saved for AFTER_WORKLOAD_STATE_CHANGE, or for its alias, runs when the runtime-workload event source reports a state change, proved with jf worker as the hook tickets are."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EVENT-0002",
+      "title": "No producer for the Workers action BEFORE_STATISTICS_REPLICATION",
+      "current": "A worker can be saved for the name (`GET /worker/api/v2/actions` lists it); it never runs, because nothing replicates download statistics.",
+      "contract": [
+        "https://docs.jfrog.com/administration/docs/worker-event-types.md",
+        "docs/research/decisions/0026-workers-runtime.md#decision"
+      ],
+      "phase": "P37",
+      "depends_on": [
+        "P37"
+      ],
+      "acceptance": {
+        "path": "test/acceptance/features/workers_replication_hooks.feature",
+        "anchor": "a BEFORE_STATISTICS_REPLICATION worker keeps statistics off the target on <backend>",
+        "proves": "A worker saved for BEFORE_STATISTICS_REPLICATION runs before statistics replicate and its STOP keeps them off the target, proved with jf worker as the hook tickets are."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EVENT-0003",
+      "title": "No webhook producer for the artifact_lifecycle domain (archive and restore)",
+      "current": "A subscription is accepted, stored and applied by the Terraform provider; no event is ever delivered. The producer was assigned to P16, which built archive and restore without it.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/webhook-event-types.md",
+        "docs/research/07-webhooks-retention-projects.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/webhooks_producers_test.go",
+        "anchor": "TestAccWebhookArtifactLifecycleEventsOverServer",
+        "proves": "Archiving and restoring an artifact deliver the documented artifact_lifecycle archive and restore payloads to a chi receiver."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EVENT-0004",
+      "title": "Produced webhook events of one instance that no delivery test fires",
+      "current": "The delivery engine has a topic and the module publishes it, but no acceptance test delivers the event to a receiver: artifact copied and cached, and the artifact_property, docker and build deleted events.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/webhook-event-types.md",
+        "docs/research/07-webhooks-retention-projects.md"
+      ],
+      "phase": "P19a",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/webhooks_producers_test.go",
+        "anchor": "TestAccWebhookUntestedEventsOverServer",
+        "proves": "Copying, caching, deleting a property, deleting a Docker tag and deleting a build each deliver the documented payload to a chi receiver."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EVENT-0005",
+      "title": "Produced release and distribution failure webhook events that no delivery test fires",
+      "current": "The delivery engine has a topic and the releases module publishes it, but no acceptance test delivers the event to a receiver: distribution distribute_aborted, distribute_failed and delete_failed, and destination and artifactory_release_bundle delete_failed.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/webhook-event-types.md",
+        "docs/research/07-webhooks-retention-projects.md"
+      ],
+      "phase": "P19a",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/peers/webhooks_release_test.go",
+        "anchor": "TestAccWebhookReleaseFailureEventsSQLite",
+        "proves": "An aborted and a failed distribution and a failed remote delete each deliver the documented payload from the source and the edge to a chi receiver."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EVENT-0006",
+      "title": "No webhook producer for the release_bundle_v2 domain",
+      "current": "A subscription is accepted, stored and applied by the Terraform provider; no event is ever delivered.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/webhook-event-types.md",
+        "docs/research/07-webhooks-retention-projects.md"
+      ],
+      "phase": "P24",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/webhooks_producers_test.go",
+        "anchor": "TestAccWebhookReleaseBundleV2EventsOverServer",
+        "proves": "Creating a release bundle v2 delivers the documented started and completed, or failed, payloads to a chi receiver."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EVENT-0007",
+      "title": "No webhook producer for the release_bundle_v2_promotion domain",
+      "current": "A subscription is accepted, stored and applied by the Terraform provider; no event is ever delivered.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/webhook-event-types.md",
+        "docs/research/07-webhooks-retention-projects.md"
+      ],
+      "phase": "P24",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/webhooks_producers_test.go",
+        "anchor": "TestAccWebhookReleaseBundleV2PromotionEventsOverServer",
+        "proves": "Promoting a release bundle v2 delivers the documented started and completed, or failed, payloads to a chi receiver."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EVENT-0008",
+      "title": "No webhook producer for the app_trust domain",
+      "current": "A subscription is accepted, stored and applied by the Terraform provider; no event is ever delivered.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/webhook-event-types.md",
+        "docs/research/07-webhooks-retention-projects.md"
+      ],
+      "phase": "P25",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/webhooks_producers_test.go",
+        "anchor": "TestAccWebhookAppTrustEventsOverServer",
+        "proves": "Each AppTrust gate evaluation, application, version and release operation delivers its documented payload to a chi receiver."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EVENT-0009",
+      "title": "No webhook producer for the xray_scan_status domain",
+      "current": "A subscription is accepted, stored and applied by the Terraform provider; no event is ever delivered.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/webhook-event-types.md",
+        "docs/research/07-webhooks-retention-projects.md"
+      ],
+      "phase": "P26",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/webhooks_producers_test.go",
+        "anchor": "TestAccWebhookXrayScanStatusEventsOverServer",
+        "proves": "A finished, failed, partial and unsupported scan each deliver the documented xray_scan_status payload to a chi receiver."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EVENT-0010",
+      "title": "No webhook producer for the curation domain",
+      "current": "A subscription is accepted, stored and applied by the Terraform provider; no event is ever delivered. The model accepts any non-empty event type, because the documented samples carry none [I].",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/webhook-event-types.md",
+        "docs/research/07-webhooks-retention-projects.md"
+      ],
+      "phase": "P27",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/app/webhooks_producers_test.go",
+        "anchor": "TestAccWebhookCurationEventsOverServer",
+        "proves": "A curation block, waiver and policy event each deliver the documented payload to a chi receiver."
+      },
+      "status": "open"
+    },
+    {
       "id": "GAP-FMT-0001",
       "title": "agentplugins signed Evidence on publish and native Claude Code install",
       "current": "jf agent plugins publish, install and update work against a local repository for the Cursor and VS Code harnesses; plugins carry no signed Evidence, and the Claude Code marketplace is checked over HTTP only, not with a native Claude Code install.",
