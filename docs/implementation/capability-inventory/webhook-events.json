@@ -1,0 +1,626 @@
+{
+  "schema": 1,
+  "kind": "webhook-event",
+  "rows": [
+    {
+      "subject": "app_trust/application_creation_completed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/application_creation_failed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/application_creation_started",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/application_deletion_completed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/application_deletion_failed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/application_deletion_started",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/application_update_completed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/application_update_failed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/application_update_started",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/entry_gate_evaluation_started",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/entry_gate_evaluation_validation_failed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/entry_gate_evaluation_validation_passed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/exit_gate_evaluation_started",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/exit_gate_evaluation_validation_failed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/exit_gate_evaluation_validation_passed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/release_completed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/release_failed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/release_started",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/version_creation_completed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/version_creation_failed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/version_creation_started",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/version_promotion_completed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/version_promotion_failed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "app_trust/version_promotion_started",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0008"
+    },
+    {
+      "subject": "artifact/cached",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-EVENT-0004",
+      "attrs": {
+        "topic": "artifact.cached"
+      }
+    },
+    {
+      "subject": "artifact/copied",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-EVENT-0004",
+      "attrs": {
+        "topic": "artifact.copied"
+      }
+    },
+    {
+      "subject": "artifact/deleted",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/app/webhooks_delivery_test.go",
+          "anchor": "TestAccWebhookDeliveryOverStores"
+        }
+      ],
+      "attrs": {
+        "topic": "artifact.deleted"
+      }
+    },
+    {
+      "subject": "artifact/deployed",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/app/webhooks_delivery_test.go",
+          "anchor": "TestAccWebhookDeliveryOverStores"
+        }
+      ],
+      "attrs": {
+        "topic": "artifact.deployed"
+      }
+    },
+    {
+      "subject": "artifact/moved",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/app/webhooks_delivery_test.go",
+          "anchor": "TestAccWebhookDeliveryOverStores"
+        }
+      ],
+      "attrs": {
+        "topic": "artifact.moved"
+      }
+    },
+    {
+      "subject": "artifact_lifecycle/archive",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0003"
+    },
+    {
+      "subject": "artifact_lifecycle/restore",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0003"
+    },
+    {
+      "subject": "artifact_property/added",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/app/webhooks_delivery_test.go",
+          "anchor": "TestAccWebhookDeliveryOverStores"
+        }
+      ],
+      "attrs": {
+        "topic": "property.added"
+      }
+    },
+    {
+      "subject": "artifact_property/deleted",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-EVENT-0004",
+      "attrs": {
+        "topic": "property.deleted"
+      }
+    },
+    {
+      "subject": "artifactory_release_bundle/delete_completed",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/peers/webhooks_release_test.go",
+          "anchor": "TestAccWebhookReleaseEventsSQLite"
+        }
+      ],
+      "attrs": {
+        "topic": "artifactory_release_bundle.delete_completed"
+      }
+    },
+    {
+      "subject": "artifactory_release_bundle/delete_failed",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-EVENT-0005",
+      "attrs": {
+        "topic": "artifactory_release_bundle.delete_failed"
+      }
+    },
+    {
+      "subject": "artifactory_release_bundle/delete_started",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/peers/webhooks_release_test.go",
+          "anchor": "TestAccWebhookReleaseEventsSQLite"
+        }
+      ],
+      "attrs": {
+        "topic": "artifactory_release_bundle.delete_started"
+      }
+    },
+    {
+      "subject": "artifactory_release_bundle/received",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/peers/webhooks_release_test.go",
+          "anchor": "TestAccWebhookReleaseEventsSQLite"
+        }
+      ],
+      "attrs": {
+        "topic": "artifactory_release_bundle.received"
+      }
+    },
+    {
+      "subject": "build/deleted",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-EVENT-0004",
+      "attrs": {
+        "topic": "build.deleted"
+      }
+    },
+    {
+      "subject": "build/promoted",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/app/webhooks_producers_test.go",
+          "anchor": "TestAccWebhookProducersOverServer"
+        }
+      ],
+      "attrs": {
+        "topic": "build.promoted"
+      }
+    },
+    {
+      "subject": "build/uploaded",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/app/webhooks_delivery_test.go",
+          "anchor": "TestAccWebhookDeliveryOverStores"
+        }
+      ],
+      "attrs": {
+        "topic": "build.uploaded"
+      }
+    },
+    {
+      "subject": "curation",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0010"
+    },
+    {
+      "subject": "destination/delete_completed",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/peers/webhooks_release_test.go",
+          "anchor": "TestAccWebhookReleaseEventsSQLite"
+        }
+      ],
+      "attrs": {
+        "topic": "destination.delete_completed"
+      }
+    },
+    {
+      "subject": "destination/delete_failed",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-EVENT-0005",
+      "attrs": {
+        "topic": "destination.delete_failed"
+      }
+    },
+    {
+      "subject": "destination/delete_started",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/peers/webhooks_release_test.go",
+          "anchor": "TestAccWebhookReleaseEventsSQLite"
+        }
+      ],
+      "attrs": {
+        "topic": "destination.delete_started"
+      }
+    },
+    {
+      "subject": "destination/received",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/peers/webhooks_release_test.go",
+          "anchor": "TestAccWebhookReleaseEventsSQLite"
+        }
+      ],
+      "attrs": {
+        "topic": "destination.received"
+      }
+    },
+    {
+      "subject": "distribution/delete_completed",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/peers/webhooks_release_test.go",
+          "anchor": "TestAccWebhookReleaseEventsSQLite"
+        }
+      ],
+      "attrs": {
+        "topic": "distribution.delete_completed"
+      }
+    },
+    {
+      "subject": "distribution/delete_failed",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-EVENT-0005",
+      "attrs": {
+        "topic": "distribution.delete_failed"
+      }
+    },
+    {
+      "subject": "distribution/delete_started",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/peers/webhooks_release_test.go",
+          "anchor": "TestAccWebhookReleaseEventsSQLite"
+        }
+      ],
+      "attrs": {
+        "topic": "distribution.delete_started"
+      }
+    },
+    {
+      "subject": "distribution/distribute_aborted",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-EVENT-0005",
+      "attrs": {
+        "topic": "distribution.distribute_aborted"
+      }
+    },
+    {
+      "subject": "distribution/distribute_completed",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/peers/webhooks_release_test.go",
+          "anchor": "TestAccWebhookReleaseEventsSQLite"
+        }
+      ],
+      "attrs": {
+        "topic": "distribution.distribute_completed"
+      }
+    },
+    {
+      "subject": "distribution/distribute_failed",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-EVENT-0005",
+      "attrs": {
+        "topic": "distribution.distribute_failed"
+      }
+    },
+    {
+      "subject": "distribution/distribute_started",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/peers/webhooks_release_test.go",
+          "anchor": "TestAccWebhookReleaseEventsSQLite"
+        }
+      ],
+      "attrs": {
+        "topic": "distribution.distribute_started"
+      }
+    },
+    {
+      "subject": "docker/deleted",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-EVENT-0004",
+      "attrs": {
+        "topic": "docker.deleted"
+      }
+    },
+    {
+      "subject": "docker/promoted",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/app/webhooks_producers_test.go",
+          "anchor": "TestAccWebhookProducersOverServer"
+        }
+      ],
+      "attrs": {
+        "topic": "docker.promoted"
+      }
+    },
+    {
+      "subject": "docker/pushed",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/app/webhooks_producers_test.go",
+          "anchor": "TestAccWebhookProducersOverServer"
+        }
+      ],
+      "attrs": {
+        "topic": "docker.pushed"
+      }
+    },
+    {
+      "subject": "release_bundle/created",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/peers/webhooks_release_test.go",
+          "anchor": "TestAccWebhookReleaseEventsSQLite"
+        }
+      ],
+      "attrs": {
+        "topic": "release_bundle.created"
+      }
+    },
+    {
+      "subject": "release_bundle/deleted",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/peers/webhooks_release_test.go",
+          "anchor": "TestAccWebhookReleaseEventsSQLite"
+        }
+      ],
+      "attrs": {
+        "topic": "release_bundle.deleted"
+      }
+    },
+    {
+      "subject": "release_bundle/signed",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/peers/webhooks_release_test.go",
+          "anchor": "TestAccWebhookReleaseEventsSQLite"
+        }
+      ],
+      "attrs": {
+        "topic": "release_bundle.signed"
+      }
+    },
+    {
+      "subject": "release_bundle_v2/release_bundle_v2_completed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0006"
+    },
+    {
+      "subject": "release_bundle_v2/release_bundle_v2_failed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0006"
+    },
+    {
+      "subject": "release_bundle_v2/release_bundle_v2_started",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0006"
+    },
+    {
+      "subject": "release_bundle_v2_promotion/release_bundle_v2_promotion_completed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0007"
+    },
+    {
+      "subject": "release_bundle_v2_promotion/release_bundle_v2_promotion_failed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0007"
+    },
+    {
+      "subject": "release_bundle_v2_promotion/release_bundle_v2_promotion_started",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0007"
+    },
+    {
+      "subject": "user/locked",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/app/webhooks_producers_test.go",
+          "anchor": "TestAccWebhookProducersOverServer"
+        }
+      ],
+      "attrs": {
+        "topic": "user.locked"
+      }
+    },
+    {
+      "subject": "xray_scan_status/done",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0009"
+    },
+    {
+      "subject": "xray_scan_status/failed",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0009"
+    },
+    {
+      "subject": "xray_scan_status/not_supported",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0009"
+    },
+    {
+      "subject": "xray_scan_status/partial",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EVENT-0009"
+    }
+  ]
+}

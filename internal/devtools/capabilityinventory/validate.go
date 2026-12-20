@@ -372,6 +372,10 @@ func (v *validator) row(k Kind, subject string, r Row) {
 	for _, name := range slices.Sorted(maps.Keys(r.Attrs)) {
 		if !slices.Contains(k.Attrs, name) {
 			v.report(k.File, subject, "attribute %q is not allowed for kind %s", name, k.Name)
+			continue
+		}
+		if runtimes, limited := k.AttrRuntimes[name]; limited && !slices.Contains(runtimes, r.Runtime) {
+			v.report(k.File, subject, "attribute %q is not allowed on a row with runtime %s", name, r.Runtime)
 		}
 	}
 }
