@@ -803,7 +803,7 @@ func TestUnitRenderAndDrift(t *testing.T) {
 	output := filepath.Join(root, filepath.FromSlash(gapsMarkdown))
 	check := func() []string {
 		var text []string
-		for _, p := range Check(dir, output, root) {
+		for _, p := range Check(dir, output, root, nil) {
 			text = append(text, p.String())
 		}
 		return text
@@ -909,7 +909,7 @@ func TestUnitCommittedInventoryIsValid(t *testing.T) {
 	if _, err := os.Stat(repopath.Path(t, inventoryDir+"/gaps.json")); err != nil {
 		t.Fatalf("capability inventory missing: %v", err)
 	}
-	for _, p := range Check(repopath.Path(t, inventoryDir), repopath.Path(t, gapsMarkdown), root) {
+	for _, p := range Check(repopath.Path(t, inventoryDir), repopath.Path(t, gapsMarkdown), root, nil) {
 		t.Error(p)
 	}
 }

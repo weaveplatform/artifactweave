@@ -19,6 +19,12 @@
 //   - -sync <KIND>, to create and refresh the rows of a kind from its source:
 //     formats reads docs/implementation/package-format-inventory.json and
 //     the client recipes under the root.
+//   - With -check: the unmapped lists of the directory, the API ledger, the
+//     parity baseline and the production Go source under the root, which the
+//     guards of internal/devtools/capabilityguard read; and -base <commit>,
+//     the commit whose lists the head's are compared with, read through git
+//     show. An empty or absent -base skips only those comparisons.
+//   - -write-unmapped <LIST>, to rewrite an unmapped list: gaps.
 //
 // # Outputs
 //
@@ -27,7 +33,14 @@
 //     by default (-output); then the inventory's problems, if any.
 //   - With -check: nothing is written; one problem per line on standard
 //     error and exit status 1 when the inventory breaks a rule of its schema,
-//     a file is not in canonical form or the committed Markdown differs.
+//     a file is not in canonical form, the committed Markdown differs, a
+//     guard finds an item with no mapped row and no list key, a row
+//     contradicts its source, a list key is stale or, against -base, a list
+//     grew. Without a commit to compare with, one line says the comparisons
+//     with the base were skipped.
+//   - With -write-unmapped: unmapped-<LIST>.json rewritten in canonical form
+//     as the items with no mapped row. It is for the pull request that
+//     introduces or shrinks a list; CI never passes it.
 //   - With -next: the next free ID of the area on standard output, such as
 //     GAP-ACC-0001.
 //   - With -sync: the kind's file and the rest of the directory rewritten in
@@ -42,12 +55,14 @@
 //     docs/research/decisions/0042-capability-scope-and-supersession.md.
 //   - https://github.com/weaveplatform/artifactweave/issues/2535
 //   - https://github.com/weaveplatform/artifactweave/issues/2538
+//   - https://github.com/weaveplatform/artifactweave/issues/2544
+//   - docs/testing/ci.md, "Capability inventory guards".
 //
 // # Status
 //
 // Implemented P20 (#2535, INV-01; #2538, INV-05 adds -sync formats and
-// rules F1 to F5). The check is strict: it accepts no row
-// without the gap its runtime requires. The guards against the router, the
-// specs and the client fixtures, and their unmapped lists, join the same
-// command with GRD-01 and GRD-03.
+// rules F1 to F5; #2544, GRD-01 adds the gap guard, -base and
+// -write-unmapped). A row may lack the gap its runtime requires only while a
+// guard's unmapped list names it. The client guard joins the same command
+// with GRD-03.
 package main

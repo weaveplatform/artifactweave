@@ -97,8 +97,14 @@ jobs:
       - name: Verify package format inventory
         run: go run ./tools/formatinventory -check
 
+      # An empty merge base (a manual dispatch, a release pull request, or a
+      # diff the planner could not resolve) is passed as it is: the command
+      # then skips only the comparisons with the base and says so. A fallback
+      # here would compare with a commit the pull request did not start from.
       - name: Verify capability inventory and guards
-        run: go run ./tools/capabilityinventory -check
+        env:
+          MERGE_BASE: ${{ steps.plan.outputs.merge_base }}
+        run: go run ./tools/capabilityinventory -check -base "$MERGE_BASE"
 
       - name: Verify client connection recipes
         run: |

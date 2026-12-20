@@ -10,7 +10,9 @@ remains the narrative.
 `go run ./tools/capabilityinventory -check` verifies everything on this page. It runs in the
 `Select CI tests` job of the quality gate on every pull request, whatever profile the job
 selects. The rules live in `internal/devtools/capabilityinventory`; this page and the tables in
-its `schema.go` are edited together.
+its `schema.go` are edited together. The same command runs the guards that compare the
+inventory with the repository; the [CI guide](../../testing/ci.md#capability-inventory-guards)
+describes them.
 
 Two things are recorded separately on every row, because a schema is not a capability
 ([definition of done](../definition-of-done.md#every-phase), item 5):
@@ -31,7 +33,7 @@ ticket that adds it registers it by name in the file table (`Files` in `schema.g
 | `README.md` | This schema reference | Not read |
 | `gaps.json` | The gap register | Decoded strictly; every gap rule below |
 | The ten kind files below | One file of rows per kind. A kind file may be absent; absent means zero rows | Decoded strictly; every row rule below |
-| `unmapped-*.json` | The guards' unmapped lists, `unmapped-gaps.json` and `unmapped-clients.json` | Valid JSON; the guard that adds the list owns its shape |
+| `unmapped-*.json` | The guards' [unmapped lists](#unmapped-lists): `unmapped-gaps.json` today, `unmapped-clients.json` with the client guard | Decoded strictly by the guards; only a registered list name is accepted |
 | `changes.json` | The change guard's record of changes that need an explanation | Valid JSON; the guard owns its shape |
 | `sources/` | Derived facts that a guard compares the inventory with, such as generated name lists | Every file under it is valid JSON; the ticket that adds a file owns its shape |
 
@@ -126,12 +128,46 @@ predicate `listed(kind, subject string) bool`; an unmapped row the predicate acc
 problem. A guard's unmapped list is the only way to be unmapped: no flag, environment variable
 or comment relaxes a rule.
 
-The unmapped lists belong to the guards, not to this schema: `unmapped-gaps.json` and
-`unmapped-clients.json`, in this directory, each holding keys in the `<kind> <subject>` form.
-The guards own the lists' shape, the rule that a listed item that is mapped is stale, the
-predicate they pass to `Validate`, and the comparison with the merge base that lets a list only
-shrink. An item with no row at all is also the guards' question. Until a guard exists the
-command passes a predicate that accepts nothing, so the check is strict.
+## Unmapped lists
+
+An unmapped list belongs to a guard, not to this schema. It names the items the guard found
+with no mapped row when the guard was introduced, so that the guard can be strict about
+everything else from its first day. The rules live in `internal/devtools/capabilityguard`.
+
+| List | File | Guard | Items |
+| --- | --- | --- | --- |
+| `gaps` | `unmapped-gaps.json` | Gap guard (GRD-01, [#2544](https://github.com/weaveplatform/artifactweave/issues/2544)) | Stubs, product refusals and absences, missing routes, parity exceptions and refusal sites |
+
+`gaps` is the only registered list name (`ListNames`). An `unmapped-*.json` file under any other
+name fails the check: a new list is accepted only when the same pull request registers its
+name, which is a reviewed code change.
+
+```json
+{
+  "schema": 1,
+  "keys": [
+    "operation GET /worker/api/v1/workers",
+    "refusal internal/app/router.go#NewRouter"
+  ]
+}
+```
+
+The file is decoded strictly. `schema` is 1; `keys` are sorted and unique; each key is
+`<kind> <subject>` with a registered kind. A key may name an item that has no row yet and
+whose kind file does not exist yet. Keys hold spaces, braces and colons and are compared as
+exact strings.
+
+- **What a key does.** A listed item may have no row, or a row that is not mapped. For a row
+  whose `runtime` requires a gap and has none, the key is the predicate `Validate` takes.
+- **Stale keys.** A key whose row is mapped, and a key whose item is no longer a gap and has
+  no row, fail the check until the key is removed.
+- **A list only shrinks.** In CI the check compares each list with the merge base
+  (`-check -base <commit>`); a key the head adds fails. A list that is absent at the base is
+  not growth, which is what lets the pull request that registers a list introduce it. A
+  ticket that maps items removes their keys in the same pull request and adds none.
+- **The generator.** `go run ./tools/capabilityinventory -write-unmapped gaps` rewrites the
+  list as the items that have no mapped row. It is for the pull request that introduces or
+  shrinks a list; CI never passes it.
 
 ## Gap register
 

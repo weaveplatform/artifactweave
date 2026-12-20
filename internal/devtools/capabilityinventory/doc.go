@@ -38,8 +38,8 @@
 //   - Canonical and Write: the canonical bytes of an inventory file, and the
 //     directory rewritten in that form.
 //   - Render: the review surface, docs/implementation/capability-gaps.md.
-//   - Check: Load, Validate with no predicate and the drift of the committed
-//     Markdown, for the command's -check.
+//   - Check: Load, Validate with the caller's predicate and the drift of the
+//     committed Markdown, for the command's -check.
 //   - Generate: the directory rewritten and the Markdown written, for the
 //     command without -check; nothing is written from a partial read.
 //   - NextID: the next free gap ID of an area.
@@ -82,9 +82,10 @@
 //
 // Implemented P20 (#2535, INV-01): the schema, the gap IDs and the checker.
 // P20 (#2538, INV-05): the format-class rows, rules F1 to F5, the client and
-// recipe attributes and the formats sync. The other rows, the guards against
-// other sources and the comparison with the merge base arrive with the other
-// P20 tickets.
+// recipe attributes and the formats sync. P20 (#2544, GRD-01): Check takes the
+// guards' listed predicate; the guards against other sources and the
+// comparison with the merge base are internal/devtools/capabilityguard. The
+// other rows arrive with the other P20 tickets.
 //
 // # Testing
 //

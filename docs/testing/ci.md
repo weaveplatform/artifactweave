@@ -82,6 +82,68 @@ multiple owners run full. Deployment templates and guides select the deployment 
 Deletions, renames, new or unmapped server tests, an unknown path, a test-kind
 inventory failure and an unavailable import graph select full or fail visibly.
 
+## Capability inventory guards
+
+The step `Verify capability inventory and guards` of the `Select CI tests` job runs
+`go run ./tools/capabilityinventory -check -base "$MERGE_BASE"` on every profile. It checks the
+[capability inventory](../implementation/capability-inventory/README.md)'s form, its rules and
+the generated `capability-gaps.md`, and then the guards of `internal/devtools/capabilityguard`,
+which compare the inventory with the repository. The guards are static: they read committed
+files and parse Go source, start no server and no container, and behave the same on every OS.
+
+`MERGE_BASE` is the `merge_base` output of the step `Select profile`. The planner writes it
+empty in four cases: a manual dispatch, a same-repository release-please pull request, a
+missing or invalid commit identity, and a diff that could not be resolved. The step passes the
+empty value as it is. The command then runs every static check, skips only the comparisons
+with the base, and prints
+`capabilityinventory: empty -base; comparisons with the base skipped`.
+
+### The gap guard
+
+The inventory's own checker validates the inventory against itself: a row that needs a gap
+has one. It cannot see what is missing from the inventory. The gap guard computes every place
+where artifactweave answers "not here" and requires a row for each.
+
+| Item | Source | Row it needs | `runtime` the row may have |
+|---|---|---|---|
+| stub | Each row of the API ledger, `docs/research/api-reliability/operations.json`, whose `state` begins `stub` | `operation <route>` | `stub` |
+| product refusal | Ledger rows whose handler is `internal/app.notSupported.func1` (`/xray/*`, `/lifecycle/*`, `/apptrust/*`, `/evidence/*`) | `operation <route>`, one per method | `refused` |
+| product absence | Ledger rows whose handler is `internal/app.notFound` (`/mc/*`) | `operation <route>`, one per method | `absent` |
+| missing route | Each key of `missing` in `api/parity-baseline.json` | `operation <key>` | any |
+| parity exception | Each finding of each key of `divergent` in `api/parity-baseline.json` | `parity-exception <key> :: <finding>` | any |
+| refusal site | Each top-level function or method, and each file's package-level `var` and `const` declarations, in hand-written production Go under `cmd/`, `internal/` and `pkg/` that names `apierror.ErrNotImplemented`, `apierror.NotSupported` or `http.StatusNotImplemented`, or in `internal/app` calls `notSupported` or `handwrittenStub` | `refusal <file>#<Func>`, `<file>#(<Recv>).<Method>` or `<file>#package` | `refused`, `delivered` or `binding` |
+
+The refusal scan leaves out `_test.go` and `*.gen.go` files, `internal/platform/gen/`,
+`internal/devtools/` and `testdata` directories, and the functions on the table `notRefusals`
+in `gaps.go`, which declare or forward the answer and are not refusals themselves. A subject
+names a function, not a line: reformatting, or a second 501 in the same function, changes
+nothing; renaming the function reports the old row and the new function.
+
+The guard trusts the ledger. `TestAccAPIReliabilityLedger` fails when the ledger differs from
+the router or when a spec's `x-tier: stub` disagrees with what is served, and any change under
+`internal/app` or `api/` selects the full profile, which runs it.
+
+**Mapped.** A row is mapped when it cites an open gap, or is `delivered` or `binding`. A row
+that merely exists is not mapped.
+
+**The list.** An item with no mapped row must be a key of
+`docs/implementation/capability-inventory/unmapped-gaps.json`, in the form `<kind> <subject>`.
+The list was cut when the guard was introduced and only shrinks: the ticket that maps items
+removes their keys in the same pull request. The inventory's README describes the
+[file form](../implementation/capability-inventory/README.md#unmapped-lists).
+
+The gap guard fails in four ways:
+
+| Failure | Message | Fix |
+|---|---|---|
+| Unmapped | `unmapped stub: operation GET /worker/api/v1/workers`, or `operation GET … has a row that is not mapped: cite an open gap` | Add a row that cites an open gap. Do not add a key to the list |
+| Wrong `runtime` | `operation GET … is "delivered" but the ledger records stub: 501`; for a `refusal` or `parity-exception` row with nothing behind it, `no 501 in that function; remove the row` or `not in api/parity-baseline.json; remove the row` | Correct the row's `runtime`, or remove the row |
+| Stale key | `stale unmapped key (mapped): operation …` or `stale unmapped key (no longer a gap): operation …` | Remove the key from the list |
+| List grew | `unmapped list gaps grew: <key>`; an `unmapped-*.json` whose name is not registered fails as `not a registered unmapped list` | Remove the key and add the row |
+
+Locally, `GOWORK=off go run ./tools/capabilityinventory -check -base origin/main` runs what CI
+runs. Without `-base` the comparisons with the base are skipped and one line says so.
+
 ## Quality-gate profiles
 
 The required `Quality gate` status runs on every PR and manual dispatch. Its
@@ -344,12 +406,9 @@ lifecycle cases also run in the `test/server/artifacts/agentpackages` suite.
 No new job is planned. `acceptance-peers`, planned here until P13, is now a
 current job: P13 adds its federated repository scenarios to it, P14 Access
 Federation and topology, and P15 release bundle distribution to an edge. The
-step `Verify capability inventory and guards` of the `Select CI tests` job runs
-`go run ./tools/capabilityinventory -check` on every profile: it checks the
-[capability inventory](../implementation/capability-inventory/README.md)'s form,
-its rules and the generated `capability-gaps.md`, and the guards against the
-router, the specs and the client fixtures join the same step with GRD-01
-([#2544](https://github.com/weaveplatform/artifactweave/issues/2544)) and GRD-03
+step `Verify capability inventory and guards` of the `Select CI tests` job is
+described under [Capability inventory guards](#capability-inventory-guards);
+the guard against the client fixtures joins the same step with GRD-03
 ([#2546](https://github.com/weaveplatform/artifactweave/issues/2546)). The
 [capability roadmap](../implementation/capability-roadmap.md) assigns the
 missing behaviors to phases through P41.
@@ -2157,6 +2216,7 @@ The `release-image-smoke` artifact retains the item results and both service log
 | `make accept` | The acceptance job (needs Docker). `ARTIFACTWEAVE_JF_BIN`, `ARTIFACTWEAVE_CRANE_BIN`, `ARTIFACTWEAVE_ORAS_BIN`, `ARTIFACTWEAVE_COSIGN_BIN`, `ARTIFACTWEAVE_HELM_BIN` and `ARTIFACTWEAVE_TERRAFORM_BIN` name the pinned `jf` (`.github/actions/jfrog-cli`) and `crane`, `oras`, `cosign`, `helm` and `terraform` (`.github/actions/registry-clients`); their scenarios skip without them, and the `docker` scenarios run on Linux only, where the daemon shares the binary's 127.0.0.1. `ARTIFACTWEAVE_NODE_IMAGE`, `ARTIFACTWEAVE_NPM12_IMAGE`, `ARTIFACTWEAVE_MAVEN_IMAGE`, `ARTIFACTWEAVE_MAVEN39_IMAGE`, `ARTIFACTWEAVE_PYTHON_IMAGE`, `ARTIFACTWEAVE_DOTNET_IMAGE` and `ARTIFACTWEAVE_DOTNET10_IMAGE` name the npm 11, npm 12, Maven 3.10, Maven 3.9, Python, newest .NET and .NET 10 images built from `test/acceptance/clients`, and their scenarios skip without them or off Linux. `jf npm`, `jf mvn` and `jf gradle` run the `npm`, `mvn` and `gradle` on `PATH` and skip without them. `ARTIFACTWEAVE_ACCEPT_TAGS` takes a godog tag expression, such as `~@gradle`. `ARTIFACTWEAVE_MAVEN_TOOLS` names the verified build-tool object cache; run `clients/maven-tools.py prepare` before Maven scenarios. The `@go` scenarios need only `go` on `PATH` |
 | `make oci-conformance` | The OCI conformance job (needs network the first time, to fetch and build the suite into `.tools/`); reports in `oci-report/` |
 | `make generate` | Regenerate servers and clients; CI fails on drift |
+| `GOWORK=off go run ./tools/capabilityinventory -check -base origin/main` | The step `Verify capability inventory and guards`: the inventory's rules, the guards and the comparison of the unmapped lists with `origin/main` |
 | `make terraform TERRAFORM_MODE=apply` | The terraform job (needs `terraform`; without the mode it only validates) |
 | `make deploy-check` | The deploy-terraform job (fetches pinned tools into `.tools/`; set `GITHUB_TOKEN` if tflint hits GitHub's rate limit) |
 | `test/smoke/run.sh <image>` | The release image job on Linux with Docker and the pinned clients |

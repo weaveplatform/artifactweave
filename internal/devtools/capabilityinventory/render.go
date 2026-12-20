@@ -147,13 +147,14 @@ func cell(s string) string {
 	return strings.NewReplacer("|", "\\|", "\r\n", " ", "\n", " ").Replace(s)
 }
 
-// Check is the strict command path: Load, Validate with a listed that
-// accepts nothing, and the comparison of the Markdown at output with Render.
-// It returns the problems of all three, sorted. dir is the inventory
-// directory, output the generated Markdown and root the repository root.
-func Check(dir, output, root string) []Problem {
+// Check is the command's -check path: Load, Validate and the comparison of
+// the Markdown at output with Render. It returns the problems of all three,
+// sorted. dir is the inventory directory, output the generated Markdown and
+// root the repository root. listed is Validate's: the guards' unmapped lists
+// (capabilityguard.Listed), or nil to accept no row without its gap.
+func Check(dir, output, root string, listed func(kind, subject string) bool) []Problem {
 	inv, problems := Load(dir)
-	problems = append(problems, Validate(inv, root, nil)...)
+	problems = append(problems, Validate(inv, root, listed)...)
 	committed, err := os.ReadFile(output)
 	// A checkout on Windows gives the Markdown CRLF line ends (.gitattributes
 	// pins LF for JSON only), which is not drift.
