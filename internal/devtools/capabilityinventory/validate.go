@@ -71,6 +71,7 @@ func Validate(inv Inventory, root string, listed func(kind, subject string) bool
 		}
 	}
 	v.formatRules()
+	v.clientWorkflowRules()
 	for _, g := range inv.Gaps.Gaps {
 		if g.Status == StatusOpen && !v.cited[g.ID] {
 			v.report(GapsFile, g.ID, "open gap is cited by no row")

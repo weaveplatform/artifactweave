@@ -68,6 +68,17 @@ type KindFile struct {
 	Schema int    `json:"schema"`
 	Kind   string `json:"kind"`
 	Rows   []Row  `json:"rows"`
+	// ReviewedLimitations is the kind-level list of a kind whose table entry
+	// sets ReviewedLimitations: the recorded limitations that are no gap.
+	ReviewedLimitations []ReviewedLimitation `json:"reviewed_limitations,omitempty"`
+}
+
+// ReviewedLimitation is a recorded client limitation that is not a gap: a
+// usage note or a constraint of the client itself, with the reason in one
+// line. Ref is a limitation reference, LimitationRef's form.
+type ReviewedLimitation struct {
+	Ref    string `json:"ref"`
+	Reason string `json:"reason"`
 }
 
 // Row is one inventory row: an item of its kind, whether a committed contract
@@ -163,6 +174,9 @@ type Kind struct {
 	// UnitEvidence is the unit_evidence flag: whether a TestUnit function
 	// resolves as evidence for the kind, beside TestAcc functions.
 	UnitEvidence bool
+	// ReviewedLimitations says whether the kind's file may carry the
+	// kind-level field reviewed_limitations.
+	ReviewedLimitations bool
 }
 
 // anySubject is the pattern of a kind whose subject form a later ticket
@@ -217,6 +231,10 @@ var Kinds = []Kind{
 		// finer workflow rows state their forms as alternatives here.
 		Subject:     anySubject,
 		SubjectForm: "<package type>/<L, R, V or F>/<publish or install>, or " + anySubjectForm,
+		// recipe is the type's recipe source, client the format inventory's
+		// client and limitation a sentence reference (LimitationRef).
+		Attrs:               []string{"client", "limitation", "recipe"},
+		ReviewedLimitations: true,
 	},
 	{
 		Name: "provider-resource",

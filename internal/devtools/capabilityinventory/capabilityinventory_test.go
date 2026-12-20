@@ -34,6 +34,10 @@ const (
 	gapOpen   = "GAP-ACC-0001"
 	gapClosed = "GAP-ACC-0002"
 	gapFormat = "GAP-FMT-0001"
+
+	// npmLimitation is the one limitation sentence of the fixture's npm
+	// recipe.
+	npmLimitation = "A repeated publish of an existing version is refused."
 )
 
 // fixture is a complete, valid inventory. A test changes it and writes it,
@@ -184,9 +188,10 @@ func validFixture() *fixture {
 			},
 		}}},
 		recipes: map[string]clientRecipe{"npm": {
-			Publish:  recipeOperation{Classes: "L"},
-			Install:  recipeOperation{Classes: "LV"},
-			Evidence: []recipeEvidence{{Path: recipePath}},
+			Publish:     recipeOperation{Classes: "L"},
+			Install:     recipeOperation{Classes: "LV"},
+			Limitations: []string{npmLimitation},
+			Evidence:    []recipeEvidence{{Path: recipePath}},
 		}},
 	}
 }
@@ -760,6 +765,69 @@ func TestUnitValidateRejects(t *testing.T) {
 				"a virtual_evidence path of the type or an evidence path of docs/client-recipes/src/npm.json",
 		},
 		{
+			name:   "C1: a client workflow subject in neither form",
+			mutate: func(f *fixture) { f.addRow(clientKind, clientCell("npm/publish")) },
+			want:   "client-workflows.json: npm/publish: subject does not match the form of kind client-workflow",
+		},
+		{
+			name: "C2: a recipe attribute that names no recipe source",
+			mutate: func(f *fixture) {
+				r := clientCell("npm/L/publish")
+				r.Attrs["recipe"] = recipeDir + "/missing.json"
+				f.addRow(clientKind, r)
+			},
+			want: `npm/L/publish: C2: attribute recipe "docs/client-recipes/src/missing.json" is not an existing file under ` +
+				recipeDir + "/",
+		},
+		{
+			name: "C3: delivered client evidence in a file no format source lists",
+			mutate: func(f *fixture) {
+				r := clientCell("npm/L/publish")
+				r.Evidence = []Evidence{{Path: "test/acceptance/features/other.feature", Anchor: "Elsewhere"}}
+				f.addRow(clientKind, r)
+			},
+			after: func(t *testing.T, root string) {
+				writeFile(t, root, "test/acceptance/features/other.feature", "Feature: Other\n\n  Scenario: Elsewhere\n")
+			},
+			want: `npm/L/publish: C3: evidence path "test/acceptance/features/other.feature" is not the type's evidence file, ` +
+				"a virtual_evidence path of the type or an evidence path of docs/client-recipes/src/npm.json",
+		},
+		{
+			name: "C4: a row of a type with a recipe source and no recipe attribute",
+			mutate: func(f *fixture) {
+				r := clientCell("npm/L/publish")
+				delete(r.Attrs, "recipe")
+				f.addRow(clientKind, r)
+			},
+			want: "npm/L/publish: C4: type npm has the recipe source " + npmRecipe + ", which attribute recipe names",
+		},
+		{
+			name: "C5: a cell row with no client attribute",
+			mutate: func(f *fixture) {
+				r := clientCell("npm/L/publish")
+				delete(r.Attrs, "client")
+				f.addRow(clientKind, r)
+			},
+			want: `npm/L/publish: C5: a cell row names the format inventory's client "npm" in attribute client`,
+		},
+		{
+			name: "C6: a limitation reference that matches no sentence",
+			mutate: func(f *fixture) {
+				r := clientCell("npm/L/publish")
+				r.Attrs["limitation"] = "npm#000000000000"
+				f.addRow(clientKind, r)
+			},
+			want: `npm/L/publish: C6: attribute limitation "npm#000000000000" matches no limitation sentence of ` + npmRecipe,
+		},
+		{
+			name: "C7: a reviewed limitation with no reason",
+			mutate: func(f *fixture) {
+				f.addRow(clientKind, clientCell("npm/L/publish"))
+				f.extra[0].ReviewedLimitations = []ReviewedLimitation{{Ref: LimitationRef("npm", npmLimitation)}}
+			},
+			want: "client-workflows.json: " + LimitationRef("npm", npmLimitation) + ": C7: reviewed limitation has no reason",
+		},
+		{
 			name:  "the format inventory does not decode",
 			after: func(t *testing.T, root string) { writeFile(t, root, FormatInventoryPath, "{") },
 			want: "formats.json: the format rules cannot read their sources: " + FormatInventoryPath +
@@ -1016,9 +1084,10 @@ func TestUnitKindTable(t *testing.T) {
 			t.Errorf("kind %q: file %q is repeated or a field is empty", k.Name, k.File)
 		}
 		files[k.File] = true
-		// INV-09 sets the worker-action and webhook-event forms and INV-05
-		// allows the format-class attributes; every other kind still has
-		// INV-01's: no attribute and the flag off.
+		// INV-09 sets the worker-action and webhook-event forms, INV-05
+		// allows the format-class attributes and INV-06 the client-workflow
+		// ones; every other kind still has INV-01's: no attribute and the
+		// flag off.
 		want := map[string]struct {
 			attrs    []string
 			runtimes map[string][]string
@@ -1036,6 +1105,9 @@ func TestUnitKindTable(t *testing.T) {
 			"format-class": {
 				attrs: []string{"client", "recipe"},
 			},
+			"client-workflow": {
+				attrs: []string{"client", "limitation", "recipe"},
+			},
 		}[k.Name]
 		if k.UnitEvidence != want.unit || !slices.Equal(k.Attrs, want.attrs) ||
 			len(k.AttrRuntimes) != len(want.runtimes) {
@@ -1045,6 +1117,9 @@ func TestUnitKindTable(t *testing.T) {
 			if !slices.Equal(k.AttrRuntimes[name], runtimes) {
 				t.Errorf("kind %s: attribute %s is limited to %v, want %v", k.Name, name, k.AttrRuntimes[name], runtimes)
 			}
+		}
+		if k.ReviewedLimitations != (k.Name == "client-workflow") {
+			t.Errorf("kind %s: reviewed_limitations allowed = %t", k.Name, k.ReviewedLimitations)
 		}
 		if k.Binding != (k.Name == "operation" || k.Name == "refusal") {
 			t.Errorf("kind %s: binding allowed = %t", k.Name, k.Binding)
@@ -1083,8 +1158,14 @@ func TestUnitKindTable(t *testing.T) {
 		{"webhook-event", "artifact/deployed/x", false},
 		{"deviation", devID(9), true},
 		{"deviation", "DV-9", false},
-		{"client-workflow", "npm/local/publish", true},
 		{"client-workflow", "npm/F/publish", true},
+		{"client-workflow", "npm/limitation/virtual-search", true},
+		{"client-workflow", "npm/limitation/sumdb", true},
+		{"client-workflow", "npm/local/publish", false},
+		{"client-workflow", "npm/F/yank", false},
+		{"client-workflow", "npm/limitation/Virtual-Search", false},
+		{"client-workflow", "npm/limitation/-search", false},
+		{"client-workflow", "npm/limitation/", false},
 		{"provider-resource", "jfrog/artifactory/resource/artifactory_local_npm_repository", true},
 		{"provider-resource", "jfrog/platform/data/platform_oidc_configuration", true},
 		{"provider-resource", "jfrog/artifactory/artifactory_local_npm_repository", false},
