@@ -40,6 +40,8 @@
     "client-workflow bower/R/install",
     "client-workflow bower/V/install",
     "client-workflow bower/V/publish",
+    "client-workflow buildinfo/F/install",
+    "client-workflow buildinfo/F/publish",
     "client-workflow cargo/F/install",
     "client-workflow cargo/F/publish",
     "client-workflow cargo/L/install",
