@@ -54,7 +54,15 @@ var (
 	ErrMissingFamily = errors.New("specoracle: API family missing from the oracle cache")
 	// ErrNoFamilies marks a manifest written before Fetch recorded families,
 	// which cannot show whether one is missing.
-	ErrNoFamilies   = errors.New("specoracle: manifest records no API families")
+	ErrNoFamilies = errors.New("specoracle: manifest records no API families")
+	// ErrUncataloguedFamily is wrapped once for each family index the docs
+	// site lists that the source catalogue has no row for.
+	ErrUncataloguedFamily = errors.New(
+		"specoracle: the docs site lists an API family the source catalogue lacks",
+	)
+	// ErrSiteIndex marks a manifest that cannot show what the docs site
+	// lists: the site index failed, or the fetch did not read one.
+	ErrSiteIndex    = errors.New("specoracle: the docs site index was not read")
 	errNoKnownPages = errors.New("no page of the family is known from an earlier fetch")
 	errNoParent     = errors.New("index has no parent llms.txt")
 	errNotInParent  = errors.New("no section of the parent index lists a known page of the family")
@@ -101,6 +109,51 @@ func CheckFamilies(cacheDir string) error {
 			errs,
 			fmt.Errorf("%w: %s, index %s: %s", ErrMissingFamily, fam.Family, fam.Index, why),
 		)
+	}
+	return errors.Join(errs...)
+}
+
+// UncataloguedError names one family index the docs site lists and the
+// source catalogue lacks. It unwraps to ErrUncataloguedFamily.
+type UncataloguedError struct {
+	// Index is the family's llms.txt as the site index links it.
+	Index string
+}
+
+func (e *UncataloguedError) Error() string {
+	return ErrUncataloguedFamily.Error() + ": " + e.Index
+}
+
+func (e *UncataloguedError) Unwrap() error { return ErrUncataloguedFamily }
+
+// CheckListed returns an error for each family index the docs site listed
+// at the last fetch into cacheDir that is not among catalogued, the index
+// URLs of the source catalogue's rows. It checks one direction only: the
+// catalogue also keeps retired indexes the site no longer lists. A manifest
+// that cannot show what the site lists is an error wrapping ErrSiteIndex,
+// never a pass: otherwise a failed site index, or a cache fetched before
+// Fetch read one, would hide a family JFrog added.
+func CheckListed(cacheDir string, catalogued []string) error {
+	m, err := ReadManifest(cacheDir)
+	if err != nil {
+		return err
+	}
+	if m.ListedError != "" {
+		return fmt.Errorf("%w: %s", ErrSiteIndex, m.ListedError)
+	}
+	if len(m.Listed) == 0 {
+		return fmt.Errorf("%w: the manifest in %s lists no family; run make oracle-fetch again",
+			ErrSiteIndex, cacheDir)
+	}
+	have := make(map[string]bool, len(catalogued))
+	for _, index := range catalogued {
+		have[index] = true
+	}
+	var errs []error
+	for _, index := range m.Listed {
+		if !have[index] {
+			errs = append(errs, &UncataloguedError{Index: index})
+		}
 	}
 	return errors.Join(errs...)
 }

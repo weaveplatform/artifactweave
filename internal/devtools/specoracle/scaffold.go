@@ -150,7 +150,7 @@ func foreignShapes(blocks []block) map[string]map[string]bool {
 }
 
 func (s *scaffolder) addBlock(b block) {
-	base := serverBasePath(b.doc)
+	base := familyBasePath(b.family, b.doc)
 	comps, _ := b.doc["components"].(map[string]any)
 	rename := s.registerComponents(comps, b.page)
 	paths, _ := b.doc["paths"].(map[string]any)
