@@ -77,7 +77,9 @@
 //     merely exists is not enough.
 //   - An unmapped list only shrinks: a key is never added after the pull
 //     request that registers the list, and a key whose item is mapped, or is
-//     gone and has no row, must be removed.
+//     gone and has no row, must be removed. A key whose item the merge base
+//     itself derives unmapped is not added by the pull request: it catches
+//     up a list that was stale at the base, and Growth accepts it.
 //   - A gap is never deleted and its ID never reused: no record excuses a
 //     gap the head lacks, and a gap whose phase or acceptance test changed
 //     needs a record, which is what a reused number looks like.

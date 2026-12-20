@@ -346,11 +346,11 @@
       "subject": "internal/artifacts/adapters/http/itemkit/reindex.go#(*Kit).OperationRepo",
       "schema": "not-applicable",
       "runtime": "refused",
-      "gap": "GAP-FMT-0022",
+      "gap": "GAP-FMT-0023",
       "attrs": {
         "status": "501"
       },
-      "note": "A reindex of a class 7.x reindexes and artifactweave does not: a remote pub repository, and a remote RPM repository (GAP-FMT-0028)."
+      "note": "A reindex of a class 7.x reindexes and artifactweave does not: a remote pub repository, and a remote RPM repository (GAP-FMT-0029)."
     },
     {
       "subject": "internal/artifacts/adapters/http/itemkit/reindex.go#(*Kit).ReindexAs",
@@ -418,7 +418,7 @@
       "subject": "internal/artifacts/adapters/http/pkgroute/pkgroute.go#(*Kit).resolve",
       "schema": "not-applicable",
       "runtime": "refused",
-      "gap": "GAP-FMT-0025",
+      "gap": "GAP-FMT-0026",
       "attrs": {
         "status": "501"
       },
@@ -597,7 +597,7 @@
       "subject": "internal/artifacts/ecosystem/npm/http/virtual.go#(handler).virtualRouteGate",
       "schema": "not-applicable",
       "runtime": "refused",
-      "gap": "GAP-FMT-0026",
+      "gap": "GAP-FMT-0027",
       "attrs": {
         "status": "501"
       }
@@ -606,7 +606,7 @@
       "subject": "internal/artifacts/ecosystem/nuget/http/virtual.go#(handler).virtualV3",
       "schema": "not-applicable",
       "runtime": "refused",
-      "gap": "GAP-FMT-0027",
+      "gap": "GAP-FMT-0028",
       "attrs": {
         "status": "501"
       }
@@ -615,7 +615,7 @@
       "subject": "internal/artifacts/ecosystem/nuget/http/virtual_v2.go#(handler).virtualV2",
       "schema": "not-applicable",
       "runtime": "refused",
-      "gap": "GAP-FMT-0027",
+      "gap": "GAP-FMT-0028",
       "attrs": {
         "status": "501"
       }

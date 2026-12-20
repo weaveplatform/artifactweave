@@ -12078,7 +12078,7 @@ paths:
       x-idempotency: safe
       x-cost: ordinary
     post:
-      description: 'Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.'
+      description: 'Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.'
       operationId: updateRepositoryConfiguration
       parameters:
         - $ref: '#/components/parameters/repoKey'
@@ -28715,6 +28715,7 @@ components:
         - skills
         - agentplugins
         - agentpackages
+        - buildinfo
       type: string
     PackageTypeLocal:
       description: Package types a local repository may serve. Every type is allowed except vcs, p2, aieditorextensions and jetbrainsplugins.

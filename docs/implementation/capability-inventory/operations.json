@@ -13777,7 +13777,7 @@
       "subject": "POST /artifactory/api/deb/indexCached/{repoKey}",
       "schema": "present",
       "runtime": "stub",
-      "gap": "GAP-FMT-0023",
+      "gap": "GAP-FMT-0024",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "calculateCachedRemoteDebianRepositoryCoordinates",
@@ -14720,7 +14720,7 @@
       "subject": "POST /artifactory/api/maven",
       "schema": "present",
       "runtime": "stub",
-      "gap": "GAP-FMT-0024",
+      "gap": "GAP-FMT-0025",
       "attrs": {
         "ledger_state": "stub: 501",
         "operation_id": "calculateMavenIndex",
@@ -14892,7 +14892,7 @@
       "subject": "POST /artifactory/api/nuget/{repoKey}/reindex",
       "schema": "present",
       "runtime": "partial",
-      "gap": "GAP-FMT-0021",
+      "gap": "GAP-FMT-0022",
       "attrs": {
         "ledger_state": "partial: handler enforces the contract's limitations",
         "operation_id": "calculateNuGetRepositoryMetadata",
@@ -14980,7 +14980,7 @@
       "subject": "POST /artifactory/api/pub/{repoKey}/reindex",
       "schema": "present",
       "runtime": "partial",
-      "gap": "GAP-FMT-0022",
+      "gap": "GAP-FMT-0023",
       "attrs": {
         "ledger_state": "partial: handler enforces the contract's limitations",
         "operation_id": "calculatePubRepositoryMetadata",
@@ -16438,7 +16438,7 @@
       "subject": "POST /artifactory/api/yum/{repoKey}",
       "schema": "present",
       "runtime": "partial",
-      "gap": "GAP-FMT-0028",
+      "gap": "GAP-FMT-0029",
       "evidence": [
         {
           "path": "docs/research/api-reliability/operations.json",

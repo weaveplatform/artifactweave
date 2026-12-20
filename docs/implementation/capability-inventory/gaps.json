@@ -1283,6 +1283,23 @@
     },
     {
       "id": "GAP-FMT-0021",
+      "title": "federated build-info repositories",
+      "current": "The repository API accepts a federated buildinfo repository, as the federated package-type page lists the type, and stores and echoes it. POST federation/migrate converts artifactory-build-info or a project's <project>-build-info to federated, as 7.x does (RTFACT-29474), and the build API keeps publishing to it. The build API never publishes to any other federated build-info repository, and that the other members of a federation serve the runs is unproved.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types",
+        "https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-29474"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/builds.feature",
+        "anchor": "a build published to a federated build-info repository reaches every member",
+        "proves": "jf rt build-publish to a federated build-info repository stores the run, and the other members of the federation serve it as a live Artifactory 7.x does."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0022",
       "title": "nuget reindex of a virtual repository",
       "current": "POST /artifactory/api/nuget/{repoKey}/reindex answers 501 for a virtual repository; local, federated and remote repositories are reindexed.",
       "contract": [
@@ -1299,7 +1316,7 @@
       "status": "open"
     },
     {
-      "id": "GAP-FMT-0022",
+      "id": "GAP-FMT-0023",
       "title": "pub reindex of a remote repository",
       "current": "POST /artifactory/api/pub/{repoKey}/reindex answers 501 \"is a remote repository, which artifactweave does not reindex yet\" for a remote repository or its cache; local and one-node federated repositories are reindexed.",
       "contract": [
@@ -1316,7 +1333,7 @@
       "status": "open"
     },
     {
-      "id": "GAP-FMT-0023",
+      "id": "GAP-FMT-0024",
       "title": "debian index of a cached remote repository",
       "current": "1 operation answers 501 in the Artifactory error envelope: calculateCachedRemoteDebianRepositoryCoordinates. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
       "contract": [
@@ -1333,7 +1350,7 @@
       "status": "open"
     },
     {
-      "id": "GAP-FMT-0024",
+      "id": "GAP-FMT-0025",
       "title": "Maven index calculation",
       "current": "1 operation answers 501 in the Artifactory error envelope: calculateMavenIndex. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
       "contract": [
@@ -1350,7 +1367,7 @@
       "status": "open"
     },
     {
-      "id": "GAP-FMT-0025",
+      "id": "GAP-FMT-0026",
       "title": "native API of a repository class that a format serves only as a member of another class",
       "current": "A request through a format's native API for a repository whose class the format does not serve there answers 501 with the message \"'<key>' is a <class> repository, which artifactweave does not serve through the <format> API yet\".",
       "contract": [
@@ -1367,7 +1384,7 @@
       "status": "open"
     },
     {
-      "id": "GAP-FMT-0026",
+      "id": "GAP-FMT-0027",
       "title": "npm operations on a virtual repository outside the served reads",
       "current": "An npm request to a virtual repository that is not one of the served routes answers 501 with the message \"'<key>' is a virtual repository, which artifactweave does not serve through the npm API yet\".",
       "contract": [
@@ -1384,7 +1401,7 @@
       "status": "open"
     },
     {
-      "id": "GAP-FMT-0027",
+      "id": "GAP-FMT-0028",
       "title": "nuget operations on a virtual repository outside the served reads and publish",
       "current": "A NuGet v2 or v3 request to a virtual repository outside the served resources answers 501 with the message \"'<key>' is a virtual repository, which artifactweave does not serve through the nuget/v3 API yet\" (nuget/v2 on the v2 routes).",
       "contract": [
@@ -1400,7 +1417,7 @@
       "status": "open"
     },
     {
-      "id": "GAP-FMT-0028",
+      "id": "GAP-FMT-0029",
       "title": "rpm metadata calculation of a remote repository",
       "current": "POST /artifactory/api/yum/{repoKey} for a remote RPM repository answers 501 with the message \"'<key>' is a remote repository, which artifactweave does not reindex yet\"; local, federated and virtual repositories are calculated.",
       "contract": [
@@ -1417,7 +1434,7 @@
       "status": "open"
     },
     {
-      "id": "GAP-FMT-0029",
+      "id": "GAP-FMT-0030",
       "title": "docker catalog and tag list errors carry no `errors[].status`",
       "current": "GET /artifactory/api/docker/{repoKey}/v2/_catalog and .../tags/list answer their 400, 401, 403, 404 and 500 in the registry envelope {\"errors\":[{\"code\",\"message\",\"detail\"}]}, without the `status` property JFrog's pages declare. DV-153 records the difference.",
       "contract": [
@@ -1435,7 +1452,7 @@
       "status": "open"
     },
     {
-      "id": "GAP-FMT-0030",
+      "id": "GAP-FMT-0031",
       "title": "puppet v3 lists nest the paging fields under `pagination`",
       "current": "GET /artifactory/api/puppet/{repoKey}/v3/modules and .../v3/releases answer 200 with limit, offset, previous, current, next and total under the object `pagination`, the Forge's shape, and not at the top level where JFrog's schema draws them. JFrog's own sample answer nests them; which of the two 7.x sends is inferred.",
       "contract": [

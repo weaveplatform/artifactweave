@@ -1,9 +1,11 @@
 package main
 
 import (
+	"archive/tar"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -146,7 +148,7 @@ func checkAll(dir, output, root string, baseGiven bool, base string) []capabilit
 			}
 			before[name] = keys
 		}
-		problems = append(problems, capabilityguard.Growth(before, lists)...)
+		problems = append(problems, capabilityguard.Growth(before, lists, derivedAtBase(root, base, baseInv))...)
 	}
 	return problems
 }
@@ -200,6 +202,98 @@ func inventoryAtBase(dir, base string) (capabilityinventory.Inventory, []capabil
 	return inv, baseLog
 }
 
+// derivedAtBase returns, by list name, the keys the commit base derives
+// unmapped from its own sources and inventory. A guard whose sources the
+// base cannot be read for derives nothing, which keeps Growth strict.
+func derivedAtBase(root, base string, inv capabilityinventory.Inventory) map[string][]string {
+	tmp, err := os.MkdirTemp("", "capabilityinventory-sources-")
+	if err != nil {
+		fail(err)
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
+	if err := extractAtBase(root, base, tmp); err != nil {
+		fail(err)
+	}
+	derived := map[string][]string{}
+	for _, name := range capabilityguard.ListNames {
+		items, err := guardItems(name, tmp)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "capabilityinventory: the %s guard's sources at %s do not read (%v); no key of its list counts as derived there\n", name, base, err)
+			continue
+		}
+		derived[name] = capabilityguard.Unmapped(inv, items)
+	}
+	return derived
+}
+
+// extractAtBase writes the guards' sources as the commit base has them into
+// dir. git runs in the repository, never in dir; a source path the commit
+// lacks is left out, because git archive refuses a path it does not have.
+func extractAtBase(root, base, dir string) error {
+	// #nosec G204 -- as in showAtBase: the developer's own checkout and -base.
+	list := exec.Command("git", append([]string{"-C", root, "ls-tree", "--name-only", base, "--"}, capabilityguard.SourcePaths...)...)
+	list.Stderr = os.Stderr
+	names, err := list.Output()
+	if err != nil {
+		return fmt.Errorf("git ls-tree %s: %w", base, err)
+	}
+	paths := strings.Fields(string(names))
+	if len(paths) == 0 {
+		return nil
+	}
+	// #nosec G204 -- as above.
+	archive := exec.Command("git", append([]string{"-C", root, "archive", "--format=tar", base, "--"}, paths...)...)
+	archive.Stderr = os.Stderr
+	out, err := archive.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	if err := archive.Start(); err != nil {
+		return fmt.Errorf("git archive %s: %w", base, err)
+	}
+	readErr := untar(out, dir)
+	// The rest of the stream is drained so that git is not left blocked on
+	// a full pipe when untar stops early.
+	_, _ = io.Copy(io.Discard, out)
+	if err := archive.Wait(); err != nil {
+		return fmt.Errorf("git archive %s: %w", base, err)
+	}
+	return readErr
+}
+
+// untar writes the regular files of the tar stream r under dir.
+func untar(r io.Reader, dir string) error {
+	tr := tar.NewReader(r)
+	for {
+		header, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("read git archive: %w", err)
+		}
+		if header.Typeflag != tar.TypeReg {
+			continue
+		}
+		if !filepath.IsLocal(header.Name) {
+			return fmt.Errorf("git archive: %w: %q", errArchivePath, header.Name)
+		}
+		target := filepath.Join(dir, filepath.FromSlash(header.Name))
+		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
+			return err
+		}
+		file, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+		if err != nil {
+			return err
+		}
+		// #nosec G110 -- the archive is git's own output of the repository.
+		_, copyErr := io.Copy(file, tr)
+		if err := errors.Join(copyErr, file.Close()); err != nil {
+			return err
+		}
+	}
+}
+
 // guardItems returns the live set of the guard that owns the named list.
 func guardItems(list, root string) ([]capabilityguard.Item, error) {
 	switch list {
@@ -247,6 +341,7 @@ var (
 	errNoGuard        = errors.New("no guard owns the unmapped list")
 	errBaseWithSchema = errors.New("-provider-schema compares the name list only and takes no -base")
 	errNoBase         = errors.New("is not a commit of this repository")
+	errArchivePath    = errors.New("a path outside the archive")
 )
 
 // showAtBase returns the content of the file name of the inventory directory
