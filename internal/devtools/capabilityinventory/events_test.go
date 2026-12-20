@@ -20,6 +20,8 @@ var phaseName = regexp.MustCompile(`^P[0-9]+[a-z]?$`)
 // status" table, keyed by the phase that begins the row's first cell.
 func buildStatus(plan string) map[string]string {
 	status := map[string]string{}
+	// A Windows checkout gives the plan CRLF line ends.
+	plan = strings.ReplaceAll(plan, "\r\n", "\n")
 	_, section, found := strings.Cut(plan, "\n## Build status\n")
 	if !found {
 		return status
