@@ -45,8 +45,8 @@
 //     deviations.json, the retired and skipped numbers, the dispositions of
 //     capability-limiting rows, the DV references across the tree and the
 //     drift of the register's generated table.
-//   - Check: Load, Validate with no predicate, CheckDeviations and the
-//     drift of the committed Markdown, for the command's -check.
+//   - Check: Load, Validate with the caller's predicate, CheckDeviations and
+//     the drift of the committed Markdown, for the command's -check.
 //   - Generate: the directory rewritten, the Markdown written and the
 //     register's generated table rewritten, for the command without -check;
 //     nothing is written from a partial read.
@@ -103,9 +103,10 @@
 // action matrix and to the webhook model and topics. MAP-03 (#2540) adds
 // deviations.json, the deviation kind and its DEV gaps, and the register
 // rules. INV-05 (#2538) adds the format-class rows, rules F1 to F5, the
-// client and recipe attributes and the formats sync. The other rows, the
-// guards against other sources and the comparison with the merge base
-// arrive with the other P20 tickets.
+// client and recipe attributes and the formats sync. GRD-01 (#2544): Check
+// takes the guards' listed predicate; the guards against other sources and
+// the comparison with the merge base are internal/devtools/capabilityguard.
+// The other rows arrive with the other P20 tickets.
 //
 // # Testing
 //

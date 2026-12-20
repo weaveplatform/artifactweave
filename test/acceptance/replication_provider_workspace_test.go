@@ -20,7 +20,12 @@ func TestUnitReplicationProviderFollowsDriverWorkspace(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(bin, "go"), "#!/bin/sh\ncase $2 in GOOS) echo darwin;; GOARCH) echo arm64;; *) exit 1;; esac\n")
+	// The driver calls go three ways before it validates: the platform pair
+	// and the provider schema reducer (go -C <root> run
+	// ./tools/capabilityinventory). The reducer's own check is the terraform
+	// job's; here it only has to be the one other call the stub accepts.
+	write(filepath.Join(bin, "go"), "#!/bin/sh\ncase $2 in GOOS) echo darwin;; GOARCH) echo arm64;; "+
+		"*) [ \"$1 $3 $4\" = '-C run ./tools/capabilityinventory' ] || exit 1;; esac\n")
 	program := filepath.Join(bin, "terraform")
 	write(program, `#!/usr/bin/env python3
 import json, os, pathlib, sys

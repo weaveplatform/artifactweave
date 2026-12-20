@@ -10,7 +10,9 @@ remains the narrative.
 `go run ./tools/capabilityinventory -check` verifies everything on this page. It runs in the
 `Select CI tests` job of the quality gate on every pull request, whatever profile the job
 selects. The rules live in `internal/devtools/capabilityinventory`; this page and the tables in
-its `schema.go` are edited together.
+its `schema.go` are edited together. The same command runs the guards that compare the
+inventory with the repository; the [CI guide](../../testing/ci.md#capability-inventory-guards)
+describes them.
 
 Two things are recorded separately on every row, because a schema is not a capability
 ([definition of done](../definition-of-done.md#every-phase), item 5):
@@ -31,10 +33,10 @@ ticket that adds it registers it by name in the file table (`Files` in `schema.g
 | `README.md` | This schema reference | Not read |
 | `gaps.json` | The gap register | Decoded strictly; every gap rule below |
 | The eleven kind files below | One file of rows per kind. A kind file may be absent; absent means zero rows | Decoded strictly; every row rule below |
-| `unmapped-*.json` | The guards' unmapped lists, `unmapped-gaps.json` and `unmapped-clients.json` | Valid JSON; the guard that adds the list owns its shape |
-| `changes.json` | The change guard's record of changes that need an explanation | Valid JSON; the guard owns its shape |
+| `unmapped-*.json` | The guards' [unmapped lists](#unmapped-lists): `unmapped-gaps.json` and `unmapped-clients.json` | Decoded strictly by the guards; only a registered list name is accepted |
+| `changes.json` | The change guard's [change records](#changing-a-row-or-a-gap-when-a-change-record-is-required) | Decoded strictly by the change guard; canonical form; append-only against the merge base |
 | `deviations.json` | The classification of every row of the [deviations register](../deviations.md) | Decoded strictly; every rule of [Deviations](#deviations) |
-| `sources/` | Derived facts that a guard compares the inventory with, such as generated name lists | Every file under it is valid JSON; the ticket that adds a file owns its shape |
+| `sources/` | Generated name lists that a guard compares the inventory with. Each is checked for drift by the job that has its tool: `sources/provider-schema.json`, the resource and data source names of the pinned JFrog Terraform providers, by the `terraform` job | Every file under it is valid JSON; the guard that reads a file decodes it strictly |
 
 Only derived facts are committed: names, paths, counts and the project's own wording. A
 contract is cited by URL or path and never copied.
@@ -49,8 +51,8 @@ One file per kind. Unknown keys are rejected everywhere.
 | `refusal` | `refusals.json` | `<repository path of a .go file>#<enclosing top-level function>`, the function written `Func` or `(Recv).Method`, or `package` for a package-level declaration | yes | off | none |
 | `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | none |
 | `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
-| `client-workflow` | `client-workflows.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
-| `provider-resource` | `provider-resources.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
+| `client-workflow` | `client-workflows.json` | `<package type>/<L, R, V or F>/<publish or install>` for a format cell, which the client guard checks. Otherwise non-empty with no leading or trailing space, until the tickets that add the finer workflow rows set their forms | no | off | none |
+| `provider-resource` | `provider-resources.json` | `jfrog/<provider>/resource/<name>` or `jfrog/<provider>/data/<name>`, the name as the provider spells it | no | off | none |
 | `inert-field` | `inert-fields.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
 | `worker-action` | `worker-actions.json` | `<ACTION NAME>` as the Workers catalogue spells it, aliases included: upper case with underscores | no | on | `ticket`, `scenario`, `phase` (an `absent` row only) |
 | `webhook-event` | `webhook-events.json` | `<domain>/<event_type>`, or `<domain>` for a domain that accepts any event type (`curation`) | no | off | `topic` (a `delivered` or `partial` row only) |
@@ -177,12 +179,98 @@ predicate `listed(kind, subject string) bool`; an unmapped row the predicate acc
 problem. A guard's unmapped list is the only way to be unmapped: no flag, environment variable
 or comment relaxes a rule.
 
-The unmapped lists belong to the guards, not to this schema: `unmapped-gaps.json` and
-`unmapped-clients.json`, in this directory, each holding keys in the `<kind> <subject>` form.
-The guards own the lists' shape, the rule that a listed item that is mapped is stale, the
-predicate they pass to `Validate`, and the comparison with the merge base that lets a list only
-shrink. An item with no row at all is also the guards' question. Until a guard exists the
-command passes a predicate that accepts nothing, so the check is strict.
+## Unmapped lists
+
+An unmapped list belongs to a guard, not to this schema. It names the items the guard found
+with no mapped row when the guard was introduced, so that the guard can be strict about
+everything else from its first day. The rules live in `internal/devtools/capabilityguard`.
+
+| List | File | Guard | Items |
+| --- | --- | --- | --- |
+| `gaps` | `unmapped-gaps.json` | Gap guard (GRD-01, [#2544](https://github.com/weaveplatform/artifactweave/issues/2544)) | Stubs, product refusals and absences, missing routes, parity exceptions and refusal sites |
+| `clients` | `unmapped-clients.json` | Client guard (GRD-03, [#2546](https://github.com/weaveplatform/artifactweave/issues/2546)) | Provider resources and data sources, and the publish and install cells of each registered format and class pair |
+
+`gaps` and `clients` are the registered list names (`ListNames`). An `unmapped-*.json` file under
+any other name fails the check: a new list is accepted only when the same pull request registers its
+name, which is a reviewed code change.
+
+```json
+{
+  "schema": 1,
+  "keys": [
+    "operation GET /worker/api/v1/workers",
+    "refusal internal/app/router.go#NewRouter"
+  ]
+}
+```
+
+The file is decoded strictly. `schema` is 1; `keys` are sorted and unique; each key is
+`<kind> <subject>` with a registered kind. A key may name an item that has no row yet and
+whose kind file does not exist yet. Keys hold spaces, braces and colons and are compared as
+exact strings.
+
+- **What a key does.** A listed item may have no row, or a row that is not mapped. For a row
+  whose `runtime` requires a gap and has none, the key is the predicate `Validate` takes.
+- **Stale keys.** A key whose row is mapped, and a key whose item is no longer a gap and has
+  no row, fail the check until the key is removed.
+- **A list only shrinks.** In CI the check compares each list with the merge base
+  (`-check -base <commit>`); a key the head adds fails. A list that is absent at the base is
+  not growth, which is what lets the pull request that registers a list introduce it. A
+  ticket that maps items removes their keys in the same pull request and adds none.
+- **The generator.** `go run ./tools/capabilityinventory -write-unmapped gaps` (or `clients`)
+  rewrites the list as the items that have no mapped row. It is for the pull request that introduces or
+  shrinks a list; CI never passes it.
+
+## Changing a row or a gap: when a change record is required
+
+In CI the check compares the inventory with the merge base (`-check -base <commit>`). A change
+that could make a capability disappear needs a record in `changes.json`, added in the same
+pull request (GRD-02, [#2545](https://github.com/weaveplatform/artifactweave/issues/2545)).
+
+```json
+{
+  "schema": 1,
+  "changes": [
+    {
+      "subject": "GAP-ACC-0001",
+      "change": "moved",
+      "from": "P22",
+      "to": "P24",
+      "reason": "SCIM waits for the identity provider work of P24.",
+      "evidence": "docs/implementation/plan.md"
+    }
+  ]
+}
+```
+
+| `change` | When | `subject` | `from` | `to` |
+| --- | --- | --- | --- | --- |
+| `"moved"` | A gap's `phase` differs | Gap ID | The gap's `phase` at the base | Its `phase` at the head |
+| `"reaccepted"` | A gap's `acceptance.path` or `anchor` differs | Gap ID | `<path>#<anchor>` of `acceptance` at the base | `<path>#<anchor>` at the head |
+| `"reopened"` | A gap goes from `closed` to `open` | Gap ID | omitted | omitted |
+| `"removed"` | A row at the base is absent at the head | `<kind> <subject>` of the row at the base | omitted | omitted |
+| `"renamed"` | A row at the base is absent at the head because its subject changed | `<kind> <subject>` of the row at the base | omitted | `<kind> <subject>` of a row at the head that was not at the base |
+| `"rehomed"` | A row's `gap` changes from one ID to another | `<kind> <subject>` | The gap ID at the base | The gap ID at the head |
+| `"regressed"` | A row's `runtime` goes from `delivered` to any other value | `<kind> <subject>` | `delivered` | The `runtime` at the head |
+
+- **Fields.** `reason` says why, in the project's own words. `evidence` is a repository path,
+  optionally followed by `#fragment`. A field the table marks omitted must be absent. No pull
+  request number goes into a record: it is not known when the commit is written.
+- **Form.** The file is decoded strictly and kept in canonical form: two-space indent, the
+  keys in the order above, records in file order and never sorted, one trailing newline.
+- **Append-only.** A record at the merge base may not be removed, edited or reordered.
+- **Checked once.** A record is held to the change it describes, and its evidence path must
+  exist, only in the pull request that adds it. A new record that explains no change fails. A
+  record already at the base is checked for form only.
+- **A gap is never deleted.** A gap at the base that is absent at the head fails whatever
+  records exist: a gap is closed, never removed. A reused number shows as a gap whose phase
+  and acceptance test changed, which is why those two fields need a record.
+- **No record needed.** Adding a row or a gap; editing a gap's `title`, `current`, `contract`
+  or `depends_on`, the `proves` sentence of its acceptance test, or a row's `note`; moving a
+  row to `delivered` with evidence; closing a gap with `closed_by`.
+
+A refusal row's subject holds a function name, so renaming the function removes one row and
+adds another: that is a `renamed` record whose `to` is the new `<kind> <subject>`.
 
 ## Gap register
 
