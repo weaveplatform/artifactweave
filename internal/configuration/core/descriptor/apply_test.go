@@ -27,9 +27,9 @@ func TestUnitDescriptorClassesForLuaRocksNIMAndAgentFormats(t *testing.T) {
 		allowed  map[repo.Class]bool
 	}{
 		{"luarocks", map[repo.Class]bool{repo.Local: true, repo.Remote: true, repo.Virtual: true, repo.Federated: true}},
-		{"nimmodel", map[repo.Class]bool{repo.Remote: true}},
-		{"skills", map[repo.Class]bool{repo.Local: true}},
-		{"agentplugins", map[repo.Class]bool{repo.Local: true}},
+		{"nimmodel", map[repo.Class]bool{repo.Remote: true, repo.Federated: true}},
+		{"skills", map[repo.Class]bool{repo.Local: true, repo.Federated: true}},
+		{"agentplugins", map[repo.Class]bool{repo.Local: true, repo.Federated: true}},
 		{"agentpackages", map[repo.Class]bool{repo.Local: true, repo.Federated: true}},
 	} {
 		for _, pair := range []struct {

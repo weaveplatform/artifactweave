@@ -38,7 +38,7 @@
     ]
   },
   "limitations": [
-    "Only the remote class is supported.",
+    "Only the remote class is served. A federated repository can be created, as Artifactory 7.x allows, but the Marketplace API does not serve it.",
     "Keep the custom Marketplace host separate from the ordinary IDE user profile.",
     "REST authentication support does not imply the native IDE can supply repository tokens."
   ],

@@ -27,6 +27,30 @@ Feature: Signed Hex registry with Mix
     And the server answered no request with 500 since the last command
     And the file "deps/decimal/mix.exs" exists
 
+  Scenario: mix hex publishes to and resolves from a one-node federated repository
+    Given the registry is running
+    And the Hex client can reach the registry
+    When I create the RSA key pair "hex-key" with alias "hex" as admin
+    Then the response status is 201
+    When I PUT "/artifactory/api/repositories/hex-federated" as admin with body:
+      """
+      {"rclass":"federated","packageType":"hex","primaryKeyPairRef":"hex-key"}
+      """
+    Then the response status is 200
+    Given a Hex project for repository "hex-federated"
+    When I deploy the file "decimal-2.0.0.tar" to "/artifactory/hex-federated/tarballs/decimal-2.0.0.tar" as admin
+    Then the response status is 201
+    When I run mix "hex.repo add hex-federated {authurl}/api/hex/hex-federated --public-key=/work/hex-federated.pem"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+    When I run mix "deps.get"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+    When I run mix "deps.compile"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+    And the file "deps/decimal/mix.exs" exists
+
   Scenario: Virtual repository resolves an ordered local member
     Given the registry is running
     And the Hex client can reach the registry

@@ -740,7 +740,7 @@ func TestAccRepositoriesAs7x(t *testing.T) {
 		`{"rclass":"remote","packageType":"machinelearning","url":"https://x"}`,
 		400,
 	)
-	create("hex-federated", `{"rclass":"federated","packageType":"hex"}`, 400)
+	create("hex-federated", `{"rclass":"federated","packageType":"hex"}`, 200)
 	if c := w.stored("tf-federated"); c.TerraformType != repo.TerraformModule {
 		t.Errorf("federated terraformType %q", c.TerraformType)
 	}

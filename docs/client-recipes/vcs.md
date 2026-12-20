@@ -4,7 +4,7 @@
 
 Read the [common setup and credential rules](README.md) first. [All recipes](index.md).
 
-Client: **curl from the immutable Maven/Temurin image (runtime version recorded by native CI)**. Registered classes: **remote**.
+Client: **curl from the immutable Maven/Temurin image (runtime version recorded by native CI)**. Registered classes: **remote, federated**.
 
 Endpoint: `${AW_URL}/artifactory/api/vcs/downloadTag/${AW_REPO}/team/project/v1.0.0`
 
@@ -44,9 +44,9 @@ tar -tzf "$AW_WORK/project.tar.gz"
 
 ## Limits
 
-Classes outside **remote** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
+Classes outside **remote, federated** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
 
-- Local, virtual and federated VCS classes are not supported.
+- Local and virtual VCS classes are not supported. A federated VCS repository can be created, as Artifactory 7.x allows, but the VCS API does not serve it.
 - This is archive/ref REST access, not git clone, git fetch or git push.
 - curl --disable is the first option so a user curlrc cannot inject alternate credentials, URLs or output settings. The pinned image contains Ubuntu curl 8.18.0-1ubuntu2.8.
 - Peer selected-file downloads are cached by mutable ref and path; metadata zap leaves these binary entries intact. Use normal cache expiry or delete the selected-file cache entry to refresh it.

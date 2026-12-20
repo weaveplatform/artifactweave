@@ -4,7 +4,7 @@
 
 Read the [common setup and credential rules](README.md) first. [All recipes](index.md).
 
-Client: **Hex 2.6.0; Elixir 1.20.5; OTP 29.2**. Registered classes: **local, remote, virtual**.
+Client: **Hex 2.6.0; Elixir 1.20.5; OTP 29.2**. Registered classes: **local, remote, virtual, federated**.
 
 Endpoint: `${AW_URL}/artifactory/api/hex/${AW_REPO}`
 
@@ -49,7 +49,7 @@ deps: [{:decimal, "2.0.0", repo: "weave"}]
 
 ## Publish
 
-Classes: **local**. Publish only to the classes listed here. A federated recipe proves one-node behavior; remote repositories are read-only client sources.
+Classes: **local, federated**. Publish only to the classes listed here. A federated recipe proves one-node behavior; remote repositories are read-only client sources.
 
 Publish a valid Hex tarball through the indexed artifact route; this does not claim mix hex.publish API support.
 
@@ -59,7 +59,7 @@ curl --fail --user "$AW_USER:$AW_TOKEN" --upload-file decimal-2.0.0.tar "$AW_URL
 
 ## Install or resolve
 
-Classes: **local, remote, virtual**. Use the selected repository key. Virtual resolution requires readable configured members; remote resolution requires an administrator-configured upstream.
+Classes: **local, remote, virtual, federated**. Use the selected repository key. Virtual resolution requires readable configured members; remote resolution requires an administrator-configured upstream.
 
 ```sh
 mix deps.get
@@ -68,9 +68,9 @@ mix deps.compile
 
 ## Limits
 
-Classes outside **local, remote, virtual** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
+Classes outside **local, remote, virtual, federated** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
 
-- Federated repositories are not registered for Hex.
+- A federated repository behaves as a local one on each instance; replication to its peers is the federation service's.
 - A fresh HEX_HOME and new project deps/_build directories are required; no unsafe registry/signature flags are needed.
 
 ## Verification sources

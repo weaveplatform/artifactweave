@@ -512,7 +512,7 @@ func TestUnitValidate(t *testing.T) {
 		}, "packageType"},
 		{
 			"type not allowed for federated",
-			func(c *repo.Config) { c.Class = repo.Federated; c.PackageType = repo.Hex },
+			func(c *repo.Config) { c.Class = repo.Federated; c.PackageType = repo.TerraformBackend },
 			"packageType",
 		},
 		{"machinelearning is local and federated only", func(c *repo.Config) {
@@ -701,12 +701,16 @@ func TestUnitAllowedPackageTypes(t *testing.T) {
 			repo.AIEditorExtensions, repo.JetBrainsPlugins, repo.ReleaseBundles, repo.NIMModel,
 			repo.Skills, repo.AgentPlugins, repo.AgentPackages,
 		}},
-		repo.Federated: {40, []repo.PackageType{
+		// Every type but terraformbackend: Artifactory's
+		// unsupported.federation.packages.types defaults to it alone, and the
+		// federated package-type page excludes nothing else (research 40 § 4).
+		repo.Federated: {48, []repo.PackageType{
 			repo.Swift, repo.Pub, repo.Terraform, repo.Nix, repo.MachineLearning, repo.Vagrant,
 			repo.Cargo, repo.ReleaseBundles, repo.LuaRocks, repo.AgentPackages,
+			repo.VCS, repo.P2, repo.Hex, repo.AIEditorExtensions, repo.JetBrainsPlugins,
+			repo.NIMModel, repo.Skills, repo.AgentPlugins,
 		}, []repo.PackageType{
-			repo.TerraformBackend, repo.VCS, repo.P2, repo.Hex, repo.AIEditorExtensions,
-			repo.JetBrainsPlugins, repo.NIMModel, repo.Skills, repo.AgentPlugins,
+			repo.TerraformBackend,
 		}},
 	} {
 		got := repo.AllowedPackageTypes(class)
