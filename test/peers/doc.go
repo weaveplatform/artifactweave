@@ -113,7 +113,10 @@
 // through an operator full broadcast. The stream scenario waits for the
 // pull acknowledgement before testing automatic recovery from a pruned gap.
 // The acceptance-peers-restore job runs all repository and Access Federation
-// restore cases. The acceptance-peers job runs the rest of this package.
+// restore cases. CI-PEERS (#2574) moved the peer protocol, native client,
+// distribution and release bundle scenarios to acceptance-peers-distribution
+// when the suite reached its 30-minute timeout in one job. The
+// acceptance-peers job runs the rest of this package.
 //
 // P37 CLONE-01 (#2395) adds RestoreClone, Clone with its CloneTest process,
 // StartRestored, StartClone, Reach, HoldLease and CloseStore, and
