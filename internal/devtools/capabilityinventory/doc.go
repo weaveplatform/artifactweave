@@ -30,6 +30,11 @@
 //     recipes, docs/client-recipes/src/<type>.json, under the root: the
 //     registered format and class pairs that rules F1 to F5 and the formats
 //     sync read. Both are decoded leniently, since their tools own them.
+//   - The API ledger, docs/research/api-reliability/operations.json, JFrog's
+//     catalogue, api/oracle-inventory.json, and the parity baseline,
+//     api/parity-baseline.json, under the root: the operations sync reads
+//     all three, and the ledger resolves as evidence for a route it records
+//     as implemented or as a hand-written override.
 //
 // # Outputs
 //
@@ -52,7 +57,9 @@
 //     nothing is written from a partial read.
 //   - NextID: the next free gap ID of an area.
 //   - Sync: the rows of one kind created and refreshed from that kind's
-//     source (SyncFormats: the format-class rows), for the command's -sync.
+//     source (SyncFormats: the format-class rows; SyncOperations: the rows
+//     of the specified and the oracle-only operations), for the command's
+//     -sync.
 //   - Row.Mapped and Inventory.Row: the one definition of a mapped row, and
 //     the lookup the guards share.
 //
@@ -66,7 +73,13 @@
 //   - A kind may limit an attribute to rows of some runtime values
 //     (Kind.AttrRuntimes): a worker-action's phase is for an absent row, a
 //     webhook-event's topic for a delivered or partial one.
-//   - A gap has exactly one owning phase, and the plan has a heading for it.
+//   - A kind may limit an attribute to some values (Kind.AttrValues): an
+//     operation's origin is oracle.
+//   - A gap has exactly one owning phase, and the plan has a heading for it,
+//     and names the test that will close it: its acceptance anchor and
+//     proves are never empty.
+//   - The ledger is evidence only for the two states its own tests hold to
+//     the router, and only until API-01 (#2394) replaces it.
 //   - Within an area the gap numbers are 0001 to N with no hole, so an ID
 //     cannot be freed and reused inside the file. Deleting the highest and
 //     reusing its number is visible only against the merge base (GRD-02).
@@ -93,6 +106,7 @@
 //   - docs/implementation/definition-of-done.md, "Every phase", item 5.
 //   - https://github.com/weaveplatform/artifactweave/issues/2535
 //   - https://github.com/weaveplatform/artifactweave/issues/2538
+//   - https://github.com/weaveplatform/artifactweave/issues/2547
 //
 // # Status
 //
@@ -106,6 +120,10 @@
 // client and recipe attributes and the formats sync. GRD-01 (#2544): Check
 // takes the guards' listed predicate; the guards against other sources and
 // the comparison with the merge base are internal/devtools/capabilityguard.
+// INV-02a (#2547) adds the operation attributes, the rule that a gap's
+// acceptance anchor and proves are not empty, the ledger resolver, the
+// operations sync and the rows of every specified and oracle-only
+// operation; Generate takes the listed predicate as Check does.
 // The other rows arrive with the other P20 tickets.
 //
 // # Testing
@@ -120,6 +138,10 @@
 //   - TestUnitSyncFormatsDefaults, TestUnitSyncFormatsKeepsDecisions,
 //     TestUnitSyncErrors: the sync's defaults, its second run, the decisions
 //     and unregistered rows it keeps, and what it refuses to rewrite.
+//   - TestUnitSyncOperations, TestUnitSyncOperationsKeepsDecisions,
+//     TestUnitSyncOperationsSources, TestUnitLedgerEvidence: the operations
+//     sync's defaults and second run, the decisions it keeps, the sources it
+//     refuses, and the ledger states that resolve as evidence.
 //   - TestUnitValidateReportsEveryProblem: every fault is reported, sorted.
 //   - TestUnitRenderAndDrift: the Markdown's counts, schema-only line and
 //     register, and Check's drift.

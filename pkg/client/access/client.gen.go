@@ -4585,7 +4585,7 @@ type ClientInterface interface {
 
 	// UpdateGroupMembersWithBody Add or remove members
 	//
-	// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent are ignored. Admin only.
+	// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent change nothing. Admin only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4594,7 +4594,7 @@ type ClientInterface interface {
 
 	// UpdateGroupMembers Add or remove members
 	//
-	// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent are ignored. Admin only.
+	// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent change nothing. Admin only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -4770,7 +4770,7 @@ type ClientInterface interface {
 
 	// UpdateUserGroupsWithBody Add or remove group memberships
 	//
-	// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) are ignored; a name in both lists ends up removed. Admin only.
+	// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) change nothing; a name in both lists ends up removed. Admin only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4779,7 +4779,7 @@ type ClientInterface interface {
 
 	// UpdateUserGroups Add or remove group memberships
 	//
-	// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) are ignored; a name in both lists ends up removed. Admin only.
+	// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) change nothing; a name in both lists ends up removed. Admin only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8199,7 +8199,7 @@ func (c *Client) ReplaceGroup(ctx context.Context, name GroupName, body ReplaceG
 
 // UpdateGroupMembersWithBody Add or remove members
 //
-// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent are ignored. Admin only.
+// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent change nothing. Admin only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -8218,7 +8218,7 @@ func (c *Client) UpdateGroupMembersWithBody(ctx context.Context, name GroupName,
 
 // UpdateGroupMembers Add or remove members
 //
-// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent are ignored. Admin only.
+// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent change nothing. Admin only.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -8614,7 +8614,7 @@ func (c *Client) UpdateUser(ctx context.Context, username Username, body UpdateU
 
 // UpdateUserGroupsWithBody Add or remove group memberships
 //
-// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) are ignored; a name in both lists ends up removed. Admin only.
+// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) change nothing; a name in both lists ends up removed. Admin only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -8633,7 +8633,7 @@ func (c *Client) UpdateUserGroupsWithBody(ctx context.Context, username Username
 
 // UpdateUserGroups Add or remove group memberships
 //
-// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) are ignored; a name in both lists ends up removed. Admin only.
+// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) change nothing; a name in both lists ends up removed. Admin only.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16954,7 +16954,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGroupMembersWithBodyWithResponse Add or remove members
 	//
-	// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent are ignored. Admin only.
+	// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent change nothing. Admin only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16963,7 +16963,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGroupMembersWithResponse Add or remove members
 	//
-	// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent are ignored. Admin only.
+	// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent change nothing. Admin only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17161,7 +17161,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateUserGroupsWithBodyWithResponse Add or remove group memberships
 	//
-	// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) are ignored; a name in both lists ends up removed. Admin only.
+	// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) change nothing; a name in both lists ends up removed. Admin only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17170,7 +17170,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateUserGroupsWithResponse Add or remove group memberships
 	//
-	// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) are ignored; a name in both lists ends up removed. Admin only.
+	// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) change nothing; a name in both lists ends up removed. Admin only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -34283,7 +34283,7 @@ func (c *ClientWithResponses) ReplaceGroupWithResponse(ctx context.Context, name
 
 // UpdateGroupMembersWithBodyWithResponse Add or remove members
 //
-// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent are ignored. Admin only.
+// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent change nothing. Admin only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34298,7 +34298,7 @@ func (c *ClientWithResponses) UpdateGroupMembersWithBodyWithResponse(ctx context
 
 // UpdateGroupMembersWithResponse Add or remove members
 //
-// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent are ignored. Admin only.
+// Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent change nothing. Admin only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34628,7 +34628,7 @@ func (c *ClientWithResponses) UpdateUserWithResponse(ctx context.Context, userna
 
 // UpdateUserGroupsWithBodyWithResponse Add or remove group memberships
 //
-// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) are ignored; a name in both lists ends up removed. Admin only.
+// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) change nothing; a name in both lists ends up removed. Admin only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34643,7 +34643,7 @@ func (c *ClientWithResponses) UpdateUserGroupsWithBodyWithResponse(ctx context.C
 
 // UpdateUserGroupsWithResponse Add or remove group memberships
 //
-// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) are ignored; a name in both lists ends up removed. Admin only.
+// Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) change nothing; a name in both lists ends up removed. Admin only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

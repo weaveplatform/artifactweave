@@ -284,6 +284,56 @@
       "status": "open"
     },
     {
+      "id": "GAP-DIST-0001",
+      "title": "release bundle repositories in the read of all repository configurations",
+      "current": "GET /artifactory/api/repositories/configurations always answers an empty RELEASE_BUNDLE group. That 7.x lists release bundle repositories there is inferred (#216).",
+      "contract": [
+        "docs/research/03-repository-configuration-model.md"
+      ],
+      "phase": "P24",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/repositories_test.go",
+        "anchor": "TestAccAllRepositoryConfigurationsListReleaseBundleRepositories",
+        "proves": "The read of all repository configurations lists each release bundle repository under RELEASE_BUNDLE."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EST-0001",
+      "title": "service-trust pairing for the Mission Control and bridge use cases",
+      "current": "The service-trust pairing operations serve the federated-repository, platform-federation and distribution use cases. The use cases mission-control and bridge answer 501.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/generatepairingtoken.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/peers/pairing_test.go",
+        "anchor": "TestAccPairingMissionControlAndBridge",
+        "proves": "A pairing token for the mission-control and for the bridge use case is issued, redeemed, listed and revoked between two instances."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EST-0002",
+      "title": "usage and telemetry reports are accepted and discarded",
+      "current": "POST /artifactory/api/system/usage and POST /jfconnect/api/v1/backoffice/metrics/log answer 200 to any body up to the sink limit and record nothing, so a client that reports usage does not fail.",
+      "contract": [
+        "docs/research/09-jfrog-cli-compatibility.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/system/usage_test.go",
+        "anchor": "TestAccUsageReportsAreRecorded",
+        "proves": "A usage report a client posts is recorded and can be read back by an administrator."
+      },
+      "status": "open"
+    },
+    {
       "id": "GAP-EVENT-0001",
       "title": "No producer for the Workers action AFTER_WORKLOAD_STATE_CHANGE or its alias",
       "current": "A worker can be saved for the name (`GET /worker/api/v2/actions` lists the canonical name, not the alias `AFTER_WORKLOAD_STATE_CHANGE_REQUEST`); it never runs.",
@@ -791,6 +841,75 @@
         "path": "test/acceptance/features/federated_remote_only_types.feature",
         "anchor": "a one-node federated repository of each remote-only type answers its native client as 7.x does",
         "proves": "A federated VCS, P2, AI Editor Extensions, JetBrains Plugins and NIM repository each answer their native client as a live Artifactory 7.x does."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0021",
+      "title": "nuget reindex of a virtual repository",
+      "current": "POST /artifactory/api/nuget/{repoKey}/reindex answers 501 for a virtual repository; local, federated and remote repositories are reindexed.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/calculatenugetrepositorymetadata.md",
+        "docs/research/29-nuget.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/reindex_test.go",
+        "anchor": "TestAccNuGetVirtualReindex",
+        "proves": "A reindex of a virtual NuGet repository answers 200 and the repository then serves rebuilt metadata."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0022",
+      "title": "pub reindex of a remote repository",
+      "current": "POST /artifactory/api/pub/{repoKey}/reindex answers 501 \"is a remote repository, which artifactweave does not reindex yet\" for a remote repository or its cache; local and one-node federated repositories are reindexed.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/calculatepubrepositorymetadata.md",
+        "docs/research/33-package-formats.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/reindex_remote_test.go",
+        "anchor": "TestAccPubRemoteReindex",
+        "proves": "A reindex of a remote Dart pub repository answers 200 and expires the cached index."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-REP-0001",
+      "title": "multi-target, event-driven and statistics replication",
+      "current": "Single push and pull replication works. A local repository with several push targets, an advanced replication configuration, push statistics and a pull the source cannot serve answer 501 from the replication configuration and execution operations.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/getrepositoryreplicationconfiguration.md",
+        "https://docs.jfrog.com/artifactory/reference/executepullpushreplication.md",
+        "docs/research/07-webhooks-retention-projects.md"
+      ],
+      "phase": "P37",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/federation/replication_test.go",
+        "anchor": "TestAccMultiPushReplication",
+        "proves": "A local repository with several push targets is configured, read back and executed, and each target reports its own status."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-SEC-0001",
+      "title": "Curation data synchronisation between federated platform instances",
+      "current": "A platform federation and its membership are stored and returned as configuration only; the Curation data its entity types name is not synchronised between the instances.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/createfederation.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P27",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/peers/platform_federation_test.go",
+        "anchor": "TestAccPlatformFederationSynchronisesCuration",
+        "proves": "A Curation policy created on the controller of a federation appears on each follower."
       },
       "status": "open"
     }

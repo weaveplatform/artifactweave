@@ -47,7 +47,7 @@ One file per kind. Unknown keys are rejected everywhere.
 
 | Kind | File | Row subject | `binding` allowed | `unit_evidence` | Attributes |
 | --- | --- | --- | --- | --- | --- |
-| `operation` | `operations.json` | `<METHOD> <path>`. For a route the API ledger lists: its `route` string, verbatim. For an operation only JFrog's catalogue lists: its `key` in `api/oracle-inventory.json`, verbatim (parameters written `{}`) | yes | off | none |
+| `operation` | `operations.json` | `<METHOD> <path>`. For a route the API ledger lists: its `route` string, verbatim. For an operation only JFrog's catalogue lists: its `key` in `api/oracle-inventory.json`, verbatim (parameters written `{}`) | yes | off | `spec`, `operation_id`, `ledger_state`, `oracle_key`, `origin` (`oracle` only); see [Operations](#operations) |
 | `refusal` | `refusals.json` | `<repository path of a .go file>#<enclosing top-level function>`, the function written `Func` or `(Recv).Method`, or `package` for a package-level declaration | yes | off | none |
 | `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | none |
 | `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
@@ -164,6 +164,16 @@ A row may cite only a gap that exists and is open.
 - `*_test.go`: a top-level function in that file whose name starts `TestAcc`. For a kind whose
   `unit_evidence` flag is on, a function whose name starts `TestUnit` also resolves. The flag
   is on for `worker-action` only.
+
+- `docs/research/api-reliability/operations.json`, the API ledger: a `route` of the ledger
+  whose `state` is `implemented` or `partial: handwritten override of generated operation`.
+  The ledger's `implemented` is a test-held fact: `TestAccUnimplementedOperationsAnswer501`
+  calls every specified operation outside the implemented set and requires its 501, and
+  `TestAccStatusTableCoversImplemented` requires a status-table row for every route in it.
+  This is the weakest evidence the inventory accepts, and it is temporary: API-01
+  ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)) replaces it with a
+  per-operation proof on every row that uses it and removes the resolver. No other ledger
+  state resolves: a native dispatcher's supported modes are not something the ledger knows.
 
 A ticket that needs another form of proof adds a resolver to the table in `validate.go`.
 
@@ -309,7 +319,7 @@ adds another: that is a `renamed` record whose `to` is the new `<kind> <subject>
 | `contract` | At least one entry. Each is an `https://` URL, or a repository path that exists, optionally followed by `#fragment` |
 | `phase` | Exactly one phase. `docs/implementation/plan.md` has a heading `## <phase>: ` |
 | `depends_on` | Always present, may be `[]`. Each entry is the `id` of another gap or a phase that resolves as `phase` does. No gap depends on itself, directly or through other gaps |
-| `acceptance` | `path` ends `.feature` or `_test.go` and lies under `test/`, `internal/`, `pkg/` or `api/`; `anchor` is the scenario title or `TestAcc…` function that will prove the gap closed; `proves` is one sentence. While the gap is open the file and anchor need not exist. Once it is closed they must resolve as evidence does |
+| `acceptance` | `path` ends `.feature` or `_test.go` and lies under `test/`, `internal/`, `pkg/` or `api/`; `anchor` is the scenario title or `TestAcc…` function that will prove the gap closed; `proves` is one sentence. Neither `anchor` nor `proves` may be empty, whatever the gap's status: a gap names the test that would close it. While the gap is open the file and anchor need not exist. Once it is closed they must resolve as evidence does |
 | `status` | `open` or `closed` |
 | `closed_by` | Required when `closed`, forbidden when `open`: the number of the pull request that delivered it |
 
@@ -356,6 +366,42 @@ ever, even when its phase moves.
   to this checker; the change guard catches it against the merge base.
 - Two open pull requests can both take the same next ID. The one that rebases second renumbers
   its new gaps and the rows that cite them. Those IDs were never on main, so this is not reuse.
+
+## Operations
+
+`operations.json` holds one row for each operation of the eight bundled specs and one for each
+operation that `api/oracle-inventory.json` lists and no spec declares.
+`TestAccCapabilityInventoryOperations` (`internal/app`) holds the rows to the committed API
+ledger, the catalogue and the parity baseline; it reads the ledger and never recomputes it.
+
+| Row | `subject` | `schema` | Attributes |
+| --- | --- | --- | --- |
+| Spec operation | The ledger's `route`, verbatim | `divergent` when the parity baseline has findings for the operation's catalogue key, otherwise `present` | `spec`, `operation_id` and `ledger_state` copy the ledger row; `oracle_key` is the method and the path with every parameter written `{}`, present only when the catalogue has that key |
+| Oracle-only operation | The catalogue `key`, verbatim; a key two families list is one row | `absent` | `origin` = `oracle` and nothing else |
+
+The join to the ledger is by `route` and never by a normalised form, so two spec operations
+that differ only in a parameter name stay two rows.
+
+| Ledger `state` | `runtime` the test allows | Evidence |
+| --- | --- | --- |
+| `implemented` | `delivered`, `partial` | The ledger resolves |
+| `partial: handwritten override of generated operation` | `delivered`, `partial` | The ledger resolves |
+| `partial: native dispatch; supported modes follow the contract` | `delivered`, `partial` | `delivered` needs a scenario or `TestAcc` anchor |
+| `partial: handler enforces the contract's limitations` | `partial` | not applicable |
+| `stub: 501` | `stub` | not applicable |
+| none (an oracle-only row) | `absent`, or `delivered` or `partial` with a scenario or `TestAcc` anchor | The ledger does not resolve |
+
+A `partial` row always cites a gap; it may not rest on an unmapped list, whose keys do not
+carry a row's `runtime`. A row for an operation that no longer exists fails the test: remove
+it with a `removed` change record.
+
+`make capability-inventory-sync` runs `-sync operations` beside the formats sync. It creates
+a missing row with the default `runtime`: `delivered` on the ledger's evidence for
+`implemented` and the hand-written override, `stub` for `stub: 501`, `absent` for an
+oracle-only row, and `partial` with no gap for the other two states, which the check rejects
+until a reviewer decides the row. On an existing row it rewrites `schema` and the attributes,
+dropping one that no longer applies, and keeps `runtime`, `gap`, `evidence`, `covered_by` and
+`note`. It never deletes a row, and a second run changes no file.
 
 ## Format and class pairs
 
@@ -415,7 +461,8 @@ trailing newline. `-check` fails when a file is not byte-identical to its canoni
 2. Edit the kind's file: add the row, citing the gap, or as `delivered` with evidence that
    names an existing test.
 3. Run `make capability-inventory`. It rewrites the JSON files in canonical form, regenerates
-   [capability-gaps.md](../capability-gaps.md) and prints every problem.
+   [capability-gaps.md](../capability-gaps.md) and prints every problem of the inventory's own
+   rules, as `-check` would: a row an unmapped list names is not one.
 4. Commit the JSON and the Markdown together. `go run ./tools/capabilityinventory -check` is
    what CI runs.
 

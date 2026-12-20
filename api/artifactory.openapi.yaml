@@ -749,7 +749,7 @@ paths:
         - path:policyKey
       x-oracle-source: https://docs.jfrog.com/administration/reference/createsmartarchivingpolicy.md
     put:
-      description: Replaces a policy's configuration. A running policy cannot be updated (400). enabled is ignored here; use the enablement operation. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+      description: Replaces a policy's configuration. A running policy cannot be updated (400). The stored enabled flag is kept whatever the body carries; the enablement operation changes it. Platform administrators manage every policy; project administrators manage the policies of their own projects.
       operationId: updateSmartArchivingPolicy
       parameters:
         - description: Required path parameter. Key of the smart archiving policy.
@@ -13030,7 +13030,7 @@ paths:
       x-pagination-next: none
   /api/search/artifact:
     get:
-      description: Finds files whose name contains the given text. Only local repositories and remote caches are searched; a virtual repository key in repos is ignored. Anonymous callers may search when anonymous access is enabled. Each result is a file info URI unless X-Result-Detail asks for more.
+      description: Finds files whose name contains the given text. Only local repositories and remote caches are searched; a virtual repository key in repos matches no file. Anonymous callers may search when anonymous access is enabled. Each result is a file info URI unless X-Result-Detail asks for more.
       operationId: searchArtifact
       parameters:
         - description: Required query parameter. Substring of the file name; * and ? wildcards are allowed.
@@ -15072,7 +15072,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/unlockalllockedoutusers.md
   /api/security/unlockUsers:
     post:
-      description: Clears the lock on each named user. Admin only. Unknown names are ignored so a stale list does not fail the whole call; an empty array is a 400.
+      description: Clears the lock on each named user. Admin only. Unknown names are skipped so a stale list does not fail the whole call; an empty array is a 400.
       operationId: unlockLockedOutUsers
       requestBody:
         content:

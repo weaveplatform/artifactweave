@@ -9360,8 +9360,8 @@
     "route": "GET /artifactory/api/search/artifact",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "searchArtifact",
-    "state": "partial: handler enforces the contract's limitations",
-    "contract": "Finds files whose name contains the given text. Only local repositories and remote caches are searched; a virtual repository key in repos is ignored. Anonymous callers may search when anonymous access is enabled. Each result is a file info URI unless X-Result-Detail asks for more.",
+    "state": "implemented",
+    "contract": "Finds files whose name contains the given text. Only local repositories and remote caches are searched; a virtual repository key in repos matches no file. Anonymous callers may search when anonymous access is enabled. Each result is a file info URI unless X-Result-Detail asks for more.",
     "handler": "internal/artifacts/adapters/http/searches.go: ArtifactoryAPI.SearchArtifact",
     "direct_calls": [
       "d.include",
@@ -16624,8 +16624,8 @@
     "route": "PATCH /access/api/v2/groups/{name}/members",
     "spec": "access.openapi.yaml",
     "operation_id": "updateGroupMembers",
-    "state": "partial: handler enforces the contract's limitations",
-    "contract": "Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent are ignored. Admin only.",
+    "state": "implemented",
+    "contract": "Applies the add list then the remove list to the group's members and returns the resulting full member list. Unknown usernames in add answer 404; names already present or already absent change nothing. Admin only.",
     "handler": "internal/access/adapters/http/access_identity.go: AccessService.UpdateGroupMembers",
     "direct_calls": [
       "apierror.New",
@@ -16724,8 +16724,8 @@
     "route": "PATCH /access/api/v2/users/{username}/groups",
     "spec": "access.openapi.yaml",
     "operation_id": "updateUserGroups",
-    "state": "partial: handler enforces the contract's limitations",
-    "contract": "Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) are ignored; a name in both lists ends up removed. Admin only.",
+    "state": "implemented",
+    "contract": "Applies the add list then the remove list to the user's memberships and returns the resulting full membership. Names that are already present (add) or already absent (remove) change nothing; a name in both lists ends up removed. Admin only.",
     "handler": "internal/access/adapters/http/access_identity.go: AccessService.UpdateUserGroups",
     "direct_calls": [
       "httpkit.DerefSlice",
@@ -21918,8 +21918,8 @@
     "route": "POST /artifactory/api/security/unlockUsers",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "unlockLockedOutUsers",
-    "state": "partial: handler enforces the contract's limitations",
-    "contract": "Clears the lock on each named user. Admin only. Unknown names are ignored so a stale list does not fail the whole call; an empty array is a 400.",
+    "state": "implemented",
+    "contract": "Clears the lock on each named user. Admin only. Unknown names are skipped so a stale list does not fail the whole call; an empty array is a 400.",
     "handler": "internal/access/adapters/http/security.go: SecurityAPI.UnlockLockedOutUsers",
     "direct_calls": [
       "artgen.UnlockLockedOutUsers200TextResponse",
@@ -25708,8 +25708,8 @@
     "route": "PUT /artifactory/api/archive/v2/packages/policies/{policyKey}",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "updateSmartArchivingPolicy",
-    "state": "partial: handler enforces the contract's limitations",
-    "contract": "Replaces a policy's configuration. A running policy cannot be updated (400). enabled is ignored here; use the enablement operation. Platform administrators manage every policy; project administrators manage the policies of their own projects.",
+    "state": "implemented",
+    "contract": "Replaces a policy's configuration. A running policy cannot be updated (400). The stored enabled flag is kept whatever the body carries; the enablement operation changes it. Platform administrators manage every policy; project administrators manage the policies of their own projects.",
     "handler": "internal/retention/adapters/http/archive_policies.go: ArchivePoliciesAPI.UpdateSmartArchivingPolicy",
     "direct_calls": [
       "s.writeSmart"

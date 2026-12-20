@@ -11,6 +11,14 @@ import (
 // format-class rows from the format inventory and the client recipes.
 const SyncFormats = "formats"
 
+// SyncOperations is the kind argument of Sync that creates and refreshes the
+// operation rows from the API ledger, JFrog's catalogue and the parity
+// baseline.
+const SyncOperations = "operations"
+
+// syncKinds lists the kind arguments of Sync, for the error that names them.
+var syncKinds = []string{SyncFormats, SyncOperations}
+
 var (
 	errUnknownSync     = errors.New("unknown sync kind")
 	errSyncSources     = errors.New("the sync cannot read its sources")
@@ -23,10 +31,10 @@ var (
 // never changes runtime, gap, evidence, covered_by or note on an existing row,
 // and never deletes a row. A second run changes no file. dir is the
 // inventory directory, root the repository root the source is read from, and
-// kind the source: SyncFormats.
+// kind the source: SyncFormats or SyncOperations.
 func Sync(dir, root, kind string) error {
-	if kind != SyncFormats {
-		return fmt.Errorf("%w %q; the kinds are %s", errUnknownSync, kind, SyncFormats)
+	if !slices.Contains(syncKinds, kind) {
+		return fmt.Errorf("%w %q; the kinds are %s", errUnknownSync, kind, strings.Join(syncKinds, ", "))
 	}
 	inv, problems := Load(dir)
 	for _, p := range problems {
@@ -35,14 +43,23 @@ func Sync(dir, root, kind string) error {
 			return fmt.Errorf("%w: %s", errSyncPartialRead, p)
 		}
 	}
-	src, found, problem := loadFormats(root)
-	switch {
-	case !found:
-		return fmt.Errorf("%w: %s does not exist", errSyncSources, FormatInventoryPath)
-	case problem != "":
-		return fmt.Errorf("%w: %s", errSyncSources, problem)
+	switch kind {
+	case SyncFormats:
+		src, found, problem := loadFormats(root)
+		switch {
+		case !found:
+			return fmt.Errorf("%w: %s does not exist", errSyncSources, FormatInventoryPath)
+		case problem != "":
+			return fmt.Errorf("%w: %s", errSyncSources, problem)
+		}
+		inv.Files[formatKind] = syncFormats(inv.Files[formatKind], src)
+	case SyncOperations:
+		src, err := loadOperationSources(root)
+		if err != nil {
+			return fmt.Errorf("%w: %w", errSyncSources, err)
+		}
+		inv.Files[operationKind] = syncOperations(inv.Files[operationKind], src)
 	}
-	inv.Files[formatKind] = syncFormats(inv.Files[formatKind], src)
 	return Write(dir, inv)
 }
 

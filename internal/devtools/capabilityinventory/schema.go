@@ -29,6 +29,10 @@ const (
 	RuntimeBinding   = "binding"
 )
 
+// OriginOracle is the value of an operation row's "origin" attribute: the
+// row's subject is a key of JFrog's catalogue that no spec declares.
+const OriginOracle = "oracle"
+
 // The values of a gap's "status" field.
 const (
 	StatusOpen   = "open"
@@ -158,6 +162,9 @@ type Kind struct {
 	// listed runtime values; an attribute it does not name may appear on a
 	// row with any runtime.
 	AttrRuntimes map[string][]string
+	// AttrValues limits an attribute of Attrs to the listed values; an
+	// attribute it does not name may hold any value.
+	AttrValues map[string][]string
 	// Binding says whether a row of the kind may have runtime "binding".
 	Binding bool
 	// UnitEvidence is the unit_evidence flag: whether a TestUnit function
@@ -183,7 +190,13 @@ var Kinds = []Kind{
 		// have this form; neither holds a space inside the path.
 		Subject:     regexp.MustCompile(`^[A-Z]+ /\S*$`),
 		SubjectForm: "<METHOD> <path>",
-		Binding:     true,
+		// The operations sync writes all five. spec, operation_id and
+		// ledger_state copy the ledger row of a spec operation; oracle_key is
+		// that operation's key in JFrog's catalogue, when it has one; origin
+		// marks a row whose subject is a catalogue key that no spec declares.
+		Attrs:      []string{"ledger_state", "operation_id", "oracle_key", "origin", "spec"},
+		AttrValues: map[string][]string{"origin": {OriginOracle}},
+		Binding:    true,
 	},
 	{
 		Name: "refusal",
