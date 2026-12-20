@@ -93,7 +93,9 @@ func TestUnitDeviationLimitsHaveDisposition(t *testing.T) {
 func deviationRepo(t *testing.T) (root, dir string) {
 	t.Helper()
 	root = t.TempDir()
-	writeFile(t, root, RegisterPath, string(repopath.Read(t, RegisterPath)))
+	// A Windows checkout gives the Markdown CRLF line ends; the fixtures edit
+	// it by LF-delimited text, as the library reads it.
+	writeFile(t, root, RegisterPath, strings.ReplaceAll(string(repopath.Read(t, RegisterPath)), "\r\n", "\n"))
 	entries, err := os.ReadDir(repopath.Path(t, inventoryDir))
 	if err != nil {
 		t.Fatal(err)
