@@ -10,6 +10,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/devtools/capabilityinventory"
 	"github.com/weaveplatform/artifactweave/internal/devtools/specoracle"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
 )
 
@@ -139,17 +140,123 @@ func capInvRuntimeAllowed(state string) (allowed []string, anchored bool) {
 	return nil, false
 }
 
+// The handlers of the block "Products artifactweave does not implement" in
+// router.go, as the ledger names them: K2 fixes the runtime of their rows.
+const (
+	capInvNotSupported = "internal/app.notSupported.func1"
+	capInvNotFound     = "internal/app.notFound"
+)
+
+// capInvAliases returns, for a ledger row without a spec, the routes of the
+// spec operations it is a second chi pattern of: same method, and the row's
+// pattern is one of httpkit.ChiPatterns of the spec path with its server
+// prefix.
+func capInvAliases(ledger []capInvLedgerRow) map[string][]string {
+	patterns := map[string][]string{}
+	for _, op := range ledger {
+		if op.Spec == "" {
+			continue
+		}
+		method, path, _ := strings.Cut(op.Route, " ")
+		for _, pattern := range httpkit.ChiPatterns(path) {
+			key := method + " " + pattern
+			patterns[key] = append(patterns[key], op.Route)
+		}
+	}
+	aliases := map[string][]string{}
+	for _, op := range ledger {
+		if op.Spec == "" && len(patterns[op.Route]) != 0 {
+			aliases[op.Route] = slices.Sorted(slices.Values(patterns[op.Route]))
+		}
+	}
+	return aliases
+}
+
+// capInvHandwrittenRow applies K1 to K5 to the row of a ledger row that no
+// spec declares. aliases holds the spec operations the route is a second
+// pattern of.
+func capInvHandwrittenRow(t *testing.T, op capInvLedgerRow, aliases []string, row capabilityinventory.Row) {
+	t.Helper()
+	for name, want := range map[string]string{"ledger_state": op.State, "handler": op.Handler} {
+		if got := row.Attrs[name]; got != want {
+			t.Errorf("K1: %s: attrs.%s = %q, the ledger has %q", op.Route, name, got, want)
+		}
+	}
+	fixed := ""
+	switch {
+	case strings.HasSuffix(op.Handler, capInvNotSupported):
+		fixed = capabilityinventory.RuntimeRefused
+	case strings.HasSuffix(op.Handler, capInvNotFound):
+		fixed = capabilityinventory.RuntimeAbsent
+	case op.State == ledgerStub:
+		fixed = capabilityinventory.RuntimeStub
+	}
+	var operations, formats int
+	for _, ref := range row.CoveredBy {
+		switch kind, _, _ := strings.Cut(ref, " "); kind {
+		case capInvKind:
+			operations++
+		case "format-class":
+			formats++
+		default:
+			t.Errorf("K4: %s: covered_by %q is neither an operation nor a format-class reference", op.Route, ref)
+		}
+	}
+	if operations != 0 && formats != 0 {
+		t.Errorf("K4: %s: covered_by mixes operation and format-class references", op.Route)
+	}
+	switch {
+	case len(aliases) != 0:
+		// K4 wins over K2: the spec operation's own row states the answer.
+		want := make([]string, len(aliases))
+		for i, route := range aliases {
+			want[i] = capInvKind + " " + route
+		}
+		if row.Runtime != capabilityinventory.RuntimeBinding || !slices.Equal(row.CoveredBy, want) {
+			t.Errorf("K4: %s is a second chi pattern of %v and must be a binding to it, whatever its handler %q; it is %q covered by %v",
+				op.Route, aliases, op.Handler, row.Runtime, row.CoveredBy)
+		}
+	case operations != 0:
+		t.Errorf("K4: %s: covered_by %v names an operation this route is not a chi pattern of", op.Route, row.CoveredBy)
+	case fixed != "":
+		if row.Runtime != fixed {
+			t.Errorf("K2: %s: runtime %q, the handler %q in ledger state %q fixes %q", op.Route, row.Runtime, op.Handler, op.State, fixed)
+		}
+	default:
+		allowed := []string{capabilityinventory.RuntimeBinding, capabilityinventory.RuntimeDelivered, capabilityinventory.RuntimePartial}
+		if !slices.Contains(allowed, row.Runtime) {
+			t.Errorf("K3: %s: runtime %q; a hand-written-only route is %v", op.Route, row.Runtime, allowed)
+		}
+	}
+	if row.Runtime == capabilityinventory.RuntimeDelivered && !capInvTestAnchor(row) {
+		t.Errorf("K5: %s: delivered needs a scenario or TestAcc anchor; the ledger does not vouch for a hand-written-only route", op.Route)
+	}
+	if row.Runtime == capabilityinventory.RuntimePartial && row.Gap == "" {
+		t.Errorf("K6: %s is partial and cites no gap", op.Route)
+	}
+}
+
 // TestAccCapabilityInventoryOperations holds the operation rows of the
 // capability inventory to the committed API ledger and to JFrog's catalogue:
-// every operation a contract names has one row, the row's runtime never
-// contradicts the ledger, and no row outlives its operation.
+// every operation a contract names and every route the router serves has one
+// row, the row's runtime never contradicts the ledger, and no row outlives
+// its operation.
 func TestAccCapabilityInventoryOperations(t *testing.T) {
 	src := capInvLoad(t)
 	known := map[string]bool{}
 	specKeys := map[string]bool{}
-	specified := 0
+	aliases := capInvAliases(src.ledger)
+	specified, handwritten := 0, 0
 	for _, op := range src.ledger {
 		if op.Spec == "" {
+			handwritten++
+			known[op.Route] = true
+			row, found := src.rows[op.Route]
+			if !found {
+				t.Errorf("K1: %s (%s) is served by the router, declared by no spec, and has no operation row", op.Route, op.Handler)
+				continue
+			}
+			capInvHandwrittenRow(t, op, aliases[op.Route], row)
 			continue
 		}
 		specified++
@@ -180,13 +287,13 @@ func TestAccCapabilityInventoryOperations(t *testing.T) {
 	for _, subject := range slices.Sorted(mapKeys(src.rows)) {
 		row := src.rows[subject]
 		if !known[subject] {
-			t.Errorf("J6: row %s is neither a spec operation of the ledger nor a catalogue key that no spec declares", subject)
+			t.Errorf("J6: row %s is neither a route of the ledger nor a catalogue key that no spec declares", subject)
 		}
 		if row.Runtime == capabilityinventory.RuntimePartial && row.Gap == "" {
 			t.Errorf("J7: %s is partial and cites no gap; a partial row may not rest on the unmapped list", subject)
 		}
 	}
-	t.Logf("joined %d specified and %d oracle-only operations", specified, oracleOnly)
+	t.Logf("joined %d specified, %d oracle-only and %d hand-written-only operations", specified, oracleOnly, handwritten)
 }
 
 // mapKeys returns the keys of m as an iterator slices.Sorted takes.
