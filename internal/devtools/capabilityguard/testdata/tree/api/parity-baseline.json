@@ -1,0 +1,11 @@
+{
+  "missing": [
+    "DELETE /mc/api/v1/things/{}"
+  ],
+  "divergent": {
+    "GET /svc/api/v1/things": [
+      "missing query parameter projectKey",
+      "missing response 404"
+    ]
+  }
+}
