@@ -198,7 +198,12 @@ func testDistributionReset(t *testing.T, driver peers.Driver, action string) {
 	// source's own push finds it first, as the unit cases order it
 	// (restoredFinished): a push from Lisbon that came first would be the
 	// next entry to a source that lags, and its abort status would reach
-	// the job the backup holds open.
+	// the job the backup holds open. Once diverged the source refuses
+	// Lisbon's entries on the stream: Lisbon's check of its status
+	// position, cut off here, retries after the restore below and would
+	// otherwise hand the source that abort by a full sync, before or after
+	// "refused" depending on its backoff (#2580,
+	// TestUnitRestoredSourceRefusesLateStatus).
 	c.Cut(1, 0)
 	c.Rewind(0, backup)
 	c.Restart(0)
