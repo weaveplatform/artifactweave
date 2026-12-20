@@ -118,7 +118,7 @@
         },
         {
           "path": "internal/platform/gen/artifactory/server.gen.go",
-          "added": 1782,
+          "added": 1783,
           "removed": 1847
         },
         {
@@ -260,8 +260,8 @@
         },
         {
           "path": "internal/platform/gen/artifactory/server.gen.go",
-          "added": 2418,
-          "removed": 2512
+          "added": 2401,
+          "removed": 2495
         },
         {
           "path": "internal/platform/gen/distribution/server.gen.go",

@@ -218,7 +218,9 @@ func TestUnitProjectBuildInfoUpdatesSurviveProjectUnassignment(t *testing.T) {
 			t.Errorf("project=%q: client selected server-owned package type: %v", project, err)
 		}
 	}
-	for _, class := range []repo.Class{repo.Remote, repo.Virtual, repo.Federated} {
+	// A federated build-info repository is a client's to create (#2583); the
+	// remote and virtual classes refuse the type even for these keys.
+	for _, class := range []repo.Class{repo.Remote, repo.Virtual} {
 		c := repo.Config{Key: "alpha-build-info", Class: class, PackageType: repo.BuildInfo, URL: "https://example.test"}
 		if err := repo.ValidateStored(&c); err == nil || !strings.Contains(err.Error(), "packageType") {
 			t.Errorf("server-owned package type allowed for %s: %v", class, err)
