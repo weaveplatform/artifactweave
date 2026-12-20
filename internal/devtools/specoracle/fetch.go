@@ -47,6 +47,10 @@ type FetchOptions struct {
 	// of the parent index (see fetchFamily); without them a failed index
 	// leaves the family missing.
 	Known map[string][]string
+	// SiteIndex is the llms.txt of the whole docs site. When set, the family
+	// indexes it lists are recorded in Manifest.Listed, so CheckListed can
+	// name a family the catalogue lacks. Empty turns that record off.
+	SiteIndex string
 }
 
 // ManifestEntry records one page of one index.
@@ -72,6 +76,11 @@ type Manifest struct {
 	// yielded no page is still on record (Missing, CheckFamilies).
 	Families []FamilyRecord  `json:"families"`
 	Entries  []ManifestEntry `json:"entries"`
+	// Listed holds the family indexes FetchOptions.SiteIndex listed, sorted.
+	// ListedError says why the site index could not be read instead. A
+	// fetch without a site index writes neither.
+	Listed      []string `json:"listed,omitempty"`
+	ListedError string   `json:"listed_error,omitempty"`
 }
 
 // Blocks returns the number of entries with a cached OpenAPI block.
@@ -129,6 +138,9 @@ func Fetch(ctx context.Context, opts FetchOptions) (Manifest, error) {
 		UserAgent: f.userAgent,
 		Families:  families,
 		Entries:   entries,
+	}
+	if opts.SiteIndex != "" {
+		m.Listed, m.ListedError = f.listed(ctx, opts.SiteIndex)
 	}
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
@@ -199,6 +211,41 @@ func ParseIndex(body string) [][2]string {
 		}
 	}
 	return out
+}
+
+// familyIndex matches the llms.txt of one API family of a docs project's
+// reference: <project>/reference/<family>/llms.txt. A project's own index,
+// its reference index and its guide indexes are not families.
+var familyIndex = regexp.MustCompile(`^https?://[^/]+/[a-z0-9-]+/reference/[a-z0-9-]+/llms\.txt$`)
+
+// ListedFamilies returns the family indexes an llms.txt body links, sorted
+// and without repeats.
+func ListedFamilies(body string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, link := range ParseIndex(body) {
+		if u := link[1]; familyIndex.MatchString(u) && !seen[u] {
+			seen[u] = true
+			out = append(out, u)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// listed reads the site index once and returns the families it lists, or
+// why it could not be read. The failure is recorded, not returned: the
+// crawl of the families is whole without it, and CheckListed fails on the
+// record.
+func (f *fetcher) listed(ctx context.Context, siteIndex string) ([]string, string) {
+	body, status, err := f.get(ctx, siteIndex)
+	if err != nil {
+		return nil, err.Error()
+	}
+	if status != http.StatusOK {
+		return nil, fmt.Sprintf("%s: status %d", siteIndex, status)
+	}
+	return ListedFamilies(string(body)), ""
 }
 
 // fetchFamily fetches the pages one family index lists. When that index
