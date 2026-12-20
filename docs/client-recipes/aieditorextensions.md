@@ -4,7 +4,7 @@
 
 Read the [common setup and credential rules](README.md) first. [All recipes](index.md).
 
-Client: **VS Code from its checksum-pinned official archive; Microsoft Hex Editor 1.11.1**. Registered classes: **remote**.
+Client: **VS Code from its checksum-pinned official archive; Microsoft Hex Editor 1.11.1**. Registered classes: **remote, federated**.
 
 Endpoint: `${AW_URL}/artifactory/api/aieditorextensions/${AW_REPO}/_apis/public/gallery`
 
@@ -50,11 +50,11 @@ Classes: **remote**. Installs the signed extension through the native gallery cl
 
 ## Limits
 
-Classes outside **remote** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
+Classes outside **remote, federated** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
 
 - The checked Linux container runs as an isolated process with --no-sandbox; ordinary desktop use should keep its sandbox enabled.
 - Signature verification remains enabled; the Linux image includes the library required by the bundled verifier.
-- Local, virtual and federated classes are unsupported.
+- Local and virtual classes are unsupported. A federated repository can be created, as Artifactory 7.x allows, but the gallery API does not serve it.
 
 ## Verification sources
 

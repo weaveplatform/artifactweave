@@ -36,14 +36,16 @@ type Options struct {
 }
 
 // Protocol returns the Hex registry protocol for the router kit: GET and
-// HEAD of every path, for local and virtual repositories, and for remote
-// ones when o.RemoteSources is set; a class without a source answers 501.
+// HEAD of every path, for local, federated and virtual repositories, and for
+// remote ones when o.RemoteSources is set; a class without a source answers
+// 501. A federated repository is served from its own items, as a local one.
 // The protocol resolves a virtual repository's members itself, merging
 // their readable releases into one view signed with the virtual
 // repository's key, so the virtual source answers no generic item lookup.
 func Protocol(o Options) pkgroute.Protocol {
 	sources := map[repo.Class]pkgroute.Source{
-		repo.Local: pkgroute.Local{}, repo.Virtual: virtualSource{},
+		repo.Local: pkgroute.Local{}, repo.Federated: pkgroute.Local{},
+		repo.Virtual: virtualSource{},
 	}
 	if o.RemoteSources != nil {
 		sources[repo.Remote] = pkgroute.Remote{Service: o.RemoteSources}

@@ -26,9 +26,11 @@ The guides are authoritative for the Yes columns. A No for local/remote/virtual
 is stated in each format guide or JFrog's [class matrix]. Federated is absent
 from that generic matrix: the LuaRocks guide explicitly supports it, and the
 APM guide explicitly supports APM protocol on local **and federated** repositories.
-The NIM/Skills/Plugins federated prohibitions are **[I]** because their guides
+The NIM/Skills/Plugins federated prohibitions were **[I]** because their guides
 only offer remote or local creation rather than an explicit federated rejection.
-[#683] should reject those pairs pending target capture. Smart Remote is a
+[#683] rejected those pairs pending target capture; research 40 § 4 later found
+that 7.x excludes only `terraformbackend` from federation, so they are admitted
+([#2577](https://github.com/weaveplatform/artifactweave/issues/2577)). Smart Remote is a
 **remote configuration**, not a fifth repository class: LuaRocks supports it;
 Agent Packages explicitly forbids it and ordinary replication. [P13] owns
 actual federated peer convergence after P9b admits LuaRocks and Agent Packages

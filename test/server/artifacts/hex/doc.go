@@ -1,6 +1,6 @@
 // Package hex runs the Hex routes of the assembled server: the signed
-// registry of local, virtual and remote repositories, and the routes and
-// classes it refuses.
+// registry of local, federated, virtual and remote repositories, and the
+// routes it refuses.
 //
 // # Role
 //
@@ -28,8 +28,8 @@
 //
 // Assertions only:
 //   - hex_test.go: the local and virtual signed registry, invalid routes and
-//     repository configuration, the federated class refused, and the
-//     download policy on local and virtual repositories.
+//     repository configuration, a one-node federated repository served as a
+//     local one, and the download policy on local and virtual repositories.
 //   - hex_remote_test.go: a remote's signed metadata that filters a denied
 //     version, a virtual repository over remote members, one that passes
 //     over a member whose upstream lacks the package or that the caller may

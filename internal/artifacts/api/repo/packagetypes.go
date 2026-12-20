@@ -24,6 +24,14 @@ var packageTypes = []PackageType{
 // Skills and agent format rows follow their guides' class matrix; their
 // unobserved negative pairs are [I]
 // until #216's live target capture.
+//
+// Federated is the exception to the guides: Artifactory's own
+// unsupported.federation.packages.types defaults to terraformbackend alone,
+// and the federated package-type page excludes nothing else (research 40
+// § 4). That outranks a type's guide that names local repositories only
+// (Skills, Agent Plugins) or describes a remote-only type (VCS, P2, AI
+// Editor Extensions, JetBrains Plugins, NIM): 7.x creates the repository, so
+// refusing it here would fail the client's create.
 var refused = map[Class][]PackageType{
 	Local: {VCS, P2, AIEditorExtensions, JetBrainsPlugins, NIMModel},
 	Remote: {
@@ -49,17 +57,7 @@ var refused = map[Class][]PackageType{
 		AgentPlugins,
 		AgentPackages,
 	},
-	Federated: {
-		TerraformBackend,
-		VCS,
-		P2,
-		Hex,
-		AIEditorExtensions,
-		JetBrainsPlugins,
-		NIMModel,
-		Skills,
-		AgentPlugins,
-	},
+	Federated: {TerraformBackend},
 }
 
 // AllowedPackageTypes returns the package types a repository of the given

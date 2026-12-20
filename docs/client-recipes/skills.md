@@ -4,7 +4,7 @@
 
 Read the [common setup and credential rules](README.md) first. [All recipes](index.md).
 
-Client: **JFrog CLI 2.131.0**. Registered classes: **local**.
+Client: **JFrog CLI 2.131.0**. Registered classes: **local, federated**.
 
 Endpoint: `${AW_URL}/artifactory/api/skills/${AW_REPO}/api/v1/skills`
 
@@ -54,9 +54,9 @@ jf agent skills install review-skill --repo "$AW_REPO" --version 1.0.0 --path "$
 
 ## Limits
 
-Classes outside **local** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
+Classes outside **local, federated** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
 
-- Only local repositories are registered. This recipe does not claim malware or policy scanning.
+- Only local repositories are served. A federated repository can be created, as Artifactory 7.x allows, but the skills API does not serve it yet. This recipe does not claim malware or policy scanning.
 
 ## Verification sources
 

@@ -2,8 +2,9 @@
 
 Hex repositories use the signed registry v2 protocol at
 `/artifactory/api/hex/{repo-key}`. Local, remote and virtual repositories are
-supported. The federated class is not offered for Hex by the current JFrog
-class table or the repository configuration API.
+supported, and so are federated ones: Artifactory 7.x excludes only Terraform
+Backend from federation, and a federated Hex repository is served on each
+instance as a local one. Replication to its peers is the federation service's.
 
 Create an RSA key pair in Artifactory and assign it as `primaryKeyPairRef` on
 each local or remote repository. A virtual repository can use its `keyPair`

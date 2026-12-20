@@ -80,9 +80,10 @@ single entry point above.
 
 P2's second hosted repository is **local Generic**, not federated or local P2:
 its [existing class/type contract](../research/decisions/0008-virtual-repositories.md)
-permits local Maven-family/Generic members. Hex also uses two locals because its
-[existing repository-class matrix](../../internal/artifacts/api/repo/repo_test.go)
-does not permit federated Hex repositories. The common fixture's repository key
+permits local Maven-family/Generic members. Hex also uses two locals: its
+[repository-class matrix](../../internal/artifacts/api/repo/repo_test.go)
+did not permit federated Hex repositories when the fixture was written, and
+#2577's federated Hex proof is its own scenario. The common fixture's repository key
 `federated` identifies this second hosted position; these two rows explicitly
 use `rclass=local`. Other rows exercise an actual federated member.
 
