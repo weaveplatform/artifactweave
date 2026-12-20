@@ -165,6 +165,36 @@ mixed_update_rc=$?
 set -e
 check "mixed locks keep unchanged and non-downgraded providers available" 0 "$mixed_update_rc"
 
+# dry_run completes a real upgrade: the copy it updates holds every file the
+# update reads, here the fetch-pinned.sh that run.sh runs, and it prints the
+# changed pin. dry_run runs "$here/jfrog-providers.sh update" on the copy, so
+# the case points here at a stand-in that does what the real update does at
+# that point (runs the copy's run.sh, then moves a pin) without the network.
+set +e
+dry_out=$(
+	set -e
+	root=$fixture/dry-run-tree
+	here=$fixture/dry-run-here
+	mkdir -p "$here" "$root/deploy/artifactweave" "$root/test/terraform" "$root/test/acceptance/clients" \
+		"$root/docs/implementation/capability-inventory/sources"
+	touch "$root/.terraform-docs.yml" "$root/Makefile"
+	echo 'version = "1.0.0"' >"$root/deploy/artifactweave/versions.tf"
+	printf '#!/usr/bin/env bash\nexit 0\n' >"$root/test/acceptance/clients/fetch-pinned.sh"
+	printf '#!/usr/bin/env bash\nroot=$(cd "$(dirname "$0")/../.." && pwd)\n"$root/test/acceptance/clients/fetch-pinned.sh"\n' \
+		>"$root/test/terraform/run.sh"
+	printf '#!/usr/bin/env bash\nset -e\n"$JFROG_PROVIDERS_ROOT/test/terraform/run.sh"\necho '"'"'version = "2.0.0"'"'"' >"$JFROG_PROVIDERS_ROOT/deploy/artifactweave/versions.tf"\n' \
+		>"$here/jfrog-providers.sh"
+	chmod +x "$root/test/acceptance/clients/fetch-pinned.sh" "$root/test/terraform/run.sh" "$here/jfrog-providers.sh"
+	dry_run 2>&1
+)
+dry_rc=$?
+set -e
+check "dry-run of a real upgrade exits 0" 0 "$dry_rc"
+case $dry_out in
+*'+version = "2.0.0"'*) ;;
+*) check "dry-run prints the changed pin" 'a +version = "2.0.0" line' "$dry_out" ;;
+esac
+
 # verify_sums: the real release checks, a tampered copy does not.
 if command -v gpg >/dev/null; then
 	data=$here/testdata/jfrog-providers

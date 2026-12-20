@@ -281,6 +281,9 @@ dry_run() {
 	mkdir -p "$copy/test"
 	cp -R "$root/deploy" "$copy/deploy"
 	cp -R "$root/test/terraform" "$copy/test/terraform"
+	# run.sh downloads the provider zips through this script.
+	mkdir -p "$copy/test/acceptance/clients"
+	cp "$root/test/acceptance/clients/fetch-pinned.sh" "$copy/test/acceptance/clients/"
 	cp "$root/.terraform-docs.yml" "$copy/"
 	cp "$root/Makefile" "$copy/"
 	mkdir -p "$copy/docs/implementation/capability-inventory"
