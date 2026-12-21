@@ -33,6 +33,19 @@ const (
 // row's subject is a key of JFrog's catalogue that no spec declares.
 const OriginOracle = "oracle"
 
+// OriginResearch is the value of an operation row's "origin" attribute for
+// an operation or contract known from JFrog's documentation, release notes or
+// client source that neither a spec nor the catalogue holds.
+const OriginResearch = "research"
+
+// The values of an operation row's "applicability" attribute: whether the
+// latest Artifactory 7.x serves the contract a decision handed to P20.
+const (
+	ApplicabilityServed         = "served"
+	ApplicabilitySuperseded     = "superseded"
+	ApplicabilityNotEstablished = "not-established"
+)
+
 // The values of a gap's "status" field.
 const (
 	StatusOpen   = "open"
@@ -213,15 +226,32 @@ var Kinds = []Kind{
 		// have this form; neither holds a space inside the path.
 		Subject:     regexp.MustCompile(`^[A-Z]+ /\S*$`),
 		SubjectForm: "<METHOD> <path>",
-		// The operations sync writes all six. spec, operation_id and
+		// The operations sync writes the first six. spec, operation_id and
 		// ledger_state copy the ledger row of a spec operation; oracle_key is
 		// that operation's key in JFrog's catalogue, when it has one; origin
-		// marks a row whose subject is a catalogue key that no spec declares;
-		// handler, with ledger_state, copies the ledger row of a route that
-		// no spec declares.
-		Attrs:      []string{"handler", "ledger_state", "operation_id", "oracle_key", "origin", "spec"},
-		AttrValues: map[string][]string{"origin": {OriginOracle}},
-		Binding:    true,
+		// marks a row whose subject is a catalogue key that no spec declares,
+		// or one that research found and neither a spec nor the catalogue
+		// holds; handler, with ledger_state, copies the ledger row of a route
+		// that no spec declares. A person writes the other six: the source
+		// class of a research row, and the hand-off answer of a contract a
+		// decision handed to P20 (rules in researchAttrs).
+		Attrs: []string{
+			"applicability", "applicability_evidence", "handler", "handoff", "ledger_state", "operation_id",
+			"oracle_key", "origin", "question", "replacement", "source_class", "spec",
+		},
+		AttrValues: map[string][]string{
+			"origin":                 {OriginOracle, OriginResearch},
+			"applicability":          {ApplicabilityServed, ApplicabilitySuperseded, ApplicabilityNotEstablished},
+			"source_class":           sourceClasses,
+			"applicability_evidence": sourceClasses,
+		},
+		AttrForms: map[string]*regexp.Regexp{
+			"handoff": regexp.MustCompile(`^[0-9]{4}$`),
+			// The comment on #216 that asks P19 the question; the issue
+			// itself until that comment is posted.
+			"question": regexp.MustCompile(`^https://github\.com/weaveplatform/artifactweave/issues/216(#issuecomment-[0-9]+)?$`),
+		},
+		Binding: true,
 	},
 	{
 		Name: "refusal",

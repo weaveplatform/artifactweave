@@ -45,6 +45,27 @@ const (
 	attrHandler     = "handler"
 )
 
+// The attributes of a research row and of a hand-off answer. source_class
+// is the class of the source that shows the operation exists; handoff the
+// decision that handed it to P20; applicability whether the latest 7.x
+// serves it and applicability_evidence the class of that answer;
+// replacement and question go with superseded and not-established.
+const (
+	attrSourceClass           = "source_class"
+	attrHandoff               = "handoff"
+	attrApplicability         = "applicability"
+	attrApplicabilityEvidence = "applicability_evidence"
+	attrReplacement           = "replacement"
+	attrQuestion              = "question"
+)
+
+// answerAttrs are the attributes of a hand-off answer, which a person writes
+// and the operations sync keeps on the row of a route no spec declares.
+var answerAttrs = []string{attrHandoff, attrApplicability, attrApplicabilityEvidence, attrReplacement, attrQuestion}
+
+// sourceClasses are the evidence classes of docs/research/README.md.
+var sourceClasses = []string{"S", "D", "KB", "J", "I"}
+
 // The handlers of the products artifactweave does not implement, as the
 // ledger names them: a route one of them serves is refused, or absent.
 const (
@@ -149,6 +170,13 @@ func syncOperations(file KindFile, src operationSource) KindFile {
 		if op.Spec == "" {
 			attrs := map[string]string{attrLedgerState: op.State, attrHandler: op.Handler}
 			if i, found := index[op.Route]; found {
+				// A hand-off answer on the route is a person's decision,
+				// like its runtime: the ledger knows nothing of it.
+				for _, name := range answerAttrs {
+					if value, has := rows[i].Attrs[name]; has {
+						attrs[name] = value
+					}
+				}
 				rows[i].Attrs = attrs
 				continue
 			}
