@@ -217,8 +217,7 @@ them by hand against chi keeps them readable and lets them stream. Keeping them 
 spec preserves one documented contract.
 
 OpenAPI 3.1.0 is the current OpenAPI version, and the trial shows the toolchain accepts it
-(`docs/research/evidence/openapi-3.1-trial.json`, reported in
-[research 43](../43-openapi-3-1-trial.md)). v2.9.0 generates `UpdatePropertiesRequest.props`
+([research 43](../43-openapi-3-1-trial.md)). v2.9.0 generates `UpdatePropertiesRequest.props`
 as a named union, where v2.8.0 generated an anonymous struct with no JSON form (research
 43 sections 4 and 7); no handler or client method uses that type.
 hostweave stays on 3.0.3, so artifactweave now differs from the pattern it copied; hostweave's
@@ -270,8 +269,8 @@ version is not binding here.
 - Error-response tests per profile.
 - Base-URL resolver tests over the four sources for every format that embeds URLs.
 - The generation drift check runs in CI.
-- `docs/research/evidence/openapi-3.1-trial.json` is the dated evidence for the OpenAPI
-  3.1.0 migration; `TestUnitSpecsDeclareOpenAPI31` is the standing check that every
+- [Research 43](../43-openapi-3-1-trial.md) reports the trial behind the OpenAPI 3.1.0
+  migration; `TestUnitSpecsDeclareOpenAPI31` is the standing check that every
   document declares 3.1.0 and no fragment uses `nullable`.
 
 ## References
