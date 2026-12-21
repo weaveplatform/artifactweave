@@ -175,8 +175,7 @@ dry_out=$(
 	set -e
 	root=$fixture/dry-run-tree
 	here=$fixture/dry-run-here
-	mkdir -p "$here" "$root/deploy/artifactweave" "$root/test/terraform" "$root/test/acceptance/clients" \
-		"$root/docs/implementation/capability-inventory/sources"
+	mkdir -p "$here" "$root/deploy/artifactweave" "$root/test/terraform" "$root/test/acceptance/clients"
 	touch "$root/.terraform-docs.yml" "$root/Makefile"
 	echo 'version = "1.0.0"' >"$root/deploy/artifactweave/versions.tf"
 	printf '#!/usr/bin/env bash\nexit 0\n' >"$root/test/acceptance/clients/fetch-pinned.sh"

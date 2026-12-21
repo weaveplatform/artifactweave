@@ -33,8 +33,8 @@
 //     documents none, so any non-empty name is kept as given.
 //   - The event type lists stay unexported: the readers return copies, so
 //     no caller can change what ValidateEventTypes accepts.
-//   - Accepting a pair is not delivering it. The capability inventory's
-//     webhook-events.json records which accepted pairs have a producer.
+//   - Accepting a pair is not delivering it: a domain with no producer
+//     accepts subscriptions and delivers nothing.
 //   - Handler secrets and named secret values have no JSON name: they are
 //     sealed in a table of their own (decision 0017) and never written into
 //     the subscription's document.

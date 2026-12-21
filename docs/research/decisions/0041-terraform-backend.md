@@ -428,10 +428,8 @@ P28 owns state-version outputs, including permission and state-lifecycle semanti
 It separately owns the bounded investigation and implementation of cloud execution,
 runs, configuration versions, variables, projects and tags, with an execution-service
 design dependency. These are not supplied by remote state with local execution.
-Each is a gap of its own, outside the Artifactory backend contract: GAP-FMT-0048
-(outputs), GAP-FMT-0049 (cloud execution), GAP-FMT-0050 (runs), GAP-FMT-0051
-(configuration versions), GAP-FMT-0052 (variables), GAP-FMT-0053 (projects) and
-GAP-FMT-0054 (tags); 7.x documents remote state only, and P19 settles on #216 whether it
+Each is a gap of its own, outside the Artifactory backend contract: outputs, cloud
+execution, runs, configuration versions, variables, projects and tags; 7.x documents remote state only, and P19 settles on #216 whether it
 answers any of them. P28/P41 own native OpenTofu proof. P11/P37 own
 backend replication, including encryption restrictions, and P35 multi-process locks.
 

@@ -29,13 +29,6 @@ implementation. Partial entries retain unsupported modes and native dispatch
 limitations; neither repository CRUD nor a mounted wildcard proves full native
 support.
 
-The [capability inventory](../../implementation/capability-inventory/README.md) joins the
-ledger by `route`: each specified operation has one row in its `operations.json`, whose
-`runtime` may not contradict the entry's `state` here, beside one row for each operation
-that only JFrog's catalogue lists. `TestAccCapabilityInventoryOperations` in `internal/app`
-holds the two files together, so this ledger stays the record of effects, retry, admission
-and paging and the inventory adds the gap and its owning phase.
-
 An entry's `evidence` lists its persistence family's sources first, then the
 sources reviewed for that operation, then decision 0043 and the limits source.
 Operation-specific sources apply to every served state (implemented, partial or a

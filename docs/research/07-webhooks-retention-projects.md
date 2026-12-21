@@ -118,9 +118,7 @@ P15: the releases module stages typed `release_bundle`, `distribution`, `artifac
 of each write they describe, the source emitting the first, second and fourth and the edge the third **[I]**
 ([0023](decisions/0023-release-bundles-and-distribution.md#decision), "Events as built"; DIST-08). The archive and restore operations are P16's and their
 `artifact_lifecycle` webhook producer is P28's; RBv2 belongs to P24, AppTrust to P25, Xray to P26 and
-Curation to P27. The capability inventory's
-[`webhook-events.json`](../implementation/capability-inventory/webhook-events.json) maps every
-accepted domain and event type to its topic and delivery test, or to a gap with its owning phase. Additional
+Curation to P27. Additional
 estate/pipeline integration events belong to P40 under the
 [capability roadmap](../implementation/capability-roadmap.md).
 

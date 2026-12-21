@@ -50,7 +50,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P18 Hardening and release | Qualified on merged main | [Gate evidence](p18-qualification.md) · [v0.6.0](https://github.com/weaveplatform/artifactweave/releases/tag/v0.6.0) published and [verified](p18-qualification.md#release). Maintainer closeout in [QUA-02](https://github.com/weaveplatform/artifactweave/issues/2379). Epic closure remains with the maintainer |
 | P19 Live Artifactory comparison and tidy-up | Not started | After P18. Observes Artifactory 7.x on a closed list of questions that affect security, stored data or a client, and changes artifactweave where it differs (#216) |
 | P19a Observation-dependent compatibility | Implemented; qualification #1771 pending | Project-scoped remotes #487, webhook delivery, test and troubleshooting #1766-#1769, cleanup path criteria and default ages #1770, the bundle v1 archive flag #2146 and Smart Archive search and restore #2230/#2231, built from the 7.161.26 source and docs with the remaining live items [I] on #216; #1771 qualifies them on merged main |
-| P20 Capability inventory and contract coverage | Not started | Operation/client/format ownership and an automated unmapped-gap check |
+| P20 Contract coverage | Implemented | OpenAPI 3.1.0 specs with oapi-codegen v2.9.0 clients, every flat operation driven through its generated client, and five product fixes; the capability inventory was built and then removed (2026-12-21) |
 | P21 Browser and enterprise authentication | Not started | #262; SAML, human OIDC/OAuth, Crowd, HTTP-SSO, sessions and MFA |
 | P22 SCIM and identity lifecycle | Not started | Provisioning, group reconciliation, deactivation and revocation |
 | P23 Evidence and provenance | Not started | Attestations, verification, signing-key APIs and subject lifecycle |
@@ -103,7 +103,7 @@ of 2026-10-21, separate from the dated exit evidence above.
 | M7 ecosystem coverage | P33 | Every inventoried package type has native-client proof for its supported repository classes |
 | M8 operational resilience | P38 | Database portability, HA, recovery, replication and operator integrations have failure/recovery evidence |
 | M9 platform workflows | P40 | Console and estate/integration workflows produce real, authorized outcomes |
-| M10 expanded qualification | P41 | The full capability inventory is implemented or has evidenced supersession and migration; no unowned gaps remain |
+| M10 expanded qualification | P41 | Every capability on the [roadmap](capability-roadmap.md) is implemented or has evidenced supersession and migration; no unowned gaps remain |
 
 The original P18 target was named `v0.1.0-rc`. Release automation and packaging landed
 earlier, and [v0.1.0](https://github.com/weaveplatform/artifactweave/releases/tag/v0.1.0)
@@ -160,7 +160,7 @@ backends of P2b, and its scenarios on the Terraform job from P4.
 ## Expanded scope and sequencing
 
 The former "cut from v1" list is replaced by the
-[capability ownership table](capability-roadmap.md#p20-onward-capability-ownership).
+[capability ownership table](capability-roadmap.md#p21-onward-capability-ownership).
 SAML, SCIM, Crowd, HTTP-SSO, Lifecycle, release bundles v2, Evidence, AppTrust, Xray,
 additional package ecosystems, UI, HA, databases and integrations are in scope.
 Only a documented replacement and migration can justify excluding an older interface.
@@ -177,7 +177,7 @@ provided its phase and issue keep the evidence and dependencies.
 ```mermaid
 flowchart LR
   P19 --> P19a[Observation-dependent compatibility]
-  P19a --> P20[Contract inventory]
+  P19a --> P20[Contract coverage]
   P20 --> P21[Enterprise authentication] --> P22[SCIM]
   P20 --> P23[Evidence] --> P24[Lifecycle and RBv2] --> P25[AppTrust]
   P20 --> P26[Security intelligence] --> P27[Advanced Security and Curation]
@@ -202,8 +202,8 @@ flowchart LR
 
 The diagram shows the major work streams; each phase below names its full prerequisites
 and integration dependencies. This is a planning baseline, not a claim of effort estimates. Each phase is split into
-research/contracts, implementation, native acceptance and sign-off PRs. P20 must expand
-any family whose initial inventory proves too large; splitting a phase cannot discard
+research/contracts, implementation, native acceptance and sign-off PRs. A family whose
+initial scope proves too large is split into more phases; splitting a phase cannot discard
 its capabilities. [Decision 0042](../research/decisions/0042-capability-scope-and-supersession.md)
 and the [definition of done](definition-of-done.md) govern changes to this scope.
 
@@ -961,8 +961,7 @@ repository package types omitted from the 44-type inventory. Their inclusion in 
 current JFrog guide is scope evidence; supported classes and exact wire behavior still
 need versioned contract research. The [P9b contract report](../research/33-package-formats.md)
 records the 2026-10-22 documentation baseline, the 7.161.32 self-managed versus
-7.174.0 SaaS split, and [I] live-capture questions. P20 will automate the ongoing
-inventory check.
+7.174.0 SaaS split, and [I] live-capture questions.
 The [P9b qualification ledger](../testing/phase9b-signoff.md) maps every
 documented class to its controlled native client and final combined-tree gate.
 
@@ -1001,8 +1000,8 @@ documented class to its controlled native client and final combined-tree gate.
   remote and paired Docker repository; Skills, Agent Plugins and Agent Packages work
   with their documented local clients and APIs. Denied, malformed and tampered content
   cannot be served as a successful package response.
-- The inventory, roadmap and executable format/class matrix list all five; P20's later automated
-  guard must keep newly introduced Artifactory types from becoming unowned again.
+- The inventory, roadmap and executable format/class matrix list all five; the format inventory check
+  (`tools/formatinventory`) keeps newly introduced Artifactory types from becoming unowned again.
 
 ## P9d: Modular-monolith migration
 
@@ -1857,7 +1856,7 @@ Action producers (the catalogue's 47 names):
 
 Qualification:
 - QUA-01: the Terraform scenario for `platform_workers_service`: apply, clean plan and destroy.
-- QUA-02: `jf worker` end to end and the exit scenarios, with the action matrix P20 consumes.
+- QUA-02: `jf worker` end to end and the exit scenarios, with the action matrix.
 - QUA-03: phase qualification on merged main, decision 0026 amended in place, and Workers guidance for authors and operators.
 
 **Exit criteria**
@@ -1967,45 +1966,31 @@ retains its feature scope, delivery history and complete acceptance matrix here.
   additions pass, with the unchanged full 95% total/90% per-package gate.
 - Smart archive package search feeds the observed restore and summary contract
   and passes the cross-store round trip.
-- P20 execution can use this completed baseline; inventory discovery/planning may
-  proceed independently before this exit. Epic closure remains maintainer-owned.
+- P20 execution can use this completed baseline. Epic closure remains maintainer-owned.
 
 
-## P20: Capability inventory and contract coverage
+## P20: Contract coverage
 
-**Depends on:** P19's observation baseline and P19a implementation qualification. Scope planning and inventory discovery
-begin now; this phase delivers the contract tooling and executable coverage controls.
+**Backlog:** index [#2525](https://github.com/weaveplatform/artifactweave/issues/2525).
 
-**Backlog:** index [#2525](https://github.com/weaveplatform/artifactweave/issues/2525); epics
-[#2526](https://github.com/weaveplatform/artifactweave/issues/2526) source catalogue,
-[#2527](https://github.com/weaveplatform/artifactweave/issues/2527) inventory,
-[#2528](https://github.com/weaveplatform/artifactweave/issues/2528) CI guards,
-[#2529](https://github.com/weaveplatform/artifactweave/issues/2529) ownership and reconciliation,
-[#2530](https://github.com/weaveplatform/artifactweave/issues/2530) contract proof,
-[#2531](https://github.com/weaveplatform/artifactweave/issues/2531) OpenAPI 3.1 and
-[#2532](https://github.com/weaveplatform/artifactweave/issues/2532) qualification. Only the qualification
-ticket [#2567](https://github.com/weaveplatform/artifactweave/issues/2567) waits on P19 and P19a; every
-ticket is done tests first.
+**Shipped**
+- The eight service specs declare OpenAPI 3.1.0 (#2596), and the servers and Go clients
+  are generated with oapi-codegen v2.9.0 (#2602).
+- The parity oracle's source catalogue covers every API family docs.jfrog.com lists
+  (`api/oracle-sources.json`, #2576).
+- `TestAccGeneratedClientsDriveEveryFlatOperation` drives every flat operation through its
+  generated Go client against the assembled server: each status is one the spec declares
+  and each answer parses into the client's typed field. `TestAccStatusTable` holds every
+  error answer to its service's envelope (#2598).
+- Product fixes: federated repositories of every package type 7.x accepts (#2582),
+  buildinfo repositories on the classes 7.x accepts (#2587), the project filter on the
+  build list and runs operations (#2571), an edge's entries refused on a stream the
+  restored source found diverged (#2581), and the webhook troubleshooting stream described
+  and read by the event client as newline-separated records (#2605).
 
-**Tasks**
-1. Expand the oracle/source catalogue to Security, Governance, Evidence, Catalog and the
-   hosted/estate families. Inventory every operation, native-client workflow, provider
-   resource and supported format/class pair, including missing routes and handwritten refusals.
-2. Give each gap a stable identifier, current behavior, owning phase, dependencies, source
-   and acceptance test. Reconcile the [capability roadmap](capability-roadmap.md), all
-   generated stubs and the parity baseline; distinguish schema parity from runtime readiness.
-3. Add CI checks that reject unmapped gaps and unexplained inventory changes. Validate each
-   supersession against its named replacement, consumers and migration; list each following
-   phase's gaps in [phase-gaps.md](phase-gaps.md); each phase drafts its tickets when it is planned.
-4. Decide the OpenAPI 3.1 migration with generator/client/parity proof across every service.
-   Inventory persisted-but-inert fields and GraphQL/MCP/plugin consumers as well as REST
-   operations; implementation technology choices cannot hide a missing capability.
-
-**Exit criteria**
-- Every discovered gap has an owner and an executable completion criterion; introducing an
-  unmapped stub, missing client operation or unexplained parity exception fails CI.
-- The check detects a deliberately removed mapping. No capability is marked complete from
-  generated code alone, and no "later" item lacks a phase.
+The phase also built a capability inventory of operations, clients, formats and gaps, with
+CI guards over it. The maintainer removed the inventory and its guards on 2026-12-21: it
+was planning data that changed no server answer.
 
 ## P21: Browser and enterprise authentication
 
@@ -2193,7 +2178,7 @@ The P29 to P33 format requirements below are delivered through [P9c #753](https:
 and its 28 format issues. These sections remain the original requirement source;
 their old phase numbers are not a second delivery or exit. P9c owns native
 virtual behavior and one-node federated proof for each approved format; P13
-owns cross-peer convergence, while P20 retains the wider service inventory.
+owns cross-peer convergence.
 
 **Depends on:** P20, P9/P10 format sources and P23 signing/verification contracts.
 
@@ -2224,7 +2209,7 @@ owns cross-peer convergence, while P20 retains the wider service inventory.
 - Cargo, Composer, RubyGems/Bundler, Dart pub, SwiftPM, Hex and Bower resolve actual packages
   through the supported class matrix; reindex and artifact lifecycle preserve those reads.
 - An ecosystem's age alone is not grounds to omit it; any supersession carries a proved
-  client migration and replacement in the capability inventory.
+  client migration and replacement in the capability roadmap.
 
 ## P31: Native build and plugin repositories
 
@@ -2286,7 +2271,7 @@ owns cross-peer convergence, while P20 retains the wider service inventory.
 **Tasks**
 1. Implement the MySQL dialect, migrations, transactions, query compiler and locking
    behavior. Record supported versions and explicitly assess MariaDB compatibility and
-   any additional engines discovered by the contract inventory.
+   any additional engines discovered by contract research.
 2. Run store/AQL/index/work-queue contracts on the real engine, including concurrency,
    rollback, collation, timestamps, deadlocks and schema upgrade/downgrade boundaries.
 3. Document deployment, backup and database migration paths without changing the SQLite/
@@ -2451,7 +2436,7 @@ views as P27 to P33 complete.
 
 **Tasks**
 1. Refresh the live vendor/client comparison for every newly implemented family and clear
-   the operation/format/client inventory against current primary sources and captures.
+   the [capability roadmap](capability-roadmap.md) against current primary sources and captures.
 2. Run end-to-end identity → publication → scanning/evidence → governance → distribution
    workflows, plus HA, upgrade, database migration, backup/recovery and security fault tests.
 3. Review threat models, performance/capacity targets, deployment/operations docs, client

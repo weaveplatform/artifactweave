@@ -65,10 +65,7 @@
 //
 // # Status
 //
-// P20 INV-09 (#2539): TestUnitEveryActionHasAProducer also keeps the
-// capability inventory's worker-actions.json equal to action_producers.json.
-// Each accepted name has one row, delivered with the matrix's producer test
-// or absent with a gap that its receiving phase owns. Accepting a name the
+// Accepting a name the
 // catalogue lists is not support: the three names with no producer are
 // saved and never run.
 //

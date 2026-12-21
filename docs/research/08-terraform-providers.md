@@ -20,8 +20,7 @@ Registry documentation. Versions and dates match the GitHub release pages. Items
 | shared client | main | | https://github.com/jfrog/terraform-provider-shared |
 
 The Terraform Registry's jfrog namespace (https://registry.terraform.io/namespaces/jfrog,
-read 2026-12-21) has nine more providers, none pinned and none used by a scenario; each has
-a provider-level row in `provider-resources.json` with a gap of its owning phase:
+read 2026-12-21) has nine more providers, none pinned and none used by a scenario; each has an owning phase:
 `jfrog/xray` (P26), `jfrog/apptrust` and `jfrog/unifiedpolicy` (P25), `jfrog/distribution`
 (P24), `jfrog/runtime` (P27), and `jfrog/mission-control`, `jfrog/myjfrog`, `jfrog/pipeline`
 and `jfrog/bridge` (P40).
@@ -79,14 +78,8 @@ disabled (see [06-system-configuration-and-descriptor.md](06-system-configuratio
 
 The endpoint/status tables record provider requirements, not universal current
 availability. [Research 10](10-scope-and-tiers.md) distinguishes implemented handlers,
-generated/prefix stubs and missing routes.
-`docs/implementation/capability-inventory/provider-resources.json` gives every resource and
-data source its runtime, its proving scenario or its gap and owning phase; a successful
-provider configure step does not prove a resource works.
-The generated list of every resource and data source name of the pinned providers is
-`docs/implementation/capability-inventory/sources/provider-schema.json`; the `terraform` job
-holds it to the providers, and the capability inventory's client guard requires a row for
-each name.
+generated/prefix stubs and missing routes. A successful provider configure step does not
+prove a resource works.
 
 ### Repository resources
 

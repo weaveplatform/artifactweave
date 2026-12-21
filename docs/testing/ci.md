@@ -82,162 +82,14 @@ multiple owners run full. Deployment templates and guides select the deployment 
 Deletions, renames, new or unmapped server tests, an unknown path, a test-kind
 inventory failure and an unavailable import graph select full or fail visibly.
 
-## Capability inventory guards
+## Operation proofs
 
-The step `Verify capability inventory and guards` of the `Select CI tests` job runs
-`go run ./tools/capabilityinventory -check -base "$MERGE_BASE"` on every profile. It checks the
-[capability inventory](../implementation/capability-inventory/README.md)'s form, its rules and
-the generated `capability-gaps.md`, and then the guards of `internal/devtools/capabilityguard`,
-which compare the inventory with the repository. The guards are static: they read committed
-files and parse Go source, start no server and no container, and behave the same on every OS.
-
-`MERGE_BASE` is the `merge_base` output of the step `Select profile`. The planner writes it
-empty in four cases: a manual dispatch, a same-repository release-please pull request, a
-missing or invalid commit identity, and a diff that could not be resolved. The step passes the
-empty value as it is. The command then runs every static check, skips only the comparisons
-with the base, and prints
-`capabilityinventory: empty -base; comparisons with the base skipped`.
-
-### The gap guard
-
-The inventory's own checker validates the inventory against itself: a row that needs a gap
-has one. It cannot see what is missing from the inventory. The gap guard computes every place
-where artifactweave answers "not here" and requires a row for each.
-
-| Item | Source | Row it needs | `runtime` the row may have |
-|---|---|---|---|
-| stub | Each row of the API ledger, `docs/research/api-reliability/operations.json`, whose `state` begins `stub` | `operation <route>` | `stub` |
-| product refusal | Ledger rows whose handler is `internal/app.notSupported.func1` (`/xray/*`, `/lifecycle/*`, `/apptrust/*`, `/evidence/*`) | `operation <route>`, one per method | `refused` |
-| product absence | Ledger rows whose handler is `internal/app.notFound` (`/mc/*`) | `operation <route>`, one per method | `absent` |
-| missing route | Each key of `missing` in `api/parity-baseline.json` | `operation <key>` | any |
-| parity exception | Each finding of each key of `divergent` in `api/parity-baseline.json` | `parity-exception <key> :: <finding>` | any |
-| refusal site | Each top-level function or method, and each file's package-level `var` and `const` declarations, in hand-written production Go under `cmd/`, `internal/` and `pkg/` that names `apierror.ErrNotImplemented`, `apierror.NotSupported` or `http.StatusNotImplemented`, or in `internal/app` calls `notSupported` or `handwrittenStub` | `refusal <file>#<Func>`, `<file>#(<Recv>).<Method>` or `<file>#package` | `refused`, `delivered` or `binding` |
-
-The refusal scan leaves out `_test.go` and `*.gen.go` files, `internal/platform/gen/`,
-`internal/devtools/` and `testdata` directories, and the functions on the table `notRefusals`
-in `gaps.go`, which declare or forward the answer and are not refusals themselves. A subject
-names a function, not a line: reformatting, or a second 501 in the same function, changes
-nothing; renaming the function reports the old row and the new function.
-
-The guard trusts the ledger. `TestAccAPIReliabilityLedger` fails when the ledger differs from
-the router or when a spec's `x-tier: stub` disagrees with what is served, and any change under
-`internal/app` or `api/` selects the full profile, which runs it.
-
-**Mapped.** A row is mapped when it cites an open gap, or is `delivered` or `binding`. A row
-that merely exists is not mapped.
-
-**The list.** An item with no mapped row must be a key of
-`docs/implementation/capability-inventory/unmapped-gaps.json`, in the form `<kind> <subject>`.
-The list was cut when the guard was introduced and only shrinks: the ticket that maps items
-removes their keys in the same pull request. A key added for an item that the merge base
-already derives unmapped is not growth: the pull request only catches up a list that was stale
-at the base. The inventory's README describes the
-[file form](../implementation/capability-inventory/README.md#unmapped-lists).
-
-The gap guard fails in four ways:
-
-| Failure | Message | Fix |
-|---|---|---|
-| Unmapped | `unmapped stub: operation GET /worker/api/v1/workers`, or `operation GET … has a row that is not mapped: cite an open gap` | Add a row that cites an open gap. Do not add a key to the list |
-| Wrong `runtime` | `operation GET … is "delivered" but the ledger records stub: 501`; for a `refusal` or `parity-exception` row with nothing behind it, `no 501 in that function; remove the row` or `not in api/parity-baseline.json; remove the row` | Correct the row's `runtime`, or remove the row |
-| Stale key | `stale unmapped key (mapped): operation …` or `stale unmapped key (no longer a gap): operation …` | Remove the key from the list |
-| List grew | `unmapped list gaps grew: <key>`; an `unmapped-*.json` whose name is not registered fails as `not a registered unmapped list` | Remove the key and add the row |
-
-### The change guard
-
-The checker judges one snapshot of the inventory. The change guard compares the inventory at
-the head with the merge base and requires a record in
-`docs/implementation/capability-inventory/changes.json` for each change that could make a
-capability disappear. It has no unmapped list: a change is measured against the merge base, so
-nothing existed before the guard that it would have to exempt.
-
-Six changes need a record. Each record also carries `reason` and `evidence`, a repository
-path; they are left out of the examples.
-
-| Change between base and head | Failure without a record | Record |
-|---|---|---|
-| A gap's `phase` differs | `GAP-ACC-0001 moved from P22 to P24 without a "moved" record` | `{"subject": "GAP-ACC-0001", "change": "moved", "from": "P22", "to": "P24"}` |
-| A gap's `acceptance.path` or `anchor` differs | `GAP-ACC-0001 changed its acceptance test without a "reaccepted" record` | `{"subject": "GAP-ACC-0001", "change": "reaccepted", "from": "test/acceptance/features/scim.feature#A user is provisioned", "to": "test/acceptance/features/scim.feature#A user is deactivated"}` |
-| A gap goes from `closed` to `open` | `GAP-ACC-0002 was reopened without a "reopened" record` | `{"subject": "GAP-ACC-0002", "change": "reopened"}` |
-| A row at the base is absent at the head | `operation GET /x was removed without a "removed" record` | `{"subject": "operation GET /x", "change": "removed"}`, or for a row whose subject changed `{"subject": "operation GET /x", "change": "renamed", "to": "operation GET /x2"}`, where `to` is a row at the head that was not at the base |
-| A row's `gap` changes from one ID to another | `operation GET /x moved from GAP-ACC-0001 to GAP-ACC-0002 without a "rehomed" record` | `{"subject": "operation GET /x", "change": "rehomed", "from": "GAP-ACC-0001", "to": "GAP-ACC-0002"}` |
-| A row's `runtime` goes from `delivered` to another value | `operation GET /y is no longer delivered, without a "regressed" record` | `{"subject": "operation GET /y", "change": "regressed", "from": "delivered", "to": "partial"}` |
-
-- **No record needed.** Adding rows and gaps; editing a gap's `title`, `current`, `contract`
-  or `depends_on`, or a row's `note`; moving a row to `delivered` with evidence; closing a gap
-  with `closed_by`. The inventory's schema already makes those changes explain themselves.
-- **A gap is never deleted.** A gap at the merge base that is absent at the head fails with
-  `was deleted; a gap is closed, never removed`, whatever records exist.
-- **Records are append-only.** A record at the base that is missing, altered or reordered at
-  the head fails with `record <n> was removed or edited`.
-- **A record is checked against its change only in the pull request that adds it.** There it
-  must match a change between base and head (`record <n> explains no change in this pull
-  request`) and name evidence that exists (`evidence path <p> does not exist`). A record
-  already at the base is checked for form only, so a later rename of its evidence file does
-  not fail.
-
-With an empty merge base only the form of `changes.json` is checked. The inventory's README
-gives the [record table](../implementation/capability-inventory/README.md#changing-a-row-or-a-gap-when-a-change-record-is-required).
-
-### The client guard
-
-The client guard covers the two consumer surfaces beside the API: Terraform provider resources
-and native package-client operations.
-
-| Item | Source | Row it needs | Covered when |
-|---|---|---|---|
-| provider resource | Each `resources` and `ephemeral_resources` name of `docs/implementation/capability-inventory/sources/provider-schema.json` | `provider-resource jfrog/<provider>/resource/<name>` | A scenario under `deploy/artifactweave/terraform` declares `resource "<name>"` |
-| provider data source | Each `data_sources` name of the same file | `provider-resource jfrog/<provider>/data/<name>` | A scenario declares `data "<name>"` |
-| client operation | Each row of the format inventory, each letter of its `classes`, and `publish` and `install`, except `publish` to a remote repository, which no client does | `client-workflow <type>/<class>/<publish or install>` | The type's recipe in `docs/client-recipes/src` lists the letter in that operation's `classes` |
-
-- **The name list.** `sources/provider-schema.json` holds the resource and data source names
-  of the three pinned JFrog providers, with each provider's version and a deprecation flag,
-  and nothing else of their schema. The `impact` job has no Terraform, so the list is a
-  committed file: the `terraform` job regenerates it from the pinned providers and fails when
-  it differs (see [Terraform scenarios](#terraform-scenarios)), while this guard reads it
-  statically on every profile.
-- **Covered.** A covered item's row may have any `runtime`. An uncovered item's row may not be
-  `delivered`: a provider resource is delivered only when a scenario applies it, and a client
-  operation only when the recipe claims it for that class.
-- **The list.** An item with no mapped row must be a key of `unmapped-clients.json`, which
-  only shrinks, as `unmapped-gaps.json` does. Every client operation has a row in
-  `client-workflows.json` and the list holds no `client-workflow` key, so a new format row or
-  class letter fails this guard as `unmapped client operation` until it has a row; a new
-  recipe limitation sentence fails `TestUnitEveryRecipeLimitationIsReviewed` until a row
-  cites it or `reviewed_limitations` gives its reason.
-- **Failures.** Beside the unmapped, stale-key and list-grew failures of the gap guard:
-  `provider-resource … is "delivered" but no scenario under deploy/artifactweave/terraform declares it`;
-  `client-workflow npm/F/publish is "delivered" but docs/client-recipes/src/npm.json does not claim publish for class F`;
-  a row in one of the three forms that `matches no provider resource` or `matches no format cell`;
-  a scenario that declares a type `which sources/provider-schema.json does not list`; and a
-  recipe that claims a class `which the format inventory does not register`.
-- **A provider bump.** The updater regenerates the name list with the new pins. A new resource
-  type then fails this guard as `unmapped provider resource` until the bump's pull request
-  adds a row with a gap and an owning phase. The updater never adds a list key.
-
-Rows of the two kinds in other forms (a recipe limitation, a `jf` command, a provider as a
-whole) are not this guard's.
-
-### The operation proofs
-
-Two `TestAcc` tests in `internal/app` hold the operation rows to what the server answers
-(API-01, [#2394](https://github.com/weaveplatform/artifactweave/issues/2394)).
-`TestAccInventoryOperationsHaveProof` joins each row with a spec operation to the guards'
-registries: a `delivered` or `partial` row to `implemented` or `implementedHandwritten` and
-its status rows, a `stub` row to a proven 501. It fails a row the join cannot prove, a proved
-operation with no row and a row whose evidence is the API ledger, and logs one count line.
-`TestAccGeneratedClientsDriveEveryFlatOperation` calls every flat operation through its
-generated client over HTTP and requires a declared status, a parsed answer and 501 exactly on
-a `stub` row. A new operation therefore lands with its row, its status rows (or its stub) and
-the spec's statuses in one pull request; the row cites the test that holds its status rows.
-
-### Running the guards locally
-
-`GOWORK=off go run ./tools/capabilityinventory -check -base origin/main` runs what CI runs.
-Without `-base` the comparisons with the base are skipped and one line says so. CI compares
-with the merge base, so on a branch that is behind `origin/main` pass
-`-base "$(git merge-base origin/main HEAD)"`: against the tip, what main gained since the
-branch was cut reads as removed.
+`TestAccGeneratedClientsDriveEveryFlatOperation` in `internal/app` calls every flat operation
+through its generated client over HTTP and requires a status the spec declares, an answer
+parsed into the client's typed field and 501 exactly when the operation is not in
+`implemented` (API-01, [#2394](https://github.com/weaveplatform/artifactweave/issues/2394)).
+A new operation therefore lands with its status rows (or its stub) and the spec's statuses in
+one pull request.
 
 ## Quality-gate profiles
 
@@ -436,13 +288,13 @@ tests run as part of `make deploy-check`.
 
 | Job | Runner | Added in | What |
 |---|---|---|---|
-| `acceptance` | `ubuntu-26.04` | P0 | Builds `artifactweave` with `-cover` and runs the core deterministic godog scenarios with pinned clients; full runs delegate NuGet and JVM recipes to separate required partitions. Its step `JFrog CLI command inventory` walks the pinned `jf` and fails when `docs/implementation/capability-inventory/sources/jf-commands.json` differs from the binary's command tree. Uploads `cover-accept` |
+| `acceptance` | `ubuntu-26.04` | P0 | Builds `artifactweave` with `-cover` and runs the core deterministic godog scenarios with pinned clients; full runs delegate NuGet and JVM recipes to separate required partitions. Uploads `cover-accept` |
 | `acceptance-nuget` | `ubuntu-latest` | P9 | Runs all `@nuget` scenarios with the pinned .NET 10 LTS and newest .NET SDK images and JFrog CLI, then prints each image's SDK version. Uploads `cover-accept-nuget` |
 | `acceptance-jvm` | `ubuntu-latest` | P9c | Full runs execute the 13 Ivy, direct Gradle and sbt recipe scenarios in parallel with the core suite. Uploads required `cover-accept-jvm`; narrow Maven runs retain these scenarios in `acceptance` |
 | `acceptance-gradle` | `ubuntu-latest` | P9 | Runs the `@gradle` scenario independently as informational evidence, records its outcome and uploads `cover-gradle` when available. Its outcome does not gate merge |
-| `parity` | `ubuntu-latest` | P0 | Restores or fetches the gitignored `.specoracle` cache of JFrog's published OpenAPI blocks and runs `TestAccSpecParity` against `api/parity-baseline.json`. Required since P1 (in the gate's `needs`): the baseline records unimplemented product contracts and explicitly assigned gaps, including the project-scoped remote fields and admin endpoints in [#487](https://github.com/weaveplatform/artifactweave/issues/487). Passing parity means no unrecorded drift, not that every operation is implemented. Each entry of the baseline is explained in the [capability inventory](../implementation/capability-inventory/README.md#parity-baseline): an entry added by `make parity-baseline` needs its inventory row, with its gap, in the same pull request, and an entry that leaves the baseline takes its `parity-exception` row with it (`make capability-inventory-sync`). docs.jfrog.com is contacted only on a cache miss. The cache key carries the ISO week as well as the hash of the discovery code and committed inventory, so the first run of each week crawls afresh and a page JFrog changed reaches the check within a week ([#419](https://github.com/weaveplatform/artifactweave/issues/419)); a new family in the index list is crawled at once. A local `.specoracle` is never refreshed by itself: run `make oracle-fetch` again after the index list changes. When a family's own `llms.txt` fails, the fetch takes the family's pages from the section of its parent index that lists the pages `api/oracle-inventory.json` records for it. Groups, Artifactory System, AWS IAM and Access Federation instead follow evidenced current pages to their endorsed full definitions when old indexes fail; only verified current operation membership establishes their canonical ownership (#1988). The last three of those indexes are retired, so the fetch reports their 404s as notes, not a failure; the definition file each page names is pinned, and a renamed file leaves the family missing until the fetch follows it ([#2270](https://github.com/weaveplatform/artifactweave/issues/2270)). Manifest-backed loads ignore orphan files from older publications and reject unsafe, absent, corrupt or checksum-mismatched declared blocks. A family that still has no page in the cache fails `TestAccSpecParity`, which names the family and its index URL, and `make parity-baseline` and `make oracle-inventory` refuse that cache; `actions/cache` saves only after a passing job, so such a crawl is not kept for the week ([#1308](https://github.com/weaveplatform/artifactweave/issues/1308)). `api/oracle-sources.json` and `TestUnitSourceCatalogue` (a unit test of `tools/specoracle`, so it runs in the unit jobs) hold the index list, the inventory and the catalogue together. The fetch also records the family indexes the site index `https://docs.jfrog.com/llms.txt` lists, and `TestAccSpecParity` calls `CheckListed`: it fails, naming each index, while JFrog lists a family the catalogue has no row for, and fails when the site index could not be read (rerun the job). The remedy for an uncatalogued family is one row in `api/oracle-sources.json`, `prose-only` or `duplicate` when no page of it adds a definition, otherwise `fetched` with the index added to `Indexes` and the three committed files regenerated |
+| `parity` | `ubuntu-latest` | P0 | Restores or fetches the gitignored `.specoracle` cache of JFrog's published OpenAPI blocks and runs `TestAccSpecParity` against `api/parity-baseline.json`. Required since P1 (in the gate's `needs`): the baseline records unimplemented product contracts and explicitly assigned gaps, including the project-scoped remote fields and admin endpoints in [#487](https://github.com/weaveplatform/artifactweave/issues/487). Passing parity means no unrecorded drift, not that every operation is implemented. docs.jfrog.com is contacted only on a cache miss. The cache key carries the ISO week as well as the hash of the discovery code and committed inventory, so the first run of each week crawls afresh and a page JFrog changed reaches the check within a week ([#419](https://github.com/weaveplatform/artifactweave/issues/419)); a new family in the index list is crawled at once. A local `.specoracle` is never refreshed by itself: run `make oracle-fetch` again after the index list changes. When a family's own `llms.txt` fails, the fetch takes the family's pages from the section of its parent index that lists the pages `api/oracle-inventory.json` records for it. Groups, Artifactory System, AWS IAM and Access Federation instead follow evidenced current pages to their endorsed full definitions when old indexes fail; only verified current operation membership establishes their canonical ownership (#1988). The last three of those indexes are retired, so the fetch reports their 404s as notes, not a failure; the definition file each page names is pinned, and a renamed file leaves the family missing until the fetch follows it ([#2270](https://github.com/weaveplatform/artifactweave/issues/2270)). Manifest-backed loads ignore orphan files from older publications and reject unsafe, absent, corrupt or checksum-mismatched declared blocks. A family that still has no page in the cache fails `TestAccSpecParity`, which names the family and its index URL, and `make parity-baseline` and `make oracle-inventory` refuse that cache; `actions/cache` saves only after a passing job, so such a crawl is not kept for the week ([#1308](https://github.com/weaveplatform/artifactweave/issues/1308)). `api/oracle-sources.json` and `TestUnitSourceCatalogue` (a unit test of `tools/specoracle`, so it runs in the unit jobs) hold the index list, the inventory and the catalogue together. The fetch also records the family indexes the site index `https://docs.jfrog.com/llms.txt` lists, and `TestAccSpecParity` calls `CheckListed`: it fails, naming each index, while JFrog lists a family the catalogue has no row for, and fails when the site index could not be read (rerun the job). The remedy for an uncatalogued family is one row in `api/oracle-sources.json`, `prose-only` or `duplicate` when no page of it adds a definition, otherwise `fetched` with the index added to `Indexes` and the three committed files regenerated |
 | `oci-conformance` (`OCI conformance`) | `ubuntu-latest` | P6 | Builds `opencontainers/distribution-spec`'s conformance suite at the commit of tag `v1.1.1`, starts one `-cover` binary on SQLite and the fs blob store with two local `docker` repositories and a user with Read, Deploy and Delete on both, and runs the categories switched on in the Makefile; see [OCI conformance](#oci-conformance). Uploads the JUnit and HTML reports as `oci-conformance-report` and the coverage as `cover-oci` |
-| `terraform` | `ubuntu-latest` | P3 | Installs the pinned `jfrog/artifactory`, `jfrog/platform` and `jfrog/project` providers from a filesystem mirror of their release zips (checked against the release SHA-256s and the committed lock files) and validates all 19 scenarios in `deploy/artifactweave/terraform`: `repositories`, `identity`, `oidc`, `cdn-repositories`, `remote-repositories`, `virtual-repositories`, `webhooks`, `single-replication`, `projects`, `package-cleanup`, `archive-policy`, `configuration`, `reverse-proxy`, `general-security`, `ldap-groups`, `trashcan`, `federated-repositories`, `distribution-keys` and `workers`. Then it starts one `-cover` binary, mints an admin access token, and for each scenario applies, requires an empty `terraform plan` and destroys (`make terraform TERRAFORM_MODE=apply`, from P4, #69, #85 and #83); uploads `cover-terraform`. Before the scenarios it fails when the committed provider name list `sources/provider-schema.json` differs from what the pinned providers report (P20, #2546) |
+| `terraform` | `ubuntu-latest` | P3 | Installs the pinned `jfrog/artifactory`, `jfrog/platform` and `jfrog/project` providers from a filesystem mirror of their release zips (checked against the release SHA-256s and the committed lock files) and validates all 19 scenarios in `deploy/artifactweave/terraform`: `repositories`, `identity`, `oidc`, `cdn-repositories`, `remote-repositories`, `virtual-repositories`, `webhooks`, `single-replication`, `projects`, `package-cleanup`, `archive-policy`, `configuration`, `reverse-proxy`, `general-security`, `ldap-groups`, `trashcan`, `federated-repositories`, `distribution-keys` and `workers`. Then it starts one `-cover` binary, mints an admin access token, and for each scenario applies, requires an empty `terraform plan` and destroys (`make terraform TERRAFORM_MODE=apply`, from P4, #69, #85 and #83); uploads `cover-terraform`. |
 | `acceptance-peers` (`Go acceptance (Linux, multi-instance peers)`) | `ubuntu-latest` | P13 | Runs all [multi-instance scenarios](#multi-instance-scenarios-acceptance-peers) outside the restore and distribution groups: federation, Access Federation, platform federation, topology and the harness's own scenarios. Uploads `cover-accept-peers` and, on failure, `peer-logs` |
 | `acceptance-peers-distribution` (`Go acceptance (Linux, peer protocol and distribution)`) | `ubuntu-latest` | P20 | Runs the peer protocol, stream, event time, liveness and native client scenarios and the distribution, release bundle and release webhook scenarios, with the pinned Maven tools, JFrog CLI, crane and Node and Maven client images they need. Uploads `cover-accept-peers-distribution` and, on failure, `peer-distribution-logs` |
 | `acceptance-peers-restore` (`Go acceptance (Linux, peer restores)`) | `ubuntu-latest` | P18 | Runs repository, clone and Access Federation restore scenarios on SQLite and PostgreSQL. Uploads `cover-accept-peers-restore` and, on failure, `peer-restore-logs` |
@@ -501,8 +353,6 @@ lifecycle cases also run in the `test/server/artifacts/agentpackages` suite.
 No new job is planned. `acceptance-peers`, planned here until P13, is now a
 current job: P13 adds its federated repository scenarios to it, P14 Access
 Federation and topology, and P15 release bundle distribution to an edge. The
-step `Verify capability inventory and guards` of the `Select CI tests` job is
-described under [Capability inventory guards](#capability-inventory-guards). The
 [capability roadmap](../implementation/capability-roadmap.md) assigns the
 missing behaviors to phases through P41.
 
@@ -1822,18 +1672,6 @@ for example `make oci-conformance OCI_TEST_CONTENT_MANAGEMENT=0`, runs without t
 
 All deployment roots require Terraform **1.17 or later**; CI pins **1.17.1**.
 
-Before any scenario, `run.sh` runs a schema step in both modes: it initialises a generated
-root that requires the three providers at exactly the pinned versions, from the same
-filesystem mirror, runs `terraform providers schema -json`, and reduces the output to names
-with `go run ./tools/capabilityinventory -provider-schema … -check`. The run fails when the
-committed `docs/implementation/capability-inventory/sources/provider-schema.json` differs.
-`make terraform TERRAFORM_SCHEMA=write` rewrites the file instead;
-`deploy/ci/jfrog-providers.sh update` does that on every bump. The step contacts no server.
-
-A resource or data source a scenario declares is the capability inventory's proof of it; one
-no scenario declares is a gap with an owning phase, both recorded in
-`docs/implementation/capability-inventory/provider-resources.json`.
-
 `make terraform` runs `test/terraform/run.sh` over `TERRAFORM_SCENARIOS`: the 19 references
 in `deploy/artifactweave/terraform/` named `repositories`, `identity`, `oidc`,
 `cdn-repositories`, `remote-repositories`, `virtual-repositories`, `webhooks`,
@@ -2321,9 +2159,7 @@ The `release-image-smoke` artifact retains the item results and both service log
 | `make accept` | The acceptance job (needs Docker). `ARTIFACTWEAVE_JF_BIN`, `ARTIFACTWEAVE_CRANE_BIN`, `ARTIFACTWEAVE_ORAS_BIN`, `ARTIFACTWEAVE_COSIGN_BIN`, `ARTIFACTWEAVE_HELM_BIN` and `ARTIFACTWEAVE_TERRAFORM_BIN` name the pinned `jf` (`.github/actions/jfrog-cli`) and `crane`, `oras`, `cosign`, `helm` and `terraform` (`.github/actions/registry-clients`); their scenarios skip without them, and the `docker` scenarios run on Linux only, where the daemon shares the binary's 127.0.0.1. `ARTIFACTWEAVE_NODE_IMAGE`, `ARTIFACTWEAVE_NPM12_IMAGE`, `ARTIFACTWEAVE_MAVEN_IMAGE`, `ARTIFACTWEAVE_MAVEN39_IMAGE`, `ARTIFACTWEAVE_PYTHON_IMAGE`, `ARTIFACTWEAVE_DOTNET_IMAGE` and `ARTIFACTWEAVE_DOTNET10_IMAGE` name the npm 11, npm 12, Maven 3.10, Maven 3.9, Python, newest .NET and .NET 10 images built from `test/acceptance/clients`, and their scenarios skip without them or off Linux. `jf npm`, `jf mvn` and `jf gradle` run the `npm`, `mvn` and `gradle` on `PATH` and skip without them. `ARTIFACTWEAVE_ACCEPT_TAGS` takes a godog tag expression, such as `~@gradle`. `ARTIFACTWEAVE_MAVEN_TOOLS` names the verified build-tool object cache; run `clients/maven-tools.py prepare` before Maven scenarios. The `@go` scenarios need only `go` on `PATH` |
 | `make oci-conformance` | The OCI conformance job (needs network the first time, to fetch and build the suite into `.tools/`); reports in `oci-report/` |
 | `make generate` | Regenerate servers and clients; CI fails on drift |
-| `GOWORK=off go run ./tools/capabilityinventory -check -base origin/main` | The step `Verify capability inventory and guards`: the inventory's rules, the guards and the comparison of the inventory, the change records and the unmapped lists with `origin/main` |
 | `make terraform TERRAFORM_MODE=apply` | The terraform job (needs `terraform`; without the mode it only validates) |
-| `make terraform TERRAFORM_SCHEMA=write` | Regenerate `docs/implementation/capability-inventory/sources/provider-schema.json` from the pinned providers (needs `terraform`) |
 | `make deploy-check` | The deploy-terraform job (fetches pinned tools into `.tools/`; set `GITHUB_TOKEN` if tflint hits GitHub's rate limit) |
 | `test/smoke/run.sh <image>` | The release image job on Linux with Docker and the pinned clients |
 | `make deploy-docs` | Rewrite the terraform-docs sections of the READMEs |

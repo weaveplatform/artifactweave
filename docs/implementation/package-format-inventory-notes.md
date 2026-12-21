@@ -80,13 +80,7 @@ editor extension client matrix.
 The CI command `go run ./tools/formatinventory -check` checks every registered
 type and class against the inventory, requires an owner and per-class operation
 entry for each gap, verifies route-owner and evidence files, and compares the
-generated matrix. The capability inventory states delivery per pair in
-[`capability-inventory/formats.json`](capability-inventory/formats.json): one
-row for each registered type and class, delivered only on a scenario or
-`TestAcc` test in which the native client uses a repository of that class, and
-otherwise citing a gap. `go run ./tools/capabilityinventory -check` holds those
-rows to this inventory and its recipes with rules F1 to F5 of the
-[schema reference](capability-inventory/README.md#format-and-class-pairs).
+generated matrix.
 
 
 ## Chef native evidence (2026-10-28)

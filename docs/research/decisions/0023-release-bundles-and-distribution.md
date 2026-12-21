@@ -825,14 +825,13 @@ dependency stays explicit until its phase supplies the behavior.
 
 Operations outside the specification, not served. JFrog's client source and the 7.146.7
 release notes show eight operations that neither the specification nor the reference
-holds. They answer 404 or 405, not 501, and are not among the fifteen above
-([`sources/distribution-operations.json`](../../implementation/capability-inventory/sources/distribution-operations.json)).
+holds. They answer 404 or 405, not 501, and are not among the fifteen above.
 
-| Operations | Source | Receiving phase | Gap |
-|---|---|---|---|
-| `PUT /distribution/api/v1/keys/pgp` | jfrog-client-go `SetSigningKeyService` **[S]** | P24 | GAP-DIST-0006 |
-| `POST /distribution/api/v1/keys/gpg`, and `GET`, `PUT` and `DELETE .../keys/gpg/{alias}` | `distribution_signing_key` and `distribution_vault_signing_key`, protocol `gpg` **[S]** | P24 | GAP-DIST-0006 |
-| `GET /artifactory/api/release/bundles/{name}/{version}/status` and `.../artifacts`, and the target-side `DELETE /artifactory/api/release/bundles/{name}/{version}` | 7.146.7 release notes **[I]** | P24 | GAP-DIST-0007 |
+| Operations | Source | Receiving phase |
+|---|---|---|
+| `PUT /distribution/api/v1/keys/pgp` | jfrog-client-go `SetSigningKeyService` **[S]** | P24 |
+| `POST /distribution/api/v1/keys/gpg`, and `GET`, `PUT` and `DELETE .../keys/gpg/{alias}` | `distribution_signing_key` and `distribution_vault_signing_key`, protocol `gpg` **[S]** | P24 |
+| `GET /artifactory/api/release/bundles/{name}/{version}/status` and `.../artifacts`, and the target-side `DELETE /artifactory/api/release/bundles/{name}/{version}` | 7.146.7 release notes **[I]** | P24 |
 
 ## Rationale
 
@@ -888,10 +887,8 @@ Alternatives considered:
 - `distribution` pairing needs peer protocol 1.2 on both sides; a 1.1 peer is refused as
   0021 refuses a 1.0 peer for the P14 use cases.
 - Release bundles v2 and their distribution operations remain unimplemented until P24.
-  The full operation set, including key, tracker and priority APIs, is listed in
-  [`sources/distribution-operations.json`](../../implementation/capability-inventory/sources/distribution-operations.json):
-  the v2 distribution operations are GAP-DIST-0003, and the operations outside the
-  specification GAP-DIST-0006 and GAP-DIST-0007.
+  The full operation set includes the key, tracker and priority APIs and the operations
+  outside the specification above.
 - `archive=true` marks versions archived and keeps them, following Distribution 1.x
   (#2146). Whether 7.x does the same, and whether an archived version stays readable
   and distributable, is **[I]** on #216.

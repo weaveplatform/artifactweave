@@ -123,8 +123,7 @@ The federated row follows Artifactory's own rule rather than the union of the so
 that names local repositories only (Skills, Agent Plugins) or describes a remote-only type
 (VCS, P2, AI Editor Extensions, JetBrains Plugins, NIM). Of those, only Hex has a native
 protocol that serves a federated repository; the others are accepted and stored, as on 7.x,
-and served by no package handler (GAP-FMT-0002, GAP-FMT-0018 and GAP-FMT-0020 in the
-[capability inventory](../implementation/capability-inventory/gaps.json)).
+and served by no package handler.
 
 `buildinfo` is accepted on the federated class alone ([#2583](https://github.com/weaveplatform/artifactweave/issues/2583)):
 - **federated:** accepted. The federated package-type page names `buildinfo` among the
@@ -136,7 +135,7 @@ and served by no package handler (GAP-FMT-0002, GAP-FMT-0018 and GAP-FMT-0020 in
   (`transferfiles/transfer.go`, `getAllLocalRepos`, `f12a0f43`). A client's federated
   build-info repository is stored and echoed, and `POST /api/federation/migrate/{repoKey}`
   converts `artifactory-build-info` or `<project>-build-info`, which the build API keeps
-  publishing to; that the other members serve the runs is P28's (GAP-FMT-0021);
+  publishing to; that the other members serve the runs is P28's;
 - **remote and virtual:** refused. 6.20 refuses "a Remote/virtual buildinfo repository"
   (`RepositoriesConfigurationChangesInterceptor.assertNoBuildInfoInRemoteVirtual`) **[S]**,
   and no 7.x source offers either;

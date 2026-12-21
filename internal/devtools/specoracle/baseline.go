@@ -9,10 +9,9 @@ import (
 
 // Baseline is the committed list of accepted gaps. It names only operation
 // keys and finding strings (paths, field names, status codes), never JFrog's
-// text, so it can live in the repository while the cache cannot. Each entry
-// is explained in docs/implementation/capability-inventory/ and held there
-// by the gap guard: a missing key by the gap of its operation row, a finding
-// by a parity-exception row that cites a gap or an approved deviation.
+// text, so it can live in the repository while the cache cannot. make
+// parity-baseline rewrites it after a reviewed change; an entry is an
+// accepted gap or an approved deviation (docs/implementation/deviations.md).
 type Baseline struct {
 	Missing   []string            `json:"missing"`
 	Divergent map[string][]string `json:"divergent"`

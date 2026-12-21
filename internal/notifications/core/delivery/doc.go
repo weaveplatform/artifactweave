@@ -32,10 +32,8 @@
 // receiver sees an event at least once and at most its tries' worth.
 // Redirects are never followed (DV-219). Errors and records never carry a
 // secret: the auth header, secret values and rendered secrets are masked.
-// Every topic delivers a pair the model accepts, and every pair the model
-// accepts has one row in the capability inventory's webhook-events.json:
-// its topic and delivery test, or its topic and a gap for the missing test,
-// or a gap for the missing producer (TestUnitEveryWebhookEventHasAProducerOrAGap).
+// Every topic delivers a pair the model accepts
+// (TestUnitEveryTopicDeliversAnAcceptedPair).
 //
 // # References
 //
@@ -50,7 +48,5 @@
 //
 // P21 OBS-02 (#1767) delivers every domain that has a producer; the
 // release_bundle_v2, artifact_lifecycle, xray, AppTrust and Curation
-// domains have none yet and deliver nothing. P20 INV-09 (#2539) maps each
-// accepted pair to its producer or to the gap of its owning phase in
-// docs/implementation/capability-inventory/webhook-events.json.
+// domains have none yet and deliver nothing.
 package delivery

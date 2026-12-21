@@ -39,8 +39,7 @@ Sources: `jfrog-cli-core/common/commands/command.go`,
 
 ## Commands
 
-The table covers the researched commands. `docs/implementation/capability-inventory/client-workflows.json`
-lists every command of the pinned version, from `sources/jf-commands.json`, with its proof or gap.
+The table covers the researched commands.
 
 All paths are relative to `<base>/` where `<base>` is `https://host/artifactory`, unless
 they start with `/access`.

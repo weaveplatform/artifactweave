@@ -48,7 +48,7 @@ A phase is complete when:
 4. Its decision records are still accurate. Existing **Accepted** decisions retain their
    status; P18 reviews the remaining **Proposed** records for the initial sequence;
    P20 to P41 decisions are reviewed with their phases and expanded qualification.
-5. Its capability inventory agrees with observed runtime and client behavior. Any work
+5. Its documented capabilities agree with observed runtime and client behavior. Any work
    moved elsewhere has an explicit receiving phase and remains open there. A schema,
    generated stub, repository CRUD proof or client skip does not complete a capability.
 
