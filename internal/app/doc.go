@@ -126,6 +126,10 @@
 //
 // # Status
 //
+// API-01 (#2394) proves the capability inventory's operation rows against
+// the guards' registries, holds every error row of the status table to its
+// envelope and drives every flat operation through its generated client.
+//
 // RUN-05 (#2365) The router applies the configured deadline at the first body read.
 //
 // P18 OBS-06 exposes scheduler and worker metrics on the Artifactory scrape.
@@ -178,6 +182,20 @@
 //
 // # Testing
 //
+//   - inventory_proof_test.go: TestAccInventoryOperationsHaveProof (every
+//     spec row joined to its status rows or its proven 501, no proved
+//     operation without a row, no row on the ledger's word, and the count
+//     line) and TestAccInventoryProofRejectsRemovedMapping (each removed
+//     mapping names its operation).
+//   - envelope_test.go: TestAccEnvelopeCheckKnowsEveryProfile
+//     (support.CheckEnvelope against apierror.Write for every profile);
+//     TestAccStatusTable calls the check on every error row outside
+//     envelopeExempt.
+//   - generated_clients_test.go: TestAccGeneratedClientsDriveEveryFlatOperation
+//     (every flat operation through pkg/client over HTTP: routed, a declared
+//     status, a parsed answer, 501 exactly on a stub row);
+//     TestAccPeerOperationsSignedBetweenInstances sends the peer operations
+//     through pkg/client/peer with the same caller.
 //   - clone_test.go: TestAccCloneInstanceRefusals (each check refuses with
 //     its message and changes nothing), TestAccCloneInstance (a dry run and
 //     a failure part way change nothing, the run prepares the clone and

@@ -2335,6 +2335,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: An internal error; the body explains it.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Create a support bundle
@@ -2384,6 +2390,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: An internal error; the body explains it.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Delete a support bundle
@@ -2437,6 +2449,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: An internal error; the body explains it.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Get a support bundle
@@ -2501,6 +2519,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: An internal error; the body explains it.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Create a support bundle with a given id
@@ -2556,6 +2580,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: An internal error; the body explains it.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Download a support bundle
@@ -2595,6 +2625,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: An internal error; the body explains it.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: List support bundles
@@ -2756,6 +2792,12 @@ paths:
           description: Propagating keys needs an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Propagate a signing key to edges
@@ -2797,6 +2839,12 @@ paths:
           description: Reading signing keys needs an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Get a signing key's public part

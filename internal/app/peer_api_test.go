@@ -298,9 +298,73 @@ func peerBody(from *peerSite, method, path string, op *openapi3.Operation) ([]by
 	return b, contentType
 }
 
+// peerSignedCall is one peer operation that
+// TestAccPeerOperationsSignedBetweenInstances sends through pkg/client/peer,
+// and the signed answer A gives B's call: a status and text its body holds.
+type peerSignedCall struct {
+	method, operationID string
+	so                  specOperation
+	status              int
+	code                string
+}
+
+// peerSignedCalls is every operation of the peer spec with its answer.
+// TestAccGeneratedClientsDriveEveryFlatOperation counts it against the
+// table's peer rows, and the inventory proof reads which answer 501.
+func peerSignedCalls(t *testing.T) []peerSignedCall {
+	t.Helper()
+	doc := loadSpec(t, peerSpec)
+	var calls []peerSignedCall
+	for path, item := range doc.Paths.Map() {
+		for method, op := range item.Operations() {
+			status, code := peerSignedAnswer(method, path)
+			calls = append(calls, peerSignedCall{
+				method: method, operationID: op.OperationID,
+				so:     specOperation{prefix: peerPrefix, path: path, item: item, op: op},
+				status: status, code: code,
+			})
+		}
+	}
+	slices.SortFunc(calls, func(a, b peerSignedCall) int {
+		return strings.Compare(a.so.path+" "+a.method, b.so.path+" "+b.method)
+	})
+	return calls
+}
+
+// peerSignedAnswer is A's answer to B's signed call of method and path.
+// A runs no delivery engine, so the stream, blob, snapshot, resync,
+// downloads and cleanup operations keep their 501 there. PEER-02 serves
+// /pair: the nonce "n" is malformed, and B holds no use case on A to drop.
+// FED-01 serves /repositories/{repoKey}, whose plausible body carries no
+// configuration. #1949 serves /status, which names A (the test adds A's
+// ID to the text) and the use cases B holds there: none.
+func peerSignedAnswer(method, path string) (int, string) {
+	switch {
+	case method == http.MethodGet && path == "/repositories/{repoKey}":
+		return http.StatusForbidden, `"FORBIDDEN"`
+	case method == http.MethodGet && path == "/status":
+		return http.StatusOK, `"instance_id":"`
+	case method == http.MethodPost && path == "/pair",
+		method == http.MethodPut && path == "/repositories/{repoKey}":
+		return http.StatusBadRequest, `"BAD_REQUEST"`
+	case method == http.MethodDelete && path == "/pair":
+		return http.StatusNoContent, ""
+	case method == http.MethodPut && path == "/token-keys":
+		// AFED-02: B holds federated-repo/* on A, not
+		// access-federation, so A takes no keys from it.
+		return http.StatusForbidden, `"FORBIDDEN"`
+	case method == http.MethodPut && path == "/trusted-keys":
+		// KEY-04: B holds federated-repo/* on A, not distribution, so A
+		// trusts no key from it.
+		return http.StatusForbidden, `"FORBIDDEN"`
+	}
+	return http.StatusNotImplemented, `"NOT_IMPLEMENTED"`
+}
+
 // TestAccPeerOperationsSignedBetweenInstances runs two instances over
 // SQLite and over PostgreSQL, pairs them through their peer stores, and
-// sends every peer operation from B to A through B's peer client: A
+// sends every peer operation from B to A through pkg/client/peer over B's
+// signing peer client: A
 // verifies each request and answers it signed, with the operation's own
 // answer or 501, and B verifies each answer. Then a replayed, a tampered
 // and a misdirected request, and one of another major protocol version,
@@ -308,7 +372,6 @@ func peerBody(from *peerSite, method, path string, op *openapi3.Operation) ([]by
 // recorded on A's record of B. Neither instance logs a signature, nonce or
 // key.
 func TestAccPeerOperationsSignedBetweenInstances(t *testing.T) {
-	doc := loadSpec(t, peerSpec)
 	for _, backend := range []string{"sqlite", "postgres"} {
 		t.Run(backend, func(t *testing.T) {
 			a, b := openPeerSite(t, backend), openPeerSite(t, backend)
@@ -322,66 +385,30 @@ func TestAccPeerOperationsSignedBetweenInstances(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer client.Close()
+			api, err := client.API()
+			if err != nil {
+				t.Fatal(err)
+			}
 			var secrets []string
 			checked := 0
-			for path, item := range doc.Paths.Map() {
-				for method, op := range item.Operations() {
-					checked++
-					body, contentType := peerBody(b, method, path, op)
-					target := a.server.URL + peerPrefix + fillParams(path)
-					var query []string
-					for _, p := range op.Parameters {
-						if p.Value.Required && p.Value.In == openapi3.ParameterInQuery {
-							query = append(query, p.Value.Name+"="+url.QueryEscape(plausibleValue(p.Value)))
-						}
-					}
-					if len(query) > 0 {
-						target += "?" + strings.Join(query, "&")
-					}
-					req, err := http.NewRequestWithContext(t.Context(), method, target, bytes.NewReader(body))
-					if err != nil {
-						t.Fatal(err)
-					}
-					if contentType != "" {
-						req.Header.Set("Content-Type", contentType)
-					}
-					resp, err := client.Do(req)
-					if err != nil {
-						t.Errorf("%s %s: %v", method, path, err)
-						continue
-					}
-					got, _ := io.ReadAll(resp.Body)
-					_ = resp.Body.Close()
-					// PEER-02 serves /pair: the nonce "n" is malformed, and B
-					// holds no use case on A to drop. FED-01 serves
-					// /repositories/{repoKey}, whose plausible body carries
-					// no configuration. #1949 serves /status, which names
-					// A and the use cases B holds there: none.
-					status, code := http.StatusNotImplemented, `"NOT_IMPLEMENTED"`
-					switch {
-					case method == http.MethodGet && path == "/repositories/{repoKey}":
-						status, code = http.StatusForbidden, `"FORBIDDEN"`
-					case method == http.MethodGet && path == "/status":
-						status, code = http.StatusOK, `"instance_id":"`+a.self.InstanceID+`"`
-					case method == http.MethodPost && path == "/pair",
-						method == http.MethodPut && path == "/repositories/{repoKey}":
-						status, code = http.StatusBadRequest, `"BAD_REQUEST"`
-					case method == http.MethodDelete && path == "/pair":
-						status, code = http.StatusNoContent, ""
-					case method == http.MethodPut && path == "/token-keys":
-						// AFED-02: B holds federated-repo/* on A, not
-						// access-federation, so A takes no keys from it.
-						status, code = http.StatusForbidden, `"FORBIDDEN"`
-					case method == http.MethodPut && path == "/trusted-keys":
-						// KEY-04: B holds federated-repo/* on A, not
-						// distribution, so A trusts no key from it.
-						status, code = http.StatusForbidden, `"FORBIDDEN"`
-					}
-					if resp.StatusCode != status || !strings.Contains(string(got), code) {
-						t.Errorf("%s %s: status %d, body %s, want the signed %d", method, path, resp.StatusCode, got, status)
-					}
-					secrets = append(secrets, req.Header.Get("Signature"), resp.Header.Get("Signature"))
+			for _, call := range peerSignedCalls(t) {
+				checked++
+				body, contentType := peerBody(b, call.method, call.so.path, call.so.op)
+				answer, err := callGenerated(t.Context(), api, call.operationID, call.so, bytes.NewReader(body), contentType)
+				if err != nil {
+					t.Errorf("%s %s: %v", call.method, call.so.path, err)
+					continue
 				}
+				want := call.code
+				if call.method == http.MethodGet && call.so.path == "/status" {
+					want += a.self.InstanceID + `"`
+				}
+				if answer.status != call.status || !strings.Contains(string(answer.body), want) {
+					t.Errorf("%s %s: status %d, body %s, want the signed %d",
+						call.method, call.so.path, answer.status, answer.body, call.status)
+				}
+				checkDeclaredAnswer(t, call.method+" "+peerPrefix+call.so.path, call.operationID, call.so, answer)
+				secrets = append(secrets, answer.header.Get("Signature"))
 			}
 			if checked != 14 {
 				t.Errorf("checked %d peer operations, want 14", checked)

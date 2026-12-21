@@ -890,9 +890,9 @@ func contentMatrix() []matrixRow {
 		// read; and of content only libs-b holds. Each caller gets a fixture
 		// of its own for the second, or one caller's copy in libs-local would
 		// make the content readable to the next.
-		row(put, lib+"work/cs-{p}.bin", "checksum:"+sha1Hex("matrix"),
+		row(checksumDeployRoute, lib+"work/cs-{p}.bin", "checksum:"+sha1Hex("matrix"),
 			holds("libs-local", "work/", write), 201),
-		row(put, lib+"work/cs-{p}.bin", "checksum:"+sha1Hex("only in b"),
+		row(checksumDeployRoute, lib+"work/cs-{p}.bin", "checksum:"+sha1Hex("only in b"),
 			reusing(holds("libs-local", "work/", write), holds("libs-b", "b/", read)), 201,
 		).alone().seeding(onlyInB),
 		// Replacing a file needs delete too, except with the file's own
@@ -906,11 +906,11 @@ func contentMatrix() []matrixRow {
 			holds("libs-local", "work/", write|del), 201,
 		).seeding(deployed("work/diff-{p}.txt")),
 		row(
-			put, lib+"work/same-cs-{p}.bin", "checksum:"+sha1Hex("matrix"),
+			checksumDeployRoute, lib+"work/same-cs-{p}.bin", "checksum:"+sha1Hex("matrix"),
 			holds("libs-local", "work/", write), 201,
 		).seeding(holding("work/same-cs-{p}.bin", "matrix")),
 		row(
-			put, lib+"work/diff-cs-{p}.bin", "checksum:"+sha1Hex("matrix"),
+			checksumDeployRoute, lib+"work/diff-cs-{p}.bin", "checksum:"+sha1Hex("matrix"),
 			holds("libs-local", "work/", write|del), 201,
 		).seeding(deployed("work/diff-cs-{p}.bin")),
 		row(get, lib+"work/get.txt", "", holds("libs-local", "work/", read), 200),
