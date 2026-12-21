@@ -34,7 +34,13 @@ Implementation sequence, governed by the
 
 **Not delivered (owner: P21).** This phase owns SAML, Crowd and HTTP-SSO.
 **Not delivered (owner: P22).** This phase owns SCIM.
-SAML, Crowd, HTTP-SSO and SCIM currently answer `501`; LDAP
+The Crowd settings are managed since CRWD-01
+([#2626](https://github.com/weaveplatform/artifactweave/issues/2626)) at
+`/access/api/v1/crowd` and `security.crowdSettings`, administrators only, the application
+password sealed and never returned; they are stored and inert, so Crowd login is pending
+(CRWD-02, [#2634](https://github.com/weaveplatform/artifactweave/issues/2634)) and the
+internal password switch is untouched until it lands, which keeps the local-administrator
+fallback. SAML, HTTP-SSO and SCIM currently answer `501`; LDAP
 connections are managed since LDAP-01
 ([#1832](https://github.com/weaveplatform/artifactweave/issues/1832)), administrators only,
 their manager passwords sealed and never returned, LDAP-02
@@ -311,6 +317,14 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
     transient users, outage versus refusal counting and group additions.
   - [HSSO-02](https://github.com/weaveplatform/artifactweave/issues/2635): the
     `http-sso` realm, the user variable, LDAP group association and untrusted peers.
+  - The identity providers they run against are protocol models in
+    `internal/access/accesstest`, not vendor products (revised ruling R1, owner decision
+    3, [QUA-01](https://github.com/weaveplatform/artifactweave/issues/2628)): a SAML IdP
+    pair with nine faults covering ruling R8, an OIDC issuer pair with ten, GitHub, Google
+    and UAA OAuth models, a Crowd model and a trusted proxy, plus navikt's
+    mock-oauth2-server in a container as an independent OpenID Provider. A vendor IdP
+    container was rejected as heavy and needing its login form scraped
+    ([infraweave research 36 § 4.1](https://github.com/weaveplatform/infraweave/blob/294748e808148690af4cd7d2be3db68a32c07b1f/docs/research/reference/36-identity-provider-integration.md)).
 - P22: real SCIM provider create/update/group-sync/deactivate flows and resulting access
   and token revocation checks.
 

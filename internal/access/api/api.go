@@ -23,6 +23,7 @@ type API struct {
 	AnonymousAccess        AnonymousAccess
 	LDAP                   LDAPSettings
 	LDAPGroups             LDAPGroupSettings
+	Crowd                  CrowdSettings
 	Security               SecurityPolicies
 	IdentityApplier        IdentityApplier
 	Settings               Settings

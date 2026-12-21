@@ -92,6 +92,9 @@ type Patch struct {
 	// to null, which deletes every group setting.
 	LDAPGroups        []accessapi.LDAPGroupChange
 	LDAPGroupsCleared bool
+	// Crowd is security.crowdSettings, written through access's CrowdSettings;
+	// nil when the document has no such section.
+	Crowd *accessapi.CrowdChange
 	// Security is hideUnauthorizedResources and the userLockPolicy and
 	// passwordSettings blocks, written through access's SecurityPolicies.
 	Security *SecurityChange

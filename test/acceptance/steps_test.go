@@ -116,6 +116,8 @@ type world struct {
 	env []string
 	// edge is the scenario's fake CDN edge, nil unless a step starts it.
 	edge *cdntest.Edge
+	// idp holds the identity-provider fixtures a scenario started.
+	idp identityFixtures
 	// smtp is the scenario's Mailpit server, nil unless a step starts it.
 	smtp *containertest.MailpitEndpoint
 	// outbound is the scenario's allow-listed host for workers' axios, nil
@@ -218,6 +220,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	w.registerDocker(sc)
 	w.registerClients(sc)
 	w.registerNativeLogin(sc)
+	w.registerIdentityFixtures(sc)
 	w.registerDebian(sc)
 	w.registerLuaRocks(sc)
 	w.registerBower(sc)

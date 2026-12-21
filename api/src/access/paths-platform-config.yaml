@@ -22,7 +22,7 @@ components:
       - iam_role
       type: object
     CrowdConfiguration:
-      description: Atlassian Crowd integration settings. Not supported.
+      description: Atlassian Crowd integration settings. The application password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
       properties:
         allow_user_to_access_profile:
           description: Optional within this object. Whether users created through Crowd may open their own profile.
@@ -49,7 +49,7 @@ components:
             those in Crowd.
           type: boolean
         password:
-          description: Optional within this object. Application password registered in Crowd. Never returned.
+          description: Optional within this object. Application password registered in Crowd. Never returned; omit it on a write to keep the stored one, and an empty value is refused.
           type: string
           writeOnly: true
         server_url:
@@ -1637,7 +1637,8 @@ paths:
       x-cost: expensive
   /api/v1/crowd:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns the Crowd settings, or the defaults before any write. Administrators only. The application
+        password is never returned. enable_integration is stored but inert until Crowd login lands.
       operationId: getCrowdConfiguration
       responses:
         '200':
@@ -1645,7 +1646,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CrowdConfiguration'
-          description: Not returned.
+          description: The Crowd settings, without the application password.
         '401':
           content:
             application/json:
@@ -1658,22 +1659,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not a platform admin.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: Atlassian Crowd integration is not implemented.'
-      summary: Get the Crowd configuration (not supported)
+      summary: Get the Crowd configuration
       tags:
       - crowd
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getcrowdconfiguration.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
     put:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Replaces the Crowd settings; a field the body omits takes its default, except the application
+        password, which is kept. Administrators only. The password is sealed and never returned. enable_integration
+        is stored but inert until Crowd login lands.
       operationId: upsertCrowdConfiguration
       requestBody:
         content:
@@ -1688,7 +1683,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CrowdConfiguration'
-          description: Not returned.
+          description: The Crowd settings, without the application password.
         '400':
           content:
             application/json:
@@ -1707,18 +1702,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not a platform admin.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: Atlassian Crowd integration is not implemented.'
-      summary: Set the Crowd configuration (not supported)
+      summary: Set the Crowd configuration
       tags:
       - crowd
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/upsertcrowdconfiguration.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
       - route

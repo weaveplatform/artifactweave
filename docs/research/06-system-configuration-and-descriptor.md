@@ -352,9 +352,19 @@ https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd.
   7.161.26's `SecurityType` has none, and its PATCH moves the section to Access
   (`LdapGroupSettingsMigrationHandler`), so the settings are read at
   `/access/api/v1/ldap/groups` (see "The security element" below).
+- `crowdSettings` (CRWD-01, [#2626](https://github.com/weaveplatform/artifactweave/issues/2626))
+  writes the Access Crowd settings, which are stored and inert until Crowd login lands, and
+  the XML export carries no `crowdSettings` **[I]** (read them at `GET /access/api/v1/crowd`).
+  The keys are JFrog's YAML page's: `enableIntegration`, `serverUrl`, `applicationName`,
+  `password`, `sessionValidationInterval`, `useDefaultProxy`, `noAutoUserCreation` (the inverse
+  of `auto_user_creation`), `allowUserToAccessProfile`, `customCookieTokenKey`,
+  `directAuthentication` and `overrideAllGroupsUponLogin`. An omitted key keeps the stored
+  value; `password: null` keeps the stored password and any other `null` is refused **[I]**; the
+  template's bare `enable` key is refused, because the page does not say what it means **[I]**
+  ([research 05](05-platform-identity-and-security-apis.md#crowd-settings)).
 - The other documented security fields answer 400 with their own reason, before anything
   is written: `anonAccessToBuildInfosDisabled` is deprecated since 6.6 and not applied,
-  and `crowdSettings`, `samlSettings`,
+  and `samlSettings`,
   `oauthSettings` and `httpSsoSettings` with P21 (decision
   [0019](decisions/0019-human-authentication-tiers.md)). The internal password switch is
   in neither the YAML page nor the XSD, so it is not a descriptor field.
@@ -426,7 +436,7 @@ Configuration"). It is accepted by `PATCH` and absent from the XML descriptor.
 | `replicationsConfig` | `blockPullReplications, blockPushReplications` |
 | `systemMessageConfig` | `enabled, message, title, titleColor` |
 | `repoLayouts.<name>` | `artifactPathPattern, distinctiveDescriptorPathPattern, descriptorPathPattern, folderIntegrationRevisionRegExp, fileIntegrationRevisionRegExp` (field names from the XSD; the YAML page does not list them). The `artifactory_repository_layout` resource also sends `name`, repeating the entry key ([S] provider 12.11.14 [`resource_artifactory_repository_layout.go`](https://github.com/jfrog/terraform-provider-artifactory/blob/v12.11.14/pkg/artifactory/resource/configuration/resource_artifactory_repository_layout.go)) |
-| `security` | `anonAccessEnabled, anonAccessToBuildInfosDisabled (deprecated), userLockPolicy{enabled, loginAttempts}, passwordSettings{encryptionPolicy: REQUIRED\|SUPPORTED\|UNSUPPORTED, expirationPolicy{enabled, passwordMaxAge, notifyByEmail}}, ldapSettings.<key>{key, ldapUrl, emailAttribute, ldapPoisoningProtection, allowUserToAccessProfile, search{managerDn, managerPassword, searchBase, searchFilter, searchSubTree}, userDnPattern, autoCreateUser, enabled, pagingSupportEnabled}, ldapGroupSettings.<name>{name, groupBaseDn, groupNameAttribute, groupMemberAttribute, subTree, filter, descriptionAttribute, strategy: STATIC\|DYNAMIC\|HIERARCHICAL, enabledLdap, forceAttributeSearch}, crowdSettings{...}, samlSettings{...}, oauthSettings{enableIntegration, persistUsers, allowUserToAccessProfile, oauthProvidersSettings.<name>{providerType: github\|openId\|google\|cloudfoundry, ...}}, httpSsoSettings{httpSsoProxied, remoteUserRequestVariable, allowUserToAccessProfile, noAutoUserCreation, syncLdapGroups}` |
+| `security` | `anonAccessEnabled, anonAccessToBuildInfosDisabled (deprecated), userLockPolicy{enabled, loginAttempts}, passwordSettings{encryptionPolicy: REQUIRED\|SUPPORTED\|UNSUPPORTED, expirationPolicy{enabled, passwordMaxAge, notifyByEmail}}, ldapSettings.<key>{key, ldapUrl, emailAttribute, ldapPoisoningProtection, allowUserToAccessProfile, search{managerDn, managerPassword, searchBase, searchFilter, searchSubTree}, userDnPattern, autoCreateUser, enabled, pagingSupportEnabled}, ldapGroupSettings.<name>{name, groupBaseDn, groupNameAttribute, groupMemberAttribute, subTree, filter, descriptionAttribute, strategy: STATIC\|DYNAMIC\|HIERARCHICAL, enabledLdap, forceAttributeSearch}, crowdSettings{enableIntegration, serverUrl, applicationName, password, sessionValidationInterval, useDefaultProxy, noAutoUserCreation, allowUserToAccessProfile, customCookieTokenKey, directAuthentication, overrideAllGroupsUponLogin} (stored, inert, not exported), samlSettings{...}, oauthSettings{enableIntegration, persistUsers, allowUserToAccessProfile, oauthProvidersSettings.<name>{providerType: github\|openId\|google\|cloudfoundry, ...}}, httpSsoSettings{httpSsoProxied, remoteUserRequestVariable, allowUserToAccessProfile, noAutoUserCreation, syncLdapGroups}` |
 | `localRepositories.<key>` | `type, checksumPolicyType, repoLayout, snapshotVersionBehavior, xray{enabled}, downloadRedirect{enabled}, blackedOut, handleReleases, handleSnapshots, includesPattern, excludesPattern, propertySets, yumGroupFileNames, primaryKeyPairDescriptor, secondaryKeyPairRef, ...`; `type` includes `terraformbe` for Terraform backend repositories |
 | `remoteRepositories.<key>` | the local keys plus `url, username, password, proxy, socketTimeoutMillis, assumedOfflinePeriodSecs, retrievalCachePeriodSecs, missedRetrievalCachePeriodSecs, bower, cocoaPods{cocoaPodsSpecsRepoUrl}, nuget, helm, composer, vcs, externalDependencies, contentSynchronisation`; `remoteRepoLayout` in JFrog support's YAML ([research 03](03-repository-configuration-model.md#json-and-yaml-name-differences)) |
 | `virtualRepositories.<key>` | `repositories[], includesPattern, excludesPattern, p2{urls[]}, keyPair, virtualCacheConfig{virtualRetrievalCachePeriodSecs}, forceMavenAuthentication` |
