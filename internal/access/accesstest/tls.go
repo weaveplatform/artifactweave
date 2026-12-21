@@ -38,14 +38,14 @@ type fixtureServer struct {
 }
 
 // startFixtureServer serves the routes over TLS on 127.0.0.1 until t ends.
-// Each request is counted under the chi route pattern it matched, such as
-// "/session/{token}", or under its path when no route matched.
+// Each request is counted under the chi route pattern it matches, such as
+// "/session/{token}", or under its path when no route matches.
 func startFixtureServer(t testing.TB, routes func(chi.Router)) *fixtureServer {
 	t.Helper()
 	f := &fixtureServer{calls: map[string]int{}}
 	r := chi.NewRouter()
 	// chi takes middleware only before the first route.
-	r.Use(f.count)
+	r.Use(f.count(r))
 	routes(r)
 	cert, caPEM, pool := fixtureCertificate(t)
 	f.caPEM, f.pool = caPEM, pool
@@ -58,19 +58,23 @@ func startFixtureServer(t testing.TB, routes func(chi.Router)) *fixtureServer {
 	return f
 }
 
-// count records the request under its route pattern once chi has routed
-// it, which is only known after the handler ran.
-func (f *fixtureServer) count(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r)
-		key := r.URL.Path
-		if rc := chi.RouteContext(r.Context()); rc != nil && rc.RoutePattern() != "" {
-			key = rc.RoutePattern()
-		}
-		f.mu.Lock()
-		f.calls[key]++
-		f.mu.Unlock()
-	})
+// count records the request before the handler runs. Counting after it
+// would race the test: a client can read an answer whose headers were
+// flushed early, such as signed metadata larger than the write buffer,
+// before the handler returns.
+func (f *fixtureServer) count(r *chi.Mux) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			key := r.Find(chi.NewRouteContext(), req.Method, req.URL.Path)
+			if key == "" {
+				key = req.URL.Path
+			}
+			f.mu.Lock()
+			f.calls[key]++
+			f.mu.Unlock()
+			next.ServeHTTP(w, req)
+		})
+	}
 }
 
 // URL is the server's base URL, https://127.0.0.1:port.
