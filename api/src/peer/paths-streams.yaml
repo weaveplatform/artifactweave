@@ -359,6 +359,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/PeerInternalError'
+        '501':
+          description: 'Not served: the instance runs without the federation runtime that serves the operation.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       summary: Push events
       tags:
         - streams
@@ -434,6 +440,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/PeerInternalError'
+        '501':
+          description: 'Not served: the instance runs without the federation runtime that serves the operation.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       summary: Pull events
       tags:
         - streams
@@ -498,6 +510,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/PeerInternalError'
+        '501':
+          description: 'Not served: the instance runs without the federation runtime that serves the operation.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       summary: Ask for a full sync
       tags:
         - streams
@@ -584,6 +602,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/PeerInternalError'
+        '501':
+          description: 'Not served: the instance runs without the federation runtime that serves the operation.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       summary: Read a stream snapshot
       tags:
         - streams

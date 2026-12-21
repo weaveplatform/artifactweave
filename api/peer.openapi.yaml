@@ -68,6 +68,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/PeerInternalError'
+        '501':
+          description: 'Not served: the instance runs without the federation runtime that serves the operation.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Fetch a blob
@@ -345,6 +351,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/PeerInternalError'
+        '501':
+          description: 'Not served: the instance runs without the federation runtime that serves the operation.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       x-idempotency: natural
@@ -416,6 +428,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/PeerInternalError'
+        '501':
+          description: 'Not served: the instance runs without the federation runtime that serves the operation.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       x-idempotency: safe
@@ -539,6 +557,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/PeerInternalError'
+        '501':
+          description: 'Not served: the instance runs without the federation runtime that serves the operation.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Push events
@@ -615,6 +639,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/PeerInternalError'
+        '501':
+          description: 'Not served: the instance runs without the federation runtime that serves the operation.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Pull events
@@ -678,6 +708,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/PeerInternalError'
+        '501':
+          description: 'Not served: the instance runs without the federation runtime that serves the operation.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Ask for a full sync
@@ -757,6 +793,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/PeerInternalError'
+        '501':
+          description: 'Not served: the instance runs without the federation runtime that serves the operation.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Read a stream snapshot

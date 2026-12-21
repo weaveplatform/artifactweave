@@ -119,7 +119,7 @@ func (p operationProof) clone() operationProof {
 // oracle-only rows and h rows without a spec operation, not joined.
 type proofCounts struct {
 	n, p, s, r, d, o, h int
-	refusals          []string
+	refusals            []string
 }
 
 // proveOperations joins the inventory's operation rows to the proof and

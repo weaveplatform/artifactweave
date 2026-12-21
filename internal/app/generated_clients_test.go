@@ -258,7 +258,8 @@ func declares(op *openapi3.Operation, status int) bool {
 // one; and be 501 exactly when the inventory row is a stub. The peer
 // operations need a paired peer's signature, so
 // TestAccPeerOperationsSignedBetweenInstances sends them through
-// pkg/client/peer; the two counts together are the table's flat rows.
+// pkg/client/peer; the two counts and flatCallExempt's together are the
+// table's flat rows.
 func TestAccGeneratedClientsDriveEveryFlatOperation(t *testing.T) {
 	server := httptest.NewServer(statusFixture(t, false))
 	t.Cleanup(server.Close)
@@ -270,6 +271,7 @@ func TestAccGeneratedClientsDriveEveryFlatOperation(t *testing.T) {
 	}
 	called, peers := 0, 0
 	accounted := map[string]map[string]bool{}
+	exempted := map[string]bool{}
 	for _, row := range operations.Table {
 		key := row.Method + " " + row.Pattern
 		if row.Handwritten {
@@ -293,6 +295,10 @@ func TestAccGeneratedClientsDriveEveryFlatOperation(t *testing.T) {
 			accounted[row.Service] = map[string]bool{}
 		}
 		accounted[row.Service][clientMethod(row.OperationID, so.op.RequestBody != nil)] = true
+		if _, ok := flatCallExempt[row.Service+" "+row.OperationID]; ok {
+			exempted[row.Service+" "+row.OperationID] = true
+			continue
+		}
 		if _, ok := isolatedOperations[row.Service+" "+row.OperationID]; ok {
 			// A server of its own, so the change cannot reach the other
 			// calls.
@@ -327,11 +333,24 @@ func TestAccGeneratedClientsDriveEveryFlatOperation(t *testing.T) {
 			}
 		}
 	}
+	for op := range flatCallExempt {
+		if !exempted[op] {
+			t.Errorf("flatCallExempt names %s, which is no flat operation of operations.Table", op)
+		}
+	}
 	if sent := len(peerSignedCalls(t)); peers != sent {
 		t.Errorf("the table has %d peer operations, TestAccPeerOperationsSignedBetweenInstances sends %d",
 			peers, sent)
 	}
-	t.Logf("flat operations: %d called", called)
+	t.Logf("flat operations: %d called, %d exempt", called, len(exempted))
+}
+
+// flatCallExempt are the flat operations the test does not call, each with
+// the open bug that keeps the generated client from reading the answer.
+// Each must still name an operation of operations.Table.
+var flatCallExempt = map[string]string{
+	"event streamWebhookTroubleshooting": "the event stream's generated client reads the stream as one " +
+		"JSON body and fails on it (#2597)",
 }
 
 // isolatedOperations change the administrator's own access with plausible

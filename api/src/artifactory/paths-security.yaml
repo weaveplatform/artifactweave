@@ -2273,6 +2273,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/SecurityStatusMessage'
           description: The passwords were expired.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The body names no user. [I]'
         '401':
           $ref: '#/components/responses/SecurityUnauthorized'
         '403':
@@ -2833,6 +2839,12 @@ paths:
           $ref: '#/components/responses/SecurityForbidden'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Assign a key pair to a repository
       tags:
       - security
@@ -2869,6 +2881,12 @@ paths:
           $ref: '#/components/responses/SecurityNotFound'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Unset the primary key pair
       tags:
       - security
@@ -2913,6 +2931,12 @@ paths:
           $ref: '#/components/responses/SecurityForbidden'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Set the primary key pair
       tags:
       - security
@@ -2950,6 +2974,12 @@ paths:
           $ref: '#/components/responses/SecurityNotFound'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Download the primary public key
       tags:
       - security
@@ -2988,6 +3018,12 @@ paths:
           $ref: '#/components/responses/SecurityNotFound'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Promote the secondary key pair
       tags:
       - security
@@ -3024,6 +3060,12 @@ paths:
           $ref: '#/components/responses/SecurityNotFound'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Unset the secondary key pair
       tags:
       - security
@@ -3068,6 +3110,12 @@ paths:
           $ref: '#/components/responses/SecurityForbidden'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Set the secondary key pair
       tags:
       - security
@@ -3105,6 +3153,12 @@ paths:
           $ref: '#/components/responses/SecurityNotFound'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Download the secondary public key
       tags:
       - security
@@ -3147,6 +3201,12 @@ paths:
           $ref: '#/components/responses/SecurityNotFound'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Unassign a key pair from a repository
       tags:
       - security

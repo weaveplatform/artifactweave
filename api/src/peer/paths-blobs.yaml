@@ -44,6 +44,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/PeerInternalError'
+        '501':
+          description: 'Not served: the instance runs without the federation runtime that serves the operation.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       summary: Fetch a blob
       tags:
         - blobs

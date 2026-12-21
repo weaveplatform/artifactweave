@@ -214,6 +214,19 @@ and native package-client operations.
 Rows of the two kinds in other forms (a recipe limitation, a `jf` command, a provider as a
 whole) are not this guard's.
 
+### The operation proofs
+
+Two `TestAcc` tests in `internal/app` hold the operation rows to what the server answers
+(API-01, [#2394](https://github.com/weaveplatform/artifactweave/issues/2394)).
+`TestAccInventoryOperationsHaveProof` joins each row with a spec operation to the guards'
+registries: a `delivered` or `partial` row to `implemented` or `implementedHandwritten` and
+its status rows, a `stub` row to a proven 501. It fails a row the join cannot prove, a proved
+operation with no row and a row whose evidence is the API ledger, and logs one count line.
+`TestAccGeneratedClientsDriveEveryFlatOperation` calls every flat operation through its
+generated client over HTTP and requires a declared status, a parsed answer and 501 exactly on
+a `stub` row. A new operation therefore lands with its row, its status rows (or its stub) and
+the spec's statuses in one pull request; the row cites the test that holds its status rows.
+
 ### Running the guards locally
 
 `GOWORK=off go run ./tools/capabilityinventory -check -base origin/main` runs what CI runs.

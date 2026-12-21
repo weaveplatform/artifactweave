@@ -82,6 +82,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not an admin.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Compact trash can directory records
       tags:
       - collection

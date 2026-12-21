@@ -6,8 +6,22 @@ func replicationStatusRows() []statusCase {
 	const mine = base + "rep-status"
 	const global = "/artifactory/api/system/replications"
 	const body = `{"url":"https://target.example/repository"}`
+	// Statuses from docs/research/14-data-model-inventory.md
+	// (getReplicationStatus, executePullPushReplication).
+	const status = "GET /artifactory/api/replication/{repoPath}"
+	const execute = "POST /artifactory/api/replication/execute/{repoPath}"
 	return []statusCase{
 		{"PUT /artifactory/api/repositories/{repoKey}", "/artifactory/api/repositories/rep-status", "admin", `{"rclass":"local","packageType":"generic"}`, 200},
+		{status, "/artifactory/api/replication/libs-local", "admin", "", 200},
+		{status, "/artifactory/api/replication/libs-local/fixture", "admin", "", 200},
+		{status, "/artifactory/api/replication/missing", "admin", "", 404},
+		{status, "/artifactory/api/replication/libs-local", "user", "", 403},
+		{status, "/artifactory/api/replication/libs-local", "", "", 401},
+		// The fixture runs no replication coordinator, so a run answers 501
+		// once authenticated; test/server/federation's execution runtime
+		// tests hold the 202 of a site that has one.
+		{execute, "/artifactory/api/replication/execute/libs-local", "admin", "", 501},
+		{execute, "/artifactory/api/replication/execute/libs-local", "", "", 401},
 		{"GET " + member, mine, "admin", "", 404},
 		{"PUT " + member, mine, "user", body, 403},
 		{"PUT " + member, mine, "", body, 401},

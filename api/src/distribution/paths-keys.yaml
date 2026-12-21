@@ -339,6 +339,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Propagating keys needs an administrator.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Propagate a signing key to edges
       tags:
       - signing-keys
@@ -377,6 +383,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Reading signing keys needs an administrator.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Get a signing key's public part
       tags:
       - signing-keys

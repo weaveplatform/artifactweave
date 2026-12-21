@@ -1158,6 +1158,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission the operation needs.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Build artifacts archive
       tags:
       - storage
@@ -1295,6 +1301,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission the operation needs.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Attach the sha256 property
       tags:
       - storage
@@ -1461,6 +1473,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The repository or item does not exist, or the caller may not know that it does.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Distribute to Bintray
       tags:
       - storage
@@ -1996,6 +2014,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission the operation needs.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Create a signed download URL
       tags:
       - storage
@@ -2021,6 +2045,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission the operation needs.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Rotate the signed URL key
       tags:
       - storage
@@ -2551,6 +2581,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/PudProcessResponse'
           description: A prune run is already in progress.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Start pruning unreferenced blobs
       tags:
       - storage
@@ -2589,6 +2625,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/PudProcessResponse'
           description: No prune run has been started yet.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Prune status
       tags:
       - storage
@@ -2625,6 +2667,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/PudProcessResponse'
           description: No prune run is in progress.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Stop pruning
       tags:
       - storage
@@ -2656,6 +2704,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission the operation needs.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Background tasks
       tags:
       - storage
@@ -2719,6 +2773,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission the operation needs.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Application metrics
       tags:
       - storage

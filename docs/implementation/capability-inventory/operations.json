@@ -226,8 +226,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/environments/{environmentName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -243,8 +243,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/ldap/groups/{name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -260,8 +260,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/ldap/settings/{key}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -277,8 +277,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/oidc/{name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -294,8 +294,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/oidc/{provider_name}/identity_mappings/{mapping_name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -311,8 +311,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/projects/_/attach/repositories/{repoName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -328,8 +328,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/projects/_/share/repositories/{repoName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -345,8 +345,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/projects/_/share/repositories/{repoName}/{targetProjectKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -362,8 +362,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/projects/{projectKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -379,8 +379,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/projects/{projectKey}/environments/{environmentName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -396,8 +396,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/projects/{projectKey}/groups/{group}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -413,8 +413,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/projects/{projectKey}/roles/{role}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -430,8 +430,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/projects/{projectKey}/users/{user}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -447,8 +447,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/roles/{role}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -500,8 +500,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/system/federation/{serverName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -517,8 +517,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/tokens/revoke"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -534,8 +534,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v1/tokens/{tokenId}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -563,8 +563,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v2/groups/{name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -580,8 +580,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v2/permissions/{permissionName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -597,8 +597,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v2/permissions/{permissionName}/{resourceType}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -623,8 +623,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /access/api/v2/users/{username}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -731,8 +731,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/archive/v2/packages/policies/{policyKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -748,8 +748,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/artifactweave/api-restrictions/{userName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -764,8 +764,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/build/{buildName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -873,8 +873,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/cleanup/packages/policies/{policyKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -982,8 +982,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/docker/{repoKey}/v2/delete"
+          "path": "test/server/artifacts/docker/status_test.go",
+          "anchor": "TestAccDockerStatusTable"
         }
       ],
       "attrs": {
@@ -998,8 +998,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/federation/binaries/failures/delete"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1015,8 +1015,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/federation/fullsync/repo/{fileName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1124,8 +1124,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/release/bundles/source/{bundleName}/{bundleVersion}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1141,8 +1141,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/replications/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1158,8 +1158,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/repositories/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1175,8 +1175,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/retention/archive/policies/{policyKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1192,8 +1192,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/security/apiKey"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1209,8 +1209,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/security/apiKey/{username}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1226,8 +1226,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/security/groups/{groupName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1242,8 +1242,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/security/keypair/{keyPairName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1259,8 +1259,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/security/keys/trusted/{keyId}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1275,8 +1275,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/security/permissions/{permissionTargetName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1291,8 +1291,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/security/users/{userName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1352,8 +1352,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/system/debug/loggers"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1381,8 +1381,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/system/security/certificates/{certificateAlias}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1458,8 +1458,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/trash/clean/{repoPath}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1534,8 +1534,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/v2/repositories/batch"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1587,8 +1587,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactory/api/v2/security/permissions/{permissionTargetName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1645,8 +1645,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /artifactweave/peer/v1/pair"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1679,8 +1679,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /distribution/api/v1/export/release_bundle/{release_bundle_name}/{release_bundle_version}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1696,8 +1696,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /distribution/api/v1/keys/pgp/{alias}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1713,8 +1713,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /distribution/api/v1/release_bundle/{release_bundle_name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1730,8 +1730,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1747,8 +1747,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /distribution/api/v1/security/permissions/{permission_name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1776,8 +1776,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /event/api/v1/subscriptions/{key}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1821,8 +1821,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /grid/api/v1/topology/{key}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1933,8 +1933,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /pfed/api/v1/federations/{id}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -1950,8 +1950,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /pfed/api/v1/jpd/{id}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2067,8 +2067,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /worker/api/v1/chains/{chainKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2083,8 +2083,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /worker/api/v1/chains/{chainKey}/members/{workerKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2099,8 +2099,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "DELETE /worker/api/v1/workers/{workerKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2255,8 +2255,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/config/security/authentication/basic_authentication_enabled"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2272,8 +2272,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/config/security/user_lock_policy"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2289,8 +2289,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/config/token/default_expiry"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2318,8 +2318,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/environments"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2347,8 +2347,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/ldap/groups"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2364,8 +2364,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/ldap/groups/strategy"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2381,8 +2381,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/ldap/groups/{name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2398,8 +2398,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/ldap/settings"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2415,8 +2415,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/ldap/settings/{key}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2432,8 +2432,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/oidc"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2449,8 +2449,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/oidc/{name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2466,8 +2466,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/oidc/{provider_name}/identity_mappings"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2483,8 +2483,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/oidc/{provider_name}/identity_mappings/{mapping_name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2500,8 +2500,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/projects"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2517,8 +2517,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/projects/_/repositories/{repoName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2534,8 +2534,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/projects/{projectKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2551,8 +2551,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/projects/{projectKey}/environments"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2568,8 +2568,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/projects/{projectKey}/groups"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2585,8 +2585,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/projects/{projectKey}/groups/{group}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2602,8 +2602,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/projects/{projectKey}/roles"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2619,8 +2619,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/projects/{projectKey}/roles/{role}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2636,8 +2636,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/projects/{projectKey}/users"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2653,8 +2653,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/projects/{projectKey}/users/{user}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2670,8 +2670,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/roles"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2687,8 +2687,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/roles/{role}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2836,8 +2836,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/system/federation"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2853,8 +2853,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/system/federation/{serverName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2919,8 +2919,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/system/version"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2935,8 +2935,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/tokens"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2952,8 +2952,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v1/tokens/{tokenId}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2981,8 +2981,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v2/groups"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -2998,8 +2998,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v2/groups/{name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3024,8 +3024,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v2/permissions"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3050,8 +3050,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v2/permissions/{permissionName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3067,8 +3067,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v2/permissions/{permissionName}/{resourceType}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3084,8 +3084,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v2/projects"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3119,8 +3119,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v2/users"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3136,8 +3136,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /access/api/v2/users/{username}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3478,8 +3478,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/admin/projects/{projectKey}/connectableRepos"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3495,8 +3495,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/admin/repositories/{repoKey}/projectScopedConsumers"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3625,8 +3625,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/archive/v2/packages/policies"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3642,8 +3642,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/archive/v2/packages/policies/runs/downloadReport"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3659,8 +3659,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/archive/v2/packages/policies/runs/summaryReports"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3676,8 +3676,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/archive/v2/packages/policies/view"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3693,8 +3693,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/archive/v2/packages/policies/{policyKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3710,8 +3710,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/artifactweave/api-restriction-audit"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3726,8 +3726,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/artifactweave/api-restrictions/{userName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3830,8 +3830,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/build"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3847,8 +3847,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/build/{buildName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3864,8 +3864,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/build/{buildName}/{buildNumber}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -3881,8 +3881,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/builds/buildArtifacts/{buildName}/{buildNumber}/{buildRepo}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4120,8 +4120,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/cleanup/packages/policies"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4137,8 +4137,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/cleanup/packages/policies/{policyKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4154,8 +4154,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/cleanup/policies/runs/downloadReport"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4171,8 +4171,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/cleanup/policies/runs/summaryReports"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4188,8 +4188,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/cleanup/policies/runs/view"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4205,8 +4205,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/cleanup/policies/runs/{policyKey}/{triggerId}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4222,8 +4222,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/cleanup/policies/view"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4347,8 +4347,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/cran/{repoKey}/move-archives"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4500,8 +4500,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/baseUrlAndRepos"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4516,8 +4516,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/binaries/failures/list"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4533,8 +4533,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/binaries/rtfs"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4549,8 +4549,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/binaries/tasks/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4565,8 +4565,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/binary/provider/v2/check"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4581,8 +4581,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/extendedInfo/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4597,8 +4597,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/federatedConfigInfo/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4613,8 +4613,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/federatedRepoConfigInfo"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4629,8 +4629,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/fullsync/repo/{fileName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4645,8 +4645,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/inconsistentRepos"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4662,8 +4662,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/lastIdInSystem"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4678,8 +4678,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/migration/status"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4694,8 +4694,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/migration/status/verbose"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4710,8 +4710,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/property/{repoKey}/{fileName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4726,8 +4726,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/queue/state"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4742,8 +4742,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/ready/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4758,8 +4758,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/repoExists/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4774,8 +4774,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/repos"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4790,8 +4790,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/rtfs"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4806,8 +4806,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/state"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4823,8 +4823,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/status"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4839,8 +4839,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/status/connectionStates/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4856,8 +4856,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/status/mirrorsLag"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4873,8 +4873,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/status/repo/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4890,8 +4890,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/status/repo/{repoKey}/{federatedKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4906,8 +4906,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/status/repoState/{repoKey}/binaries/"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4922,8 +4922,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/status/stateList"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4939,8 +4939,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/status/stateSummary"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4956,8 +4956,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/status/unavailableMirrors"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4973,8 +4973,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/tenant/move/status"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -4989,8 +4989,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/federation/validate/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -5130,8 +5130,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/gpg/key/public"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -5531,8 +5531,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/npm/auth"
+          "path": "test/server/artifacts/npm/status_fixture_test.go",
+          "anchor": "TestAccNPMStatusTable"
         }
       ],
       "attrs": {
@@ -5627,8 +5627,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/npm/{repoKey}/auth/{scope}"
+          "path": "test/server/artifacts/npm/status_fixture_test.go",
+          "anchor": "TestAccNPMStatusTable"
         }
       ],
       "attrs": {
@@ -5901,8 +5901,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/puppet/{repoKey}/v3/modules"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -5930,8 +5930,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/puppet/{repoKey}/v3/modules/{userModule}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -5947,8 +5947,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/puppet/{repoKey}/v3/releases"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -5976,8 +5976,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/puppet/{repoKey}/v3/releases/{userModuleVersion}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6029,8 +6029,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/pypi/{repository}/pypi/{package}/json"
+          "path": "test/server/artifacts/pypi/status_test.go",
+          "anchor": "TestAccPypiStatusTable"
         }
       ],
       "attrs": {
@@ -6046,8 +6046,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/pypi/{repository}/pypi/{package}/{version}/json"
+          "path": "test/server/artifacts/pypi/status_test.go",
+          "anchor": "TestAccPypiStatusTable"
         }
       ],
       "attrs": {
@@ -6063,8 +6063,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/release/bundles"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6080,8 +6080,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/release/bundles/{bundleName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6097,8 +6097,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/release/bundles/{bundleName}/{bundleVersion}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6114,8 +6114,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/release/import/{name}/{version}/status"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6184,8 +6184,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/repositories"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6213,8 +6213,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/repositories/existence"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6230,8 +6230,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/repositories/{remoteRepoName}/configuration"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6247,8 +6247,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/repositories/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6264,8 +6264,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/retention/archive/executions"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6281,8 +6281,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/retention/archive/policies"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6298,8 +6298,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/retention/archive/policies/{policyKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6315,8 +6315,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/retention/namespace"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6332,8 +6332,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/retention/restore/executions"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6361,8 +6361,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/search/artifact"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6378,8 +6378,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/search/badChecksum"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6395,8 +6395,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/search/checksum"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6412,8 +6412,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/search/creation"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6429,8 +6429,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/search/dates"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6446,8 +6446,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/search/dependency"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6463,8 +6463,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/search/gavc"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6480,8 +6480,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/search/latestVersion"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6509,8 +6509,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/search/pattern"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6526,8 +6526,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/search/prop"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6543,8 +6543,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/search/usage"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6560,8 +6560,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/search/versions"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6577,8 +6577,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/apiKey"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6594,8 +6594,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/configuration/passwordExpirationPolicy"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6611,8 +6611,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/encryptedPassword"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6628,8 +6628,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/groups"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6644,8 +6644,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/groups/{groupName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6660,8 +6660,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/keypair"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6677,8 +6677,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/keypair/public/repositories/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6694,8 +6694,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/keypair/{keyPairName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6711,8 +6711,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/keypair/{keyPairName}/public"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6727,8 +6727,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/keys/trusted"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6743,8 +6743,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/lockedUsers"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6760,8 +6760,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/permissions"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6776,8 +6776,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/permissions/{permissionTargetName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6793,8 +6793,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/token"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6809,8 +6809,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/userLockPolicy"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6826,8 +6826,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/users"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6842,8 +6842,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/security/users/{userName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -6859,8 +6859,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/securityconfig"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7072,8 +7072,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/storageinfo"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7130,8 +7130,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/system/configuration/reverseProxy/nginx"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7147,8 +7147,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/system/configuration/webServer"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7164,8 +7164,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/system/debug/loggers/{className}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7181,8 +7181,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/system/license"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7275,8 +7275,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/system/replications"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7292,8 +7292,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/system/security/certificates"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7309,8 +7309,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/system/service_id"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7374,8 +7374,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/system/version"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7547,8 +7547,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/v1/bundle/retention/audit"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7564,8 +7564,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/v1/bundle/retention/config"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7581,8 +7581,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/v1/bundle/retention/config/enable"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7598,8 +7598,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/v1/metrics"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7656,8 +7656,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/v1/system/liveness"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7673,8 +7673,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/v1/system/readiness"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7690,8 +7690,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/v1/uploads/config"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7706,8 +7706,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/v2/federation/status/repo/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7723,8 +7723,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/v2/federation/status/repo/{repoKey}/{federatedKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7739,8 +7739,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/v2/repositories/batch"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7756,8 +7756,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/v2/repositories/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7797,8 +7797,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/v2/security/permissions"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7814,8 +7814,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/v2/security/permissions/groups/{groupName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7831,8 +7831,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/v2/security/permissions/users/{userName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7848,8 +7848,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/v2/security/permissions/{permissionTargetName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7889,8 +7889,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/branches/{repoKey}/{userOrg}/{repo}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7906,8 +7906,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/downloadBranch/{repoKey}/{userOrg}/{branchName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7923,8 +7923,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/downloadBranch/{repoKey}/{userOrg}/{repo}/archive/refs/{branchName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7940,8 +7940,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/downloadBranch/{repoKey}/{userOrg}/{repo}/{branchName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7957,8 +7957,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/downloadBranchFile/{repoKey}/{userOrg}/{branchName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7974,8 +7974,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/downloadBranchFile/{repoKey}/{userOrg}/{repo}/archive/refs/{branchName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -7991,8 +7991,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/downloadBranchFile/{repoKey}/{userOrg}/{repo}/{branchName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8008,8 +8008,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/downloadCommit/{repoKey}/{userOrg}/{repo}/{commitId}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8025,8 +8025,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/downloadRelease/{repoKey}/{userOrg}/{repo}/{releaseName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8042,8 +8042,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/downloadTag/{repoKey}/{userOrg}/{repo}/archive/refs/{tagName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8059,8 +8059,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/downloadTag/{repoKey}/{userOrg}/{repo}/{tagName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8076,8 +8076,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/downloadTag/{repoKey}/{userOrg}/{tagName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8093,8 +8093,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/downloadTagFile/{repoKey}/{userOrg}/{repo}/archive/refs/{tagName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8110,8 +8110,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/downloadTagFile/{repoKey}/{userOrg}/{repo}/{tagName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8127,8 +8127,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/downloadTagFile/{repoKey}/{userOrg}/{tagName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8144,8 +8144,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/refs/{repoKey}/{userOrg}/{repo}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8161,8 +8161,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactory/api/vcs/tags/{repoKey}/{userOrg}/{repo}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8289,8 +8289,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactweave/peer/v1/blobs/{sha256}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8322,8 +8322,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactweave/peer/v1/status"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8338,8 +8338,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactweave/peer/v1/streams/{stream}/events"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8354,8 +8354,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /artifactweave/peer/v1/streams/{stream}/snapshot"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8424,8 +8424,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/distribution/edge_nodes"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8441,8 +8441,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/export/release_bundle/{release_bundle_name}/{release_bundle_version}/status"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8458,8 +8458,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/keys/pgp"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8475,8 +8475,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/keys/pgp/aliases"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8492,8 +8492,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/keys/pgp/{alias}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8509,8 +8509,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/maintenance/generate_token/{actionType}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8526,8 +8526,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/maintenance/stuck_distributions"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8543,8 +8543,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/metrics"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8560,8 +8560,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/release_bundle"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8577,8 +8577,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/release_bundle/distribution"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8594,8 +8594,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/release_bundle/{release_bundle_name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8611,8 +8611,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/release_bundle/{release_bundle_name}/LATEST"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8628,8 +8628,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/release_bundle/{release_bundle_name}/distribution"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8645,8 +8645,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8662,8 +8662,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/distribution"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8679,8 +8679,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/distribution/{distribution_tracker}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8696,8 +8696,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/security/permissions"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8713,8 +8713,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/security/permissions/{permission_name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8730,8 +8730,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/security/token"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8747,8 +8747,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/system/info"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8764,8 +8764,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/system/ping"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8781,8 +8781,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /distribution/api/v1/system/settings"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8879,8 +8879,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /event/api/v1/subscriptions"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8896,8 +8896,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /event/api/v1/subscriptions/{key}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8913,8 +8913,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /event/api/v1/troubleshooting"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8976,8 +8976,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /grid/api/v1/jpds"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -8993,8 +8993,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /grid/api/v1/topology"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -9010,8 +9010,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /grid/api/v1/topology/{key}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -9027,8 +9027,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /grid/api/v1/topology/{key}/monitoring/entities"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -9044,8 +9044,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /grid/api/v1/topology/{key}/monitoring/entities/summary"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -9061,8 +9061,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /grid/api/v1/topology/{key}/monitoring/entities/{entity_type}/{entity_id}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -9500,8 +9500,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /pfed/api/v1/federations"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -9529,8 +9529,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /pfed/api/v1/jpd"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -9546,8 +9546,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /pfed/api/v1/jpd/{id}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -10000,8 +10000,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /worker/api/v1/actions"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -10017,8 +10017,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /worker/api/v1/chains"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -10033,8 +10033,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /worker/api/v1/chains/{chainKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -10049,8 +10049,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /worker/api/v1/code-samples"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -10066,8 +10066,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /worker/api/v1/execution_history"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -10083,8 +10083,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /worker/api/v1/options"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -10099,8 +10099,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /worker/api/v1/scaffold/tsconfig"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -10116,8 +10116,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /worker/api/v1/system/liveness"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -10133,8 +10133,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /worker/api/v1/system/readiness"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -10150,8 +10150,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /worker/api/v1/workers"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -10167,8 +10167,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /worker/api/v1/workers/{workerKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -10184,8 +10184,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "GET /worker/api/v2/actions"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -11546,8 +11546,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "HEAD /artifactory/api/v2/security/permissions/{permissionTargetName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -11639,8 +11639,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "HEAD /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -11930,8 +11930,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PATCH /access/api/v1/config/security/password_policy"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -11971,8 +11971,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PATCH /access/api/v1/system/federation/{serverName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -11988,8 +11988,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PATCH /access/api/v2/groups/{name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12005,8 +12005,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PATCH /access/api/v2/groups/{name}/members"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12031,8 +12031,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PATCH /access/api/v2/permissions/{permissionName}/{resourceType}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12057,8 +12057,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PATCH /access/api/v2/users/{username}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12074,8 +12074,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PATCH /access/api/v2/users/{username}/groups"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12304,8 +12304,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PATCH /grid/api/v1/topology/{key}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12400,8 +12400,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/environments"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12417,8 +12417,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/environments/{environmentName}/rename"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12434,8 +12434,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/ldap/groups"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12451,8 +12451,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/ldap/groups/import"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12468,8 +12468,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/ldap/groups/search"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12485,8 +12485,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/ldap/groups/{name}/refresh"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12502,8 +12502,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/ldap/settings"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12519,8 +12519,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/ldap/settings/reorder"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12536,8 +12536,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/ldap/settings/test"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12565,8 +12565,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/oidc"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12582,8 +12582,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/oidc/token"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12599,8 +12599,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/oidc/{provider_name}/identity_mappings"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12616,8 +12616,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/projects"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12633,8 +12633,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/projects/{projectKey}/environments"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12650,8 +12650,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/projects/{projectKey}/environments/{environmentName}/rename"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12667,8 +12667,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/projects/{projectKey}/roles"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12684,8 +12684,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/roles"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12791,8 +12791,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/system/federation"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12808,8 +12808,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/system/federation/validate_server"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12825,8 +12825,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v1/tokens"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12854,8 +12854,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v2/groups"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12871,8 +12871,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v2/permissions"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12906,8 +12906,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v2/users"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12923,8 +12923,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v2/users/expire_password_for_all_users"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12940,8 +12940,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v2/users/unexpire_password_for_all_users"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12957,8 +12957,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v2/users/{username}/password/expire"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -12974,8 +12974,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /access/api/v2/users/{username}/unlock"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13229,8 +13229,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/alpine/{repoKey}/reindex"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13282,8 +13282,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/archive/v2/packages/policies/{policyKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13299,8 +13299,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/archive/v2/packages/policies/{policyKey}/enablement"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13316,8 +13316,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/archive/v2/restore/packages"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13357,8 +13357,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/bower/{repoKey}/reindex"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13374,8 +13374,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/build/append/{buildName}/{buildNumber}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13391,8 +13391,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/build/delete"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13408,8 +13408,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/build/promote/{buildName}/{buildNumber}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13425,8 +13425,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/build/rename/{buildName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13442,8 +13442,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/build/retention/{buildName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13459,8 +13459,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/cargo/{repoKey}/reindex"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13572,8 +13572,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/cleanup/packages/policies/{policyKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13589,8 +13589,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/cleanup/packages/policies/{policyKey}/enablement"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13606,8 +13606,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/cocoapods/{repoKey}/reindex"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13675,8 +13675,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/conan/{repoKey}/reindex"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13692,8 +13692,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/conda/{repoKey}/reindex"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13738,8 +13738,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/cran/reindex/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13791,8 +13791,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/deb/reindex/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13808,8 +13808,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/deb/{repoKey}/snapshot"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13863,8 +13863,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/docker/{repo-key}/v2/parentManifests"
+          "path": "test/server/artifacts/docker/status_test.go",
+          "anchor": "TestAccDockerStatusTable"
         }
       ],
       "attrs": {
@@ -13880,8 +13880,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/docker/{repo-key}/v2/promote"
+          "path": "test/server/artifacts/docker/status_test.go",
+          "anchor": "TestAccDockerStatusTable"
         }
       ],
       "attrs": {
@@ -13951,8 +13951,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/configSync/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13968,8 +13968,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/convertToLocal"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -13985,8 +13985,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/disableRemoteMember"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14001,8 +14001,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/dryfullsync/repo/{fileName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14017,8 +14017,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/forceFullSync/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14034,8 +14034,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/fullSync/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14051,8 +14051,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/fullsync/repo/{fileName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14067,8 +14067,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/fullsync/systemRepo"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14083,8 +14083,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/grid/topology/events"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14099,8 +14099,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/member/enable"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14115,8 +14115,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/metadata"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14131,8 +14131,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/metadata/invalidate"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14147,8 +14147,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/migrate/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14164,8 +14164,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/properties/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14180,8 +14180,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/queue/remaining"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14196,8 +14196,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/queue/reset"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14212,8 +14212,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/reconnect"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14229,8 +14229,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/recovery"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14246,8 +14246,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/removeMember"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14263,8 +14263,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/replaceUrl"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14279,8 +14279,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/repos/enable"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14295,8 +14295,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/task/submit"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14311,8 +14311,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/federation/updateMemberUrl"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14351,8 +14351,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/gems/{repoKey}/reindex"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14388,8 +14388,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/helm/{repoKey}/reindex"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -14865,8 +14865,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/npm/{repoKey}/reindex"
+          "path": "test/server/artifacts/npm/status_fixture_test.go",
+          "anchor": "TestAccNPMStatusTable"
         }
       ],
       "attrs": {
@@ -14926,8 +14926,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/opkg/reindex/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15030,8 +15030,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/pypi/{repoKey}/reindex"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15047,8 +15047,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/release/import"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15106,8 +15106,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/replications/disable"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15123,8 +15123,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/replications/enable"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15152,8 +15152,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/replications/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15169,8 +15169,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/repositories/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15186,8 +15186,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/retention/archive/policies/convertToAql"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15203,8 +15203,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/retention/archive/policies/preview"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15220,8 +15220,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/retention/archive/policies/{policyKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15237,8 +15237,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/retention/archive/policies/{policyKey}/preview"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15254,8 +15254,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/retention/archive/policies/{policyKey}/stop"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15271,8 +15271,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/retention/archive/policies/{policyKey}/trigger"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15288,8 +15288,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/retention/restore"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15322,8 +15322,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/retention/searchPackages"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15356,8 +15356,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/search/buildArtifacts"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15373,8 +15373,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/security/apiKey"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15390,8 +15390,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/security/groups/{groupName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15406,8 +15406,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/security/keypair"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15423,8 +15423,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/security/keypair/verify"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15440,8 +15440,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/security/keys/trusted"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15489,8 +15489,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/security/unlockAllUsers"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15506,8 +15506,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/security/unlockUsers"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15523,8 +15523,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/security/unlockUsers/{userName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15539,8 +15539,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/security/users/authorization/changePassword"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15555,8 +15555,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/security/users/authorization/expirePassword"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15572,8 +15572,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/security/users/authorization/expirePassword/{userName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15588,8 +15588,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/security/users/authorization/expirePasswordForAllUsers"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15604,8 +15604,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/security/users/authorization/unexpirePassword/{userName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15621,8 +15621,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/security/users/{userName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15673,8 +15673,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/storageinfo/calculate"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15690,8 +15690,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/swift/{repoKey}/reindex"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15719,8 +15719,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/system/configuration/webServer"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15736,8 +15736,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/system/debug/loggers"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15753,8 +15753,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/system/decrypt"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15770,8 +15770,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/system/encrypt"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15835,8 +15835,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/system/replications/block"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15852,8 +15852,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/system/replications/unblock"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15869,8 +15869,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/system/security/certificates/{certificateAlias}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15886,8 +15886,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/system/storage/gc"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -15903,8 +15903,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/system/storage/optimize"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16057,8 +16057,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/terraform/{repoKey}/reindex"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16074,8 +16074,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/trash/empty"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16103,8 +16103,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/trash/restore/{fromPath}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16120,8 +16120,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/v1/bundle/retention/config"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16137,8 +16137,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/v1/bundle/retention/config/enable"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16154,8 +16154,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/v1/bundle/retention/delete"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16171,8 +16171,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/v1/bundle/retention/keep"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16188,8 +16188,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/v1/bundle/retention/report"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16205,8 +16205,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/v1/migrations/npm/repositories/{repoKey}/migrate"
+          "path": "test/server/artifacts/npm/status_fixture_test.go",
+          "anchor": "TestAccNPMStatusTable"
         }
       ],
       "attrs": {
@@ -16221,8 +16221,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/v1/migrations/npm/repositories/{repoKey}/resume"
+          "path": "test/server/artifacts/npm/status_fixture_test.go",
+          "anchor": "TestAccNPMStatusTable"
         }
       ],
       "attrs": {
@@ -16358,8 +16358,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/v2/repositories/batch"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16423,8 +16423,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/v2/security/permissions/{permissionTargetName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16441,8 +16441,8 @@
       "gap": "GAP-FMT-0029",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactory/api/yum/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16487,8 +16487,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactweave/peer/v1/pair"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16519,8 +16519,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactweave/peer/v1/repositories/{repoKey}/downloads"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16535,8 +16535,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /artifactweave/peer/v1/streams/{stream}/events"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16621,8 +16621,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /distribution/api/release/import"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16638,8 +16638,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16655,8 +16655,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}/delete"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16672,8 +16672,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /distribution/api/v1/dynamic/distribute"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16689,8 +16689,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /distribution/api/v1/export/release_bundle/{release_bundle_name}/{release_bundle_version}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16706,8 +16706,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /distribution/api/v1/keys/pgp"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16723,8 +16723,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /distribution/api/v1/keys/pgp/propagate"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16740,8 +16740,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /distribution/api/v1/maintenance/distributeByLastDays"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16757,8 +16757,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /distribution/api/v1/maintenance/execute/{actionType}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16774,8 +16774,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /distribution/api/v1/release_bundle"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16791,8 +16791,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/sign"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16820,8 +16820,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /distribution/api/v1/security/token"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16837,8 +16837,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /distribution/api/v1/security/token/revoke"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16854,8 +16854,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /distribution/api/v1/system/settings"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16919,8 +16919,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /event/api/v1/subscriptions"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16936,8 +16936,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /event/api/v1/subscriptions/test"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -16990,8 +16990,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /grid/api/v1/topology"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -17230,8 +17230,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /pfed/api/v1/jpd"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -17511,8 +17511,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /worker/api/v1/chains"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -17527,8 +17527,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /worker/api/v1/chains/{chainKey}/members"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -17543,8 +17543,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /worker/api/v1/execute/{workerKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -17560,8 +17560,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /worker/api/v1/rerun/{workerKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -17577,8 +17577,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /worker/api/v1/test"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -17594,8 +17594,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /worker/api/v1/test/{workerKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -17611,8 +17611,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /worker/api/v1/workers"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -17628,8 +17628,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /worker/api/v2/test/{workerKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -17644,8 +17644,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "POST /worker/api/v2/workers"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18351,8 +18351,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/config/security/authentication/basic_authentication_enabled"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18368,8 +18368,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/config/security/password_policy"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18385,8 +18385,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/config/security/user_lock_policy"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18402,8 +18402,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/config/token/default_expiry"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18443,8 +18443,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/ldap/groups"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18460,8 +18460,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/ldap/settings"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18477,8 +18477,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/oidc/{name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18494,8 +18494,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/oidc/{provider_name}/identity_mappings/{mapping_name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18511,8 +18511,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/projects/_/attach/repositories/{repoName}/{targetProjectKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18528,8 +18528,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/projects/_/share/repositories/{repoName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18545,8 +18545,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/projects/_/share/repositories/{repoName}/{targetProjectKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18562,8 +18562,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/projects/{projectKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18579,8 +18579,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/projects/{projectKey}/groups/{group}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18596,8 +18596,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/projects/{projectKey}/roles/{role}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18613,8 +18613,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/projects/{projectKey}/users/{user}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18630,8 +18630,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/roles/{role}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18695,8 +18695,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v1/system/federation/{serverName}/full_broadcast"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18724,8 +18724,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v2/groups/{name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18741,8 +18741,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v2/permissions/{permissionName}/{resourceType}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18758,8 +18758,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /access/api/v2/users/{username}/password"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18824,8 +18824,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/archive/v2/packages/policies/forceDisableAll"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18841,8 +18841,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/archive/v2/packages/policies/runs/forceStopAll"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18858,8 +18858,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/archive/v2/packages/policies/runs/{runId}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18875,8 +18875,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/archive/v2/packages/policies/{policyKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18892,8 +18892,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/archive/v2/packages/policies/{policyKey}/run"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18909,8 +18909,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/artifactweave/api-restrictions/{userName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -18925,8 +18925,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/build"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19042,8 +19042,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/cleanup/packages/policies/{policyKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19059,8 +19059,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/cleanup/packages/policies/{policyKey}/run"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19076,8 +19076,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/cleanup/policies/forceDisableAll"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19093,8 +19093,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/cleanup/policies/runs/forceStopAll"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19110,8 +19110,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/cleanup/policies/runs/{runId}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19243,8 +19243,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/federation/binaries/failures/replay"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19260,8 +19260,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/federation/binaries/rtfs"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19276,8 +19276,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/federation/metadata"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19292,8 +19292,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/federation/migration"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19308,8 +19308,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/federation/migration/status/verbose"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19324,8 +19324,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/federation/negotiation/disable"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19340,8 +19340,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/federation/prioritization/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19357,8 +19357,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/federation/propagateCreatedTime"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19374,8 +19374,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/federation/queue/deregister"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19390,8 +19390,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/federation/queue/state/{state}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19406,8 +19406,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/federation/queue/stop"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19422,8 +19422,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/federation/rtfs"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19438,8 +19438,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/federation/snapshotFederatedRepos"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19466,8 +19466,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/gpg/key/private"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19483,8 +19483,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/gpg/key/public"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19500,8 +19500,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/gpg/passphrase"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19694,8 +19694,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/replications/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19711,8 +19711,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/repositories/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19728,8 +19728,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/retention/archive/policies/{policyKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19745,8 +19745,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/security/apiKey"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19762,8 +19762,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/security/configuration/passwordExpirationPolicy"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19778,8 +19778,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/security/groups/{groupName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19794,8 +19794,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/security/keypair"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19811,8 +19811,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/security/permissions/{permissionTargetName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19828,8 +19828,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/security/userLockPolicy"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -19845,8 +19845,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/security/users/{userName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -20005,8 +20005,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/v2/repositories/batch"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -20022,8 +20022,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactory/api/v2/security/permissions/{permissionTargetName}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -20098,8 +20098,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactweave/peer/v1/repositories/{repoKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -20114,8 +20114,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactweave/peer/v1/token-keys"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -20130,8 +20130,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /artifactweave/peer/v1/trusted-keys"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -20164,8 +20164,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}/abort"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -20181,8 +20181,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /distribution/api/v1/keys/pgp/{alias}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -20198,8 +20198,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -20215,8 +20215,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /distribution/api/v1/security/permissions/{permission_name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -20268,8 +20268,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /event/api/v1/subscriptions/{key}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -20285,8 +20285,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /event/api/v1/subscriptions/{key}/secrets/{name}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -20385,8 +20385,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /pfed/api/v1/jpd/{id}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -20475,8 +20475,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /worker/api/v1/chains/{chainKey}"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -20491,8 +20491,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /worker/api/v1/workers"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {
@@ -20508,8 +20508,8 @@
       "runtime": "delivered",
       "evidence": [
         {
-          "path": "docs/research/api-reliability/operations.json",
-          "anchor": "PUT /worker/api/v2/workers"
+          "path": "internal/app/status_test.go",
+          "anchor": "TestAccStatusTable"
         }
       ],
       "attrs": {

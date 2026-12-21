@@ -828,6 +828,12 @@ paths:
           $ref: '#/components/responses/ArtifactorySearchesApiNotFound'
         '500':
           $ref: '#/components/responses/ArtifactorySearchesApiInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       tags:
       - searches
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/searcharchive.md
@@ -1396,6 +1402,12 @@ paths:
           $ref: '#/components/responses/ArtifactorySearchesApiForbidden'
         '500':
           $ref: '#/components/responses/ArtifactorySearchesApiInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       tags:
       - searches
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/searchlicense.md

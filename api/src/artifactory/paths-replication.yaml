@@ -324,6 +324,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not an administrator.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       tags:
       - replication
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/getchecksumreplication.md
@@ -361,6 +367,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not an administrator.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       tags:
       - replication
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/configurechecksumreplication.md
@@ -545,6 +557,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not an administrator.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       tags:
       - replication
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/closeeventbasedpullreplicationchannels.md
@@ -590,6 +608,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not an administrator.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       tags:
       - replication
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/getremoterepositoriesregisteredforreplication.md
@@ -739,6 +763,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not an administrator.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       tags:
       - replication
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/updatemultipushreplication.md
@@ -787,6 +817,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not an administrator.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       tags:
       - replication
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/createorreplacemultipushreplication.md
@@ -1004,6 +1040,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks current repository management authority.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository or its replication configuration does not exist. [I]'
       tags:
       - replication
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/setrepositoryreplicationconfiguration.md

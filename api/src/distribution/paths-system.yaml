@@ -405,6 +405,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: An internal error; the body explains it.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Create a support bundle
       tags:
       - system
@@ -452,6 +458,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: An internal error; the body explains it.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Delete a support bundle
       tags:
       - system
@@ -503,6 +515,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: An internal error; the body explains it.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Get a support bundle
       tags:
       - system
@@ -565,6 +583,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: An internal error; the body explains it.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Create a support bundle with a given id
       tags:
       - system
@@ -618,6 +642,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: An internal error; the body explains it.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: Download a support bundle
       tags:
       - system
@@ -655,6 +685,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: An internal error; the body explains it.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented by artifactweave yet.'
       summary: List support bundles
       tags:
       - system
