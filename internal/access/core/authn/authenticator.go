@@ -67,9 +67,18 @@ type Options struct {
 	// Directory checks passwords against the LDAP directories (directory.go);
 	// nil checks the internal password alone.
 	Directory Directory
+	// External rechecks and publishes identities that SAML, OAuth, Crowd
+	// and HTTP SSO providers asserted (external.go, access/core/federated);
+	// nil accepts none.
+	External External
+	// ExternalPasswords checks passwords against password-checking
+	// providers (Crowd) after the directories; nil asks none. It needs
+	// External, which publishes what it accepts.
+	ExternalPasswords ExternalPasswords
 	// Tx and Guard are the transaction and administration guard a directory
-	// login is published in, the guard every LDAP connection write holds.
-	// Directory requires both.
+	// login or an external sign-in is published in, the guard every LDAP
+	// connection and provider settings write holds. Directory, External and
+	// ExternalPasswords require both; External also requires Groups.
 	Tx    tx.Runner
 	Guard func(context.Context) error
 }
@@ -89,9 +98,14 @@ type Authenticator struct {
 	groups       port.GroupStore
 	restrictions port.APIRestrictionStore
 	directory    Directory
-	tx           tx.Runner
-	guard        func(context.Context) error
-	policy       policyCache
+	// externalIDs and externalPasswords are Options.External and
+	// Options.ExternalPasswords; the method external is the directory
+	// fallback Basic calls.
+	externalIDs       External
+	externalPasswords ExternalPasswords
+	tx                tx.Runner
+	guard             func(context.Context) error
+	policy            policyCache
 	// suspended holds the temporary login suspensions (suspension.go).
 	suspended suspensions
 }
@@ -104,6 +118,10 @@ func NewAuthenticator(
 ) (*Authenticator, error) {
 	if o.Directory != nil && (o.Tx == nil || o.Guard == nil) {
 		return nil, errNoPublication
+	}
+	if (o.External != nil || o.ExternalPasswords != nil) &&
+		(o.Tx == nil || o.Guard == nil || o.Groups == nil || o.External == nil) {
+		return nil, errNoExternalPublication
 	}
 	var pw [16]byte
 	_, _ = rand.Read(pw[:])
@@ -126,6 +144,7 @@ func NewAuthenticator(
 	return &Authenticator{
 		users: users, settings: settings, failures: o.Failures, now: o.Now, dummy: dummy, tokens: o.Tokens,
 		groups: o.Groups, restrictions: o.APIRestrictions, directory: o.Directory, tx: o.Tx, guard: o.Guard,
+		externalIDs: o.External, externalPasswords: o.ExternalPasswords,
 		cache: &verified{max: o.CacheSize, ttl: o.CacheTTL, m: map[[32]byte]time.Time{}},
 		slots: make(chan struct{}, o.Concurrency),
 	}, nil
@@ -167,10 +186,10 @@ func (a *Authenticator) Basic(
 	// wrong one still answers as a wrong password.
 	internal := true
 	if enabled, err := a.basicEnabled(ctx); err == nil && !enabled {
-		// The switch turns internal passwords off, not a directory's: 7.x
-		// turns it off by default when LDAP is enabled, and LDAP users go on
-		// logging in.
-		if a.directoryEnabled(ctx) {
+		// The switch turns internal passwords off, not a directory's or a
+		// provider's: 7.x turns it off by default when LDAP or an SSO
+		// provider is enabled, and their users go on signing in.
+		if a.externalEnabled(ctx) {
 			internal = false
 		} else if on, _ := a.forceInternalPasswords(ctx); !on {
 			// The switch is still off: either a directory was enabled
@@ -226,7 +245,7 @@ func (a *Authenticator) Basic(
 		// passwords as the same user, but this one keeps a local
 		// administrator's login off the directory's network path, so an
 		// unreachable directory never delays it.
-		p, outcome, err := a.viaDirectory(ctx, name, password, now)
+		p, outcome, err := a.viaDirectory(ctx, name, password, now, true)
 		switch outcome {
 		case directoryAccepted:
 			return p, err
@@ -254,7 +273,7 @@ func (a *Authenticator) external(
 	now time.Time,
 	u *model.User,
 ) (kernel.Principal, error) {
-	p, outcome, err := a.viaDirectory(ctx, name, password, now)
+	p, outcome, err := a.viaDirectory(ctx, name, password, now, u != nil)
 	switch outcome {
 	case directoryAccepted:
 		return p, err

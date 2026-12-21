@@ -464,7 +464,7 @@ func accessUnset(a accessapi.API) bool {
 		a.AnonymousAccess == nil && a.LDAP == nil &&
 		a.LDAPGroups == nil &&
 		a.Crowd == nil && a.SAML == nil &&
-		a.Security == nil && a.IdentityApplier == nil
+		a.Security == nil && a.IdentityApplier == nil && a.External == nil
 }
 
 // hidesUnauthorized reads the security configuration's

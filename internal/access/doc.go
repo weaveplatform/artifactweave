@@ -157,6 +157,10 @@
 //     the private key or passphrase; a failed Add keeps nothing.
 //   - TestUnitLDAPBinding: API().LDAP and LDAPSettingsOf plan, apply and
 //     list through access/core/ldap, inside the caller's transaction.
+//   - TestUnitModuleExternalBinding, TestUnitLDAPBindingKeepsSwitchOffForExternalProviders:
+//     API().External is nil without Deps.External and bound with it, and
+//     the LDAP binding counts its providers when a change leaves no
+//     connection enabled.
 //   - TestUnitSecurityPolicyBinding, TestUnitSecurityPolicyForget: API().Security
 //     and SecurityPoliciesOf read the defaults, refuse with the REST rules,
 //     write inside the caller's transaction, unlock when locking is turned

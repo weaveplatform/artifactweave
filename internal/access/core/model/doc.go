@@ -24,8 +24,9 @@
 //
 // # Outputs
 //
-//   - User, Group, UserStatus, MFAStatus, RoleFlags, RealmInternal and
-//     EffectiveAdmin; UserFromLegacy, UserToLegacy, UserFromAccess and
+//   - User, Group, UserStatus, MFAStatus, RoleFlags, RealmInternal,
+//     RealmLDAP, the external realms RealmSAML, RealmOAuth, RealmCrowd and
+//     RealmHTTPSSO (research 44, XR-01), and EffectiveAdmin; UserFromLegacy, UserToLegacy, UserFromAccess and
 //     UserToAccess, the same four for Group, and the sentinels
 //     ErrInvalidTimestamp and ErrInvalidStatus.
 //   - Permission, Grants, Target, Resource and MatchesRepository;

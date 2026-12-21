@@ -68,7 +68,7 @@ func (a *Authenticator) Current(
 	name := model.FoldUsername(p.Name)
 	u, err := a.users.Get(ctx, name)
 	found := err == nil
-	if err != nil && (!errors.Is(err, kernel.ErrNotFound) || a.directory == nil) {
+	if err != nil && (!errors.Is(err, kernel.ErrNotFound) || (a.directory == nil && a.externalIDs == nil)) {
 		return kernel.Principal{}, fmt.Errorf("auth: current user: %w", err)
 	}
 	if found && u.Status != "" && u.Status != model.UserEnabled {
@@ -82,7 +82,8 @@ func (a *Authenticator) Current(
 		return kernel.Principal{}, err
 	}
 	if directory {
-		// A directory login has no internal password to expire.
+		// A directory login or an external sign-in has no internal
+		// password to expire.
 		if !found {
 			if u, err = a.transientUser(ctx, name); err != nil {
 				return kernel.Principal{}, err

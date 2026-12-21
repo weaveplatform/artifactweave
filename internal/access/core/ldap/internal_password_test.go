@@ -183,3 +183,57 @@ func (f failingSettings) Put(ctx context.Context, key string, v any) error {
 	}
 	return f.SettingsStore.Put(ctx, key, v) //nolint:wrapcheck // test double
 }
+
+// TestUnitLDAPWriteKeepsSwitchOffForExternalProviders: the write-time
+// force-on (forceInternalPasswords) counts the registered external
+// providers (ExternalEnabled, research 44 XR-08): while one is enabled,
+// disabling or deleting the last connection keeps the switch off; with
+// none, it writes it on as before; a failed read writes nothing.
+func TestUnitLDAPWriteKeepsSwitchOffForExternalProviders(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		enabled bool
+		err     error
+		wantOn  bool
+	}{
+		{"external_enabled", true, nil, false},
+		{"none_enabled", false, nil, true},
+		{"unreadable", false, errStore, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx := context.Background()
+			store := platformmem.New(memtx.New())
+			asked := 0
+			svc := Service{
+				Configs: store.Configs(), Settings: store.Settings(),
+				ExternalEnabled: func(context.Context) (bool, error) { asked++; return c.enabled, c.err },
+			}
+			if _, err := svc.Create(ctx, searchChange("a")); err != nil {
+				t.Fatal(err)
+			}
+			want := func(what string) {
+				t.Helper()
+				var on bool
+				if err := store.Settings().Get(ctx, settings.SettingBasicAuthEnabled, &on); err != nil || on != c.wantOn {
+					t.Fatalf("%s: the switch reads %t %v, want %t", what, on, err, c.wantOn)
+				}
+			}
+			disable := searchChange("a")
+			disable.Enabled = ptr(false)
+			if _, err := svc.Replace(ctx, disable); err != nil {
+				t.Fatalf("disabling the last connection: %v", err)
+			}
+			want("the last connection disabled")
+			if err := store.Settings().Put(ctx, settings.SettingBasicAuthEnabled, false); err != nil {
+				t.Fatal(err)
+			}
+			if err := svc.Delete(ctx, "a"); err != nil {
+				t.Fatalf("deleting the last connection: %v", err)
+			}
+			want("the last connection deleted")
+			if asked == 0 {
+				t.Fatal("ExternalEnabled was never asked")
+			}
+		})
+	}
+}

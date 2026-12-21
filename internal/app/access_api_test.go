@@ -76,7 +76,12 @@ func TestUnitWithAccess(t *testing.T) {
 		if f.Kind() != reflect.Interface {
 			continue
 		}
-		if f.IsNil() {
+		if f.IsNil() && name == "External" {
+			// The router registers no external identity provider, so
+			// withAccess binds none; an Access that sets only External is
+			// still kept.
+			f = reflect.ValueOf(accessapi.ExternalIdentities(unreadableExternal{}))
+		} else if f.IsNil() {
 			t.Errorf("Access.%s is nil with every service set", name)
 			continue
 		}

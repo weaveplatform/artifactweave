@@ -16,8 +16,8 @@ type Factory func(t *testing.T) port.Store
 // TrustedKeys, SigningKeys, BundleSigningKeys, BundleKeysApartFromTokenKeys,
 // Projects, Roles, Environments, ProjectMembers,
 // Assignments, ProjectAuthorities, ProjectAuthoritySnapshots, APIRestrictions,
-// APIRestrictionConcurrentAudit, PermissionPages, IdentityOrigins and
-// IdentityChangeReports.
+// APIRestrictionConcurrentAudit, PermissionPages, IdentityOrigins,
+// IdentityChangeReports, ExternalMemberships and ExternalSubjects.
 func Run(t *testing.T, newStore Factory) {
 	t.Helper()
 	runIdentity(t, newStore)
@@ -25,4 +25,5 @@ func Run(t *testing.T, newStore Factory) {
 	runProjects(t, newStore)
 	runAPIRestrictions(t, newStore)
 	runIdentityFederation(t, newStore)
+	runExternalMemberships(t, newStore)
 }

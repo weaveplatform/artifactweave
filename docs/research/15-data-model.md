@@ -668,6 +668,8 @@ timestamps are UTC; identifiers are the wire identities above.
 | `users` | `name PK, email, password_hash, admin, profile_updatable, internal_password_disabled, disable_ui_access, realm, status, last_logged_in_at, created_at` | the role flags (`watch_manager` …) | legacy and Access views are projections |
 | `groups` | `name PK, description, auto_join, admin_privileges, realm, realm_attributes, external_id` | role flags | |
 | `group_members` | `group_name, user_name` | | |
+| `external_memberships` | `provider, group_name, user_name` | | memberships an external provider's sign-ins added (P21, [research 44](44-external-identity-sessions-mfa.md) XR-06); `provider` is `kind:name`; cascades from `group_members` |
+| `external_subjects` | `provider, user_name, subject` | | each provider's stable subject for the users its sign-ins stored or linked (XR-03); cascades from `users` |
 | `permissions` | `name PK, description, created_at, updated_at` | `resources` in the Access v2 shape | one representation; v1/v2 projections computed |
 | `permission_grants` | `permission_name, resource_type, principal_type, principal_name, action` | | the authorizer queries by principal, not by scanning documents |
 | `permission_targets` | `permission_name, resource_type, target, include_patterns, exclude_patterns` | | `target` is a repo key, `ANY LOCAL`, `ANY REMOTE`, `ANY`, or `artifactory-build-info` |

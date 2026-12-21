@@ -697,6 +697,22 @@ column environments.project_key text COLLATE "C" NOT NULL DEFAULT ''::text
 constraint environments.environments_pkey PRIMARY KEY (name)
 index environments.environments_pkey CREATE UNIQUE INDEX environments_pkey ON environments USING btree (name)
 index environments.environments_project CREATE INDEX environments_project ON environments USING btree (project_key, name)
+table external_memberships
+column external_memberships.provider text COLLATE "C" NOT NULL
+column external_memberships.group_name text COLLATE "C" NOT NULL
+column external_memberships.user_name text COLLATE "C" NOT NULL
+constraint external_memberships.external_memberships_group_name_user_name_fkey FOREIGN KEY (group_name, user_name) REFERENCES group_members(group_name, user_name) ON DELETE CASCADE
+constraint external_memberships.external_memberships_pkey PRIMARY KEY (provider, user_name, group_name)
+index external_memberships.external_memberships_by_member CREATE INDEX external_memberships_by_member ON external_memberships USING btree (group_name, user_name)
+index external_memberships.external_memberships_pkey CREATE UNIQUE INDEX external_memberships_pkey ON external_memberships USING btree (provider, user_name, group_name)
+table external_subjects
+column external_subjects.provider text COLLATE "C" NOT NULL
+column external_subjects.user_name text COLLATE "C" NOT NULL
+column external_subjects.subject text COLLATE "C" NOT NULL
+constraint external_subjects.external_subjects_pkey PRIMARY KEY (provider, user_name)
+constraint external_subjects.external_subjects_user_name_fkey FOREIGN KEY (user_name) REFERENCES users(name) ON DELETE CASCADE
+index external_subjects.external_subjects_by_user CREATE INDEX external_subjects_by_user ON external_subjects USING btree (user_name)
+index external_subjects.external_subjects_pkey CREATE UNIQUE INDEX external_subjects_pkey ON external_subjects USING btree (provider, user_name)
 table failed_blob_fetches
 column failed_blob_fetches.stream text COLLATE "C" NOT NULL
 column failed_blob_fetches.sha256 text COLLATE "C" NOT NULL

@@ -94,6 +94,8 @@ func (s AccessService) sync() (ldap.Sync, error) {
 	if err != nil {
 		return ldap.Sync{}, err
 	}
+	// Settings without a settings store: a sync writes no connection, so it
+	// never reaches forceInternalPasswords and needs no ExternalEnabled.
 	return ldap.Sync{
 		Settings:  ldap.Service{Configs: st.Configs(), Tx: st, Guard: st.Projects().Guard},
 		Directory: s.deps.LDAP, Users: st.Users(), Groups: st.Groups(),
