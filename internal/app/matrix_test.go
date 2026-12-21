@@ -621,6 +621,7 @@ func matrixTable() []matrixRow {
 		accessIdentityMatrix(),
 		oidcMatrix(),
 		ldapMatrix(),
+		crowdMatrix(),
 		ldapGroupMatrix(),
 		buildMatrix(),
 		searchMatrix(),
@@ -777,6 +778,16 @@ func ldapMatrix() []matrixRow {
 		// directory and reports the connect failure.
 		at("POST "+cfg+"/test", `{"key":"lt-{p}","ldap_url":"ldap://127.0.0.1:1","user_dn_pattern":"uid={0}"}`,
 			administrators, 400),
+	}
+}
+
+// crowdMatrix covers the Crowd settings (CRWD-01), administrators' alone. The
+// PUT replaces a singleton, so it runs alone.
+func crowdMatrix() []matrixRow {
+	const crowd = "/access/api/v1/crowd"
+	return []matrixRow{
+		at("GET "+crowd, "", administrators, 200),
+		at("PUT "+crowd, `{"server_url":"https://crowd.example.com/crowd","application_name":"aw"}`, administrators, 200).alone(),
 	}
 }
 

@@ -511,6 +511,11 @@ var generatedRoutes = map[string]bool{
 	"PUT /access/api/v1/oidc/{provider_name}/identity_mappings/{mapping_name}":    true,
 	"DELETE /access/api/v1/oidc/{provider_name}/identity_mappings/{mapping_name}": true,
 
+	// The Crowd settings (CRWD-01, #2626); internal/app/crowd_status_test.go
+	// and test/server/access/crowd_test.go hold their rows.
+	"GET /access/api/v1/crowd": true,
+	"PUT /access/api/v1/crowd": true,
+
 	// The LDAP connections (#1832) and their connection test (#1833);
 	// test/server/access/ldap_test.go and ldap_login_test.go hold their rows.
 	"GET /access/api/v1/ldap/settings":          true,

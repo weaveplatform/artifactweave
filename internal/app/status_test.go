@@ -134,6 +134,7 @@ func statusTable() []statusCase {
 		permissionStatusRows(),
 		accessIdentityStatusRows(),
 		oidcStatusRows(),
+		crowdStatusRows(),
 		ldapStatusRows(),
 		ldapGroupStatusRows(),
 		buildStatusRows(),

@@ -486,7 +486,8 @@ padding (`cliSafe`, `internal/auth/token/jwt.go`; decision 0005, "As implemented
 | GET / PUT / PATCH / DELETE | `/access/api/v1/scim/v2/Users/{id}`, `/Groups/{id}` | 200 / 204 | currently 501, P22 |
 | GET / POST | `/access/api/v1/saml` | 200 | plus `/saml/{name}` and `/saml/general_settings` `{enable,certificateIsPresent}`; currently 501, P21 |
 | GET / POST / PUT | `/access/api/v1/ldap/settings` | 200 / **201** | plus `GET` and `DELETE /settings/{key}` (204); see [LDAP connections](#ldap-connections). `POST /settings/test` (LDAP-02) 204 or 400, see [LDAP login](#ldap-login); the group settings `/ldap/groups[/{name}]`, `strategy`, `search`, `import` and `{name}/refresh` (LDAP-03), see [LDAP groups](#ldap-groups) |
-| GET / PUT | `/access/api/v1/httpsso`, `/access/api/v1/crowd` | 200 | currently 501, P21 |
+| GET / PUT | `/access/api/v1/httpsso` | 200 | currently 501, P21 |
+| GET / PUT | `/access/api/v1/crowd` | 200 | the Crowd settings, stored and inert until Crowd login lands (CRWD-01, P21); see [Crowd settings](#crowd-settings) |
 | GET / PUT | `/access/api/v1/config/security/authentication/basic_authentication_enabled` | 200 | `{"enabled":true}`; internal passwords only, see [internal password login](#internal-password-login) |
 | PUT / PATCH | `/access/api/v1/config/security/password_policy` | **204** | `{uppercase,lowercase,digit,special_char,length,not_match_old}`; PUT overwrites all, PATCH is partial; no body |
 | GET | `/access/api/v1/cert/root`, `/access/api/v1/cert/ca` | 200 | `text/plain`; currently 501, P38 |
@@ -725,6 +726,76 @@ Local rules, each **[I]** and listed on [#216](https://github.com/weaveplatform/
   no local group can take, answers 400. The group takes the directory's description
   unless the request sends one, as an import from the LDAP Groups screen does. A HIERARCHICAL
   unit without the name attribute is found by its RDN, as a refresh names it.
+
+### Crowd settings
+
+Checked against: Artifactory 7.161.32 (the research README's target release).
+
+Sources: [get](https://docs.jfrog.com/administration/reference/getcrowdconfiguration.md) and
+[upsert](https://docs.jfrog.com/administration/reference/upsertcrowdconfiguration.md) Crowd
+configuration, the [Crowd and JIRA integration](https://docs.jfrog.com/administration/docs/atlassian-crowd-and-jira-integration)
+page, JFrog's [YAML security configuration](https://docs.jfrog.com/installation/docs/security-configurations-in-artifactory-yaml.md)
+page, and the `jfrog/terraform-provider-platform` v2.2.11 `resource_crowd_settings.go`.
+Implemented by CRWD-01 ([#2626](https://github.com/weaveplatform/artifactweave/issues/2626)).
+Labels follow the [research README](README.md#target-version-and-sources): JFrog and
+Atlassian documentation facts carry no tag, artifactweave choices are **[I]**.
+
+| Method | Path | Status | Notes |
+|---|---|---|---|
+| GET | `/access/api/v1/crowd` | 200 | the settings, or the defaults before any write |
+| PUT | `/access/api/v1/crowd` | 200 | the complete new configuration; the provider's create, update and import all send it |
+
+The body is `{enable_integration,server_url,application_name,password,
+session_validation_interval,use_default_proxy,auto_user_creation,
+allow_user_to_access_profile,custom_cookie_token_key,direct_authentication,
+override_all_groups_upon_login}`; `session_validation_interval` is an int64 in minutes
+(the Crowd page: "the time window, in minutes, in which the session does not need to be
+revalidated"). The YAML page spells the same settings in camelCase under
+`security.crowdSettings`, with `noAutoUserCreation` as the inverse of `auto_user_creation`
+("When set to true, authenticated users will not be automatically created"). Its template
+also lists a bare `enable` key that the page does not explain; artifactweave refuses it and
+names `enableIntegration` **[I]**.
+
+Defaults, from the YAML template and the Crowd page: `enable_integration` false,
+`auto_user_creation` true (`noAutoUserCreation: false`), `allow_user_to_access_profile`
+false, `use_default_proxy` false, `custom_cookie_token_key` `""`, `direct_authentication`
+false, `override_all_groups_upon_login` false, `session_validation_interval` 0 ("If left at
+the default of 0, the token expires only when the session expires"). The template's `5` is
+an example value. The provider's code defaults `allow_user_to_access_profile` to true while
+its documentation says false; it always sends the field, so artifactweave keeps the
+descriptor's default (false).
+
+Local rules, each **[I]** and listed on [#216](https://github.com/weaveplatform/artifactweave/issues/216):
+
+- A read before any write answers 200 with the defaults. The provider removes a resource from
+  its state only on 404, so a 404 would make it recreate the settings.
+- `PUT` replaces the settings from the defaults, so an omitted field takes its default. The
+  provider never sends `custom_cookie_token_key`, so a Terraform apply resets a cookie key set
+  through REST or the descriptor. `PUT` is deliberately not a merge to hide that: the
+  provider's reads must equal what it wrote.
+- `password` is write-only, from the schema's `writeOnly` and the provider ignoring it on
+  read. artifactweave never returns it, keeps the stored one when a write leaves it out, seals
+  it in `config_secrets` ([ADR 0017](decisions/0017-sealed-columns-and-master-key.md)) and
+  refuses an explicit `""`: omit it to keep it.
+- Validation: `server_url`, when set, is an absolute `http` or `https` URL with a host and no
+  credentials, query or fragment; `session_validation_interval` is not negative;
+  `custom_cookie_token_key`, when set, is an RFC 6265 cookie-name token.
+- The settings are one document of kind `crowd` under the key `default`, with a random
+  revision drawn on every change that writes, so that Crowd login can bind each login to the
+  settings that accepted it.
+- Both operations need an administrator, an administrator's token included, checked again
+  inside the transaction that reads or writes the document.
+- **Stored and inert.** `enable_integration: true` is accepted and stored, and nothing reads
+  it: no login path asks Crowd, no provider is registered, and the internal password switch is
+  never written. JFrog's Crowd page says "Enabling Crowd disables internal password
+  authentication by default"; with Crowd inert that default would lock password users out, so
+  it waits for Crowd login (CRWD-02, [#2634](https://github.com/weaveplatform/artifactweave/issues/2634)).
+- The XML export carries no `crowdSettings`. No `artifactory.xsd` is in the repository and
+  7.x is closed source; this follows the same absence for `ldapSettings` and
+  `ldapGroupSettings` ([research 06](06-system-configuration-and-descriptor.md#security)).
+  Read the settings through `GET /access/api/v1/crowd`.
+
+The descriptor's `security.crowdSettings` writes the same document.
 
 ### Internal password login
 

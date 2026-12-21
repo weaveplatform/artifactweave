@@ -55,6 +55,10 @@ type Deps struct {
 	// settings. A descriptor that names them is refused without it. The
 	// export never carries them, as 7.161.26's SecurityType does not.
 	LDAPGroups accessapi.LDAPGroupSettings
+	// Crowd checks and writes the security section's crowdSettings. A
+	// descriptor that names them is refused without it. The export never
+	// carries them [I]; GET /access/api/v1/crowd reads them.
+	Crowd accessapi.CrowdSettings
 	// Security checks and writes the security section's
 	// hideUnauthorizedResources, userLockPolicy and passwordSettings and
 	// reads the descriptor's part of them (hideUnauthorizedResources and
