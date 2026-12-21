@@ -213,7 +213,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Get the CA certificate
@@ -254,7 +254,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Get the root certificate
@@ -6246,7 +6246,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: List Vault connections
@@ -6308,7 +6308,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Test a Vault connection
@@ -6356,7 +6356,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Delete a Vault connection
@@ -6422,7 +6422,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Create or replace a Vault connection

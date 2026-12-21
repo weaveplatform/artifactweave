@@ -932,7 +932,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: List build cleanup policies
       tags:
       - cleanup
@@ -995,7 +995,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Delete a build cleanup policy
       tags:
       - cleanup
@@ -1057,7 +1057,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Get a build cleanup policy
       tags:
       - cleanup
@@ -1124,7 +1124,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Create a build cleanup policy
       tags:
       - cleanup
@@ -1193,7 +1193,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Replace a build cleanup policy
       tags:
       - cleanup
@@ -1259,7 +1259,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Enable or disable a build cleanup policy
       tags:
       - cleanup
@@ -1329,7 +1329,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Run a build cleanup policy now
       tags:
       - cleanup
@@ -1386,7 +1386,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: List release bundle cleanup policies
       tags:
       - cleanup
@@ -1449,7 +1449,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Delete a release bundle cleanup policy
       tags:
       - cleanup
@@ -1511,7 +1511,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Get a release bundle cleanup policy
       tags:
       - cleanup
@@ -1578,7 +1578,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Create a release bundle cleanup policy
       tags:
       - cleanup
@@ -1647,7 +1647,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Replace a release bundle cleanup policy
       tags:
       - cleanup
@@ -1713,7 +1713,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Enable or disable a release bundle cleanup policy
       tags:
       - cleanup
@@ -1783,7 +1783,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Run a release bundle cleanup policy now
       tags:
       - cleanup

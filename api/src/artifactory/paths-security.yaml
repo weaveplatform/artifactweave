@@ -2844,7 +2844,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Assign a key pair to a repository
       tags:
       - security
@@ -2886,7 +2886,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Unset the primary key pair
       tags:
       - security
@@ -2936,7 +2936,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Set the primary key pair
       tags:
       - security
@@ -2979,7 +2979,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Download the primary public key
       tags:
       - security
@@ -3023,7 +3023,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Promote the secondary key pair
       tags:
       - security
@@ -3065,7 +3065,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Unset the secondary key pair
       tags:
       - security
@@ -3115,7 +3115,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Set the secondary key pair
       tags:
       - security
@@ -3158,7 +3158,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Download the secondary public key
       tags:
       - security
@@ -3206,7 +3206,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Unassign a key pair from a repository
       tags:
       - security

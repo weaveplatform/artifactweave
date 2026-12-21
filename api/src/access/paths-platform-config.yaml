@@ -1267,7 +1267,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Get the CA certificate
       tags:
       - certificates
@@ -1307,7 +1307,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Get the root certificate
       tags:
       - certificates
@@ -4294,7 +4294,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: List Vault connections
       tags:
       - vault
@@ -4353,7 +4353,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Test a Vault connection
       tags:
       - vault
@@ -4398,7 +4398,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Delete a Vault connection
       tags:
       - vault
@@ -4463,7 +4463,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Create or replace a Vault connection
       tags:
       - vault

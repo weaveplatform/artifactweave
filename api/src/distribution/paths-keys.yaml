@@ -344,7 +344,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Propagate a signing key to edges
       tags:
       - signing-keys
@@ -388,7 +388,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       summary: Get a signing key's public part
       tags:
       - signing-keys

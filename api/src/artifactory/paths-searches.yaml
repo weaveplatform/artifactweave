@@ -833,7 +833,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       tags:
       - searches
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/searcharchive.md
@@ -1407,7 +1407,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented by artifactweave yet.'
+          description: 'Not implemented yet.'
       tags:
       - searches
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/searchlicense.md
