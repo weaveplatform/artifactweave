@@ -29,7 +29,7 @@ Start with the [common setup](README.md). Each recipe names the tested client, e
 | [Gradle Maven-layout repositories](gradle.md) | Gradle 9.8.2 on Temurin 27; optional JFrog CLI 2.131.0 wrapper | local, virtual, federated | local, remote, virtual, federated |
 | [Classic Helm charts](helm.md) | Helm 4.3.1 | local, federated | local, remote, virtual, federated |
 | [Helm OCI charts](helmoci.md) | Helm 4.3.1; JFrog CLI 2.131.0 | local, virtual, federated | local, remote, virtual, federated |
-| [Signed Hex repositories](hex.md) | Hex 2.6.0; Elixir 1.20.5; OTP 29.2 | local, federated | local, remote, virtual, federated |
+| [Signed Hex repositories](hex.md) | Hex 2.6.0; Elixir 1.20.5; OTP 29.2.1 | local, federated | local, remote, virtual, federated |
 | [Hugging Face models and datasets](huggingfaceml.md) | huggingface_hub 2.4.0; hf-xet 1.8.0 | local, federated | local, remote, virtual, federated |
 | [Apache Ivy](ivy.md) | Apache Ivy 2.6.0 on the pinned Maven/Temurin image | local, virtual, federated | local, remote, virtual, federated |
 | [JetBrains Marketplace plugins](jetbrainsplugins.md) | IntelliJ IDEA 2026.2.4 | none | remote |
@@ -49,7 +49,7 @@ Start with the [common setup](README.md). Each recipe names the tested client, e
 | [RPM / DNF](rpm.md) | DNF and RPM bundled with Fedora 45 (immutable image) | local, federated | local, remote, virtual, federated |
 | [sbt artifacts](sbt.md) | sbt 2.0.12; Eclipse Temurin 27 | local, virtual, federated | local, remote, virtual, federated |
 | [Agent skills](skills.md) | JFrog CLI 2.131.0 | local | local |
-| [Swift Package Registry](swift.md) | Swift/SwiftPM 6.4.3 pinned Linux client | local, virtual, federated | local, remote, virtual, federated |
+| [Swift Package Registry](swift.md) | Swift/SwiftPM 6.4.4 pinned Linux client | local, virtual, federated | local, remote, virtual, federated |
 | [Terraform module and provider registries](terraform.md) | Terraform 1.17.1; OpenTofu 1.13.9 (module getters); JFrog CLI 2.131.0 | local, federated, virtual | local, remote, virtual, federated |
 | [Terraform remote state](terraformbackend.md) | Terraform 1.17.1 | local | local |
 | [Vagrant boxes](vagrant.md) | Vagrant 2.4.9 (Linux amd64) | local, federated | local, federated |
