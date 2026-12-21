@@ -58,3 +58,4 @@ Start with the [common setup](README.md). Each recipe names the tested client, e
 ## Formats awaiting native support
 
 - `releasebundles`: inventory status `planned`; no native commands are offered.
+- `buildinfo`: inventory status `planned`; no native commands are offered.

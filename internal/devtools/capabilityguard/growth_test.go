@@ -14,16 +14,19 @@ func TestUnitUnmappedListsMayOnlyShrink(t *testing.T) {
 		name string
 		base map[string][]string
 		head map[string][]string
-		want []string
+		// derived holds the keys the base commit itself derives unmapped.
+		derived map[string][]string
+		want    []string
 	}{
-		{"same keys", base, map[string][]string{ListGaps: {"operation GET /a", "operation GET /b"}}, nil},
-		{"fewer keys", base, map[string][]string{ListGaps: {"operation GET /b"}}, nil},
-		{"list emptied", base, map[string][]string{ListGaps: {}}, nil},
-		{"list deleted", base, map[string][]string{}, nil},
+		{"same keys", base, map[string][]string{ListGaps: {"operation GET /a", "operation GET /b"}}, nil, nil},
+		{"fewer keys", base, map[string][]string{ListGaps: {"operation GET /b"}}, nil, nil},
+		{"list emptied", base, map[string][]string{ListGaps: {}}, nil, nil},
+		{"list deleted", base, map[string][]string{}, nil, nil},
 		{
 			"keys added",
 			base,
 			map[string][]string{ListGaps: {"operation GET /a", "operation GET /c", "refusal x.go#F"}},
+			nil,
 			[]string{
 				"unmapped-gaps.json: unmapped list gaps grew: operation GET /c",
 				"unmapped-gaps.json: unmapped list gaps grew: refusal x.go#F",
@@ -36,17 +39,36 @@ func TestUnitUnmappedListsMayOnlyShrink(t *testing.T) {
 			map[string][]string{},
 			map[string][]string{ListGaps: {"operation GET /a"}},
 			nil,
+			nil,
 		},
 		{
 			"list empty at the base",
 			map[string][]string{ListGaps: {}},
 			map[string][]string{ListGaps: {"operation GET /a"}},
+			nil,
 			[]string{"unmapped-gaps.json: unmapped list gaps grew: operation GET /a"},
+		},
+		{
+			// Two pull requests that each passed alone: one added the item,
+			// the other wrote the list from an older main. The head only
+			// catches the list up with its base.
+			"key the base already derives",
+			base,
+			map[string][]string{ListGaps: {"operation GET /a", "operation GET /b", "operation GET /c"}},
+			map[string][]string{ListGaps: {"operation GET /a", "operation GET /b", "operation GET /c"}},
+			nil,
+		},
+		{
+			"key the base does not derive",
+			base,
+			map[string][]string{ListGaps: {"operation GET /a", "operation GET /b", "operation GET /c", "operation GET /d"}},
+			map[string][]string{ListGaps: {"operation GET /c"}, ListClients: {"operation GET /d"}},
+			[]string{"unmapped-gaps.json: unmapped list gaps grew: operation GET /d"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var got []string
-			for _, p := range Growth(tc.base, tc.head) {
+			for _, p := range Growth(tc.base, tc.head, tc.derived) {
 				got = append(got, p.String())
 			}
 			if !slices.Equal(got, tc.want) {

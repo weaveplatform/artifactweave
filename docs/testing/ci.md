@@ -129,7 +129,9 @@ that merely exists is not mapped.
 **The list.** An item with no mapped row must be a key of
 `docs/implementation/capability-inventory/unmapped-gaps.json`, in the form `<kind> <subject>`.
 The list was cut when the guard was introduced and only shrinks: the ticket that maps items
-removes their keys in the same pull request. The inventory's README describes the
+removes their keys in the same pull request. A key added for an item that the merge base
+already derives unmapped is not growth: the pull request only catches up a list that was stale
+at the base. The inventory's README describes the
 [file form](../implementation/capability-inventory/README.md#unmapped-lists).
 
 The gap guard fails in four ways:

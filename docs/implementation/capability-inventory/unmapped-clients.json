@@ -1,6 +1,8 @@
 {
   "schema": 1,
   "keys": [
+    "client-workflow buildinfo/F/install",
+    "client-workflow buildinfo/F/publish",
     "provider-resource jfrog/artifactory/data/artifactory_federated_alpine_repository",
     "provider-resource jfrog/artifactory/data/artifactory_federated_ansible_repository",
     "provider-resource jfrog/artifactory/data/artifactory_federated_bower_repository",

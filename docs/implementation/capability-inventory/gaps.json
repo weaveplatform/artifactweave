@@ -934,6 +934,23 @@
         "proves": "A federated VCS, P2, AI Editor Extensions, JetBrains Plugins and NIM repository each answer their native client as a live Artifactory 7.x does."
       },
       "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0021",
+      "title": "federated build-info repositories",
+      "current": "The repository API accepts a federated buildinfo repository, as the federated package-type page lists the type, and stores and echoes it. POST federation/migrate converts artifactory-build-info or a project's <project>-build-info to federated, as 7.x does (RTFACT-29474), and the build API keeps publishing to it. The build API never publishes to any other federated build-info repository, and that the other members of a federation serve the runs is unproved.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types",
+        "https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-29474"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/builds.feature",
+        "anchor": "a build published to a federated build-info repository reaches every member",
+        "proves": "jf rt build-publish to a federated build-info repository stores the run, and the other members of the federation serve it as a live Artifactory 7.x does."
+      },
+      "status": "open"
     }
   ]
 }
