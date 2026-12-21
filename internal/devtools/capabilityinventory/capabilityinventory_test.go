@@ -828,6 +828,44 @@ func TestUnitValidateRejects(t *testing.T) {
 			want:   gapOpen + ": acceptance proves is empty",
 		},
 		{
+			name: "an inert-field subject in none of the kind's forms",
+			mutate: func(f *fixture) {
+				f.addRow("inert-field", inertField("repo/xrayIndex", RuntimeInert, nil))
+			},
+			want: "repo/xrayIndex: subject does not match the form of kind inert-field",
+		},
+		{
+			name: "an inert-field disposition other than derived",
+			mutate: func(f *fixture) {
+				f.addRow("inert-field", inertField("repository/enableNpmSupport", RuntimeDelivered,
+					map[string]string{"disposition": "computed", "reader": "internal/artifacts/api/repo/views.go#Full"}))
+			},
+			want: `repository/enableNpmSupport: attribute "disposition" is "computed"; it is derived`,
+		},
+		{
+			name: "an inert-field evidence_class outside the five classes",
+			mutate: func(f *fixture) {
+				f.addRow("inert-field", inertField("repository/xrayIndex", RuntimeInert, map[string]string{"evidence_class": "X"}))
+			},
+			want: `repository/xrayIndex: attribute "evidence_class" is "X"; it is S or D or KB or J or I`,
+		},
+		{
+			name: "an inert-field reader not of the form <Go file>#<symbol>",
+			mutate: func(f *fixture) {
+				f.addRow("inert-field", inertField("repository/offline", RuntimeDelivered,
+					map[string]string{"reader": "internal/artifacts/core/remote/fetch.go"}))
+			},
+			want: `repository/offline: attribute "reader" is "internal/artifacts/core/remote/fetch.go"; it matches`,
+		},
+		{
+			name: "a reviewed note with an empty reason",
+			mutate: func(f *fixture) {
+				f.addRow("inert-field", inertField("repository/xrayIndex", RuntimeInert, nil))
+				f.extra[len(f.extra)-1].ReviewedNotes = []ReviewedNote{{Path: "docs/research/contract.md", Phrase: "stored only"}}
+			},
+			want: "inert-fields.json: reviewed_notes[0]: reason is empty",
+		},
+		{
 			name: "a file not in canonical form",
 			after: func(t *testing.T, root string) {
 				edit(t, root, gapsJSON, "  \"schema\": 1,", "    \"schema\": 1,")
@@ -1402,6 +1440,19 @@ const (
 	parityFinding  = "GET /access/api/v1/system/ping :: missing response 403"
 	parityRegister = "# Deviations\n\n## Section\n\n| DV-1 | a | b | c | d | e |\n"
 )
+
+// inertField returns an inert-field row with the runtime and attributes; a
+// delivered one has the fixture's TestUnit evidence, which the kind's
+// unit_evidence flag lets resolve, and any other cites the open gap.
+func inertField(subject, runtime string, attrs map[string]string) Row {
+	r := Row{Subject: subject, Schema: SchemaPresent, Runtime: runtime, Attrs: attrs}
+	if runtime == RuntimeDelivered {
+		r.Evidence = []Evidence{{Path: goTestPath, Anchor: "TestUnitPing"}}
+	} else {
+		r.Gap = gapOpen
+	}
+	return r
+}
 
 // parityRow returns a parity-exception row with the runtime and attributes;
 // one that is not delivered cites the fixture's open gap.

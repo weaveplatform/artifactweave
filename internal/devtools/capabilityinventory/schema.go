@@ -72,6 +72,20 @@ type KindFile struct {
 	Schema int    `json:"schema"`
 	Kind   string `json:"kind"`
 	Rows   []Row  `json:"rows"`
+	// ReviewedNotes is a kind-level field of the kinds whose ReviewedNotes
+	// flag is on: the stored-only notes of the documents that need no row.
+	ReviewedNotes []ReviewedNote `json:"reviewed_notes,omitempty"`
+}
+
+// ReviewedNote is a document line that says something is stored or accepted
+// without effect and that no row accounts for, with the reason. Identifier
+// is the backticked name on the line the entry covers; without it the entry
+// covers the line's phrase.
+type ReviewedNote struct {
+	Path       string `json:"path"`
+	Phrase     string `json:"phrase"`
+	Identifier string `json:"identifier,omitempty"`
+	Reason     string `json:"reason"`
 }
 
 // Row is one inventory row: an item of its kind, whether a committed contract
