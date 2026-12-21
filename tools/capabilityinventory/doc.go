@@ -31,6 +31,9 @@
 //     artifactory=<v>,platform=<v>,project=<v>: the output of terraform
 //     providers schema -json for the pinned providers, which
 //     test/terraform/run.sh passes. A mode of its own; it takes no -base.
+//   - -jf-commands <PATH>: the jf binary to walk, which the acceptance job's
+//     step "JFrog CLI command inventory" passes as $ARTIFACTWEAVE_JF_BIN. A
+//     mode of its own; it takes no -base.
 //
 // # Outputs
 //
@@ -50,6 +53,10 @@
 //     rewritten as the providers' resource and data source names; with
 //     -check nothing is written and a list that differs is a problem with
 //     its diff. No inventory rule and no guard runs.
+//   - With -jf-commands: sources/jf-commands.json in the directory rewritten
+//     as the binary's command paths and aliases; with -check nothing is
+//     written and each path that is new, gone or has other aliases is a
+//     problem, with how to regenerate. No inventory rule and no guard runs.
 //   - With -write-unmapped: unmapped-<LIST>.json rewritten in canonical form
 //     as the items with no mapped row. It is for the pull request that
 //     introduces or shrinks a list; CI never passes it.
@@ -71,6 +78,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2545
 //   - https://github.com/weaveplatform/artifactweave/issues/2546
 //   - https://github.com/weaveplatform/artifactweave/issues/2547
+//   - https://github.com/weaveplatform/artifactweave/issues/2555
 //   - docs/testing/ci.md, "Capability inventory guards".
 //
 // # Status
@@ -79,7 +87,8 @@
 // rules F1 to F5; #2544, GRD-01 adds the gap guard, -base and
 // -write-unmapped; #2545, GRD-02 adds the change guard; #2546, GRD-03 adds
 // the client guard and -provider-schema; #2547, INV-02a adds -sync
-// operations and gives the rewrite the guards' lists as -check has them). A
+// operations and gives the rewrite the guards' lists as -check has them;
+// #2555, INV-06b adds -jf-commands). A
 // row may lack the gap its runtime requires only while a guard's unmapped
 // list names it.
 package main

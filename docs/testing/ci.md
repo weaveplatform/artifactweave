@@ -200,7 +200,11 @@ and native package-client operations.
   `delivered`: a provider resource is delivered only when a scenario applies it, and a client
   operation only when the recipe claims it for that class.
 - **The list.** An item with no mapped row must be a key of `unmapped-clients.json`, which
-  only shrinks, as `unmapped-gaps.json` does.
+  only shrinks, as `unmapped-gaps.json` does. Every client operation has a row in
+  `client-workflows.json` and the list holds no `client-workflow` key, so a new format row or
+  class letter fails this guard as `unmapped client operation` until it has a row; a new
+  recipe limitation sentence fails `TestUnitEveryRecipeLimitationIsReviewed` until a row
+  cites it or `reviewed_limitations` gives its reason.
 - **Failures.** Beside the unmapped, stale-key and list-grew failures of the gap guard:
   `provider-resource … is "delivered" but no scenario under deploy/artifactweave/terraform declares it`;
   `client-workflow npm/F/publish is "delivered" but docs/client-recipes/src/npm.json does not claim publish for class F`;
@@ -419,7 +423,7 @@ tests run as part of `make deploy-check`.
 
 | Job | Runner | Added in | What |
 |---|---|---|---|
-| `acceptance` | `ubuntu-26.04` | P0 | Builds `artifactweave` with `-cover` and runs the core deterministic godog scenarios with pinned clients; full runs delegate NuGet and JVM recipes to separate required partitions. Uploads `cover-accept` |
+| `acceptance` | `ubuntu-26.04` | P0 | Builds `artifactweave` with `-cover` and runs the core deterministic godog scenarios with pinned clients; full runs delegate NuGet and JVM recipes to separate required partitions. Its step `JFrog CLI command inventory` walks the pinned `jf` and fails when `docs/implementation/capability-inventory/sources/jf-commands.json` differs from the binary's command tree. Uploads `cover-accept` |
 | `acceptance-nuget` | `ubuntu-latest` | P9 | Runs all `@nuget` scenarios with the pinned .NET 10 LTS and newest .NET SDK images and JFrog CLI, then prints each image's SDK version. Uploads `cover-accept-nuget` |
 | `acceptance-jvm` | `ubuntu-latest` | P9c | Full runs execute the 13 Ivy, direct Gradle and sbt recipe scenarios in parallel with the core suite. Uploads required `cover-accept-jvm`; narrow Maven runs retain these scenarios in `acceptance` |
 | `acceptance-gradle` | `ubuntu-latest` | P9 | Runs the `@gradle` scenario independently as informational evidence, records its outcome and uploads `cover-gradle` when available. Its outcome does not gate merge |
@@ -1813,6 +1817,10 @@ with `go run ./tools/capabilityinventory -provider-schema … -check`. The run f
 committed `docs/implementation/capability-inventory/sources/provider-schema.json` differs.
 `make terraform TERRAFORM_SCHEMA=write` rewrites the file instead;
 `deploy/ci/jfrog-providers.sh update` does that on every bump. The step contacts no server.
+
+A resource or data source a scenario declares is the capability inventory's proof of it; one
+no scenario declares is a gap with an owning phase, both recorded in
+`docs/implementation/capability-inventory/provider-resources.json`.
 
 `make terraform` runs `test/terraform/run.sh` over `TERRAFORM_SCENARIOS`: the 19 references
 in `deploy/artifactweave/terraform/` named `repositories`, `identity`, `oidc`,
