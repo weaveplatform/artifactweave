@@ -1107,7 +1107,7 @@
         "applicability_evidence": "I",
         "handoff": "0034",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817241",
         "source_class": "S"
       },
       "note": "npm token revoke. Answers 405 today."
@@ -1160,7 +1160,7 @@
         "applicability_evidence": "I",
         "handoff": "0023",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898816939",
         "source_class": "I"
       },
       "note": "The target-side delete the 7.146.7 release notes list; no reference page. The path answers 405 today."
@@ -5691,7 +5691,7 @@
         "applicability_evidence": "I",
         "handoff": "0034",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817734",
         "source_class": "J"
       },
       "note": "The legacy search of older npm clients. Answers 404 today."
@@ -5706,7 +5706,7 @@
         "applicability_evidence": "I",
         "handoff": "0034",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817241",
         "source_class": "S"
       },
       "note": "npm token list. Answers 404 today."
@@ -5721,7 +5721,7 @@
         "applicability_evidence": "I",
         "handoff": "0034",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817241",
         "source_class": "S"
       },
       "note": "npm profile get. Answers 404 today."
@@ -5827,7 +5827,7 @@
         "handler": "internal/app/router.go: internal/artifacts/ecosystem/nuget/http.handler.symbolFile-fm",
         "handoff": "0038",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216"
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818434"
       },
       "note": "7.x documents Microsoft PDB v7 and Portable PDB v1.0, which are served; whether it resolves any other symbol identity is not known."
     },
@@ -5909,7 +5909,7 @@
         "applicability_evidence": "I",
         "handoff": "0038",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818220",
         "source_class": "D"
       },
       "note": "targetFramework is ignored today."
@@ -6224,7 +6224,7 @@
         "applicability_evidence": "I",
         "handoff": "0037",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817972",
         "source_class": "J"
       },
       "note": "The 6.x link form. Answers 404 today: no item can sit under packages/."
@@ -6290,7 +6290,7 @@
         "applicability_evidence": "I",
         "handoff": "0023",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898816939",
         "source_class": "I"
       },
       "note": "Listed by the 7.146.7 release notes; no reference page. The path answers 404 today."
@@ -6305,7 +6305,7 @@
         "applicability_evidence": "I",
         "handoff": "0023",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898816939",
         "source_class": "I"
       },
       "note": "Listed by the 7.146.7 release notes with type=target; no reference page. The path answers 404 today."
@@ -7633,7 +7633,7 @@
         "applicability_evidence": "I",
         "handoff": "0041",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
         "source_class": "D"
       },
       "note": "A configuration version's read. Answers 404 today."
@@ -7696,7 +7696,7 @@
         "applicability_evidence": "I",
         "handoff": "0041",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
         "source_class": "D"
       },
       "note": "An organization's projects. Answers 404 today."
@@ -7711,7 +7711,7 @@
         "applicability_evidence": "I",
         "handoff": "0041",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
         "source_class": "D"
       },
       "note": "An organization's tags. Answers 404 today."
@@ -7738,7 +7738,7 @@
         "applicability_evidence": "I",
         "handoff": "0041",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
         "source_class": "D"
       },
       "note": "A run's read. Answers 404 today."
@@ -7753,7 +7753,7 @@
         "applicability_evidence": "I",
         "handoff": "0041",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
         "source_class": "D"
       },
       "note": "One output of a state version. Answers 404 today."
@@ -7804,7 +7804,7 @@
         "applicability_evidence": "I",
         "handoff": "0041",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
         "source_class": "D"
       },
       "note": "The outputs of a state version. Answers 404 today."
@@ -7843,7 +7843,7 @@
         "applicability_evidence": "I",
         "handoff": "0041",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
         "source_class": "D"
       },
       "note": "The outputs of a workspace's current state. Answers 404 today."
@@ -7858,7 +7858,7 @@
         "applicability_evidence": "I",
         "handoff": "0041",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
         "source_class": "D"
       },
       "note": "A workspace's runs. Answers 404 today."
@@ -7873,7 +7873,7 @@
         "applicability_evidence": "I",
         "handoff": "0041",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
         "source_class": "D"
       },
       "note": "A workspace's variables. Answers 404 today."
@@ -7888,7 +7888,7 @@
         "applicability_evidence": "I",
         "handoff": "0040",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818736",
         "source_class": "D"
       },
       "note": "The public registry's module list. Answers 404 today."
@@ -7903,7 +7903,7 @@
         "applicability_evidence": "I",
         "handoff": "0040",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818736",
         "source_class": "D"
       },
       "note": "The public registry's module search. Answers 404 today."
@@ -7918,7 +7918,7 @@
         "applicability_evidence": "I",
         "handoff": "0040",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818736",
         "source_class": "D"
       },
       "note": "The public registry's module list of a namespace. Answers 404 today."
@@ -7933,7 +7933,7 @@
         "applicability_evidence": "I",
         "handoff": "0040",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818736",
         "source_class": "D"
       },
       "note": "The public registry's module details, latest version. Answers 404 today."
@@ -7948,7 +7948,7 @@
         "applicability_evidence": "I",
         "handoff": "0040",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818736",
         "source_class": "D"
       },
       "note": "The public registry's download of the latest version. Answers 404 today."
@@ -7963,7 +7963,7 @@
         "applicability_evidence": "I",
         "handoff": "0040",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818736",
         "source_class": "D"
       },
       "note": "The public registry's module details for a version. Answers 404 today."
@@ -12730,7 +12730,7 @@
         "applicability_evidence": "I",
         "handoff": "0041",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
         "source_class": "D"
       },
       "note": "A workspace update, which sets execution-mode remote. Answers 404 today."
@@ -15342,7 +15342,7 @@
         "applicability_evidence": "I",
         "handoff": "0034",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817241",
         "source_class": "S"
       },
       "note": "npm token create. Answers 405 today."
@@ -15357,7 +15357,7 @@
         "applicability_evidence": "I",
         "handoff": "0034",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817241",
         "source_class": "S"
       },
       "note": "npm profile set. Answers 405 today."
@@ -15372,7 +15372,7 @@
         "applicability_evidence": "I",
         "handoff": "0034",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817469",
         "source_class": "S"
       },
       "note": "npm publish --stage. Answers 405 after authentication today."
@@ -16514,7 +16514,7 @@
         "applicability_evidence": "I",
         "handoff": "0041",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
         "source_class": "D"
       },
       "note": "Run creation. Answers 404 today."
@@ -16577,7 +16577,7 @@
         "applicability_evidence": "I",
         "handoff": "0041",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
         "source_class": "D"
       },
       "note": "Configuration version creation. Answers 404 today."
@@ -16592,7 +16592,7 @@
         "applicability_evidence": "I",
         "handoff": "0041",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
         "source_class": "D"
       },
       "note": "A workspace's tags. Answers 404 today."
@@ -16607,7 +16607,7 @@
         "applicability_evidence": "I",
         "handoff": "0041",
         "origin": "research",
-        "question": "https://github.com/weaveplatform/artifactweave/issues/216",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
         "source_class": "D"
       },
       "note": "Variable creation. Answers 404 today."

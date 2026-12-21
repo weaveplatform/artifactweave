@@ -1826,9 +1826,7 @@
         "docs/research/decisions/0041-terraform-backend.md"
       ],
       "phase": "P28",
-      "depends_on": [
-        "P40"
-      ],
+      "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_backend.feature",
         "anchor": "Terraform cloud execution mode for a workspace with the cloud block",
@@ -1847,9 +1845,7 @@
         "docs/research/decisions/0041-terraform-backend.md"
       ],
       "phase": "P28",
-      "depends_on": [
-        "P40"
-      ],
+      "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_backend.feature",
         "anchor": "Terraform runs with the cloud block",
@@ -1868,9 +1864,7 @@
         "docs/research/decisions/0041-terraform-backend.md"
       ],
       "phase": "P28",
-      "depends_on": [
-        "P40"
-      ],
+      "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_backend.feature",
         "anchor": "Terraform configuration versions with the cloud block",
