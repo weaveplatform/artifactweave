@@ -418,6 +418,30 @@ func TestAccGetRepository(t *testing.T) {
 	}
 }
 
+// A repository without environments reads "environments":[]. That comes
+// from repo.Config's MarshalJSON, which the plain JSON and remote media type
+// responses reach only through a generated delegation (oapi-codegen v2.9.0
+// stopped generating it, OAS-04, #2595); without it the field is left out.
+func TestAccGetRepositoryWritesEmptyEnvironments(t *testing.T) {
+	w := newRepoWorld(t)
+	w.create(
+		repo.Config{Key: "gen", Class: repo.Local},
+		repo.Config{Key: "up", Class: repo.Remote, URL: "https://up.example"},
+	)
+	for _, path := range []string{"/artifactory/api/repositories/", "/artifactory/api/v2/repositories/"} {
+		for _, read := range []struct{ key, accept string }{{"gen", ""}, {"up", ""}, {"up", mediaRemote}} {
+			headers := []string{}
+			if read.accept != "" {
+				headers = []string{"Accept", read.accept}
+			}
+			rec := w.do("GET", path+read.key, "admin", "", headers...)
+			if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"environments":[]`) {
+				t.Errorf("%s%s %q: %d %s", path, read.key, read.accept, rec.Code, rec.Body)
+			}
+		}
+	}
+}
+
 func TestAccAllConfigurationsAndExistence(t *testing.T) {
 	w := newRepoWorld(t)
 	w.create(
