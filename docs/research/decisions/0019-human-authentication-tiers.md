@@ -132,14 +132,15 @@ yet implemented: ID-02, ID-03 and the provider sign-in tickets build them.
   name is refused.
 - **Linking** ([XR-04](../44-external-identity-sessions-mfa.md#account-linking-and-name-conflicts)): by folded username only,
   never by email; the realm is unchanged; a stored administrator of another realm is
-  refused (owner decision 11).
+  refused (owner decisions 11 and 20), LDAP-realm administrators included.
 - **Email and profile** (XR-05): SAML's `email_attribute` at every sign-in; other providers
   refresh their own realm's users; the profile is open while the stored flag or the
   provider's current setting is on.
-- **Groups** ([XR-06](../44-external-identity-sessions-mfa.md#group-mapping)): exact matches to existing groups, persisted and
-  owned by the provider (owner decision 12): a fresh sign-in replaces that provider's
-  memberships and keeps administrators' ([DV-221](../../implementation/deviations.md#security)).
-  OAuth maps none.
+- **Groups** ([XR-06](../44-external-identity-sessions-mfa.md#group-mapping)): exact matches
+  to existing groups, persisted (owner decision 12). By default a sign-in only adds and a
+  group the IdP stops sending stays, as 7.x does (owner decision 19); only 7.x's own
+  controls replace, Crowd's `override_all_groups_upon_login` and HTTP SSO's LDAP group
+  lookup. Every other removal belongs to SCIM in P22. OAuth maps none.
 - **Unusable accounts** (XR-07): disabled, locked, invited and mid-flow-deleted users
   publish nothing; `disable_ui_access` refuses every browser sign-in.
 - **Internal passwords** ([XR-08](../44-external-identity-sessions-mfa.md#internal-passwords-recovery-and-identity-provider-failure)),
@@ -195,13 +196,14 @@ From [research 44](../44-external-identity-sessions-mfa.md#multi-factor-authenti
 - **Challenge** (XR-20): one step either side, each step once, wrong codes count toward
   the lock policy.
 - **Reset** (XR-21): `DELETE /access/api/v1/auth/mfa/{username}/status`, administrators
-  only, as JFrog's KB documents; an administrator who is not enrolled may reset another
-  user.
+  only, as JFrog's KB documents, and no `/ui/mfa` admin form (owner decision 18,
+  superseding decision 14); an administrator who is not enrolled may reset another user.
 - **Blocked credentials** (XR-22): for `ENROLL` and `VERIFY` users a verified password
   never authenticates an API request (403 "When multi-factor authentication is enabled
   only bearer token is accepted"); access tokens are unaffected.
 - **Approval and external realms** (XR-23): IdP-side MFA passes through the IdP (owner
-  decision 2); the approval page's password form asks for a code.
+  decision 2); MFA covers internal, LDAP and Crowd password sign-ins (owner decision 21),
+  and the approval page's password form asks for a code.
 - **Federation** (XR-24): enrolment is instance-local and the secret never replicates
   (owner decision 15).
 
@@ -293,7 +295,7 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   [research 44 acceptance matrix](../44-external-identity-sessions-mfa.md#acceptance-matrix-for-the-implementing-tickets):
   - [ID-02](https://github.com/weaveplatform/artifactweave/issues/2629): each provider's
     realm, transient users, username and subject rules, refusal of an administrator's
-    name, email never linking, provider-owned groups and the internal password counting.
+    name, email never linking, additions-only groups and the internal password counting.
   - [ID-03](https://github.com/weaveplatform/artifactweave/issues/2630): SSO session
     expiry and restart, logout, provider changes, flow-record binding and replay, origin-only
     URLs, IdP-initiated refusal and approval eligibility.
@@ -306,7 +308,7 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
     for every type, state, nonce and PKCE binding, claims per type, end-session and
     back-channel logout.
   - [CRWD-02](https://github.com/weaveplatform/artifactweave/issues/2634): Crowd realm,
-    transient users, outage versus refusal counting and group ownership.
+    transient users, outage versus refusal counting and group additions.
   - [HSSO-02](https://github.com/weaveplatform/artifactweave/issues/2635): the
     `http-sso` realm, the user variable, LDAP group association and untrusted peers.
 - P22: real SCIM provider create/update/group-sync/deactivate flows and resulting access

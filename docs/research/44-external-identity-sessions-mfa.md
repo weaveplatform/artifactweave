@@ -31,6 +31,12 @@ tickets [SAML-01](https://github.com/weaveplatform/artifactweave/issues/2624),
 [HSSO-01](https://github.com/weaveplatform/artifactweave/issues/2627). Owner decisions
 cited as "decision N" are those of the P21 baseline,
 [#2616](https://github.com/weaveplatform/artifactweave/issues/2616) (2026-12-21).
+Decisions 18 to 21 were given on 2026-12-21 in answer to this page's review questions
+([#2623](https://github.com/weaveplatform/artifactweave/issues/2623)): 18 (the MFA reset is
+the REST route only, superseding decision 14), 19 (sign-in assertions only add groups
+unless 7.x has an explicit replace control; other removal is SCIM's, superseding the
+replace reading of decision 12), 20 (no linking to a stored administrator of any other
+realm) and 21 (MFA covers internal, LDAP and Crowd password sign-ins).
 
 ## Scope and starting point
 
@@ -265,8 +271,9 @@ self-hosted product, so **[I]**:
   who logs in through the directory keeps the email set here") keeps the user internal.
 - A sign-in for the name of a stored administrator, whether `admin` or through an
   admin-privileged group, of any realm other than the provider's own is refused
-  (decision 11), so no IdP can take over a local administrator. Decision 11 names internal
-  administrators; the same takeover through an LDAP-realm administrator is refused too.
+  (decisions 11 and 20), so no IdP can take over a local administrator. Decision 11 named
+  internal administrators; decision 20 extends the refusal to every other realm, LDAP
+  included.
   Such a person signs in under another name, or an administrator makes the account the
   provider's (P22's ownership rules).
 - OAuth's documented binding step is not offered; an OAuth sign-in links as SAML's does.
@@ -297,21 +304,28 @@ artifactweave's choices:
 
 - Names match existing groups exactly and case-sensitively (research 05); an unknown name
   is ignored and no group is created.
-- Memberships are persisted on the stored user and owned by the provider (decision 12),
-  because a P4 token minted from a session resolves groups when it is used, and would lose
-  session-only memberships. A fresh sign-in replaces the memberships that provider granted
-  earlier and keeps every membership an administrator gave, as LDAP-03's "memberships an
-  administrator gave in other realms stay". 7.x keeps a group the IdP stopped sending; that
-  is a revocation gap, so artifactweave departs from it:
-  [DV-221](../implementation/deviations.md#security).
+- Memberships are persisted on the stored user (decision 12), because a P4 token minted
+  from a session resolves groups when it is used, and would lose session-only memberships.
+- By default a sign-in only adds (decision 19): the groups it asserts join the user's
+  memberships, and a group the IdP stops sending stays, as 7.x documents for SAML from
+  7.116.0. This holds for SAML and for every provider without a 7.x replace control. The
+  only replacements are the ones 7.x itself has: Crowd's `override_all_groups_upon_login`
+  and HTTP SSO's LDAP group lookup, below. Every other removal of memberships, with
+  authoritative reconciliation and deprovisioning, is SCIM provisioning's job in [P22](../implementation/plan.md#p22-scim-and-identity-lifecycle)
+  (research 05,
+  [SCIM rows](05-platform-identity-and-security-apis.md#roles-environments-oidc-scim-external-auth-config)),
+  so none of this is a deviation.
 - Auto-join groups are given at creation, as for every new user, and are never removed or
   re-added by a sign-in. A transient user has auto-join groups only (XR-02).
 - OAuth maps no groups: no 7.x field names a claim, and none is invented.
-- Crowd groups are owned the same way; with `override_all_groups_upon_login` on, a sign-in
-  replaces every membership the user has with the Crowd answer, which is what the field's
-  name says **[I]**, pending a capture.
-- HTTP SSO's `sync_ldap_groups` reads the user's groups through the LDAP group settings,
-  as LDAP-03 does, and stores them only for a created user.
+- Crowd sign-ins add like SAML's while `override_all_groups_upon_login` is off. With it
+  on, a sign-in replaces the user's Crowd-asserted memberships with the set Crowd now
+  returns, mirroring the 7.x control **[I]** (the page does not describe the field; a
+  capture confirms what it replaces).
+- HTTP SSO's `sync_ldap_groups` reads the user's groups through the LDAP group settings
+  and mirrors LDAP-03's rule: the lookup's answer becomes the user's `ldap`-realm
+  memberships, while memberships in other realms stay. It stores them only for a created
+  user.
 - SAML's `ldap_group_settings` takes effect in 7.x only under Access's
   `security.saml.synchronize-ldap-groups`, default false, which artifactweave has no key
   for: SAML-01 stores the field and SAML-02 documents it as having no effect.
@@ -552,8 +566,8 @@ wrong password: six digits are guessable without that limit.
 select Reset MFA Enrollment", and the KB gives the REST call
 `DELETE /access/api/v1/auth/mfa/{username}/status` with an administrator's token. Decision
 14 chose an admin-only form on `/ui/mfa` *if* 7.x had no REST surface; since it has one,
-artifactweave serves that route, administrators only, and the form is not needed
-(reported on [#2623](https://github.com/weaveplatform/artifactweave/issues/2623)). The
+decision 18 supersedes it: artifactweave serves that route, administrators only, and
+builds no `/ui/mfa` admin form. The
 reset writes `ENROLL` and deletes the secret. An administrator who is not enrolled may
 reset another user's MFA **[I]**: requiring their own enrolment would block recovery when
 the only administrator has none. Its success status and body need a capture.
@@ -571,7 +585,7 @@ token is accepted"; access tokens pass both. artifactweave's choices **[I]**:
 - For a user whose status is `ENROLL` or `VERIFY`, a verified password never
   authenticates an API request: Basic with an internal, LDAP or Crowd password, the
   encrypted password, and token creation authenticated by password all answer 403 with
-  that message, as if the enforce flag were on. A wrong password still answers 401 as
+  that message, as if the enforce flag were on (decision 21 sets the scope). A wrong password still answers 401 as
   today, so the refusal discloses MFA only to someone who holds the password.
 - Access tokens (Bearer, Basic `user:<token>`, `X-JFrog-Art-Api` with a reference token)
   are unaffected; artifactweave has no API keys (DV-003).
@@ -581,7 +595,7 @@ token is accepted"; access tokens pass both. artifactweave's choices **[I]**:
 artifactweave adds no second factor to a SAML, OAuth or HTTP SSO sign-in (decision 2,
 matching the vendor note above). On the approval page the password form asks a `VERIFY`
 user for a code after the password, and sends an `ENROLL` user to enrol first **[I]**,
-for internal, LDAP and Crowd users alike, as the vendor scope says. This replaces
+for internal, LDAP and Crowd users alike, as the vendor scope says (decision 21). This replaces
 `Eligible`'s refusal of `MFAEnabled`; the code counts as XR-20 says.
 
 **Federation (XR-24).** **Vendor:** Access Federation federates the users of external
@@ -598,9 +612,9 @@ at its own `NONE` or `ENROLL`, and the secret never leaves the instance that hol
 | XR-01 | Realm 7.x records for users created by SAML, OAuth, Crowd and HTTP SSO | `saml`, `oauth` (one realm for every providerType), `crowd`, `http-sso`; artifactweave adds the four constants and a created user carries its provider's realm | Source | org.artifactory.addon.sso.saml.SamlSsoAddon.REALM, org.artifactory.addon.oauth.OAuthSsoAddon.REALM, org.artifactory.addon.sso.crowd.CrowdAddon.REALM, org.artifactory.addon.sso.HttpSsoAddon.REALM | ID-02, SAML-02, OAUTH-02, CRWD-02, HSSO-02 |
 | XR-02 | Auto-creation versus transient users, and a transient user's groups | SAML `auto_user_creation`, OAuth `persistUsers`, Crowd `auto_user_creation`, HTTP SSO `auto_create_user` (descriptor `noAutoUserCreation`, reversed); off means a transient user, nothing stored, acting in auto-join groups only and given no provider groups | Vendor | https://docs.jfrog.com/administration/docs/saml-sso, https://docs.jfrog.com/administration/docs/atlassian-crowd-and-jira-integration, https://docs.jfrog.com/administration/docs/http-sso, https://docs.jfrog.com/administration/docs/oauth-sso | ID-02 |
 | XR-03 | Where each provider takes the username, folding, stability and verified email | Folded with FoldUsername; SAML NameID or `name_id_attribute`, transient NameID refused; GitHub `login`; OpenID `preferred_username`; Google verified `email`; UAA `user_name`; Crowd user name; HTTP SSO the `remote_user_request_variable` value; the provider's stable subject is recorded at first sign-in and a differing subject refused; email counts only when `email_verified` | Choice | [I] JFrog documents the NameID, GitHub `/user` and REMOTE_USER only; the rest stops renames and transient identifiers from taking over a user | ID-02, SAML-02, OAUTH-02, CRWD-02, HSSO-02 |
-| XR-04 | Account linking, email matching, realm on linking, and internal administrators | Link by folded username only, never by email; realm unchanged; a stored administrator (direct or by group) of another realm is refused; OAuth's profile-page binding is not offered (decision 11, 2026-12-21) | Choice | Decision 11 (#2616, 2026-12-21); SAML signs in an existing internal user per https://docs.jfrog.com/administration/docs/saml-sso; LDAP precedent refreshDirectoryUser | ID-02 |
+| XR-04 | Account linking, email matching, realm on linking, and internal administrators | Link by folded username only, never by email; realm unchanged; a stored administrator (direct or by group) of any other realm, LDAP included, is refused; OAuth's profile-page binding is not offered (decisions 11 and 20, 2026-12-21) | Choice | Decisions 11 and 20 (#2616, #2623, 2026-12-21); SAML signs in an existing internal user per https://docs.jfrog.com/administration/docs/saml-sso; LDAP precedent refreshDirectoryUser | ID-02 |
 | XR-05 | Email source and refresh, and `allow_user_to_access_profile` | SAML `email_attribute` at every sign-in (created and internal users); OAuth verified email and Crowd email refresh own-realm users only; HTTP SSO none; stored as `profile_updatable`, and the profile is granted while the stored flag or the provider's current setting is on | Source | org.artifactory.security.SecurityServiceImpl.isProfileUpdatable; https://docs.jfrog.com/administration/docs/saml-sso | ID-02 |
-| XR-06 | Group sources, matching, unknown groups, persistence, replacement and auto-join | Exact case-sensitive match to existing groups, unknown ignored; persisted and provider-owned, a fresh sign-in replaces that provider's earlier memberships and keeps administrator-given ones (DV-221, as 7.x keeps removed IdP groups); auto-join at creation only; OAuth maps none; Crowd `override_all_groups_upon_login` replaces all memberships; HTTP SSO `sync_ldap_groups` through LDAP group settings; SAML `ldap_group_settings` inert (decision 12, 2026-12-21) | Choice | Decision 12 (#2616, 2026-12-21); 7.116.0 persistence per https://docs.jfrog.com/administration/docs/saml-sso; DV-221 in docs/implementation/deviations.md | ID-02, ID-03, SAML-02, OAUTH-02, CRWD-02, HSSO-02 |
+| XR-06 | Group sources, matching, unknown groups, persistence, additions and auto-join | Exact case-sensitive match to existing groups, unknown ignored; persisted; by default a sign-in only adds and a group the IdP stops sending stays, as 7.x does for SAML; replacement only where 7.x has a control, Crowd `override_all_groups_upon_login` (replaces the Crowd-asserted set) and HTTP SSO `sync_ldap_groups` (LDAP-03 rule); every other removal is SCIM's, owned by P22; auto-join at creation only; OAuth maps none; SAML `ldap_group_settings` inert (decisions 12 and 19, 2026-12-21) | Choice | Decisions 12 and 19 (#2616, #2623, 2026-12-21); additions-only persistence from 7.116.0 per https://docs.jfrog.com/administration/docs/saml-sso; P22 in docs/implementation/plan.md | ID-02, ID-03, SAML-02, OAUTH-02, CRWD-02, HSSO-02 |
 | XR-07 | Disabled, locked, invited or deleted users, and `disable_ui_access` | Refused after the provider answers, nothing published; a user deleted mid-flow is not re-created; `disable_ui_access` refuses every browser sign-in, SSO included | Choice | [I] account states apply to the account; re-creating a just-deleted user would undo an administrator | ID-02, ID-03 |
 | XR-08 | Which providers count for the internal password default and for force-back-on | SAML, OAuth, Crowd and HTTP SSO count with LDAP, for both, once their sign-in ticket has landed; an inert setting never counts | Vendor | https://docs.jfrog.com/administration/docs/security-configuration and each provider page (Enabling X disables internal password authentication by default); counting for force-back-on is [I] as org.artifactory.util.SecurityUtils.isAnyExternalAuthEnabled defers to closed Access | ID-02, SAML-01, OAUTH-01, CRWD-01, HSSO-01 |
 | XR-09 | Local-admin recovery when every IdP is down | Administrator access token, or the switch written on; the approval page's password form stays while the switch is on and asks no provider; nothing beyond those, the bootstrap administrator token is the break-glass credential | Choice | [I] ADR 0019 Constraints; https://docs.jfrog.com/administration/docs/security-configuration warns of lockout | ID-02, ID-03 |
@@ -615,9 +629,9 @@ at its own `NONE` or `ENROLL`, and the secret never leaves the instance that hol
 | XR-18 | Global MFA enablement setting and surface | UI Enable Google Authenticator; Access YAML `security.multi-factor-authentication.authenticators` (`["google"]`), with `application-name`; no REST surface; enrolment required at next sign-in; applies to internal, LDAP and Crowd password users, not SSO | Vendor | https://docs.jfrog.com/administration/docs/security-configuration, https://docs.jfrog.com/installation/docs/supported-access-configurations | ID-04 |
 | XR-19 | TOTP parameters, Key URI, showing and confirming the secret, recovery codes | SHA1, 6 digits, 30 s, 20-byte secret; `otpauth://totp/<issuer>:<username>?secret=...&issuer=artifactweave&algorithm=SHA1&digits=6&period=30`, no QR (decision 8); shown once, sealed, VERIFY only after a valid code; no recovery codes; a disable_ui_access user cannot enrol | Choice | [I] Google Authenticator parameters; decision 8 (#2616) | ID-04 |
 | XR-20 | Time-step window, replay and lock counting | One step either side; last accepted step stored and that step or earlier refused; wrong codes count toward lock and suspension | Choice | [I] RFC 6238 section 5.2 | ID-04 |
-| XR-21 | Admin reset surface, authorisation and effect | `DELETE /access/api/v1/auth/mfa/{username}/status`, administrators only, writes ENROLL and deletes the secret; an unenrolled administrator may reset another user; no `/ui/mfa` form needed, as decision 14 applied only without a REST surface (2026-12-21) | Vendor | https://jfrog.com/help/r/artifactory-how-to-reset-mfa-for-a-single-user, https://docs.jfrog.com/administration/docs/security-configuration | ID-04 |
+| XR-21 | Admin reset surface, authorisation and effect | `DELETE /access/api/v1/auth/mfa/{username}/status`, administrators only, writes ENROLL and deletes the secret; an unenrolled administrator may reset another user; no `/ui/mfa` admin form (decision 18, superseding decision 14, 2026-12-21) | Vendor | https://jfrog.com/help/r/artifactory-how-to-reset-mfa-for-a-single-user, https://docs.jfrog.com/administration/docs/security-configuration | ID-04 |
 | XR-22 | Credentials MFA blocks, tokens, refusal | For ENROLL or VERIFY: Basic with an internal, LDAP or Crowd password, the encrypted password and password-authenticated token creation answer 403 When multi-factor authentication is enabled only bearer token is accepted, after the password verifies; access tokens unaffected; no lock count | Source | org.artifactory.security.SecurityServiceImpl.assertUserAllowedToLoginWithMfaEnabled; basic-authentication-enforce-mfa per https://docs.jfrog.com/installation/docs/supported-access-configurations | ID-04 |
-| XR-23 | MFA with native approval and external realms | No second factor for SAML, OAuth or HTTP SSO (IdP's MFA); the password form asks a VERIFY user for a code and sends an ENROLL user to enrol, for internal, LDAP and Crowd users; replaces the refusal of MFAEnabled (decision 2, 2026-12-21) | Choice | Decision 2 (#2616, 2026-12-21); SSO exclusion per https://docs.jfrog.com/administration/docs/security-configuration | ID-03, ID-04 |
+| XR-23 | MFA with native approval and external realms | No second factor for SAML, OAuth or HTTP SSO (IdP's MFA); the password form asks a VERIFY user for a code and sends an ENROLL user to enrol, for internal, LDAP and Crowd users; replaces the refusal of MFAEnabled (decisions 2 and 21, 2026-12-21) | Choice | Decisions 2 and 21 (#2616, #2623, 2026-12-21); SSO exclusion per https://docs.jfrog.com/administration/docs/security-configuration | ID-03, ID-04 |
 | XR-24 | MFA under identity federation | Instance-local: the receiving instance keeps its own status and secret, a created user starts at its own status, the secret never replicates (decision 15, 2026-12-21) | Choice | Decision 15 (#2616, 2026-12-21); today internal/access/core/identitysync/payload.go userFrom copies MFA | ID-04 |
 
 ## Acceptance matrix for the implementing tickets
@@ -626,13 +640,13 @@ These are cases each ticket must prove, not runs this page performed.
 
 | Ticket | Negative and boundary cases |
 |---|---|
-| ID-02 | Each provider creates its realm (XR-01); auto-creation off leaves nothing stored and auto-join groups only (XR-02); a SAML transient NameID, a missing claim, an unverified Google email and a changed subject for a known username are refused (XR-03); a matching email never links, a stored internal or LDAP administrator's name is refused, a non-administrator's name links with its realm unchanged (XR-04); email refresh by realm and profile from the current setting (XR-05); unknown groups ignored, case differences not matched, a group the IdP stopped sending removed, an administrator-given membership kept (XR-06); disabled, locked, invited and mid-flow-deleted users publish nothing (XR-07); an inert provider setting never writes the switch off, the last provider disabled writes it on (XR-08); the admin token and the switch recover with every IdP down (XR-09); IdP failures count toward no lock (XR-10); a provider change ends its sessions (XR-13). |
+| ID-02 | Each provider creates its realm (XR-01); auto-creation off leaves nothing stored and auto-join groups only (XR-02); a SAML transient NameID, a missing claim, an unverified Google email and a changed subject for a known username are refused (XR-03); a matching email never links, a stored internal or LDAP administrator's name is refused, a non-administrator's name links with its realm unchanged (XR-04); email refresh by realm and profile from the current setting (XR-05); unknown groups ignored, case differences not matched, a sent group added, a group the IdP stopped sending kept (XR-06); disabled, locked, invited and mid-flow-deleted users publish nothing (XR-07); an inert provider setting never writes the switch off, the last provider disabled writes it on (XR-08); the admin token and the switch recover with every IdP down (XR-09); IdP failures count toward no lock (XR-10); a provider change ends its sessions (XR-13). |
 | ID-03 | Session idle and absolute expiry at the boundary, restart ends sessions, cookie attributes and path (XR-11); logout cancels pending approvals, leaves an approved one redeemable and revokes no token (XR-12); a provider disable cancels pending and approved approvals (XR-13); a forged, replayed, expired or other-browser flow record, wrong RelayState or state, other-host return target and an IdP-initiated response (303) are refused, and Host or forwarded headers never change a URL (XR-14); SSO sign-in absent while native_login is off (XR-11); a transient user sees the refusal message, a disable_ui_access user is refused, LDAP and Crowd users approve through the form (XR-16). |
 | ID-04 | Status transitions on, enrol, reset and off (XR-17); enrolment required at next sign-in, SSO users never challenged (XR-18, XR-23); Key URI exact, secret never returned twice or logged, unconfirmed secret not VERIFY, disable_ui_access cannot enrol (XR-19); codes one step either side accepted and two refused, a reused step refused, wrong codes lock (XR-20); reset by a non-administrator refused, by an unenrolled administrator accepted (XR-21); Basic, encrypted password and password token creation answer 403 for ENROLL and VERIFY users, wrong password 401, tokens unaffected (XR-22); the approval form asks for a code (XR-23); a federated peer's status and secret never overwrite the receiver's (XR-24). |
-| SAML-02 | ACS at the documented path and the 307 from the legacy one (XR-15); InResponseTo and issuer mismatches, replayed assertion, SHA-1, skew beyond 60 s refused (XR-10, XR-14); NameID rules (XR-03); groups exact and replaced (XR-06); logout redirect to `logout_url` with no SLO message processed (XR-12). |
+| SAML-02 | ACS at the documented path and the 307 from the legacy one (XR-15); InResponseTo and issuer mismatches, replayed assertion, SHA-1, skew beyond 60 s refused (XR-10, XR-14); NameID rules (XR-03); groups exact and added only (XR-06); logout redirect to `logout_url` with no SLO message processed (XR-12). |
 | OAUTH-02 | One redirect path for every type (XR-15); state, nonce and PKCE bound to the flow record (XR-14); claims per type and verified email (XR-03); no groups mapped (XR-06); end-session redirect, back-channel logout with a reused jti refused, front-channel absent (XR-12). |
-| CRWD-02 | Realm `crowd`, transient users with auto-creation off (XR-01, XR-02); a Crowd outage counts toward no lock and a Crowd refusal does (XR-10); group ownership and `override_all_groups_upon_login` (XR-06); MFA applies to Crowd passwords (XR-22, XR-23). |
-| HSSO-02 | Realm `http-sso` and the `remote_user_request_variable` value folded (XR-01, XR-03); `sync_ldap_groups` stored only for created users (XR-06); not offered for approval (XR-16); trusted-peer rules are HSSO-02's own. |
+| CRWD-02 | Realm `crowd`, transient users with auto-creation off (XR-01, XR-02); a Crowd outage counts toward no lock and a Crowd refusal does (XR-10); groups added only with `override_all_groups_upon_login` off and the Crowd-asserted set replaced with it on (XR-06); MFA applies to Crowd passwords (XR-22, XR-23). |
+| HSSO-02 | Realm `http-sso` and the `remote_user_request_variable` value folded (XR-01, XR-03); `sync_ldap_groups` following LDAP-03's rule and stored only for created users (XR-06); not offered for approval (XR-16); trusted-peer rules are HSSO-02's own. |
 
 ## Open facts versus decisions
 
