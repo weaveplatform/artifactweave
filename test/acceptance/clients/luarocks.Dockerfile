@@ -1,6 +1,6 @@
 # Client pins: LuaRocks 3.13.0; Lua 5.5.1.
 # The native client exercises the public manifest and upload APIs in CI.
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 # LuaRocks invokes wget --timestamping, which Alpine's BusyBox wget rejects.
 RUN apk add --no-cache build-base curl wget zip unzip
 # Each tarball has a second source so one host being down does not fail the build
