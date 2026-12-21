@@ -1,6 +1,6 @@
 # Client pins: IntelliJ IDEA 2026.2.4.
 # Both vendor archives are verified with JetBrains' published SHA-256.
-FROM ubuntu:27.04@sha256:158da66495647cbf4d8b6d341dcb76e7d85f97baa4e3e86712817d50692d392c
+FROM ubuntu:27.04@sha256:b64697216c22662a1a233b17efe743e2776cc7f2f01dfa708741ecff17e263a1
 
 COPY ubuntu-mirrors.sh /usr/local/bin/ubuntu-mirrors
 RUN ubuntu-mirrors
