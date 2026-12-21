@@ -311,10 +311,11 @@ func TestUnitEnsureImageOnePullAtATime(t *testing.T) {
 // source is the exported image.
 func TestUnitEmulatorSourcesShareADigest(t *testing.T) {
 	for image, sources := range map[string][]string{
-		MinIOImage:   minioSources,
-		FakeGCSImage: fakeGCSSources,
-		AzuriteImage: azuriteSources,
-		MailpitImage: mailpitSources,
+		MinIOImage:      minioSources,
+		FakeGCSImage:    fakeGCSSources,
+		AzuriteImage:    azuriteSources,
+		OAuth2MockImage: oauth2MockSources,
+		MailpitImage:    mailpitSources,
 	} {
 		if sources[0] != image {
 			t.Fatalf("first source %q, want %q", sources[0], image)
