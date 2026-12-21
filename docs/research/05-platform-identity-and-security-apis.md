@@ -484,7 +484,7 @@ padding (`cliSafe`, `internal/auth/token/jwt.go`; decision 0005, "As implemented
 | GET | `/access/api/v1/scim/v2/ResourceTypes`, `/Schemas[/{id}]`, `/ServiceProviderConfig` | 200 | `application/scim+json`; currently 501, P22 |
 | GET / POST | `/access/api/v1/scim/v2/Users`, `/Groups` | 200 / 201 | read needs admin or `system:identities:r`, write `system:identities:w`; currently 501, P22 ([ADR 0019](decisions/0019-human-authentication-tiers.md)) |
 | GET / PUT / PATCH / DELETE | `/access/api/v1/scim/v2/Users/{id}`, `/Groups/{id}` | 200 / 204 | currently 501, P22 |
-| GET / POST | `/access/api/v1/saml` | 200 | plus `/saml/{name}` and `/saml/general_settings` `{enable,certificateIsPresent}`; currently 501, P21 |
+| GET / POST / PUT / DELETE | `/access/api/v1/saml[/{name}]` | 200 / **201** / 204 | plus `/saml/general_settings` `{enable,certificateIsPresent}`; settings are stored, sign-in arrives with SAML-02; see [SAML settings](#saml-settings) |
 | GET / POST / PUT | `/access/api/v1/ldap/settings` | 200 / **201** | plus `GET` and `DELETE /settings/{key}` (204); see [LDAP connections](#ldap-connections). `POST /settings/test` (LDAP-02) 204 or 400, see [LDAP login](#ldap-login); the group settings `/ldap/groups[/{name}]`, `strategy`, `search`, `import` and `{name}/refresh` (LDAP-03), see [LDAP groups](#ldap-groups) |
 | GET / PUT | `/access/api/v1/httpsso` | 200 | currently 501, P21 |
 | GET / PUT | `/access/api/v1/crowd` | 200 | the Crowd settings, stored and inert until Crowd login lands (CRWD-01, P21); see [Crowd settings](#crowd-settings) |
@@ -499,6 +499,74 @@ padding (`cliSafe`, `internal/auth/token/jwt.go`; decision 0005, "As implemented
 The global-role action vocabulary (25 values) and the project-role vocabulary (32 values,
 which omits `READ_POLICIES_SECURITY`) are listed in
 [07-webhooks-retention-projects.md](07-webhooks-retention-projects.md).
+
+### SAML settings
+
+Sources: [create](https://docs.jfrog.com/administration/reference/createsamlsetting.md),
+[update](https://docs.jfrog.com/administration/reference/updatesamlsetting.md),
+[get all](https://docs.jfrog.com/administration/reference/getallsamlsettings.md),
+[get by name](https://docs.jfrog.com/administration/reference/getsamlsettingbyname.md),
+[delete](https://docs.jfrog.com/administration/reference/deletesamlsetting.md),
+[general settings](https://docs.jfrog.com/administration/reference/getsamlgeneralsettings.md),
+[SAML SSO](https://docs.jfrog.com/administration/docs/saml-sso.md),
+[Security Configurations in Artifactory YAML](https://docs.jfrog.com/installation/docs/security-configurations-in-artifactory-yaml.md)
+and the `jfrog/platform` provider 2.2.11 `pkg/platform/resource_saml_settings.go`. Settings
+management is implemented by SAML-01
+([#2624](https://github.com/weaveplatform/artifactweave/issues/2624)): **stored; sign-in
+arrives with SAML-02** ([#2632](https://github.com/weaveplatform/artifactweave/issues/2632)).
+
+| Method | Path | Status | Notes |
+|---|---|---|---|
+| GET | `/access/api/v1/saml` | 200 | every setting by name; `[]` when none |
+| POST | `/access/api/v1/saml` | **201** | 400 when the name is taken or a field is invalid |
+| GET | `/access/api/v1/saml/{name}` | 200 | 404 when absent, which the provider removes from state |
+| PUT | `/access/api/v1/saml/{name}` | 200 | 400 when the body `name` differs from the path, 404 when absent |
+| DELETE | `/access/api/v1/saml/{name}` | 204 | 404 when absent |
+| GET / PUT | `/access/api/v1/saml/general_settings` | 200 / 204 | `{enable,certificateIsPresent}`; PUT `{enable}` |
+
+The body is `{name,enable_integration,login_url,logout_url,certificate,service_provider_name,
+auto_user_creation,allow_user_to_access_profile,auto_redirect,sync_groups,group_attribute,
+email_attribute,name_id_attribute,use_encrypted_assertion,verify_audience_restriction,
+ldap_group_settings}`. The provider sends every field with no `omitempty`, and reads the
+setting back verbatim, so artifactweave returns every field and the certificate byte for
+byte, and leaves `ldap_group_settings` out when it is empty (the provider does not mark it
+computed, so `[]` would show as a diff). Defaults are the provider's schema defaults:
+`enable_integration`, `auto_user_creation`, `allow_user_to_access_profile` and
+`verify_audience_restriction` true, the rest false or empty. A create needs `name`,
+`login_url`, `logout_url`, `certificate` and `service_provider_name` (the create page; the
+fragment's description and required list agree).
+
+The certificate is the identity provider's public X.509 certificate, so it is stored in the
+public document and no secret is stored by SAML-01. SAML-02 adds the service-provider key
+pair to the general document, the private key sealed.
+
+Local rules, each **[I]**:
+
+- `PUT` keeps every field the body omits (the provider always sends every field, so it never
+  relies on this); an omitted body `name` takes the path's. A second `POST` of a name
+  answers 400.
+- The general switch is `enable: true` until written: `platform_saml_settings` has no
+  resource for it, so a default of false would leave every Terraform-managed setting unable
+  to sign in. `certificateIsPresent` is false until SAML-02.
+- Validation: `name` is not empty and has no `/` or control character; `login_url` is an
+  absolute `http`/`https` URL with a host and no credentials; `logout_url` is the same or
+  begins with the literal `{baseUrl}` the provider documents; `service_provider_name` is not
+  empty; `certificate` decodes to exactly one X.509 certificate, a PEM `CERTIFICATE` block
+  or bare base64 DER (an expired one is accepted: SAML-02 decides signature trust); the
+  three attribute names are not blank when set; `ldap_group_settings` names existing LDAP
+  group settings. `verify_audience_restriction: false` is refused because JFrog documents it
+  "cannot be disabled" from Artifactory 7.7 **[J]**.
+
+**Inert until SAML-02** (shared rule 6, this ticket's explicit exception): `enable_integration`
+and the general `enable` are accepted and stored, but nothing reads them. No route signs
+anyone in, no `federated.Provider` is registered, and the internal password switch is never
+written. JFrog's 7.104.5 note, "Enabling single sign-on authentication now disables internal
+password authentication by default", applies once sign-in exists, so SAML-02 owns that
+default together with the count of registered providers that
+[ID-02](https://github.com/weaveplatform/artifactweave/issues/2629) extends.
+
+The descriptor's `security.samlSettings` writes the setting named `Default`
+([research 06](06-system-configuration-and-descriptor.md#security)).
 
 ### LDAP connections
 

@@ -1090,6 +1090,7 @@ var apiReviewCollected = map[string]string{
 	"GET /access/api/v1/oidc":                                                                             "administrator OIDC configurations, which the store reads whole",
 	"GET /access/api/v1/oidc/{provider_name}/identity_mappings":                                           "one provider's identity mappings, administrator configuration the store reads whole",
 	"GET /access/api/v1/ldap/settings":                                                                    "administrator LDAP connections, read whole after the authority recheck in one guarded transaction",
+	"GET /access/api/v1/saml":                                                                             "administrator SAML settings, read whole after the authority recheck in one guarded transaction",
 	"GET /access/api/v1/ldap/groups":                                                                      "administrator LDAP group settings, read whole after the authority recheck in one guarded transaction",
 	"POST /access/api/v1/ldap/groups/search":                                                              "the directory's answer, at most 10000 groups, each given its status in a later guarded transaction before any byte is written",
 	"GET /access/api/v1/roles":                                                                            "administrator-defined roles, which the store reads whole",

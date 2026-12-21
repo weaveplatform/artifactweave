@@ -277,6 +277,37 @@ Feature: Configuration descriptor
     And the response body does not contain "<key>id-shared</key><host>"
     And the response body contains "<localRepositories></localRepositories>"
 
+  Scenario: SAML settings applied through the descriptor read back through Access
+    Given a file "saml-descriptor.yaml" with content:
+      """
+      security:
+        samlSettings:
+          loginUrl: https://idp.example/sso
+          logoutUrl: https://idp.example/slo
+          serviceProviderName: https://sp.example/entity
+          nameIdAttribute: uid
+          certificate: |
+            -----BEGIN CERTIFICATE-----
+            MIIBGjCBwaADAgECAgEBMAoGCCqGSM49BAMCMBYxFDASBgNVBAMTC2lkcC5leGFt
+            cGxlMCAXDTI2MDEwMTAwMDAwMFoYDzIxMjYwMTAxMDAwMDAwWjAWMRQwEgYDVQQD
+            EwtpZHAuZXhhbXBsZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABFz8+wbCMKgZ
+            GGEz/AOulXQKQANZQnzbWxpJ2d1dzbINpiZe9F8Mtu00atRNPcnobjsT50cmAWhK
+            TLqUkoLm19IwCgYIKoZIzj0EAwIDSAAwRQIhAKvtuib0Ph99ryzx2cnzqvwmSbwD
+            J0TXOPhiZ/XLR2MfAiA2/CnWt5bKHxX0TOnLR3JlpOkswoGcpL5lY1wo5bQW3g==
+            -----END CERTIFICATE-----
+      """
+    When I PATCH descriptor file "saml-descriptor.yaml" as admin
+    Then the response status is 200
+    When I GET "/access/api/v1/saml/Default" as admin
+    Then the response status is 200
+    And the JSON field "name" equals "Default"
+    And the JSON field "login_url" equals "https://idp.example/sso"
+    And the JSON field "name_id_attribute" equals "uid"
+    And the JSON field "verify_audience_restriction" equals "true"
+    When I GET "/artifactory/api/system/configuration" as admin
+    Then the response status is 200
+    And the response body does not contain "samlSettings"
+
   Scenario: Mixed PATCH and config apply share one protected XML read model
     Given a file "mixed-descriptor.yaml" with content:
       """

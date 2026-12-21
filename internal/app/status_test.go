@@ -137,6 +137,7 @@ func statusTable() []statusCase {
 		crowdStatusRows(),
 		ldapStatusRows(),
 		ldapGroupStatusRows(),
+		samlStatusRows(),
 		buildStatusRows(),
 		searchStatusRows(),
 		webServerStatusRows(),

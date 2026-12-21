@@ -1698,7 +1698,7 @@ type ProjectUserUpdate struct {
 	Roles *[]string `json:"roles,omitempty"`
 }
 
-// SamlGeneralSettings The instance-wide SAML switch. Not supported.
+// SamlGeneralSettings The instance-wide SAML switch.
 type SamlGeneralSettings struct {
 	// CertificateIsPresent Optional within this object. Whether a service provider certificate is installed. Set by the server.
 	CertificateIsPresent *bool `json:"certificateIsPresent,omitempty"`
@@ -1707,7 +1707,7 @@ type SamlGeneralSettings struct {
 	Enable *bool `json:"enable,omitempty"`
 }
 
-// SamlSetting One SAML identity provider. Not supported.
+// SamlSetting One SAML identity provider.
 type SamlSetting struct {
 	// AllowUserToAccessProfile Optional within this object. Whether users created through SAML may open their own profile.
 	AllowUserToAccessProfile *bool `json:"allow_user_to_access_profile,omitempty"`
@@ -1758,7 +1758,7 @@ type SamlSetting struct {
 	VerifyAudienceRestriction *bool `json:"verify_audience_restriction,omitempty"`
 }
 
-// SamlSettingCreate A new SAML identity provider. Not supported.
+// SamlSettingCreate A new SAML identity provider.
 type SamlSettingCreate struct {
 	// AllowUserToAccessProfile Optional within this object. Whether users created through SAML may open their own profile.
 	AllowUserToAccessProfile *bool `json:"allow_user_to_access_profile,omitempty"`
@@ -4019,82 +4019,82 @@ type ClientInterface interface {
 	// Corresponds with PUT /api/v1/roles/{role} (the `UpdateGlobalRole` operationId).
 	UpdateGlobalRole(ctx context.Context, role RoleName, body UpdateGlobalRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetAllSamlSettings List SAML settings (not supported)
+	// GetAllSamlSettings List SAML settings
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns every SAML identity provider setting, by name, or an empty array. The settings are stored; sign-in arrives with SAML-02. Requires a platform admin.
 	//
 	// Corresponds with GET /api/v1/saml (the `GetAllSamlSettings` operationId).
 	GetAllSamlSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateSamlSettingWithBody Create a SAML setting (not supported)
+	// CreateSamlSettingWithBody Create a SAML setting
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /api/v1/saml (the `CreateSamlSetting` operationId).
 	CreateSamlSettingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateSamlSetting Create a SAML setting (not supported)
+	// CreateSamlSetting Create a SAML setting
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /api/v1/saml (the `CreateSamlSetting` operationId).
 	CreateSamlSetting(ctx context.Context, body CreateSamlSettingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetSamlGeneralSettings Get the SAML switch (not supported)
+	// GetSamlGeneralSettings Get the SAML switch
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns the instance-wide SAML switch; enable is true until written. certificateIsPresent is false until SAML-02 installs a service provider key pair. Requires a platform admin.
 	//
 	// Corresponds with GET /api/v1/saml/general_settings (the `GetSamlGeneralSettings` operationId).
 	GetSamlGeneralSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpdateSamlGeneralSettingsWithBody Set the SAML switch (not supported)
+	// UpdateSamlGeneralSettingsWithBody Set the SAML switch
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /api/v1/saml/general_settings (the `UpdateSamlGeneralSettings` operationId).
 	UpdateSamlGeneralSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpdateSamlGeneralSettings Set the SAML switch (not supported)
+	// UpdateSamlGeneralSettings Set the SAML switch
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /api/v1/saml/general_settings (the `UpdateSamlGeneralSettings` operationId).
 	UpdateSamlGeneralSettings(ctx context.Context, body UpdateSamlGeneralSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteSamlSetting Delete a SAML setting (not supported)
+	// DeleteSamlSetting Delete a SAML setting
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Removes the SAML setting and answers 204, or 404 when no setting has that name. Requires a platform admin.
 	//
 	// Corresponds with DELETE /api/v1/saml/{name} (the `DeleteSamlSetting` operationId).
 	DeleteSamlSetting(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetSamlSettingByName Get a SAML setting (not supported)
+	// GetSamlSettingByName Get a SAML setting
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns one SAML setting, every field, or 404 when no setting has that name. Requires a platform admin.
 	//
 	// Corresponds with GET /api/v1/saml/{name} (the `GetSamlSettingByName` operationId).
 	GetSamlSettingByName(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpdateSamlSettingWithBody Replace a SAML setting (not supported)
+	// UpdateSamlSettingWithBody Replace a SAML setting
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Replaces the SAML setting the path names; a field the body leaves out keeps its stored value. Answers 400 when the body name differs from the path, and 404 when no setting has that name. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /api/v1/saml/{name} (the `UpdateSamlSetting` operationId).
 	UpdateSamlSettingWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpdateSamlSetting Replace a SAML setting (not supported)
+	// UpdateSamlSetting Replace a SAML setting
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Replaces the SAML setting the path names; a field the body leaves out keeps its stored value. Answers 400 when the body name differs from the path, and 404 when no setting has that name. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6943,9 +6943,9 @@ func (c *Client) UpdateGlobalRole(ctx context.Context, role RoleName, body Updat
 	return c.Client.Do(req)
 }
 
-// GetAllSamlSettings List SAML settings (not supported)
+// GetAllSamlSettings List SAML settings
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns every SAML identity provider setting, by name, or an empty array. The settings are stored; sign-in arrives with SAML-02. Requires a platform admin.
 //
 // Corresponds with GET /api/v1/saml (the `GetAllSamlSettings` operationId).
 func (c *Client) GetAllSamlSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -6960,9 +6960,9 @@ func (c *Client) GetAllSamlSettings(ctx context.Context, reqEditors ...RequestEd
 	return c.Client.Do(req)
 }
 
-// CreateSamlSettingWithBody Create a SAML setting (not supported)
+// CreateSamlSettingWithBody Create a SAML setting
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
 //
 // Takes any type of body and a specified content type.
 //
@@ -6979,9 +6979,9 @@ func (c *Client) CreateSamlSettingWithBody(ctx context.Context, contentType stri
 	return c.Client.Do(req)
 }
 
-// CreateSamlSetting Create a SAML setting (not supported)
+// CreateSamlSetting Create a SAML setting
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -6998,9 +6998,9 @@ func (c *Client) CreateSamlSetting(ctx context.Context, body CreateSamlSettingJS
 	return c.Client.Do(req)
 }
 
-// GetSamlGeneralSettings Get the SAML switch (not supported)
+// GetSamlGeneralSettings Get the SAML switch
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns the instance-wide SAML switch; enable is true until written. certificateIsPresent is false until SAML-02 installs a service provider key pair. Requires a platform admin.
 //
 // Corresponds with GET /api/v1/saml/general_settings (the `GetSamlGeneralSettings` operationId).
 func (c *Client) GetSamlGeneralSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7015,9 +7015,9 @@ func (c *Client) GetSamlGeneralSettings(ctx context.Context, reqEditors ...Reque
 	return c.Client.Do(req)
 }
 
-// UpdateSamlGeneralSettingsWithBody Set the SAML switch (not supported)
+// UpdateSamlGeneralSettingsWithBody Set the SAML switch
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7034,9 +7034,9 @@ func (c *Client) UpdateSamlGeneralSettingsWithBody(ctx context.Context, contentT
 	return c.Client.Do(req)
 }
 
-// UpdateSamlGeneralSettings Set the SAML switch (not supported)
+// UpdateSamlGeneralSettings Set the SAML switch
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7053,9 +7053,9 @@ func (c *Client) UpdateSamlGeneralSettings(ctx context.Context, body UpdateSamlG
 	return c.Client.Do(req)
 }
 
-// DeleteSamlSetting Delete a SAML setting (not supported)
+// DeleteSamlSetting Delete a SAML setting
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Removes the SAML setting and answers 204, or 404 when no setting has that name. Requires a platform admin.
 //
 // Corresponds with DELETE /api/v1/saml/{name} (the `DeleteSamlSetting` operationId).
 func (c *Client) DeleteSamlSetting(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7070,9 +7070,9 @@ func (c *Client) DeleteSamlSetting(ctx context.Context, name string, reqEditors 
 	return c.Client.Do(req)
 }
 
-// GetSamlSettingByName Get a SAML setting (not supported)
+// GetSamlSettingByName Get a SAML setting
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns one SAML setting, every field, or 404 when no setting has that name. Requires a platform admin.
 //
 // Corresponds with GET /api/v1/saml/{name} (the `GetSamlSettingByName` operationId).
 func (c *Client) GetSamlSettingByName(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7087,9 +7087,9 @@ func (c *Client) GetSamlSettingByName(ctx context.Context, name string, reqEdito
 	return c.Client.Do(req)
 }
 
-// UpdateSamlSettingWithBody Replace a SAML setting (not supported)
+// UpdateSamlSettingWithBody Replace a SAML setting
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Replaces the SAML setting the path names; a field the body leaves out keeps its stored value. Answers 400 when the body name differs from the path, and 404 when no setting has that name. Requires a platform admin.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7106,9 +7106,9 @@ func (c *Client) UpdateSamlSettingWithBody(ctx context.Context, name string, con
 	return c.Client.Do(req)
 }
 
-// UpdateSamlSetting Replace a SAML setting (not supported)
+// UpdateSamlSetting Replace a SAML setting
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Replaces the SAML setting the path names; a field the body leaves out keeps its stored value. Answers 400 when the body name differs from the path, and 404 when no setting has that name. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16330,90 +16330,90 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /api/v1/roles/{role} (the `UpdateGlobalRole` operationId).
 	UpdateGlobalRoleWithResponse(ctx context.Context, role RoleName, body UpdateGlobalRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGlobalRoleResponse, error)
 
-	// GetAllSamlSettingsWithResponse List SAML settings (not supported)
+	// GetAllSamlSettingsWithResponse List SAML settings
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns every SAML identity provider setting, by name, or an empty array. The settings are stored; sign-in arrives with SAML-02. Requires a platform admin.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/saml (the `GetAllSamlSettings` operationId).
 	GetAllSamlSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAllSamlSettingsResponse, error)
 
-	// CreateSamlSettingWithBodyWithResponse Create a SAML setting (not supported)
+	// CreateSamlSettingWithBodyWithResponse Create a SAML setting
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/saml (the `CreateSamlSetting` operationId).
 	CreateSamlSettingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSamlSettingResponse, error)
 
-	// CreateSamlSettingWithResponse Create a SAML setting (not supported)
+	// CreateSamlSettingWithResponse Create a SAML setting
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/saml (the `CreateSamlSetting` operationId).
 	CreateSamlSettingWithResponse(ctx context.Context, body CreateSamlSettingJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSamlSettingResponse, error)
 
-	// GetSamlGeneralSettingsWithResponse Get the SAML switch (not supported)
+	// GetSamlGeneralSettingsWithResponse Get the SAML switch
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns the instance-wide SAML switch; enable is true until written. certificateIsPresent is false until SAML-02 installs a service provider key pair. Requires a platform admin.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/saml/general_settings (the `GetSamlGeneralSettings` operationId).
 	GetSamlGeneralSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSamlGeneralSettingsResponse, error)
 
-	// UpdateSamlGeneralSettingsWithBodyWithResponse Set the SAML switch (not supported)
+	// UpdateSamlGeneralSettingsWithBodyWithResponse Set the SAML switch
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /api/v1/saml/general_settings (the `UpdateSamlGeneralSettings` operationId).
 	UpdateSamlGeneralSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSamlGeneralSettingsResponse, error)
 
-	// UpdateSamlGeneralSettingsWithResponse Set the SAML switch (not supported)
+	// UpdateSamlGeneralSettingsWithResponse Set the SAML switch
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /api/v1/saml/general_settings (the `UpdateSamlGeneralSettings` operationId).
 	UpdateSamlGeneralSettingsWithResponse(ctx context.Context, body UpdateSamlGeneralSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSamlGeneralSettingsResponse, error)
 
-	// DeleteSamlSettingWithResponse Delete a SAML setting (not supported)
+	// DeleteSamlSettingWithResponse Delete a SAML setting
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Removes the SAML setting and answers 204, or 404 when no setting has that name. Requires a platform admin.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /api/v1/saml/{name} (the `DeleteSamlSetting` operationId).
 	DeleteSamlSettingWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*DeleteSamlSettingResponse, error)
 
-	// GetSamlSettingByNameWithResponse Get a SAML setting (not supported)
+	// GetSamlSettingByNameWithResponse Get a SAML setting
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns one SAML setting, every field, or 404 when no setting has that name. Requires a platform admin.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/saml/{name} (the `GetSamlSettingByName` operationId).
 	GetSamlSettingByNameWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetSamlSettingByNameResponse, error)
 
-	// UpdateSamlSettingWithBodyWithResponse Replace a SAML setting (not supported)
+	// UpdateSamlSettingWithBodyWithResponse Replace a SAML setting
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Replaces the SAML setting the path names; a field the body leaves out keeps its stored value. Answers 400 when the body name differs from the path, and 404 when no setting has that name. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /api/v1/saml/{name} (the `UpdateSamlSetting` operationId).
 	UpdateSamlSettingWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSamlSettingResponse, error)
 
-	// UpdateSamlSettingWithResponse Replace a SAML setting (not supported)
+	// UpdateSamlSettingWithResponse Replace a SAML setting
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Replaces the SAML setting the path names; a field the body leaves out keeps its stored value. Answers 400 when the body name differs from the path, and 404 when no setting has that name. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24959,8 +24959,6 @@ type GetAllSamlSettingsResponse struct {
 	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -24987,11 +24985,6 @@ func (r GetAllSamlSettingsResponse) GetJSON403() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetAllSamlSettingsResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetAllSamlSettingsResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -25055,8 +25048,6 @@ type CreateSamlSettingResponse struct {
 	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -25088,11 +25079,6 @@ func (r CreateSamlSettingResponse) GetJSON403() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CreateSamlSettingResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r CreateSamlSettingResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -25154,8 +25140,6 @@ type GetSamlGeneralSettingsResponse struct {
 	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -25182,11 +25166,6 @@ func (r GetSamlGeneralSettingsResponse) GetJSON403() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetSamlGeneralSettingsResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetSamlGeneralSettingsResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -25248,8 +25227,6 @@ type UpdateSamlGeneralSettingsResponse struct {
 	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -25276,11 +25253,6 @@ func (r UpdateSamlGeneralSettingsResponse) GetJSON403() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r UpdateSamlGeneralSettingsResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r UpdateSamlGeneralSettingsResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -25338,10 +25310,10 @@ type DeleteSamlSettingResponse struct {
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -25360,14 +25332,14 @@ func (r DeleteSamlSettingResponse) GetJSON403() *ErrorResponse {
 	return r.JSON403
 }
 
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteSamlSettingResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r DeleteSamlSettingResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r DeleteSamlSettingResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -25431,8 +25403,6 @@ type GetSamlSettingByNameResponse struct {
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -25464,11 +25434,6 @@ func (r GetSamlSettingByNameResponse) GetJSON404() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetSamlSettingByNameResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetSamlSettingByNameResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -25530,10 +25495,10 @@ type UpdateSamlSettingResponse struct {
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -25562,14 +25527,14 @@ func (r UpdateSamlSettingResponse) GetJSON403() *ErrorResponse {
 	return r.JSON403
 }
 
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateSamlSettingResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r UpdateSamlSettingResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r UpdateSamlSettingResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -33280,9 +33245,9 @@ func (c *ClientWithResponses) UpdateGlobalRoleWithResponse(ctx context.Context, 
 	return ParseUpdateGlobalRoleResponse(rsp)
 }
 
-// GetAllSamlSettingsWithResponse List SAML settings (not supported)
+// GetAllSamlSettingsWithResponse List SAML settings
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns every SAML identity provider setting, by name, or an empty array. The settings are stored; sign-in arrives with SAML-02. Requires a platform admin.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -33295,9 +33260,9 @@ func (c *ClientWithResponses) GetAllSamlSettingsWithResponse(ctx context.Context
 	return ParseGetAllSamlSettingsResponse(rsp)
 }
 
-// CreateSamlSettingWithBodyWithResponse Create a SAML setting (not supported)
+// CreateSamlSettingWithBodyWithResponse Create a SAML setting
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33310,9 +33275,9 @@ func (c *ClientWithResponses) CreateSamlSettingWithBodyWithResponse(ctx context.
 	return ParseCreateSamlSettingResponse(rsp)
 }
 
-// CreateSamlSettingWithResponse Create a SAML setting (not supported)
+// CreateSamlSettingWithResponse Create a SAML setting
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33325,9 +33290,9 @@ func (c *ClientWithResponses) CreateSamlSettingWithResponse(ctx context.Context,
 	return ParseCreateSamlSettingResponse(rsp)
 }
 
-// GetSamlGeneralSettingsWithResponse Get the SAML switch (not supported)
+// GetSamlGeneralSettingsWithResponse Get the SAML switch
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns the instance-wide SAML switch; enable is true until written. certificateIsPresent is false until SAML-02 installs a service provider key pair. Requires a platform admin.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -33340,9 +33305,9 @@ func (c *ClientWithResponses) GetSamlGeneralSettingsWithResponse(ctx context.Con
 	return ParseGetSamlGeneralSettingsResponse(rsp)
 }
 
-// UpdateSamlGeneralSettingsWithBodyWithResponse Set the SAML switch (not supported)
+// UpdateSamlGeneralSettingsWithBodyWithResponse Set the SAML switch
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33355,9 +33320,9 @@ func (c *ClientWithResponses) UpdateSamlGeneralSettingsWithBodyWithResponse(ctx 
 	return ParseUpdateSamlGeneralSettingsResponse(rsp)
 }
 
-// UpdateSamlGeneralSettingsWithResponse Set the SAML switch (not supported)
+// UpdateSamlGeneralSettingsWithResponse Set the SAML switch
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33370,9 +33335,9 @@ func (c *ClientWithResponses) UpdateSamlGeneralSettingsWithResponse(ctx context.
 	return ParseUpdateSamlGeneralSettingsResponse(rsp)
 }
 
-// DeleteSamlSettingWithResponse Delete a SAML setting (not supported)
+// DeleteSamlSettingWithResponse Delete a SAML setting
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Removes the SAML setting and answers 204, or 404 when no setting has that name. Requires a platform admin.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -33385,9 +33350,9 @@ func (c *ClientWithResponses) DeleteSamlSettingWithResponse(ctx context.Context,
 	return ParseDeleteSamlSettingResponse(rsp)
 }
 
-// GetSamlSettingByNameWithResponse Get a SAML setting (not supported)
+// GetSamlSettingByNameWithResponse Get a SAML setting
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns one SAML setting, every field, or 404 when no setting has that name. Requires a platform admin.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -33400,9 +33365,9 @@ func (c *ClientWithResponses) GetSamlSettingByNameWithResponse(ctx context.Conte
 	return ParseGetSamlSettingByNameResponse(rsp)
 }
 
-// UpdateSamlSettingWithBodyWithResponse Replace a SAML setting (not supported)
+// UpdateSamlSettingWithBodyWithResponse Replace a SAML setting
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Replaces the SAML setting the path names; a field the body leaves out keeps its stored value. Answers 400 when the body name differs from the path, and 404 when no setting has that name. Requires a platform admin.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33415,9 +33380,9 @@ func (c *ClientWithResponses) UpdateSamlSettingWithBodyWithResponse(ctx context.
 	return ParseUpdateSamlSettingResponse(rsp)
 }
 
-// UpdateSamlSettingWithResponse Replace a SAML setting (not supported)
+// UpdateSamlSettingWithResponse Replace a SAML setting
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Replaces the SAML setting the path names; a field the body leaves out keeps its stored value. Answers 400 when the body name differs from the path, and 404 when no setting has that name. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -44070,13 +44035,6 @@ func ParseGetAllSamlSettingsResponse(rsp *http.Response) (*GetAllSamlSettingsRes
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -44189,13 +44147,6 @@ func ParseCreateSamlSettingResponse(rsp *http.Response) (*CreateSamlSettingRespo
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -44300,13 +44251,6 @@ func ParseGetSamlGeneralSettingsResponse(rsp *http.Response) (*GetSamlGeneralSet
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -44416,13 +44360,6 @@ func ParseUpdateSamlGeneralSettingsResponse(rsp *http.Response) (*UpdateSamlGene
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -44517,19 +44454,19 @@ func ParseDeleteSamlSettingResponse(rsp *http.Response) (*DeleteSamlSettingRespo
 		}
 		response.JSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -44643,13 +44580,6 @@ func ParseGetSamlSettingByNameResponse(rsp *http.Response) (*GetSamlSettingByNam
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -44755,19 +44685,19 @@ func ParseUpdateSamlSettingResponse(rsp *http.Response) (*UpdateSamlSettingRespo
 		}
 		response.JSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

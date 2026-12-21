@@ -151,6 +151,6 @@ type RequestDetails struct {
 func DetailRules() RequestDetails {
 	return RequestDetails{
 		Rewrite: []func(*http.Request) error{rewritePolicyBody},
-		RawBody: []func(*http.Request) bool{keepsPermissionBody, keepsGroupUpdateBody, keepsLDAPReorderBody},
+		RawBody: []func(*http.Request) bool{keepsPermissionBody, keepsGroupUpdateBody, keepsLDAPReorderBody, keepsSAMLGeneralBody},
 	}
 }

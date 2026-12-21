@@ -4188,7 +4188,7 @@ paths:
       x-cost: expensive
   /api/v1/saml:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns every SAML identity provider setting, by name, or an empty array. The settings are stored; sign-in arrives with SAML-02. Requires a platform admin.
       operationId: getAllSamlSettings
       responses:
         '200':
@@ -4198,7 +4198,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/SamlSetting'
                 type: array
-          description: Not returned.
+          description: Every SAML setting.
         '401':
           content:
             application/json:
@@ -4213,26 +4213,18 @@ paths:
           description: The caller is not a platform admin.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SAML single sign-on is not implemented.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      summary: List SAML settings (not supported)
+      summary: List SAML settings
       tags:
         - saml
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getallsamlsettings.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
       operationId: createSamlSetting
       requestBody:
         content:
@@ -4247,7 +4239,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SamlSetting'
-          description: Not returned.
+          description: The setting was added; the body is the stored setting.
         '400':
           content:
             application/json:
@@ -4268,27 +4260,19 @@ paths:
           description: The caller is not a platform admin.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SAML single sign-on is not implemented.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      summary: Create a SAML setting (not supported)
+      summary: Create a SAML setting
       tags:
         - saml
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/createsamlsetting.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - body:/name
       x-cost: expensive
   /api/v1/saml/general_settings:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns the instance-wide SAML switch; enable is true until written. certificateIsPresent is false until SAML-02 installs a service provider key pair. Requires a platform admin.
       operationId: getSamlGeneralSettings
       responses:
         '200':
@@ -4296,7 +4280,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SamlGeneralSettings'
-          description: Not returned.
+          description: The switch.
         '401':
           content:
             application/json:
@@ -4311,24 +4295,16 @@ paths:
           description: The caller is not a platform admin.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SAML single sign-on is not implemented.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      summary: Get the SAML switch (not supported)
+      summary: Get the SAML switch
       tags:
         - saml
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getsamlgeneralsettings.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
     put:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
       operationId: updateSamlGeneralSettings
       requestBody:
         content:
@@ -4345,7 +4321,7 @@ paths:
         required: true
       responses:
         '204':
-          description: Not returned.
+          description: The switch was stored.
         '400':
           content:
             application/json:
@@ -4366,27 +4342,19 @@ paths:
           description: The caller is not a platform admin.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SAML single sign-on is not implemented.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      summary: Set the SAML switch (not supported)
+      summary: Set the SAML switch
       tags:
         - saml
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/updatesamlgeneralsettings.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - route
       x-cost: expensive
   /api/v1/saml/{name}:
     delete:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Removes the SAML setting and answers 204, or 404 when no setting has that name. Requires a platform admin.
       operationId: deleteSamlSetting
       parameters:
         - description: Required path parameter. Name of the SAML setting.
@@ -4397,7 +4365,7 @@ paths:
             type: string
       responses:
         '204':
-          description: Not returned.
+          description: The setting was removed.
         '401':
           content:
             application/json:
@@ -4410,28 +4378,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not a platform admin.
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '501':
+        '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SAML single sign-on is not implemented.'
+          description: No setting has that name.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      summary: Delete a SAML setting (not supported)
+      summary: Delete a SAML setting
       tags:
         - saml
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/deletesamlsetting.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - path:name
       x-cost: expensive
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns one SAML setting, every field, or 404 when no setting has that name. Requires a platform admin.
       operationId: getSamlSettingByName
       parameters:
         - description: Required path parameter. Name of the SAML setting.
@@ -4446,7 +4412,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SamlSetting'
-          description: Not returned.
+          description: The setting.
         '401':
           content:
             application/json:
@@ -4467,24 +4433,16 @@ paths:
           description: The named resource does not exist.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SAML single sign-on is not implemented.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      summary: Get a SAML setting (not supported)
+      summary: Get a SAML setting
       tags:
         - saml
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getsamlsettingbyname.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
     put:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Replaces the SAML setting the path names; a field the body leaves out keeps its stored value. Answers 400 when the body name differs from the path, and 404 when no setting has that name. Requires a platform admin.
       operationId: updateSamlSetting
       parameters:
         - description: Required path parameter. Name of the SAML setting.
@@ -4506,7 +4464,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SamlSetting'
-          description: Not returned.
+          description: The setting was replaced; the body is the stored setting.
         '400':
           content:
             application/json:
@@ -4525,22 +4483,20 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not a platform admin.
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '501':
+        '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SAML single sign-on is not implemented.'
+          description: No setting has that name.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      summary: Replace a SAML setting (not supported)
+      summary: Replace a SAML setting
       tags:
         - saml
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/updatesamlsetting.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - path:name
@@ -9656,7 +9612,7 @@ components:
           type: array
       type: object
     SamlGeneralSettings:
-      description: The instance-wide SAML switch. Not supported.
+      description: The instance-wide SAML switch.
       properties:
         certificateIsPresent:
           description: Optional within this object. Whether a service provider certificate is installed. Set by the server.
@@ -9667,7 +9623,7 @@ components:
           type: boolean
       type: object
     SamlSetting:
-      description: One SAML identity provider. Not supported.
+      description: One SAML identity provider.
       properties:
         allow_user_to_access_profile:
           description: Optional within this object. Whether users created through SAML may open their own profile.
@@ -9721,7 +9677,7 @@ components:
           type: boolean
       type: object
     SamlSettingCreate:
-      description: A new SAML identity provider. Not supported.
+      description: A new SAML identity provider.
       properties:
         allow_user_to_access_profile:
           description: Optional within this object. Whether users created through SAML may open their own profile.
