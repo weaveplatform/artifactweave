@@ -241,11 +241,9 @@ At the 2026-10-21 review the committed baseline has 63 missing operations and ei
 operation-shape divergences. The additional project-scoped repository operations and
 upstream-project fields belong to P9/P11. A family is covered only when
 `var Indexes` lists it. REST parity never covers GraphQL, MCP tools, the user-plugin API
-or native package workflows: `api/nonrest-contracts.json`
-([research 42](42-non-rest-contracts.md)) names the first three, and the capability
-inventory owns all four.
-P20's [capability inventory](../implementation/capability-roadmap.md) assigns every
-such gap an owner and adds an unmapped-gap guard. Catalog and OneModel belong to P26,
+or native package workflows: [research 42](42-non-rest-contracts.md) names the first three,
+and the [capability roadmap](../implementation/capability-roadmap.md) gives every such gap
+an owner. Catalog and OneModel belong to P26,
 PTC to P27, and Mission Control/MyJFrog/JFConnect/bridges and legacy integrations to
 P40; vendor-owned services require explicit integration contracts, not exclusions.
 

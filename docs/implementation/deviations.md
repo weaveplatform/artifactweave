@@ -17,33 +17,31 @@ P20–P41 for the expanded work), even when artifactweave's behaviour is tested.
 
 The 2026-10-21 [scope direction](capability-roadmap.md) means a deviation is not authority
 to discard a capability. Entries that limit a capability remain current behaviour until
-their owning phase resolves them. The table is generated from the capability inventory.
+their owning phase resolves them.
 
-<!-- capability-inventory:begin deviation-limits -->
-| ID | Disposition | Gap or replacement | Phase |
+| ID | Disposition | Replacement | Phase |
 |---|---|---|---|
 | DV-003 | replacement | Reference and identity tokens | none |
-| DV-008 | gap | GAP-DEV-0001 | P37 |
-| DV-009 | gap | GAP-DEV-0002 | P28 |
-| DV-019 | gap | GAP-DEV-0003 | P37 |
+| DV-008 | gap | — | P37 |
+| DV-009 | gap | — | P28 |
+| DV-019 | gap | — | P37 |
 | DV-034 | replacement | Docker image manifest v2 schema 2 and the OCI image manifest | none |
 | DV-037 | replacement | X-JFrog-Override-Base-Url | none |
-| DV-041 | gap | GAP-DEV-0004 | P28 |
-| DV-062 | gap | GAP-DEV-0005 | P28 |
-| DV-084 | gap | GAP-DEV-0006 | P28 |
-| DV-088 | gap | GAP-DEV-0007 | P28 |
-| DV-092 | gap | GAP-DEV-0008 | P21 |
-| DV-100 | gap | GAP-DEV-0009 | P28 |
-| DV-111 | gap | GAP-DEV-0010 | P28 |
-| DV-121 | gap | GAP-DEV-0011 | P28 |
+| DV-041 | gap | — | P28 |
+| DV-062 | gap | — | P28 |
+| DV-084 | gap | — | P28 |
+| DV-088 | gap | — | P28 |
+| DV-092 | gap | — | P21 |
+| DV-100 | gap | — | P28 |
+| DV-111 | gap | — | P28 |
+| DV-121 | gap | — | P28 |
 | DV-148 | replacement | A token in the Authorization header | none |
-| DV-202 | gap | GAP-DEV-0012 | P28 |
-| DV-204 | gap | GAP-DEV-0013 | P28 |
-| DV-205 | gap | GAP-DEV-0001 | P37 |
-| DV-206 | gap | GAP-DEV-0014 | P37 |
-| DV-207 | gap | GAP-DEV-0014 | P37 |
-| DV-214 | gap | GAP-DEV-0015 | P38 |
-<!-- capability-inventory:end deviation-limits -->
+| DV-202 | gap | — | P28 |
+| DV-204 | gap | — | P28 |
+| DV-205 | gap | — | P37 |
+| DV-206 | gap | — | P37 |
+| DV-207 | gap | — | P37 |
+| DV-214 | gap | — | P38 |
 
 ## Scope
 
@@ -61,16 +59,13 @@ their owning phase resolves them. The table is generated from the capability inv
 
 ## Adding an entry
 
-Add a row to the section that fits and give it the number in `next_id` of
-[`docs/implementation/capability-inventory/deviations.json`](capability-inventory/deviations.json).
-The same pull request adds the entry's row to `deviations.json`, with `limits_capability`, a
-one-sentence `reason` and, for an entry that limits a capability, its disposition (a gap, or a
-replacement with evidence and a migration path), and increments `next_id`. The decision record
-that makes the choice links back here from its Rationale. Retiring an entry removes its row
-from the tables and moves its ID to [Retired numbers](#retired-numbers) and to `retired` in
-`deviations.json`; a retired or skipped number is never assigned again.
-`go run ./tools/capabilityinventory -check` enforces all of it, and every `DV-NNN` cited in
-the repository must be a live or retired ID.
+Add a row to the section that fits and give it the next unused number: one above the
+highest live or retired ID. An entry that limits a capability names its disposition (a gap
+its owning phase resolves, or a replacement with evidence and a migration path) in the table
+above. The decision record that makes the choice links back here from its Rationale. Retiring
+an entry removes its row from the tables and moves its ID to [Retired numbers](#retired-numbers);
+a retired or skipped number is never assigned again, and every `DV-NNN` cited in the
+repository must be a live or retired ID.
 
 | Field | Content |
 |---|---|

@@ -34,7 +34,7 @@ type specOperation struct {
 }
 
 // specOperationIndex indexes every operation of the bundled specs by
-// "METHOD pattern", the key operations.Table and the inventory use.
+// "METHOD pattern", the key operations.Table uses.
 func specOperationIndex(t *testing.T) map[string]specOperation {
 	t.Helper()
 	ops := map[string]specOperation{}
@@ -255,7 +255,8 @@ func declares(op *openapi3.Operation, status int) bool {
 // over HTTP, as the administrator. Each answer must come from the
 // operation, not the catch-all or a 405; carry a status the spec declares;
 // be parsed into the client's typed field for that status, when it has
-// one; and be 501 exactly when the inventory row is a stub. The peer
+// one; and be 501 exactly when the operation is not in implemented, the
+// registry TestAccUnimplementedOperationsAnswer501 reads. The peer
 // operations need a paired peer's signature, so
 // TestAccPeerOperationsSignedBetweenInstances sends them through
 // pkg/client/peer; the two counts and flatCallExempt's together are the
@@ -265,10 +266,6 @@ func TestAccGeneratedClientsDriveEveryFlatOperation(t *testing.T) {
 	t.Cleanup(server.Close)
 	clients := flatClients(t, server)
 	spec := specOperationIndex(t)
-	runtimes := map[string]string{}
-	for _, r := range inventoryOperationRows(t) {
-		runtimes[r.subject] = r.runtime
-	}
 	called, peers := 0, 0
 	accounted := map[string]map[string]bool{}
 	exempted := map[string]bool{}
@@ -315,7 +312,7 @@ func TestAccGeneratedClientsDriveEveryFlatOperation(t *testing.T) {
 			continue
 		}
 		called++
-		checkFlatAnswer(t, key, row, so, answer, runtimes[key])
+		checkFlatAnswer(t, key, row, so, answer, !implemented[key])
 		// Every later call is the administrator's: one that cost the
 		// administrator its access would pass the rest on a 401 or 403.
 		if status := adminProbe(t, server); status != http.StatusOK {
@@ -381,7 +378,7 @@ func checkFlatAnswer(
 	row operations.Operation,
 	so specOperation,
 	answer clientAnswer,
-	runtime string,
+	stub bool,
 ) {
 	t.Helper()
 	// The catch-all's and the router's 405 messages, which no operation's
@@ -393,8 +390,8 @@ func checkFlatAnswer(
 		return
 	}
 	checkDeclaredAnswer(t, key, row.OperationID, so, answer)
-	if stub := runtime == "stub"; stub != (answer.status == http.StatusNotImplemented) {
-		t.Errorf("%s (%s): status %d, inventory runtime %q", key, row.OperationID, answer.status, runtime)
+	if stub != (answer.status == http.StatusNotImplemented) {
+		t.Errorf("%s (%s): status %d, implemented %t", key, row.OperationID, answer.status, !stub)
 	}
 }
 

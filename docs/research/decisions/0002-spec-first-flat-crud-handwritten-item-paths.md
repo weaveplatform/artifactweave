@@ -264,8 +264,8 @@ version is not binding here.
   and a skill bundle's to counting no download. `TestAccHeadOnTheWire` does the same over
   HTTP for a JSON list, a repository, the storage API, 404, 401 and 403 refusals and the
   public probes, and keeps 405 for a POST-only operation and a JFrog Router probe.
-- `TestAccInventoryOperationsHaveProof` joins every operation of the capability inventory
-  that has a spec operation to the status-code table's rows.
+- `TestAccGeneratedClientsDriveEveryFlatOperation` calls every flat operation through its
+  generated client and requires a status its spec operation declares.
 - Error-response tests per profile.
 - Base-URL resolver tests over the four sources for every format that embeds URLs.
 - The generation drift check runs in CI.

@@ -126,8 +126,7 @@
 //
 // # Status
 //
-// API-01 (#2394) proves the capability inventory's operation rows against
-// the guards' registries, holds every error row of the status table to its
+// API-01 (#2394) holds every error row of the status table to its
 // envelope and drives every flat operation through its generated client.
 //
 // RUN-05 (#2365) The router applies the configured deadline at the first body read.
@@ -182,11 +181,6 @@
 //
 // # Testing
 //
-//   - inventory_proof_test.go: TestAccInventoryOperationsHaveProof (every
-//     spec row joined to its status rows or its proven 501, no proved
-//     operation without a row, no row on the ledger's word, and the count
-//     line) and TestAccInventoryProofRejectsRemovedMapping (each removed
-//     mapping names its operation).
 //   - envelope_test.go: TestAccEnvelopeCheckKnowsEveryProfile
 //     (support.CheckEnvelope against apierror.Write for every profile);
 //     TestAccStatusTable calls the check on every error row outside

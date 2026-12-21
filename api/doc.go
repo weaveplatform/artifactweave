@@ -30,11 +30,6 @@
 //   - oracle-sources.json: the oracle's source catalogue, the families it
 //     fetches or leaves out and the path prefixes their operations use.
 //     tools/specoracle's TestUnitSourceCatalogue checks it.
-//   - nonrest-contracts.json: the contracts JFrog documents that are not
-//     OpenAPI operations, by name: OneModel GraphQL services, fields and
-//     types, JFrog MCP Server toolsets and tools, and user-plugin execution
-//     points and bound variables, each with its source, evidence mark and
-//     owning phase (research 42).
 //
 // # References
 //
@@ -54,7 +49,7 @@
 // peer API of decision 0021, which has no JFrog counterpart and which
 // TestAccSpecParity does not compare. P20 added oracle-sources.json, the
 // parity test's check that it covers every family the docs site lists, and
-// nonrest-contracts.json, and moved every document from OpenAPI 3.0.3 to
+// moved every document from OpenAPI 3.0.3 to
 // 3.1.0 (#2543), which TestUnitSpecsDeclareOpenAPI31 holds.
 //
 // # Testing
@@ -65,8 +60,4 @@
 //     specoracle.CheckListed, and fails while docs.jfrog.com lists an API
 //     family oracle-sources.json has no row for, or while the site index
 //     could not be read.
-//   - TestUnitNonRESTContracts: nonrest-contracts.json is well formed: ids
-//     follow from kind, group and name, every tool has its toolset and
-//     every field its service, each kind and each plugin closure has an
-//     entry, and no value is long enough to be pasted prose.
 package api

@@ -118,9 +118,8 @@ func WebhookDomains() []WebhookDomain {
 
 // WebhookEventTypes returns a copy of the event types the domain defines, in
 // the order JFrog lists them; nil for a domain that accepts any non-empty
-// name (curation) and for an unknown domain. It is a copy so that the
-// capability inventory's check can read the list and no caller can change
-// what ValidateEventTypes accepts.
+// name (curation) and for an unknown domain. It is a copy so that no
+// caller can change what ValidateEventTypes accepts.
 func WebhookEventTypes(d WebhookDomain) []string {
 	return slices.Clone(webhookEventTypes[d])
 }

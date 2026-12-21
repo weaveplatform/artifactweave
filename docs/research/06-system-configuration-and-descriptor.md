@@ -693,12 +693,7 @@ refusal, so a PATCH applies to the next refusal on every instance.
   ([plan](../implementation/plan.md)). Stored federated repository configuration does
   not establish P13 peer synchronization. P36 completes scheduled backup and migration workflows;
   human identity settings follow P21/P22, and product settings follow their owners in the
-  [capability roadmap](../implementation/capability-roadmap.md). Each section, and each
-  field of an applied section, is a row of
-  [`inert-fields.json`](../implementation/capability-inventory/inert-fields.json) that is
-  delivered, refused or inert with its gap, held to the parser's applied list and to
-  [`sources/descriptor-schema.json`](../implementation/capability-inventory/sources/descriptor-schema.json)
-  by `TestUnitEveryDescriptorSectionAndFieldIsInventoried`.
+  [capability roadmap](../implementation/capability-roadmap.md).
   A 200 for an unapplied section would tell a pipeline that configuration
   is in force when it is not. Unsupported contents are not stored, including any secrets.
   PRJ-04 supplies the narrow documented singleton `mailServer` fields needed for quota

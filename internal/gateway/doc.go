@@ -32,8 +32,6 @@
 //     #p24-lifecycle-and-release-bundles-v2,
 //     #p25-apptrust-and-policy-governance,
 //     #p26-security-scanning-and-intelligence, #p39-web-console.
-//   - Consumer rows: docs/implementation/capability-inventory/consumers.json,
-//     whose gaps' owners this Status lists.
 //
 // # Status
 //

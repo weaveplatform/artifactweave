@@ -4,7 +4,7 @@ Status: Accepted (2026-12-14)
 
 Implementation status (2026-12-14): **virtual behaviour delivered in P10** ([P10 sign-off](../../testing/phase10-signoff.md)).
 Local modules and providers are implemented in P8 (Done 2026-10-21), and remote registry and mirror reads in P9 (Done 2026-10-22) ([build status](../../implementation/plan.md#build-status), [P9 sign-off](../../testing/phase9-signoff.md)).
-P10 reports “Implementation delivered; qualification in progress”. P28 owns additional registry contracts (GAP-FMT-0044 to GAP-FMT-0047), P28 owns outstanding getter qualification, and P28/P41 own remaining OpenTofu coverage.
+P10 reports “Implementation delivered; qualification in progress”. P28 owns additional registry contracts, P28 owns outstanding getter qualification, and P28/P41 own remaining OpenTofu coverage.
 
 Checked against: **Artifactory 7.161.32** (SaaS 7.174.0) on 2026-10-19 ([research 31 section 16](../31-terraform.md#16-artifactory-7x-check), [#530](https://github.com/weaveplatform/artifactweave/issues/530)).
 
@@ -174,8 +174,7 @@ it. Terraform asks for `0.1.2` after listing `v0.1.2` (R31 2.1). An unknown vers
 
 **Not served.** The public registry's other operations, such as module details, the latest
 download, search and listing, currently answer 404. Terraform does not use them
-(R31 2.1), but that is not supersession: P28 owns them as GAP-FMT-0044 (module details),
-GAP-FMT-0045 (latest download), GAP-FMT-0046 (search) and GAP-FMT-0047 (listing). Whether
+(R31 2.1), but that is not supersession: P28 owns them. Whether
 7.x serves them is not established, and P19 settles it on #216.
 
 **Overwrites** follow the item routes: different content needs Delete, and the same content

@@ -138,19 +138,19 @@ TERRAFORM_SCENARIOS ?= deploy/artifactweave/terraform/repositories \
 	deploy/artifactweave/terraform/distribution-keys \
 	deploy/artifactweave/terraform/workers
 
-## terraform: validate the Terraform scenarios against the pinned providers from a filesystem mirror (TERRAFORM_MODE=apply also applies, plans and destroys each against one -cover server or a local TERRAFORM_IMAGE on Linux; TERRAFORM_SCHEMA=write regenerates the committed provider name list instead of checking it)
+## terraform: validate the Terraform scenarios against the pinned providers from a filesystem mirror (TERRAFORM_MODE=apply also applies, plans and destroys each against one -cover server or a local TERRAFORM_IMAGE on Linux)
 # Apply writes the server's coverage to cover/terraform for make cover; CI
 # uploads it as cover-terraform.
 terraform:
 ifeq ($(TERRAFORM_MODE),apply)
 ifneq ($(TERRAFORM_IMAGE),)
-	env -u GOCOVERDIR TERRAFORM_IMAGE="$$TERRAFORM_IMAGE" TERRAFORM_SCHEMA=$(TERRAFORM_SCHEMA) ./test/terraform/run.sh apply $(TERRAFORM_SCENARIOS)
+	env -u GOCOVERDIR TERRAFORM_IMAGE="$$TERRAFORM_IMAGE" ./test/terraform/run.sh apply $(TERRAFORM_SCENARIOS)
 else
 	@rm -rf $(COVER_DIR)/terraform && mkdir -p $(COVER_DIR)/terraform
-	GOCOVERDIR=$(CURDIR)/$(COVER_DIR)/terraform TERRAFORM_SCHEMA=$(TERRAFORM_SCHEMA) ./test/terraform/run.sh apply $(TERRAFORM_SCENARIOS)
+	GOCOVERDIR=$(CURDIR)/$(COVER_DIR)/terraform ./test/terraform/run.sh apply $(TERRAFORM_SCENARIOS)
 endif
 else
-	TERRAFORM_SCHEMA=$(TERRAFORM_SCHEMA) ./test/terraform/run.sh $(or $(TERRAFORM_MODE),validate) $(TERRAFORM_SCENARIOS)
+	./test/terraform/run.sh $(or $(TERRAFORM_MODE),validate) $(TERRAFORM_SCENARIOS)
 endif
 
 # The OCI conformance categories (decision 0015), all on since #227; each was
@@ -251,17 +251,6 @@ client-recipes:
 	python3 tools/depsync/sync.py
 	$(GO) run ./tools/clientrecipes
 
-## capability-inventory: rewrite the capability inventory in canonical form and regenerate capability-gaps.md
-capability-inventory:
-	$(GO) run ./tools/capabilityinventory
-
-## capability-inventory-sync: create and refresh the rows that sources determine (format and class pairs, operations, parity findings), then regenerate
-capability-inventory-sync:
-	$(GO) run ./tools/capabilityinventory -sync formats
-	$(GO) run ./tools/capabilityinventory -sync operations
-	$(GO) run ./tools/capabilityinventory -sync parity
-	$(GO) run ./tools/capabilityinventory
-
 ## deps-sync: synchronize current dependency references and generated client evidence
 deps-sync: client-recipes
 
@@ -326,4 +315,4 @@ parity-baseline:
 ## gate: local Go checks with both test kinds; native clients and Terraform are separate targets
 gate: vet lint test accept-go cover vuln build
 
-.PHONY: deps-sync client-recipes capability-inventory capability-inventory-sync api-ledger jfrog-providers oci-conformance docker bundle oracle-inventory scaffold oracle-fetch parity parity-baseline help init fmt fmt-check lint vet test accept-go accept conan-accept e2e cover vuln build generate verify-generate gate terraform deploy-check deploy-docs capture-aql
+.PHONY: deps-sync client-recipes api-ledger jfrog-providers oci-conformance docker bundle oracle-inventory scaffold oracle-fetch parity parity-baseline help init fmt fmt-check lint vet test accept-go accept conan-accept e2e cover vuln build generate verify-generate gate terraform deploy-check deploy-docs capture-aql

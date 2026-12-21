@@ -109,7 +109,7 @@ The table is implemented once in `internal/platform/httpkit/apierror`, selected 
 | Lifecycle/RBv2 (`/lifecycle/*`) and Access stages/lifecycle | Lifecycle prefix 501; `/access/api/v2/stages` and `/access/api/v2/lifecycle` have no routes (404) | P24 creation/promotion/distribution/cleanup and Terraform resources; compatibility/migration shares AppTrust foundations |
 | AppTrust and Unified Policy | `/apptrust/*` prefix 501; `/unifiedpolicy/*` absent (404) | P25 applications, versions, package binding, policies/evaluations and enforced gates |
 | Xray/security scanning/SBOM/vulnerability and license intelligence | `/xray/*` prefix 501; `xrayIndex` persists but causes no scan | P26; real `jf audit`, `jf scan`, build/release scans, policies/reports and explicit intelligence-source contracts |
-| Catalog and OneModel GraphQL | No routes or complete service schemas (404) | P26 Catalog/gateway and package/security queries; P23–P25 provide evidence/governance data; P14/P40 topology. GraphQL is not covered by REST parity alone, so each field has a row in [`consumers.json`](../implementation/capability-inventory/consumers.json); [research 42](42-non-rest-contracts.md) names the documented services, fields and types |
+| Catalog and OneModel GraphQL | No routes or complete service schemas (404) | P26 Catalog/gateway and package/security queries; P23–P25 provide evidence/governance data; P14/P40 topology. GraphQL is not covered by REST parity alone; [research 42](42-non-rest-contracts.md) names the documented services, fields and types |
 | Advanced Security and Curation | Xray prefix 501; Curation settings APIs are generated stubs and repository flags are stored-only | P27 analysis engines, admission/audit mode, waivers and federated policies; live intelligence/engine access remains a tracked dependency |
 | Package Traffic Controller (PTC) | Package-reroute service is absent (404) | P27 after P9/P10: remote-repository routing and Curation enforcement; security-edge integration and native-client proof |
 | Mission Control/JPDs/license buckets (`/mc/*`) | Explicit 404; absent from authored API coverage | P40 estate and licensing contracts; authorized vendor integration or clearly identified native analogue |
@@ -121,10 +121,9 @@ The table is implemented once in `internal/platform/httpkit/apierror`, selected 
 | Standalone signed URLs/keys, application metrics, CA/root certificate and encryption-key administration | Unimplemented operations; CDN/direct-storage redirect and ordinary keypair support already work | P38 for these separate APIs; P23 signing/provenance contracts |
 | MySQL, HA and general web console | SQLite/PostgreSQL and single-process runtime work; these broader capabilities do not | P34 database portability; P35 HA; P39 complete console; P21 only supplies login foundations |
 
-P20 reconciles every missing route, stub, stored-only feature and client resource into
-an operation-level ledger and adds the unmapped-gap check. Fields that are stored without
-effect are rows of [`inert-fields.json`](../implementation/capability-inventory/inert-fields.json),
-each citing the gap of the phase that makes it effective. On **2026-10-21**,
+Each missing route, stub, stored-only feature and client resource has an owning phase in
+the [capability roadmap](../implementation/capability-roadmap.md). Fields that are stored without
+effect each wait on the phase that makes them effective. On **2026-10-21**,
 `api/parity-baseline.json` records **63 missing operations and 8 divergent operations**:
 61 missing Mission Control/MyJFrog/bridge/JFConnect operations, two project-scoped
 repository operations, and repository upstream-project fields in eight operation shapes.

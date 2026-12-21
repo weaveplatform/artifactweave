@@ -97,15 +97,6 @@ jobs:
       - name: Verify package format inventory
         run: go run ./tools/formatinventory -check
 
-      # An empty merge base (a manual dispatch, a release pull request, or a
-      # diff the planner could not resolve) is passed as it is: the command
-      # then skips only the comparisons with the base and says so. A fallback
-      # here would compare with a commit the pull request did not start from.
-      - name: Verify capability inventory and guards
-        env:
-          MERGE_BASE: ${{ steps.plan.outputs.merge_base }}
-        run: go run ./tools/capabilityinventory -check -base "$MERGE_BASE"
-
       - name: Verify client connection recipes
         run: |
           python3 -m unittest discover -s tools/depsync -p '*_test.py'
@@ -912,14 +903,6 @@ jobs:
       - name: JFrog CLI (pinned)
         if: needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',jf,')
         uses: ./.github/actions/jfrog-cli
-
-      # The committed command list must be the pinned binary's: a jf bump that
-      # adds, renames or removes a command fails here until the list is
-      # regenerated and every new command has a row (INV-06b). One job is the
-      # proof; the other jobs that install jf do not repeat it.
-      - name: JFrog CLI command inventory
-        if: needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',jf,')
-        run: GOWORK=off go run ./tools/capabilityinventory -jf-commands "$ARTIFACTWEAVE_JF_BIN" -check
 
       - name: APM CLI (pinned)
         if: needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',apm,')

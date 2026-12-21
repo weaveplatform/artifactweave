@@ -1,9 +1,0 @@
-{
-  "type": "npm",
-  "publish": {
-    "classes": "LV"
-  },
-  "install": {
-    "classes": "LRV"
-  }
-}

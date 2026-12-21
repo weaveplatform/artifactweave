@@ -83,11 +83,6 @@
 //     keeps the secret.
 //   - An unset or empty includesPattern includes everything, as
 //     Artifactory's "**/*" does, and an exclude wins over an include.
-//   - Every field of Config has a row in
-//     docs/implementation/capability-inventory/inert-fields.json: a field
-//     something reads names that reader, and a field stored without effect
-//     is inert and cites the gap that makes it effective.
-//     TestUnitEveryConfigFieldIsInventoried fails for a field without a row.
 //
 // # References
 //
@@ -120,8 +115,7 @@
 // Implemented P0 to P9c: the model, its JSON round trip and validation in P0
 // and P1, then the fields, defaults and package types of each ecosystem from
 // P3 to P9c. RepoPatterns, PatternsOf and ResolveKey added in P9d. Moved here
-// in P9d. P20 (#2552, INV-08): TestUnitEveryConfigFieldIsInventoried holds
-// every field to its row in the capability inventory.
+// in P9d.
 //
 // # Testing
 //

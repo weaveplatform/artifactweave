@@ -101,13 +101,6 @@
 //     carries its five repository sections empty and no ldapSettings, and a
 //     repository or connection may share any descriptor section's key.
 //   - Error texts reach clients and logs, so they stay byte-identical.
-//   - applied and the capability inventory agree: every section of JFrog's
-//     descriptor has a row in
-//     docs/implementation/capability-inventory/inert-fields.json, delivered
-//     exactly when applied lists it, and every field of an applied section
-//     has a row of its own or the repository field row it is spelled as.
-//     TestUnitEveryDescriptorSectionAndFieldIsInventoried fails when they
-//     drift, against the names in sources/descriptor-schema.json.
 //
 // # References
 //
@@ -170,9 +163,7 @@
 // the bootstrap descriptor with the installation's Settings, so they refuse
 // a urlBase at or above a CDN host as PATCH does. P15 DIST-02 (#2094): on
 // an edge a patch may not delete artifactory-edge-uploads (403), and one
-// that saves repositories creates it first when it is absent. P20 INV-08b
-// (#2557): TestUnitEveryDescriptorSectionAndFieldIsInventoried holds applied
-// and the inventory's descriptor rows to JFrog's descriptor.
+// that saves repositories creates it first when it is absent.
 //
 // # Testing
 //

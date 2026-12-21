@@ -31,11 +31,7 @@ virtual and `F` federated. An unavailable operation has `classes: ""`,
 `steps: []` and a note explaining why no command is offered. An available
 operation must have at least one step. Classes can be narrower than the
 registered inventory when native-client proof is missing; the limitations
-explain that difference. Each publish and install cell, and each limitation
-that is a gap, has a row in
-[`client-workflows.json`](../implementation/capability-inventory/client-workflows.json);
-a limitation that is no gap is listed there with its reason. A new class
-letter, format row or limitation sentence fails CI until it has one. The consumer must not infer support by copying an
+explain that difference. The consumer must not infer support by copying an
 operation's commands to an unlisted class.
 
 `evidence-lock.json` maps all referenced client/evidence paths to SHA-256

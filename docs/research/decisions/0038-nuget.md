@@ -361,8 +361,8 @@ the request's base URL (decision [0002](0002-spec-first-flat-crud-handwritten-it
   therefore needs force authentication before a NuGet client sends credentials, as JFrog
   documents (R29 9). 6.20's system property fallback, `artifactory.nuget.forceAuthentication`,
   and its anonymous root `GET`, `artifactory.nuget.allowRootGetWithAnon`, currently have
-  no equivalent. 7.161.26 still declares both (`ConstantValues`), so P28 owns them as
-  GAP-FMT-0037 and GAP-FMT-0038, with their configuration surface (#1904).
+  no equivalent. 7.161.26 still declares both (`ConstantValues`), so P28 owns them,
+  with their configuration surface (#1904).
 
 ### The v2 OData feed
 
@@ -654,8 +654,7 @@ N9-1 through N9-7 in research 29 remain P19/#216 work.
 
 P28 owns the remaining target-supported v2 query grammar and aliases, framework
 filter semantics, non-normalized repositories, SemVer2/global authentication settings
-and any still-supported PDB identities beyond MSF7/Portable PDB: GAP-FMT-0039,
-GAP-FMT-0040, GAP-FMT-0041, GAP-FMT-0042 and GAP-FMT-0043. Whether 7.x applies a framework
+and any still-supported PDB identities beyond MSF7/Portable PDB. Whether 7.x applies a framework
 filter or serves another symbol identity is not established, and P19 settles both on #216;
 P28 also owns those settings' configuration surface (#1904);
 P36 owns non-normalized migration.

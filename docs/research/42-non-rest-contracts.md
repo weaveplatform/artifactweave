@@ -3,9 +3,9 @@
 Read from JFrog's documentation and one public JFrog repository on 2026-12-19. The spec
 oracle ([01](01-jfrog-api-landscape.md#parity-oracle)) reads OpenAPI blocks only, so it
 cannot see a GraphQL field, an MCP tool or a Groovy closure. This report says where those
-three contracts are published, and [`api/nonrest-contracts.json`](../../api/nonrest-contracts.json)
-lists them by name. The file is the record: this report holds no list and no total, so it
-cannot drift from it.
+three contracts are published and how a list of them by name is read from the pages. The
+file it describes, a committed list of the contracts, was removed on 2026-12-21; the steps
+below rebuild it. This report holds no list and no total.
 
 | Marker | Evidence |
 |---|---|
@@ -136,14 +136,10 @@ the `integrations-jfrog-artifactory-plugins-api` family in `api/oracle-inventory
    block name of "Plugin Execution Points", and each closure and point of the template.
    A point the table names and the template omits has no members; a point only the
    template shows cites the template.
-5. Sort by `id` and run `GOWORK=off go test ./api/ -run '^TestUnitNonRESTContracts$'`.
-6. The test holds the tool headings of each page as a dated list and compares the file
-   with them, so update `mcpToolsV1` and `mcpToolsSaaS` in `api/nonrest_test.go`, and
-   their date, from the same read. The headings of a page are:
+5. Sort by `id`. The tool headings of a page are:
    `curl -fsS <page URL>.md | grep -E '^[[:space:]]*### `'`.
 
-There is no generator in the repository. The test and these steps keep the file
-checkable; a rebuild is a re-read of the pages.
+There is no generator in the repository; a rebuild is a re-read of the pages.
 
 ## 3. What each kind means
 
@@ -175,10 +171,6 @@ scalars, are left out of the file. Filter fields inside a `where` object, such a
 `nameContainsFold` of a Catalog example, are arguments, not entries; **[I]** the pages do
 not define the `Fold` suffix.
 
-`graphql-field`, `mcp-tool` and `plugin-point` are the kinds the capability inventory maps
-one gap to ([INV-11](https://github.com/weaveplatform/artifactweave/issues/2554)). The
-other four are context for that mapping.
-
 ## 4. What artifactweave does today
 
 | Contract | Current behaviour | Where it shows |
@@ -189,9 +181,7 @@ other four are context for that mapping.
 | Workers | Served (P17). JFrog's recommended replacement for user plugins, and the candidate analogue of the execution points | [`docs/operations/workers.md`](../operations/workers.md), `internal/workers/action_producers.json` |
 
 This report does not map an execution point to a Workers action, or an MCP tool to the
-REST operation it calls. Each GraphQL field, MCP tool, execution point and bound variable has
-one row in [`consumers.json`](../implementation/capability-inventory/consumers.json), which
-holds those mappings. A recommended replacement does not erase the original
+REST operation it calls. A recommended replacement does not erase the original
 ([decision 0042](decisions/0042-capability-scope-and-supersession.md)).
 
 ## 5. Limits
@@ -221,12 +211,10 @@ holds those mappings. A recommended replacement does not erase the original
 | `evidence` subgraph | P23, with the P26 gateway | plan § P23 |
 | `release-lifecycle-management` subgraph | P24, with the P26 gateway | plan § P24 |
 | `apptrust` subgraph | P25, with the P26 gateway | plan § P25 |
-| JFrog MCP Server toolsets and tools | P40 | plan § P40; a tool's underlying product keeps its own phase through INV-11's mapping |
+| JFrog MCP Server toolsets and tools | P40 | plan § P40; a tool's underlying product keeps its own phase |
 | User-plugin execution points and bound variables | P40 | plan § P40, task 4 |
 
-Each entry's `phases` field carries these values. Gap IDs, current behaviour per entry and
-acceptance tests are the capability inventory's
-([INV-11](https://github.com/weaveplatform/artifactweave/issues/2554)).
+Each entry's `phases` field carries these values.
 
 [onemodel]: https://docs.jfrog.com/integrations/docs/jfrog-one-model-graphql
 [use]: https://docs.jfrog.com/integrations/docs/use-onemodel-graphql

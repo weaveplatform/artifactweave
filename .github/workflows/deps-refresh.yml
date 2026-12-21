@@ -186,7 +186,7 @@ jobs:
           git config user.name "weaveplatform-release-please[bot]"
           git config user.email "weaveplatform-release-please[bot]@users.noreply.github.com"
           git checkout -B "$branch"
-          git add -A deploy/artifactweave test/terraform/run.sh docs/implementation/capability-inventory/sources/provider-schema.json docs/client-recipes docs/testing/ci-client-images.md docs/testing/ci-native-client-inventory.md test/acceptance/clients
+          git add -A deploy/artifactweave test/terraform/run.sh docs/client-recipes docs/testing/ci-client-images.md docs/testing/ci-native-client-inventory.md test/acceptance/clients
           git commit -qm "$title"
           git push --force -u origin "$branch"
           pr=$(gh pr list --head "$branch" --state open --json number -q '.[].number')

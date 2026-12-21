@@ -101,8 +101,7 @@ var Indexes = []string{
 	// P25: Evaluation.
 	"https://docs.jfrog.com/governance/reference/evaluation-service-api/llms.txt",
 	// P26: the OneModel GraphQL gateway's two REST operations (#2542). The
-	// schema behind them is not an OpenAPI operation; api/nonrest-contracts.json
-	// names it.
+	// schema behind them is not an OpenAPI operation.
 	"https://docs.jfrog.com/integrations/reference/jfrog-platform-onemodel-api/llms.txt",
 	// P40: user plugins (execute, retrieve, reload, build staging and
 	// promotion).
