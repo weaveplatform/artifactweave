@@ -113,13 +113,13 @@
       "generated_diff": [
         {
           "path": "internal/platform/gen/access/server.gen.go",
-          "added": 548,
-          "removed": 548
+          "added": 549,
+          "removed": 549
         },
         {
           "path": "internal/platform/gen/artifactory/server.gen.go",
-          "added": 1783,
-          "removed": 1848
+          "added": 1789,
+          "removed": 1854
         },
         {
           "path": "internal/platform/gen/distribution/server.gen.go",
@@ -138,8 +138,8 @@
         },
         {
           "path": "internal/platform/gen/peer/server.gen.go",
-          "added": 88,
-          "removed": 88
+          "added": 233,
+          "removed": 233
         },
         {
           "path": "internal/platform/gen/pfed/server.gen.go",
@@ -255,13 +255,13 @@
       "generated_diff": [
         {
           "path": "internal/platform/gen/access/server.gen.go",
-          "added": 690,
-          "removed": 705
+          "added": 691,
+          "removed": 706
         },
         {
           "path": "internal/platform/gen/artifactory/server.gen.go",
-          "added": 2417,
-          "removed": 2511
+          "added": 2431,
+          "removed": 2525
         },
         {
           "path": "internal/platform/gen/distribution/server.gen.go",
@@ -280,8 +280,8 @@
         },
         {
           "path": "internal/platform/gen/peer/server.gen.go",
-          "added": 225,
-          "removed": 231
+          "added": 227,
+          "removed": 233
         },
         {
           "path": "internal/platform/gen/pfed/server.gen.go",
@@ -402,18 +402,18 @@
       "generated_diff": [
         {
           "path": "internal/platform/gen/access/server.gen.go",
-          "added": 8082,
-          "removed": 2607
+          "added": 8090,
+          "removed": 2615
         },
         {
           "path": "internal/platform/gen/artifactory/server.gen.go",
-          "added": 22958,
-          "removed": 7601
+          "added": 23042,
+          "removed": 7684
         },
         {
           "path": "internal/platform/gen/distribution/server.gen.go",
-          "added": 3297,
-          "removed": 1062
+          "added": 3305,
+          "removed": 1070
         },
         {
           "path": "internal/platform/gen/event/server.gen.go",
@@ -427,8 +427,8 @@
         },
         {
           "path": "internal/platform/gen/peer/server.gen.go",
-          "added": 811,
-          "removed": 304
+          "added": 963,
+          "removed": 456
         },
         {
           "path": "internal/platform/gen/pfed/server.gen.go",
@@ -442,18 +442,18 @@
         },
         {
           "path": "pkg/client/access/client.gen.go",
-          "added": 1144,
-          "removed": 1145
+          "added": 1151,
+          "removed": 1152
         },
         {
           "path": "pkg/client/artifactory/client.gen.go",
-          "added": 3067,
-          "removed": 3059
+          "added": 3144,
+          "removed": 3136
         },
         {
           "path": "pkg/client/distribution/client.gen.go",
-          "added": 452,
-          "removed": 452
+          "added": 460,
+          "removed": 460
         },
         {
           "path": "pkg/client/event/client.gen.go",
@@ -467,8 +467,8 @@
         },
         {
           "path": "pkg/client/peer/client.gen.go",
-          "added": 129,
-          "removed": 130
+          "added": 136,
+          "removed": 137
         },
         {
           "path": "pkg/client/pfed/client.gen.go",
@@ -579,18 +579,18 @@
       "generated_diff": [
         {
           "path": "internal/platform/gen/access/server.gen.go",
-          "added": 8238,
-          "removed": 2764
+          "added": 8246,
+          "removed": 2772
         },
         {
           "path": "internal/platform/gen/artifactory/server.gen.go",
-          "added": 23430,
-          "removed": 8073
+          "added": 23513,
+          "removed": 8156
         },
         {
           "path": "internal/platform/gen/distribution/server.gen.go",
-          "added": 3370,
-          "removed": 1135
+          "added": 3378,
+          "removed": 1143
         },
         {
           "path": "internal/platform/gen/event/server.gen.go",
@@ -604,8 +604,8 @@
         },
         {
           "path": "internal/platform/gen/peer/server.gen.go",
-          "added": 932,
-          "removed": 426
+          "added": 962,
+          "removed": 456
         },
         {
           "path": "internal/platform/gen/pfed/server.gen.go",
@@ -619,18 +619,18 @@
         },
         {
           "path": "pkg/client/access/client.gen.go",
-          "added": 1144,
-          "removed": 1145
+          "added": 1151,
+          "removed": 1152
         },
         {
           "path": "pkg/client/artifactory/client.gen.go",
-          "added": 3067,
-          "removed": 3059
+          "added": 3144,
+          "removed": 3136
         },
         {
           "path": "pkg/client/distribution/client.gen.go",
-          "added": 452,
-          "removed": 452
+          "added": 460,
+          "removed": 460
         },
         {
           "path": "pkg/client/event/client.gen.go",
@@ -644,8 +644,8 @@
         },
         {
           "path": "pkg/client/peer/client.gen.go",
-          "added": 129,
-          "removed": 130
+          "added": 136,
+          "removed": 137
         },
         {
           "path": "pkg/client/pfed/client.gen.go",
