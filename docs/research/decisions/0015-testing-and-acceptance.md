@@ -195,6 +195,16 @@ whose interesting paths are failures.
   conformance job as required checks.
 - `make cover` passes the thresholds with acceptance coverage merged.
 - A feature that deliberately injects each fault mode exists so the fakes are exercised.
+- Identity providers are protocol models, not vendor products (P21, revised ruling R1 and
+  owner decision 3, [#2628](https://github.com/weaveplatform/artifactweave/issues/2628)).
+  `internal/access/accesstest` models a SAML IdP, an OpenID Provider, the GitHub, Google
+  and Cloud Foundry UAA OAuth APIs, Crowd's REST API and a trusted reverse proxy, in
+  process on every OS; navikt's mock-oauth2-server, pinned by digest in
+  `pkg/containertest`, is the independently written provider that checks the relying party
+  was not written against the project's own issuer only. A vendor IdP container such as
+  Keycloak was rejected as heavy and needing its login form scraped
+  ([infraweave research 36 § 4.1](https://github.com/weaveplatform/infraweave/blob/294748e808148690af4cd7d2be3db68a32c07b1f/docs/research/reference/36-identity-provider-integration.md)). Each fault is proven
+  real by a self-test in which a correct client refuses it.
 
 ## References
 

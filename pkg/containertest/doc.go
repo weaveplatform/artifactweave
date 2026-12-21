@@ -49,6 +49,13 @@
 //     a certificate from a CA made per run (MailpitEndpoint.CA), with
 //     Messages and Clear over its message API, so mail tests check what an
 //     independent server received. Its second source is mirror.gcr.io.
+//   - OAuth2Mock and RunOAuth2Mock: navikt's mock-oauth2-server 8.1.0, a
+//     real OpenID Provider written independently of this project, whose
+//     every path segment is an issuer (OAuth2MockEndpoint.Issuer) and whose
+//     sign-in form takes a subject and claims (OAuth2MockEndpoint.SignIn).
+//     It serves TLS under a certificate it makes at start, which CAPEM
+//     carries. Its second source is the project's own copy on GHCR, made by
+//     .github/workflows/emulator-copy.yml as Azurite's is.
 //
 // # References
 //
@@ -72,6 +79,9 @@
 //     for mail test and quota warning delivery.
 //   - https://github.com/weaveplatform/artifactweave/issues/1924: the
 //     PostgreSQL server the multi-instance harness owns.
+//   - https://github.com/weaveplatform/artifactweave/issues/2628: navikt's
+//     mock-oauth2-server, the third-party OpenID Provider of P21's sign-in
+//     tests.
 //
 // # Status
 //
@@ -80,4 +90,5 @@
 // image pull and the second sources by issue 1448; Azurite's copy by issue
 // 1463; OpenLDAP by issue 1833 (P12); Mailpit by issue 1831; PostgreSQL by
 // issue 1924 (P13). P18 adds in-container PostgreSQL commands for backup and restore (issue 2357).
+// P21 adds navikt's mock-oauth2-server (issue 2628).
 package containertest

@@ -28,6 +28,14 @@ var tlsClientSites = map[string]string{
 	"internal/platform/outbound/proxy.go":                 "the fixed-origin client's TLS proxy",
 }
 
+// tlsServerFixtures build a tls.Config only to serve TLS, for test
+// fixtures that model a remote party. A server's configuration makes no
+// outbound client, so the revocation rule does not apply to it; a client
+// configuration or handshake in these files is still reported.
+var tlsServerFixtures = map[string]string{
+	"internal/access/accesstest/tls.go": "loopback TLS servers for the identity-provider fixtures",
+}
+
 var revocationOptions = map[string]string{
 	modulePath + "/internal/platform/outbound":            "ClientOptions",
 	modulePath + "/internal/access/adapters/ldap":         "Client",
@@ -81,6 +89,7 @@ func tlsViolations(rel string, source []byte) []string {
 	var problems []string
 	helper := strings.HasPrefix(rel, "internal/platform/revocation/")
 	site := tlsClientSites[rel] != "" || helper
+	server := tlsServerFixtures[rel] != ""
 	support := strings.HasPrefix(rel, "internal/artifacts/adapters/upstream/upstreamtest/") || strings.HasPrefix(rel, "internal/artifacts/adapters/upstream/fakeupstream/")
 	report := func(n ast.Node, what string) {
 		problems = append(problems, fmt.Sprintf("%v: %s; %s", fs.Position(n.Pos()), what, tlsClientRule))
@@ -89,7 +98,7 @@ func tlsViolations(rel string, source []byte) []string {
 		switch n := node.(type) {
 		case *ast.CompositeLit:
 			pkg, name := literalName(n.Type, imports, modulePath+"/"+path.Dir(rel))
-			if !site && (pkg == "crypto/tls" && name == "Config" || pkg == "net/http" && name == "Transport") {
+			if !site && (pkg == "crypto/tls" && name == "Config" && !server || pkg == "net/http" && name == "Transport") {
 				report(n, "new outbound TLS client site")
 			}
 			if required, ok := revocationOptions[pkg]; ok && required == name && !hasRevocation(n) {
@@ -154,6 +163,21 @@ func TestUnitOutboundTLSClientRuleDetectsViolations(t *testing.T) {
  `
 	p := tlsViolations("internal/demo/client.go", []byte(src))
 	if len(p) != 3 || !strings.Contains(p[0], "new outbound TLS") || !strings.Contains(p[1], "missing Revocation") || !strings.Contains(p[2], "disabled revocation") {
+		t.Fatal(p)
+	}
+	// A server fixture may build a tls.Config to serve, but not configure
+	// a client or a handshake.
+	fixture := `package demo
+ import (
+  t "crypto/tls"
+  h "net/http"
+ )
+ var a=t.Config{}
+ var b=h.Transport{TLSClientConfig: &a}
+ var c=t.Client(nil, &a)
+ `
+	p = tlsViolations("internal/access/accesstest/tls.go", []byte(fixture))
+	if len(p) != 3 || !strings.Contains(p[0], "new outbound TLS") || !strings.Contains(p[1], "outbound TLS configuration") || !strings.Contains(p[2], "new TLS handshake") {
 		t.Fatal(p)
 	}
 }

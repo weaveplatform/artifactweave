@@ -2,7 +2,10 @@
 // store: the authenticator, the permission evaluator and the token service
 // that a running server builds, bound through access.New as app binds them,
 // so that a test authenticates and authorises without importing access
-// internals.
+// internals. It also holds the controlled identity providers P21's sign-in
+// tests run against: models of a SAML IdP, an OpenID Provider, the GitHub,
+// Google and Cloud Foundry UAA OAuth APIs, Crowd's REST API and a trusted
+// reverse proxy, each of which misbehaves on demand.
 //
 // # Role
 //
@@ -12,7 +15,11 @@
 // rule 1). It imports its own module root under rule 7's one named
 // exception, which lets a module's test kit <m>/<m>test import its own root
 // <m> and nothing wider. Tests that need access's answers without a store
-// use the access/api/accessapitest fakes instead.
+// use the access/api/accessapitest fakes instead. The identity-provider
+// fixtures are protocol-level models, not the session-level sign-in stub
+// of ID-03; they model the protocol, not any vendor's product (owner
+// decision 3), and stand in for a vendor IdP container (revised ruling
+// R1).
 //
 // # Inputs
 //
@@ -24,6 +31,12 @@
 //     and the platform's in-memory stores over one unit of work, or the
 //     test's own through Over.
 //   - The options: WithNow, WithTokens, WithTokenVerifier and WithSettings.
+//   - For the identity-provider fixtures, a testing.TB that each Start
+//     function fails on a key or server it cannot make and whose Cleanup
+//     stops the fixture; the identities a test queues (SAMLIdentity,
+//     Identity, OAuthUser), each with the faults it chooses; the service
+//     provider metadata a SAML provider trusts, the clients an issuer
+//     registers, Crowd's application and users, and the proxy's options.
 //
 // # Outputs
 //
@@ -55,6 +68,30 @@
 //     which a test outside access may not import.
 //   - The permission, user and group wire converters for bundled-schema
 //     contract tests, forwarded to the access model.
+//   - StartSAMLIdP: a pair, Primary and Other, of SAMLProvider, which serves
+//     signed metadata (Metadata, MetadataURL), answers AuthnRequests by
+//     HTTP-Redirect or HTTP-POST (SignIn), records them (Requests), answers
+//     IdP-initiated Responses (Unsolicited), and injects SAMLFaults:
+//     wrong-signature, wrapped-assertion, wrong-issuer, wrong-audience,
+//     expired, replayed-assertion, wrong-in-response-to, unsigned and sha1.
+//   - StartIssuer: a pair, Primary and Other, of OIDCProvider, with
+//     discovery, a JWKS with x5c and x5t#S256, the code flow with PKCE,
+//     userinfo, Rotate, Requests and SignIn, and the Faults wrong-nonce,
+//     wrong-issuer, wrong-audience, hs256, alg-none, unknown-kid, empty-sub,
+//     no-auth-time, old-auth-time and rotated-key.
+//   - StartGitHub, StartGoogle and StartUAA: an OAuthProvider serving the
+//     type's authorize, token and user endpoints (AuthURL, TokenURL,
+//     APIURL), recording each request's redirect_uri, with the faults
+//     error-answer, wrong-state and missing-email.
+//   - StartCrowd: a Crowd model of authentication, sessions with validation
+//     factors, users, paged nested groups and the cookie configuration,
+//     with AddUser, IssueToken, ExpireToken, Fault (down, 5xx, slow) and
+//     Calls.
+//   - StartTrustedProxy: a Proxy asserting a remote-user header over plain
+//     HTTP, optionally passing the client's header, forging forwarded
+//     headers, duplicating the header and dialing from a chosen loopback
+//     source, with URL and Requests.
+//   - Every fixture but the proxy: URL, CAPEM, CertPool and Calls.
 //
 // # Invariants
 //
@@ -72,6 +109,16 @@
 //     running the test, where handlers may run.
 //   - Every answer reads the store when it is asked for, so what a test
 //     stores after building the kit applies from its next call.
+//   - Every identity-provider fixture but the proxy serves TLS on loopback
+//     under a CA made for it alone, so a client trusting one fixture's
+//     CertPool is refused by every other. The proxy serves plain HTTP,
+//     because HTTP SSO trusts the TCP peer.
+//   - Keys are generated in each Start function, never committed.
+//   - A fixture never validates what a client must validate: it only signs
+//     and misbehaves. A fault named for an issuer still signs with the
+//     trusted key, so only the issuer check can refuse it.
+//   - The fixtures expose plain types, so test packages import accesstest
+//     and no access internals (decision 0044).
 //
 // # References
 //
@@ -91,6 +138,14 @@
 //   - Plan: docs/implementation/plan.md#p9d-modular-monolith-migration, "ACC
 //     tickets (access module)".
 //   - https://github.com/weaveplatform/artifactweave/issues/1007
+//   - The identity-provider fixtures:
+//     https://github.com/weaveplatform/artifactweave/issues/2628, ruling R8
+//     (the SAML hardening the faults cover) and decision 0015
+//     ("Verification"): protocol models stand in for vendor IdPs.
+//   - The OAuth models' paths: JFrog's OAuth SSO page,
+//     docs.jfrog.com/administration/docs/oauth-sso, "Add a New OAuth
+//     Provider" (read 2026-12-21). Crowd's shapes: Atlassian's "Crowd REST
+//     Resources" and "JSON Requests and Responses" (read 2026-12-21).
 //
 // # Status
 //
@@ -99,7 +154,9 @@
 // builds over the access module's and the platform's in-memory adapters
 // (https://github.com/weaveplatform/artifactweave/issues/1098). The record
 // and port aliases serve the tests that named access internals
-// (https://github.com/weaveplatform/artifactweave/issues/1100).
+// (https://github.com/weaveplatform/artifactweave/issues/1100). The
+// identity-provider fixtures are implemented P21
+// (https://github.com/weaveplatform/artifactweave/issues/2628).
 //
 // # Testing
 //
@@ -136,4 +193,44 @@
 //     restrictions apply.
 //   - TestUnitErrLoginSuspended: a suspended login matches
 //     ErrLoginSuspended until the kit's clock passes the suspension.
+//
+// The identity-provider fixtures' own tests. Each fault is proven by a
+// minimal client written in the test:
+//
+//   - TestUnitSAMLIdPFaults: crewjam/saml's ParseResponse accepts the clean
+//     answer and refuses wrong-signature, wrapped-assertion, wrong-issuer,
+//     wrong-audience, expired, wrong-in-response-to and unsigned, each for
+//     its own reason. ParseResponse alone accepts replayed-assertion and
+//     sha1, which shows each is otherwise valid; the test's replay set
+//     refuses the first and its signature-algorithm check the second, as do
+//     the library's opt-in ReplayCache and RejectSHA1Signatures.
+//   - TestUnitSAMLIdPWrappedAssertionShape: the XSW fault wraps the signed
+//     assertion inside an unsigned one naming mallory.
+//   - TestUnitSAMLIdPBindingsAndRequests: signed metadata, both bindings,
+//     recorded requests, unsolicited Responses and the refusals.
+//   - TestUnitSAMLIdPSHA1Sum: the SHA-1 the fault signs with matches
+//     crypto/sha1.
+//   - TestUnitIssuerFaults: go-oidc's verifier refuses wrong-issuer,
+//     wrong-audience, hs256, alg-none, unknown-kid and rotated-key; the
+//     test's nonce, subject and auth_time checks, which go-oidc leaves to
+//     its caller, refuse wrong-nonce, empty-sub, no-auth-time and
+//     old-auth-time; the clean sign-in is accepted.
+//   - TestUnitIssuerRotatedKeyNeedsAFreshKeySet: a cached key set still
+//     accepts the dropped key, and the JWKS publishes two keys after two
+//     rotations.
+//   - TestUnitIssuerEnforcesPKCE: a mismatched code_verifier is refused
+//     with invalid_grant, and the matching one succeeds.
+//   - TestUnitIssuerEndpoints: userinfo, and the refusals of authorize and
+//     token.
+//   - TestUnitOAuthProviders and TestUnitOAuthProvidersGitHub: a sign-in
+//     through each model, its user document and each fault.
+//   - TestUnitCrowdModel: every endpoint and fault toggle, with call
+//     counts.
+//   - TestUnitTrustedProxy and TestUnitTrustedProxyBadTarget: the header
+//     overwritten by default, passed through on request, another spelling
+//     passed through, forged forwarded headers, duplicates, and the
+//     loopback source on Linux.
+//   - TestUnitFixturesTLS: a client from each fixture's CertPool or CAPEM
+//     verifies it, a client trusting another fixture is refused, and the
+//     request is counted.
 package accesstest

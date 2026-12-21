@@ -917,6 +917,7 @@ digest, as #1321 asks of every CI download:
 | MinIO | `cgr.dev/chainguard/minio` | `docker.io/chainguard/minio`, Chainguard's copy |
 | fake-gcs-server | `fsouza/fake-gcs-server` (Docker Hub) | `mirror.gcr.io/fsouza/fake-gcs-server`, Google's cache of Docker Hub |
 | Azurite | `mcr.microsoft.com/azure-storage/azurite` | `ghcr.io/weaveplatform/artifactweave-emulators/azurite`, the project's own copy |
+| mock-oauth2-server | `ghcr.io/navikt/mock-oauth2-server` | `ghcr.io/weaveplatform/artifactweave-emulators/mock-oauth2-server`, the project's own copy |
 
 A pull by digest is checked against that digest, so both sources give the same bytes. When
 every source fails, the start fails with each registry's error, and the next start tries
@@ -967,6 +968,41 @@ makes the package public once:
 Until the copy can be pulled anonymously, `TestAccAzuriteStartsFromItsCopy` in
 `pkg/containertest` skips and says so. Once it can, the test starts Azurite with its first
 source replaced by an unresolvable `mcr.invalid` host, so the copy is the only source.
+
+The workflow's `mock-oauth2-server` job copies navikt's mock-oauth2-server the same way. It
+reads `oauth2MockDigest`, `OAuth2MockImage`, `oauth2MockCopy` and `oauth2MockCopyTag` from
+`pkg/containertest/oauth2mock.go`, and runs whenever that file changes. navikt publishes
+only on `ghcr.io/navikt`, so the copy is its second source. Its package,
+`artifactweave-emulators/mock-oauth2-server`, is new, so after the first push to main makes
+it, an organisation owner makes it public with the steps above, at
+<https://github.com/orgs/weaveplatform/packages/container/package/artifactweave-emulators%2Fmock-oauth2-server>
+and with the package name `artifactweave-emulators/mock-oauth2-server`. Until then
+`TestAccOAuth2MockStartsFromItsCopy` skips and says so.
+
+## Identity-provider fixtures
+
+P21's sign-in tests run against fixtures that speak each protocol and misbehave on demand,
+not against a vendor's identity provider (revised ruling R1; Keycloak was rejected as heavy
+and needing its login form scraped). Each is labelled a model of the protocol in its doc
+comment. All but navikt run in process on every OS, so the sign-in tickets' unit proofs stay
+cross-platform:
+
+| Fixture | Where | What |
+|---|---|---|
+| SAML IdP | `internal/access/accesstest/samlidp.go` | Two providers, `Primary` and `Other`, on x/samlidp; nine faults covering ruling R8 |
+| OIDC issuer | `internal/access/accesstest/oidc.go` | Two issuers with discovery, JWKS, code flow with PKCE and userinfo; ten faults |
+| GitHub, Google, UAA | `internal/access/accesstest/oauthproviders.go` | Each type's authorize, token and user endpoints at JFrog's default paths |
+| Crowd | `internal/access/accesstest/crowd.go` | A model of Crowd's usermanagement REST API |
+| Trusted proxy | `internal/access/accesstest/proxy.go` | A reverse proxy that asserts a remote-user header, over plain HTTP |
+| navikt | `pkg/containertest/oauth2mock.go` | `ghcr.io/navikt/mock-oauth2-server:8.1.0` by digest (needs Docker); an independent OpenID Provider |
+
+Every in-process fixture but the proxy serves TLS under a CA of its own, returned as
+`CAPEM()` and `CertPool()`, so a client that trusts one is refused by the others. The
+self-tests prove each fault is refused by a correct client; the SAML client is crewjam/saml's
+`ParseResponse` plus a replay set and a signature-algorithm check of the test's own, and the
+OIDC client is go-oidc's verifier plus the nonce, subject and `auth_time` checks go-oidc
+leaves to its caller. `identity-fixtures.feature`, tagged `@idp_fixtures`, is a smoke check
+of the fixtures alone; the sign-in tickets' features prove the server against them.
 
 ## Package clients in acceptance
 
@@ -2157,6 +2193,7 @@ The `release-image-smoke` artifact retains the item results and both service log
 | `make test` | Run anchored `TestUnit` tests and the reviewed fuzz seed corpora; CI supplies the affected package list and exact name expression |
 | `make accept-go` | Run anchored `TestAcc` package tests on Linux and write `cover/accept-go`; CI supplies the affected package list and exact name expression |
 | `make accept` | The acceptance job (needs Docker). `ARTIFACTWEAVE_JF_BIN`, `ARTIFACTWEAVE_CRANE_BIN`, `ARTIFACTWEAVE_ORAS_BIN`, `ARTIFACTWEAVE_COSIGN_BIN`, `ARTIFACTWEAVE_HELM_BIN` and `ARTIFACTWEAVE_TERRAFORM_BIN` name the pinned `jf` (`.github/actions/jfrog-cli`) and `crane`, `oras`, `cosign`, `helm` and `terraform` (`.github/actions/registry-clients`); their scenarios skip without them, and the `docker` scenarios run on Linux only, where the daemon shares the binary's 127.0.0.1. `ARTIFACTWEAVE_NODE_IMAGE`, `ARTIFACTWEAVE_NPM12_IMAGE`, `ARTIFACTWEAVE_MAVEN_IMAGE`, `ARTIFACTWEAVE_MAVEN39_IMAGE`, `ARTIFACTWEAVE_PYTHON_IMAGE`, `ARTIFACTWEAVE_DOTNET_IMAGE` and `ARTIFACTWEAVE_DOTNET10_IMAGE` name the npm 11, npm 12, Maven 3.10, Maven 3.9, Python, newest .NET and .NET 10 images built from `test/acceptance/clients`, and their scenarios skip without them or off Linux. `jf npm`, `jf mvn` and `jf gradle` run the `npm`, `mvn` and `gradle` on `PATH` and skip without them. `ARTIFACTWEAVE_ACCEPT_TAGS` takes a godog tag expression, such as `~@gradle`. `ARTIFACTWEAVE_MAVEN_TOOLS` names the verified build-tool object cache; run `clients/maven-tools.py prepare` before Maven scenarios. The `@go` scenarios need only `go` on `PATH` |
+| `GOWORK=off ARTIFACTWEAVE_ACCEPT_TAGS=@idp_fixtures go test -count=1 -v -run '^TestAccFeatures$' ./test/acceptance/` | The identity-provider fixtures' smoke scenarios (`identity-fixtures.feature`). The navikt scenario needs Docker; on macOS also set `ARTIFACTWEAVE_ACCEPT_LOCAL=1`. See [Identity-provider fixtures](#identity-provider-fixtures) |
 | `make oci-conformance` | The OCI conformance job (needs network the first time, to fetch and build the suite into `.tools/`); reports in `oci-report/` |
 | `make generate` | Regenerate servers and clients; CI fails on drift |
 | `make terraform TERRAFORM_MODE=apply` | The terraform job (needs `terraform`; without the mode it only validates) |
