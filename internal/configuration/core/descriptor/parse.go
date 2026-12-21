@@ -87,6 +87,9 @@ type Patch struct {
 	// LDAP are the security.ldapSettings connections, written through
 	// access's LDAPSettings.
 	LDAP []accessapi.LDAPChange
+	// OAuth is the security.oauthSettings section, written through access's
+	// OAuthSettings; nil when the document does not name it.
+	OAuth *accessapi.OAuthChange
 	// LDAPGroups are the security.ldapGroupSettings entries, written through
 	// access's LDAPGroupSettings; LDAPGroupsCleared is the whole section set
 	// to null, which deletes every group setting.

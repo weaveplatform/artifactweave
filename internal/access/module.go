@@ -10,6 +10,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
+	"github.com/weaveplatform/artifactweave/internal/access/core/oauth"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/access/core/session"
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
@@ -114,6 +115,7 @@ func New(d Deps) (*Module, error) {
 			LDAPGroups:             LDAPGroupSettingsOf(d.Store, d.External),
 			Crowd:                  CrowdSettingsOf(d.Store),
 			SAML:                   SAMLSettingsOf(d.Store),
+			OAuth:                  OAuthSettingsOf(d.Store),
 			Security:               securityPolicies{st: d.Store, a: d.Authenticator},
 			IdentityApplier:        IdentityApplierOf(d.Store),
 			Settings:               d.Settings,
@@ -295,6 +297,17 @@ func CrowdSettingsOf(st Store) accessapi.CrowdSettings { return crowdSettings{st
 // SAMLSettingsOf returns the SAML settings binding over st alone, for the
 // same callers as LDAPSettingsOf.
 func SAMLSettingsOf(st Store) accessapi.SAMLSettings { return samlSettings{st: st} }
+
+// OAuthSettingsOf returns the OAuth SSO settings binding over st alone, for
+// code that holds a store before any module exists, such as config apply and
+// the bootstrap descriptor. The errors are the core service's.
+func OAuthSettingsOf(st Store) accessapi.OAuthSettings { return oauthSettings{st: st} }
+
+// OAuthSourceOf returns the revisioned OAuth settings source over st, which
+// sign-in (OAUTH-02) reads. Its Snapshot opens its own guarded transaction.
+func OAuthSourceOf(st Store) oauth.Source {
+	return oauth.Service{Configs: st.Configs(), Tx: st, Guard: st.Projects().Guard}
+}
 
 // SecurityPoliciesOf returns the baseline security policy binding over st
 // alone, for code that holds a store before any module exists, such as config

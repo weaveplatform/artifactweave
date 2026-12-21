@@ -119,6 +119,11 @@
 //     the refusal SAMLInvalid (saml.go): the SAML identity-provider settings
 //     the configuration descriptor plans and applies. They are stored; sign-in
 //     arrives with SAML-02.
+//   - OAuthSettings, with OAuthGeneral, OAuthProvider, OAuthChange,
+//     OAuthProviderChange, OAuthResult and its OAuthOutcome, and the refusal
+//     OAuthInvalid: the OAuth SSO settings the descriptor plans and applies
+//     and GET /artifactory/api/oauth reads, never a client secret. They are
+//     stored; sign-in arrives with OAUTH-02.
 //   - SecurityPolicies, with SecurityPolicy, PasswordEncryption and the
 //     refusal SecurityPolicyInvalid: the lock, expiration and password
 //     encryption policies the configuration descriptor applies and exports.

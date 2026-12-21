@@ -31,10 +31,19 @@ func ValidNativeOrigin(origin string) bool {
 	if u.Scheme != "http" {
 		return false
 	}
-	if u.Hostname() == "localhost" {
+	return LoopbackHost(u.Hostname())
+}
+
+// LoopbackHost reports whether host, as url.URL.Hostname returns it (brackets
+// stripped), is the local-development exception ADR 0019 grants plain http:
+// exactly "localhost", or an address netip accepts as loopback. The match is
+// case-sensitive: an upper-case LOCALHOST is not loopback here, as it never
+// was for native origins, which must already be lower-case.
+func LoopbackHost(host string) bool {
+	if host == "localhost" {
 		return true
 	}
-	ip, err := netip.ParseAddr(u.Hostname())
+	ip, err := netip.ParseAddr(host)
 	return err == nil && ip.IsLoopback()
 }
 
