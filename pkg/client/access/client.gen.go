@@ -984,7 +984,7 @@ type HashicorpVaultMount struct {
 // HashicorpVaultMountType Optional within this object. Secret engine version: KV1 or KV2.
 type HashicorpVaultMountType string
 
-// HttpSsoConfiguration HTTP single sign-on settings for an authenticating reverse proxy. Stored and returned as set, and inert until HTTP SSO login lands; http_sso_proxied has no effect before then. The reverse proxies trusted to assert the user are an application setting (http_sso.trusted_proxies), never part of this object.
+// HttpSsoConfiguration HTTP single sign-on settings for an authenticating reverse proxy. With http_sso_proxied true, a request whose TCP peer is in the application setting http_sso.trusted_proxies, never part of this object, signs in the user its remote_user_request_variable header names; the header is removed from every request.
 type HttpSsoConfiguration struct {
 	// AllowUserToAccessProfile Optional within this object. Whether proxied users may open their own profile.
 	AllowUserToAccessProfile *bool `json:"allow_user_to_access_profile,omitempty"`
@@ -3305,7 +3305,7 @@ type ClientInterface interface {
 
 	// UpsertHttpSsoConfigurationWithBody Set the HTTP single sign-on configuration
 	//
-	// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
+	// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The change applies to the next request. http_sso_proxied true is refused with 400 while the application setting http_sso.trusted_proxies is empty. Enabling it while the internal password switch was never written turns internal password login off, as for LDAP. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -3314,7 +3314,7 @@ type ClientInterface interface {
 
 	// UpsertHttpSsoConfiguration Set the HTTP single sign-on configuration
 	//
-	// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
+	// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The change applies to the next request. http_sso_proxied true is refused with 400 while the application setting http_sso.trusted_proxies is empty. Enabling it while the internal password switch was never written turns internal password login off, as for LDAP. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5349,7 +5349,7 @@ func (c *Client) GetHttpSsoConfiguration(ctx context.Context, reqEditors ...Requ
 
 // UpsertHttpSsoConfigurationWithBody Set the HTTP single sign-on configuration
 //
-// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
+// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The change applies to the next request. http_sso_proxied true is refused with 400 while the application setting http_sso.trusted_proxies is empty. Enabling it while the internal password switch was never written turns internal password login off, as for LDAP. Requires a platform admin.
 //
 // Takes any type of body and a specified content type.
 //
@@ -5368,7 +5368,7 @@ func (c *Client) UpsertHttpSsoConfigurationWithBody(ctx context.Context, content
 
 // UpsertHttpSsoConfiguration Set the HTTP single sign-on configuration
 //
-// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
+// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The change applies to the next request. http_sso_proxied true is refused with 400 while the application setting http_sso.trusted_proxies is empty. Enabling it while the internal password switch was never written turns internal password login off, as for LDAP. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15540,7 +15540,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpsertHttpSsoConfigurationWithBodyWithResponse Set the HTTP single sign-on configuration
 	//
-	// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
+	// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The change applies to the next request. http_sso_proxied true is refused with 400 while the application setting http_sso.trusted_proxies is empty. Enabling it while the internal password switch was never written turns internal password login off, as for LDAP. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15549,7 +15549,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpsertHttpSsoConfigurationWithResponse Set the HTTP single sign-on configuration
 	//
-	// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
+	// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The change applies to the next request. http_sso_proxied true is refused with 400 while the application setting http_sso.trusted_proxies is empty. Enabling it while the internal password switch was never written turns internal password login off, as for LDAP. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -31913,7 +31913,7 @@ func (c *ClientWithResponses) GetHttpSsoConfigurationWithResponse(ctx context.Co
 
 // UpsertHttpSsoConfigurationWithBodyWithResponse Set the HTTP single sign-on configuration
 //
-// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
+// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The change applies to the next request. http_sso_proxied true is refused with 400 while the application setting http_sso.trusted_proxies is empty. Enabling it while the internal password switch was never written turns internal password login off, as for LDAP. Requires a platform admin.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -31928,7 +31928,7 @@ func (c *ClientWithResponses) UpsertHttpSsoConfigurationWithBodyWithResponse(ctx
 
 // UpsertHttpSsoConfigurationWithResponse Set the HTTP single sign-on configuration
 //
-// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
+// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The change applies to the next request. http_sso_proxied true is refused with 400 while the application setting http_sso.trusted_proxies is empty. Enabling it while the internal password switch was never written turns internal password login off, as for LDAP. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

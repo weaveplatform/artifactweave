@@ -110,8 +110,8 @@
 // the connections the Access LDAP API serves. CFG-04: the security policy
 // binding, through which the descriptor writes the lock, expiration and
 // password encryption policies the REST APIs write, with their rules. P21
-// (HSSO-01): the HTTP SSO settings binding over access/core/httpsso, stored and
-// inert until HTTP SSO login.
+// (HSSO-01, HSSO-02): the HTTP SSO settings binding over access/core/httpsso,
+// which HTTP SSO login reads.
 // P14 AFED-01 (#2003): IdentityApplierOf, the IdentityApplier binding over
 // access/core/identitysync (bind_identity_federation.go); the IdentityFeed
 // is bound on the composite store.

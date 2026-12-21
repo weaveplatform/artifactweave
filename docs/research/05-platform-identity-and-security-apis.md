@@ -486,7 +486,7 @@ padding (`cliSafe`, `internal/auth/token/jwt.go`; decision 0005, "As implemented
 | GET / PUT / PATCH / DELETE | `/access/api/v1/scim/v2/Users/{id}`, `/Groups/{id}` | 200 / 204 | currently 501, P22 |
 | GET / POST / PUT / DELETE | `/access/api/v1/saml[/{name}]` | 200 / **201** / 204 | plus `/saml/general_settings` `{enable,certificateIsPresent}`; settings are stored, sign-in arrives with SAML-02; see [SAML settings](#saml-settings) |
 | GET / POST / PUT | `/access/api/v1/ldap/settings` | 200 / **201** | plus `GET` and `DELETE /settings/{key}` (204); see [LDAP connections](#ldap-connections). `POST /settings/test` (LDAP-02) 204 or 400, see [LDAP login](#ldap-login); the group settings `/ldap/groups[/{name}]`, `strategy`, `search`, `import` and `{name}/refresh` (LDAP-03), see [LDAP groups](#ldap-groups) |
-| GET / PUT | `/access/api/v1/httpsso` | 200 | the five HTTP SSO settings, stored and inert until HTTP SSO login lands (HSSO-02); see [HTTP SSO settings](#http-sso-settings) |
+| GET / PUT | `/access/api/v1/httpsso` | 200 | the five HTTP SSO settings, read by [HTTP SSO login](#http-sso-login) (HSSO-02); see [HTTP SSO settings](#http-sso-settings) |
 | GET / PUT | `/access/api/v1/crowd` | 200 | the Crowd settings, stored and inert until Crowd login lands (CRWD-01, P21); see [Crowd settings](#crowd-settings) |
 | GET / PUT | `/access/api/v1/config/security/authentication/basic_authentication_enabled` | 200 | `{"enabled":true}`; internal passwords only, see [internal password login](#internal-password-login) |
 | PUT / PATCH | `/access/api/v1/config/security/password_policy` | **204** | `{uppercase,lowercase,digit,special_char,length,not_match_old}`; PUT overwrites all, PATCH is partial; no body |
@@ -644,10 +644,10 @@ field, so the two never disagree on the wire) and `syncLdapGroups false`.
 
 Local rules, each **[I]**:
 
-- **Inert.** The settings are stored, `http_sso_proxied: true` included, and nothing reads
-  the switch until HTTP SSO login lands (HSSO-02, ruling R10): no request header becomes a
-  user, no federated provider is registered, and the internal password switch is never
-  written.
+- **Read by HTTP SSO login** (HSSO-02, [below](#http-sso-login)), which replaced ruling
+  R10's inert settings. `PUT` with `http_sso_proxied: true` answers 400 with
+  `http_sso_proxied: HTTP SSO needs http_sso.trusted_proxies` while the trust list is empty,
+  as the descriptor does under `httpSsoProxied`. A change applies to the next request.
 - A read before any write answers 200 with the defaults and writes nothing. `PUT` replaces
   the whole document: a field it leaves out takes its default.
 - `remote_user_request_variable` is a non-empty RFC 9110 field-name token of at most 128
@@ -659,7 +659,7 @@ Local rules, each **[I]**:
   against misconfiguration; peer trust is the boundary. `REMOTE_USER`, 7.x's default,
   contains an underscore and is accepted; nginx drops such headers unless
   `underscores_in_headers on` is set
-  ([reverse proxy](../operations/reverse-proxy.md#http-sso-not-yet-available)).
+  ([reverse proxy](../operations/reverse-proxy.md#http-sso)).
 - **Trusted proxies are an application setting**, `http_sso.trusted_proxies` (a list of CIDR
   prefixes in the strict YAML configuration, with flag, environment and file precedence;
   [configuration reference](../operations/configuration-reference.md)). 7.x has no such
@@ -672,6 +672,51 @@ Local rules, each **[I]**:
 - The XML export carries no `httpSsoSettings`: no `artifactory.xsd` is in the repository and
   7.x is closed source; research 06 records the same for `ldapSettings` and
   `ldapGroupSettings`. Read the settings at `GET /access/api/v1/httpsso`.
+
+### HTTP SSO login
+
+Sources: JFrog's [HTTP SSO](https://docs.jfrog.com/administration/docs/http-sso) page and
+the settings above. 7.x is closed source, so everything below that the page does not say is
+**[I]**. Implemented by HSSO-02
+([#2635](https://github.com/weaveplatform/artifactweave/issues/2635)).
+
+- **Trust is the TCP peer.** A request may sign in by header only when its connection's peer
+  address (IPv4-mapped addresses unmapped) is in `http_sso.trusted_proxies` and
+  `http_sso_proxied` is true. `X-Forwarded-For`, `Forwarded` and `X-Real-IP` never decide
+  the peer, and the router never installs chi's `middleware.RealIP` (a layout test
+  enforces it). **[I]**
+- **The header never travels.** `REMOTE_USER` and the configured
+  `remote_user_request_variable`, in every spelling (case-insensitive, `-` and `_` alike),
+  are removed from every request before routing, from any peer and whatever the settings,
+  so no handler, log or remote repository's upstream request sees them. When the settings
+  cannot be read, the last known variable and `REMOTE_USER` are still removed and no request
+  signs in by header. **[I]**
+- **Refused values.** More than one value or spelling, an empty or blank value, more than 256
+  bytes, or a byte below 0x20 or 0x7f answer 401 with the challenge, without asking anyone.
+  **[I]**
+- **Precedence.** Explicit credentials (Basic, a bearer or API key, a session) are
+  authenticated as without HTTP SSO, and a failed one is refused without consulting the
+  header. The header is read only when no credential was presented. **[I]**
+- **The internal administrator** is never signed in by header, in any case of its name
+  (decision 11): the external identity's linking refuses an administrator of another realm.
+  The refusal answers 401 and counts no failed login. **[I]**
+- **Users.** The name is folded (`model.FoldUsername`) and published as an externally asserted
+  identity in the `http-sso` realm: created while `auto_create_user` is on, transient
+  otherwise, and a stored user of that name is signed in with its realm unchanged. A locked or
+  disabled user answers 401. `allow_user_to_access_profile` is the profile-updatable flag.
+- **LDAP groups.** With `sync_ldap_groups`, the user's groups are read from the enabled LDAP
+  group settings, as LDAP login reads them, and replace the user's memberships of `ldap`-realm
+  groups (owner decision 19, as 7.x replaces them); internal groups are kept. A directory that
+  cannot be read changes no membership.
+- **Caching.** A sign-in is remembered for five minutes per (name, settings revision), at most
+  4,096 at once; the settings are re-read at most every five seconds. A settings write through
+  `/access/api/v1/httpsso` or the descriptor drops both at once, so disabling applies to the
+  next request. **[I]**
+- **Internal passwords.** Enabling HTTP SSO while the internal password switch
+  (`security.basic_auth_enabled`) was never written writes it off, as enabling LDAP does
+  (ruling R16); a written switch is kept. While HTTP SSO is enabled it counts as an external
+  provider, so an internal login does not write the switch back on.
+- **HTTP trailers** are never read as an identity: the middleware reads request headers only.
 
 ### LDAP login
 

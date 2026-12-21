@@ -68,6 +68,11 @@ type AuthnOptions struct {
 	// PublicRoutes holds "METHOD path" of the routes that answer without
 	// credentials while anonymous access is off.
 	PublicRoutes map[string]bool
+	// Asserted reports the principal a trusted reverse proxy asserted for
+	// the request, without credentials (httpsso.Trust.Asserted, HSSO-02):
+	// asserted false when none did, and an error for a refused assertion.
+	// Nil asserts none.
+	Asserted func(ctx context.Context) (p kernel.Principal, asserted bool, err error)
 }
 
 // Authenticate puts the request's principal in its context. It decides in
@@ -102,11 +107,17 @@ type AuthnOptions struct {
 //     every question through authn.DeciderFrom. The credential keepers add
 //     to its context first, in order. The principal's name goes to the
 //     access log (httpkit.NoteUser).
-//  6. Without credentials, a path that challenges anonymous requests
-//     answers 401 even while anonymous access is on (decision 0031).
-//  7. Otherwise the request acts as anonymous, authorised the same way,
+//  6. Without credentials, a user a trusted reverse proxy asserted
+//     (Asserted, HSSO-02) is authorised and kept as in 5; a refused
+//     assertion answers 401 with the challenge, and counts toward no lock.
+//     Explicit credentials always win over the assertion, which 5 has
+//     already acted on.
+//  7. Without credentials or an assertion, a path that challenges
+//     anonymous requests answers 401 even while anonymous access is on
+//     (decision 0031).
+//  8. Otherwise the request acts as anonymous, authorised the same way,
 //     when anonymous access is on.
-//  8. With anonymous access off, only public routes answer.
+//  9. With anonymous access off, only public routes answer.
 func Authenticate(o AuthnOptions) func(http.Handler) http.Handler {
 	skipped := func(r *http.Request) bool {
 		return slices.ContainsFunc(
@@ -138,24 +149,23 @@ func Authenticate(o AuthnOptions) func(http.Handler) http.Handler {
 					// (decision 0005).
 					err = kernel.ErrBadCredentials
 				}
-				var d accessapi.Decider
-				if err == nil {
-					p, d, err = authorize(ctx, o, p, p.Anonymous)
-				} else if who, ok := expiredRefresh(ctx, o.Auth, r, err); ok {
-					next.ServeHTTP(w, r.WithContext(authn.WithExpiredToken(ctx, who)))
-					return
-				}
 				if err != nil {
-					httpkit.WriteErr(w, r, entryPoint(r, err))
+					if who, ok := expiredRefresh(ctx, o.Auth, r, err); ok {
+						next.ServeHTTP(w, r.WithContext(authn.WithExpiredToken(ctx, who)))
+						return
+					}
+				}
+				serveVerified(w, r, next, o, p, err)
+				return
+			}
+			if o.Asserted != nil {
+				if p, asserted, err := o.Asserted(ctx); asserted {
+					if err == nil && p.Registry != nil && !o.RegistryPath(r.URL.Path) {
+						err = kernel.ErrBadCredentials
+					}
+					serveVerified(w, r, next, o, p, err)
 					return
 				}
-				httpkit.NoteUser(ctx, p.Name)
-				kept := ctx
-				for _, keep := range o.CredentialKeepers {
-					kept = keep(kept, r, p)
-				}
-				next.ServeHTTP(w, r.WithContext(accessapi.WithCaller(kept, p, d)))
-				return
 			}
 			if o.ChallengeAnonymous(r.URL.Path) {
 				// The registry challenges a request without credentials even
@@ -186,6 +196,36 @@ func Authenticate(o AuthnOptions) func(http.Handler) http.Handler {
 			}
 		})
 	}
+}
+
+// serveVerified is the tail of every verified request, presented
+// credentials and proxy assertions alike, so the two cannot drift: a
+// refusal err is written through entryPoint; otherwise p is authorised
+// once, named in the access log, passed through the credential keepers in
+// order, and served with its decider.
+func serveVerified(
+	w http.ResponseWriter,
+	r *http.Request,
+	next http.Handler,
+	o AuthnOptions,
+	p kernel.Principal,
+	err error,
+) {
+	ctx := r.Context()
+	var d accessapi.Decider
+	if err == nil {
+		p, d, err = authorize(ctx, o, p, p.Anonymous)
+	}
+	if err != nil {
+		httpkit.WriteErr(w, r, entryPoint(r, err))
+		return
+	}
+	httpkit.NoteUser(ctx, p.Name)
+	kept := ctx
+	for _, keep := range o.CredentialKeepers {
+		kept = keep(kept, r, p)
+	}
+	next.ServeHTTP(w, r.WithContext(accessapi.WithCaller(kept, p, d)))
 }
 
 // legacyPasswordChange is the legacy security API's password change. It

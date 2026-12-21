@@ -13,10 +13,12 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 )
 
+// httpSSODeps binds the HTTP SSO settings with one trusted proxy, as a
+// server configured with http_sso.trusted_proxies is.
 func httpSSODeps(t *testing.T, st applyStore) Deps {
 	t.Helper()
 	d := depsOf(t, st)
-	d.HTTPSSO = accesstest.Over(t, st).API().HTTPSSO
+	d.HTTPSSO = accesstest.Over(t, st, accesstest.WithHTTPSSO(1, nil)).API().HTTPSSO
 	return d
 }
 
@@ -123,6 +125,51 @@ func TestUnitDescriptorHTTPSSOSettings(t *testing.T) {
 		}
 	})
 
+	t.Run("enabling without a trust list names the descriptor's field and writes nothing", func(t *testing.T) {
+		db := inmem.New()
+		d := depsOf(t, db)
+		d.HTTPSSO = accesstest.Over(t, db).API().HTTPSSO
+		p, err := Parse([]byte("security:\n  httpSsoSettings:\n    httpSsoProxied: true\n"), noEnv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = Apply(ctx, d, p, now, false)
+		if !errors.Is(err, ErrInvalid) ||
+			!strings.Contains(err.Error(), "security.httpSsoSettings: httpSsoProxied: HTTP SSO needs http_sso.trusted_proxies") {
+			t.Fatal(err)
+		}
+		if all, _ := db.Configs().List(ctx, configdoc.ConfigHTTPSSO); len(all) != 0 {
+			t.Fatal("a refused enable was stored")
+		}
+	})
+
+	t.Run("a committed apply forgets once, a dry run and a refusal never", func(t *testing.T) {
+		db := inmem.New()
+		d := depsOf(t, db)
+		forgot := 0
+		d.HTTPSSO = accesstest.Over(t, db, accesstest.WithHTTPSSO(1, func() { forgot++ })).API().HTTPSSO
+		api := NewAPI(d).Descriptor
+		for _, c := range []struct {
+			doc    string
+			dryRun bool
+			want   int
+		}{
+			{"security:\n  httpSsoSettings:\n    httpSsoProxied: true\n", true, 0},
+			{"security:\n  httpSsoSettings:\n    remoteUserRequestVariable: Cookie\n", false, 0},
+			{"security:\n  httpSsoSettings:\n    httpSsoProxied: true\n", false, 1},
+			{"security:\n  anonAccessEnabled: true\n", false, 1},
+		} {
+			plan, err := api.Parse([]byte(c.doc), noEnv)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _ = api.Apply(ctx, plan, now, c.dryRun)
+			if forgot != c.want {
+				t.Fatalf("%q (dry run %v): forgotten %d times, want %d", c.doc, c.dryRun, forgot, c.want)
+			}
+		}
+	})
+
 	t.Run("failures", func(t *testing.T) {
 		db := inmem.New()
 		p, err := Parse([]byte("security:\n  httpSsoSettings:\n    httpSsoProxied: false\n"), noEnv)
@@ -174,3 +221,5 @@ func (failingHTTPSSO) Plan(context.Context, accessapi.HTTPSSOChange) (accessapi.
 func (failingHTTPSSO) Apply(context.Context, accessapi.HTTPSSOChange) (accessapi.HTTPSSOOutcome, error) {
 	return 0, errHTTPSSOApply
 }
+
+func (failingHTTPSSO) Forget() {}

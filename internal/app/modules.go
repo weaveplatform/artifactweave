@@ -11,6 +11,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/access"
 	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
+	accesshttpsso "github.com/weaveplatform/artifactweave/internal/access/adapters/httpsso"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
@@ -165,6 +166,12 @@ type moduleDeps struct {
 	scheduleClock func() time.Time
 
 	usageSampler *usage.Sampler
+
+	// httpSSO is the trusted-proxy middleware a committed HTTP SSO
+	// settings change invalidates, and httpSSOTrusted counts the trusted
+	// proxies enabling HTTP SSO needs.
+	httpSSO        *accesshttpsso.Trust
+	httpSSOTrusted func() int
 }
 
 // buildModules builds the access, federation, artifacts, configuration,
@@ -178,7 +185,8 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	}
 	acc, err := access.New(access.Deps{
 		Store: d.store, Authenticator: d.auth, Tokens: d.tokens, External: d.external,
-		SSOProviders:        nativeloginhttp.Registered{Source: d.signIn, Log: d.logging.Logger("artifactweave.access")},
+		SSOProviders:          nativeloginhttp.Registered{Source: d.signIn, Log: d.logging.Logger("artifactweave.access")},
+		HTTPSSOTrustedProxies: d.httpSSOTrusted, HTTPSSOChanged: d.httpSSO.Invalidate,
 		NativeRepository:    nativeRepository(d.store),
 		ProjectRepositories: repos.NewProjectRepositoryReader(d.store),
 		Settings:            cfg.Access(),

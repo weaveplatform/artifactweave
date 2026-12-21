@@ -99,6 +99,8 @@ Feature: Configuration descriptor
     When I GET "/artifactory/api/repositories/refused-local" as admin
     Then the response status is 404
 
+  # Enabling HTTP SSO needs http_sso.trusted_proxies, which this registry
+  # has none of; http-sso.feature enables it with one.
   Scenario: HTTP SSO settings from the descriptor read back through Access
     When I GET "/access/api/v1/httpsso" as admin
     Then the response status is 200
@@ -109,14 +111,21 @@ Feature: Configuration descriptor
       security:
         httpSsoSettings:
           httpSsoProxied: true
+      """
+    Then the response status is 400
+    And the response body contains "httpSsoProxied: HTTP SSO needs http_sso.trusted_proxies"
+    When I PATCH "/artifactory/api/system/configuration" as admin with YAML:
+      """
+      security:
+        httpSsoSettings:
           remoteUserRequestVariable: X-Remote-User
           noAutoUserCreation: true
       """
     Then the response status is 200
-    And the response body is "3 changes to config merged successfully"
+    And the response body is "2 changes to config merged successfully"
     When I GET "/access/api/v1/httpsso" as admin
     Then the response status is 200
-    And the JSON field "http_sso_proxied" equals "true"
+    And the JSON field "http_sso_proxied" equals "false"
     And the JSON field "remote_user_request_variable" equals "X-Remote-User"
     And the JSON field "auto_create_user" equals "false"
     When I PATCH "/artifactory/api/system/configuration" as admin with YAML:

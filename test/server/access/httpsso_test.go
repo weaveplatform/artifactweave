@@ -2,13 +2,9 @@ package access_test
 
 import (
 	"encoding/json"
-	"net"
 	"net/http"
-	"net/http/httptest"
-	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
@@ -199,68 +195,4 @@ func TestAccHTTPSSOSettingsAuthority(t *testing.T) {
 	}
 	tok := w.bearer(t, "admin", "")
 	w.call(t, http.MethodPut, httpSSOPath, tok, `{"http_sso_proxied":false}`, http.StatusOK, nil)
-}
-
-// TestAccHTTPSSOSettingsLeaveInternalPasswords: while HTTP SSO is inert
-// (ruling R10), storing http_sso_proxied true neither turns the internal
-// password switch off nor makes a REMOTE_USER header a login. Every call
-// authenticates with an access token, never Basic: an internal Basic login
-// rewrites the switch at the base (authn.forceInternalPasswords), so a Basic
-// read could change the value it reads.
-func TestAccHTTPSSOSettingsLeaveInternalPasswords(t *testing.T) {
-	const sw = "/access/api/v1/config/security/authentication/basic_authentication_enabled"
-	for _, written := range []bool{false, true} {
-		name := "unwritten"
-		if written {
-			name = "written_off"
-		}
-		t.Run(name, func(t *testing.T) {
-			w := httpSSOWorld(t)
-			tok := w.bearer(t, "admin", "")
-			want := true
-			if written {
-				want = false
-				w.call(t, http.MethodPut, sw, tok, `{"enabled":false}`, http.StatusOK, nil)
-			}
-			w.call(t, http.MethodPut, httpSSOPath, tok, `{"http_sso_proxied":true}`, http.StatusOK, nil)
-			var st struct{ Enabled *bool }
-			w.call(t, http.MethodGet, sw, tok, "", http.StatusOK, &st)
-			if st.Enabled == nil || *st.Enabled != want {
-				t.Fatalf("the internal password switch is %v, want %v", st.Enabled, want)
-			}
-			// The anonymous answer: no principal came from the header.
-			rec := do(t, w.h, http.MethodGet, httpSSOPath, map[string]string{"REMOTE_USER": "alice"}, "")
-			mustStatus(t, rec, http.StatusUnauthorized, "REMOTE_USER from the test client's peer")
-		})
-	}
-	// A client that dials from another loopback address is another TCP peer.
-	t.Run("second_peer", func(t *testing.T) {
-		if runtime.GOOS != "linux" {
-			t.Skip("only Linux routes all of 127.0.0.0/8 to loopback without setup")
-		}
-		w := httpSSOWorld(t)
-		w.call(t, http.MethodPut, httpSSOPath, w.bearer(t, "admin", ""), `{"http_sso_proxied":true}`, http.StatusOK, nil)
-		srv := httptest.NewServer(w.h)
-		t.Cleanup(srv.Close)
-		client := &http.Client{
-			Timeout: 10 * time.Second,
-			Transport: &http.Transport{
-				DialContext: (&net.Dialer{LocalAddr: &net.TCPAddr{IP: net.IPv4(127, 0, 0, 2)}}).DialContext,
-			},
-		}
-		t.Cleanup(client.CloseIdleConnections)
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+httpSSOPath, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.Header.Set("REMOTE_USER", "alice")
-		resp, err := client.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("REMOTE_USER from a second loopback peer: status %d, want 401", resp.StatusCode)
-		}
-	})
 }

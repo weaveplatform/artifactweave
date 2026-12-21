@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
@@ -12,6 +13,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	accessgen "github.com/weaveplatform/artifactweave/internal/platform/gen/access"
+	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 )
 
 // TestUnitHTTPSSOSettingsRechecksCurrentAdministrator: the middleware let an
@@ -28,7 +30,10 @@ func TestUnitHTTPSSOSettingsRechecksCurrentAdministrator(t *testing.T) {
 			return &accessapitest.Decider{Admin: adminNow}, nil
 		}},
 	}
-	s := AccessService{accessState{deps: Deps{Store: db, API: api}}}
+	changed := 0
+	s := AccessService{accessState{deps: Deps{
+		Store: db, API: api, HTTPSSOTrustedProxies: func() int { return 1 }, HTTPSSOChanged: func() { changed++ },
+	}}}
 	body := &accessgen.HttpSsoConfiguration{HttpSsoProxied: ptrTo(true)}
 	write := func() error {
 		_, err := s.UpsertHttpSsoConfiguration(ctx, accessgen.UpsertHttpSsoConfigurationRequestObject{Body: body})
@@ -43,12 +48,19 @@ func TestUnitHTTPSSOSettingsRechecksCurrentAdministrator(t *testing.T) {
 			t.Fatalf("%s by a demoted administrator: %v, want 403", name, err)
 		}
 	}
-	if all, err := db.Configs().List(t.Context(), configdoc.ConfigHTTPSSO); err != nil || len(all) != 0 {
-		t.Fatalf("a demoted administrator wrote %d documents, %v", len(all), err)
+	if all, err := db.Configs().List(t.Context(), configdoc.ConfigHTTPSSO); err != nil || len(all) != 0 || changed != 0 {
+		t.Fatalf("a demoted administrator wrote %d documents (%d invalidations), %v", len(all), changed, err)
 	}
 	adminNow = true
 	if err := write(); err != nil {
 		t.Fatal(err)
+	}
+	if changed != 1 {
+		t.Fatalf("a committed write invalidated the middleware %d times, want 1", changed)
+	}
+	var on bool
+	if err := db.Settings().Get(t.Context(), settings.SettingBasicAuthEnabled, &on); err != nil || on {
+		t.Fatalf("enabling with the switch unwritten left it on=%v, %v", on, err)
 	}
 	if err := read(); err != nil {
 		t.Fatal(err)
@@ -92,5 +104,12 @@ func TestUnitHTTPSSOSettingsAuthorityFailures(t *testing.T) {
 	}
 	if _, err := s.UpsertHttpSsoConfiguration(admin, accessgen.UpsertHttpSsoConfigurationRequestObject{}); errStatus(err) != http.StatusBadRequest {
 		t.Fatalf("a PUT without a body: %v", err)
+	}
+	// Without a trust list, enabling is refused with the field named.
+	_, err := s.UpsertHttpSsoConfiguration(admin, accessgen.UpsertHttpSsoConfigurationRequestObject{
+		Body: &accessgen.HttpSsoConfiguration{HttpSsoProxied: ptrTo(true)},
+	})
+	if errStatus(err) != http.StatusBadRequest || !strings.Contains(err.Error(), "http_sso_proxied: HTTP SSO needs http_sso.trusted_proxies") {
+		t.Fatalf("enabling without a trust list: %v", err)
 	}
 }

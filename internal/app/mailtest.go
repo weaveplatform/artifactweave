@@ -53,7 +53,7 @@ func testMail(ctx context.Context, cfg config.Config, recipient string, sender s
 		sender = mail.Sender{Revocation: set}
 	}
 	confirmation, err := system.MailTest{
-		Mail: configurationOver(st, cfg.Configuration()).Mail, Sender: sender, InTx: st.InTx, Now: time.Now,
+		Mail: configurationOver(st, cfg.Configuration(), httpSSOTrusted(cfg)).Mail, Sender: sender, InTx: st.InTx, Now: time.Now,
 	}.Send(ctx, recipient)
 	if err != nil {
 		return fmt.Errorf("mail test: %w", err)

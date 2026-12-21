@@ -44,7 +44,10 @@ fallback. The SAML settings are managed since SAML-01
 ([#2624](https://github.com/weaveplatform/artifactweave/issues/2624)), administrators only,
 and stored inert: no route signs anyone in and the internal password switch is never
 written; sign-in arrives with SAML-02
-([#2632](https://github.com/weaveplatform/artifactweave/issues/2632)). OAuth sign-in, HTTP-SSO and SCIM currently answer `501`; LDAP
+([#2632](https://github.com/weaveplatform/artifactweave/issues/2632)). OAuth sign-in and SCIM currently answer `501`. HTTP SSO signs in the user a trusted
+reverse proxy names since HSSO-02
+([#2635](https://github.com/weaveplatform/artifactweave/issues/2635),
+[research 05](../05-platform-identity-and-security-apis.md#http-sso-login)). LDAP
 connections are managed since LDAP-01
 ([#1832](https://github.com/weaveplatform/artifactweave/issues/1832)), administrators only,
 their manager passwords sealed and never returned, LDAP-02
@@ -304,7 +307,8 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   no change
   ([research 05](../05-platform-identity-and-security-apis.md#internal-password-login)).
   SAML, OAuth, Crowd and HTTP SSO count like LDAP, for the default and for writing the
-  switch back on, once each provider's sign-in ticket has landed; an inert setting never
+  switch back on, once each provider's sign-in ticket has landed (HTTP SSO's has, HSSO-02:
+  enabling it writes a never-written switch off); an inert setting never
   counts ([XR-08](../44-external-identity-sessions-mfa.md#internal-passwords-recovery-and-identity-provider-failure)).
   Registered external providers (`access/core/federated`, ID-02) are counted at both
   force-on sites: at login (the authenticator's `forceInternalPasswords`, its switch-off
@@ -333,7 +337,11 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
     the Access API or the descriptor, which a stolen administrator token could widen. Trust is
     decided from the raw TCP peer, and an empty list trusts no peer. 7.x has no such setting,
     only the advice to bind Artifactory to a co-located proxy, which a process that listens on
-    a network port cannot enforce **[I]**. The request-time rules are HSSO-02's.
+    a network port cannot enforce **[I]**. The request-time rules are HSSO-02's
+    ([research 05](../05-platform-identity-and-security-apis.md#http-sso-login)): enabling
+    answers 400 while the list is empty; the header, in every spelling, is removed from every
+    request; it is read only from a trusted peer with no credential presented; and it never
+    signs in the internal administrator.
 
 ## Verification
 

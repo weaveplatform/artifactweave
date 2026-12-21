@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
@@ -40,9 +42,10 @@ const (
 )
 
 // httpSSORuntime runs fn once on SQLite and once on PostgreSQL (Docker), each
-// with the production router over the store and an administrator's access
-// token, which every call here uses: a Basic login would let the internal
-// password switch change under the read that checks it.
+// with the production router over the store, one trusted proxy prefix (so
+// http_sso_proxied may be enabled), and an administrator's access token,
+// which every call here uses: a Basic login would let the internal password
+// switch change under the read that checks it.
 func httpSSORuntime(t *testing.T, fn func(t *testing.T, db *appsql.Store, h http.Handler, tok map[string]string)) {
 	t.Helper()
 	keys := storekit.Get[*crypt.Keyring](t)(crypt.New(bytes.Repeat([]byte{9}, 32)))
@@ -61,7 +64,7 @@ func httpSSORuntime(t *testing.T, fn func(t *testing.T, db *appsql.Store, h http
 		storekit.Must(t, err)
 		h := harness.Router(Config{
 			BaseURL: "https://reg.example", CompatVersion: "7.155.0", Store: db, Auth: a, Tokens: tokens,
-			PasswordHash: support.TestHash,
+			PasswordHash: support.TestHash, HTTPSSOTrustedProxies: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")},
 		})
 		issued, err := tokens.Issue(ctx, token.Request{Username: "admin", ByAdmin: true})
 		storekit.Must(t, err)
@@ -95,8 +98,8 @@ func httpSSORead(t *testing.T, h http.Handler, tok map[string]string) map[string
 // the descriptor and the Access API in turn: each reads back what the other
 // wrote, noAutoUserCreation is inverted both ways, a field-by-field change
 // keeps what it omits, a refused descriptor changes no other section, the
-// XML export carries no httpSsoSettings, and the internal password switch is
-// the same before and after.
+// XML export carries no httpSsoSettings, and enabling turns the internal
+// password switch, never written before, off (ruling R16).
 func TestAccHTTPSSODescriptorSharesAccessSettings(t *testing.T) {
 	httpSSORuntime(t, func(t *testing.T, db *appsql.Store, h http.Handler, tok map[string]string) {
 		internal := func() bool {
@@ -164,12 +167,15 @@ func TestAccHTTPSSODescriptorSharesAccessSettings(t *testing.T) {
 		if strings.Contains(xml, "httpSso") || strings.Contains(xml, httpSSOMarker) {
 			t.Fatalf("the export carries HTTP SSO settings: %s", xml)
 		}
-		if after := internal(); after != before {
-			t.Fatalf("the internal password switch moved from %t to %t", before, after)
+		if !before {
+			t.Fatal("the internal password switch read off before HTTP SSO was enabled")
+		}
+		if internal() {
+			t.Fatal("enabling HTTP SSO left the internal password switch on")
 		}
 		var written bool
-		if err := db.Settings().Get(t.Context(), settings.SettingBasicAuthEnabled, &written); !errors.Is(err, kernel.ErrNotFound) {
-			t.Fatal("HTTP SSO wrote the internal password switch", written, err)
+		if err := db.Settings().Get(t.Context(), settings.SettingBasicAuthEnabled, &written); err != nil || written {
+			t.Fatal("HTTP SSO did not write the internal password switch off", written, err)
 		}
 	})
 }
@@ -200,7 +206,7 @@ func (c failingHTTPSSOConfigs) Put(ctx context.Context, d configdoc.ConfigDocume
 // nothing of the descriptor remains.
 func TestAccHTTPSSODescriptorFailedWriteRollsBack(t *testing.T) {
 	httpSSORuntime(t, func(t *testing.T, db *appsql.Store, _ http.Handler, _ map[string]string) {
-		api := configurationAPI(t, failingHTTPSSOWrites{db})
+		api := configurationAPI(t, failingHTTPSSOWrites{db}, accesstest.WithHTTPSSO(1, nil))
 		plan, err := api.Descriptor.Parse([]byte("proxies:\n  corp-proxy:\n    host: proxy.example\n    port: 8080\n"+
 			"localRepositories:\n  sso-local:\n    type: generic\n"+httpSSOYAML), nil)
 		storekit.Must(t, err)

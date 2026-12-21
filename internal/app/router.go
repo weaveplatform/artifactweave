@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -21,6 +22,7 @@ import (
 	accessmodule "github.com/weaveplatform/artifactweave/internal/access"
 	accesshttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http"
 	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
+	accesshttpsso "github.com/weaveplatform/artifactweave/internal/access/adapters/httpsso"
 	accessldap "github.com/weaveplatform/artifactweave/internal/access/adapters/ldap"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
@@ -259,6 +261,14 @@ type RouterConfig struct {
 	// over Store without one asks a client with the system's trust, as the
 	// application's does.
 	LDAP ldap.Directory
+	// HTTPSSO is the trusted-proxy boundary of HTTP SSO login (HSSO-02),
+	// which strips the remote-user header from every request and asserts
+	// its user from a trusted peer. Nil trusts no peer, and REMOTE_USER is
+	// still stripped.
+	HTTPSSO *accesshttpsso.Trust
+	// HTTPSSOTrustedProxies is http_sso.trusted_proxies, parsed; the
+	// settings refuse enabling HTTP SSO while it is empty.
+	HTTPSSOTrustedProxies []netip.Prefix
 	// Mirrors administers the blob mirrors; nil when no tier is a mirror.
 	Mirrors artifactshttp.Mirrors
 	// RemoteStatus serves artifactweave-only, administrator-only diagnostics.
@@ -450,6 +460,7 @@ func withAccess(cfg RouterConfig) RouterConfig {
 	// there is no error for New's callers to see.
 	if m, err := accessmodule.New(accessmodule.Deps{
 		Store: cfg.Store, Authenticator: cfg.Auth, Tokens: cfg.Tokens, External: cfg.External,
+		HTTPSSOTrustedProxies: httpSSOCount(cfg), HTTPSSOChanged: cfg.HTTPSSO.Invalidate,
 		NativeRepository:    nativeRepository(cfg.Store),
 		ProjectRepositories: repos.NewProjectRepositoryReader(cfg.Store),
 		SSOProviders:        nativeloginhttp.Registered{Source: cfg.SignInProviders, Log: cfg.Logger},
@@ -466,6 +477,12 @@ func withAccess(cfg RouterConfig) RouterConfig {
 		cfg.Access = m.API()
 	}
 	return cfg
+}
+
+// httpSSOCount counts cfg's trusted proxies for the HTTP SSO settings.
+func httpSSOCount(cfg RouterConfig) func() int {
+	n := len(cfg.HTTPSSOTrustedProxies)
+	return func() int { return n }
 }
 
 // accessUnset reports whether every contract of a is nil. It tests them one
@@ -925,6 +942,8 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		Log:           routerLogger(cfg, "artifactweave.access"),
 		Repositories:  repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects),
 		LDAP:          cfg.LDAP,
+
+		HTTPSSOTrustedProxies: httpSSOCount(cfg), HTTPSSOChanged: cfg.HTTPSSO.Invalidate,
 	})
 	// The artifacts repositories collection, and access's key pairs.
 	slashes := artifactshttp.SlashCollections()
@@ -937,6 +956,14 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		httpkit.ErrorProfiles(errorProfileRules),
 		middleware.RequestID,
 		middleware.RecoverPanic(routerLogger(cfg, "artifactweave.http"), redactLoggedPath),
+		// The HTTP SSO trust boundary strips the remote-user header from
+		// every request before anything logs, routes or forwards it: after
+		// RecoverPanic, so a panic in its settings read is recovered, and
+		// before AccessLog, so a stripped header is never logged. Trust
+		// comes from the raw TCP peer alone: chi's middleware.RealIP must
+		// never be added anywhere (internal/layout's TestUnitNoRealIP), as
+		// it would let any client name its own peer.
+		cfg.HTTPSSO.Middleware,
 		middleware.AccessLog(routerLogger(cfg, "artifactweave.http"), redactLoggedPath),
 		middleware.Metrics(cfg.Meters, metricsService),
 		baseurl.Dynamic(configuredBaseURL(cfg)),
@@ -981,7 +1008,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			// challenged whether anonymous access is on or off.
 			kit.ForceAuthentication,
 			accesshttp.Authenticate(
-				newAuthnOptions(cfg.Auth, cfg.Store, cfg.Access.Authorizer, skipsAuthentication(mounted), nativeLogin.Public),
+				newAuthnOptions(cfg.Auth, cfg.Store, cfg.Access.Authorizer, cfg.HTTPSSO, skipsAuthentication(mounted), nativeLogin.Public),
 			),
 		)
 	}
@@ -1311,6 +1338,7 @@ func newAuthnOptions(
 	a *authn.Authenticator,
 	st accesshttp.Store,
 	authorizer accessapi.Authorizer,
+	httpSSO *accesshttpsso.Trust,
 	skip ...func(*http.Request) bool,
 ) accesshttp.AuthnOptions {
 	public := accesshttp.PublicRoutes()
@@ -1328,6 +1356,8 @@ func newAuthnOptions(
 			npmhttp.KeepNPMCredential,
 		},
 		PublicRoutes: public,
+		// A proxied user (HSSO-02), asked only without credentials.
+		Asserted: httpSSO.Asserted,
 	}
 }
 
