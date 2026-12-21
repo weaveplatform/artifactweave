@@ -830,6 +830,31 @@ func TestUnitValidateRejects(t *testing.T) {
 			want: "client-workflows.json: " + LimitationRef("npm", npmLimitation) + ": C7: reviewed limitation has no reason",
 		},
 		{
+			name: "a jf subject with an empty segment",
+			mutate: func(f *fixture) {
+				f.addRow(clientKind, Row{
+					Subject: "jf//upload", Schema: SchemaNotApplicable, Runtime: RuntimePartial, Gap: gapOpen,
+					Attrs: map[string]string{"jf_version": "2.131.0"},
+				})
+			},
+			want: "client-workflows.json: jf//upload: subject does not match the form of kind client-workflow",
+		},
+		{
+			name: "a jf row without jf_version",
+			mutate: func(f *fixture) {
+				f.addRow(clientKind, Row{Subject: "jf/rt/upload", Schema: SchemaNotApplicable, Runtime: RuntimePartial, Gap: gapOpen})
+			},
+			want: "client-workflows.json: jf/rt/upload: a jf row has no attribute jf_version",
+		},
+		{
+			name: "a local_only entry with no reason",
+			mutate: func(f *fixture) {
+				f.addRow(clientKind, clientCell("npm/L/publish"))
+				f.extra[0].LocalOnly = []LocalOnly{{Path: "config add"}}
+			},
+			want: "client-workflows.json: jf/config/add: local_only entry has no reason",
+		},
+		{
 			name:  "the format inventory does not decode",
 			after: func(t *testing.T, root string) { writeFile(t, root, FormatInventoryPath, "{") },
 			want: "formats.json: the format rules cannot read their sources: " + FormatInventoryPath +
@@ -1166,9 +1191,10 @@ func TestUnitKindTable(t *testing.T) {
 		}
 		files[k.File] = true
 		// INV-09 sets the worker-action and webhook-event forms, INV-05
-		// allows the format-class attributes, INV-06 the client-workflow
-		// ones and INV-02a and INV-02b the operation attributes; every other
-		// kind still has INV-01's: no attribute and the flag off.
+		// allows the format-class attributes, INV-06 and INV-06b the
+		// client-workflow ones and INV-02a and INV-02b the operation
+		// attributes; every other kind still has INV-01's: no attribute and
+		// the flag off.
 		want := map[string]struct {
 			attrs    []string
 			runtimes map[string][]string
@@ -1187,7 +1213,7 @@ func TestUnitKindTable(t *testing.T) {
 				attrs: []string{"client", "recipe"},
 			},
 			"client-workflow": {
-				attrs: []string{"client", "limitation", "recipe"},
+				attrs: []string{"client", "jf_version", "limitation", "recipe"},
 			},
 			"operation": {
 				attrs: []string{"handler", "ledger_state", "operation_id", "oracle_key", "origin", "spec"},
@@ -1210,6 +1236,9 @@ func TestUnitKindTable(t *testing.T) {
 		}
 		if k.ReviewedLimitations != (k.Name == "client-workflow") {
 			t.Errorf("kind %s: reviewed_limitations allowed = %t", k.Name, k.ReviewedLimitations)
+		}
+		if k.LocalOnly != (k.Name == "client-workflow") {
+			t.Errorf("kind %s: local_only allowed = %t", k.Name, k.LocalOnly)
 		}
 		if k.Binding != (k.Name == "operation" || k.Name == "refusal") {
 			t.Errorf("kind %s: binding allowed = %t", k.Name, k.Binding)
@@ -1256,6 +1285,12 @@ func TestUnitKindTable(t *testing.T) {
 		{"client-workflow", "npm/limitation/Virtual-Search", false},
 		{"client-workflow", "npm/limitation/-search", false},
 		{"client-workflow", "npm/limitation/", false},
+		{"client-workflow", "jf/rt/upload", true},
+		{"client-workflow", "jf/Install-PSResource", true},
+		{"client-workflow", "jf", false},
+		{"client-workflow", "jf/", false},
+		{"client-workflow", "jf/rt/", false},
+		{"client-workflow", "jf/rt upload", false},
 		{"provider-resource", "jfrog/artifactory/resource/artifactory_local_npm_repository", true},
 		{"provider-resource", "jfrog/platform/data/platform_oidc_configuration", true},
 		{"provider-resource", "jfrog/artifactory/artifactory_local_npm_repository", false},
