@@ -98,6 +98,7 @@
       "fixture_test.go",
       "gpg_internal_test.go",
       "keypairs_internal_test.go",
+      "ldap_external_internal_test.go",
       "ldap_groups_internal_test.go",
       "ldap_internal_test.go",
       "permissions_fault_test.go",
