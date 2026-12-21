@@ -223,27 +223,27 @@ func TestAccWebhookTroubleshootingThroughGeneratedClient(t *testing.T) {
 			if res.StatusCode() != http.StatusOK || res.HTTPResponse.Header.Get("Content-Type") != "application/json" {
 				t.Fatalf("%d %s: %s", res.StatusCode(), res.HTTPResponse.Header.Get("Content-Type"), res.Body)
 			}
-			type record struct {
-				Timestamp int64 `json:"timestamp"`
-				Request   struct {
-					URL string `json:"url"`
-				} `json:"request"`
-			}
-			var records []record
-			dec := json.NewDecoder(bytes.NewReader(res.Body))
-			for dec.More() {
-				var r record
-				if err := dec.Decode(&r); err != nil {
-					t.Fatal(err)
-				}
-				records = append(records, r)
+			records, err := res.Records()
+			if err != nil {
+				t.Fatal(err)
 			}
 			if len(records) != n {
 				t.Fatalf("%d records, want %d: %s", len(records), n, res.Body)
 			}
 			for i, r := range records {
-				if r.Timestamp != int64(i+1)*60000 || r.Request.URL != fmt.Sprintf("https://hooks.example/%d", i) {
-					t.Errorf("record %d: %+v", i, r)
+				if r.Timestamp == nil || *r.Timestamp != int64(i+1)*60000 || r.Request == nil || r.Request.Url == nil ||
+					*r.Request.Url != fmt.Sprintf("https://hooks.example/%d", i) {
+					t.Errorf("record %d: %s", i, res.Body)
+				}
+			}
+			// The client's record type is written by hand; a field the
+			// server sends and the type lacks fails here.
+			dec := json.NewDecoder(bytes.NewReader(res.Body))
+			dec.DisallowUnknownFields()
+			for dec.More() {
+				var r eventclient.TroubleshootingRecord
+				if err := dec.Decode(&r); err != nil {
+					t.Fatalf("the client's record type: %v", err)
 				}
 			}
 		})

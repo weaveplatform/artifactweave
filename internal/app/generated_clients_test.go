@@ -348,10 +348,7 @@ func TestAccGeneratedClientsDriveEveryFlatOperation(t *testing.T) {
 // flatCallExempt are the flat operations the test does not call, each with
 // the open bug that keeps the generated client from reading the answer.
 // Each must still name an operation of operations.Table.
-var flatCallExempt = map[string]string{
-	"event streamWebhookTroubleshooting": "the event stream's generated client reads the stream as one " +
-		"JSON body and fails on it (#2597)",
-}
+var flatCallExempt = map[string]string{}
 
 // isolatedOperations change the administrator's own access with plausible
 // arguments, so each runs against a server of its own; the value says how.
