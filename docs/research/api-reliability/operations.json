@@ -24596,8 +24596,7 @@
       "json.Marshal",
       "json.RawMessage",
       "s.Runs.Execute",
-      "s.runsServed",
-      "workergen.ExecuteHttpTriggeredWorker200JSONResponse"
+      "s.runsServed"
     ],
     "review_family": "content-and-configuration",
     "effects": "resource mutation/action; see served contract and handler calls",
@@ -24624,8 +24623,7 @@
     "direct_calls": [
       "httpkit.Deref",
       "s.Runs.Rerun",
-      "s.runsServed",
-      "workergen.RerunWorker200JSONResponse"
+      "s.runsServed"
     ],
     "review_family": "content-and-configuration",
     "effects": "resource mutation/action; see served contract and handler calls",
