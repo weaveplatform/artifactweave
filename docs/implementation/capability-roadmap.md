@@ -71,7 +71,9 @@ inventory across products, APIs and clients.
 
 The [phase tasks and exits](plan.md#p20-capability-inventory-and-contract-coverage)
 define delivery. The table is the scope checklist; related work stays visible even
-when its first implementation is in an earlier phase.
+when its first implementation is in an earlier phase. The gap behind each stub and
+each refusal, with its owning phase and acceptance test, is listed in
+[capability-gaps.md](capability-gaps.md).
 
 | Capability / gap | Current boundary | Owning phase |
 |---|---|---|

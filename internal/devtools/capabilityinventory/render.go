@@ -168,10 +168,10 @@ func Check(dir, output, root string, listed func(kind, subject string) bool) []P
 
 // Generate rewrites the inventory files of dir in canonical form and writes
 // the Markdown to output, then returns Validate's problems for what it
-// wrote, with a listed that accepts nothing. It writes nothing and returns
+// wrote; listed is a guard's unmapped list, as Validate takes it. It writes nothing and returns
 // Load's problems when a file is unknown or does not decode: rewriting from a
 // partial read would drop what was not read.
-func Generate(dir, output, root string) ([]Problem, error) {
+func Generate(dir, output, root string, listed func(kind, subject string) bool) ([]Problem, error) {
 	inv, problems := Load(dir)
 	var blocking []Problem
 	for _, p := range problems {
@@ -191,7 +191,7 @@ func Generate(dir, output, root string) ([]Problem, error) {
 	if err := writeDeviations(dir, root, inv.Gaps); err != nil {
 		return nil, err
 	}
-	problems = Validate(inv, root, nil)
+	problems = Validate(inv, root, listed)
 	problems = append(problems, CheckDeviations(dir, root)...)
 	sortProblems(problems)
 	return problems, nil

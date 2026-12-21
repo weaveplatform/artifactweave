@@ -29,6 +29,10 @@ const (
 	RuntimeBinding   = "binding"
 )
 
+// OriginOracle is the value of an operation row's "origin" attribute: the
+// row's subject is a key of JFrog's catalogue that no spec declares.
+const OriginOracle = "oracle"
+
 // The values of a gap's "status" field.
 const (
 	StatusOpen   = "open"
@@ -169,6 +173,12 @@ type Kind struct {
 	// listed runtime values; an attribute it does not name may appear on a
 	// row with any runtime.
 	AttrRuntimes map[string][]string
+	// AttrValues limits an attribute of Attrs to the listed values; an
+	// attribute it does not name may hold any value.
+	AttrValues map[string][]string
+	// AttrForms holds, for an attribute of Attrs, the form its value must
+	// match.
+	AttrForms map[string]*regexp.Regexp
 	// Binding says whether a row of the kind may have runtime "binding".
 	Binding bool
 	// UnitEvidence is the unit_evidence flag: whether a TestUnit function
@@ -197,7 +207,15 @@ var Kinds = []Kind{
 		// have this form; neither holds a space inside the path.
 		Subject:     regexp.MustCompile(`^[A-Z]+ /\S*$`),
 		SubjectForm: "<METHOD> <path>",
-		Binding:     true,
+		// The operations sync writes all six. spec, operation_id and
+		// ledger_state copy the ledger row of a spec operation; oracle_key is
+		// that operation's key in JFrog's catalogue, when it has one; origin
+		// marks a row whose subject is a catalogue key that no spec declares;
+		// handler, with ledger_state, copies the ledger row of a route that
+		// no spec declares.
+		Attrs:      []string{"handler", "ledger_state", "operation_id", "oracle_key", "origin", "spec"},
+		AttrValues: map[string][]string{"origin": {OriginOracle}},
+		Binding:    true,
 	},
 	{
 		Name: "refusal",
@@ -206,13 +224,23 @@ var Kinds = []Kind{
 			`^[^\s#]+\.go#(package|[A-Za-z_]\w*|\(\*?[A-Za-z_]\w*\)\.[A-Za-z_]\w*)$`,
 		),
 		SubjectForm: "<path of a .go file>#<Func, (Recv).Method or package>",
-		Binding:     true,
+		// status is the HTTP status the client receives from the function's
+		// refusal. A person reads it from the function: the detector reports
+		// the function only, and no guard compares the value.
+		Attrs:     []string{"status"},
+		AttrForms: map[string]*regexp.Regexp{"status": regexp.MustCompile(`^[0-9]{3}$`)},
+		Binding:   true,
 	},
 	{
 		Name:        "parity-exception",
 		File:        "parity.json",
 		Subject:     regexp.MustCompile(`^[A-Z]+ /\S* :: \S(.*\S)?$`),
 		SubjectForm: "<oracle key> :: <finding>",
+		// operation is the subject of the operation row the finding is
+		// about; deviation is the DV row that records a deliberate
+		// difference.
+		Attrs:     []string{"deviation", "operation"},
+		AttrForms: map[string]*regexp.Regexp{"deviation": regexp.MustCompile(`^DV-[0-9]+$`)},
 	},
 	{
 		Name:        "format-class",

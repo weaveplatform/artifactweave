@@ -47,9 +47,9 @@ One file per kind. Unknown keys are rejected everywhere.
 
 | Kind | File | Row subject | `binding` allowed | `unit_evidence` | Attributes |
 | --- | --- | --- | --- | --- | --- |
-| `operation` | `operations.json` | `<METHOD> <path>`. For a route the API ledger lists: its `route` string, verbatim. For an operation only JFrog's catalogue lists: its `key` in `api/oracle-inventory.json`, verbatim (parameters written `{}`) | yes | off | none |
-| `refusal` | `refusals.json` | `<repository path of a .go file>#<enclosing top-level function>`, the function written `Func` or `(Recv).Method`, or `package` for a package-level declaration | yes | off | none |
-| `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | none |
+| `operation` | `operations.json` | `<METHOD> <path>`. For a route the API ledger lists: its `route` string, verbatim. For an operation only JFrog's catalogue lists: its `key` in `api/oracle-inventory.json`, verbatim (parameters written `{}`) | yes | off | `spec`, `operation_id`, `ledger_state`, `oracle_key`, `origin` (`oracle` only), `handler`; see [Operations](#operations) and [Bindings](#bindings) |
+| `refusal` | `refusals.json` | `<repository path of a .go file>#<enclosing top-level function>`, the function written `Func` or `(Recv).Method`, or `package` for a package-level declaration | yes | off | `status`; see [Stubs and refusals](#stubs-and-refusals) |
+| `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | `operation`, `deviation`; see [Parity baseline](#parity-baseline) |
 | `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
 | `client-workflow` | `client-workflows.json` | `<package type>/<L, R, V or F>/<publish or install>` for a format cell, which the client guard checks, or `<package type>/limitation/<slug>` for a recorded client limitation that is a gap, the slug in lower case with hyphens. See [Client workflows](#client-workflows) | no | off | `recipe`, `client`, `limitation` |
 | `provider-resource` | `provider-resources.json` | `jfrog/<provider>/resource/<name>` or `jfrog/<provider>/data/<name>`, the name as the provider spells it | no | off | none |
@@ -167,6 +167,16 @@ A row may cite only a gap that exists and is open.
 - `*_test.go`: a top-level function in that file whose name starts `TestAcc`. For a kind whose
   `unit_evidence` flag is on, a function whose name starts `TestUnit` also resolves. The flag
   is on for `worker-action` only.
+
+- `docs/research/api-reliability/operations.json`, the API ledger: a `route` of the ledger
+  whose `state` is `implemented` or `partial: handwritten override of generated operation`.
+  The ledger's `implemented` is a test-held fact: `TestAccUnimplementedOperationsAnswer501`
+  calls every specified operation outside the implemented set and requires its 501, and
+  `TestAccStatusTableCoversImplemented` requires a status-table row for every route in it.
+  This is the weakest evidence the inventory accepts, and it is temporary: API-01
+  ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)) replaces it with a
+  per-operation proof on every row that uses it and removes the resolver. No other ledger
+  state resolves: a native dispatcher's supported modes are not something the ledger knows.
 
 A ticket that needs another form of proof adds a resolver to the table in `validate.go`.
 
@@ -312,7 +322,7 @@ adds another: that is a `renamed` record whose `to` is the new `<kind> <subject>
 | `contract` | At least one entry. Each is an `https://` URL, or a repository path that exists, optionally followed by `#fragment` |
 | `phase` | Exactly one phase. `docs/implementation/plan.md` has a heading `## <phase>: ` |
 | `depends_on` | Always present, may be `[]`. Each entry is the `id` of another gap or a phase that resolves as `phase` does. No gap depends on itself, directly or through other gaps |
-| `acceptance` | `path` ends `.feature` or `_test.go` and lies under `test/`, `internal/`, `pkg/` or `api/`; `anchor` is the scenario title or `TestAcc…` function that will prove the gap closed; `proves` is one sentence. While the gap is open the file and anchor need not exist. Once it is closed they must resolve as evidence does |
+| `acceptance` | `path` ends `.feature` or `_test.go` and lies under `test/`, `internal/`, `pkg/` or `api/`; `anchor` is the scenario title or `TestAcc…` function that will prove the gap closed; `proves` is one sentence. Neither `anchor` nor `proves` may be empty, whatever the gap's status: a gap names the test that would close it. While the gap is open the file and anchor need not exist. Once it is closed they must resolve as evidence does |
 | `status` | `open` or `closed` |
 | `closed_by` | Required when `closed`, forbidden when `open`: the number of the pull request that delivered it |
 
@@ -359,6 +369,154 @@ ever, even when its phase moves.
   to this checker; the change guard catches it against the merge base.
 - Two open pull requests can both take the same next ID. The one that rebases second renumbers
   its new gaps and the rows that cite them. Those IDs were never on main, so this is not reuse.
+
+## Operations
+
+`operations.json` holds one row for each operation of the eight bundled specs, one for each
+operation that `api/oracle-inventory.json` lists and no spec declares, and one for each route
+the router serves that no spec declares ([Bindings](#bindings)), so the inventory and the API
+ledger hold the same routes.
+`TestAccCapabilityInventoryOperations` (`internal/app`) holds the rows to the committed API
+ledger, the catalogue and the parity baseline; it reads the ledger and never recomputes it.
+
+| Row | `subject` | `schema` | Attributes |
+| --- | --- | --- | --- |
+| Spec operation | The ledger's `route`, verbatim | `divergent` when the parity baseline has findings for the operation's catalogue key, otherwise `present` | `spec`, `operation_id` and `ledger_state` copy the ledger row; `oracle_key` is the method and the path with every parameter written `{}`, present only when the catalogue has that key |
+| Oracle-only operation | The catalogue `key`, verbatim; a key two families list is one row | `absent` | `origin` = `oracle` and nothing else |
+
+The join to the ledger is by `route` and never by a normalised form, so two spec operations
+that differ only in a parameter name stay two rows.
+
+| Ledger `state` | `runtime` the test allows | Evidence |
+| --- | --- | --- |
+| `implemented` | `delivered`, `partial` | The ledger resolves |
+| `partial: handwritten override of generated operation` | `delivered`, `partial` | The ledger resolves |
+| `partial: native dispatch; supported modes follow the contract` | `delivered`, `partial` | `delivered` needs a scenario or `TestAcc` anchor |
+| `partial: handler enforces the contract's limitations` | `partial` | not applicable |
+| `stub: 501` | `stub` | not applicable |
+| none (an oracle-only row) | `absent`, or `delivered` or `partial` with a scenario or `TestAcc` anchor | The ledger does not resolve |
+
+A `partial` row always cites a gap; it may not rest on an unmapped list, whose keys do not
+carry a row's `runtime`. A row for an operation that no longer exists fails the test: remove
+it with a `removed` change record.
+
+`make capability-inventory-sync` runs `-sync operations` beside the formats sync. It creates
+a missing row with the default `runtime`: `delivered` on the ledger's evidence for
+`implemented` and the hand-written override, `stub` for `stub: 501`, `absent` for an
+oracle-only row, and `partial` with no gap for the other two states, which the check rejects
+until a reviewer decides the row. On an existing row it rewrites `schema` and the attributes,
+dropping one that no longer applies, and keeps `runtime`, `gap`, `evidence`, `covered_by` and
+`note`. It never deletes a row, and a second run changes no file.
+
+## Bindings
+
+A ledger row without a `spec` is a route the production router serves that no spec declares.
+Its row's `subject` is the ledger's `route`; `attrs.ledger_state` and `attrs.handler` copy the
+ledger's `state` and `handler`. The unit of review is the pattern: every method bound under
+one pattern takes the same decision, and a method the handler rejects is still the same
+binding.
+
+A `binding` is not a claim that anything works. It moves the question to the rows it names,
+in one of two forms of `covered_by`, never mixed on one row:
+
+- `operation <route>`: the route is a second chi pattern of that spec operation. The router
+  registers a trailing path parameter twice, as one segment and as a wildcard, so one spec
+  operation is served under two patterns.
+- `format-class <type>/*`: the route is a native protocol mount, whose handler is in a package
+  under `internal/artifacts/ecosystem/` or is a `pkgroute` mount. One reference for each
+  package type that package serves, found through `route_file` in
+  `docs/implementation/package-format-inventory.json`. The format and class rows own what the
+  mount does.
+
+`TestAccCapabilityInventoryOperations` holds these rows as well:
+
+| Rule | Requirement |
+| --- | --- |
+| K1 | Every ledger row without a `spec` has a row with the two attributes |
+| K2 | A route served by `notSupported` is `refused`, and one served by `notFound` is `absent`. A route in ledger state `stub: 501` that is the second pattern of no spec operation is `stub` |
+| K3 | Any other such row is `binding`, `delivered` or `partial` |
+| K4 | An `operation` reference names a spec operation with the same method for which the row's pattern is one of `httpkit.ChiPatterns` of the spec path. A route for which such an operation exists must be a `binding` to it, whatever its handler and ledger state: the spec operation's own row states the answer, and a 501 there is held to a gap by that row |
+| K5 | A `delivered` row has a scenario or `TestAcc` anchor; the ledger does not resolve these states |
+| K6 | A `partial` row cites a gap |
+
+A route that is neither a second pattern nor a native mount is an operation in its own right:
+`schema: absent` when JFrog documents it and no spec declares it, `schema: not-applicable`
+for an artifactweave-only route; then `delivered` with an anchor, or `partial` with a gap. A
+compatibility sink, which answers so that a client does not fail and does no work, is
+`partial` and cites the gap of the capability it stands in for.
+
+On a row without a `spec` the operations sync sets `schema`, `runtime`, `covered_by` and
+`evidence` only when it creates the row. The defaults are tried in this order: `binding` to
+the spec operations K4 finds; K2's value; `stub` for another route in state `stub: 501`;
+otherwise `partial` with no gap. On an existing row it rewrites `attrs.ledger_state` and
+`attrs.handler` only, and keeps `schema`, `runtime`, `gap`, `evidence`, `covered_by` and
+`note`: this is the one row type whose `schema` a person sets. When a refactor renames a
+handler symbol, `make api-ledger` then `make capability-inventory-sync` update the attribute
+and no decision is lost.
+
+The gap guard accepts `binding` beside `stub` for a ledger row in a stub state that has no
+`spec` and that K4 binds to a spec operation in the same state; every other stub item
+requires `stub`.
+
+## Stubs and refusals
+
+Every place where artifactweave answers "not implemented" names the gap that owns it.
+`TestAccCapabilityInventoryOperations` holds the operations to it:
+
+| Rule | Requirement |
+| --- | --- |
+| S1 | Each route of `distributionRetained` (`internal/app/distribution_test.go`) cites a gap whose `phase` is the phase that list gives. The phase a retained operation moved to is stated there, in its spec description and in its gap, and the three agree |
+| S2 | Every `operation` row with `runtime: stub` cites a gap |
+| S3 | Every row K2 fixes as `refused` or `absent` cites a gap, and the methods of one pattern cite the same gap |
+
+A gap groups the stubs a later phase delivers as a unit: the sixteen SCIM operations are one
+gap. Its `current` names the status and the message a client receives today.
+
+`refusals.json` holds one row for each function the gap guard's detector reports: a top-level
+function or method of hand-written production code that refers to `apierror.ErrNotImplemented`,
+`apierror.NotSupported` or `http.StatusNotImplemented`. `schema` is `not-applicable`. The
+attribute `status` is the HTTP status the client receives, three digits, read from the function
+by a person; no guard compares it, and the row stores no count of sites. Read the condition,
+not the return, and choose:
+
+| Runtime | When |
+| --- | --- |
+| `refused` with a `gap` | The function declines a capability: a mode, a class, a parameter, a repository type. Reuse the gap of the operation it sits in when the cause is the same |
+| `delivered` with a scenario or `TestAcc` anchor | The refusal is the target's own documented behaviour and the anchored test asserts it. `note` names the source |
+| `binding` with `covered_by` | The 501 is reached only when a dependency is not wired, or the function is a call site of `notSupported` or `handwrittenStub`. `covered_by` names the operation rows the function serves, or `format-class <type>/*` for a native handler; those rows state what the server does |
+
+A function that only declares or forwards the answer, or that reads a status an upstream sent,
+is not a refusal: it gets no row and an entry with its reason in `notRefusals`
+(`internal/devtools/capabilityguard/gaps.go`).
+
+## Parity baseline
+
+`api/parity-baseline.json` lists what the comparison with JFrog's published definitions
+accepts: operations no spec declares (`missing`) and findings on operations a spec declares
+(`divergent`). Each entry is explained here, and the gap guard holds it to a row.
+
+A `missing` key is the subject of an `origin: oracle` operation row. Assertion P1 of
+`TestAccCapabilityInventoryOperations` requires that row to cite a gap. One gap covers the
+operations of a product that one phase delivers as a unit, and `current` states what the
+server answers for those paths today.
+
+A finding is a `parity-exception` row in `parity.json`. `make capability-inventory-sync`
+writes one row for each finding, its subject the baseline key, ` :: ` and the finding, byte
+for byte, with `schema: divergent` and the attribute `operation`: the subject of the one
+spec operation row whose `oracle_key` is the baseline key. None or several such rows is a
+sync error that names the key. A row whose finding has left the baseline is deleted. The
+sync keeps `runtime`, `gap`, `evidence`, `note` and `deviation` of an existing row; a new
+row is `partial` with no gap. The direction of every finding is the same: JFrog's definition
+has the parameter, response or property, and the artifactweave spec does not.
+
+| Decision | Row |
+| --- | --- |
+| The difference is owed, or is not yet settled | `partial` with a `gap` whose `current` names the missing parameter, response or property. Findings of one cause share one gap |
+| The difference is deliberate and the maintainer has approved that classification | `delivered`, with `deviation` naming the DV row of `docs/implementation/deviations.md` and an anchor to the test that asserts artifactweave's answer |
+
+`deviation` stands on a `delivered` row only, and a `delivered` row must have it. A DV row
+that already describes a finding does not classify it: until the maintainer approves, the
+row stays `partial` with its gap.
 
 ## Format and class pairs
 
@@ -459,7 +617,8 @@ every file in it.
 2. Edit the kind's file: add the row, citing the gap, or as `delivered` with evidence that
    names an existing test.
 3. Run `make capability-inventory`. It rewrites the JSON files in canonical form, regenerates
-   [capability-gaps.md](../capability-gaps.md) and prints every problem.
+   [capability-gaps.md](../capability-gaps.md) and prints every problem of the inventory's own
+   rules, as `-check` would: a row an unmapped list names is not one.
 4. Commit the JSON and the Markdown together. `go run ./tools/capabilityinventory -check` is
    what CI runs.
 

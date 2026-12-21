@@ -119,7 +119,7 @@
         {
           "path": "internal/platform/gen/artifactory/server.gen.go",
           "added": 1783,
-          "removed": 1847
+          "removed": 1848
         },
         {
           "path": "internal/platform/gen/distribution/server.gen.go",
@@ -260,8 +260,8 @@
         },
         {
           "path": "internal/platform/gen/artifactory/server.gen.go",
-          "added": 2401,
-          "removed": 2495
+          "added": 2417,
+          "removed": 2511
         },
         {
           "path": "internal/platform/gen/distribution/server.gen.go",
@@ -408,7 +408,7 @@
         {
           "path": "internal/platform/gen/artifactory/server.gen.go",
           "added": 22958,
-          "removed": 7600
+          "removed": 7601
         },
         {
           "path": "internal/platform/gen/distribution/server.gen.go",
@@ -584,8 +584,8 @@
         },
         {
           "path": "internal/platform/gen/artifactory/server.gen.go",
-          "added": 23429,
-          "removed": 8072
+          "added": 23430,
+          "removed": 8073
         },
         {
           "path": "internal/platform/gen/distribution/server.gen.go",

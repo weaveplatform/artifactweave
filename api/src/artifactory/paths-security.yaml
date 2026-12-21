@@ -2041,7 +2041,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/unlockalllockedoutusers.md
   /api/security/unlockUsers:
     post:
-      description: Clears the lock on each named user. Admin only. Unknown names are ignored so a stale list does
+      description: Clears the lock on each named user. Admin only. Unknown names are skipped so a stale list does
         not fail the whole call; an empty array is a 400.
       operationId: unlockLockedOutUsers
       requestBody:
