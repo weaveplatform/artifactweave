@@ -32,9 +32,10 @@ var storedPhrases = []string{
 var storedNoteSources = []string{"internal/artifacts/api/repo/repo.go"}
 
 // skipped are the documents the scan leaves out: the API ledger's research,
-// whose state texts are the operation kind's, and the generated gap list.
+// whose state texts are the operation kind's, and the two generated pages
+// that repeat the gaps' own text.
 func skipped(rel string) bool {
-	return strings.HasPrefix(rel, "docs/research/api-reliability/") || rel == gapsMarkdown
+	return strings.HasPrefix(rel, "docs/research/api-reliability/") || rel == gapsMarkdown || rel == PhaseGapsPath
 }
 
 // noteLine is one line that matches a phrase.

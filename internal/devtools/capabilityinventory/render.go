@@ -157,6 +157,7 @@ func Check(dir, output, root string, listed func(kind, subject string) bool) []P
 	problems = append(problems, Validate(inv, root, listed)...)
 	problems = append(problems, CheckDeviations(dir, root)...)
 	problems = append(problems, CheckRoadmap(dir, root, inv.Gaps)...)
+	problems = append(problems, checkPhaseGaps(root, inv.Gaps)...)
 	committed, err := os.ReadFile(output)
 	// A checkout on Windows gives the Markdown CRLF line ends (.gitattributes
 	// pins LF for JSON only), which is not drift.
@@ -193,6 +194,9 @@ func Generate(dir, output, root string, listed func(kind, subject string) bool) 
 		return nil, err
 	}
 	if err := writeRoadmap(dir, root, inv.Gaps); err != nil {
+		return nil, err
+	}
+	if err := writePhaseGaps(root, inv.Gaps); err != nil {
 		return nil, err
 	}
 	problems = Validate(inv, root, listed)

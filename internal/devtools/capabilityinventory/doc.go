@@ -64,6 +64,9 @@
 //     canonical form, the CAP and SUP ID rules, each row's table, cells,
 //     phases and types, the join of every gap to its row by roadmap_row, the
 //     class rule and the drift of the roadmap's five generated tables.
+//   - RenderPhaseGaps: docs/implementation/phase-gaps.md, one section per
+//     phase P21 to P41 under the plan's title with the gaps it owns, written
+//     and checked whenever the plan has a heading for every one of them.
 //   - Check: Load, Validate with the caller's predicate, CheckDeviations,
 //     CheckRoadmap and the drift of the committed Markdown, for the
 //     command's -check.
@@ -142,6 +145,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2555
 //   - https://github.com/weaveplatform/artifactweave/issues/2551
 //   - https://github.com/weaveplatform/artifactweave/issues/2559
+//   - https://github.com/weaveplatform/artifactweave/issues/2562
 //
 // # Status
 //
@@ -195,6 +199,7 @@
 // row IDs, the roadmap_row of every gap, and the roadmap rules that render
 // the roadmap's five tables and join each gap to the row whose phases hold
 // its own.
+// MAP-05a (#2562) adds the generated page of each later phase's gaps.
 // The other rows arrive with the other P20 tickets.
 //
 // # Testing
@@ -256,6 +261,9 @@
 //     TestUnitRoadmapCheckRejectsDrift, TestUnitRoadmapRuleMessages: the
 //     committed rows' IDs and phases, the committed tables against their
 //     rendering, six mutations refused by ID, and each rule's other faults.
+//   - TestUnitRenderPhaseGaps, TestUnitCheckPhaseGapsDrift,
+//     TestUnitCommittedPhaseGapsGenerated: the page's sections and tables,
+//     its drift, and the committed page against its rendering.
 //   - TestUnitMappedAndRow, TestUnitKindTable, TestUnitEvidenceForms,
 //     TestUnitLoadProblems, TestUnitGenerate: the shared definitions, the
 //     kind table's patterns, the other evidence and read failures, and the
