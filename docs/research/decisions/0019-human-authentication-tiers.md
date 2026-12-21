@@ -34,7 +34,13 @@ Implementation sequence, governed by the
 
 **Not delivered (owner: P21).** This phase owns SAML, Crowd and HTTP-SSO.
 **Not delivered (owner: P22).** This phase owns SCIM.
-SAML, Crowd, HTTP-SSO and SCIM currently answer `501`; LDAP
+The Crowd settings are managed since CRWD-01
+([#2626](https://github.com/weaveplatform/artifactweave/issues/2626)) at
+`/access/api/v1/crowd` and `security.crowdSettings`, administrators only, the application
+password sealed and never returned; they are stored and inert, so Crowd login is pending
+(CRWD-02, [#2634](https://github.com/weaveplatform/artifactweave/issues/2634)) and the
+internal password switch is untouched until it lands, which keeps the local-administrator
+fallback. SAML, HTTP-SSO and SCIM currently answer `501`; LDAP
 connections are managed since LDAP-01
 ([#1832](https://github.com/weaveplatform/artifactweave/issues/1832)), administrators only,
 their manager passwords sealed and never returned, LDAP-02

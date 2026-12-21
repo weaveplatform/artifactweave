@@ -536,3 +536,28 @@ Feature: Configuration descriptor
     Then the response body does not contain "mailServer"
     And sending a test mail to "operator@example.invalid" from the server store fails with "Mail server configuration must be enabled with a defined host and port."
     And the SMTP server has received 2 messages
+
+  Scenario: Crowd settings from the descriptor read back through Access
+    When I PATCH "/artifactory/api/system/configuration" as admin with YAML:
+      """
+      security:
+        crowdSettings:
+          enableIntegration: false
+          serverUrl: https://crowd.example.com/crowd
+          applicationName: artifactweave
+          password: crowd-feature-private-fixture
+          sessionValidationInterval: 5
+          noAutoUserCreation: true
+      """
+    Then the response status is 200
+    When I GET "/access/api/v1/crowd" as admin
+    Then the response status is 200
+    And the JSON field "server_url" equals "https://crowd.example.com/crowd"
+    And the JSON field "application_name" equals "artifactweave"
+    And the JSON field "session_validation_interval" equals "5"
+    And the JSON field "auto_user_creation" equals "false"
+    And the JSON field "enable_integration" equals "false"
+    And the response body does not contain "crowd-feature-private-fixture"
+    # The XML export carries no crowdSettings: read them through Access.
+    When I GET "/artifactory/api/system/configuration" as admin
+    Then the response body does not contain "crowdSettings"

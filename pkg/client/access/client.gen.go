@@ -529,7 +529,7 @@ type AwsIamRoleAssignment struct {
 	Username string `json:"username"`
 }
 
-// CrowdConfiguration Atlassian Crowd integration settings. Not supported.
+// CrowdConfiguration Atlassian Crowd integration settings, stored by artifactweave. The application password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
 type CrowdConfiguration struct {
 	// AllowUserToAccessProfile Optional within this object. Whether users created through Crowd may open their own profile.
 	AllowUserToAccessProfile *bool `json:"allow_user_to_access_profile,omitempty"`
@@ -552,7 +552,7 @@ type CrowdConfiguration struct {
 	// OverrideAllGroupsUponLogin Optional within this object. Whether each login replaces the user's group memberships with those in Crowd.
 	OverrideAllGroupsUponLogin *bool `json:"override_all_groups_upon_login,omitempty"`
 
-	// Password Optional within this object. Application password registered in Crowd. Never returned.
+	// Password Optional within this object. Application password registered in Crowd. Never returned; omit it on a write to keep the stored one, and an empty value is refused.
 	Password *string `json:"password,omitempty"`
 
 	// ServerUrl Optional within this object. Base URL of the Crowd server.
@@ -3221,25 +3221,25 @@ type ClientInterface interface {
 	// Corresponds with PUT /api/v1/config/token/default_expiry (the `SetTokenDefaultExpiry` operationId).
 	SetTokenDefaultExpiry(ctx context.Context, body SetTokenDefaultExpiryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetCrowdConfiguration Get the Crowd configuration (not supported)
+	// GetCrowdConfiguration Get the Crowd configuration
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns the Crowd settings, or the defaults before any write. Administrators only. The application password is never returned. enable_integration is stored but inert until Crowd login lands.
 	//
 	// Corresponds with GET /api/v1/crowd (the `GetCrowdConfiguration` operationId).
 	GetCrowdConfiguration(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpsertCrowdConfigurationWithBody Set the Crowd configuration (not supported)
+	// UpsertCrowdConfigurationWithBody Set the Crowd configuration
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /api/v1/crowd (the `UpsertCrowdConfiguration` operationId).
 	UpsertCrowdConfigurationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpsertCrowdConfiguration Set the Crowd configuration (not supported)
+	// UpsertCrowdConfiguration Set the Crowd configuration
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5165,9 +5165,9 @@ func (c *Client) SetTokenDefaultExpiry(ctx context.Context, body SetTokenDefault
 	return c.Client.Do(req)
 }
 
-// GetCrowdConfiguration Get the Crowd configuration (not supported)
+// GetCrowdConfiguration Get the Crowd configuration
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns the Crowd settings, or the defaults before any write. Administrators only. The application password is never returned. enable_integration is stored but inert until Crowd login lands.
 //
 // Corresponds with GET /api/v1/crowd (the `GetCrowdConfiguration` operationId).
 func (c *Client) GetCrowdConfiguration(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5182,9 +5182,9 @@ func (c *Client) GetCrowdConfiguration(ctx context.Context, reqEditors ...Reques
 	return c.Client.Do(req)
 }
 
-// UpsertCrowdConfigurationWithBody Set the Crowd configuration (not supported)
+// UpsertCrowdConfigurationWithBody Set the Crowd configuration
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
 //
 // Takes any type of body and a specified content type.
 //
@@ -5201,9 +5201,9 @@ func (c *Client) UpsertCrowdConfigurationWithBody(ctx context.Context, contentTy
 	return c.Client.Do(req)
 }
 
-// UpsertCrowdConfiguration Set the Crowd configuration (not supported)
+// UpsertCrowdConfiguration Set the Crowd configuration
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15448,27 +15448,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /api/v1/config/token/default_expiry (the `SetTokenDefaultExpiry` operationId).
 	SetTokenDefaultExpiryWithResponse(ctx context.Context, body SetTokenDefaultExpiryJSONRequestBody, reqEditors ...RequestEditorFn) (*SetTokenDefaultExpiryResponse, error)
 
-	// GetCrowdConfigurationWithResponse Get the Crowd configuration (not supported)
+	// GetCrowdConfigurationWithResponse Get the Crowd configuration
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns the Crowd settings, or the defaults before any write. Administrators only. The application password is never returned. enable_integration is stored but inert until Crowd login lands.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/crowd (the `GetCrowdConfiguration` operationId).
 	GetCrowdConfigurationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCrowdConfigurationResponse, error)
 
-	// UpsertCrowdConfigurationWithBodyWithResponse Set the Crowd configuration (not supported)
+	// UpsertCrowdConfigurationWithBodyWithResponse Set the Crowd configuration
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /api/v1/crowd (the `UpsertCrowdConfiguration` operationId).
 	UpsertCrowdConfigurationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpsertCrowdConfigurationResponse, error)
 
-	// UpsertCrowdConfigurationWithResponse Set the Crowd configuration (not supported)
+	// UpsertCrowdConfigurationWithResponse Set the Crowd configuration
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18416,8 +18416,6 @@ type GetCrowdConfigurationResponse struct {
 	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -18444,11 +18442,6 @@ func (r GetCrowdConfigurationResponse) GetJSON403() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetCrowdConfigurationResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetCrowdConfigurationResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -18512,8 +18505,6 @@ type UpsertCrowdConfigurationResponse struct {
 	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -18545,11 +18536,6 @@ func (r UpsertCrowdConfigurationResponse) GetJSON403() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r UpsertCrowdConfigurationResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r UpsertCrowdConfigurationResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -31824,9 +31810,9 @@ func (c *ClientWithResponses) SetTokenDefaultExpiryWithResponse(ctx context.Cont
 	return ParseSetTokenDefaultExpiryResponse(rsp)
 }
 
-// GetCrowdConfigurationWithResponse Get the Crowd configuration (not supported)
+// GetCrowdConfigurationWithResponse Get the Crowd configuration
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns the Crowd settings, or the defaults before any write. Administrators only. The application password is never returned. enable_integration is stored but inert until Crowd login lands.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -31839,9 +31825,9 @@ func (c *ClientWithResponses) GetCrowdConfigurationWithResponse(ctx context.Cont
 	return ParseGetCrowdConfigurationResponse(rsp)
 }
 
-// UpsertCrowdConfigurationWithBodyWithResponse Set the Crowd configuration (not supported)
+// UpsertCrowdConfigurationWithBodyWithResponse Set the Crowd configuration
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -31854,9 +31840,9 @@ func (c *ClientWithResponses) UpsertCrowdConfigurationWithBodyWithResponse(ctx c
 	return ParseUpsertCrowdConfigurationResponse(rsp)
 }
 
-// UpsertCrowdConfigurationWithResponse Set the Crowd configuration (not supported)
+// UpsertCrowdConfigurationWithResponse Set the Crowd configuration
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -36230,13 +36216,6 @@ func ParseGetCrowdConfigurationResponse(rsp *http.Response) (*GetCrowdConfigurat
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -36348,13 +36327,6 @@ func ParseUpsertCrowdConfigurationResponse(rsp *http.Response) (*UpsertCrowdConf
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

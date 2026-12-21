@@ -107,6 +107,7 @@ func New(d Deps) (*Module, error) {
 			AnonymousAccess:        AnonymousAccessOf(d.Store),
 			LDAP:                   LDAPSettingsOf(d.Store),
 			LDAPGroups:             LDAPGroupSettingsOf(d.Store),
+			Crowd:                  CrowdSettingsOf(d.Store),
 			Security:               securityPolicies{st: d.Store, a: d.Authenticator},
 			IdentityApplier:        IdentityApplierOf(d.Store),
 			Settings:               d.Settings,
@@ -271,6 +272,10 @@ func LDAPSettingsOf(st Store) accessapi.LDAPSettings { return ldapSettings{st: s
 // LDAPGroupSettingsOf returns the LDAP group settings binding over st alone,
 // for the same callers as LDAPSettingsOf.
 func LDAPGroupSettingsOf(st Store) accessapi.LDAPGroupSettings { return ldapSettings{st: st} }
+
+// CrowdSettingsOf returns the Crowd settings binding over st alone, for the
+// same callers as LDAPSettingsOf.
+func CrowdSettingsOf(st Store) accessapi.CrowdSettings { return crowdSettings{st: st} }
 
 // SecurityPoliciesOf returns the baseline security policy binding over st
 // alone, for code that holds a store before any module exists, such as config

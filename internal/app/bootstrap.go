@@ -97,6 +97,7 @@ func configurationOver(st *appsql.Store, installation configapi.Settings) config
 		AnonymousAccess: access.AnonymousAccessOf(st),
 		LDAP:            access.LDAPSettingsOf(st),
 		LDAPGroups:      access.LDAPGroupSettingsOf(st),
+		Crowd:           access.CrowdSettingsOf(st),
 		Security:        access.SecurityPoliciesOf(st),
 		StoragePolicies: artifacts.StoragePoliciesOf(st),
 		Projects:        access.ProjectsOf(st),
