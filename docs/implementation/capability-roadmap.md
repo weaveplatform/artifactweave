@@ -62,11 +62,11 @@ inventory and unmapped-format CI guard.
 | Repository and Access Federation, topology | P13/P14 for artifactweave peers; external interoperability is additionally owned by P37/P40. P13 federates every implemented local type except `terraformbackend`, which 7.x cannot federate, includes receiver (unidirectional) members, and answers the endpoints only RTFS serves as [research 40](../research/40-federated-repositories-7x.md#7-federation-endpoints-and-how-artifactweave-answers-them) records; its Terraform exit is the [35 resources of research 40 §9](../research/40-federated-repositories-7x.md#9-terraform-exit-set). P14 adds one-way Access Federation of users, groups, permissions, tokens, projects and environments, pfed followers and federations (Curation data is P27's), and Grid JPDs, topology, monitoring and topology-linked federated repositories, qualified on merged main `689f7bd1` ([record](plan.md#p14-qualification-record)) |
 | Release bundles v1 and Distribution | [Implemented in P15](plan.md#p15-qualification-record). Signing and trusted keys, bundle versions and storage, distribution to artifactweave edges, edge restrictions, retention v1, the AQL `releases` and `release_artifacts` domains, and webhook producer events are implemented. `archive=true` keeps the bundle and marks it archived, as Distribution 1.x documented (P19a #2146). P19a delivers their webhooks, P24 owns v2 and Lifecycle, P18 serves Distribution metrics, P38 owns the six Distribution support-bundle operations, and P26 owns the scan trigger |
 | Cold storage and archive/restore policies | P16 implements the in-instance tier, policy runs, archived-item AQL, legacy restore and expiry. [Qualification record](p16-qualification.md). P19 captures the Smart package manifest and restore-summary handoff. P19a owns the deferred Smart package search and restore endpoints and their integrated verification. |
-| Workers | Implemented in P17 and qualified on merged main ([record](p17-qualification.md), [guide](../operations/workers.md)): the 27 Workers operations, the TypeScript runtime in `worker-host` helpers under JFrog's limits, event, HTTP and scheduled execution with history and back-off, Chains, and a producer for 44 of the 47 action names the catalogue accepts, each named in `internal/workers/action_producers.json`. P18 serves scheduler and per-worker metrics on the Artifactory scrape. P27 owns the producer of `AFTER_WORKLOAD_STATE_CHANGE` and its alias, P37 `BEFORE_STATISTICS_REPLICATION` with statistics replication, P18 the threat model and the review of decision 0026, P19 the live comparison of the [I] answers on #216, P20 the action mapping in its capability inventory, P38 the worker HTTP responses over 8 MiB (DV-214), and P40 Workers as a replacement for user plugins |
-| Incoming API budgets, temporary principal restriction/recovery, optional durable build-append retries and bounded Access identity pages | P18, [#890](https://github.com/weaveplatform/artifactweave/issues/890); [operation ledger and execution review](../research/api-reliability/README.md), fault tests (`TestAccAPILimitEveryOperationUnavailable`, `TestAccAPIBudgetBackendFailure`, `TestAccExpensiveDeadlineFreesItsPermit`), load tests (`RequestBudgetUnderLoad`, `TestAccOverloadAnswersWhilePermitsAreHeld`, `TestAccOverloadExpensiveLane`, `TestAccAdmissionCountsExactlyUnderConcurrentClients`), paging tests (`TestAccRepositoriesWalkVisitsEachOnce`, `TestAccAccessPermissionsWalkVisitsEachOnce`, `TestAccIdentityPagingAtScale`, `TestAccAccessListsAtScale`, `TestAccRepoPagesAtScale`) and [full quality gate](https://github.com/weaveplatform/artifactweave/issues/2378). P19/#216 owns live wire confirmation; P20 retains the wider product/client inventory |
+| Workers | Implemented in P17 and qualified on merged main ([record](p17-qualification.md), [guide](../operations/workers.md)): the 27 Workers operations, the TypeScript runtime in `worker-host` helpers under JFrog's limits, event, HTTP and scheduled execution with history and back-off, Chains, and a producer for 44 of the 47 action names the catalogue accepts, each named in `internal/workers/action_producers.json`. P18 serves scheduler and per-worker metrics on the Artifactory scrape. P27 owns the producer of `AFTER_WORKLOAD_STATE_CHANGE` and its alias, P37 `BEFORE_STATISTICS_REPLICATION` with statistics replication, P18 the threat model and the review of decision 0026, P19 the live comparison of the [I] answers on #216, P38 the worker HTTP responses over 8 MiB (DV-214), and P40 Workers as a replacement for user plugins |
+| Incoming API budgets, temporary principal restriction/recovery, optional durable build-append retries and bounded Access identity pages | P18, [#890](https://github.com/weaveplatform/artifactweave/issues/890); [operation ledger and execution review](../research/api-reliability/README.md), fault tests (`TestAccAPILimitEveryOperationUnavailable`, `TestAccAPIBudgetBackendFailure`, `TestAccExpensiveDeadlineFreesItsPermit`), load tests (`RequestBudgetUnderLoad`, `TestAccOverloadAnswersWhilePermitsAreHeld`, `TestAccOverloadExpensiveLane`, `TestAccAdmissionCountsExactlyUnderConcurrentClients`), paging tests (`TestAccRepositoriesWalkVisitsEachOnce`, `TestAccAccessPermissionsWalkVisitsEachOnce`, `TestAccIdentityPagingAtScale`, `TestAccAccessListsAtScale`, `TestAccRepoPagesAtScale`) and [full quality gate](https://github.com/weaveplatform/artifactweave/issues/2378). P19/#216 owns live wire confirmation |
 | First delivery sequence: hardening and live comparison | P18 is qualified on merged main using the [hosted gate record](p18-qualification.md). Release verification, P19 comparison and P19a implementation remain open |
 
-## P20 onward: capability ownership
+## P21 onward: capability ownership
 
 The [phase tasks and exits](plan.md#p20-contract-coverage)
 define delivery. The table is the scope checklist; related work stays visible even
@@ -74,7 +74,6 @@ when its first implementation is in an earlier phase.
 
 | Capability / gap | Current boundary | Owning phase |
 |---|---|---|
-| Complete API/client/format inventory; schema and runtime coverage tracking | Existing parity baseline is a schema comparison, not a capability inventory | P20 |
 | Browser approval, npm web login, Terraform `login.v1` and PKCE (#262) | Legacy npm and pasted-token Terraform login work | P21 |
 | SAML, human OIDC/OAuth, Crowd, HTTP-SSO, session/MFA and trusted-proxy policy | Local identities and CI OIDC exchange work; external human identity workflows remain incomplete | P21 |
 | SCIM user/group provisioning, lifecycle, deactivation and session/token revocation | Generated endpoints remain unimplemented; SCIM is useful independently of a web UI | P22 |
@@ -124,8 +123,8 @@ when its first implementation is in an earlier phase.
 This table accounts for the original 44 types accepted by
 [`AllowedPackageTypes`](../../internal/artifacts/api/repo/packagetypes.go). **L/R/V/F mean
 configuration acceptance** for local/remote/virtual/federated repositories; they do not claim native
-protocol support, upstream resolution or peer convergence. P20 and each format phase
-revalidate this source-union matrix against the target contract. A class the target
+protocol support, upstream resolution or peer convergence. Each format phase
+revalidates this source-union matrix against the target contract. A class the target
 itself rejects is a compatibility rule, not a missing product feature.
 
 | Public type(s) | Accepted classes | Native behavior owner |
@@ -213,7 +212,7 @@ records P10 qualification on merged main.
 | #303 | P12 anonymous-access configuration and native acceptance |
 | #362 | Delivered: npm local and federated signing and the native `npm audit signatures` proof; remote key relay is #1318 and virtual signature merging #1319 |
 | #523 | Delivered: `jf mvn` runs on Maven 3.10 with the JFrog Maven extractor 2.44.1 that `jf` 2.131.0 downloads |
-| #216 | P19 first live comparison; P19a implements the explicitly deferred observed contracts; P20 onward adds new capture work to its owning phases and P41 verifies the expanded result |
+| #216 | P19 first live comparison; P19a implements the explicitly deferred observed contracts; P21 onward adds new capture work to its owning phases and P41 verifies the expanded result |
 
 Applicability research is bounded work, not permission to erase a row. For example,
 P28 must distinguish Artifactory's Terraform state/output contract from a complete
@@ -237,7 +236,6 @@ use case only with explicit evidence.
 
 Deprecation is a research input, not automatic permission to drop a feature. These
 entries identify the narrow interface being replaced, not an entire product family.
-P20 validates this register against the then-current sources and consumers.
 
 | Older interface | Replacement and evidence | Planned treatment |
 |---|---|---|

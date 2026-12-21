@@ -3,9 +3,7 @@
 Read from JFrog's documentation and one public JFrog repository on 2026-12-19. The spec
 oracle ([01](01-jfrog-api-landscape.md#parity-oracle)) reads OpenAPI blocks only, so it
 cannot see a GraphQL field, an MCP tool or a Groovy closure. This report says where those
-three contracts are published and how a list of them by name is read from the pages. The
-file it describes, a committed list of the contracts, was removed on 2026-12-21; the steps
-below rebuild it. This report holds no list and no total.
+three contracts are published.
 
 | Marker | Evidence |
 |---|---|
@@ -118,30 +116,7 @@ a realm, `authenticate` and `userExists`.
 plugin-defined build staging and promotion are not entries here. They are operations of
 the `integrations-jfrog-artifactory-plugins-api` family in `api/oracle-inventory.json`.
 
-## 2. How the file was built, and how to rebuild it
-
-1. Save each page as Markdown (append `.md` to its URL). Nothing fetched is committed.
-2. GraphQL: for each service page, take every root field written in an entry-point list,
-   a query signature or an example query or mutation, as `<namespace>.<field>`, with
-   `query` or `mutation` as its member. A field shown only inside an example is still
-   **[D]**: the example is JFrog's documentation of it. Take every entity type the page
-   names in its entity or type sections and as the type condition of an inline fragment.
-3. MCP, for each of the two tools pages: take every second-level heading after
-   "Available Toolsets" that has a tool under it as a toolset, every third-level heading
-   in backticks as a tool, and every backticked name that starts a line of its parameter
-   list as a member. Join the two lists by tool name, never by position or count: set
-   `releases`, and take the toolset heading, `members`, `beta` and `source` from the
-   1.0.x page where it lists the tool.
-4. Plugins: take the first cell of each row of "Globally Bound Variables", each code
-   block name of "Plugin Execution Points", and each closure and point of the template.
-   A point the table names and the template omits has no members; a point only the
-   template shows cites the template.
-5. Sort by `id`. The tool headings of a page are:
-   `curl -fsS <page URL>.md | grep -E '^[[:space:]]*### `'`.
-
-There is no generator in the repository; a rebuild is a re-read of the pages.
-
-## 3. What each kind means
+## 2. What each kind means
 
 | `kind` | `group` | `name` | `members` |
 |---|---|---|---|
@@ -171,7 +146,7 @@ scalars, are left out of the file. Filter fields inside a `where` object, such a
 `nameContainsFold` of a Catalog example, are arguments, not entries; **[I]** the pages do
 not define the `Fold` suffix.
 
-## 4. What artifactweave does today
+## 3. What artifactweave does today
 
 | Contract | Current behaviour | Where it shows |
 |---|---|---|
@@ -184,7 +159,7 @@ This report does not map an execution point to a Workers action, or an MCP tool 
 REST operation it calls. A recommended replacement does not erase the original
 ([decision 0042](decisions/0042-capability-scope-and-supersession.md)).
 
-## 5. Limits
+## 4. Limits
 
 - **[I]** The full supergraph schema is served only by a live instance. The file holds
   the fields and types the pages name. Field arguments, return types, input types, enums
@@ -203,7 +178,7 @@ REST operation it calls. A recommended replacement does not erase the original
   Public API behind the bound variables are published as a jar, not as pages, and are not
   listed.
 
-## 6. Owners
+## 5. Owners
 
 | Contract | Phase | Plan |
 |---|---|---|

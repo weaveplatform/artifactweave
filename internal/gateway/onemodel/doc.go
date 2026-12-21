@@ -27,7 +27,7 @@
 //     docs/implementation/plan.md#p26-security-scanning-and-intelligence;
 //     the evidence, release-lifecycle-management and apptrust subgraphs are
 //     #p23-evidence-and-provenance, #p24-lifecycle-and-release-bundles-v2 and
-//     #p25-apptrust-and-policy-governance (research 42, section 6).
+//     #p25-apptrust-and-policy-governance (research 42, section 5).
 //   - Context map: the gateway is not one of its thirteen rows; the target
 //     layout's module status table gives its phases (line 99).
 //   - Decision 0044:

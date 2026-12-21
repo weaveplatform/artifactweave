@@ -160,7 +160,7 @@ backends of P2b, and its scenarios on the Terraform job from P4.
 ## Expanded scope and sequencing
 
 The former "cut from v1" list is replaced by the
-[capability ownership table](capability-roadmap.md#p20-onward-capability-ownership).
+[capability ownership table](capability-roadmap.md#p21-onward-capability-ownership).
 SAML, SCIM, Crowd, HTTP-SSO, Lifecycle, release bundles v2, Evidence, AppTrust, Xray,
 additional package ecosystems, UI, HA, databases and integrations are in scope.
 Only a documented replacement and migration can justify excluding an older interface.
