@@ -193,6 +193,21 @@ func validFixture() *fixture {
 	}
 }
 
+// researchAttrs returns the attributes of a valid research row with the
+// hand-off answer, overlaid with extra.
+func researchAttrs(extra map[string]string) map[string]string {
+	attrs := map[string]string{
+		"origin":                 OriginResearch,
+		"source_class":           "D",
+		"handoff":                "0034",
+		"applicability_evidence": "D",
+	}
+	for k, v := range extra {
+		attrs[k] = v
+	}
+	return attrs
+}
+
 func (f *fixture) row(file *KindFile, subject string) *Row {
 	for i := range file.Rows {
 		if file.Rows[i].Subject == subject {
@@ -773,9 +788,46 @@ func TestUnitValidateRejects(t *testing.T) {
 			want:  "formats.json: the format rules cannot read their sources: " + npmRecipe + " does not decode",
 		},
 		{
-			name:   "operation origin other than oracle",
-			mutate: func(f *fixture) { f.row(&f.ops, opAbsent).Attrs = map[string]string{"origin": "research"} },
-			want:   opAbsent + `: attribute "origin" is "research"; it is oracle`,
+			name:   "operation origin other than oracle and research",
+			mutate: func(f *fixture) { f.row(&f.ops, opAbsent).Attrs = map[string]string{"origin": "catalogue"} },
+			want:   opAbsent + `: attribute "origin" is "catalogue"; it is oracle or research`,
+		},
+		{
+			name: "research origin on a row a spec declares",
+			mutate: func(f *fixture) {
+				f.row(&f.ops, opPartial).Attrs = map[string]string{"origin": OriginResearch, "spec": "access.openapi.yaml"}
+			},
+			want: opPartial + `: attribute "origin" is "research" on a row with attribute "spec"; a research row is held by no spec`,
+		},
+		{
+			name: "applicability outside the three values",
+			mutate: func(f *fixture) {
+				f.row(&f.ops, opAbsent).Attrs = researchAttrs(map[string]string{"applicability": "maybe"})
+			},
+			want: opAbsent + `: attribute "applicability" is "maybe"; it is served or superseded or not-established`,
+		},
+		{
+			name: "superseded without a replacement",
+			mutate: func(f *fixture) {
+				f.row(&f.ops, opAbsent).Attrs = researchAttrs(map[string]string{"applicability": ApplicabilitySuperseded})
+			},
+			want: opAbsent + `: applicability superseded names no attribute "replacement"`,
+		},
+		{
+			name: "not-established without a question",
+			mutate: func(f *fixture) {
+				f.row(&f.ops, opAbsent).Attrs = researchAttrs(map[string]string{"applicability": ApplicabilityNotEstablished})
+			},
+			want: opAbsent + `: applicability not-established names no attribute "question"`,
+		},
+		{
+			name: "applicability without its evidence class",
+			mutate: func(f *fixture) {
+				attrs := researchAttrs(map[string]string{"applicability": ApplicabilityServed})
+				delete(attrs, "applicability_evidence")
+				f.row(&f.ops, opAbsent).Attrs = attrs
+			},
+			want: opAbsent + `: attribute "applicability" has no attribute "applicability_evidence"`,
 		},
 		{
 			name: "parity exception whose operation is not a row",
@@ -1119,7 +1171,10 @@ func TestUnitKindTable(t *testing.T) {
 				attrs: []string{"client", "recipe"},
 			},
 			"operation": {
-				attrs: []string{"handler", "ledger_state", "operation_id", "oracle_key", "origin", "spec"},
+				attrs: []string{
+					"applicability", "applicability_evidence", "handler", "handoff", "ledger_state", "operation_id",
+					"oracle_key", "origin", "question", "replacement", "source_class", "spec",
+				},
 			},
 			"refusal": {
 				attrs: []string{"status"},

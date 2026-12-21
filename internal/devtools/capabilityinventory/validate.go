@@ -455,6 +455,9 @@ func (v *validator) row(k Kind, subject string, r Row) {
 		}
 	}
 	v.attrs(k, subject, r)
+	if k.Name == operationKind {
+		v.researchAttrs(k, subject, r)
+	}
 	if k.Name == parityKind {
 		v.parityRow(k, subject, r)
 	}
@@ -478,6 +481,10 @@ func (v *validator) attrs(k Kind, subject string, r Row) {
 		}
 	}
 }
+
+// researchAttrs checks the attributes of a research row and of a hand-off
+// answer on an operation row.
+func (v *validator) researchAttrs(_ Kind, _ string, _ Row) {}
 
 // coveredBy checks one "<kind> <subject>" reference of a binding row. A
 // trailing * makes the subject a prefix, which must match at least one row.

@@ -39,6 +39,23 @@ const (
 	attrHandler     = "handler"
 )
 
+// The attributes of a research row and of a hand-off answer. source_class
+// is the class of the source that shows the operation exists; handoff the
+// decision that handed it to P20; applicability whether the latest 7.x
+// serves it and applicability_evidence the class of that answer;
+// replacement and question go with superseded and not-established.
+const (
+	attrSourceClass           = "source_class"
+	attrHandoff               = "handoff"
+	attrApplicability         = "applicability"
+	attrApplicabilityEvidence = "applicability_evidence"
+	attrReplacement           = "replacement"
+	attrQuestion              = "question"
+)
+
+// sourceClasses are the evidence classes of docs/research/README.md.
+var sourceClasses = []string{"S", "D", "KB", "J", "I"}
+
 // The handlers of the products artifactweave does not implement, as the
 // ledger names them: a route one of them serves is refused, or absent.
 const (
