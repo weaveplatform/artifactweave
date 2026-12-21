@@ -36,7 +36,7 @@ ticket that adds it registers it by name in the file table (`Files` in `schema.g
 | `unmapped-*.json` | The guards' [unmapped lists](#unmapped-lists): `unmapped-gaps.json` and `unmapped-clients.json` | Decoded strictly by the guards; only a registered list name is accepted |
 | `changes.json` | The change guard's [change records](#changing-a-row-or-a-gap-when-a-change-record-is-required) | Decoded strictly by the change guard; canonical form; append-only against the merge base |
 | `deviations.json` | The classification of every row of the [deviations register](../deviations.md) | Decoded strictly; every rule of [Deviations](#deviations) |
-| `sources/` | Name lists that a guard or a test compares the inventory with. The generated lists are each checked for drift by the job that has its tool: `sources/provider-schema.json`, the resource and data source names of the pinned JFrog Terraform providers, by the `terraform` job, `sources/jfrog-providers.json`, the providers of the Terraform Registry's jfrog namespace (see [Provider resources](#provider-resources)), and `sources/jf-commands.json`, every command path of the pinned JFrog CLI with its aliases, by the `acceptance` job (see [JFrog CLI commands](#jfrog-cli-commands)). `sources/distribution-operations.json` and `sources/decision-handoffs.json` are written by hand from research and held by the tests of [Research rows](#research-rows) | Every file under it is valid JSON; the guard or test that reads a file decodes it strictly |
+| `sources/` | Name lists that a guard or a test compares the inventory with. The generated lists are each checked for drift by the job that has its tool: `sources/provider-schema.json`, the resource and data source names of the pinned JFrog Terraform providers, by the `terraform` job, `sources/jfrog-providers.json`, the providers of the Terraform Registry's jfrog namespace (see [Provider resources](#provider-resources)), and `sources/jf-commands.json`, every command path of the pinned JFrog CLI with its aliases, by the `acceptance` job (see [JFrog CLI commands](#jfrog-cli-commands)). `sources/distribution-operations.json` and `sources/decision-handoffs.json` are written by hand from research and held by the tests of [Research rows](#research-rows). `sources/descriptor-schema.json` holds the names of JFrog's configuration descriptor, read from its XSD and YAML pages (see [Inert fields](#inert-fields)); `TestUnitEveryDescriptorSectionAndFieldIsInventoried` reads it | Every file under it is valid JSON; the guard or test that reads a file decodes it strictly |
 
 Only derived facts are committed: names, paths, counts and the project's own wording. A
 contract is cited by URL or path and never copied.
@@ -53,7 +53,7 @@ One file per kind. Unknown keys are rejected everywhere.
 | `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
 | `client-workflow` | `client-workflows.json` | `<package type>/<L, R, V or F>/<publish or install>` for a format cell, which the client guard checks, `<package type>/limitation/<slug>` for a recorded client limitation that is a gap, the slug in lower case with hyphens, or `jf/<segment>(/<segment>)*` for a command of the pinned JFrog CLI. See [Client workflows](#client-workflows) | no | off | `recipe`, `client`, `limitation`, `jf_version` |
 | `provider-resource` | `provider-resources.json` | `jfrog/<provider>/resource/<name>` or `jfrog/<provider>/data/<name>`, the name as the provider spells it, or `jfrog/<provider>` for a provider that is not pinned. See [Provider resources](#provider-resources) | no | off | `checker`, `deprecated`, `resource` |
-| `inert-field` | `inert-fields.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
+| `inert-field` | `inert-fields.json` | `repository/<field>`, a JSON name of `repo.Config` with nested names dotted (`contentSynchronisation.source.originAbsenceDetection`), optionally `@<class>` or `@<class>/<package type>` for a scoped row; `build-info/<field>`; `worker/<field>`; `request/<METHOD> <path>` for a request body; `descriptor/<section>` and `descriptor/<section>.<field path>` for the configuration descriptor. `refused` only on a `descriptor/` row | no | on | `disposition` (`derived`, a `delivered` row only), `reader` (a `delivered` row only), `evidence_class`, `source` (`xsd`, `yaml` or `both`); see [Inert fields](#inert-fields) |
 | `worker-action` | `worker-actions.json` | `<ACTION NAME>` as the Workers catalogue spells it, aliases included: upper case with underscores | no | on | `ticket`, `scenario`, `phase` (an `absent` row only) |
 | `webhook-event` | `webhook-events.json` | `<domain>/<event_type>`, or `<domain>` for a domain that accepts any event type (`curation`) | no | off | `topic` (a `delivered` or `partial` row only) |
 | `consumer` | `consumers.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
@@ -85,6 +85,44 @@ Neither kind has a machine contract: the specifications declare the worker and s
 operations, not the events that fire, so `schema` is `not-applicable` on every row. No gap of
 either kind is owned by a phase that the plan's Build status reports as done or qualified
 (`TestUnitNoEventGapIsOwnedByAClosedPhase`).
+
+### Inert fields
+
+`inert-fields.json` has one base row `repository/<field>` per field of `repo.Config`, nested
+fields included. A field something reads is `delivered`: `reader` is `<file>.go#<symbol>`, a
+function outside `internal/artifacts/api/repo` that selects the field, and the evidence is a test
+of the behaviour it drives. A field computed on every read and never stored is `delivered` with
+`disposition` `derived`, and its reader may be in the model package. A field stored without effect
+is `inert`, citing the gap of the phase that makes it effective, and `evidence_class` is the
+research mark for what 7.x does with it. A field that is effective on some classes or package
+types and inert on another has a scoped row `repository/<field>@<class>[/<type>]` for each inert
+scope beside its base row. `request/<METHOD> <path>` rows are request bodies the server accepts
+and discards; they cite the gap of the operation's row.
+
+`TestUnitEveryConfigFieldIsInventoried` (`internal/artifacts/api/repo`) fails when a field has no
+base row, a row names no field, a reader does not select its field or a scoped row names an
+unknown class or type. Its evidence is `TestUnit` functions as well as `TestAcc`, so
+`unit_evidence` is on for the kind.
+
+`descriptor/<section>` rows are one per section of JFrog's configuration descriptor, the XSD's
+top-level elements and the sections only its YAML pages document, as
+`sources/descriptor-schema.json` lists them; `descriptor/<section>.<field path>` rows are one
+per field of an applied section, with the entry level of a keyed section left out
+(`descriptor/proxies.host`). `source` says which of the XSD and the YAML pages define the name.
+A section the parser applies is `delivered`, with a `reader` in
+`internal/configuration/core/descriptor` and a test there; any other is `refused`, as the parser
+answers 400 for it, citing the gap of the phase that applies it. A field is `delivered`,
+`refused` or `inert`. A repository section's field spelled as the JSON API spells it has no
+descriptor row: its row is the `repository/<field>` row. The schema file holds names only, never
+the XSD's definitions or documentation. `TestUnitEveryDescriptorSectionAndFieldIsInventoried`
+(`internal/configuration/core/descriptor`) fails when the parser's applied list, the schema file
+and the rows disagree.
+
+`reviewed_notes` lists the notes of fields without effect in `docs/**/*.md` and `repo.go` that no row accounts
+for, each `{path, phrase, identifier, reason}`: a Java class or metadata file the note cites, or a
+note with no field to name. `TestUnitStoredOnlyNotesAreMapped` (`internal/devtools/capabilityinventory`)
+fails when a note's backticked identifier has neither a row nor a reviewed note, and when a
+reviewed note matches no line.
 
 ### Deviations
 
@@ -173,15 +211,12 @@ A row may cite only a gap that exists and is open.
   `deploy/artifactweave/terraform/`, with its own type; the `terraform` job applies, plans and
   destroys every scenario there, which is what the block stands for.
 
-- `docs/research/api-reliability/operations.json`, the API ledger: a `route` of the ledger
-  whose `state` is `implemented` or `partial: handwritten override of generated operation`.
-  The ledger's `implemented` is a test-held fact: `TestAccUnimplementedOperationsAnswer501`
-  calls every specified operation outside the implemented set and requires its 501, and
-  `TestAccStatusTableCoversImplemented` requires a status-table row for every route in it.
-  This is the weakest evidence the inventory accepts, and it is temporary: API-01
-  ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)) replaces it with a
-  per-operation proof on every row that uses it and removes the resolver. No other ledger
-  state resolves: a native dispatcher's supported modes are not something the ledger knows.
+The API ledger (`operations.json` under `docs/research/api-reliability/`) is never evidence,
+for a row of any kind: it records what the router mounts, not what it answers. A served
+operation's row cites the test that holds its status rows (`internal/app/status_test.go`
+`TestAccStatusTable`, or the format suite under `test/server/artifacts/` that owns the
+route), and `TestAccInventoryOperationsHaveProof` joins each spec row to that proof (API-01,
+[#2394](https://github.com/weaveplatform/artifactweave/issues/2394)).
 
 A ticket that needs another form of proof adds a resolver to the table in `validate.go`.
 
@@ -395,20 +430,21 @@ that differ only in a parameter name stay two rows.
 
 | Ledger `state` | `runtime` the test allows | Evidence |
 | --- | --- | --- |
-| `implemented` | `delivered`, `partial` | The ledger resolves |
-| `partial: handwritten override of generated operation` | `delivered`, `partial` | The ledger resolves |
+| `implemented` | `delivered`, `partial` | The test that holds its status rows |
+| `partial: handwritten override of generated operation` | `delivered`, `partial` | The test that holds its status rows |
 | `partial: native dispatch; supported modes follow the contract` | `delivered`, `partial` | `delivered` needs a scenario or `TestAcc` anchor |
 | `partial: handler enforces the contract's limitations` | `partial` | not applicable |
 | `stub: 501` | `stub` | not applicable |
-| none (an oracle-only row) | `absent`, or `delivered` or `partial` with a scenario or `TestAcc` anchor | The ledger does not resolve |
+| none (an oracle-only row) | `absent`, or `delivered` or `partial` with a scenario or `TestAcc` anchor | A scenario or `TestAcc` anchor |
 
 A `partial` row always cites a gap; it may not rest on an unmapped list, whose keys do not
 carry a row's `runtime`. A row for an operation that no longer exists fails the test: remove
 it with a `removed` change record.
 
 `make capability-inventory-sync` runs `-sync operations` beside the formats sync. It creates
-a missing row with the default `runtime`: `delivered` on the ledger's evidence for
-`implemented` and the hand-written override, `stub` for `stub: 501`, `absent` for an
+a missing row with the default `runtime`: `delivered` with no evidence for `implemented` and
+the hand-written override, which the check rejects until the row cites the test that holds
+its status rows, `stub` for `stub: 501`, `absent` for an
 oracle-only row, and `partial` with no gap for the other two states, which the check rejects
 until a reviewer decides the row. On an existing row it rewrites `schema` and the attributes,
 dropping one that no longer applies, and keeps `runtime`, `gap`, `evidence`, `covered_by` and

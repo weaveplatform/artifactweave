@@ -145,10 +145,9 @@ items.find({"$or":[{"$and":[{"repo":"libs","path":{"$match":"org/*"},"name":{"$m
 
 - Suffix order is `include`, `sort`, `offset`, `transitive`, `limit`.
 - `"property"` is included only when properties are requested.
-- `.transitive()` is currently accepted and ignored by artifactweave. P9 owns Smart Remote
-  transitive lookup and its query constraints
-  ([capability roadmap](../implementation/capability-roadmap.md)); the current no-op is
-  not a completed remote-search implementation.
+- `.transitive()` searches through remote and virtual repositories to Smart Remote
+  upstreams, with the query constraints [transitive AQL](../operations/transitive-aql.md)
+  states (P9, [#636](https://github.com/weaveplatform/artifactweave/issues/636)).
 - The response is `{"results":[...],"range":{"start_pos","end_pos","total","limit"}}`.
 
 The queries jf 2.126.0 actually sends differ from the builder's outline. They were

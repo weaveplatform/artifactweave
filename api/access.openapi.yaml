@@ -208,6 +208,12 @@ paths:
           description: No valid credentials.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Get the CA certificate
@@ -243,6 +249,12 @@ paths:
           description: No valid credentials.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Get the root certificate
@@ -6084,6 +6096,12 @@ paths:
                   - revoked_token_id
                 type: object
           description: The token was revoked.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The request carries no token to revoke. [I]'
         '401':
           content:
             application/json:
@@ -6223,6 +6241,12 @@ paths:
           description: The caller is not a platform admin.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: List Vault connections
@@ -6279,6 +6303,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The test could not be completed.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Test a Vault connection
@@ -6321,6 +6351,12 @@ paths:
           description: No connection has that key.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Delete a Vault connection
@@ -6381,6 +6417,12 @@ paths:
           description: The body is not application/json.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Create or replace a Vault connection

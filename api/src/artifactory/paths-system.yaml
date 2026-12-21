@@ -333,6 +333,8 @@ paths:
           description: Rejected credentials.
         '403':
           description: Caller is not an administrator.
+        '501':
+          description: 'Not implemented yet.'
       summary: Reindex the metadata service
       tags:
       - system
@@ -359,6 +361,8 @@ paths:
           description: Rejected credentials.
         '403':
           description: Caller is not an administrator.
+        '501':
+          description: 'Not implemented yet.'
       summary: System information
       tags:
       - system
@@ -673,6 +677,8 @@ paths:
           description: Rejected credentials.
         '403':
           description: Caller is not an administrator.
+        '501':
+          description: 'Not implemented yet.'
       summary: Install a licence key
       tags:
       - system
@@ -706,6 +712,8 @@ paths:
           description: Rejected credentials.
         '403':
           description: Caller is not an administrator.
+        '501':
+          description: 'Not implemented yet.'
       summary: Remove node licences
       tags:
       - system
@@ -737,6 +745,12 @@ paths:
           description: Rejected credentials.
         '403':
           description: Caller lacks the admin role or the licences scope.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
       summary: List node licences
       tags:
       - system
@@ -774,6 +788,8 @@ paths:
           description: Rejected credentials.
         '403':
           description: Caller is not an administrator.
+        '501':
+          description: 'Not implemented yet.'
       summary: Install node licences
       tags:
       - system
@@ -831,6 +847,12 @@ paths:
           description: Rejected credentials.
         '403':
           description: Caller is not an administrator.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
       summary: Start the SHA-256 migration
       tags:
       - system
@@ -863,6 +885,8 @@ paths:
           description: Rejected credentials.
         '403':
           description: Caller is not an administrator.
+        '501':
+          description: 'Not implemented yet.'
       summary: Stop the SHA-256 migration
       tags:
       - system
@@ -927,6 +951,12 @@ paths:
           description: Rejected credentials.
         '403':
           description: Caller is not an administrator.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
       summary: Create a support bundle
       tags:
       - system
@@ -948,6 +978,8 @@ paths:
           description: Caller is not an administrator.
         '404':
           description: No bundle has that id.
+        '501':
+          description: 'Not implemented yet.'
       summary: Delete a support bundle
       tags:
       - system
@@ -974,6 +1006,8 @@ paths:
           description: Caller is not an administrator.
         '404':
           description: No bundle has that id.
+        '501':
+          description: 'Not implemented yet.'
       summary: Read support bundle metadata
       tags:
       - system
@@ -1003,6 +1037,8 @@ paths:
           description: Caller is not an administrator.
         '404':
           description: No bundle has that id.
+        '501':
+          description: 'Not implemented yet.'
       summary: Download a support bundle
       tags:
       - system
@@ -1024,6 +1060,8 @@ paths:
           description: Rejected credentials.
         '403':
           description: Caller is not an administrator.
+        '501':
+          description: 'Not implemented yet.'
       summary: List support bundles
       tags:
       - system
@@ -1097,6 +1135,12 @@ paths:
           description: Rejected credentials.
         '403':
           description: Caller is not an administrator.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
       summary: Verify an outbound connection
       tags:
       - system

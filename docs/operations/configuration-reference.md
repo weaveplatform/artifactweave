@@ -388,7 +388,10 @@ The descriptor is a patch:
   the `xray`, `downloadRedirect`, `helm`, `nuget`, `vcs`, `externalDependencies`, `bower`,
   `cocoaPods`, `composer`, `pypi`, `p2` and `virtualCacheConfig` blocks) or the JSON API's
   field names, and are checked with the same rules as the repositories API. An unknown
-  field is refused. `cocoaPods.specRepoProvider` is accepted and not stored.
+  field is refused, including `federatedMembers` from JFrog's federated sample: list the
+  members as the JSON API's `members`. `cocoaPods.specRepoProvider` is accepted and not
+  stored. Each spelling and what is done with it is a row of
+  [`inert-fields.json`](../implementation/capability-inventory/inert-fields.json).
 - Values written as `${NAME}` are read from the environment of the process applying the
   descriptor; an unset variable is an error, not an empty value.
 - The whole patch is checked first and written in one transaction, so a descriptor with

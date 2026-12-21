@@ -188,6 +188,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -259,6 +265,12 @@ paths:
           description: The caller lacks the permission the operation needs.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Build artifacts archive
@@ -689,6 +701,12 @@ paths:
           $ref: '#/components/responses/ArchiveUnauthorized'
         '403':
           $ref: '#/components/responses/ArchiveForbidden'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The archive policy does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -1183,6 +1201,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -2099,6 +2123,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not an administrator; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -2151,6 +2181,12 @@ paths:
           description: The caller lacks the permission the operation needs.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Attach the sha256 property
@@ -2211,6 +2247,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed to complete the operation; nothing was changed.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: List build cleanup policies
@@ -2272,6 +2314,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed to complete the operation; nothing was changed.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Delete a build cleanup policy
@@ -2332,6 +2380,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed to complete the operation; nothing was changed.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Get a build cleanup policy
@@ -2397,6 +2451,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed to complete the operation; nothing was changed.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Create a build cleanup policy
@@ -2464,6 +2524,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed to complete the operation; nothing was changed.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Replace a build cleanup policy
@@ -2528,6 +2594,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed to complete the operation; nothing was changed.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Enable or disable a build cleanup policy
@@ -2595,6 +2667,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed to complete the operation; nothing was changed.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Run a build cleanup policy now
@@ -2649,6 +2727,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed to complete the operation; nothing was changed.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: List release bundle cleanup policies
@@ -2710,6 +2794,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed to complete the operation; nothing was changed.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Delete a release bundle cleanup policy
@@ -2770,6 +2860,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed to complete the operation; nothing was changed.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Get a release bundle cleanup policy
@@ -2835,6 +2931,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed to complete the operation; nothing was changed.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Create a release bundle cleanup policy
@@ -2902,6 +3004,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed to complete the operation; nothing was changed.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Replace a release bundle cleanup policy
@@ -2966,6 +3074,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed to complete the operation; nothing was changed.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Enable or disable a release bundle cleanup policy
@@ -3033,6 +3147,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed to complete the operation; nothing was changed.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Run a release bundle cleanup policy now
@@ -4086,6 +4206,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not an administrator; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -4282,6 +4408,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not an administrator; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -4338,6 +4470,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not an administrator; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -4381,6 +4519,12 @@ paths:
           description: The caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       tags:
@@ -4422,6 +4566,12 @@ paths:
           description: The caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       tags:
@@ -4571,6 +4721,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -4760,6 +4916,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed while processing the request; the body carries the error envelope.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       tags:
@@ -4832,6 +4994,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -4976,6 +5144,12 @@ paths:
           description: The caller is not an admin.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Compact trash can directory records
@@ -5027,6 +5201,12 @@ paths:
           description: The repository or item does not exist, or the caller may not know that it does.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Distribute to Bintray
@@ -6257,6 +6437,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -6335,6 +6521,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -8270,6 +8462,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -8980,6 +9178,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The server failed while processing the request; the body carries the error envelope.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       tags:
@@ -9247,6 +9451,8 @@ paths:
           description: Caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Reindex the metadata service
@@ -9636,6 +9842,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -9692,6 +9904,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not an administrator; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -10982,6 +11200,12 @@ paths:
           description: The caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       tags:
@@ -11030,6 +11254,12 @@ paths:
           description: The caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       tags:
@@ -11185,6 +11415,12 @@ paths:
           description: The caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       tags:
@@ -11237,6 +11473,12 @@ paths:
           description: The caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       tags:
@@ -11458,6 +11700,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks current repository management authority.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository or its replication configuration does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -13018,6 +13266,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/ArtifactorySearchesApiInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       tags:
@@ -13579,6 +13833,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/ArtifactorySearchesApiInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       tags:
@@ -15320,6 +15580,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/SecurityStatusMessage'
           description: The passwords were expired.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The body names no user. [I]'
         '401':
           $ref: '#/components/responses/SecurityUnauthorized'
         '403':
@@ -15688,6 +15954,12 @@ paths:
           description: The caller lacks the permission the operation needs.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Create a signed download URL
@@ -15717,6 +15989,12 @@ paths:
           description: The caller lacks the permission the operation needs.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Rotate the signed URL key
@@ -16161,6 +16439,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller is not an administrator; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -16197,6 +16481,8 @@ paths:
           description: Caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: System information
@@ -16664,6 +16950,8 @@ paths:
           description: Caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Install a licence key
@@ -16699,6 +16987,8 @@ paths:
           description: Caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Remove node licences
@@ -16733,6 +17023,12 @@ paths:
           description: Caller lacks the admin role or the licences scope.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: List node licences
@@ -16773,6 +17069,8 @@ paths:
           description: Caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Install node licences
@@ -16801,6 +17099,12 @@ paths:
           $ref: '#/components/responses/AdminForbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           content:
             application/json:
@@ -16834,6 +17138,12 @@ paths:
           $ref: '#/components/responses/AdminForbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           content:
             application/json:
@@ -17008,6 +17318,12 @@ paths:
           description: Caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Start the SHA-256 migration
@@ -17044,6 +17360,8 @@ paths:
           description: Caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Stop the SHA-256 migration
@@ -17486,6 +17804,12 @@ paths:
           description: A prune run is already in progress.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Start pruning unreferenced blobs
@@ -17527,6 +17851,12 @@ paths:
           description: No prune run has been started yet.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Prune status
@@ -17566,6 +17896,12 @@ paths:
           description: No prune run is in progress.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Stop pruning
@@ -17606,6 +17942,12 @@ paths:
           description: Caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Create a support bundle
@@ -17631,6 +17973,8 @@ paths:
           description: No bundle has that id.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Delete a support bundle
@@ -17661,6 +18005,8 @@ paths:
           description: No bundle has that id.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Read support bundle metadata
@@ -17694,6 +18040,8 @@ paths:
           description: No bundle has that id.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Download a support bundle
@@ -17719,6 +18067,8 @@ paths:
           description: Caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: List support bundles
@@ -17795,6 +18145,12 @@ paths:
           description: Caller is not an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Verify an outbound connection
@@ -17859,6 +18215,12 @@ paths:
           description: The caller lacks the permission the operation needs.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Background tasks
@@ -18818,6 +19180,12 @@ paths:
           description: The caller lacks the permission the operation needs.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Application metrics
@@ -20139,6 +20507,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Assign a key pair to a repository
@@ -20179,6 +20553,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Unset the primary key pair
@@ -20226,6 +20606,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Set the primary key pair
@@ -20266,6 +20652,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Download the primary public key
@@ -20306,6 +20698,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Promote the secondary key pair
@@ -20346,6 +20744,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Unset the secondary key pair
@@ -20393,6 +20797,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Set the secondary key pair
@@ -20433,6 +20843,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Download the secondary public key
@@ -20478,6 +20894,12 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Unassign a key pair from a repository
@@ -20868,6 +21290,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -21464,6 +21892,12 @@ paths:
               description: SHA-1 of the file, unquoted, when known.
               schema:
                 type: string
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The path names no file of the branch or tag. [I]'
         '401':
           content:
             application/json:
@@ -21616,6 +22050,12 @@ paths:
               description: SHA-1 of the file, unquoted, when known.
               schema:
                 type: string
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The path names no file of the branch or tag. [I]'
         '401':
           content:
             application/json:
@@ -21768,6 +22208,12 @@ paths:
               description: SHA-1 of the file, unquoted, when known.
               schema:
                 type: string
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The path names no file of the branch or tag. [I]'
         '401':
           content:
             application/json:
@@ -22694,6 +23140,12 @@ paths:
               description: SHA-1 of the file, unquoted, when known.
               schema:
                 type: string
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The path names no file of the branch or tag. [I]'
         '401':
           content:
             application/json:
@@ -22846,6 +23298,12 @@ paths:
               description: SHA-1 of the file, unquoted, when known.
               schema:
                 type: string
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The path names no file of the branch or tag. [I]'
         '401':
           content:
             application/json:
@@ -22991,6 +23449,12 @@ paths:
               description: SHA-1 of the file, unquoted, when known.
               schema:
                 type: string
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The path names no file of the branch or tag. [I]'
         '401':
           content:
             application/json:
@@ -23078,6 +23542,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -23153,6 +23623,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -23281,6 +23757,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs; the body carries the error envelope.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The repository does not exist. [I]'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':

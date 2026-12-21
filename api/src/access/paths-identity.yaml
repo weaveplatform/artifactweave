@@ -1799,6 +1799,12 @@ paths:
                 - revoked_token_id
                 type: object
           description: The token was revoked.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The request carries no token to revoke. [I]'
         '401':
           content:
             application/json:
