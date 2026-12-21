@@ -8136,7 +8136,7 @@ components:
         - iam_role
       type: object
     CrowdConfiguration:
-      description: Atlassian Crowd integration settings, stored by artifactweave. The application password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
+      description: Atlassian Crowd integration settings. The application password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
       properties:
         allow_user_to_access_profile:
           description: Optional within this object. Whether users created through Crowd may open their own profile.

@@ -529,7 +529,7 @@ type AwsIamRoleAssignment struct {
 	Username string `json:"username"`
 }
 
-// CrowdConfiguration Atlassian Crowd integration settings, stored by artifactweave. The application password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
+// CrowdConfiguration Atlassian Crowd integration settings. The application password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
 type CrowdConfiguration struct {
 	// AllowUserToAccessProfile Optional within this object. Whether users created through Crowd may open their own profile.
 	AllowUserToAccessProfile *bool `json:"allow_user_to_access_profile,omitempty"`
