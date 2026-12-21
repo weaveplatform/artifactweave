@@ -152,6 +152,7 @@ type Gap struct {
 	Current    string     `json:"current"`
 	Contract   []string   `json:"contract"`
 	Phase      string     `json:"phase"`
+	RoadmapRow string     `json:"roadmap_row,omitempty"`
 	DependsOn  []string   `json:"depends_on"`
 	Acceptance Acceptance `json:"acceptance"`
 	Status     string     `json:"status"`
@@ -478,6 +479,10 @@ var Files = []FileEntry{
 	// The providers of the Terraform Registry's jfrog namespace, which
 	// TestUnitEveryJFrogProviderIsOwned holds the provider-level rows to.
 	{Name: JFrogProvidersFile, Form: FormJSON},
+	// The roadmap's rows, which CheckRoadmap decodes strictly and the gaps
+	// cite by roadmap_row.
+	{Name: RoadmapFile, Form: FormJSON},
+	{Name: SupersessionsFile, Form: FormJSON},
 	{Name: "sources/", Form: FormJSON},
 }
 

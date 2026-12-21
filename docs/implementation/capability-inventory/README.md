@@ -36,6 +36,7 @@ ticket that adds it registers it by name in the file table (`Files` in `schema.g
 | `unmapped-*.json` | The guards' [unmapped lists](#unmapped-lists): `unmapped-gaps.json` and `unmapped-clients.json` | Decoded strictly by the guards; only a registered list name is accepted |
 | `changes.json` | The change guard's [change records](#changing-a-row-or-a-gap-when-a-change-record-is-required) | Decoded strictly by the change guard; canonical form; append-only against the merge base |
 | `deviations.json` | The classification of every row of the [deviations register](../deviations.md) | Decoded strictly; every rule of [Deviations](#deviations) |
+| `roadmap.json`, `supersessions.json` | The rows of the [capability roadmap](../capability-roadmap.md)'s four capability tables and of its supersession register | Decoded strictly; canonical form; every rule of [Roadmap rows](#roadmap-rows) |
 | `sources/` | Name lists that a guard or a test compares the inventory with. The generated lists are each checked for drift by the job that has its tool: `sources/provider-schema.json`, the resource and data source names of the pinned JFrog Terraform providers, by the `terraform` job, `sources/jfrog-providers.json`, the providers of the Terraform Registry's jfrog namespace (see [Provider resources](#provider-resources)), and `sources/jf-commands.json`, every command path of the pinned JFrog CLI with its aliases, by the `acceptance` job (see [JFrog CLI commands](#jfrog-cli-commands)). `sources/distribution-operations.json` and `sources/decision-handoffs.json` are written by hand from research and held by the tests of [Research rows](#research-rows). `sources/descriptor-schema.json` holds the names of JFrog's configuration descriptor, read from its XSD and YAML pages (see [Inert fields](#inert-fields)); `TestUnitEveryDescriptorSectionAndFieldIsInventoried` reads it | Every file under it is valid JSON; the guard or test that reads a file decodes it strictly |
 
 Only derived facts are committed: names, paths, counts and the project's own wording. A
@@ -389,6 +390,7 @@ adds another: that is a `renamed` record whose `to` is the new `<kind> <subject>
 | `current` | What artifactweave does today, one or two sentences |
 | `contract` | At least one entry. Each is an `https://` URL, or a repository path that exists, optionally followed by `#fragment` |
 | `phase` | Exactly one phase. `docs/implementation/plan.md` has a heading `## <phase>: ` |
+| `roadmap_row` | Required while the directory holds `roadmap.json`: the `CAP-NNNN` ID of the [roadmap row](#roadmap-rows) the gap belongs to. The row exists, and `phase` is one of the row's `phases` |
 | `depends_on` | Always present, may be `[]`. Each entry is the `id` of another gap or a phase that resolves as `phase` does. No gap depends on itself, directly or through other gaps |
 | `acceptance` | `path` ends `.feature` or `_test.go` and lies under `test/`, `internal/`, `pkg/` or `api/`, or is a `.tf` file under `deploy/artifactweave/terraform/`; `anchor` is the scenario title or `TestAcc…` function that will prove the gap closed; `proves` is one sentence. Neither `anchor` nor `proves` may be empty, whatever the gap's status: a gap names the test that would close it. While the gap is open the file and anchor need not exist. Once it is closed they must resolve as evidence does |
 | `status` | `open` or `closed` |
@@ -437,6 +439,64 @@ ever, even when its phase moves.
   to this checker; the change guard catches it against the merge base.
 - Two open pull requests can both take the same next ID. The one that rebases second renumbers
   its new gaps and the rows that cite them. Those IDs were never on main, so this is not reuse.
+
+## Roadmap rows
+
+The four capability tables and the supersession register of the
+[capability roadmap](../capability-roadmap.md) are renderings of two files here. Each table
+lies between `<!-- capability-inventory:begin <table> -->` and
+`<!-- capability-inventory:end <table> -->`, where `<table>` is `delivered`, `ownership`,
+`type-class`, `new-type` or `supersession`. `make capability-inventory` rewrites the
+tables; `-check` fails on a difference and names the table and the row.
+
+```json
+{
+  "schema": 1,
+  "next_id": 85,
+  "retired": [],
+  "rows": [
+    {
+      "id": "CAP-0015",
+      "table": "ownership",
+      "cells": ["SCIM user/group provisioning, …", "Generated endpoints remain unimplemented; …", "P22"],
+      "phases": ["P22"]
+    }
+  ]
+}
+```
+
+**IDs.** A capability row's ID is `CAP-NNNN`, four digits; a supersession row's is `SUP-NN`,
+two digits. An ID is assigned once, from `next_id`, and never reused: a withdrawn row's ID
+goes to `retired`, and no row takes a retired ID. An ID holds no phase, so a row keeps its ID
+when its owner changes.
+
+| Field | `roadmap.json` | `supersessions.json` |
+| --- | --- | --- |
+| `schema` | 1 | 1 |
+| `next_id` | Above every assigned and retired number | The same |
+| `retired` | Withdrawn `CAP` IDs, sorted | Withdrawn `SUP` IDs, sorted |
+| `rows[].id` | `CAP-NNNN` | `SUP-NN` |
+| `rows[].table` | `delivered`, `ownership`, `type-class` or `new-type` | Absent: every row is the register's |
+| `rows[].cells` | The row's cells after the ID, as the roadmap shows them: 2 for `delivered`, 3 for the others | The register's 3 cells |
+| `rows[].phases` | Every phase the row's owner cell names, at least one, each a phase of the plan's [Build status](../plan.md#build-status) table | Absent |
+| `rows[].types` | On a `type-class` or `new-type` row only, and required there: its package types as `package-format-inventory.json` spells them | Absent |
+
+The files are kept in canonical form: two-space indent, the keys in the order above, the rows
+in file order, which is the order of the rendered table and is never sorted, and one trailing
+newline. A new row is appended to its table's rows.
+
+**Rules.** The check applies four groups of rules:
+
+- **Render.** Each table between its markers equals its rendering: an `ID` column first, the
+  row's cells, and on the four capability tables a last column `Gaps`, the number of gaps whose
+  `roadmap_row` is the row. A cell's `|` is written `\|`.
+- **IDs.** The ID rules above, in both files.
+- **Join.** Every gap in `gaps.json` has a `roadmap_row`; it names a row of `roadmap.json`; the
+  gap's `phase` is one of that row's `phases`. Choose the row by the gap's capability, not by its
+  phase alone.
+- **Classes.** On a `type-class` or `new-type` row, the classes of the second cell up to its
+  first `;` (`L/R/F` is `LRF`) equal the `classes` of each of its `types` in
+  [`package-format-inventory.json`](../package-format-inventory.json).
 
 ## Operations
 

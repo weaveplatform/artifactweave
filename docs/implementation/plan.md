@@ -1995,8 +1995,8 @@ ticket is done tests first.
    and acceptance test. Reconcile the [capability roadmap](capability-roadmap.md), all
    generated stubs and the parity baseline; distinguish schema parity from runtime readiness.
 3. Add CI checks that reject unmapped gaps and unexplained inventory changes. Validate each
-   supersession against its named replacement, consumers and migration; create bounded
-   research/implementation/client-proof issues for the following phases.
+   supersession against its named replacement, consumers and migration; list each following
+   phase's gaps in [phase-gaps.md](phase-gaps.md); each phase drafts its tickets when it is planned.
 4. Decide the OpenAPI 3.1 migration with generator/client/parity proof across every service.
    Inventory persisted-but-inert fields and GraphQL/MCP/plugin consumers as well as REST
    operations; implementation technology choices cannot hide a missing capability.

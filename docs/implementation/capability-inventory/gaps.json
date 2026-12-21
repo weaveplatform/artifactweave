@@ -31,6 +31,7 @@
         "docs/research/05-platform-identity-and-security-apis.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0041",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/access/aws_iam_role_test.go",
@@ -49,6 +50,7 @@
         "docs/research/05-platform-identity-and-security-apis.md"
       ],
       "phase": "P21",
+      "roadmap_row": "CAP-0014",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/access/crowd_test.go",
@@ -67,6 +69,7 @@
         "docs/research/05-platform-identity-and-security-apis.md"
       ],
       "phase": "P21",
+      "roadmap_row": "CAP-0014",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/access/httpsso_test.go",
@@ -90,6 +93,7 @@
         "docs/research/05-platform-identity-and-security-apis.md"
       ],
       "phase": "P21",
+      "roadmap_row": "CAP-0014",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/access/saml_test.go",
@@ -122,6 +126,7 @@
         "docs/research/05-platform-identity-and-security-apis.md"
       ],
       "phase": "P22",
+      "roadmap_row": "CAP-0015",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/access/scim_test.go",
@@ -139,6 +144,7 @@
         "docs/research/05-platform-identity-and-security-apis.md"
       ],
       "phase": "P21",
+      "roadmap_row": "CAP-0092",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/access/effective_permissions_test.go",
@@ -156,6 +162,7 @@
         "docs/research/22-aql-searches-build-info.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0027",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/build_archive_test.go",
@@ -179,6 +186,7 @@
         "docs/research/07-webhooks-retention-projects.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0027",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/retention/build_cleanup_test.go",
@@ -196,6 +204,7 @@
         "docs/research/02-artifactory-core-api-inventory.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0091",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/distribute_test.go",
@@ -213,6 +222,7 @@
         "docs/research/02-artifactory-core-api-inventory.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0091",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/sync_download_test.go",
@@ -231,6 +241,7 @@
         "docs/research/22-aql-searches-build-info.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0027",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/search_archive_test.go",
@@ -249,6 +260,7 @@
         "docs/research/22-aql-searches-build-info.md"
       ],
       "phase": "P19a",
+      "roadmap_row": "CAP-0011",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/builds_project_test.go",
@@ -266,6 +278,7 @@
         "docs/research/03-repository-configuration-model.md"
       ],
       "phase": "P19a",
+      "roadmap_row": "CAP-0011",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/repo_configuration_status_test.go",
@@ -303,6 +316,7 @@
         "docs/research/24-package-format-handlers.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0089",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/virtual_publication.feature",
@@ -319,6 +333,7 @@
         "https://docs.jfrog.com/artifactory/docs/p2-repositories"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0066",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/p2.feature",
@@ -336,6 +351,7 @@
         "docs/research/27-maven.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/system_recipes.feature",
@@ -353,6 +369,7 @@
         "docs/research/26-go-modules.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0021",
       "depends_on": [
         "GAP-FMT-0006"
       ],
@@ -373,6 +390,7 @@
         "docs/testing/swift.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0060",
       "depends_on": [],
       "acceptance": {
         "path": "internal/artifacts/ecosystem/swift/http/swift_test.go",
@@ -390,6 +408,7 @@
         "docs/research/31-terraform.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0025",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_getters.feature",
@@ -407,6 +426,7 @@
         "docs/research/32-terraform-backend.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0026",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_backend.feature",
@@ -424,6 +444,7 @@
         "docs/implementation/package-format-inventory.json"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0089",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/jf_commands.feature",
@@ -440,6 +461,7 @@
         "docs/research/09-jfrog-cli-compatibility.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0089",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/jf_commands.feature",
@@ -457,6 +479,7 @@
         "docs/research/10-scope-and-tiers.md"
       ],
       "phase": "P21",
+      "roadmap_row": "CAP-0013",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/jf_commands.feature",
@@ -473,6 +496,7 @@
         "docs/research/10-scope-and-tiers.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0046",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/jf_commands.feature",
@@ -490,6 +514,7 @@
         "docs/research/decisions/0021-peer-trust-and-sync-protocol.md"
       ],
       "phase": "P37",
+      "roadmap_row": "CAP-0006",
       "depends_on": [],
       "acceptance": {
         "path": "test/peers/artifactory_interop_test.go",
@@ -507,6 +532,7 @@
         "docs/research/decisions/0003-repository-model.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0027",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/docker_port_test.go",
@@ -525,6 +551,7 @@
         "https://docs.jfrog.com/administration/docs/archive.md"
       ],
       "phase": "P37",
+      "roadmap_row": "CAP-0040",
       "depends_on": [],
       "acceptance": {
         "path": "test/peers/cold_instance_test.go",
@@ -542,6 +569,7 @@
         "docs/research/decisions/0034-npm.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/npm_strict_layout_test.go",
@@ -559,6 +587,7 @@
         "docs/research/02-artifactory-core-api-inventory.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/copy_timestamps_test.go",
@@ -576,6 +605,7 @@
         "docs/research/decisions/0031-docker-oci-registry.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/docker_list_overwrite_test.go",
@@ -594,6 +624,7 @@
         "https://docs.jfrog.com/integrations/reference/getbuildinfo.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0027",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/builds_diff_test.go",
@@ -612,6 +643,7 @@
         "https://docs.jfrog.com/administration/reference/create-scoped-token"
       ],
       "phase": "P21",
+      "roadmap_row": "CAP-0092",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/token_resource_scope_test.go",
@@ -629,6 +661,7 @@
         "docs/research/03-repository-configuration-model.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/layout_translation_test.go",
@@ -647,6 +680,7 @@
         "https://docs.jfrog.com/artifactory/docs/nuget-repositories"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/nuget_enforce_layout_test.go",
@@ -665,6 +699,7 @@
         "https://docs.jfrog.com/artifactory/docs/kubernetes-helm-chart-repositories.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/helm_global_enforcement_test.go",
@@ -682,6 +717,7 @@
         "docs/research/decisions/0032-package-format-handlers.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/download_properties_test.go",
@@ -700,6 +736,7 @@
         "https://docs.jfrog.com/artifactory/docs/aql-repository-queries.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/aql_transitive_limit_test.go",
@@ -718,6 +755,7 @@
         "https://docs.jfrog.com/artifactory/reference/federatedrepositoryfullsync.md"
       ],
       "phase": "P37",
+      "roadmap_row": "CAP-0006",
       "depends_on": [],
       "acceptance": {
         "path": "test/peers/federation_compare_test.go",
@@ -736,6 +774,7 @@
         "https://docs.jfrog.com/administration/docs/typescript-code-for-workers.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0009",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/workers_response_limit_test.go",
@@ -752,6 +791,7 @@
         "docs/research/03-repository-configuration-model.md"
       ],
       "phase": "P24",
+      "roadmap_row": "CAP-0017",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/repositories_test.go",
@@ -775,6 +815,7 @@
         "docs/research/07-webhooks-retention-projects.md"
       ],
       "phase": "P24",
+      "roadmap_row": "CAP-0017",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/retention/bundle_cleanup_test.go",
@@ -799,6 +840,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P24",
+      "roadmap_row": "CAP-0017",
       "depends_on": [],
       "acceptance": {
         "path": "test/peers/distribution_v2_test.go",
@@ -816,6 +858,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P24",
+      "roadmap_row": "CAP-0017",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/releases/lifecycle_api_test.go",
@@ -833,6 +876,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P24",
+      "roadmap_row": "CAP-0017",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/access/stages_test.go",
@@ -851,6 +895,7 @@
         "docs/research/decisions/0023-release-bundles-and-distribution.md"
       ],
       "phase": "P24",
+      "roadmap_row": "CAP-0017",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/release_bundles.feature",
@@ -869,6 +914,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P24",
+      "roadmap_row": "CAP-0017",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/release_bundles.feature",
@@ -886,6 +932,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0045",
       "depends_on": [],
       "acceptance": {
         "path": "test/peers/pairing_test.go",
@@ -903,6 +950,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0045",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/system/usage_test.go",
@@ -920,6 +968,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0045",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/configuration/licenses_test.go",
@@ -937,6 +986,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0045",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/estate/mission_control_api_test.go",
@@ -954,6 +1004,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0045",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/estate/myjfrog_test.go",
@@ -971,6 +1022,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0045",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/estate/bridge_test.go",
@@ -988,6 +1040,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0045",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/estate/jfconnect_test.go",
@@ -1005,6 +1058,7 @@
         "docs/research/10-scope-and-tiers.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0046",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/user_plugins_test.go",
@@ -1022,6 +1076,7 @@
         "docs/research/decisions/0026-workers-runtime.md#decision"
       ],
       "phase": "P27",
+      "roadmap_row": "CAP-0009",
       "depends_on": [
         "P27"
       ],
@@ -1041,6 +1096,7 @@
         "docs/research/decisions/0026-workers-runtime.md#decision"
       ],
       "phase": "P37",
+      "roadmap_row": "CAP-0009",
       "depends_on": [
         "P37"
       ],
@@ -1060,6 +1116,7 @@
         "docs/research/07-webhooks-retention-projects.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0088",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/webhooks_producers_test.go",
@@ -1077,6 +1134,7 @@
         "docs/research/07-webhooks-retention-projects.md"
       ],
       "phase": "P19a",
+      "roadmap_row": "CAP-0004",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/webhooks_producers_test.go",
@@ -1094,6 +1152,7 @@
         "docs/research/07-webhooks-retention-projects.md"
       ],
       "phase": "P19a",
+      "roadmap_row": "CAP-0007",
       "depends_on": [],
       "acceptance": {
         "path": "test/peers/webhooks_release_test.go",
@@ -1111,6 +1170,7 @@
         "docs/research/07-webhooks-retention-projects.md"
       ],
       "phase": "P24",
+      "roadmap_row": "CAP-0017",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/webhooks_producers_test.go",
@@ -1128,6 +1188,7 @@
         "docs/research/07-webhooks-retention-projects.md"
       ],
       "phase": "P24",
+      "roadmap_row": "CAP-0017",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/webhooks_producers_test.go",
@@ -1145,6 +1206,7 @@
         "docs/research/07-webhooks-retention-projects.md"
       ],
       "phase": "P25",
+      "roadmap_row": "CAP-0018",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/webhooks_producers_test.go",
@@ -1162,6 +1224,7 @@
         "docs/research/07-webhooks-retention-projects.md"
       ],
       "phase": "P26",
+      "roadmap_row": "CAP-0019",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/webhooks_producers_test.go",
@@ -1179,6 +1242,7 @@
         "docs/research/07-webhooks-retention-projects.md"
       ],
       "phase": "P27",
+      "roadmap_row": "CAP-0020",
       "depends_on": [],
       "acceptance": {
         "path": "internal/app/webhooks_producers_test.go",
@@ -1196,6 +1260,7 @@
         "docs/research/10-scope-and-tiers.md"
       ],
       "phase": "P26",
+      "roadmap_row": "CAP-0019",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/xray.feature",
@@ -1213,6 +1278,7 @@
         "docs/implementation/remote-retrieval-contract.md#field-ownership-and-required-evidence"
       ],
       "phase": "P27",
+      "roadmap_row": "CAP-0020",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/curation.feature",
@@ -1230,6 +1296,7 @@
         "docs/research/03-repository-configuration-model.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/property_sets_test.go",
@@ -1247,6 +1314,7 @@
         "docs/research/03-repository-configuration-model.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/redirect_test.go",
@@ -1264,6 +1332,7 @@
         "docs/research/03-repository-configuration-model.md"
       ],
       "phase": "P29",
+      "roadmap_row": "CAP-0028",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/rpm.feature",
@@ -1281,6 +1350,7 @@
         "docs/research/03-repository-configuration-model.md"
       ],
       "phase": "P30",
+      "roadmap_row": "CAP-0029",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/composer.feature",
@@ -1297,7 +1367,8 @@
         "https://docs.jfrog.com/artifactory/reference/createrepository.md",
         "docs/research/03-repository-configuration-model.md"
       ],
-      "phase": "P30",
+      "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/nuget.feature",
@@ -1315,6 +1386,7 @@
         "docs/research/03-repository-configuration-model.md"
       ],
       "phase": "P32",
+      "roadmap_row": "CAP-0032",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/huggingface.feature",
@@ -1333,6 +1405,7 @@
         "docs/operations/cargo.md"
       ],
       "phase": "P30",
+      "roadmap_row": "CAP-0029",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/cargo.feature",
@@ -1351,6 +1424,7 @@
         "docs/testing/cocoapods.md"
       ],
       "phase": "P31",
+      "roadmap_row": "CAP-0031",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/cocoapods.feature",
@@ -1368,6 +1442,7 @@
         "docs/research/03-repository-configuration-model.md"
       ],
       "phase": "P29",
+      "roadmap_row": "CAP-0028",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/debian.feature",
@@ -1386,6 +1461,7 @@
         "docs/research/03-repository-configuration-model.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/docker.feature",
@@ -1403,6 +1479,7 @@
         "docs/research/03-repository-configuration-model.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/docker/remote_tags_test.go",
@@ -1420,6 +1497,7 @@
         "docs/research/03-repository-configuration-model.md"
       ],
       "phase": "P29",
+      "roadmap_row": "CAP-0028",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/debian.feature",
@@ -1438,6 +1516,7 @@
         "docs/testing/p2.md#anonymous-access-and-force-authentication"
       ],
       "phase": "P31",
+      "roadmap_row": "CAP-0030",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/p2/force_authentication_test.go",
@@ -1456,6 +1535,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P26",
+      "roadmap_row": "CAP-0019",
       "depends_on": [
         "GAP-SEC-0004"
       ],
@@ -1475,6 +1555,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P24",
+      "roadmap_row": "CAP-0017",
       "depends_on": [
         "GAP-DIST-0004"
       ],
@@ -1496,6 +1577,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P37",
+      "roadmap_row": "CAP-0040",
       "depends_on": [
         "GAP-REP-0001"
       ],
@@ -1515,6 +1597,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0041",
       "depends_on": [
         "GAP-OPS-0002"
       ],
@@ -1534,6 +1617,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0042",
       "depends_on": [
         "GAP-OPS-0009"
       ],
@@ -1554,6 +1638,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0041",
       "depends_on": [
         "P38"
       ],
@@ -1574,6 +1659,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P39",
+      "roadmap_row": "CAP-0044",
       "depends_on": [
         "P39"
       ],
@@ -1593,6 +1679,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0045",
       "depends_on": [
         "P40"
       ],
@@ -1612,6 +1699,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P23",
+      "roadmap_row": "CAP-0016",
       "depends_on": [
         "GAP-GOV-0001"
       ],
@@ -1632,6 +1720,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P21",
+      "roadmap_row": "CAP-0014",
       "depends_on": [
         "GAP-ACC-0002",
         "GAP-ACC-0003",
@@ -1653,6 +1742,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P21",
+      "roadmap_row": "CAP-0014",
       "depends_on": [
         "P21"
       ],
@@ -1673,6 +1763,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P21",
+      "roadmap_row": "CAP-0092",
       "depends_on": [
         "P21"
       ],
@@ -1693,6 +1784,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [
         "P28"
       ],
@@ -1713,6 +1805,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0027",
       "depends_on": [
         "GAP-FMT-0025"
       ],
@@ -1733,6 +1826,7 @@
         "docs/research/08-terraform-providers.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [
         "P28"
       ],
@@ -1753,6 +1847,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [
         "P28"
       ],
@@ -1772,6 +1867,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P35",
+      "roadmap_row": "CAP-0038",
       "depends_on": [
         "P35"
       ],
@@ -1791,6 +1887,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P36",
+      "roadmap_row": "CAP-0039",
       "depends_on": [
         "GAP-OPS-0011"
       ],
@@ -1811,6 +1908,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P36",
+      "roadmap_row": "CAP-0039",
       "depends_on": [
         "P36"
       ],
@@ -1829,6 +1927,7 @@
         "https://docs.jfrog.com/artifactory/docs/agent-plugins-repositories"
       ],
       "phase": "P23",
+      "roadmap_row": "CAP-0083",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/agent_plugins_clients.feature",
@@ -1846,6 +1945,7 @@
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0083",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/agent_plugins_clients.feature",
@@ -1863,6 +1963,7 @@
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/registry_clients.feature",
@@ -1880,6 +1981,7 @@
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0050",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/round_trip.feature",
@@ -1897,6 +1999,7 @@
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/go.feature",
@@ -1914,6 +2017,7 @@
         "docs/client-recipes/src/go.json"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/go.feature",
@@ -1931,6 +2035,7 @@
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/helm_classic.feature",
@@ -1948,6 +2053,7 @@
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/helm_oci.feature",
@@ -1965,6 +2071,7 @@
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0061",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/hex.feature",
@@ -1983,6 +2090,7 @@
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/maven.feature",
@@ -1999,6 +2107,7 @@
         "https://docs.jfrog.com/artifactory/docs/nvidia-nim-repositories"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0081",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/nimmodel_remote.feature",
@@ -2016,6 +2125,7 @@
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/npm.feature",
@@ -2033,6 +2143,7 @@
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/nuget_publish.feature",
@@ -2050,6 +2161,7 @@
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/registry_clients.feature",
@@ -2067,6 +2179,7 @@
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/pypi_clients.feature",
@@ -2083,6 +2196,7 @@
         "https://docs.jfrog.com/artifactory/docs/release-bundle-repositories"
       ],
       "phase": "P24",
+      "roadmap_row": "CAP-0051",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/release_bundles.feature",
@@ -2099,6 +2213,7 @@
         "https://docs.jfrog.com/artifactory/docs/skills-repositories"
       ],
       "phase": "P26",
+      "roadmap_row": "CAP-0082",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/skills.feature",
@@ -2116,6 +2231,7 @@
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0082",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/skills.feature",
@@ -2133,6 +2249,7 @@
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_registry.feature",
@@ -2150,6 +2267,7 @@
         "docs/research/40-federated-repositories-7x.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0090",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/federated_remote_only_types.feature",
@@ -2167,6 +2285,7 @@
         "https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-29474"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0027",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/builds.feature",
@@ -2184,6 +2303,7 @@
         "docs/research/29-nuget.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/reindex_test.go",
@@ -2201,6 +2321,7 @@
         "docs/research/33-package-formats.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0059",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/reindex_remote_test.go",
@@ -2218,6 +2339,7 @@
         "docs/research/24-package-format-handlers.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0053",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/debian/index_cached_test.go",
@@ -2235,6 +2357,7 @@
         "docs/research/27-maven.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0027",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/maven/index_test.go",
@@ -2252,6 +2375,7 @@
         "docs/implementation/package-format-matrix.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0090",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/format_class_routes_test.go",
@@ -2269,6 +2393,7 @@
         "docs/research/p10-npm-search.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/npm/virtual_routes_test.go",
@@ -2285,6 +2410,7 @@
         "docs/research/29-nuget.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0048",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/nuget/virtual_routes_test.go",
@@ -2302,6 +2428,7 @@
         "docs/research/24-package-format-handlers.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0054",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/rpm/reindex_remote_test.go",
@@ -2320,6 +2447,7 @@
         "docs/research/23-docker-oci-registry.md"
       ],
       "phase": "P19a",
+      "roadmap_row": "CAP-0011",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/docker/list_errors_test.go",
@@ -2337,6 +2465,7 @@
         "docs/research/33-package-formats.md"
       ],
       "phase": "P19a",
+      "roadmap_row": "CAP-0011",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/puppet/list_shape_test.go",
@@ -2355,6 +2484,7 @@
         "docs/research/decisions/0034-npm.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0024",
       "depends_on": [
         "P21"
       ],
@@ -2375,6 +2505,7 @@
         "docs/research/decisions/0034-npm.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0024",
       "depends_on": [
         "P21"
       ],
@@ -2395,6 +2526,7 @@
         "docs/research/decisions/0034-npm.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0024",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/npm.feature",
@@ -2413,6 +2545,7 @@
         "docs/research/decisions/0034-npm.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0024",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/npm_search_auth.feature",
@@ -2431,6 +2564,7 @@
         "docs/research/decisions/0037-pypi.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0022",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/pypi_reads.feature",
@@ -2449,6 +2583,7 @@
         "docs/research/decisions/0038-nuget.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/nuget_v3.feature",
@@ -2467,6 +2602,7 @@
         "docs/research/decisions/0038-nuget.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/nuget_v2.feature",
@@ -2485,6 +2621,7 @@
         "docs/research/decisions/0038-nuget.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0022",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/nuget_v2.feature",
@@ -2503,6 +2640,7 @@
         "docs/research/decisions/0038-nuget.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0022",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/nuget_search.feature",
@@ -2520,6 +2658,7 @@
         "docs/research/decisions/0038-nuget.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [
         "P36"
       ],
@@ -2540,6 +2679,7 @@
         "docs/research/decisions/0038-nuget.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0023",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/nuget_search.feature",
@@ -2557,6 +2697,7 @@
         "docs/research/decisions/0038-nuget.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0022",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/nuget_remote_symbols.feature",
@@ -2575,6 +2716,7 @@
         "docs/research/decisions/0040-terraform.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0026",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_modules.feature",
@@ -2593,6 +2735,7 @@
         "docs/research/decisions/0040-terraform.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0026",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_modules.feature",
@@ -2611,6 +2754,7 @@
         "docs/research/decisions/0040-terraform.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0026",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_modules.feature",
@@ -2629,6 +2773,7 @@
         "docs/research/decisions/0040-terraform.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0026",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_modules.feature",
@@ -2648,6 +2793,7 @@
         "docs/research/decisions/0041-terraform-backend.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0026",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_backend.feature",
@@ -2667,6 +2813,7 @@
         "docs/research/decisions/0041-terraform-backend.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0026",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_backend.feature",
@@ -2686,6 +2833,7 @@
         "docs/research/decisions/0041-terraform-backend.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0026",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_backend.feature",
@@ -2705,6 +2853,7 @@
         "docs/research/decisions/0041-terraform-backend.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0026",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_backend.feature",
@@ -2724,6 +2873,7 @@
         "docs/research/decisions/0041-terraform-backend.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0026",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_backend.feature",
@@ -2743,6 +2893,7 @@
         "docs/research/decisions/0041-terraform-backend.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0026",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_backend.feature",
@@ -2762,6 +2913,7 @@
         "docs/research/decisions/0041-terraform-backend.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0026",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/terraform_backend.feature",
@@ -2787,6 +2939,7 @@
         "docs/research/05-platform-identity-and-security-apis.md"
       ],
       "phase": "P23",
+      "roadmap_row": "CAP-0016",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/repository_keypairs_test.go",
@@ -2804,6 +2957,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P25",
+      "roadmap_row": "CAP-0018",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/governance/apptrust_api_test.go",
@@ -2821,6 +2975,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P23",
+      "roadmap_row": "CAP-0016",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/governance/evidence_api_test.go",
@@ -2838,6 +2993,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P25",
+      "roadmap_row": "CAP-0018",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/governance/unified_policy_test.go",
@@ -2855,6 +3011,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P25",
+      "roadmap_row": "CAP-0018",
       "depends_on": [
         "P26"
       ],
@@ -2874,6 +3031,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P26",
+      "roadmap_row": "CAP-0019",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/governance/onemodel_test.go",
@@ -2891,6 +3049,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P23",
+      "roadmap_row": "CAP-0016",
       "depends_on": [
         "P26"
       ],
@@ -2910,6 +3069,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P26",
+      "roadmap_row": "CAP-0019",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/governance/onemodel_test.go",
@@ -2927,6 +3087,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P24",
+      "roadmap_row": "CAP-0017",
       "depends_on": [
         "P26"
       ],
@@ -2946,6 +3107,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P26",
+      "roadmap_row": "CAP-0019",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/governance/onemodel_test.go",
@@ -2964,6 +3126,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0046",
       "depends_on": [
         "GAP-EST-0008"
       ],
@@ -2984,6 +3147,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0046",
       "depends_on": [
         "GAP-EST-0008"
       ],
@@ -3004,6 +3168,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0046",
       "depends_on": [
         "GAP-EST-0008"
       ],
@@ -3023,6 +3188,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0046",
       "depends_on": [
         "GAP-EST-0008"
       ],
@@ -3043,6 +3209,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0046",
       "depends_on": [
         "GAP-EST-0008"
       ],
@@ -3063,6 +3230,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0046",
       "depends_on": [
         "GAP-EST-0008"
       ],
@@ -3083,6 +3251,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0046",
       "depends_on": [
         "GAP-EST-0008"
       ],
@@ -3103,6 +3272,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0046",
       "depends_on": [
         "GAP-EST-0008",
         "GAP-EVENT-0002"
@@ -3124,6 +3294,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0046",
       "depends_on": [
         "GAP-EST-0008"
       ],
@@ -3144,6 +3315,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0046",
       "depends_on": [
         "GAP-EST-0008"
       ],
@@ -3164,6 +3336,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0046",
       "depends_on": [
         "GAP-EST-0008"
       ],
@@ -3183,6 +3356,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0085",
       "depends_on": [
         "GAP-FMT-0017",
         "GAP-FMT-0018"
@@ -3203,6 +3377,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P41",
+      "roadmap_row": "CAP-0086",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3220,6 +3395,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P41",
+      "roadmap_row": "CAP-0086",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3237,6 +3413,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P41",
+      "roadmap_row": "CAP-0086",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3254,6 +3431,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P41",
+      "roadmap_row": "CAP-0086",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3271,6 +3449,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0085",
       "depends_on": [
         "GAP-DIST-0005"
       ],
@@ -3290,6 +3469,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P41",
+      "roadmap_row": "CAP-0086",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3307,6 +3487,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P41",
+      "roadmap_row": "CAP-0086",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3324,6 +3505,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P41",
+      "roadmap_row": "CAP-0086",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3341,6 +3523,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P41",
+      "roadmap_row": "CAP-0086",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3358,6 +3541,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0085",
       "depends_on": [
         "GAP-NONREST-0006",
         "GAP-SEC-0007"
@@ -3378,6 +3562,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P41",
+      "roadmap_row": "CAP-0086",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3395,6 +3580,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P41",
+      "roadmap_row": "CAP-0086",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3412,6 +3598,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0085",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3429,6 +3616,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0085",
       "depends_on": [
         "GAP-SEC-0004"
       ],
@@ -3448,6 +3636,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0085",
       "depends_on": [
         "GAP-DIST-0003"
       ],
@@ -3467,6 +3656,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0085",
       "depends_on": [
         "GAP-GOV-0002",
         "GAP-GOV-0004"
@@ -3487,6 +3677,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0085",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3505,6 +3696,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P41",
+      "roadmap_row": "CAP-0086",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3522,6 +3714,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0085",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3540,6 +3733,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0085",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3557,6 +3751,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0085",
       "depends_on": [
         "GAP-GOV-0003"
       ],
@@ -3576,6 +3771,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P41",
+      "roadmap_row": "CAP-0086",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3593,6 +3789,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0085",
       "depends_on": [
         "GAP-GOV-0002"
       ],
@@ -3612,6 +3809,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0085",
       "depends_on": [
         "GAP-SEC-0007"
       ],
@@ -3631,6 +3829,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0085",
       "depends_on": [
         "GAP-NONREST-0002",
         "GAP-SEC-0004",
@@ -3652,6 +3851,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0085",
       "depends_on": [
         "GAP-GOV-0004"
       ],
@@ -3672,6 +3872,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P41",
+      "roadmap_row": "CAP-0086",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/mcp/mcp_test.go",
@@ -3690,6 +3891,7 @@
         "docs/research/05-platform-identity-and-security-apis.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0042",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/access/certificates_test.go",
@@ -3707,6 +3909,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0041",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/access/logshipping_test.go",
@@ -3725,6 +3928,7 @@
         "docs/research/05-platform-identity-and-security-apis.md"
       ],
       "phase": "P36",
+      "roadmap_row": "CAP-0039",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/access/backup_test.go",
@@ -3745,6 +3949,7 @@
         "docs/research/05-platform-identity-and-security-apis.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0041",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/access/vault_test.go",
@@ -3767,6 +3972,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P36",
+      "roadmap_row": "CAP-0039",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/import_export_test.go",
@@ -3785,6 +3991,7 @@
         "docs/research/02-artifactory-core-api-inventory.md"
       ],
       "phase": "P36",
+      "roadmap_row": "CAP-0039",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/sha256_migration_test.go",
@@ -3805,6 +4012,7 @@
         "docs/research/02-artifactory-core-api-inventory.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0041",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/storage_maintenance_test.go",
@@ -3822,6 +4030,7 @@
         "docs/research/02-artifactory-core-api-inventory.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0041",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/metadata_reindex_test.go",
@@ -3840,6 +4049,7 @@
         "docs/research/19-cdn-and-download-redirect.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0042",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/signed_url_test.go",
@@ -3860,6 +4070,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0041",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/configuration/system_info_test.go",
@@ -3877,6 +4088,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P36",
+      "roadmap_row": "CAP-0039",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/configuration/descriptor_post_test.go",
@@ -3895,6 +4107,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0041",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/configuration/live_logs_test.go",
@@ -3918,6 +4131,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0041",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/configuration/support_bundle_test.go",
@@ -3935,6 +4149,7 @@
         "docs/research/06-system-configuration-and-descriptor.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0041",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/configuration/verify_connection_test.go",
@@ -3952,6 +4167,7 @@
         "docs/research/41-open-metrics-7x.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0042",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/configuration/application_metrics_test.go",
@@ -3982,6 +4198,7 @@
         "docs/research/08-terraform-providers.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0089",
       "depends_on": [],
       "acceptance": {
         "path": "deploy/artifactweave/terraform/repositories/main.tf",
@@ -4011,6 +4228,7 @@
         "docs/research/08-terraform-providers.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0089",
       "depends_on": [],
       "acceptance": {
         "path": "deploy/artifactweave/terraform/identity/main.tf",
@@ -4028,6 +4246,7 @@
         "docs/research/08-terraform-providers.md"
       ],
       "phase": "P28",
+      "roadmap_row": "CAP-0089",
       "depends_on": [],
       "acceptance": {
         "path": "deploy/artifactweave/terraform/repositories/main.tf",
@@ -4049,6 +4268,7 @@
         "docs/research/08-terraform-providers.md"
       ],
       "phase": "P21",
+      "roadmap_row": "CAP-0014",
       "depends_on": [
         "GAP-ACC-0002",
         "GAP-ACC-0003",
@@ -4071,6 +4291,7 @@
         "docs/research/08-terraform-providers.md"
       ],
       "phase": "P22",
+      "roadmap_row": "CAP-0015",
       "depends_on": [
         "GAP-ACC-0005"
       ],
@@ -4094,6 +4315,7 @@
         "docs/research/08-terraform-providers.md"
       ],
       "phase": "P24",
+      "roadmap_row": "CAP-0017",
       "depends_on": [
         "GAP-DIST-0002",
         "GAP-DIST-0004",
@@ -4116,6 +4338,7 @@
         "docs/implementation/deviations.md"
       ],
       "phase": "P36",
+      "roadmap_row": "CAP-0039",
       "depends_on": [],
       "acceptance": {
         "path": "deploy/artifactweave/terraform/identity/main.tf",
@@ -4134,6 +4357,7 @@
         "docs/research/08-terraform-providers.md"
       ],
       "phase": "P37",
+      "roadmap_row": "CAP-0040",
       "depends_on": [
         "GAP-REP-0001"
       ],
@@ -4153,6 +4377,7 @@
         "docs/research/08-terraform-providers.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0041",
       "depends_on": [
         "GAP-OPS-0004"
       ],
@@ -4172,6 +4397,7 @@
         "docs/research/08-terraform-providers.md"
       ],
       "phase": "P38",
+      "roadmap_row": "CAP-0041",
       "depends_on": [
         "GAP-ACC-0001"
       ],
@@ -4191,6 +4417,7 @@
         "docs/research/08-terraform-providers.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0045",
       "depends_on": [
         "GAP-EST-0003"
       ],
@@ -4210,6 +4437,7 @@
         "docs/research/08-terraform-providers.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0045",
       "depends_on": [
         "GAP-EST-0005"
       ],
@@ -4230,6 +4458,7 @@
         "docs/implementation/capability-roadmap.md"
       ],
       "phase": "P25",
+      "roadmap_row": "CAP-0018",
       "depends_on": [
         "GAP-GOV-0002"
       ],
@@ -4250,6 +4479,7 @@
         "docs/implementation/capability-roadmap.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0045",
       "depends_on": [
         "GAP-EST-0006"
       ],
@@ -4270,6 +4500,7 @@
         "docs/implementation/capability-roadmap.md"
       ],
       "phase": "P24",
+      "roadmap_row": "CAP-0017",
       "depends_on": [
         "GAP-DIST-0003"
       ],
@@ -4290,6 +4521,7 @@
         "docs/implementation/capability-roadmap.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0045",
       "depends_on": [
         "GAP-EST-0004"
       ],
@@ -4310,6 +4542,7 @@
         "docs/implementation/capability-roadmap.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0045",
       "depends_on": [
         "GAP-EST-0005"
       ],
@@ -4330,6 +4563,7 @@
         "docs/implementation/capability-roadmap.md"
       ],
       "phase": "P40",
+      "roadmap_row": "CAP-0046",
       "depends_on": [
         "GAP-CLIENT-0011"
       ],
@@ -4350,6 +4584,7 @@
         "docs/implementation/capability-roadmap.md"
       ],
       "phase": "P27",
+      "roadmap_row": "CAP-0020",
       "depends_on": [
         "GAP-SEC-0006"
       ],
@@ -4370,6 +4605,7 @@
         "docs/implementation/capability-roadmap.md"
       ],
       "phase": "P25",
+      "roadmap_row": "CAP-0018",
       "depends_on": [
         "GAP-GOV-0004"
       ],
@@ -4390,6 +4626,7 @@
         "docs/implementation/capability-roadmap.md"
       ],
       "phase": "P26",
+      "roadmap_row": "CAP-0019",
       "depends_on": [
         "GAP-SEC-0004"
       ],
@@ -4410,6 +4647,7 @@
         "docs/research/07-webhooks-retention-projects.md"
       ],
       "phase": "P37",
+      "roadmap_row": "CAP-0040",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/federation/replication_test.go",
@@ -4428,6 +4666,7 @@
         "docs/research/02-artifactory-core-api-inventory.md"
       ],
       "phase": "P37",
+      "roadmap_row": "CAP-0040",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/federation/checksum_replication_test.go",
@@ -4445,6 +4684,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P27",
+      "roadmap_row": "CAP-0020",
       "depends_on": [],
       "acceptance": {
         "path": "test/peers/platform_federation_test.go",
@@ -4463,6 +4703,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P27",
+      "roadmap_row": "CAP-0020",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/curation_settings_test.go",
@@ -4480,6 +4721,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P26",
+      "roadmap_row": "CAP-0019",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/releases/xray_scan_test.go",
@@ -4497,6 +4739,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P26",
+      "roadmap_row": "CAP-0019",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/xray_api_test.go",
@@ -4514,6 +4757,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P27",
+      "roadmap_row": "CAP-0020",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/artifacts/package_reroute_test.go",
@@ -4531,6 +4775,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P27",
+      "roadmap_row": "CAP-0020",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/governance/runtime_test.go",
@@ -4548,6 +4793,7 @@
         "docs/research/16-enterprise-products.md"
       ],
       "phase": "P26",
+      "roadmap_row": "CAP-0019",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/governance/onemodel_test.go",
@@ -4565,6 +4811,7 @@
         "docs/research/10-scope-and-tiers.md"
       ],
       "phase": "P39",
+      "roadmap_row": "CAP-0044",
       "depends_on": [],
       "acceptance": {
         "path": "test/acceptance/features/web_console.feature",
@@ -4582,6 +4829,7 @@
         "docs/research/10-scope-and-tiers.md"
       ],
       "phase": "P39",
+      "roadmap_row": "CAP-0044",
       "depends_on": [
         "GAP-UI-0001"
       ],
@@ -4601,6 +4849,7 @@
         "docs/research/decisions/0026-workers-runtime.md"
       ],
       "phase": "P19a",
+      "roadmap_row": "CAP-0011",
       "depends_on": [],
       "acceptance": {
         "path": "test/server/workers/list_shape_test.go",
