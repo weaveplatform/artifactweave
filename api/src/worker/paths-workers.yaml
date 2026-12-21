@@ -375,6 +375,7 @@ components:
           items:
             $ref: '#/components/schemas/WorkerSecret'
           type: [array, "null"]
+          x-omitempty: true
         sourceCode:
           description: Required within this object. The worker script, TypeScript or JavaScript, as plain text or
             as base64:<encoded source>. A script that does not transpile is rejected with 400 and the
@@ -915,6 +916,7 @@ components:
           items:
             $ref: '#/components/schemas/WorkerSecret'
           type: [array, "null"]
+          x-omitempty: true
         sourceCode:
           description: Optional within this object. The worker script, TypeScript or JavaScript, as plain text or
             as base64:<encoded source>. A script that does not transpile is rejected with 400 and the

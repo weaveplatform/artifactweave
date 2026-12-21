@@ -1,9 +1,9 @@
 # OpenAPI 3.1 trial across the eight service specs
 
 Run on 2026-12-19 for [OAS-01](https://github.com/weaveplatform/artifactweave/issues/2536).
-Every figure below is quoted from
-[`evidence/openapi-3.1-trial.json`](evidence/openapi-3.1-trial.json) as
-`make openapi31-trial` wrote it on that date, on the tree of OAS-01's change over
+Every figure below is quoted from the trial's results file, `evidence/openapi-3.1-trial.json`,
+as `make openapi31-trial` wrote it on that date (the file was removed after the migration;
+git history keeps it), on the tree of OAS-01's change over
 `main` at `1b9d2445`. That change touches no spec, so the fragments converted are
 `api/src` of `1b9d2445`. Statements that come from somewhere other than that file say
 where they come from.

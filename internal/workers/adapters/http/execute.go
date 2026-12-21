@@ -1,9 +1,11 @@
 package workershttp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -63,6 +65,32 @@ func executionResult(out model.Outcome) workergen.WorkerExecutionResult {
 	return r
 }
 
+// runAnswer writes a successful run through the struct tags, so a run
+// without a value leaves data out. The generated 200 responses of execute
+// and rerun delegate to WorkerExecutionResult.MarshalJSON since
+// oapi-codegen v2.9.0, and that writes "data":null for a nil value
+// (OAS-04, #2595); a defined type carries none of those methods.
+type runAnswer workergen.WorkerExecutionResult
+
+func (a runAnswer) VisitExecuteHttpTriggeredWorkerResponse(w http.ResponseWriter) error {
+	return a.write(w)
+}
+
+func (a runAnswer) VisitRerunWorkerResponse(w http.ResponseWriter) error { return a.write(w) }
+
+func (a runAnswer) write(w http.ResponseWriter) error {
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(a); err != nil {
+		return fmt.Errorf("encode the run: %w", err)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	if _, err := buf.WriteTo(w); err != nil {
+		return fmt.Errorf("write the run: %w", err)
+	}
+	return nil
+}
+
 // ExecuteHttpTriggeredWorker runs a GENERIC_EVENT worker with the body as
 // its data, {} when none was sent.
 func (s WorkersAPI) ExecuteHttpTriggeredWorker(
@@ -84,7 +112,7 @@ func (s WorkersAPI) ExecuteHttpTriggeredWorker(
 	if err != nil {
 		return nil, runError(ctx, err)
 	}
-	return workergen.ExecuteHttpTriggeredWorker200JSONResponse(executionResult(out)), nil
+	return runAnswer(executionResult(out)), nil
 }
 
 // RerunWorker runs a worker's current source again with a recorded
@@ -105,5 +133,5 @@ func (s WorkersAPI) RerunWorker(
 	if err != nil {
 		return nil, runError(ctx, err)
 	}
-	return workergen.RerunWorker200JSONResponse(executionResult(out)), nil
+	return runAnswer(executionResult(out)), nil
 }

@@ -970,6 +970,7 @@ components:
           description: Optional within this object. Release bundles repository that records the signed manifest.
             Null or omitted means the instance default.
           type: [string, "null"]
+          x-omitempty: true
         version:
           description: Required within this object. Version within the name; unique per name.
           minLength: 1
@@ -1025,6 +1026,7 @@ components:
           description: Optional within this object. Release bundles repository that records the signed manifest.
             Null or omitted means the instance default.
           type: [string, "null"]
+          x-omitempty: true
       required:
       - spec
       type: object
@@ -1162,6 +1164,7 @@ components:
             blocked_reason:
               description: Optional within this object. Why it is blocked; null when it is not.
               type: [string, "null"]
+              x-omitempty: true
           type: object
       type: object
     ReleaseBundleV1Version:

@@ -56,7 +56,7 @@ One file per kind. Unknown keys are rejected everywhere.
 | `inert-field` | `inert-fields.json` | `repository/<field>`, a JSON name of `repo.Config` with nested names dotted (`contentSynchronisation.source.originAbsenceDetection`), optionally `@<class>` or `@<class>/<package type>` for a scoped row; `build-info/<field>`; `worker/<field>`; `request/<METHOD> <path>` for a request body; `descriptor/<section>` and `descriptor/<section>.<field path>` for the configuration descriptor. `refused` only on a `descriptor/` row | no | on | `disposition` (`derived`, a `delivered` row only), `reader` (a `delivered` row only), `evidence_class`, `source` (`xsd`, `yaml` or `both`); see [Inert fields](#inert-fields) |
 | `worker-action` | `worker-actions.json` | `<ACTION NAME>` as the Workers catalogue spells it, aliases included: upper case with underscores | no | on | `ticket`, `scenario`, `phase` (an `absent` row only) |
 | `webhook-event` | `webhook-events.json` | `<domain>/<event_type>`, or `<domain>` for a domain that accepts any event type (`curation`) | no | off | `topic` (a `delivered` or `partial` row only) |
-| `consumer` | `consumers.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
+| `consumer` | `consumers.json` | `graphql-field/<group>/<name>`, `mcp-tool/<group>/<name>`, `plugin-point/<group>/<name>` or `plugin-variable/<group>/<name>`, the `id` of an entry of `api/nonrest-contracts.json` verbatim; or `ui/<METHOD> <path>`, a UI route; see [Consumers](#consumers) | no | off | `caller`, `calls`, `package`, `proof_phase` (`P41`), `replacement` |
 | `deviation` | `deviation-limits.json` | `DV-NNN`, the register ID of a capability-limiting deviation whose disposition is a gap | no | off | none |
 
 A ticket that sets a kind's subject form, allows an attribute or turns `unit_evidence` on edits
@@ -123,6 +123,34 @@ for, each `{path, phrase, identifier, reason}`: a Java class or metadata file th
 note with no field to name. `TestUnitStoredOnlyNotesAreMapped` (`internal/devtools/capabilityinventory`)
 fails when a note's backticked identifier has neither a row nor a reviewed note, and when a
 reviewed note matches no line.
+
+### Consumers
+
+`consumers.json` has one row per GraphQL field, MCP tool, plugin execution point and plugin
+variable that [`api/nonrest-contracts.json`](../../../api/nonrest-contracts.json) lists, the
+contracts REST parity cannot see ([research 42](../../research/42-non-rest-contracts.md)). The
+row's gap is owned by one of the entry's `phases`. `package` names the placeholder package that
+will serve it, and each placeholder package's Status line lists exactly the owners of the gaps
+its rows cite (`TestUnitNonRESTPlaceholdersAgree`). A plugin point that a Workers action can
+stand in for names it in `replacement`, `worker-action <NAME>`, and its note says what the
+plugin can do that the Worker cannot; the replacement does not close the point's gap
+([decision 0042](../../research/decisions/0042-capability-scope-and-supersession.md)).
+
+An MCP tool lists the calls it makes in `calls`, entries joined by `; `: `operation <subject>`
+(an operation row), `consumer <subject>` (a `graphql-field` row) or `undocumented <description>`
+for an endpoint JFrog does not publish. A tool that calls no platform endpoint is written
+`undocumented none (<what it answers from>)`. The calls set its runtime: `delivered` only when
+every call is a `delivered` operation and a test runs the tool; `partial` when every call is
+delivered and nothing runs the tool, owned by P41 with `proof_phase` `P41`; `absent` otherwise,
+including every tool with an `undocumented` call, owned by its toolset's P40 gap, which depends on
+the gaps of the calls that are not delivered (`TestUnitMCPCallsResolve`).
+
+`ui/<METHOD> <path>` rows are UI routes. Every route the API ledger lists under a `/ui/`
+segment has one, `schema` `present`. A route the ledger lacks is `absent`, `schema` `absent`,
+and `caller` names who calls it: `browser` for the console's entry `ui/GET /ui/`, or the client
+and source file that opens or prints it (`TestUnitUIRoutesHaveRows`). The console's own calls
+behind its pages are not rows: plan § P39 builds the console on "the same public APIs" as
+automation, so the operation rows already cover them.
 
 ### Deviations
 

@@ -133,6 +133,9 @@ type validator struct {
 	// register holds the IDs of the deviation register's rows once a
 	// parity-exception row names one.
 	register map[string]bool
+	// ledger holds the API ledger's routes once a ui/ consumer row needs them.
+	ledger     map[string]bool
+	ledgerRead bool
 }
 
 func (v *validator) report(file, subject, format string, args ...any) {
@@ -452,6 +455,74 @@ func (v *validator) row(k Kind, subject string, r Row) {
 	if k.Name == parityKind {
 		v.parityRow(k, subject, r)
 	}
+	if k.Name == consumerKind {
+		v.consumerRow(k, subject, r)
+	}
+}
+
+// consumerCall is the form of one entry of an MCP tool's calls. undocumented
+// is for an endpoint JFrog does not publish, so no row can name it; a tool
+// that calls no platform endpoint is written "undocumented none (<source>)".
+var consumerCall = regexp.MustCompile(`^(operation|consumer|undocumented) \S.*$`)
+
+// consumerRow applies the rules of a consumer row that reach beyond the row:
+// the Workers action a replacement names, the package a row maps, and the
+// API ledger, which decides whether a ui/ row is a served route (schema
+// present, no caller) or one only a consumer shows (schema absent, a
+// caller named).
+func (v *validator) consumerRow(k Kind, subject string, r Row) {
+	if rep, has := r.Attrs["replacement"]; has {
+		action, ok := strings.CutPrefix(rep, "worker-action ")
+		if !ok || !slices.ContainsFunc(v.inv.Files[workerActionKind].Rows, func(w Row) bool { return w.Subject == action }) {
+			v.report(k.File, subject, "attribute %q is %q, which names no worker-action row", "replacement", rep)
+		}
+	}
+	if calls, has := r.Attrs["calls"]; has {
+		for call := range strings.SplitSeq(calls, "; ") {
+			if !consumerCall.MatchString(call) {
+				v.report(k.File, subject, "attribute %q entry %q is not operation <subject>, consumer <subject> or undocumented <description>", "calls", call)
+			}
+		}
+	}
+	if pkg, has := r.Attrs["package"]; has {
+		if info, err := os.Stat(filepath.Join(v.root, filepath.FromSlash(pkg))); !strings.HasPrefix(pkg, "internal/") ||
+			!repoPath(pkg) || err != nil || !info.IsDir() {
+			v.report(k.File, subject, "attribute %q is %q; it is a package directory under internal/", "package", pkg)
+		}
+	}
+	route, ui := strings.CutPrefix(r.Subject, "ui/")
+	want := SchemaPresent
+	if ui {
+		_, listed := v.ledgerRoutes()[route]
+		if _, has := r.Attrs["caller"]; has && listed {
+			v.report(k.File, subject, "attribute %q is for a route the API ledger lacks", "caller")
+		}
+		if !listed {
+			want = SchemaAbsent
+		}
+	}
+	if r.Schema != want {
+		v.report(k.File, subject, "schema is %s; a consumer row is present for a contract or a route the API ledger lists, absent otherwise", r.Schema)
+	}
+}
+
+// ledgerRoutes returns the API ledger's routes, read once. A ledger that
+// cannot be read or decoded is reported once and lists no route.
+func (v *validator) ledgerRoutes() map[string]bool {
+	if v.ledgerRead {
+		return v.ledger
+	}
+	v.ledgerRead = true
+	var rows []ledgerRow
+	if err := readSource(v.root, LedgerPath, &rows); err != nil {
+		v.report(LedgerPath, "", "%v", err)
+		return nil
+	}
+	v.ledger = make(map[string]bool, len(rows))
+	for _, r := range rows {
+		v.ledger[r.Route] = true
+	}
+	return v.ledger
 }
 
 // attrs checks a row's attributes against the kind's rules.

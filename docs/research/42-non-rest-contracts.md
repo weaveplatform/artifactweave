@@ -189,7 +189,9 @@ other four are context for that mapping.
 | Workers | Served (P17). JFrog's recommended replacement for user plugins, and the candidate analogue of the execution points | [`docs/operations/workers.md`](../operations/workers.md), `internal/workers/action_producers.json` |
 
 This report does not map an execution point to a Workers action, or an MCP tool to the
-REST operation it calls. A recommended replacement does not erase the original
+REST operation it calls. Each GraphQL field, MCP tool, execution point and bound variable has
+one row in [`consumers.json`](../implementation/capability-inventory/consumers.json), which
+holds those mappings. A recommended replacement does not erase the original
 ([decision 0042](decisions/0042-capability-scope-and-supersession.md)).
 
 ## 5. Limits

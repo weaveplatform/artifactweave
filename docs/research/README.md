@@ -102,7 +102,7 @@ assigns implementation work and names what could not be verified from public sou
 | [34-vcs.md](34-vcs.md) | VCS remote archive and ref REST contract, GitLab subgroup path evidence, upstream/security boundaries and inferred response shapes |
 | [41-open-metrics-7x.md](41-open-metrics-7x.md) | Artifactory, Distribution and Workers metrics, permissions, exposition, family inventory and P18 assignments |
 | [42-non-rest-contracts.md](42-non-rest-contracts.md) | The contracts the spec oracle cannot see: OneModel GraphQL services, JFrog MCP Server tools and user-plugin execution points; where each is published, how `api/nonrest-contracts.json` was built, limits and owners |
-| [43-openapi-3-1-trial.md](43-openapi-3-1-trial.md) | OpenAPI 3.1 trial across the eight service specs: the conversion rules, two generators and two variants against seven criteria, the generated-code differences, the changes a migration would need and what the trial does not show; results in `evidence/openapi-3.1-trial.json` |
+| [43-openapi-3-1-trial.md](43-openapi-3-1-trial.md) | OpenAPI 3.1 trial across the eight service specs: the conversion rules, two generators and two variants against seven criteria, the generated-code differences, the changes a migration would need and what the trial does not show |
 | [glossary.md](glossary.md) | Terms used across the set |
 | [decisions/](decisions/README.md) | Decision records, with their index |
 
@@ -122,7 +122,7 @@ assigns implementation work and names what could not be verified from public sou
 | NuGet client | 8.1.0.12 (`350273adcd4c`) | `NuGet.Protocol` and `NuGet.Commands`, read for the v3 and v2 requests ([29](29-nuget.md)) |
 | Go | 1.27 | module baseline |
 | chi | v5.3.2 | |
-| oapi-codegen | v2.8.0 | OpenAPI 3.1.0 specs |
+| oapi-codegen | v2.9.0 | OpenAPI 3.1.0 specs |
 | testcontainers-go | v0.44.0 | Linux jobs only |
 | golangci-lint | v2.14.0 | |
 

@@ -9824,6 +9824,7 @@ components:
                     description: Optional within this object. SCIM resource type name.
                     type: string
                 type: [object, "null"]
+                x-omitempty: true
               schemas:
                 description: Optional within this object. SCIM schema URNs of the resource.
                 items:
@@ -10110,6 +10111,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/OidcGroupPatterns'
           description: Optional within this object. Group patterns in evaluation order. Every pattern must resolve at least one group. The issued token carries the results in one groups scope. Up to ten distinct patterns may be supplied. Blank values and duplicates after trimming are invalid. An update to a stored list must include this field. Send an empty array to clear it. The same update may set a singular pattern or a static groups scope.
+          x-omitempty: true
         resource_pattern:
           description: 'Optional within this object. Pattern whose values limit the repositories the issued token reaches. A value that is a repository key becomes artifact:<key>/**:r; any other value must be a single artifact scope entry naming one repository without wildcards. These entries narrow the artifact access of the token''s user or groups and never extend it. Any other value fails the exchange with 400.'
           type: string
