@@ -32,7 +32,7 @@ Implementation sequence, governed by the
   permission and token consequences. SCIM is an identity lifecycle API, independent of
   the full web console.
 
-**Not delivered (owner: P21).** This phase owns SAML, Crowd and HTTP-SSO.
+**Not delivered (owner: P21).** This phase owns SAML sign-in, Crowd and HTTP-SSO.
 **Not delivered (owner: P22).** This phase owns SCIM.
 The Crowd settings are managed since CRWD-01
 ([#2626](https://github.com/weaveplatform/artifactweave/issues/2626)) at
@@ -40,7 +40,11 @@ The Crowd settings are managed since CRWD-01
 password sealed and never returned; they are stored and inert, so Crowd login is pending
 (CRWD-02, [#2634](https://github.com/weaveplatform/artifactweave/issues/2634)) and the
 internal password switch is untouched until it lands, which keeps the local-administrator
-fallback. SAML, HTTP-SSO and SCIM currently answer `501`; LDAP
+fallback. The SAML settings are managed since SAML-01
+([#2624](https://github.com/weaveplatform/artifactweave/issues/2624)), administrators only,
+and stored inert: no route signs anyone in and the internal password switch is never
+written; sign-in arrives with SAML-02
+([#2632](https://github.com/weaveplatform/artifactweave/issues/2632)). HTTP-SSO and SCIM currently answer `501`; LDAP
 connections are managed since LDAP-01
 ([#1832](https://github.com/weaveplatform/artifactweave/issues/1832)), administrators only,
 their manager passwords sealed and never returned, LDAP-02

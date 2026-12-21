@@ -95,6 +95,9 @@ type Patch struct {
 	// Crowd is security.crowdSettings, written through access's CrowdSettings;
 	// nil when the document has no such section.
 	Crowd *accessapi.CrowdChange
+	// SAML is the security.samlSettings block, written through access's
+	// SAMLSettings as the setting named Default.
+	SAML []accessapi.SAMLChange
 	// Security is hideUnauthorizedResources and the userLockPolicy and
 	// passwordSettings blocks, written through access's SecurityPolicies.
 	Security *SecurityChange

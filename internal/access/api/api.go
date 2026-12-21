@@ -24,6 +24,7 @@ type API struct {
 	LDAP                   LDAPSettings
 	LDAPGroups             LDAPGroupSettings
 	Crowd                  CrowdSettings
+	SAML                   SAMLSettings
 	Security               SecurityPolicies
 	IdentityApplier        IdentityApplier
 	Settings               Settings

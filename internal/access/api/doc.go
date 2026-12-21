@@ -110,6 +110,10 @@
 //     LDAPOutcome, and the refusal LDAPInvalid: the LDAP connections the
 //     configuration descriptor plans, applies and exports, never their
 //     manager passwords.
+//   - SAMLSettings, with SAMLSetting, SAMLChange, SAMLResult, SAMLGeneral and
+//     the refusal SAMLInvalid (saml.go): the SAML identity-provider settings
+//     the configuration descriptor plans and applies. They are stored; sign-in
+//     arrives with SAML-02.
 //   - SecurityPolicies, with SecurityPolicy, PasswordEncryption and the
 //     refusal SecurityPolicyInvalid: the lock, expiration and password
 //     encryption policies the configuration descriptor applies and exports.

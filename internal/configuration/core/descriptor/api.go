@@ -59,6 +59,10 @@ type Deps struct {
 	// descriptor that names them is refused without it. The export never
 	// carries them [I]; GET /access/api/v1/crowd reads them.
 	Crowd accessapi.CrowdSettings
+	// SAML checks and writes the security section's samlSettings block. A
+	// descriptor that names it is refused without it. The export never
+	// carries it, as 7.161.26's SecurityType does not.
+	SAML accessapi.SAMLSettings
 	// Security checks and writes the security section's
 	// hideUnauthorizedResources, userLockPolicy and passwordSettings and
 	// reads the descriptor's part of them (hideUnauthorizedResources and

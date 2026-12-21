@@ -538,6 +538,16 @@ var generatedRoutes = map[string]bool{
 	"POST /access/api/v1/ldap/groups/import":         true,
 	"POST /access/api/v1/ldap/groups/{name}/refresh": true,
 
+	// The SAML settings (#2624, SAML-01); test/server/access/saml_test.go and
+	// internal/app/saml_status_test.go hold their rows.
+	"GET /access/api/v1/saml":                  true,
+	"POST /access/api/v1/saml":                 true,
+	"GET /access/api/v1/saml/general_settings": true,
+	"PUT /access/api/v1/saml/general_settings": true,
+	"GET /access/api/v1/saml/{name}":           true,
+	"PUT /access/api/v1/saml/{name}":           true,
+	"DELETE /access/api/v1/saml/{name}":        true,
+
 	// The multi-architecture tag delete (#226), the promotion and the parent
 	// manifest lookup. test/server/artifacts/docker holds their rows
 	// (support.DockerRoutes).

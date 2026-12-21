@@ -623,6 +623,7 @@ func matrixTable() []matrixRow {
 		ldapMatrix(),
 		crowdMatrix(),
 		ldapGroupMatrix(),
+		samlMatrix(),
 		buildMatrix(),
 		searchMatrix(),
 		webServerMatrixRows(),
@@ -788,6 +789,24 @@ func crowdMatrix() []matrixRow {
 	return []matrixRow{
 		at("GET "+crowd, "", administrators, 200),
 		at("PUT "+crowd, `{"server_url":"https://crowd.example.com/crowd","application_name":"aw"}`, administrators, 200).alone(),
+	}
+}
+
+// samlMatrix covers the SAML settings (#2624), administrators' alone. The
+// fixture seeded each principal's setting sc-{p}. The general switch is one
+// instance-wide value, so its write runs alone.
+func samlMatrix() []matrixRow {
+	const cfg = "/access/api/v1/saml"
+	body := `,"login_url":"https://idp.example/sso","logout_url":"https://idp.example/slo",` +
+		`"service_provider_name":"sp","certificate":` + samlCertificateJSON + `}`
+	return []matrixRow{
+		at("GET "+cfg, "", administrators, 200),
+		at("POST "+cfg, `{"name":"sn-{p}"`+body, administrators, 201),
+		at("GET "+cfg+"/general_settings", "", administrators, 200),
+		at("PUT "+cfg+"/general_settings", `{"enable":true}`, administrators, 204).alone(),
+		row("GET "+cfg+"/{name}", cfg+"/sc-{p}", "", administrators, 200),
+		row("PUT "+cfg+"/{name}", cfg+"/sc-{p}", `{"name":"sc-{p}"`+body, administrators, 200),
+		row("DELETE "+cfg+"/{name}", cfg+"/sc-{p}", "", administrators, 204),
 	}
 }
 
@@ -1835,6 +1854,7 @@ func newMatrixFixture(t *testing.T) *matrixFixture {
 	}
 
 	url, pattern := "ldap://ldap.example.com", "uid={0}"
+	url2 := "https://idp.example/sso"
 	// Nothing listens on port 1, so a refresh through lx-{p} reaches the
 	// directory client and fails at once rather than waiting on a name.
 	closed := "ldap://127.0.0.1:1"
@@ -1848,6 +1868,16 @@ func newMatrixFixture(t *testing.T) *matrixFixture {
 		groupSettings = append(groupSettings, api.LDAPGroupChange{Name: "lg-" + p, EnabledLDAP: &key})
 	}
 	_, err = accessmodule.LDAPSettingsOf(db).Apply(ctx, connections)
+	must(err)
+	var saml []api.SAMLChange
+	cert := samlTestCertificate
+	for _, p := range names {
+		saml = append(saml, api.SAMLChange{
+			Name: "sc-" + p, LoginURL: &url2, LogoutURL: &url2, Certificate: &cert,
+			ServiceProviderName: &url2,
+		})
+	}
+	_, err = accessmodule.SAMLSettingsOf(db).Apply(ctx, saml)
 	must(err)
 	_, err = accessmodule.LDAPGroupSettingsOf(db).ApplyGroups(ctx, groupSettings)
 	must(err)
