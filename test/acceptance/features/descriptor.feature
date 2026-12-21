@@ -99,6 +99,42 @@ Feature: Configuration descriptor
     When I GET "/artifactory/api/repositories/refused-local" as admin
     Then the response status is 404
 
+  Scenario: HTTP SSO settings from the descriptor read back through Access
+    When I GET "/access/api/v1/httpsso" as admin
+    Then the response status is 200
+    And the JSON field "remote_user_request_variable" equals "REMOTE_USER"
+    And the JSON field "auto_create_user" equals "true"
+    When I PATCH "/artifactory/api/system/configuration" as admin with YAML:
+      """
+      security:
+        httpSsoSettings:
+          httpSsoProxied: true
+          remoteUserRequestVariable: X-Remote-User
+          noAutoUserCreation: true
+      """
+    Then the response status is 200
+    And the response body is "3 changes to config merged successfully"
+    When I GET "/access/api/v1/httpsso" as admin
+    Then the response status is 200
+    And the JSON field "http_sso_proxied" equals "true"
+    And the JSON field "remote_user_request_variable" equals "X-Remote-User"
+    And the JSON field "auto_create_user" equals "false"
+    When I PATCH "/artifactory/api/system/configuration" as admin with YAML:
+      """
+      localRepositories:
+        sso-refused-local:
+          type: generic
+      security:
+        httpSsoSettings:
+          remoteUserRequestVariable: Authorization
+      """
+    Then the response status is 400
+    And the response body contains "remoteUserRequestVariable"
+    When I GET "/artifactory/api/repositories/sso-refused-local" as admin
+    Then the response status is 404
+    When I GET "/access/api/v1/httpsso" as admin
+    Then the JSON field "remote_user_request_variable" equals "X-Remote-User"
+
   Scenario: An admin configures and clears mail credentials through the descriptor
     When I PATCH "/artifactory/api/system/configuration" as admin with YAML:
       """

@@ -861,7 +861,7 @@ paths:
       x-cost: expensive
   /api/v1/httpsso:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns the HTTP SSO settings, or the defaults (http_sso_proxied false, auto_create_user true, allow_user_to_access_profile false, remote_user_request_variable REMOTE_USER, sync_ldap_groups false) before any write. Requires a platform admin.
       operationId: getHttpSsoConfiguration
       responses:
         '200':
@@ -869,7 +869,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HttpSsoConfiguration'
-          description: Not returned.
+          description: The stored settings, all five fields.
         '401':
           content:
             application/json:
@@ -884,24 +884,16 @@ paths:
           description: The caller is not a platform admin.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: HTTP single sign-on is not implemented.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      summary: Get the HTTP single sign-on configuration (not supported)
+      summary: Get the HTTP single sign-on configuration
       tags:
         - httpsso
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/gethttpssoconfiguration.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
     put:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
       operationId: upsertHttpSsoConfiguration
       requestBody:
         content:
@@ -916,13 +908,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HttpSsoConfiguration'
-          description: Not returned.
+          description: The stored settings, all five fields.
         '400':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The body or a parameter is invalid.
+          description: The body or a parameter is invalid, for example a remote_user_request_variable that is not a header name or names a credential, routing or hop-by-hop header.
         '401':
           content:
             application/json:
@@ -937,20 +929,12 @@ paths:
           description: The caller is not a platform admin.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: HTTP single sign-on is not implemented.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      summary: Set the HTTP single sign-on configuration (not supported)
+      summary: Set the HTTP single sign-on configuration
       tags:
         - httpsso
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/upserthttpssoconfiguration.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - route
@@ -8711,7 +8695,7 @@ components:
           type: string
       type: object
     HttpSsoConfiguration:
-      description: HTTP single sign-on through an authenticating reverse proxy. Not supported.
+      description: HTTP single sign-on settings for an authenticating reverse proxy. Stored and returned as set, and inert until HTTP SSO login lands; http_sso_proxied has no effect before then. The reverse proxies trusted to assert the user are an application setting (http_sso.trusted_proxies), never part of this object.
       properties:
         allow_user_to_access_profile:
           description: Optional within this object. Whether proxied users may open their own profile.

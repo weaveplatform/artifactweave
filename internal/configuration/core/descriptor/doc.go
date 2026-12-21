@@ -67,6 +67,11 @@
 //     every group setting, which the artifactory_ldap_group_setting
 //     resource's delete sends [I]. The export carries none (issue 1905):
 //     7.161.26's SecurityDescriptor has no ldapGroupSettings either.
+//   - security.httpSsoSettings maps its camelCase fields (noAutoUserCreation
+//     inverted) to access's HTTPSSOChange and is planned and written through
+//     HTTPSSOSettings, the service behind /access/api/v1/httpsso. The settings
+//     are stored and inert until HTTP SSO login; the export carries none, and
+//     the trusted proxies are never a descriptor field.
 //   - gcConfig and trashcanConfig are planned and written through artifacts'
 //     StoragePolicies, which owns the trash can and the collector's Quartz
 //     schedule (decision 0010), so configuration never bypasses deletion or

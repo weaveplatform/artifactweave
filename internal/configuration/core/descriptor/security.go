@@ -32,7 +32,6 @@ const (
 // told why rather than that the field is unknown. Nothing of them is stored.
 var securityUnsupported = map[string]string{
 	"anonAccessToBuildInfosDisabled": "is deprecated since Artifactory 6.6 and not applied",
-	"httpSsoSettings":                "is not applied; HTTP SSO is planned for P21",
 }
 
 // SecurityChange is the security section's baseline policy as a document
@@ -68,7 +67,7 @@ func parseSecurity(top map[string]any, p *Patch) error {
 	}
 	if bad := unknown(
 		m,
-		[]string{"anonAccessEnabled", hideField, lockSection, passwordSection, ldapSection, ldapGroupSection, crowdSection, samlSection, oauthSection},
+		[]string{"anonAccessEnabled", hideField, lockSection, passwordSection, ldapSection, ldapGroupSection, crowdSection, samlSection, oauthSection, httpSSOSection},
 	); bad != "" {
 		return fmt.Errorf("%w: security: unknown field %s", ErrInvalid, bad)
 	}
@@ -94,7 +93,10 @@ func parseSecurity(top map[string]any, p *Patch) error {
 	if err := parseSAML(m, p); err != nil {
 		return err
 	}
-	return parseOAuth(m, p)
+	if err := parseOAuth(m, p); err != nil {
+		return err
+	}
+	return parseHTTPSSO(m, p)
 }
 
 // parsePolicies reads hideUnauthorizedResources, userLockPolicy and

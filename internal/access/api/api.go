@@ -26,6 +26,7 @@ type API struct {
 	Crowd                  CrowdSettings
 	SAML                   SAMLSettings
 	OAuth                  OAuthSettings
+	HTTPSSO                HTTPSSOSettings
 	Security               SecurityPolicies
 	IdentityApplier        IdentityApplier
 	// External publishes identities that SAML, OAuth, Crowd and HTTP SSO

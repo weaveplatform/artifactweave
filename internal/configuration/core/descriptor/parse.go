@@ -101,6 +101,9 @@ type Patch struct {
 	// SAML is the security.samlSettings block, written through access's
 	// SAMLSettings as the setting named Default.
 	SAML []accessapi.SAMLChange
+	// HTTPSSO is security.httpSsoSettings, written through access's
+	// HTTPSSOSettings; nil when the document has none.
+	HTTPSSO *accessapi.HTTPSSOChange
 	// Security is hideUnauthorizedResources and the userLockPolicy and
 	// passwordSettings blocks, written through access's SecurityPolicies.
 	Security *SecurityChange

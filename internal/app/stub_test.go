@@ -548,6 +548,10 @@ var generatedRoutes = map[string]bool{
 	"GET /access/api/v1/saml/{name}":           true,
 	"PUT /access/api/v1/saml/{name}":           true,
 	"DELETE /access/api/v1/saml/{name}":        true,
+	// The HTTP SSO settings (HSSO-01); test/server/access/httpsso_test.go
+	// holds their proofs, internal/app/httpsso_status_test.go their rows.
+	"GET /access/api/v1/httpsso": true,
+	"PUT /access/api/v1/httpsso": true,
 
 	// The multi-architecture tag delete (#226), the promotion and the parent
 	// manifest lookup. test/server/artifacts/docker holds their rows

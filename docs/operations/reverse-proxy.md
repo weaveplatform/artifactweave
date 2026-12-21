@@ -45,6 +45,24 @@ as in Artifactory:
   proxy that sends only the host must send both; otherwise the URLs name the request's own
   host.
 
+## HTTP SSO (not yet available)
+
+HTTP SSO login, where an authenticating proxy passes the user in a request header, is not
+available yet. The settings are stored and inert: `PUT /access/api/v1/httpsso` (or the
+descriptor's `security.httpSsoSettings`) accepts `http_sso_proxied: true`, and no header
+becomes a user until HTTP SSO login lands.
+
+The trusted proxies are an application setting, not an API or descriptor field:
+`http_sso.trusted_proxies`, a list of CIDR prefixes, set where `listen` is set (file,
+`ARTIFACTWEAVE_HTTP_SSO_TRUSTED_PROXIES` or `--http_sso.trusted_proxies`). Trust will be decided
+from the raw TCP peer, never from `X-Forwarded-For`, and an empty list trusts no peer. Bind
+artifactweave so that only the proxy can reach it, as JFrog's HTTP SSO page advises.
+
+The default header is `REMOTE_USER`, which contains an underscore. nginx drops request headers
+with underscores unless `underscores_in_headers on;` is set in the `http` or `server` block, so
+either set it or name a header with hyphens in `remote_user_request_variable`. Go canonicalises
+the name, so `REMOTE_USER` and `Remote_User` are one header.
+
 ## Docker
 
 The repository-path method is native: `docker push proxy.example.com/<repo>/<image>:<tag>`

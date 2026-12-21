@@ -130,6 +130,7 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 	}
 	want := Config{
 		OutboundTLS: OutboundTLS{CRLFiles: []string{"/trust/authority.crl"}, CRLIssuerFiles: []string{"/trust/authority.pem"}},
+		HTTPSSO:     HTTPSSO{TrustedProxies: []string{"10.1.2.3/8", "::ffff:192.0.2.1", "2001:db8::1/32"}},
 		Listen:      ":9000",
 		BaseURL:     "https://repo.example.com",
 		DataDir:     "/srv/aw",

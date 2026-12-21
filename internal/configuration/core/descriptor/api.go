@@ -67,6 +67,10 @@ type Deps struct {
 	// descriptor that names it is refused without it. The export never
 	// carries it, as 7.161.26's SecurityType does not.
 	SAML accessapi.SAMLSettings
+	// HTTPSSO checks and writes the security section's HTTP SSO settings. A
+	// descriptor that names them is refused without it. The export never
+	// carries them.
+	HTTPSSO accessapi.HTTPSSOSettings
 	// Security checks and writes the security section's
 	// hideUnauthorizedResources, userLockPolicy and passwordSettings and
 	// reads the descriptor's part of them (hideUnauthorizedResources and

@@ -106,6 +106,24 @@ func TestUnitOutboundTLSFlags(t *testing.T) {
 	}
 }
 
+func TestUnitFlagHTTPSSOTrustedProxies(t *testing.T) {
+	t.Setenv("ARTIFACTWEAVE_HTTP_SSO_TRUSTED_PROXIES", "192.0.2.0/24")
+	cmd := newRoot()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetArgs([]string{"config", "validate", "--http_sso.trusted_proxies", "10.0.0.1, ::ffff:10.0.0.2"})
+	if err := cmd.ExecuteContext(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var result config.Config
+	if err := yaml.Unmarshal(out.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(result.HTTPSSO.TrustedProxies, []string{"10.0.0.1", "::ffff:10.0.0.2"}) {
+		t.Fatalf("the flag must override the environment: %+v", result.HTTPSSO)
+	}
+}
+
 // TestUnitInstanceCloneFlags: `instance clone` reaches the clone with its
 // flags, refusing a missing --from and an empty database before anything
 // is written.
