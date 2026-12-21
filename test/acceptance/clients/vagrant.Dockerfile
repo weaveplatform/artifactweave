@@ -1,6 +1,6 @@
 # Client pins: Vagrant 2.4.9 (Linux amd64).
 # Build with --platform=linux/amd64, including on an ARM Docker Desktop host.
-FROM ubuntu:27.04@sha256:158da66495647cbf4d8b6d341dcb76e7d85f97baa4e3e86712817d50692d392c
+FROM ubuntu:27.04@sha256:b64697216c22662a1a233b17efe743e2776cc7f2f01dfa708741ecff17e263a1
 
 COPY ubuntu-mirrors.sh /usr/local/bin/ubuntu-mirrors
 RUN ubuntu-mirrors
