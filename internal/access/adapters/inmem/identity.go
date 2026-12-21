@@ -116,6 +116,7 @@ func (us users) write(u model.User) error {
 	for _, g := range groups {
 		us.s.membersT().Put(membership{g, u.Name}, struct{}{})
 	}
+	us.s.pruneExternal()
 	return nil
 }
 
@@ -152,6 +153,7 @@ func (us users) Delete(ctx context.Context, name string) error {
 			return memtx.NotFound("user", name)
 		}
 		us.s.membersT().DeleteWhere(func(m membership, _ struct{}) bool { return m.User == name })
+		us.s.pruneExternal()
 		apiRestrictions(us).current().Del(name)
 		us.s.changed(ctx, api.IdentityUsers, name, true)
 		return nil
@@ -312,6 +314,7 @@ func (gs groups) write(ctx context.Context, g model.Group) error {
 	for _, u := range members {
 		gs.s.membersT().Put(membership{g.Name, u}, struct{}{})
 	}
+	gs.s.pruneExternal()
 	gs.s.changed(ctx, api.IdentityGroups, g.Name, false)
 	for _, u := range members {
 		if !slices.Contains(before, u) {
@@ -356,6 +359,7 @@ func (gs groups) Delete(ctx context.Context, name string) error {
 			return memtx.NotFound("group", name)
 		}
 		gs.s.membersT().DeleteWhere(func(m membership, _ struct{}) bool { return m.Group == name })
+		gs.s.pruneExternal()
 		gs.s.changed(ctx, api.IdentityGroups, name, true)
 		for _, u := range members {
 			gs.s.changed(ctx, api.IdentityUsers, u, false)
@@ -416,6 +420,7 @@ func (gs groups) RemoveMembers(ctx context.Context, group string, users ...strin
 				gs.s.changed(ctx, api.IdentityUsers, u, false)
 			}
 		}
+		gs.s.pruneExternal()
 		return nil
 	})
 }

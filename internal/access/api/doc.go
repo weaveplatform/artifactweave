@@ -57,6 +57,11 @@
 //   - Authenticator: verifying a password or a token, the anonymous access
 //     switch, and rechecking a verified credential against current state
 //     (Current, CurrentRegistry and RestoreDownload).
+//   - ExternalIdentities: publishing an identity a SAML, OAuth, Crowd or
+//     HTTP SSO adapter verified (ExternalAssertion, ExternalProvider of one
+//     of ExternalKinds) as a principal, and whether any provider is enabled;
+//     ExternalEnabledFunc adapts the latter for optional hooks (P21,
+//     research 44).
 //   - Decider: the permission questions about one request's subject.
 //     RepoVisibility, an intersection of RepoSets, is its VisibleRepos
 //     answer: the repositories IsRepoVisible admits, described for a

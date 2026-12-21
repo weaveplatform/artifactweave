@@ -110,25 +110,30 @@ const (
 // transaction, then publishes an accepted login. A refusal that publication
 // finds (a changed connection, a disabled user) answers with its error and
 // directoryAccepted, since the directory itself did accept the password.
+// When no directory accepts it, the password-checking providers are asked
+// next (viaExternalPasswords, ruling R11); known is whether the user was
+// stored before either was asked.
 func (a *Authenticator) viaDirectory(
 	ctx context.Context,
 	name, password string,
 	now time.Time,
+	known bool,
 ) (kernel.Principal, directoryOutcome, error) {
-	if a.directory == nil {
-		return kernel.Principal{}, noDirectory, nil
+	outcome := noDirectory
+	if a.directory != nil {
+		login, err := a.directory.Login(ctx, name, password)
+		switch {
+		case errors.Is(err, ErrNoDirectory):
+		case errors.Is(err, kernel.ErrBadCredentials):
+			outcome = directoryRefused
+		case err != nil:
+			outcome = directoryUnavailable
+		default:
+			p, err := a.publish(ctx, name, login, now)
+			return p, directoryAccepted, err
+		}
 	}
-	login, err := a.directory.Login(ctx, name, password)
-	switch {
-	case errors.Is(err, ErrNoDirectory):
-		return kernel.Principal{}, noDirectory, nil
-	case errors.Is(err, kernel.ErrBadCredentials):
-		return kernel.Principal{}, directoryRefused, nil
-	case err != nil:
-		return kernel.Principal{}, directoryUnavailable, nil
-	}
-	p, err := a.publish(ctx, name, login, now)
-	return p, directoryAccepted, err
+	return a.viaExternalPasswords(ctx, name, password, known, outcome)
 }
 
 // publish stores what a directory login changes, in one transaction under
@@ -268,8 +273,11 @@ func directoryPrincipal(u model.User, proof [32]byte, transient bool) kernel.Pri
 
 // currentPasswordProof checks a password principal's revision against the
 // stored user: the internal password's hash, or else a directory login's
-// proof. found is false for a name no user is stored under, which only a
-// directory login of a transient user can explain.
+// proof, or else an external provider's (currentExternalProof). found is
+// false for a name no user is stored under, which only a directory login or
+// an external sign-in of a transient user can explain. directory reports
+// a directory's or a provider's proof; it is meaningful only without an
+// error.
 func (a *Authenticator) currentPasswordProof(
 	ctx context.Context,
 	u model.User,
@@ -290,11 +298,15 @@ func (a *Authenticator) currentPasswordProof(
 		return false, nil
 	}
 	if a.directory == nil {
-		return false, kernel.ErrBadCredentials
+		return true, a.currentExternalProof(ctx, u, found, name, revision)
 	}
 	current, err := a.directory.Current(ctx, name, revision)
+	if errors.Is(err, kernel.ErrBadCredentials) {
+		// Not a directory's proof; it may be an external provider's.
+		return true, a.currentExternalProof(ctx, u, found, name, revision)
+	}
 	if err != nil {
-		return false, err //nolint:wrapcheck // kernel.ErrBadCredentials, or the store's error
+		return false, err //nolint:wrapcheck // the store's error
 	}
 	if !found && current.AutoCreate {
 		// The connection stores its users, so this one was deleted since.

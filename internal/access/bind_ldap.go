@@ -15,10 +15,13 @@ var _ accessapi.LDAPSettings = ldapSettings{}
 // and the administration guard, so the calls only join ctx's.
 type ldapSettings struct {
 	st Store
+	// external counts the registered external providers when a write
+	// leaves no connection enabled (research 44, XR-08); nil counts none.
+	external accessapi.ExternalIdentities
 }
 
 func (b ldapSettings) svc() ldap.Service {
-	return ldap.Service{Configs: b.st.Configs(), Settings: b.st.Settings()}
+	return ldap.Service{Configs: b.st.Configs(), Settings: b.st.Settings(), ExternalEnabled: accessapi.ExternalEnabledFunc(b.external)}
 }
 
 func (b ldapSettings) Connections(ctx context.Context) ([]accessapi.LDAPConnection, error) {

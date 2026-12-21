@@ -17,7 +17,7 @@ func TestUnitLDAPBinding(t *testing.T) {
 	ctx := t.Context()
 	url, pattern := "ldap://ldap.example.com", "uid={0}"
 	create := []accessapi.LDAPChange{{Key: "corp", URL: &url, UserDNPattern: &pattern}}
-	for name, b := range map[string]accessapi.LDAPSettings{"API": w.api.LDAP, "LDAPSettingsOf": access.LDAPSettingsOf(w.st)} {
+	for name, b := range map[string]accessapi.LDAPSettings{"API": w.api.LDAP, "LDAPSettingsOf": access.LDAPSettingsOf(w.st, nil)} {
 		planned, err := b.Plan(ctx, create)
 		if err != nil || len(planned) != 1 || planned[0].Outcome != accessapi.LDAPCreated {
 			t.Fatalf("%s Plan = %v, %v", name, planned, err)
@@ -38,7 +38,7 @@ func TestUnitLDAPBinding(t *testing.T) {
 	if _, err := w.api.LDAP.Apply(ctx, create); err != nil {
 		t.Fatal(err)
 	}
-	all, err := access.LDAPSettingsOf(w.st).Connections(ctx)
+	all, err := access.LDAPSettingsOf(w.st, nil).Connections(ctx)
 	if err != nil || len(all) != 1 || all[0].Key != "corp" || all[0].URL != url {
 		t.Fatalf("Connections = %v, %v", all, err)
 	}

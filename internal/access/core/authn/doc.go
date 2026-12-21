@@ -30,7 +30,10 @@
 //     TokenVerifier, the group store that a transient user's automatic
 //     groups come from, the API restriction store, and the external
 //     Directory with the transaction runner and guard its logins are
-//     published under.
+//     published under; External, the external identity providers' side of
+//     publication (access/core/federated), and ExternalPasswords, the hook
+//     for password-checking providers such as Crowd (ruling R11).
+//   - PublishExternal: an ExternalLogin a provider adapter verified.
 //   - Basic, Token and ExpiredToken: the credentials a request presents.
 //   - Current, CurrentRegistry and RestoreDownload: a principal verified
 //     earlier, or the reference a download envelope carries, with the token
@@ -84,6 +87,21 @@
 //     groups a stored user's LDAP memberships, and the principal is built
 //     from the user as it then stands, so the request already acts through
 //     them.
+//   - An external sign-in (external.go) is published the same way:
+//     PublishExternal's one guarded transaction rechecks the provider's
+//     revision (External.Current), refuses a locked, disabled or invited
+//     user and a user deleted since the sign-in was checked, links by
+//     folded name alone, never by email, refuses a stored administrator of
+//     another realm (research 44, XR-04), records the provider's stable
+//     subject, refreshes the email by realm, and only then adds the
+//     provider's groups (External.PublishGroups). Its principal is a
+//     password principal whose revision is the provider's proof, so Current
+//     rechecks it, the administrator rule included. No refusal counts
+//     toward the lock policy or the suspension. The ExternalPasswords hook
+//     is asked after the directories, and the two combine as connections
+//     do: an acceptance, then a refusal, then a failure to answer.
+//   - Registered external providers count like directories toward the
+//     internal password switch (externalEnabled, forceInternalPasswords).
 //   - A directory outage is no failed login: it counts toward neither the
 //     lock policy nor the suspension. A refusal counts as a wrong internal
 //     password does.
@@ -177,6 +195,12 @@
 //     TestUnitDirectoryPublishesGroups. The real
 //     directory and both SQL stores are access/adapters/ldap's
 //     TestAccLDAPLoginPublication and test/server/access's TestAccLDAPLogin.
+//   - external_test.go, over a fake External: TestUnitExternalNeedsPublication,
+//     TestUnitExternalAutoCreate, TestUnitExternalTransient,
+//     TestUnitExternalRefusals, TestUnitExternalLinking (with
+//     email_only_match), TestUnitExternalPasswordsHook and
+//     TestUnitExternalInternalPasswordSwitch. The real registry and linking
+//     are access/core/federated's tests.
 //   - username_test.go: TestUnitUsernamesFold and TestUnitUsernameLockFolds
 //     (logins, locks and restrictions name a user in any case, #1432).
 //   - authorize_test.go and principal_test.go: TestUnitAuthorize,

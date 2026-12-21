@@ -15,4 +15,6 @@ type Store interface {
 	Projects() ProjectStore
 	APIRestrictions() APIRestrictionStore
 	Origins() OriginStore
+	ExternalMemberships() ExternalMembershipStore
+	ExternalSubjects() ExternalSubjectStore
 }

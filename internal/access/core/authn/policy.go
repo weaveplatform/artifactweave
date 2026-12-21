@@ -240,16 +240,17 @@ func (a *Authenticator) suspension(ctx context.Context) (model.AccessLockSetting
 }
 
 // forceInternalPasswords writes the internal password switch back on when
-// it is off and no directory is enabled, as 7.161.26's
-// SecurityUtils.forceEnableBasicAuthIfNeeded does on every internal login:
-// with no external login provider, a switch left off would lock every user
-// out, the administrator included. LDAP connections are the only external
-// login provider artifactweave has until P21 brings SAML, OAuth, Crowd and
-// HTTP SSO; which providers Access counts (isAnyExternalProviderEnabled)
-// is closed [I]. The write runs in its own transaction, re-reading both,
-// so a directory enabled meanwhile keeps the switch off, and a directory
-// list that cannot be read writes nothing: only a known absence of
-// providers overrides an administrator's switch.
+// it is off and neither a directory nor a registered external provider is
+// enabled, as 7.161.26's SecurityUtils.forceEnableBasicAuthIfNeeded does
+// on every internal login: with no external login provider, a switch left
+// off would lock every user out, the administrator included. LDAP
+// connections and the SAML, OAuth, Crowd and HTTP SSO providers whose
+// sign-in is registered (Options.External) count; which providers Access
+// counts (isAnyExternalProviderEnabled) is closed [I] (research 44, XR-08).
+// The write runs in its own transaction, re-reading all of them, so a
+// provider enabled meanwhile keeps the switch off, and a list that cannot
+// be read writes nothing: only a known absence of providers overrides an
+// administrator's switch.
 // It reports whether the switch is on afterwards.
 func (a *Authenticator) forceInternalPasswords(ctx context.Context) (bool, error) {
 	var on bool
@@ -260,6 +261,14 @@ func (a *Authenticator) forceInternalPasswords(ctx context.Context) (bool, error
 		}
 		if a.directory != nil {
 			switch enabled, err := a.directory.Enabled(ctx); {
+			case err != nil:
+				return err //nolint:wrapcheck // wrapped below
+			case enabled:
+				return nil
+			}
+		}
+		if a.externalIDs != nil {
+			switch enabled, err := a.externalIDs.Enabled(ctx); {
 			case err != nil:
 				return err //nolint:wrapcheck // wrapped below
 			case enabled:
@@ -284,11 +293,11 @@ func (a *Authenticator) forceInternalPasswords(ctx context.Context) (bool, error
 }
 
 // internalPasswordsOn is the switch a current-credential check reads. Off
-// with no directory enabled is written back on, as a login would
-// (forceInternalPasswords); a failed write leaves it off.
+// with no directory or external provider enabled is written back on, as a
+// login would (forceInternalPasswords); a failed write leaves it off.
 func (a *Authenticator) internalPasswordsOn(ctx context.Context) (bool, error) {
 	on, err := BasicAuthEnabled(ctx, a.settings)
-	if err != nil || on || a.directoryEnabled(ctx) {
+	if err != nil || on || a.externalEnabled(ctx) {
 		return on, err
 	}
 	on, _ = a.forceInternalPasswords(ctx)

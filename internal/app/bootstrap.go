@@ -84,6 +84,12 @@ func ApplyDescriptor(
 // Authenticator or Authorizer, which only the export and the logger
 // administration recheck, and no loggers.
 func configurationOver(st *appsql.Store, installation configapi.Settings) configapi.API {
+	// The LDAP bindings count the same external providers the runtime's
+	// authenticator does (externalSources), so a descriptor that disables
+	// the last connection keeps the internal password switch off while one
+	// is enabled. Only Enabled is asked here, so the publisher has no
+	// authenticator.
+	external := configurationExternal(st)
 	repositories := repos.NewRepositories(st, access.KeysOf(st), access.ProjectsOf(st),
 		configuration.RepositoryLifecycle(st), federation.MembershipLifecycle(st, installation.BaseURL, st.Repos().Get))
 	if installation.EdgeRole {
@@ -95,8 +101,8 @@ func configurationOver(st *appsql.Store, installation configapi.Settings) config
 		Layouts:         layout.Checker{},
 		Configs:         st.Configs(),
 		AnonymousAccess: access.AnonymousAccessOf(st),
-		LDAP:            access.LDAPSettingsOf(st),
-		LDAPGroups:      access.LDAPGroupSettingsOf(st),
+		LDAP:            access.LDAPSettingsOf(st, external),
+		LDAPGroups:      access.LDAPGroupSettingsOf(st, external),
 		Crowd:           access.CrowdSettingsOf(st),
 		SAML:            access.SAMLSettingsOf(st),
 		Security:        access.SecurityPoliciesOf(st),

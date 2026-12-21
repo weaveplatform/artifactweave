@@ -170,6 +170,16 @@ func rootMiddleware(accounting *project.StorageAccounting, s *Store) platformtx.
 // Origins is the access module's store of applied identity entities' origins.
 func (s *Store) Origins() accport.OriginStore { return s.access.Origins() }
 
+// ExternalMemberships is the access module's store of the memberships
+// external providers' sign-ins added.
+func (s *Store) ExternalMemberships() accport.ExternalMembershipStore {
+	return s.access.ExternalMemberships()
+}
+
+// ExternalSubjects is the access module's store of external providers'
+// stable subjects for stored users.
+func (s *Store) ExternalSubjects() accport.ExternalSubjectStore { return s.access.ExternalSubjects() }
+
 // StorageCapacity is the measured volume the store was opened with, or nil.
 func (s *Store) StorageCapacity() configapi.StorageCapacity { return s.capacity }
 

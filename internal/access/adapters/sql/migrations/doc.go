@@ -28,13 +28,14 @@
 //     (TestAccSchemaGolden, on SQLite and PostgreSQL).
 //   - No foreign key leaves the stream (decision 0044, "No cross-module foreign
 //     keys"), so the stream migrates up and down on its own.
-//   - The stream owns 23 tables, which no other stream creates or references:
+//   - The stream owns 25 tables, which no other stream creates or references:
 //     users, user_groups, group_members, permissions, permission_grants,
 //     permission_targets, tokens, keypairs, certificates, trusted_keys,
 //     signing_keys, bundle_signing_keys, projects, roles, environments,
 //     project_members, project_repositories, project_repository_shares,
 //     project_storage, api_restriction_audit, api_restrictions,
-//     project_authority_guard and identity_origins.
+//     project_authority_guard, identity_origins, external_memberships and
+//     external_subjects.
 //
 // # References
 //

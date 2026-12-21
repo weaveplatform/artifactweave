@@ -26,11 +26,14 @@
 //
 //   - UserStore, GroupStore and PermissionStore; TokenStore with DigestKind
 //     and its Digest* constants; KeyStore; ProjectStore; and
-//     APIRestrictionStore.
+//     APIRestrictionStore; ExternalMembershipStore and ExternalSubjectStore,
+//     the provider-added memberships and stable subjects of external
+//     sign-ins (P21, research 44).
 //   - IdentityFilter, IdentityResource, UserFilter, UserSummary,
 //     TokenFilter, and APIRestriction with Validate.
 //   - Store: tx.Runner, Users, Groups, Permissions, Tokens, Keys, Projects
-//     and APIRestrictions.
+//     and APIRestrictions, Origins, ExternalMemberships and
+//     ExternalSubjects.
 //
 // # Invariants
 //
@@ -49,6 +52,8 @@
 //   - A user summary leaves out password hashes, credentials and
 //     memberships, so a listing cannot leak them.
 //   - API restriction changes append to an audit that outlives the user.
+//   - An external membership record never outlives its membership, and an
+//     external subject never outlives its user.
 //
 // # References
 //
