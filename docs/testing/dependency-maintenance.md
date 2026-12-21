@@ -115,6 +115,13 @@ dependency branch refreshes retain both the old PR head and merged main as
 parents, recheck both before publication and use a normal fast-forward push.
 An unchanged merged tree produces no commit, preventing regeneration loops.
 
+A JFrog CLI bump changes the command tree that
+`docs/implementation/capability-inventory/sources/jf-commands.json` records, and the
+`acceptance` job's step `JFrog CLI command inventory` fails until the bump's pull request
+regenerates the list with `go run ./tools/capabilityinventory -jf-commands <jf>` and gives
+every new command a row or a `local_only` entry in `client-workflows.json`. The red run is
+intended: the bump cannot merge with an unmapped command.
+
 These boundaries follow GitHub's guidance for
 [privileged workflow events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)
 and [untrusted code](https://docs.github.com/en/actions/reference/security/secure-use#mitigating-the-risks-of-untrusted-code-checkout).

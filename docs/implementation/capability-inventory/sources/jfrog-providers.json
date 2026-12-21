@@ -1,0 +1,18 @@
+{
+  "source": "https://registry.terraform.io/namespaces/jfrog",
+  "retrieved": "2026-12-21",
+  "providers": [
+    "apptrust",
+    "artifactory",
+    "bridge",
+    "distribution",
+    "mission-control",
+    "myjfrog",
+    "pipeline",
+    "platform",
+    "project",
+    "runtime",
+    "unifiedpolicy",
+    "xray"
+  ]
+}

@@ -72,6 +72,20 @@ type KindFile struct {
 	Schema int    `json:"schema"`
 	Kind   string `json:"kind"`
 	Rows   []Row  `json:"rows"`
+	// ReviewedLimitations is the kind-level list of a kind whose table entry
+	// sets ReviewedLimitations: the recorded limitations that are no gap.
+	ReviewedLimitations []ReviewedLimitation `json:"reviewed_limitations,omitempty"`
+	// LocalOnly is the kind-level list of a kind whose table entry sets
+	// LocalOnly: the jf commands that make no server call and have no row.
+	LocalOnly []LocalOnly `json:"local_only,omitempty"`
+}
+
+// ReviewedLimitation is a recorded client limitation that is not a gap: a
+// usage note or a constraint of the client itself, with the reason in one
+// line. Ref is a limitation reference, LimitationRef's form.
+type ReviewedLimitation struct {
+	Ref    string `json:"ref"`
+	Reason string `json:"reason"`
 }
 
 // Row is one inventory row: an item of its kind, whether a committed contract
@@ -173,6 +187,12 @@ type Kind struct {
 	// UnitEvidence is the unit_evidence flag: whether a TestUnit function
 	// resolves as evidence for the kind, beside TestAcc functions.
 	UnitEvidence bool
+	// ReviewedLimitations says whether the kind's file may carry the
+	// kind-level field reviewed_limitations.
+	ReviewedLimitations bool
+	// LocalOnly says whether the kind's file may carry the kind-level field
+	// local_only.
+	LocalOnly bool
 }
 
 // anySubject is the pattern of a kind whose subject form a later ticket
@@ -240,18 +260,37 @@ var Kinds = []Kind{
 	{
 		Name: "client-workflow",
 		File: "client-workflows.json",
-		// The client guard's cells have the form <type>/<class>/<publish or
-		// install>, which the open pattern takes; the tickets that add the
-		// finer workflow rows state their forms as alternatives here.
-		Subject:     anySubject,
-		SubjectForm: "<package type>/<L, R, V or F>/<publish or install>, or " + anySubjectForm,
+		// A publish or install cell of the format inventory, which the client
+		// guard checks, a recorded client limitation that is a gap, named by
+		// a lower-case slug, or a command of the pinned jf, its path with
+		// slashes (jf/rt/upload). A jf name may be mixed case
+		// (Install-PSResource).
+		Subject: regexp.MustCompile(
+			`^([a-z0-9]+/([LRVF]/(publish|install)|limitation/[a-z0-9]+(-[a-z0-9]+)*)|jf(/[A-Za-z0-9][A-Za-z0-9_.-]*)+)$`,
+		),
+		SubjectForm: "<package type>/<L, R, V or F>/<publish or install>, <package type>/limitation/<slug>, " +
+			"or jf/<segment>(/<segment>)*",
+		// recipe is the type's recipe source, client the format inventory's
+		// client and limitation a sentence reference (LimitationRef);
+		// jf_version, required on a jf row, is the version of the command
+		// list the row was mapped from.
+		Attrs:               []string{"client", "jf_version", "limitation", "recipe"},
+		ReviewedLimitations: true,
+		LocalOnly:           true,
 	},
 	{
 		Name: "provider-resource",
 		File: "provider-resources.json",
-		// The names are the providers' own: lower case, digits and "_".
-		Subject:     regexp.MustCompile(`^jfrog/[a-z0-9]+/(resource|data)/[a-z0-9_]+$`),
-		SubjectForm: "jfrog/<provider>/<resource or data>/<name>",
+		// The names are the providers' own: lower case, digits and "_". A
+		// provider that is not pinned has one row of its own, named as the
+		// registry names it (mission-control).
+		Subject:     regexp.MustCompile(`^jfrog/([a-z0-9]+/(resource|data)/[a-z0-9_]+|[a-z0-9]+(-[a-z0-9]+)*)$`),
+		SubjectForm: "jfrog/<provider>/<resource or data>/<name>, or jfrog/<provider>",
+		// checker is the test/terraform/check-*.py that pins the resource,
+		// deprecated marks a name the provider's schema deprecates, and
+		// resource, on a data source, is the subject of its resource's row.
+		Attrs:      []string{"checker", "deprecated", "resource"},
+		AttrValues: map[string][]string{"deprecated": {"true"}},
 	},
 	{Name: "inert-field", File: "inert-fields.json", Subject: anySubject, SubjectForm: anySubjectForm},
 	{
@@ -325,6 +364,13 @@ var Files = []FileEntry{
 	// The classification of the deviations register; CheckDeviations
 	// decodes it strictly and owns its rules.
 	{Name: DeviationsFile, Form: FormJSON},
+	// The pinned jf's command list, which WalkJF writes and the acceptance
+	// job checks against the binary; listed apart from sources/ so a rename
+	// of it is a change to this table.
+	{Name: JFCommandsFile, Form: FormJSON},
+	// The providers of the Terraform Registry's jfrog namespace, which
+	// TestUnitEveryJFrogProviderIsOwned holds the provider-level rows to.
+	{Name: JFrogProvidersFile, Form: FormJSON},
 	{Name: "sources/", Form: FormJSON},
 }
 

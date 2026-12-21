@@ -2,7 +2,7 @@
 
 Status: Accepted (2026-12-10)
 
-Implementation status (2026-12-20): **implemented in P0 (Done 2026-10-12) and P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). The spec pipeline, strict routers and hand-written item handlers have route-ownership tests. P19 owns the vendor HEAD and base-URL comparison, and P20 owns the inventory and generated-client proofs ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)). The OpenAPI version decision (2026-12-20) is recorded below; its migration is owned by P20.
+Implementation status (2026-12-21): **implemented in P0 (Done 2026-10-12) and P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). The spec pipeline, strict routers and hand-written item handlers have route-ownership tests. P19 owns the vendor HEAD and base-URL comparison, and P20 owns the inventory and generated-client proofs ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)). The OpenAPI version decision (2026-12-20) is recorded below; the specs moved to OpenAPI 3.1.0 in P20 ([#2543](https://github.com/weaveplatform/artifactweave/issues/2543)).
 
 Checked against: Artifactory 7.161.32; audited against KB, Jira and client sources on
 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
@@ -38,11 +38,8 @@ response shape: repositories, the legacy security shims, Access v2 users, groups
 permissions, tokens, roles, environments, projects, webhooks, cleanup policies and system.
 
 **OpenAPI version.** The specs declare OpenAPI `3.1.0`.
-The generator is oapi-codegen v2.9.0, in the `minimal` variant of the trial
-([research 43](../43-openapi-3-1-trial.md)).
-**Not delivered (owner: P20).** The OpenAPI 3.1.0 migration
-([OAS-03](https://github.com/weaveplatform/artifactweave/issues/2543)) converts the specs
-and pins the generator; until then the specs in `api/` are still 3.0.3.
+The generator is oapi-codegen v2.8.0, in the `minimal` variant of the trial
+([research 43](../43-openapi-3-1-trial.md)). Moving to v2.9.0 is a separate ticket.
 
 **Hand-written handlers for item paths.** Operations with multi-segment path parameters or
 mode-switch responses (artifact deploy and download, storage item info, properties, copy,
@@ -212,9 +209,10 @@ spec preserves one documented contract.
 
 OpenAPI 3.1.0 is the current OpenAPI version, and the trial shows the toolchain accepts it
 (`docs/research/evidence/openapi-3.1-trial.json`, reported in
-[research 43](../43-openapi-3-1-trial.md)). v2.9.0 is chosen over v2.8.0 because v2.8.0
-generates `UpdatePropertiesRequest.props` as an anonymous struct with no JSON form
-(research 43 sections 4 and 7), while v2.9.0 generates the same named union as today.
+[research 43](../43-openapi-3-1-trial.md)). v2.8.0 is kept because v2.9.0 changes two
+answers (a repository's empty `environments` and the OIDC identity mappings' null
+fields). v2.8.0 generates `UpdatePropertiesRequest.props` as an anonymous struct with no
+JSON form (research 43 sections 4 and 7); no handler or client method uses that type.
 hostweave stays on 3.0.3, so artifactweave now differs from the pattern it copied; hostweave's
 version is not binding here.
 
@@ -264,8 +262,9 @@ version is not binding here.
 - Error-response tests per profile.
 - Base-URL resolver tests over the four sources for every format that embeds URLs.
 - The generation drift check runs in CI.
-- `docs/research/evidence/openapi-3.1-trial.json` holds the verdicts for criteria H1 to H7;
-  `TestUnitTrialResultsCommitted` fails when it is stale.
+- `docs/research/evidence/openapi-3.1-trial.json` is the dated evidence for the OpenAPI
+  3.1.0 migration; `TestUnitSpecsDeclareOpenAPI31` is the standing check that every
+  document declares 3.1.0 and no fragment uses `nullable`.
 
 ## References
 

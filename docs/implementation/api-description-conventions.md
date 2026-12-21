@@ -64,8 +64,12 @@ that differ from formal schema requirements. Describe those distinctions explici
 changing validation is a separate contract change. Do not imply that a response-only
 revision can be submitted to an update operation that does not exist.
 
-OpenAPI 3.0 ignores siblings of a bare `$ref`. Use an `allOf` reference wrapper to
-attach a field-specific description without changing the referenced schema.
+The specs are OpenAPI 3.1.0, which keeps a description beside a `$ref`. The project
+still attaches a field-specific description through an `allOf` reference wrapper,
+which leaves the referenced schema unchanged; that is now a convention of these specs,
+not a requirement of the dialect. A nullable value is `type: [T, "null"]` (or
+`anyOf` with `type: "null"` beside a reference), never `nullable`, which a 3.1 reader
+ignores without an error.
 `TestAccOpenAPIFieldDescriptions` checks completeness, presence wording and reference
 wrappers; accuracy and relationships still require review against implementation.
 

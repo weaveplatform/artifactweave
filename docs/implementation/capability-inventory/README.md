@@ -36,7 +36,7 @@ ticket that adds it registers it by name in the file table (`Files` in `schema.g
 | `unmapped-*.json` | The guards' [unmapped lists](#unmapped-lists): `unmapped-gaps.json` and `unmapped-clients.json` | Decoded strictly by the guards; only a registered list name is accepted |
 | `changes.json` | The change guard's [change records](#changing-a-row-or-a-gap-when-a-change-record-is-required) | Decoded strictly by the change guard; canonical form; append-only against the merge base |
 | `deviations.json` | The classification of every row of the [deviations register](../deviations.md) | Decoded strictly; every rule of [Deviations](#deviations) |
-| `sources/` | Generated name lists that a guard compares the inventory with. Each is checked for drift by the job that has its tool: `sources/provider-schema.json`, the resource and data source names of the pinned JFrog Terraform providers, by the `terraform` job | Every file under it is valid JSON; the guard that reads a file decodes it strictly |
+| `sources/` | Generated name lists that a guard compares the inventory with. Each is checked for drift by the job that has its tool: `sources/provider-schema.json`, the resource and data source names of the pinned JFrog Terraform providers, by the `terraform` job, `sources/jfrog-providers.json`, the providers of the Terraform Registry's jfrog namespace (see [Provider resources](#provider-resources)), and `sources/jf-commands.json`, every command path of the pinned JFrog CLI with its aliases, by the `acceptance` job (see [JFrog CLI commands](#jfrog-cli-commands)) | Every file under it is valid JSON; the guard that reads a file decodes it strictly |
 
 Only derived facts are committed: names, paths, counts and the project's own wording. A
 contract is cited by URL or path and never copied.
@@ -51,8 +51,8 @@ One file per kind. Unknown keys are rejected everywhere.
 | `refusal` | `refusals.json` | `<repository path of a .go file>#<enclosing top-level function>`, the function written `Func` or `(Recv).Method`, or `package` for a package-level declaration | yes | off | `status`; see [Stubs and refusals](#stubs-and-refusals) |
 | `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | `operation`, `deviation`; see [Parity baseline](#parity-baseline) |
 | `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
-| `client-workflow` | `client-workflows.json` | `<package type>/<L, R, V or F>/<publish or install>` for a format cell, which the client guard checks. Otherwise non-empty with no leading or trailing space, until the tickets that add the finer workflow rows set their forms | no | off | none |
-| `provider-resource` | `provider-resources.json` | `jfrog/<provider>/resource/<name>` or `jfrog/<provider>/data/<name>`, the name as the provider spells it | no | off | none |
+| `client-workflow` | `client-workflows.json` | `<package type>/<L, R, V or F>/<publish or install>` for a format cell, which the client guard checks, `<package type>/limitation/<slug>` for a recorded client limitation that is a gap, the slug in lower case with hyphens, or `jf/<segment>(/<segment>)*` for a command of the pinned JFrog CLI. See [Client workflows](#client-workflows) | no | off | `recipe`, `client`, `limitation`, `jf_version` |
+| `provider-resource` | `provider-resources.json` | `jfrog/<provider>/resource/<name>` or `jfrog/<provider>/data/<name>`, the name as the provider spells it, or `jfrog/<provider>` for a provider that is not pinned. See [Provider resources](#provider-resources) | no | off | `checker`, `deprecated`, `resource` |
 | `inert-field` | `inert-fields.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
 | `worker-action` | `worker-actions.json` | `<ACTION NAME>` as the Workers catalogue spells it, aliases included: upper case with underscores | no | on | `ticket`, `scenario`, `phase` (an `absent` row only) |
 | `webhook-event` | `webhook-events.json` | `<domain>/<event_type>`, or `<domain>` for a domain that accepts any event type (`curation`) | no | off | `topic` (a `delivered` or `partial` row only) |
@@ -142,6 +142,10 @@ one `gap`; an item with several scopes is written as one row per scope.
 | `attrs` | no | String-to-string map. The kind table lists the attribute names each kind allows; any other name is rejected |
 | `note` | no | One line in the project's own words |
 
+A kind file has two kind-level fields beside its rows, which only the `client-workflow` file
+may carry: `reviewed_limitations` (see [Client workflows](#client-workflows)) and `local_only`
+(see [JFrog CLI commands](#jfrog-cli-commands)).
+
 ### Runtime values
 
 | Value | Meaning | Rule |
@@ -164,6 +168,10 @@ A row may cite only a gap that exists and is open.
 - `*_test.go`: a top-level function in that file whose name starts `TestAcc`. For a kind whose
   `unit_evidence` flag is on, a function whose name starts `TestUnit` also resolves. The flag
   is on for `worker-action` only.
+- `*.tf`: `resource "<type>"` or `data "<type>"`, a block of that type the file declares. A
+  `delivered` `provider-resource` row is proved this way only, by a file under
+  `deploy/artifactweave/terraform/`, with its own type; the `terraform` job applies, plans and
+  destroys every scenario there, which is what the block stands for.
 
 The API ledger (`operations.json` under `docs/research/api-reliability/`) is never evidence,
 for a row of any kind: it records what the router mounts, not what it answers. A served
@@ -316,7 +324,7 @@ adds another: that is a `renamed` record whose `to` is the new `<kind> <subject>
 | `contract` | At least one entry. Each is an `https://` URL, or a repository path that exists, optionally followed by `#fragment` |
 | `phase` | Exactly one phase. `docs/implementation/plan.md` has a heading `## <phase>: ` |
 | `depends_on` | Always present, may be `[]`. Each entry is the `id` of another gap or a phase that resolves as `phase` does. No gap depends on itself, directly or through other gaps |
-| `acceptance` | `path` ends `.feature` or `_test.go` and lies under `test/`, `internal/`, `pkg/` or `api/`; `anchor` is the scenario title or `TestAcc…` function that will prove the gap closed; `proves` is one sentence. Neither `anchor` nor `proves` may be empty, whatever the gap's status: a gap names the test that would close it. While the gap is open the file and anchor need not exist. Once it is closed they must resolve as evidence does |
+| `acceptance` | `path` ends `.feature` or `_test.go` and lies under `test/`, `internal/`, `pkg/` or `api/`, or is a `.tf` file under `deploy/artifactweave/terraform/`; `anchor` is the scenario title or `TestAcc…` function that will prove the gap closed; `proves` is one sentence. Neither `anchor` nor `proves` may be empty, whatever the gap's status: a gap names the test that would close it. While the gap is open the file and anchor need not exist. Once it is closed they must resolve as evidence does |
 | `status` | `open` or `closed` |
 | `closed_by` | Required when `closed`, forbidden when `open`: the number of the pull request that delivered it |
 
@@ -556,13 +564,122 @@ reviewer decides the pair. On an existing row of a registered pair it rewrites `
 `note`. It leaves a row whose pair is not registered untouched, attributes included, and never
 deletes a row; F2 judges such a row in `-check`. A second run changes no file.
 
+## Client workflows
+
+`client-workflows.json` holds one `client-workflow` row for each publish and install cell the
+client guard computes: each class letter of each format-inventory row, with `publish` and
+`install`, except `publish` to a remote repository. It also holds a row
+`<type>/limitation/<slug>` for each recorded client limitation that is a gap and explains no
+cell. `schema` is `not-applicable` on every row: a client workflow has no machine contract.
+
+A cell is `delivered` only when its recipe claims the class for the operation and the
+evidence is a scenario or `TestAcc` test in which the native client performs the operation
+against a repository of that class; a recipe claim alone is not a passed run. A claimed cell
+with no such test is `partial` with a gap, and an unclaimed cell is `partial`, `refused` or
+`absent` with a gap, as the server behaves today. Where the pair's `format-class` row cites a
+gap for the same missing proof, the cell cites that gap.
+
+A limitation sentence is one element of a recipe's `limitations` array. Its reference is
+`<type>#` and the first 12 hex characters of the SHA-256 of the element's bytes as decoded
+from JSON, so an edited sentence is reviewed again. Each sentence is either a gap, named in
+`attrs.limitation` of the cell row it explains or of a limitation row, or no gap, listed in
+`reviewed_limitations` as `{"ref": "<type>#<hash>", "reason": "<one line>"}`.
+`TestUnitEveryRecipeLimitationIsReviewed` fails while a sentence is neither.
+
+| Attribute | Meaning |
+| --- | --- |
+| `recipe` | The type's recipe source, `docs/client-recipes/src/<type>.json`; on every row of a type that has one and on no row of a type that has none (`releasebundles`) |
+| `client` | The format inventory's `client` of the type; on every cell row |
+| `limitation` | A limitation reference; optional |
+
+The rules apply whenever the format inventory exists under the root:
+
+| Rule | Requirement |
+| --- | --- |
+| C1 | The subject has one of the kind's forms |
+| C2 | `attrs.recipe` is an existing file under `docs/client-recipes/src/` and is the type's own recipe |
+| C3 | A `delivered` row's evidence paths are each the type's `evidence` file, a `virtual_evidence` path of the type, or an `evidence[].path` of its recipe: rule F5 of [Format and class pairs](#format-and-class-pairs) |
+| C4 | The row's type is in the format inventory; `attrs.recipe` is present exactly when the type has a recipe source |
+| C5 | A cell row's `attrs.client` is the format inventory's `client` of the type |
+| C6 | `attrs.limitation` is the reference of a limitation sentence of the type's recipe |
+| C7 | Each `reviewed_limitations` entry has a non-empty `reason` and a `ref` that is the reference of a limitation sentence of a recipe |
+
+Rules C2 to C6 do not apply to a `jf/` row, which is no package type's.
+
+### JFrog CLI commands
+
+`sources/jf-commands.json` lists every command path of the pinned `jf`
+(`.github/actions/jfrog-cli/action.yml`) as `{"client": "jf", "version": "…", "commands":
+[{"path": "rt upload", "aliases": ["u"]}, …]}`, sorted by path. It is generated from the binary
+and never edited by hand: `go run ./tools/capabilityinventory -jf-commands <jf>` walks
+`jf --help` and `jf <path> --help` for every name the help lists, recording each leaf and each
+namespace whose own options hold more than `--help` (`jf api`). The `acceptance` job's step
+`JFrog CLI command inventory` runs the same walk with `-check` against the binary the action
+installs, and fails, naming each path, when the list is stale; a `jf` bump therefore cannot
+merge until the list is regenerated and every new command is mapped.
+
+Each command path has exactly one row `jf/<path with slashes>` (`jf/rt/upload`) or one
+`local_only` entry, and nothing names a path the list lacks:
+
+- a command a scenario runs is `delivered`, its evidence the feature file and the scenario's
+  exact title; the scenario has a step `I run jf "…"`, `I run jf Python "…"`,
+  `I run jf dotnet client "…"`, `within <n> seconds jf "…"` or `I run jf setup apt "…"` (which
+  runs `jf setup`) whose command line starts with the path, its last name given by name or alias;
+- a command no scenario runs whose calls are served is `partial` with a gap whose `current`
+  says "served; no `jf` run proves this command";
+- a command whose calls are not served is `absent`, `refused` or `partial` with the gap that
+  the call's `operation` row cites, or a `CLIENT` gap where no row does;
+- a completion, configuration-only, plugin-management or help command that makes no call to
+  the platform is a `local_only` entry `{"path": "<command path>", "reason": "<one line>"}`
+  and has no row.
+
+Every `jf/` row carries `attrs.jf_version`, the list's `version`; no other row does.
+`TestUnitEveryJFCommandHasARow` holds the rows to the list on every OS; `-check` rejects a `jf/`
+row without `jf_version` and a `local_only` entry without a path or reason.
+
+## Provider resources
+
+`provider-resources.json` holds one row for every resource and data source name of the pinned
+JFrog providers in `sources/provider-schema.json`, and one row `jfrog/<provider>` for each
+provider of the Terraform Registry's jfrog namespace that is not pinned.
+`sources/jfrog-providers.json` lists that namespace's providers, as `{"source": …,
+"retrieved": "<date>", "providers": [ … ]}`, names only, sorted.
+
+- A name a scenario under `deploy/artifactweave/terraform/` declares is `delivered`, its
+  evidence a declaring `.tf` file and the block anchor. A configure step is not a resource:
+  only an apply proves one.
+- Any other resource is `partial` (its calls are served; no scenario applies it), `stub`,
+  `refused` or `absent`, with a `PROVIDER` gap; where the `operation` rows behind it cite a gap,
+  the provider gap names that gap in `depends_on`.
+- A data source of a repository resource names it in `attrs.resource`; it cites the resource's
+  gap when the resource has one, and otherwise the gap of the data sources no scenario reads.
+- A provider-level row is `absent`, never `delivered`, with a gap of the owning phase.
+- A name the provider deprecates keeps its row with `attrs.deprecated` = `true`.
+
+A gap's acceptance may be a scenario file, a `.tf` file under `deploy/artifactweave/terraform/`
+whose anchor is the block that will prove the gap closed.
+
+| Attribute | Meaning |
+| --- | --- |
+| `checker` | The `test/terraform/check-*.py` that pins the resource, an existing file |
+| `deprecated` | `true` when the provider's schema deprecates the name |
+| `resource` | On a data source row only: the subject of its resource's row |
+
+GRD-03's client guard requires a row for every name, so a provider bump that adds a resource
+type fails `-check` until the bump's pull request adds the type's row with a gap and a phase.
+`TestUnitProviderRowsFollowTheScenarios` holds the rows to the scenarios,
+`TestUnitEveryJFrogProviderIsOwned` the provider-level rows to the registry list and their
+phases, and `TestUnitProviderNamesLeaveTheUnmappedList` keeps the provider names off
+`unmapped-clients.json`.
+
 ## Canonical form
 
 Two-space indent; rows sorted by `subject` and gaps by `id`; the keys of a row and of a gap in
 the order of the field tables above (a row: `subject`, `schema`, `runtime`, `gap`, `evidence`,
-`covered_by`, `attrs`, `note`); `attrs` keys sorted by name; empty optional fields omitted; one
-trailing newline. `-check` fails when a file is not byte-identical to its canonical form.
-`make capability-inventory` rewrites every file in it.
+`covered_by`, `attrs`, `note`); `attrs` keys sorted by name; `reviewed_limitations` after
+`rows`, sorted by `ref`, then `local_only`, sorted by `path`; empty optional fields omitted; one trailing newline. `-check` fails
+when a file is not byte-identical to its canonical form. `make capability-inventory` rewrites
+every file in it.
 
 ## How to add a row
 

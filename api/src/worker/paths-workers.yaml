@@ -374,8 +374,7 @@ components:
             returned.
           items:
             $ref: '#/components/schemas/WorkerSecret'
-          nullable: true
-          type: array
+          type: [array, "null"]
         sourceCode:
           description: Required within this object. The worker script, TypeScript or JavaScript, as plain text or
             as base64:<encoded source>. A script that does not transpile is rejected with 400 and the
@@ -915,8 +914,7 @@ components:
             returned.
           items:
             $ref: '#/components/schemas/WorkerSecret'
-          nullable: true
-          type: array
+          type: [array, "null"]
         sourceCode:
           description: Optional within this object. The worker script, TypeScript or JavaScript, as plain text or
             as base64:<encoded source>. A script that does not transpile is rejected with 400 and the

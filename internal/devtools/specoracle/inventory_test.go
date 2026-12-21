@@ -294,14 +294,20 @@ func TestUnitScaffold(t *testing.T) {
 	if _, ok := props["description"].(map[string]any); !ok {
 		t.Fatalf("property named description was clobbered: %v", props["description"])
 	}
-	count := props["count"].(map[string]any)
-	if count["type"] != "integer" || count["nullable"] != true ||
-		fmt.Sprint(count["minimum"]) != "0" ||
-		count["exclusiveMinimum"] != true {
-		t.Fatalf("3.1 folding wrong: %v", count)
+	if !strings.Contains(text, "OpenAPI 3.1.0") {
+		t.Fatalf("scaffold does not declare OpenAPI 3.1.0:\n%s", text)
 	}
-	if enum, ok := count["enum"].([]any); !ok || len(enum) != 1 {
-		t.Fatalf("const not folded: %v", count)
+	// A 3.1 block's type array, const and numeric exclusive bound are kept
+	// as published.
+	count := props["count"].(map[string]any)
+	if fmt.Sprint(count["type"]) != "[integer null]" || fmt.Sprint(count["exclusiveMinimum"]) != "0" ||
+		fmt.Sprint(count["const"]) != "1" {
+		t.Fatalf("3.1 keywords not kept: %v", count)
+	}
+	for _, gone := range []string{"nullable", "minimum", "enum"} {
+		if _, ok := count[gone]; ok {
+			t.Fatalf("3.1 keywords rewritten into %s: %v", gone, count)
+		}
 	}
 	if _, ok := props["key"].(map[string]any)["examples"]; ok {
 		t.Fatal("examples not dropped")
@@ -362,6 +368,7 @@ func TestUnitScaffold(t *testing.T) {
 	if res2.Operations != 0 || len(res2.Skipped) != 4 {
 		t.Fatalf("ops %d skipped %v", res2.Operations, res2.Skipped)
 	}
+	testScaffoldNullable30(t)
 	for _, bad := range []ScaffoldOptions{{}, {Family: "x"}, {Family: "x", ServiceBase: "/a", CacheDir: dir}, {Family: "x", ServiceBase: "/a", CacheDir: filepath.Join(dir, "missing")}} {
 		if _, err := Scaffold(bad); err == nil {
 			t.Fatalf("expected error for %+v", bad)
@@ -380,8 +387,26 @@ func TestUnitScaffoldHelpers(t *testing.T) {
 	if !looksNumeric("200") || looksNumeric("") || looksNumeric("2xx") {
 		t.Fatal("looksNumeric")
 	}
-	if firstNonNull([]any{"null"}) != "string" {
-		t.Fatal("firstNonNull")
+	for _, tc := range []struct {
+		name string
+		in   map[string]any
+		want string
+	}{
+		{"N2 type", map[string]any{"type": "string", "nullable": true}, "map[type:[string null]]"},
+		{"N3 $ref", map[string]any{"$ref": "#/x", "nullable": true}, "map[anyOf:[map[$ref:#/x] map[type:null]]]"},
+		{"N3 allOf", map[string]any{"allOf": []any{1}, "nullable": true}, "map[anyOf:[map[allOf:[1]] map[type:null]]]"},
+		{"N4 false", map[string]any{"type": "string", "nullable": false}, "map[type:string]"},
+		// The cases the 3.1 converter refused stay as published, so the
+		// author sees the nullable and TestUnitSpecsDeclareOpenAPI31 fails it.
+		{"enum kept", map[string]any{"type": "string", "enum": []any{"a"}, "nullable": true}, "map[enum:[a] nullable:true type:string]"},
+		{"type list kept", map[string]any{"type": []any{"string"}, "nullable": true}, "map[nullable:true type:[string]]"},
+		{"bare kept", map[string]any{"nullable": true}, "map[nullable:true]"},
+		{"not a boolean", map[string]any{"type": "string", "nullable": "yes"}, "map[nullable:yes type:string]"},
+		{"no nullable", map[string]any{"type": "string"}, "map[type:string]"},
+	} {
+		if got := fmt.Sprint(nullable30(tc.in)); got != tc.want {
+			t.Errorf("%s: nullable30 = %s, want %s", tc.name, got, tc.want)
+		}
 	}
 	n := sortNode(
 		map[string]any{
@@ -395,6 +420,63 @@ func TestUnitScaffoldHelpers(t *testing.T) {
 	}
 	if n.Content[5].Style != yaml.DoubleQuotedStyle {
 		t.Fatal("string that looks boolean must be quoted")
+	}
+}
+
+// blockLegacy is a family JFrog published as OpenAPI 3.0.x: its nullable
+// keywords become the 3.1 forms (rules N2 to N4 of the 3.1 migration).
+const blockLegacy = `{
+  "openapi": "3.0.3",
+  "servers": [{"url": "https://{jfrog_url}/artifactory/api"}],
+  "paths": {"/legacy": {"get": {"operationId": "getLegacy", "responses": {"200": {"description": "PROSE", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Legacy"}}}}}}}},
+  "components": {"schemas": {
+    "Legacy": {"type": "object", "properties": {
+      "name": {"type": "string", "nullable": true},
+      "other": {"nullable": true, "allOf": [{"$ref": "#/components/schemas/Other"}]},
+      "flag": {"type": "boolean", "nullable": false}
+    }},
+    "Other": {"type": "object"}
+  }}
+}`
+
+func testScaffoldNullable30(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	const file = "artifactory-legacy-api/getlegacy.json"
+	if err := os.MkdirAll(filepath.Join(dir, "artifactory-legacy-api"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(file)), []byte(blockLegacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(Manifest{Entries: []ManifestEntry{{File: file}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ManifestFile), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Scaffold(ScaffoldOptions{CacheDir: dir, Family: "artifactory-legacy-api", ServiceBase: "/artifactory"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(res.YAML), "nullable") {
+		t.Fatalf("a 3.0 block's nullable survived:\n%s", res.YAML)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(res.YAML, &doc); err != nil {
+		t.Fatal(err)
+	}
+	props := doc["components"].(map[string]any)["schemas"].(map[string]any)["Legacy"].(map[string]any)["properties"].(map[string]any)
+	if got := fmt.Sprint(props["name"].(map[string]any)["type"]); got != "[string null]" {
+		t.Errorf("N2: name type %s", got)
+	}
+	any0 := props["other"].(map[string]any)["anyOf"].([]any)
+	if len(any0) != 2 || fmt.Sprint(any0[1]) != "map[type:null]" {
+		t.Errorf("N3: other %v", props["other"])
+	}
+	if got := fmt.Sprint(props["flag"].(map[string]any)["type"]); got != "boolean" {
+		t.Errorf("N4: flag type %s", got)
 	}
 }
 
