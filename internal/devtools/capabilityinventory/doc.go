@@ -18,6 +18,11 @@
 //     Files accepts without owning (README.md, unmapped-*.json, changes.json
 //     and everything under sources/), and deviations.json (DeviationFile),
 //     the classification of the deviations register.
+//   - roadmap.json (RoadmapRows) and supersessions.json (SupersessionRows):
+//     the rows of the capability roadmap's four capability tables and of
+//     its supersession register, with docs/implementation/capability-roadmap.md
+//     under the root, the Build status table of the plan and the classes of
+//     the package format inventory, which the roadmap rules read.
 //   - The repository root, for the paths that evidence, a gap's contract
 //     and a closed gap's acceptance test name, and for the phase headings of
 //     docs/implementation/plan.md, the deviations register
@@ -55,11 +60,16 @@
 //     deviations.json, the retired and skipped numbers, the dispositions of
 //     capability-limiting rows, the DV references across the tree and the
 //     drift of the register's generated table.
-//   - Check: Load, Validate with the caller's predicate, CheckDeviations and
-//     the drift of the committed Markdown, for the command's -check.
+//   - CheckRoadmap: every roadmap rule: the row files' strict decoding and
+//     canonical form, the CAP and SUP ID rules, each row's table, cells,
+//     phases and types, the join of every gap to its row by roadmap_row, the
+//     class rule and the drift of the roadmap's five generated tables.
+//   - Check: Load, Validate with the caller's predicate, CheckDeviations,
+//     CheckRoadmap and the drift of the committed Markdown, for the
+//     command's -check.
 //   - Generate: the directory rewritten, the Markdown written and the
-//     register's generated table rewritten, for the command without -check;
-//     nothing is written from a partial read.
+//     register's and the roadmap's generated tables rewritten, for the
+//     command without -check; nothing is written from a partial read.
 //   - NextID: the next free gap ID of an area.
 //   - Sync: the rows of one kind created and refreshed from that kind's
 //     source (SyncFormats: the format-class rows; SyncOperations: the rows
@@ -131,6 +141,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2550
 //   - https://github.com/weaveplatform/artifactweave/issues/2555
 //   - https://github.com/weaveplatform/artifactweave/issues/2551
+//   - https://github.com/weaveplatform/artifactweave/issues/2559
 //
 // # Status
 //
@@ -180,6 +191,10 @@
 // API-01 (#2394) removes the ledger resolver: each served operation's row
 // cites the test that holds its status rows, and an evidence path that is
 // the ledger is a problem.
+// MAP-01 (#2559) adds roadmap.json and supersessions.json, the CAP and SUP
+// row IDs, the roadmap_row of every gap, and the roadmap rules that render
+// the roadmap's five tables and join each gap to the row whose phases hold
+// its own.
 // The other rows arrive with the other P20 tickets.
 //
 // # Testing
@@ -237,6 +252,10 @@
 //     TestUnitDecisionHandoffsAreMapped, TestUnitNoDecisionHandsWorkToP20:
 //     decision 0023's operation set and the five format hand-offs have rows
 //     and gaps, and the six records hand no work to P20.
+//   - TestUnitRoadmapRowsHaveStableIDs, TestUnitRoadmapTablesGenerated,
+//     TestUnitRoadmapCheckRejectsDrift, TestUnitRoadmapRuleMessages: the
+//     committed rows' IDs and phases, the committed tables against their
+//     rendering, six mutations refused by ID, and each rule's other faults.
 //   - TestUnitMappedAndRow, TestUnitKindTable, TestUnitEvidenceForms,
 //     TestUnitLoadProblems, TestUnitGenerate: the shared definitions, the
 //     kind table's patterns, the other evidence and read failures, and the

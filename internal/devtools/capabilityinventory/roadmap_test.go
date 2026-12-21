@@ -1,6 +1,7 @@
 package capabilityinventory
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -383,4 +384,118 @@ func TestUnitRoadmapCheckRejectsDrift(t *testing.T) {
 			t.Log(strings.Join(found, "\n"))
 		})
 	}
+}
+
+// TestUnitRoadmapRuleMessages covers each roadmap rule's other faults: the
+// files' presence, decoding and form, the ID and row rules, the join's form
+// rule, the class rule's sources and the markers.
+func TestUnitRoadmapRuleMessages(t *testing.T) {
+	has := func(t *testing.T, problems []Problem, want ...string) {
+		t.Helper()
+		text := strings.Join(problemTexts(problems), "\n")
+		for _, w := range want {
+			if !strings.Contains(text, w) {
+				t.Errorf("no problem contains %q in:\n%s", w, text)
+			}
+		}
+	}
+	t.Run("absent", func(t *testing.T) {
+		if p := CheckRoadmap(t.TempDir(), t.TempDir(), GapFile{}); p != nil {
+			t.Errorf("a repository without a roadmap has problems: %v", p)
+		}
+		if err := writeRoadmap(t.TempDir(), t.TempDir(), GapFile{}); err != nil {
+			t.Error(err)
+		}
+	})
+	t.Run("missing-and-undecodable", func(t *testing.T) {
+		root, dir, _ := roadmapRepo(t)
+		if err := os.Remove(filepath.Join(dir, SupersessionsFile)); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, root, roadmapJSON, `{"schema": 1, "unknown": true}`)
+		has(t, CheckRoadmap(dir, root, GapFile{}),
+			"supersessions.json: is missing",
+			"roadmap.json: does not decode")
+		before, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(roadmapMarkdown)))
+		if err := writeRoadmap(dir, root, GapFile{}); err != nil {
+			t.Fatal(err)
+		}
+		after, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(roadmapMarkdown)))
+		if !bytes.Equal(before, after) {
+			t.Error("the roadmap was rewritten from a partial read")
+		}
+	})
+	t.Run("ids-and-rows", func(t *testing.T) {
+		root, dir, _ := roadmapRepo(t)
+		writeFile(t, root, roadmapJSON, `{"schema": 2, "next_id": 3, "retired": ["CAP-7"], "rows": [
+  {"id": "CAP-0001", "table": "delivered", "cells": ["a"], "phases": []},
+  {"id": "CAP-0001", "table": "elsewhere", "cells": [], "phases": ["P1"]},
+  {"id": "CAP-0002", "table": "ownership", "cells": ["a", "b", "c"], "phases": ["P99"], "types": ["npm"]},
+  {"id": "CAP-0003", "table": "type-class", "cells": ["a", "L", "c"], "phases": ["P28"]},
+  {"id": "CAP-0004", "table": "type-class", "cells": ["a", "L", "c"], "phases": ["P28"], "types": ["nosuchtype"]},
+  {"id": "CAP-5", "table": "supersession", "cells": [], "phases": ["P28"]}
+]}`)
+		writeFile(t, root, supersessionJSON, `{"schema": 1, "next_id": 1, "retired": [], "rows": [{"id": "SUP-01", "cells": ["a"]}]}`)
+		gaps := GapFile{Gaps: []Gap{{ID: "GAP-X-0001", Phase: "P28", RoadmapRow: "ROW-1"}}}
+		has(t, CheckRoadmap(dir, root, gaps),
+			"roadmap.json: is not in canonical form",
+			"roadmap.json: schema must be 1",
+			"roadmap.json: CAP-7: retired ID must have the form CAP-N",
+			"roadmap.json: CAP-0001: ID occurs twice",
+			"roadmap.json: CAP-0001: row has 1 cells, want 2",
+			"roadmap.json: CAP-0001: phases is empty",
+			`roadmap.json: CAP-0001: table "elsewhere" is not one of`,
+			`roadmap.json: CAP-0002: phase "P99" is not a phase`,
+			"roadmap.json: CAP-0002: a ownership row names no package type",
+			"roadmap.json: CAP-0003: a type-class row names its package types",
+			`roadmap.json: CAP-0004: type "nosuchtype" is not a row of`,
+			"roadmap.json: CAP-5: ID must have the form",
+			"roadmap.json: next_id 3 is not above the highest assigned or retired number 7",
+			"supersessions.json: SUP-01: row has 1 cells, want 3",
+			"supersessions.json: next_id 1 is not above",
+			`gaps.json: GAP-X-0001: roadmap_row "ROW-1" must have the form CAP-NNNN`,
+		)
+	})
+	t.Run("sources-and-markers", func(t *testing.T) {
+		root, dir, _ := roadmapRepo(t)
+		if err := os.Remove(filepath.Join(root, filepath.FromSlash(formatInventory))); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Join(root, filepath.FromSlash(planPath))); err != nil {
+			t.Fatal(err)
+		}
+		md := strings.Replace(string(repopath.Read(t, roadmapMarkdown)), "<!-- capability-inventory:end new-type -->", "", 1)
+		writeFile(t, root, roadmapMarkdown, strings.ReplaceAll(md, "\r\n", "\n"))
+		has(t, CheckRoadmap(dir, root, GapFile{}),
+			"roadmap.json: the class rule cannot read docs/implementation/package-format-inventory.json",
+			"is not a phase of the Build status table",
+			"docs/implementation/capability-roadmap.md: table new-type has no markers",
+		)
+		if err := writeRoadmap(dir, root, GapFile{}); err != nil {
+			t.Fatal(err)
+		}
+		after, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(roadmapMarkdown)))
+		if _, ok := region(string(after), "new-type"); ok {
+			t.Error("a table without its end marker was given one")
+		}
+		if _, ok := region(string(after), "delivered"); !ok {
+			t.Error("the delivered table lost its markers")
+		}
+	})
+	t.Run("plan-without-build-status", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, root, planPath, "# Plan\n\n## P1: Something\n")
+		if planPhases(root) != nil {
+			t.Error("a plan without a Build status table gives phases")
+		}
+	})
+	t.Run("row-ids", func(t *testing.T) {
+		for line, want := range map[string]string{
+			"| CAP-0001 | a |": "CAP-0001", "| SUP-01 | a |": "SUP-01", "| a | b |": "", "": "",
+		} {
+			if got := rowIDOf(line); got != want {
+				t.Errorf("rowIDOf(%q) = %q, want %q", line, got, want)
+			}
+		}
+	})
 }

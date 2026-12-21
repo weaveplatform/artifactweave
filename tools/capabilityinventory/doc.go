@@ -39,10 +39,13 @@
 //
 //   - Without -check or -next: the JSON files of the directory rewritten in
 //     canonical form and the Markdown, docs/implementation/capability-gaps.md
-//     by default (-output); then the inventory's problems, if any.
+//     by default (-output), with the generated tables of the deviations
+//     register and the capability roadmap under the root; then the
+//     inventory's problems, if any.
 //   - With -check: nothing is written; one problem per line on standard
 //     error and exit status 1 when the inventory breaks a rule of its schema,
-//     a file is not in canonical form, the committed Markdown differs, a
+//     a file is not in canonical form, the committed Markdown or a generated
+//     table of the register or the roadmap differs, a
 //     guard finds an item with no mapped row and no list key, a row
 //     contradicts its source, a list key is stale, a change record has an
 //     invalid form or, against -base, a list grew, a gap was deleted, a
