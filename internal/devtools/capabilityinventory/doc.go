@@ -74,7 +74,12 @@
 //     (Kind.AttrRuntimes): a worker-action's phase is for an absent row, a
 //     webhook-event's topic for a delivered or partial one.
 //   - A kind may limit an attribute to some values (Kind.AttrValues): an
-//     operation's origin is oracle.
+//     operation's origin is oracle or research.
+//   - A research row is held by no spec, and a hand-off answer stands on
+//     its evidence class: superseded names its replacement and
+//     not-established its question on #216. The operations sync never
+//     touches a research row and keeps a hand-off answer on a route no spec
+//     declares.
 //   - A gap has exactly one owning phase, and the plan has a heading for it,
 //     and names the test that will close it: its acceptance anchor and
 //     proves are never empty.
@@ -135,7 +140,10 @@
 // (Kind.AttrForms), and the gaps of every stub and refusal. INV-04 (#2550)
 // adds the parity sync, the operation and deviation attributes of a
 // parity-exception row with their rules, and the gap of every entry of
-// the parity baseline.
+// the parity baseline. INV-10 (#2553) adds the research origin and the
+// hand-off attributes with their rules, the rows of Distribution's
+// operations outside the specification and of the format contracts five
+// decisions handed to P20, and the two hand-written source files.
 // The other rows arrive with the other P20 tickets.
 //
 // # Testing
@@ -173,6 +181,10 @@
 //   - TestUnitDeviationCheckRejects, TestUnitDeviationRuleMessages,
 //     TestUnitDeviationGenerate: each register mutation is rejected naming
 //     its ID, each rule's message, and the rewrite of the generated table.
+//   - TestUnitDistributionOperationSetIsMapped,
+//     TestUnitDecisionHandoffsAreMapped, TestUnitNoDecisionHandsWorkToP20:
+//     decision 0023's operation set and the five format hand-offs have rows
+//     and gaps, and the six records hand no work to P20.
 //   - TestUnitMappedAndRow, TestUnitKindTable, TestUnitEvidenceForms,
 //     TestUnitLoadProblems, TestUnitGenerate: the shared definitions, the
 //     kind table's patterns, the other evidence and read failures, and the

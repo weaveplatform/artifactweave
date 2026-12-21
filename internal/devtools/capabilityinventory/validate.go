@@ -483,8 +483,28 @@ func (v *validator) attrs(k Kind, subject string, r Row) {
 }
 
 // researchAttrs checks the attributes of a research row and of a hand-off
-// answer on an operation row.
-func (v *validator) researchAttrs(_ Kind, _ string, _ Row) {}
+// answer on an operation row. An answer stands on its evidence class, and the
+// two answers that leave work open name where it goes: a replacement for
+// MAP-02 to validate, or the question P19 settles by observation.
+func (v *validator) researchAttrs(k Kind, subject string, r Row) {
+	if _, hasSpec := r.Attrs[attrSpec]; hasSpec && r.Attrs[attrOrigin] == OriginResearch {
+		v.report(k.File, subject, "attribute %q is %q on a row with attribute %q; a research row is held by no spec",
+			attrOrigin, OriginResearch, attrSpec)
+	}
+	answer, answered := r.Attrs[attrApplicability]
+	if !answered {
+		return
+	}
+	if r.Attrs[attrApplicabilityEvidence] == "" {
+		v.report(k.File, subject, "attribute %q has no attribute %q", attrApplicability, attrApplicabilityEvidence)
+	}
+	switch {
+	case answer == ApplicabilitySuperseded && r.Attrs[attrReplacement] == "":
+		v.report(k.File, subject, "applicability %s names no attribute %q", answer, attrReplacement)
+	case answer == ApplicabilityNotEstablished && r.Attrs[attrQuestion] == "":
+		v.report(k.File, subject, "applicability %s names no attribute %q", answer, attrQuestion)
+	}
+}
 
 // coveredBy checks one "<kind> <subject>" reference of a binding row. A
 // trailing * makes the subject a prefix, which must match at least one row.

@@ -53,6 +53,10 @@ const (
 	attrQuestion              = "question"
 )
 
+// answerAttrs are the attributes of a hand-off answer, which a person writes
+// and the operations sync keeps on the row of a route no spec declares.
+var answerAttrs = []string{attrHandoff, attrApplicability, attrApplicabilityEvidence, attrReplacement, attrQuestion}
+
 // sourceClasses are the evidence classes of docs/research/README.md.
 var sourceClasses = []string{"S", "D", "KB", "J", "I"}
 
@@ -160,6 +164,13 @@ func syncOperations(file KindFile, src operationSource) KindFile {
 		if op.Spec == "" {
 			attrs := map[string]string{attrLedgerState: op.State, attrHandler: op.Handler}
 			if i, found := index[op.Route]; found {
+				// A hand-off answer on the route is a person's decision,
+				// like its runtime: the ledger knows nothing of it.
+				for _, name := range answerAttrs {
+					if value, has := rows[i].Attrs[name]; has {
+						attrs[name] = value
+					}
+				}
 				rows[i].Attrs = attrs
 				continue
 			}
