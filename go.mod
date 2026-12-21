@@ -24,7 +24,7 @@ require (
 	github.com/cucumber/gherkin/go/v42 v42.0.1
 	github.com/cucumber/godog v0.16.0
 	github.com/cucumber/messages/go/v34 v34.2.1
-	github.com/dop251/goja v0.0.0-20261218234239-9cb56fad7b37
+	github.com/dop251/goja v0.0.0-20261220122146-9812e7653544
 	github.com/dsnet/compress v0.0.1
 	github.com/evanw/esbuild v0.28.2
 	github.com/getkin/kin-openapi v0.154.0
