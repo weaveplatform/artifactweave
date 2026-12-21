@@ -147,6 +147,9 @@ User (`GET /api/security/users/{u}`; PUT uses the same keys):
 ```
 
 `status` is upper-case `ENABLED | DISABLED | LOCKED`; `mfaStatus` is `NONE | ENABLED | DISABLED`.
+The 7.161.26 source disagrees on `mfaStatus`: its `UserMFAStatus` is `NONE | ENROLL | VERIFY`
+([research 44 XR-17](44-external-identity-sessions-mfa.md#multi-factor-authentication),
+[#2638](https://github.com/weaveplatform/artifactweave/issues/2638)).
 
 Group: `{name,description,autoJoin,adminPrivileges,realm,realmAttributes,userNames[],watchManager,policyManager,reportsManager}`.
 

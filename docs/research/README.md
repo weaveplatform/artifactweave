@@ -103,6 +103,7 @@ assigns implementation work and names what could not be verified from public sou
 | [41-open-metrics-7x.md](41-open-metrics-7x.md) | Artifactory, Distribution and Workers metrics, permissions, exposition, family inventory and P18 assignments |
 | [42-non-rest-contracts.md](42-non-rest-contracts.md) | The contracts the spec oracle cannot see: OneModel GraphQL services, JFrog MCP Server tools and user-plugin execution points; where each is published, how a list of them is read from the pages, limits and owners |
 | [43-openapi-3-1-trial.md](43-openapi-3-1-trial.md) | OpenAPI 3.1 trial across the eight service specs: the conversion rules, two generators and two variants against seven criteria, the generated-code differences, the changes a migration would need and what the trial does not show |
+| [44-external-identity-sessions-mfa.md](44-external-identity-sessions-mfa.md) | P21 contracts for external identities: realms, auto-creation, usernames, linking and groups for SAML, OAuth, Crowd and HTTP SSO, internal-password counting, local-admin recovery and IdP failure, browser SSO sessions, logout, redirect and CSRF binding, approval through an IdP, and the 7.x MFA statuses, enrolment, challenge, reset and blocked credentials, in a 24-row decision register |
 | [glossary.md](glossary.md) | Terms used across the set |
 | [decisions/](decisions/README.md) | Decision records, with their index |
 
