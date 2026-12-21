@@ -565,6 +565,26 @@
       "note": "A deploy to the virtual repository lands in its default deployment repository; the recipe does not claim V publish."
     },
     {
+      "subject": "buildinfo/F/install",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0021",
+      "attrs": {
+        "client": "JFrog CLI build-info (jf rt build-publish)"
+      },
+      "note": "No client recipe exists for this type."
+    },
+    {
+      "subject": "buildinfo/F/publish",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0021",
+      "attrs": {
+        "client": "JFrog CLI build-info (jf rt build-publish)"
+      },
+      "note": "No client recipe exists for this type."
+    },
+    {
       "subject": "cargo/F/install",
       "schema": "not-applicable",
       "runtime": "delivered",
