@@ -28,6 +28,8 @@
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Placeholders".
+//   - Consumer rows: docs/implementation/capability-inventory/consumers.json,
+//     whose gaps' owners this Status lists.
 //
 // # Status
 //

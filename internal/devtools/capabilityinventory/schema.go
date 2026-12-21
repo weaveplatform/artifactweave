@@ -235,12 +235,6 @@ type SubjectLimit struct {
 	Form    string
 }
 
-// anySubject is the pattern of a kind whose subject form a later ticket
-// sets: non-empty, no leading or trailing space.
-var anySubject = regexp.MustCompile(`^\S(.*\S)?$`)
-
-const anySubjectForm = "non-empty, with no leading or trailing space"
-
 // Kinds is the kind table: every kind a row file may hold, with its file,
 // subject pattern, allowed attribute names, whether binding is allowed and
 // its unit_evidence flag. The table in the directory's README.md repeats it
@@ -415,7 +409,24 @@ var Kinds = []Kind{
 		Attrs:        []string{"topic"},
 		AttrRuntimes: map[string][]string{"topic": {RuntimeDelivered, RuntimePartial}},
 	},
-	{Name: "consumer", File: "consumers.json", Subject: anySubject, SubjectForm: anySubjectForm},
+	{
+		Name: consumerKind,
+		File: "consumers.json",
+		// A contract row's subject is the id api/nonrest-contracts.json gives
+		// it, verbatim; a UI route's is the API ledger's route form.
+		Subject: regexp.MustCompile(`^((graphql-field|mcp-tool|plugin-point|plugin-variable)/[a-z0-9][a-z0-9-]*/[^\s/]+` +
+			`|ui/[A-Z]+ /\S*)$`),
+		SubjectForm: "graphql-field/<group>/<name>, mcp-tool/<group>/<name>, plugin-point/<group>/<name>, " +
+			"plugin-variable/<group>/<name> (a contract id of api/nonrest-contracts.json) or ui/<METHOD> <path>",
+		// package is the placeholder package that will serve the consumer,
+		// calls an MCP tool's calls, replacement a plugin point's candidate
+		// Workers action, caller the consumer of a /ui/ route the ledger
+		// lacks, and proof_phase the phase a served tool's proof waits for.
+		Attrs: []string{"caller", "calls", "package", "proof_phase", "replacement"},
+		// Only a tool whose every call is served waits on a later phase for
+		// its proof: P41's client qualification.
+		AttrValues: map[string][]string{"proof_phase": {"P41"}},
+	},
 	{
 		// One row per capability-limiting deviation whose disposition is a
 		// gap: these rows are what cite the DEV gaps. deviations.json holds

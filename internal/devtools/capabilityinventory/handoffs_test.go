@@ -74,16 +74,6 @@ func readStrict(t *testing.T, rel string, v any) {
 	}
 }
 
-// committedInventory loads the committed inventory directory.
-func committedInventory(t *testing.T) Inventory {
-	t.Helper()
-	inv, problems := Load(repopath.Path(t, inventoryDir))
-	for _, p := range problems {
-		t.Error(p)
-	}
-	return inv
-}
-
 // openGap returns the gap id names and whether it is open.
 func openGap(inv Inventory, id string) (Gap, bool) {
 	for _, g := range inv.Gaps.Gaps {
