@@ -299,6 +299,9 @@ func (f *fixture) write(t *testing.T) (root, dir string) {
 	writeFile(t, root, inventoryDir+"/unmapped-gaps.json", "{\"keys\": [\"operation "+opStub+"\"]}\n")
 	writeFile(t, root, inventoryDir+"/changes.json", "{\"changes\": []}\n")
 	writeFile(t, root, inventoryDir+"/sources/example.json", "[\"a\", \"b\"]\n")
+	writeFile(t, root, scenarioTF, "resource \"artifactory_local_npm_repository\" \"npm\" {\n  key = \"npm-local\"\n}\n\n"+
+		"data \"artifactory_repositories\" \"all\" {}\n")
+	writeFile(t, root, checkerPath, "print(\"fixture\")\n")
 	return root, filepath.Join(root, filepath.FromSlash(inventoryDir))
 }
 
@@ -830,6 +833,67 @@ func TestUnitValidateRejects(t *testing.T) {
 			want: "client-workflows.json: " + LimitationRef("npm", npmLimitation) + ": C7: reviewed limitation has no reason",
 		},
 		{
+			name:   "a provider row in none of the three forms",
+			mutate: func(f *fixture) { f.addRow(providerKind, providerRow("jfrog/artifactory/resources/artifactory_x")) },
+			want: "provider-resources.json: jfrog/artifactory/resources/artifactory_x: subject does not match the form of kind " +
+				"provider-resource: jfrog/<provider>/<resource or data>/<name>, or jfrog/<provider>",
+		},
+		{
+			name: "a .tf evidence entry whose file does not declare the block",
+			mutate: func(f *fixture) {
+				r := providerRow(npmResource)
+				r.Evidence[0].Anchor = `resource "artifactory_local_pypi_repository"`
+				f.addRow(providerKind, r)
+			},
+			want: `evidence ` + scenarioTF + `: declares no block resource "artifactory_local_pypi_repository"`,
+		},
+		{
+			name: "a delivered provider row proved by a feature file",
+			mutate: func(f *fixture) {
+				r := providerRow(npmResource)
+				r.Evidence = []Evidence{{Path: featurePath, Anchor: "A client pings Access"}}
+				f.addRow(providerKind, r)
+			},
+			want: npmResource + ": a delivered row's evidence is a .tf file under deploy/artifactweave/terraform/",
+		},
+		{
+			name: "deprecated other than true",
+			mutate: func(f *fixture) {
+				r := providerRow(npmResource)
+				r.Attrs["deprecated"] = "yes"
+				f.addRow(providerKind, r)
+			},
+			want: npmResource + `: attribute "deprecated" is "yes"; it is true`,
+		},
+		{
+			name: "a checker that is not a test/terraform checker",
+			mutate: func(f *fixture) {
+				r := providerRow(npmResource)
+				r.Attrs["checker"] = "test/terraform/run.sh"
+				f.addRow(providerKind, r)
+			},
+			want: npmResource + `: attribute checker "test/terraform/run.sh" is not an existing test/terraform/check-*.py`,
+		},
+		{
+			name: "a resource attribute on a resource row",
+			mutate: func(f *fixture) {
+				r := providerRow(npmResource)
+				r.Attrs["resource"] = npmResource
+				f.addRow(providerKind, r)
+			},
+			want: npmResource + ": attribute resource is for a data source row only",
+		},
+		{
+			name: "a provider-level row that is delivered",
+			mutate: func(f *fixture) {
+				r := providerRow("jfrog/xray")
+				r.Schema = SchemaAbsent
+				delete(r.Attrs, "checker")
+				f.addRow(providerKind, r)
+			},
+			want: "provider-resources.json: jfrog/xray: a provider-level row is never delivered",
+		},
+		{
 			name: "a jf subject with an empty segment",
 			mutate: func(f *fixture) {
 				f.addRow(clientKind, Row{
@@ -1192,9 +1256,9 @@ func TestUnitKindTable(t *testing.T) {
 		files[k.File] = true
 		// INV-09 sets the worker-action and webhook-event forms, INV-05
 		// allows the format-class attributes, INV-06 and INV-06b the
-		// client-workflow ones and INV-02a and INV-02b the operation
-		// attributes; every other kind still has INV-01's: no attribute and
-		// the flag off.
+		// client-workflow ones, INV-07 the provider-resource ones and
+		// INV-02a and INV-02b the operation attributes; every other kind
+		// still has INV-01's: no attribute and the flag off.
 		want := map[string]struct {
 			attrs    []string
 			runtimes map[string][]string
@@ -1214,6 +1278,9 @@ func TestUnitKindTable(t *testing.T) {
 			},
 			"client-workflow": {
 				attrs: []string{"client", "jf_version", "limitation", "recipe"},
+			},
+			"provider-resource": {
+				attrs: []string{"checker", "deprecated", "resource"},
 			},
 			"operation": {
 				attrs: []string{"handler", "ledger_state", "operation_id", "oracle_key", "origin", "spec"},
@@ -1296,6 +1363,10 @@ func TestUnitKindTable(t *testing.T) {
 		{"provider-resource", "jfrog/artifactory/artifactory_local_npm_repository", false},
 		{"provider-resource", "artifactory_local_npm_repository", false},
 		{"provider-resource", "jfrog/artifactory/ephemeral/artifactory_x", false},
+		{"provider-resource", "jfrog/xray", true},
+		{"provider-resource", "jfrog/mission-control", true},
+		{"provider-resource", "jfrog/", false},
+		{"provider-resource", "jfrog/Xray", false},
 		{"consumer", " padded", false},
 		{"consumer", "", false},
 	} {
