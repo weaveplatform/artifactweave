@@ -51,7 +51,7 @@
 //   - The Inventory of every named schema, field, enum, parameter and
 //     operation in the cache, as api/oracle-inventory.json and the Markdown
 //     of research 14.
-//   - Scaffold: a draft OpenAPI 3.0.3 fragment for one family, every
+//   - Scaffold: a draft OpenAPI 3.1.0 fragment for one family, every
 //     description the TODO(author) Placeholder, and every operation's
 //     x-idempotency, x-cost and x-pagination too (decision 0043).
 //
@@ -120,7 +120,8 @@
 // Implemented P0 (fetch, comparison and baseline) and P1 (inventory and
 // scaffold). Moved here in P9d. P20 added the source catalogue and the
 // Runtime Security base-path correction (#2533), then the site-index record
-// and CheckListed (#2542).
+// and CheckListed (#2542). The scaffold writes OpenAPI 3.1.0 fragments since
+// the spec migration (#2543).
 //
 // # Testing
 //

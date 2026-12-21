@@ -1,4 +1,4 @@
-openapi: 3.0.3
+openapi: 3.1.0
 # x-artifactweave-extension on info marks the whole document as having no
 # counterpart in the published definitions the parity oracle compares
 # (decision 0021): specoracle.LoadOurs leaves it out, so make parity and

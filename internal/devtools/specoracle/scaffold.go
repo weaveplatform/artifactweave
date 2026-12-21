@@ -51,7 +51,7 @@ var (
 	errFamilyEmpty     = errors.New("specoracle: no cached blocks for family")
 )
 
-// Scaffold converts every block of one family into an OpenAPI 3.0.3 fragment
+// Scaffold converts every block of one family into an OpenAPI 3.1.0 fragment
 // (paths plus components) with placeholder descriptions. Structure is a fact
 // about the wire protocol; prose is not, so none of JFrog's is carried over.
 func Scaffold(opts ScaffoldOptions) (ScaffoldResult, error) {
@@ -303,9 +303,12 @@ var namedMaps = map[string]bool{
 	"callbacks":         true,
 }
 
-// convert deep-copies a value into OpenAPI 3.0.3 form: prose replaced by the
-// placeholder, 3.1 nullable type arrays folded into nullable, const turned
-// into a one-value enum, numeric exclusive bounds split, examples dropped.
+// convert deep-copies a value into an OpenAPI 3.1.0 fragment: prose replaced
+// by the placeholder, examples dropped and clashing names renamed. JFrog's 3.1
+// blocks keep their type arrays, const and numeric bounds as published; a 3.0.x
+// block's nullable becomes the 3.1 form (nullable30), because a 3.1 reader
+// ignores nullable without an error and the field would silently stop
+// accepting null.
 func (s *scaffolder) convert(v any, rename map[string]string) any {
 	return s.convertNode(v, rename, false)
 }
@@ -346,27 +349,10 @@ func (s *scaffolder) convertKeywords(t map[string]any, rename map[string]string)
 				out[k] = s.renameRef(ref, rename)
 				continue
 			}
-		case "const":
-			out["enum"] = []any{val}
-			continue
-		case "type":
-			if list, ok := val.([]any); ok {
-				out["type"] = firstNonNull(list)
-				if hasNull(list) {
-					out["nullable"] = true
-				}
-				continue
-			}
-		case "exclusiveMinimum", "exclusiveMaximum":
-			if n, ok := val.(float64); ok {
-				bound := strings.TrimPrefix(k, "exclusive")
-				out[strings.ToLower(bound[:1])+bound[1:]] = n
-				out[k] = true
-				continue
-			}
 		}
 		out[k] = s.convertNode(val, rename, namedMaps[k])
 	}
+	out = nullable30(out)
 	if _, isRef := out["$ref"]; !isRef && needsDescription(t) {
 		if _, has := out["description"]; !has {
 			out["description"] = Placeholder
@@ -400,22 +386,44 @@ func (s *scaffolder) renameRef(ref string, rename map[string]string) string {
 	return ref
 }
 
-func firstNonNull(list []any) any {
-	for _, x := range list {
-		if x != "null" {
-			return x
-		}
-	}
-	return "string"
-}
+// compositions make a schema without a type one that N3 wraps.
+var compositions = []string{"$ref", "allOf", "oneOf", "anyOf"}
 
-func hasNull(list []any) bool {
-	for _, x := range list {
-		if x == "null" {
-			return true
+// nullable30 applies rules N2 to N4 of the 3.1 migration (#2543) to one
+// schema: nullable: false goes (N4); beside a single type the type becomes
+// [T, "null"] (N2); beside a composition the schema becomes anyOf itself and
+// null (N3). The shapes the migration's converter refused (an enum, a type
+// already a list, nothing to attach null to, a non-boolean) are left as
+// published, so the nullable stays visible to the author and
+// TestUnitSpecsDeclareOpenAPI31 fails the fragment until it is resolved.
+func nullable30(m map[string]any) map[string]any {
+	v, ok := m["nullable"].(bool)
+	if !ok {
+		return m
+	}
+	if !v {
+		delete(m, "nullable")
+		return m
+	}
+	if _, enum := m["enum"]; enum {
+		return m
+	}
+	if typ, has := m["type"]; has {
+		name, single := typ.(string)
+		if !single {
+			return m
+		}
+		delete(m, "nullable")
+		m["type"] = []any{name, "null"}
+		return m
+	}
+	for _, c := range compositions {
+		if _, has := m[c]; has {
+			delete(m, "nullable")
+			return map[string]any{"anyOf": []any{m, map[string]any{"type": "null"}}}
 		}
 	}
-	return false
+	return m
 }
 
 // render encodes paths and components with sorted keys so the fragment is
@@ -439,6 +447,7 @@ func (s *scaffolder) render() ([]byte, error) {
 	sb.WriteString(
 		"# an author replaces them (docs/implementation/api-description-conventions.md).\n",
 	)
+	sb.WriteString("# The fragment is OpenAPI 3.1.0, the dialect of every api/src/<service>/info.yaml.\n")
 	enc := yaml.NewEncoder(&sb)
 	enc.SetIndent(2)
 	if err := enc.Encode(sortNode(doc)); err != nil {

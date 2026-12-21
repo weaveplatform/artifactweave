@@ -1,9 +1,0 @@
-components:
-  schemas:
-    Bad:
-      properties:
-        field:
-          exclusiveMaximum: true
-          maximum: 9
-          type: integer
-      type: object
