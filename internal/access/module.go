@@ -53,6 +53,11 @@ type Deps struct {
 	// Authenticator verifies credentials; nil leaves API().Authenticator nil,
 	// as a server without authentication has none.
 	Authenticator *authn.Authenticator
+	// External publishes identities that SAML, OAuth, Crowd and HTTP SSO
+	// assert (access/core/federated.Publisher, built by app over the same
+	// authenticator); nil leaves API().External nil. The LDAP bindings count
+	// its providers when a write leaves no connection enabled.
+	External accessapi.ExternalIdentities
 	// Tokens issues and revokes access tokens; nil leaves API().Tokens nil,
 	// which the token endpoints answer 501.
 	Tokens *token.Service
@@ -105,8 +110,8 @@ func New(d Deps) (*Module, error) {
 			Grants:                 grants{st: d.Store},
 			DestinationPermissions: destinationPermissions{st: d.Store},
 			AnonymousAccess:        AnonymousAccessOf(d.Store),
-			LDAP:                   LDAPSettingsOf(d.Store),
-			LDAPGroups:             LDAPGroupSettingsOf(d.Store),
+			LDAP:                   LDAPSettingsOf(d.Store, d.External),
+			LDAPGroups:             LDAPGroupSettingsOf(d.Store, d.External),
 			Crowd:                  CrowdSettingsOf(d.Store),
 			SAML:                   SAMLSettingsOf(d.Store),
 			Security:               securityPolicies{st: d.Store, a: d.Authenticator},
@@ -121,6 +126,9 @@ func New(d Deps) (*Module, error) {
 	}
 	if d.Tokens != nil {
 		m.api.TokenKeys = tokenKeys{svc: d.Tokens}
+	}
+	if d.External != nil {
+		m.api.External = d.External
 	}
 	if m.api.Authenticator != nil && m.api.Tokens != nil {
 		expiry := d.Settings.NativeLoginTokenExpiry
@@ -267,12 +275,18 @@ func AnonymousAccessOf(st Store) accessapi.AnonymousAccess {
 
 // LDAPSettingsOf returns the LDAP binding over st alone, for code that holds
 // a store before any module exists, such as config apply and the bootstrap
-// descriptor. The errors are the core service's.
-func LDAPSettingsOf(st Store) accessapi.LDAPSettings { return ldapSettings{st: st} }
+// descriptor. external counts the registered external providers when a
+// write leaves no connection enabled, so the internal password switch stays
+// off while one is (nil counts none). The errors are the core service's.
+func LDAPSettingsOf(st Store, external accessapi.ExternalIdentities) accessapi.LDAPSettings {
+	return ldapSettings{st: st, external: external}
+}
 
 // LDAPGroupSettingsOf returns the LDAP group settings binding over st alone,
 // for the same callers as LDAPSettingsOf.
-func LDAPGroupSettingsOf(st Store) accessapi.LDAPGroupSettings { return ldapSettings{st: st} }
+func LDAPGroupSettingsOf(st Store, external accessapi.ExternalIdentities) accessapi.LDAPGroupSettings {
+	return ldapSettings{st: st, external: external}
+}
 
 // CrowdSettingsOf returns the Crowd settings binding over st alone, for the
 // same callers as LDAPSettingsOf.

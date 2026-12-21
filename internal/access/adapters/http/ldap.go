@@ -36,7 +36,9 @@ func (s AccessService) ldapTx(ctx context.Context, fn func(context.Context, ldap
 	if (az == nil) != (an == nil) {
 		return fmt.Errorf("ldap: incomplete authority bindings: %w", kernel.ErrStore)
 	}
-	svc := ldap.Service{Configs: st.Configs(), Settings: st.Settings()}
+	// A registered external provider keeps the internal password switch off
+	// when the last connection is disabled or deleted (research 44, XR-08).
+	svc := ldap.Service{Configs: st.Configs(), Settings: st.Settings(), ExternalEnabled: accessapi.ExternalEnabledFunc(s.deps.API.External)}
 	// Enabling a connection may write the internal password switch off
 	// (ldap.Service), which this instance's logins then apply at once.
 	defer s.forgetPolicies()

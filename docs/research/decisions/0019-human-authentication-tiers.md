@@ -275,6 +275,12 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   SAML, OAuth, Crowd and HTTP SSO count like LDAP, for the default and for writing the
   switch back on, once each provider's sign-in ticket has landed; an inert setting never
   counts ([XR-08](../44-external-identity-sessions-mfa.md#internal-passwords-recovery-and-identity-provider-failure)).
+  Registered external providers (`access/core/federated`, ID-02) are counted at both
+  force-on sites: at login (the authenticator's `forceInternalPasswords`, its switch-off
+  branch and the recheck) and at LDAP writes (`ldap.Service.ExternalEnabled`, through the
+  Access LDAP API and the descriptor), so disabling the last LDAP connection keeps the
+  switch off while an external provider is enabled. Until a sign-in ticket registers its
+  kind's source, none is registered and nothing changes.
 - Administrators set LDAP precedence with `POST /access/api/v1/ldap/settings/reorder`.
   The complete list of connection keys commits as one preference. Login and group
   synchronization try enabled directories in that order. Recent password logins

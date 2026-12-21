@@ -27,5 +27,8 @@ type API struct {
 	SAML                   SAMLSettings
 	Security               SecurityPolicies
 	IdentityApplier        IdentityApplier
-	Settings               Settings
+	// External publishes identities that SAML, OAuth, Crowd and HTTP SSO
+	// assert (P21); nil when the composition root registered none.
+	External ExternalIdentities
+	Settings Settings
 }

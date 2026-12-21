@@ -13,6 +13,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access"
 	accessldap "github.com/weaveplatform/artifactweave/internal/access/adapters/ldap"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
+	"github.com/weaveplatform/artifactweave/internal/access/core/federated"
 	"github.com/weaveplatform/artifactweave/internal/access/core/ldap"
 	"github.com/weaveplatform/artifactweave/internal/access/core/login"
 	"github.com/weaveplatform/artifactweave/internal/access/core/project"
@@ -252,15 +253,8 @@ func openRuntime(
 	// them is kept but logins remembered under the revision that accepted
 	// them.
 	directory := accessldap.Client{Revocation: set, RootCAs: opts.LDAPRootCAs}
-	logins := ldap.NewLogins(
-		ldap.Service{Configs: st.Configs(), Settings: st.Settings(), Tx: st, Guard: st.Projects().Guard},
-		directory, ldap.LoginOptions{Log: logs.Logger("artifactweave.access"), Users: st.Users(), Groups: st.Groups()},
-	)
-	authenticator, err := authn.NewAuthenticator(st.Users(), st.Settings(), authn.Options{
-		Hash: opts.PasswordHash, Tokens: tokens, Groups: st.Groups(), Failures: login.Failures{Store: st},
-		APIRestrictions: st.APIRestrictions(),
-		Directory:       logins, Tx: st, Guard: st.Projects().Guard,
-	})
+	authenticator, publisher, err := openAuthenticator(st, directory, tokens, opts.PasswordHash,
+		logs.Logger("artifactweave.access"))
 	if err != nil {
 		return nil, errors.Join(err, closeTelemetryAndStore())
 	}
@@ -338,7 +332,7 @@ func openRuntime(
 	mods, err := buildModules(ctx, cfg, moduleDeps{
 		revocation: set,
 		meters:     telemetry.Meters(), telemetry: telemetry,
-		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens,
+		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens, external: publisher,
 		blobs: hot.store, coldBlobs: cold.store, namespaceID: identity.NamespaceID,
 		work: queue, transport: transport, events: eventBus, gc: collector, log: log, logging: logs,
 		stuckAfter: opts.DistributionStuckAfter, scheduleClock: opts.ScheduleClock,
@@ -615,4 +609,35 @@ func applicationSchedules(
 		}
 	}
 	return handlers, nil
+}
+
+// openAuthenticator builds the authenticator over st with the LDAP
+// directories and the external identity providers, and the publisher of
+// external sign-ins built after it, which takes the same Logins.
+func openAuthenticator(
+	st *appsql.Store,
+	directory accessldap.Client,
+	tokens *token.Service,
+	hash authn.HashParams,
+	log *slog.Logger,
+) (*authn.Authenticator, federated.Publisher, error) {
+	// The external identity providers resolve through the registry on every
+	// call, so a provider created at run time counts at once (ruling R17).
+	external, err := externalLogins(st)
+	if err != nil {
+		return nil, federated.Publisher{}, err
+	}
+	logins := ldap.NewLogins(
+		ldap.Service{Configs: st.Configs(), Settings: st.Settings(), Tx: st, Guard: st.Projects().Guard, ExternalEnabled: external.Enabled},
+		directory, ldap.LoginOptions{Log: log, Users: st.Users(), Groups: st.Groups()},
+	)
+	authenticator, err := authn.NewAuthenticator(st.Users(), st.Settings(), authn.Options{
+		Hash: hash, Tokens: tokens, Groups: st.Groups(), Failures: login.Failures{Store: st},
+		APIRestrictions: st.APIRestrictions(),
+		Directory:       logins, External: external, Tx: st, Guard: st.Projects().Guard,
+	})
+	if err != nil {
+		return nil, federated.Publisher{}, err //nolint:wrapcheck // the authenticator names its refusal
+	}
+	return authenticator, federated.Publisher{Logins: external, Auth: authenticator}, nil
 }

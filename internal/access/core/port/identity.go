@@ -78,6 +78,37 @@ type GroupStore interface {
 	AutoJoin(ctx context.Context) ([]string, error)
 }
 
+// ExternalMembershipStore records which group memberships an external
+// identity provider's sign-ins added (docs/research/44-external-identity-sessions-mfa.md,
+// XR-06), so a provider whose 7.x setting replaces its groups
+// (Crowd's override_all_groups_upon_login) removes only memberships it gave.
+// provider is accessapi.ExternalProvider.String(). A row lives only as long
+// as its membership: removing the member, or deleting the group or the user,
+// removes it.
+type ExternalMembershipStore interface {
+	// Owned returns the groups provider added user to, sorted.
+	Owned(ctx context.Context, provider, user string) ([]string, error)
+	// Own records that provider added user's membership in group; owning it
+	// twice is not an error. kernel.ErrNotFound when user is not a member.
+	Own(ctx context.Context, provider, user, group string) error
+	// Disown forgets the record; forgetting a missing one is not an error.
+	Disown(ctx context.Context, provider, user, group string) error
+}
+
+// ExternalSubjectStore records each external provider's stable subject for
+// the stored users its sign-ins created or linked (research 44, XR-03), so
+// a later sign-in under the same name with another subject is refused. A
+// record lives only as long as its user.
+type ExternalSubjectStore interface {
+	// Subject returns provider's recorded subject for user;
+	// kernel.ErrNotFound when none is recorded.
+	Subject(ctx context.Context, provider, user string) (string, error)
+	// Bind records subject for provider and user unless one is recorded,
+	// and returns the recorded one, which differs from subject when
+	// another was there first. kernel.ErrNotFound when user is not stored.
+	Bind(ctx context.Context, provider, user, subject string) (string, error)
+}
+
 // PermissionStore persists permissions in the Access v2 shape (decision
 // 0006). Grants and targets are mirrored into their own tables so the
 // authorizer looks permissions up by principal and by target.

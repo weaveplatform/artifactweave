@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/weaveplatform/artifactweave/internal/access"
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
@@ -132,8 +133,11 @@ type moduleDeps struct {
 	// access module binds. Opening them reads the store and crypto/rand, so
 	// OpenRuntime opens them at their places in the start-up order, before
 	// the blob tiers.
-	auth        *authn.Authenticator
-	tokens      *token.Service
+	auth   *authn.Authenticator
+	tokens *token.Service
+	// external publishes external identity providers' sign-ins; nil
+	// leaves the access module's API().External nil.
+	external    accessapi.ExternalIdentities
 	blobs       blob.Store
 	coldBlobs   blob.Store
 	namespaceID func(context.Context) (string, error)
@@ -169,7 +173,7 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		d.logging = logging.New(d.log)
 	}
 	acc, err := access.New(access.Deps{
-		Store: d.store, Authenticator: d.auth, Tokens: d.tokens,
+		Store: d.store, Authenticator: d.auth, Tokens: d.tokens, External: d.external,
 		NativeRepository:    nativeRepository(d.store),
 		ProjectRepositories: repos.NewProjectRepositoryReader(d.store),
 		Settings:            cfg.Access(),

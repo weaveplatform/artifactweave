@@ -67,7 +67,9 @@
 // permission page cases came with store paging of the Access v2 list
 // (#1408). P14 AFED-01 (#2003) added the origin and change report cases
 // (identity_origins.go). P15 KEY-02 (#2085) added the bundle signing key
-// cases (bundle_keys.go) and dropped the signing key default.
+// cases (bundle_keys.go) and dropped the signing key default. P21 ID-02
+// (#2629) added the external membership and subject cases
+// (external_memberships.go).
 //
 // # Testing
 //

@@ -1867,7 +1867,7 @@ func newMatrixFixture(t *testing.T) *matrixFixture {
 		key := "lx-" + p
 		groupSettings = append(groupSettings, api.LDAPGroupChange{Name: "lg-" + p, EnabledLDAP: &key})
 	}
-	_, err = accessmodule.LDAPSettingsOf(db).Apply(ctx, connections)
+	_, err = accessmodule.LDAPSettingsOf(db, nil).Apply(ctx, connections)
 	must(err)
 	var saml []api.SAMLChange
 	cert := samlTestCertificate
@@ -1879,7 +1879,7 @@ func newMatrixFixture(t *testing.T) *matrixFixture {
 	}
 	_, err = accessmodule.SAMLSettingsOf(db).Apply(ctx, saml)
 	must(err)
-	_, err = accessmodule.LDAPGroupSettingsOf(db).ApplyGroups(ctx, groupSettings)
+	_, err = accessmodule.LDAPGroupSettingsOf(db, nil).ApplyGroups(ctx, groupSettings)
 	must(err)
 
 	tokens, secrets := seedMatrixTokens(t, db)

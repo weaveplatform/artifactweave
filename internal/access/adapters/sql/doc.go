@@ -29,8 +29,8 @@
 // # Outputs
 //
 //   - Store, from New, with Users, Groups, Permissions, Tokens, Keys,
-//     Projects and APIRestrictions, and the dialect store's Tx, AfterCommit
-//     and Close. Permissions' Page seeks on the permission name and reads
+//     Projects, APIRestrictions, Origins, ExternalMemberships and
+//     ExternalSubjects, and the dialect store's Tx, AfterCommit and Close. Permissions' Page seeks on the permission name and reads
 //     one row past the page, keeping with a grant filter only the
 //     permissions whose grants on permission_grants' principal index name
 //     the filter's users or groups (#1408).
@@ -105,6 +105,10 @@
 // P19a PSR-01 (#487) adds project_repositories.share_mode and
 // shared_with_all_at and project_repository_shares.shared_at (migration
 // 0011): the stored sharing mode and when each share was made.
+// P21 ID-02 (#2629) adds external_memberships and external_subjects
+// (migrations 0012 and 0013) and their stores (external.go); users and
+// groups updates now write only the memberships that change, so a kept
+// membership keeps the external_memberships row that cascades from it.
 //
 // P37 CLONE-01 (#2395): PrepareClone deletes the token records whose origin is
 // a peer, and TokenFilter.Subjects lists the tokens of any of several

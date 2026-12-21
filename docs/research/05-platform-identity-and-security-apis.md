@@ -865,6 +865,50 @@ Local rules, each **[I]** and listed on [#216](https://github.com/weaveplatform/
 
 The descriptor's `security.crowdSettings` writes the same document.
 
+### External sign-in publication
+
+Every external identity provider (SAML, OAuth, Crowd, HTTP SSO) signs users in through
+one path, `access/core/federated` and `authn.Authenticator.PublishExternal` (P21 ID-02).
+The rules are [research 44](44-external-identity-sessions-mfa.md)'s register; until a
+sign-in ticket registers its kind's provider source, no provider exists and nothing
+changes.
+
+- The adapter verifies the IdP's answer and then hands over an assertion (provider,
+  username, stable subject, email, groups, settings revision). The provider is asked
+  outside any metadata transaction; one guarded transaction then rechecks the provider's
+  revision and the user before it publishes (ADR 0019).
+- Realms are `saml`, `oauth` (every provider type), `crowd` and `http-sso` (XR-01). A
+  first sign-in with auto-creation on stores the user in that realm with the asserted
+  email, the provider's `allow_user_to_access_profile` as `profile_updatable`, status
+  enabled, MFA `NONE`, no password and the auto-join groups; with it off the user is
+  transient, stored nowhere and in the auto-join groups only (XR-02).
+- Usernames fold. An empty or unstable name (a SAML transient NameID with no mapped
+  attribute) is refused **[I]**. The first sign-in that stores or links a user records the
+  provider's stable subject; a later one with another subject, or none, is refused, so a
+  renamed IdP account cannot take over another person's user **[I]** (XR-03).
+- Linking is by folded username only, never by email **[I]**. A stored user of another
+  realm keeps its realm. A stored administrator, directly or by group, of any realm other
+  than the provider's, LDAP included, is refused, at sign-in and at every recheck
+  (decisions 11 and 20, XR-04).
+- The email refreshes a user of the provider's realm, and for SAML an internal user too;
+  an empty email clears nothing (XR-05).
+- Groups match existing groups exactly and case-sensitively; unknown names are ignored
+  and no group is created. A sign-in only adds groups, and a group the IdP stops sending
+  stays (decision 19). Only 7.x's explicit replace controls remove: Crowd's
+  `override_all_groups_upon_login` leaves the memberships that provider's sign-ins added
+  (kept in `external_memberships`), and HTTP SSO's LDAP lookup replaces the user's
+  `ldap`-realm memberships, LDAP-03's rule. Administrator-given and auto-join memberships
+  stay; any other removal is SCIM's, P22 **[I]** (XR-06).
+- A disabled, locked (401 as `ErrAccountLocked`) or invited user is refused, and a user
+  deleted after the sign-in was checked is not created again (XR-07). No refusal or IdP
+  failure counts toward the lock policy or the login suspension; a password a
+  password-checking provider (Crowd) refuses counts, as an LDAP refusal does (XR-10).
+- A provider changed, disabled or deleted ends its principals at once: their proof is the
+  provider's settings revision (XR-13).
+- Registered providers count toward the internal password switch like LDAP connections,
+  at login and at LDAP writes; the administrator token and the switch written on remain
+  the recovery (XR-08, XR-09).
+
 ### Internal password login
 
 Sources: [supported Access configurations](https://docs.jfrog.com/installation/docs/supported-access-configurations)

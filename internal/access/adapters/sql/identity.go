@@ -114,6 +114,14 @@ func (s *Store) addMembers(ctx context.Context, group string, users []string) ([
 	return added, nil
 }
 
+// removeMember deletes one group_members row, and with it any
+// external_memberships row recording it.
+func (s *Store) removeMember(ctx context.Context, group, user string) error {
+	_, err := s.Exec(ctx, "remove member",
+		"DELETE FROM group_members WHERE group_name = ? AND user_name = ?", group, user)
+	return err
+}
+
 // --- Users -----------------------------------------------------------------
 
 type users struct{ s *Store }
@@ -204,13 +212,20 @@ func (us users) Update(ctx context.Context, u model.User) error {
 			append(args[1:], u.Name)...); err != nil {
 			return err
 		}
-		if _, err := us.s.Exec(
-			ctx,
-			"clear groups",
-			"DELETE FROM group_members WHERE user_name = ?",
-			u.Name,
-		); err != nil {
+		// Only the memberships that change are written: a kept membership's
+		// row must survive, or the external_memberships row that cascades
+		// from it would go with it on every update.
+		before, err := us.s.memberships(ctx, "user_name", "group_name", []string{u.Name})
+		if err != nil {
 			return err
+		}
+		for _, g := range before[u.Name] {
+			if slices.Contains(groups, g) {
+				continue
+			}
+			if err := us.s.removeMember(ctx, g, u.Name); err != nil {
+				return err
+			}
 		}
 		if err := us.s.writeIdentitySearch(ctx, "users", u.Name); err != nil {
 			return err
@@ -550,13 +565,14 @@ func (gs groups) Update(ctx context.Context, g model.Group) error {
 		if err != nil {
 			return err
 		}
-		if _, err := gs.s.Exec(
-			ctx,
-			"clear members",
-			"DELETE FROM group_members WHERE group_name = ?",
-			g.Name,
-		); err != nil {
-			return err
+		// Kept memberships stay, as in users.Update.
+		for _, u := range before[g.Name] {
+			if slices.Contains(members, u) {
+				continue
+			}
+			if err := gs.s.removeMember(ctx, g.Name, u); err != nil {
+				return err
+			}
 		}
 		if err := gs.s.writeIdentitySearch(ctx, "user_groups", g.Name); err != nil {
 			return err

@@ -126,9 +126,16 @@ type Service struct {
 	Configs configdoc.ConfigStore
 	// Settings holds the internal password switch, which writing an enabled
 	// connection turns off while it was never written (put), and leaving no
-	// connection enabled turns back on (forceInternalPasswords). Nil leaves the
-	// switch alone, which only tests that are not about it should do.
+	// connection and no external provider enabled turns back on
+	// (forceInternalPasswords). Nil leaves the switch alone, which only tests
+	// that are not about it should do.
 	Settings settings.SettingsStore
+	// ExternalEnabled reports whether a registered SAML, OAuth, Crowd or HTTP
+	// SSO provider is enabled, in the transaction ctx carries; while one is,
+	// leaving no connection enabled keeps the switch off (research 44,
+	// XR-08). Nil counts LDAP connections alone; the composition root sets
+	// it to federated.Logins.Enabled.
+	ExternalEnabled func(context.Context) (bool, error)
 	// Tx and Guard give Snapshot its own guarded transaction.
 	Tx    tx.Runner
 	Guard func(context.Context) error
@@ -330,9 +337,10 @@ func (s Service) put(ctx context.Context, conn accessapi.LDAPConnection, passwor
 // it is off and no connection is enabled, as 7.161.26's
 // SecurityServiceImpl.reload does after every security configuration change
 // (SecurityUtils.forceEnableBasicAuthIfNeeded): with no external login
-// provider left, internal passwords are the only way in. LDAP connections
-// are artifactweave's only such provider until P21; Access's own list is
-// closed [I]. A login while none is enabled does the same
+// provider left, internal passwords are the only way in. A registered
+// external provider counts as LDAP does (ExternalEnabled), and a failed
+// read of them writes nothing; Access's own list is closed [I] (research
+// 44, XR-08). A login while none is enabled does the same
 // (authn.Authenticator). It joins the change's transaction.
 func (s Service) forceInternalPasswords(ctx context.Context) error {
 	if s.Settings == nil {
@@ -352,6 +360,14 @@ func (s Service) forceInternalPasswords(ctx context.Context) error {
 	}
 	if slices.ContainsFunc(all, func(st stored) bool { return st.conn.Enabled }) {
 		return nil
+	}
+	if s.ExternalEnabled != nil {
+		// Only a known absence of providers overrides the switch: a failed
+		// read keeps it as the administrator left it, and the connection
+		// write still succeeds.
+		if on, err := s.ExternalEnabled(ctx); err != nil || on {
+			return nil
+		}
 	}
 	if err := s.Settings.Put(ctx, settings.SettingBasicAuthEnabled, true); err != nil {
 		return fmt.Errorf("ldap: turn internal password login back on: %w", err)

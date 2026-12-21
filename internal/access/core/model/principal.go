@@ -33,6 +33,21 @@ const RealmInternal = "internal"
 // the directory.
 const RealmLDAP = "ldap"
 
+// The realms of users an external identity provider's sign-in created, the
+// values 7.161.26's add-ons record (docs/research/44-external-identity-sessions-mfa.md,
+// XR-01): one per provider kind, and one for every OAuth provider type.
+const (
+	// RealmSAML is SamlSsoAddon.REALM.
+	RealmSAML = "saml"
+	// RealmOAuth is OAuthSsoAddon.REALM, shared by GitHub, OpenID, Google
+	// and Cloud Foundry providers.
+	RealmOAuth = "oauth"
+	// RealmCrowd is CrowdAddon.REALM.
+	RealmCrowd = "crowd"
+	// RealmHTTPSSO is HttpSsoAddon.REALM; the hyphen is 7.x's.
+	RealmHTTPSSO = "http-sso"
+)
+
 // RoleFlags are the platform role switches JFrog keeps on users and groups.
 // They are stored as one JSON document per principal (research 15 section 4)
 // because the set grows with JFrog releases and none of them is queried.
