@@ -463,7 +463,7 @@ func accessUnset(a accessapi.API) bool {
 		a.Projects == nil && a.Grants == nil && a.DestinationPermissions == nil &&
 		a.AnonymousAccess == nil && a.LDAP == nil &&
 		a.LDAPGroups == nil &&
-		a.Crowd == nil &&
+		a.Crowd == nil && a.SAML == nil &&
 		a.Security == nil && a.IdentityApplier == nil
 }
 

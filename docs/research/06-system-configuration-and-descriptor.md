@@ -321,6 +321,26 @@ https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd.
   document changes nothing and keeps each connection's revision. The first enabled
   connection turns internal password login off while that switch was never written, in
   the same transaction ([research 05](05-platform-identity-and-security-apis.md#internal-password-login)).
+- `security.samlSettings` (SAML-01, [#2624](https://github.com/weaveplatform/artifactweave/issues/2624))
+  is the one block 7.x's YAML carries (`enableIntegration, loginUrl, logoutUrl, certificate,
+  serviceProviderName, noAutoUserCreation, allowUserToAccessProfile, useEncryptedAssertion,
+  autoRedirect, syncGroups, groupAttribute, emailAttribute, nameIdAttribute,
+  verifyAudienceRestriction`). It reads and writes the Access SAML setting named `Default`
+  **[I]** (the name JFrog's SAML page gives the original setting; no 7.x source shows the
+  migration), so the descriptor and `/access/api/v1/saml/Default`
+  ([research 05](05-platform-identity-and-security-apis.md#saml-settings)) read back one
+  setting. `noAutoUserCreation` is the inverse of Access's `auto_user_creation`. A new
+  `Default` starts from the defaults and needs the five create fields; an existing one keeps
+  what the block omits, and a `null` string clears it. An unknown field (including
+  `ldapGroupSettings`, which the YAML page does not document), a `null` flag and a block set
+  to `null` answer 400 naming `security.samlSettings` and the field, before anything is
+  written; deleting the setting goes through `DELETE /access/api/v1/saml/Default`. The block
+  plans and applies after `ldapGroupSettings`, so a setting may name a group setting the
+  same patch creates. **Deliberate deviation:** JFrog documents that setting `nameIdAttribute`
+  through the PATCH "has no effect: the request returns 200"; artifactweave applies it,
+  because an accepted field that does nothing is the silent success rule 2 forbids. The XML
+  export carries no `samlSettings`: 7.161.26's `SecurityType` has none. The settings are
+  stored; sign-in arrives with SAML-02.
 - `security.userLockPolicy` and `security.passwordSettings` (CFG-04,
   [#1828](https://github.com/weaveplatform/artifactweave/issues/1828)) write the state of
   `PUT /api/security/userLockPolicy`, `PUT /api/security/configuration/passwordExpirationPolicy`
@@ -364,8 +384,7 @@ https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd.
   ([research 05](05-platform-identity-and-security-apis.md#crowd-settings)).
 - The other documented security fields answer 400 with their own reason, before anything
   is written: `anonAccessToBuildInfosDisabled` is deprecated since 6.6 and not applied,
-  and `samlSettings`,
-  `oauthSettings` and `httpSsoSettings` with P21 (decision
+  and `oauthSettings` and `httpSsoSettings` with P21 (decision
   [0019](decisions/0019-human-authentication-tiers.md)). The internal password switch is
   in neither the YAML page nor the XSD, so it is not a descriptor field.
 - A successful patch answers `<n> changes to config merged successfully` ([J]

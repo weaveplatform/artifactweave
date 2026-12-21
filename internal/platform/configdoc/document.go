@@ -17,6 +17,7 @@ const (
 	ConfigLDAPOrder        ConfigKind = "ldap_order"
 	ConfigLDAPGroup        ConfigKind = "ldap_group"
 	ConfigSAML             ConfigKind = "saml"
+	ConfigSAMLGeneral      ConfigKind = "saml_general"
 	ConfigCrowd            ConfigKind = "crowd"
 	ConfigHTTPSSO          ConfigKind = "http_sso"
 	ConfigVault            ConfigKind = "vault"
