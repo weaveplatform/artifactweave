@@ -3,7 +3,7 @@
 Status: Accepted
 
 Owner direction: **2026-10-21**. This records the scope rule the maintainer requested;
-the P20–P41 ordering is the implementation planning baseline, not evidence of delivery.
+the P21–P41 ordering is the implementation planning baseline, not evidence of delivery.
 
 ## Context
 
@@ -44,11 +44,9 @@ are recorded blockers, not grounds to remove a capability from the plan.
 
 ## Verification
 
-- P20 reconciles research omissions, accepted repository types/classes, generated
-  stubs, handwritten refusals, missing routes, parity gaps and client resources into
-  an operation-level inventory with phase ownership.
-- P20 adds a CI check for unmapped gaps and new client/API surface. The manual
-  inventory in this change is a starting point, not a claim that this check exists.
+- Capability ownership is kept in the hand-maintained [capability roadmap](../../implementation/capability-roadmap.md).
+  P20 built an automated operation-level inventory with CI guards; the maintainer removed
+  it (#2607) and skipped P20 on 2026-12-21, so no automated unmapped-gap check exists.
 - Every later phase proves successful native-client or provider behavior, denial and
   failure paths, and updates its capability status with evidence.
 - P41 permits no unowned gap, and no remaining stub or missing route for a capability

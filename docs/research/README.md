@@ -19,7 +19,7 @@ and the [deviations register](../implementation/deviations.md) for that boundary
 
 The **2026-10-21 scope direction** replaces the former "cut from v1" policy: only
 capabilities superseded by newer ones may be excluded. All other omissions now have
-owners in the [capability roadmap](../implementation/capability-roadmap.md) and P20–P41.
+owners in the [capability roadmap](../implementation/capability-roadmap.md) and P21–P41.
 Decision [0042](decisions/0042-capability-scope-and-supersession.md) governs that rule;
 historical research snapshots do not override the current scope.
 

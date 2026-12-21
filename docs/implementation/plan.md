@@ -12,7 +12,7 @@ the P8 exit PR #609. Format scope was expanded on 2026-10-22 in P9b; that planni
 change is not an implementation claim. P9c completion was reconciled on 2026-11-04 against its retained merged-main and release qualification.
 
 **Scope direction (2026-10-21):** only features superseded by newer capabilities may be
-excluded. The former "cut from v1" items now have owners in P20 to P41; the
+excluded. The former "cut from v1" items now have owners in P21 to P41; the
 [capability roadmap](capability-roadmap.md) accounts for the gaps and the evidence needed
 for any supersession. This expands planned scope, not current implementation status.
 
@@ -50,7 +50,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P18 Hardening and release | Qualified on merged main | [Gate evidence](p18-qualification.md) · [v0.6.0](https://github.com/weaveplatform/artifactweave/releases/tag/v0.6.0) published and [verified](p18-qualification.md#release). Maintainer closeout in [QUA-02](https://github.com/weaveplatform/artifactweave/issues/2379). Epic closure remains with the maintainer |
 | P19 Live Artifactory comparison and tidy-up | Not started | After P18. Observes Artifactory 7.x on a closed list of questions that affect security, stored data or a client, and changes artifactweave where it differs (#216) |
 | P19a Observation-dependent compatibility | Implemented; qualification #1771 pending | Project-scoped remotes #487, webhook delivery, test and troubleshooting #1766-#1769, cleanup path criteria and default ages #1770, the bundle v1 archive flag #2146 and Smart Archive search and restore #2230/#2231, built from the 7.161.26 source and docs with the remaining live items [I] on #216; #1771 qualifies them on merged main |
-| P20 Contract coverage | Implemented | OpenAPI 3.1.0 specs with oapi-codegen v2.9.0 clients, every flat operation driven through its generated client, and five product fixes; the capability inventory was built and then removed (2026-12-21) |
+| P20 Contract coverage | Skipped (2026-12-21) | No further work is planned. Merged before the skip: OpenAPI 3.1.0 specs with oapi-codegen v2.9.0 clients, every flat operation driven through its generated client, and five product fixes; the capability inventory was built and then removed (#2607) |
 | P21 Browser and enterprise authentication | Not started | #262; SAML, human OIDC/OAuth, Crowd, HTTP-SSO, sessions and MFA |
 | P22 SCIM and identity lifecycle | Not started | Provisioning, group reconciliation, deactivation and revocation |
 | P23 Evidence and provenance | Not started | Attestations, verification, signing-key APIs and subject lifecycle |
@@ -167,8 +167,8 @@ Only a documented replacement and migration can justify excluding an older inter
 API-key creation is such a narrow case; an entire capability is not removed merely
 because one implementation or protocol is old.
 
-P9 to P19 keep their delivery order with the revised independently completable P11 scope. P19a follows P19 for the deferred observation-dependent implementation. P20 establishes the expanded contract
-baseline after that first live comparison. P21/P22, P23 to P27, P28 to P33 and P34 to P38 are
+P9 to P19 keep their delivery order with the revised independently completable P11 scope. P19a follows P19 for the deferred observation-dependent implementation. P20 was skipped on 2026-12-21, so the expanded
+lanes start after P19a. P21/P22, P23 to P27, P28 to P33 and P34 to P38 are
 separate lanes once their named prerequisites hold; the numbering is not a requirement
 to serialize independent work. P39/P40 integrate the services and P41 qualifies the
 complete expanded scope. Earlier implementation of an independent gap is welcome,
@@ -177,18 +177,17 @@ provided its phase and issue keep the evidence and dependencies.
 ```mermaid
 flowchart LR
   P19 --> P19a[Observation-dependent compatibility]
-  P19a --> P20[Contract coverage]
-  P20 --> P21[Enterprise authentication] --> P22[SCIM]
-  P20 --> P23[Evidence] --> P24[Lifecycle and RBv2] --> P25[AppTrust]
-  P20 --> P26[Security intelligence] --> P27[Advanced Security and Curation]
+  P19a --> P21[Enterprise authentication] --> P22[SCIM]
+  P19a --> P23[Evidence] --> P24[Lifecycle and RBv2] --> P25[AppTrust]
+  P19a --> P26[Security intelligence] --> P27[Advanced Security and Curation]
   P23 --> P26
   P25 --> P27
-  P20 --> P28[Existing ecosystem gaps]
-  P20 --> Formats[P29-P33 Additional ecosystems]
-  P20 --> P34[Database portability] --> P35[HA]
-  P20 --> P36[Migration and recovery] --> P37[Advanced replication]
+  P19a --> P28[Existing ecosystem gaps]
+  P19a --> Formats[P29-P33 Additional ecosystems]
+  P19a --> P34[Database portability] --> P35[HA]
+  P19a --> P36[Migration and recovery] --> P37[Advanced replication]
   P35 --> P37
-  P20 --> P38[Operations and integrations]
+  P19a --> P38[Operations and integrations]
   P22 --> P39[Web console]
   P25 --> P39
   P38 --> P39
@@ -1920,7 +1919,7 @@ provider or a package client relies on.
 **P19a.** Its tickets observe the behaviour they need themselves. Smart Archiving
 ([#2230](https://github.com/weaveplatform/artifactweave/issues/2230)) is one of them.
 
-**Later families.** Product families scheduled after P19 observe their own behaviour in P20 to P40
+**Later families.** Product families scheduled after P19 observe their own behaviour in P21 to P40
 and are compared in P41.
 
 **Exit criteria**
@@ -1931,7 +1930,7 @@ and are compared in P41.
 ## P19a: Observation-dependent compatibility
 
 **Depends on:** P19 and the specific delivered P11 services used by each implementation.
-Each ticket first observes the Artifactory behaviour it needs. P11 has already completed its own exit. Existing P20–P41
+Each ticket first observes the Artifactory behaviour it needs. P11 has already completed its own exit. Existing P21–P41
 phase numbers are retained.
 
 **Tracking.** [P11/P19a implementation baseline #1736](https://github.com/weaveplatform/artifactweave/issues/1736); existing [#487](https://github.com/weaveplatform/artifactweave/issues/487)
@@ -1966,14 +1965,17 @@ retains its feature scope, delivery history and complete acceptance matrix here.
   additions pass, with the unchanged full 95% total/90% per-package gate.
 - Smart archive package search feeds the observed restore and summary contract
   and passes the cross-store round trip.
-- P20 execution can use this completed baseline. Epic closure remains maintainer-owned.
+- P21 onward can use this completed baseline. Epic closure remains maintainer-owned.
 
 
 ## P20: Contract coverage
 
-**Backlog:** index [#2525](https://github.com/weaveplatform/artifactweave/issues/2525).
+**Skipped on 2026-12-21.** The maintainer skipped this phase: its inventory and
+verification work was planning data with little value, and it changed no server answer.
+P21 onward follow P19a directly. Its former index [#2525](https://github.com/weaveplatform/artifactweave/issues/2525)
+is superseded. What merged before the skip stays:
 
-**Shipped**
+**Shipped before the skip**
 - The eight service specs declare OpenAPI 3.1.0 (#2596), and the servers and Go clients
   are generated with oapi-codegen v2.9.0 (#2602).
 - The parity oracle's source catalogue covers every API family docs.jfrog.com lists
@@ -1989,12 +1991,12 @@ retains its feature scope, delivery history and complete acceptance matrix here.
   and read by the event client as newline-separated records (#2605).
 
 The phase also built a capability inventory of operations, clients, formats and gaps, with
-CI guards over it. The maintainer removed the inventory and its guards on 2026-12-21: it
-was planning data that changed no server answer.
+CI guards over it. The maintainer removed the inventory and its guards on 2026-12-21
+(#2607). Capability ownership stays in the hand-maintained [roadmap](capability-roadmap.md).
 
 ## P21: Browser and enterprise authentication
 
-**Depends on:** P20, P4 identity and P12 directory/system configuration.
+**Depends on:** P19a, P4 identity and P12 directory/system configuration.
 
 **Tasks**
 1. Build browser sessions and native-client approval flows, including npm web login and
@@ -2014,7 +2016,7 @@ was planning data that changed no server answer.
 
 ## P22: SCIM and identity lifecycle
 
-**Depends on:** P20 and the identity mapping/session contracts of P21.
+**Depends on:** P19a and the identity mapping/session contracts of P21.
 
 **Tasks**
 1. Implement SCIM discovery, users/groups, filters, pagination, attributes, PATCH and
@@ -2032,7 +2034,7 @@ was planning data that changed no server answer.
 
 ## P23: Evidence and provenance
 
-**Depends on:** P20, P4 key/permission services, P5 builds and P15 signing foundations.
+**Depends on:** P19a, P4 key/permission services, P5 builds and P15 signing foundations.
 
 **Tasks**
 1. Research and implement Evidence contracts, subject identity and association for artifacts,
@@ -2049,7 +2051,7 @@ was planning data that changed no server answer.
 
 ## P24: Lifecycle and release bundles v2
 
-**Depends on:** P20/P23, P5 build-info, P11 projects/cleanup and P15 Distribution.
+**Depends on:** P23, P5 build-info, P11 projects/cleanup and P15 Distribution.
 
 **Tasks**
 1. Implement stages/lifecycle contracts and immutable release bundles v2 from builds,
@@ -2090,7 +2092,7 @@ with P26/P27; their incompleteness must remain visible until those phases pass.
 
 ## P26: Security scanning and intelligence
 
-**Depends on:** P20, P5 build graphs, P11 jobs/events and P23 subject/evidence contracts.
+**Depends on:** P19a, P5 build graphs, P11 jobs/events and P23 subject/evidence contracts.
 P24/P25 and P14 must supply their data contracts before release/AppTrust/Grid subgraph
 integration closes; scanning foundations can proceed independently.
 
@@ -2140,7 +2142,7 @@ integration closes; scanning foundations can proceed independently.
 
 ## P28: Existing ecosystem and core API completion
 
-**Depends on:** P20, P9/P10 remote/virtual behavior; npm audit/security integration also
+**Depends on:** P19a, P9/P10 remote/virtual behavior; npm audit/security integration also
 requires P26/P27. Independent client and signing work may land earlier.
 
 **Tasks**
@@ -2180,7 +2182,7 @@ their old phase numbers are not a second delivery or exit. P9c owns native
 virtual behavior and one-node federated proof for each approved format; P13
 owns cross-peer convergence.
 
-**Depends on:** P20, P9/P10 format sources and P23 signing/verification contracts.
+**Depends on:** P19a, P9/P10 format sources and P23 signing/verification contracts.
 
 **Tasks**
 1. Research Alpine, Debian, RPM and Opkg layouts, metadata, signing, upload and native reads.
@@ -2195,7 +2197,7 @@ owns cross-peer convergence.
 
 ## P30: Language package repositories
 
-**Depends on:** P20 and P9/P10; shared signing/security behavior follows P23/P27.
+**Depends on:** P19a and P9/P10; shared signing/security behavior follows P23/P27.
 
 **Tasks**
 1. Implement Cargo, Composer, Gems, Pub, Swift, Hex and Bower, with contract research and
@@ -2213,7 +2215,7 @@ owns cross-peer convergence.
 
 ## P31: Native build and plugin repositories
 
-**Depends on:** P20 and P9/P10.
+**Depends on:** P19a and P9/P10.
 
 **Tasks**
 1. Implement Conan, CocoaPods, Bazel modules, P2, JetBrains plugins and AI editor extensions,
@@ -2229,7 +2231,7 @@ owns cross-peer convergence.
 
 ## P32: Data and model repositories
 
-**Depends on:** P20 and P9/P10; storage and signed delivery from P2b/P4b.
+**Depends on:** P19a and P9/P10; storage and signed delivery from P2b/P4b.
 
 **Tasks**
 1. Implement Conda and CRAN indexes, publishing, environment/package resolution and caching.
@@ -2248,7 +2250,7 @@ owns cross-peer convergence.
 
 ## P33: Automation and source repositories
 
-**Depends on:** P20 and P9/P10.
+**Depends on:** P19a and P9/P10.
 
 **Tasks**
 1. Implement Ansible, Chef, Puppet, Vagrant, VCS, Git LFS and Nix protocol/index contracts.
@@ -2266,7 +2268,7 @@ owns cross-peer convergence.
 
 ## P34: Database portability
 
-**Depends on:** P20 and existing store contracts.
+**Depends on:** P19a and existing store contracts.
 
 **Tasks**
 1. Implement the MySQL dialect, migrations, transactions, query compiler and locking
@@ -2284,7 +2286,7 @@ owns cross-peer convergence.
 
 ## P35: High availability
 
-**Depends on:** P20, P34's database contracts and shared blob storage from P2b.
+**Depends on:** P19a, P34's database contracts and shared blob storage from P2b.
 
 **Tasks**
 1. Remove single-node dependencies in upload staging/sessions, authentication throttling,
@@ -2305,7 +2307,7 @@ owns cross-peer convergence.
 
 ## P36: Migration, backup and recovery
 
-**Depends on:** P20, P12 descriptor and P18 recovery groundwork; integrate P35 HA.
+**Depends on:** P19a, P12 descriptor and P18 recovery groundwork; integrate P35 HA.
 P23/P24/P25 data models are prerequisites for evidence/release/governance recovery proof;
 the transfer and backup foundations may land before those producers.
 
@@ -2362,7 +2364,7 @@ the relevant P23 to P33 producer contracts and permission models are implemented
 
 ## P38: Operations and external integrations
 
-**Depends on:** P20, P18 observability baseline and relevant identity/storage services.
+**Depends on:** P19a, P18 observability baseline and relevant identity/storage services.
 
 **Tasks**
 1. Implement AWS IAM mapping, Vault/secret integrations, external log shipping/cloud-log
@@ -2408,7 +2410,7 @@ views as P27 to P33 complete.
 
 ## P40: Estate and hosted-service integrations
 
-**Depends on:** P20, P14 topology, P37 interoperability and P38 integration primitives.
+**Depends on:** P19a, P14 topology, P37 interoperability and P38 integration primitives.
 
 **Tasks**
 1. Resolve contracts for Mission Control/estate functions, MyJFrog/account and network APIs,
@@ -2432,7 +2434,7 @@ views as P27 to P33 complete.
 
 ## P41: Expanded platform qualification
 
-**Depends on:** P20 to P40 capability completion and the original P19 evidence baseline.
+**Depends on:** P21 to P40 capability completion and the original P19 evidence baseline.
 
 **Tasks**
 1. Refresh the live vendor/client comparison for every newly implemented family and clear

@@ -41,8 +41,8 @@ are reproduced; every explanation here is written independently.
   scope extension added the enterprise entities recorded below and in
   [research 16](16-enterprise-products.md); [scope and tiers](10-scope-and-tiers.md)
   records current availability. The 2026-10-21 scope decision adds the remaining
-  P20–P41 capabilities; this dated entity inventory is not their complete model. P20
-  reconciles missing entities and the owning phases add schemas, migrations and tests.
+  P21–P41 capabilities; this dated entity inventory is not their complete model. The
+  owning phases add the missing entities, schemas, migrations and tests.
   Where the baseline oracle had no block for an
   in-scope entity (build-info, the legacy user and group writes, the system version
   `license` field, the YAML

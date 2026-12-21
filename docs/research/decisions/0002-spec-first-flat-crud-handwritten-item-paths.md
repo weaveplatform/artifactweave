@@ -2,7 +2,7 @@
 
 Status: Accepted (2026-12-10)
 
-Implementation status (2026-12-21): **implemented in P0 (Done 2026-10-12) and P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). The spec pipeline, strict routers and hand-written item handlers have route-ownership tests. P19 owns the vendor HEAD and base-URL comparison, and P20 owns the inventory and generated-client proofs ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)). The OpenAPI version decision (2026-12-20) is recorded below; the specs moved to OpenAPI 3.1.0 in P20 ([#2543](https://github.com/weaveplatform/artifactweave/issues/2543)).
+Implementation status (2026-12-21): **implemented in P0 (Done 2026-10-12) and P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). The spec pipeline, strict routers and hand-written item handlers have route-ownership tests. P19 owns the vendor HEAD and base-URL comparison, and P20 delivered the generated-client proofs before it was skipped ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)). The OpenAPI version decision (2026-12-20) is recorded below; the specs moved to OpenAPI 3.1.0 in P20 ([#2543](https://github.com/weaveplatform/artifactweave/issues/2543)).
 
 Checked against: Artifactory 7.161.32; audited against KB, Jira and client sources on
 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
@@ -210,7 +210,7 @@ Generated code (`*.gen.go`) is excluded from the coverage gate and from lint.
 The strict server gives compile-time proof that each flat operation has the required
 interface types. An embedded `UnimplementedStrict` can still answer 501, so it does not
 prove runtime implementation. The status/principal matrix and native acceptance supply
-that evidence; P20 reconciles generated stubs and missing routes with phase ownership
+that evidence; generated stubs and missing routes keep a phase owner in the capability roadmap
 under [0042](0042-capability-scope-and-supersession.md). One spec drives the test clients. Forcing the item-path and
 streaming operations through it would mean fighting the generator on every path; writing
 them by hand against chi keeps them readable and lets them stream. Keeping them in the

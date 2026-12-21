@@ -265,8 +265,8 @@ differences in the configuration model:
 P29–P33 retain the original native format requirements for Linux packages, language
 packages, native builds and plugins, data and models, and automation and source
 repositories. The capability roadmap credits their native protocol, metadata and
-permitted-class client proof to P9c, cross-peer convergence to P13 and the wider
-operation inventory to P20. P24 owns release bundles v2. Class restrictions that
+permitted-class client proof to P9c, cross-peer convergence to P13 and remaining
+operation gaps to their owning phases. P24 owns release bundles v2. Class restrictions that
 Artifactory imposes remain compatibility behavior.
 
 The [capability roadmap](../../implementation/capability-roadmap.md) records the

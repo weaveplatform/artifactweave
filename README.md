@@ -92,7 +92,7 @@ v0.2.x must be recreated ([schema migrations](docs/operations/configuration-refe
 
 The [capability roadmap](docs/implementation/capability-roadmap.md) keeps every identified
 capability in scope unless a newer capability supersedes it, with a documented replacement
-and migration path. P20 adds operation-level coverage tracking. A current 404/501 or a
+and migration path. A current 404/501 or a
 missing client test is a delivery gap with an owner, not a permanent exclusion.
 
 The [P8 exit gate](https://github.com/weaveplatform/artifactweave/actions/runs/39595603167)
@@ -109,7 +109,7 @@ claim of runtime support.
 | [docs/research/](docs/research/README.md) | Endpoint inventories, package protocols, Terraform and CLI compatibility, scope tiers, reference materials, open questions |
 | [docs/research/decisions/](docs/research/decisions/README.md) | Decision records |
 | [docs/implementation/](docs/implementation/plan.md) | Phases, milestones, definition of done, repository layout |
-| [Capability roadmap](docs/implementation/capability-roadmap.md) | Scope ownership, remaining gaps, supersession evidence and P20–P41 commitments |
+| [Capability roadmap](docs/implementation/capability-roadmap.md) | Scope ownership, remaining gaps, supersession evidence and P21–P41 commitments |
 | [docs/operations/](docs/operations/configuration-reference.md) | Install, verify and upgrade, configuration, reverse proxy, backup and restore, [monitoring and health](docs/operations/monitoring.md) |
 | [docs/security/threat-model.md](docs/security/threat-model.md) | Threat model |
 

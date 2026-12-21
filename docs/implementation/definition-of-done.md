@@ -35,7 +35,7 @@ qualification at its exit gate. Tooling details are in
 | Acceptance | Every required Linux native-client partition passes within its configured job and test deadlines. A feature that changes client-visible behaviour adds or updates a `.feature` file |
 | Security | `gosec` (through golangci) and `govulncheck` are clean. Stored secrets use `internal/platform/crypt` sealed columns; encrypted Terraform state uses sealed blobs. Nothing logs a credential |
 | Docs | Behaviour changes update the matching decision record in place and the relevant research or operations page. A new decision gets a new numbered record |
-| Capability ownership | Every new or deferred capability is mapped in the [capability roadmap](capability-roadmap.md), with an owning phase and acceptance criterion. Only evidenced supersession permits exclusion; P20 adds automated inventory enforcement |
+| Capability ownership | Every new or deferred capability is mapped in the [capability roadmap](capability-roadmap.md), with an owning phase and acceptance criterion. Only evidenced supersession permits exclusion. The roadmap is maintained by hand; there is no automated inventory check |
 | PR title | Conventional-commit title, checked by `pr-title-validation.yml`, so release-please can generate the changelog |
 
 ## Every phase
@@ -47,7 +47,7 @@ A phase is complete when:
 3. Its acceptance features are in `test/acceptance/features` and pass in CI.
 4. Its decision records are still accurate. Existing **Accepted** decisions retain their
    status; P18 reviews the remaining **Proposed** records for the initial sequence;
-   P20 to P41 decisions are reviewed with their phases and expanded qualification.
+   P21 to P41 decisions are reviewed with their phases and expanded qualification.
 5. Its documented capabilities agree with observed runtime and client behavior. Any work
    moved elsewhere has an explicit receiving phase and remains open there. A schema,
    generated stub, repository CRUD proof or client skip does not complete a capability.

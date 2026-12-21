@@ -459,8 +459,8 @@ Compliance Info (`GET /api/compliance/{repoKey}/{path}`), Pull/Push Replication
 (`POST /api/replication/{srcRepoKey}/{srcPath}`) and the legacy security API
 ([05](05-platform-identity-and-security-apis.md)).
 
-Deprecation alone does not exclude these contracts. P20 records a named replacement
-and compatibility/migration evidence before classifying supersession. Remaining
+Deprecation alone does not exclude these contracts. Supersession needs a named replacement
+and compatibility/migration evidence in the capability roadmap. Remaining
 search and archive-content APIs belong to P28, checksum migration to P36, replication
 and Folder Sync to P9/P37, and compliance behavior to P26/P27. Existing legacy
 configuration/authentication shims remain available while their replacements and

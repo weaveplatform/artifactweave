@@ -13,7 +13,7 @@ through the [#639 sign-off](../testing/phase9-signoff.md);
 entries for virtual resolution, peer federation, Distribution, cold-storage workflows
 and Workers describe later phases. An [I] label remains an
 unverified Artifactory comparison until its capture phase (P19 for the original scope,
-P20–P41 for the expanded work), even when artifactweave's behaviour is tested.
+P21–P41 for the expanded work), even when artifactweave's behaviour is tested.
 
 The 2026-10-21 [scope direction](capability-roadmap.md) means a deviation is not authority
 to discard a capability. Entries that limit a capability remain current behaviour until
