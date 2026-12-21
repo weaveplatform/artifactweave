@@ -985,6 +985,52 @@ func TestUnitValidateRejects(t *testing.T) {
 			want:   gapOpen + ": acceptance proves is empty",
 		},
 		{
+			name: "a consumer subject in none of the five forms",
+			mutate: func(f *fixture) {
+				f.addRow(consumerKind, consumerRow("graphql-type/catalog/package", nil))
+			},
+			want: "graphql-type/catalog/package: subject does not match the form of kind consumer",
+		},
+		{
+			name: "a consumer replacement that names no worker-action row",
+			mutate: func(f *fixture) {
+				f.addRow(consumerKind, consumerRow("plugin-point/download/altresponse",
+					map[string]string{"replacement": "worker-action NOT_AN_ACTION"}))
+			},
+			want: `plugin-point/download/altresponse: attribute "replacement" is "worker-action NOT_AN_ACTION", which names no worker-action row`,
+		},
+		{
+			name: "a consumer calls entry in neither form",
+			mutate: func(f *fixture) {
+				f.addRow(consumerKind, consumerRow("mcp-tool/x/tool", map[string]string{"calls": "GET /artifactory/api/repositories"}))
+			},
+			want: `mcp-tool/x/tool: attribute "calls" entry "GET /artifactory/api/repositories" is not operation <subject>, consumer <subject> or undocumented <description>`,
+		},
+		{
+			name: "a consumer package that is not a package directory under internal/",
+			mutate: func(f *fixture) {
+				f.addRow(consumerKind, consumerRow("graphql-field/catalog/package", map[string]string{"package": "cmd/artifactweave"}))
+			},
+			want: `graphql-field/catalog/package: attribute "package" is "cmd/artifactweave"; it is a package directory under internal/`,
+		},
+		{
+			name: "a consumer caller on a ui/ route the ledger lists",
+			mutate: func(f *fixture) {
+				f.addRow(consumerKind, consumerRow("ui/GET /ui/native-login", map[string]string{"caller": "browser"}))
+			},
+			after: func(t *testing.T, root string) {
+				writeFile(t, root, LedgerPath, `[{"route": "GET /ui/native-login", "state": "implemented"}]`+"\n")
+			},
+			want: `ui/GET /ui/native-login: attribute "caller" is for a route the API ledger lacks`,
+		},
+		{
+			name: "a consumer proof_phase other than P41",
+			mutate: func(f *fixture) {
+				f.addRow(consumerKind, consumerRow("mcp-tool/x/tool", map[string]string{"proof_phase": "P40"}))
+			},
+			want: `mcp-tool/x/tool: attribute "proof_phase" is "P40"; it is P41`,
+		},
+		{
 			name: "a file not in canonical form",
 			after: func(t *testing.T, root string) {
 				edit(t, root, gapsJSON, "  \"schema\": 1,", "    \"schema\": 1,")
@@ -1291,6 +1337,10 @@ func TestUnitKindTable(t *testing.T) {
 			"parity-exception": {
 				attrs: []string{"deviation", "operation"},
 			},
+			// INV-11 completes consumer.
+			"consumer": {
+				attrs: []string{"caller", "calls", "package", "proof_phase", "replacement"},
+			},
 		}[k.Name]
 		if k.UnitEvidence != want.unit || !slices.Equal(k.Attrs, want.attrs) ||
 			len(k.AttrRuntimes) != len(want.runtimes) {
@@ -1588,6 +1638,11 @@ const (
 	parityFinding  = "GET /access/api/v1/system/ping :: missing response 403"
 	parityRegister = "# Deviations\n\n## Section\n\n| DV-1 | a | b | c | d | e |\n"
 )
+
+// consumerRow returns an absent consumer row citing the fixture's open gap.
+func consumerRow(subject string, attrs map[string]string) Row {
+	return Row{Subject: subject, Schema: SchemaPresent, Runtime: RuntimeAbsent, Gap: gapOpen, Attrs: attrs}
+}
 
 // parityRow returns a parity-exception row with the runtime and attributes;
 // one that is not delivered cites the fixture's open gap.

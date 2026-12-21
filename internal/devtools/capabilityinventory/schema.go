@@ -319,7 +319,17 @@ var Kinds = []Kind{
 		Attrs:        []string{"topic"},
 		AttrRuntimes: map[string][]string{"topic": {RuntimeDelivered, RuntimePartial}},
 	},
-	{Name: "consumer", File: "consumers.json", Subject: anySubject, SubjectForm: anySubjectForm},
+	{
+		Name:        consumerKind,
+		File:        "consumers.json",
+		Subject:     anySubject,
+		SubjectForm: anySubjectForm,
+		// package is the placeholder package that will serve the consumer,
+		// calls an MCP tool's calls, replacement a plugin point's candidate
+		// Workers action, caller the consumer of a /ui/ route the ledger
+		// lacks, and proof_phase the phase a served tool's proof waits for.
+		Attrs: []string{"caller", "calls", "package", "proof_phase", "replacement"},
+	},
 	{
 		// One row per capability-limiting deviation whose disposition is a
 		// gap: these rows are what cite the DEV gaps. deviations.json holds
