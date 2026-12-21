@@ -244,12 +244,16 @@ func TestUnitSyncHandwrittenOperations(t *testing.T) {
 	}
 
 	// A reviewer decides the mount: JFrog documents it, and a format owns
-	// it. Both survive a sync in which the handler's symbol has moved.
+	// it, and a decision's hand-off is answered on it. All three survive a
+	// sync in which the handler's symbol has moved.
 	file := inv.Files[operationKind]
 	for i := range file.Rows {
 		if file.Rows[i].Subject == routeMount {
 			file.Rows[i].Schema, file.Rows[i].Runtime = SchemaAbsent, RuntimeBinding
 			file.Rows[i].CoveredBy = []string{formatBinding}
+			file.Rows[i].Attrs[attrHandoff] = "0038"
+			file.Rows[i].Attrs[attrApplicability] = ApplicabilityServed
+			file.Rows[i].Attrs[attrApplicabilityEvidence] = "S"
 		}
 	}
 	inv.Files[operationKind] = file
@@ -264,7 +268,8 @@ func TestUnitSyncHandwrittenOperations(t *testing.T) {
 	inv, _ = Load(dir)
 	got, _ := inv.Row(operationKind, routeMount)
 	if got.Schema != SchemaAbsent || got.Runtime != RuntimeBinding || !slices.Equal(got.CoveredBy, []string{formatBinding}) ||
-		got.Attrs["handler"] != movedHandler {
+		got.Attrs["handler"] != movedHandler || got.Attrs[attrHandoff] != "0038" ||
+		got.Attrs[attrApplicability] != ApplicabilityServed || got.Attrs[attrApplicabilityEvidence] != "S" {
 		t.Errorf("the mount after a sync that moved its handler: %+v", got)
 	}
 }

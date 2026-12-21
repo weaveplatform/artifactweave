@@ -50,7 +50,7 @@ documents none of the three, so all three stay out of P15 **[I]** and P19 captur
 The specification holds 78 operations for this decision: 61 under `/distribution`, 14
 under `/artifactory` (six under `/api/release`, eight under `/api/v1/bundle/retention`)
 and the three trusted-key operations under `/artifactory/api/security/keys/trusted`. P15
-implements 62 operations. The other 16 return 501 in the Distribution envelope,
+implements 63 operations. The other 15 return 501 in the Distribution envelope,
 and the [retained operations](#retained-operations) list their receiving phases.
 
 ## Decision
@@ -823,6 +823,17 @@ dependency stays explicit until its phase supplies the behavior.
 | `/distribution/api/v1/system/support/bundle` and `bundles` (create, list, read, update, delete, archive) | 6 | P38 |
 | `.../release_bundle/{name}/{version}/trigger_xray_scan` | 1 | P26 |
 
+Operations outside the specification, not served. JFrog's client source and the 7.146.7
+release notes show eight operations that neither the specification nor the reference
+holds. They answer 404 or 405, not 501, and are not among the fifteen above
+([`sources/distribution-operations.json`](../../implementation/capability-inventory/sources/distribution-operations.json)).
+
+| Operations | Source | Receiving phase | Gap |
+|---|---|---|---|
+| `PUT /distribution/api/v1/keys/pgp` | jfrog-client-go `SetSigningKeyService` **[S]** | P24 | GAP-DIST-0006 |
+| `POST /distribution/api/v1/keys/gpg`, and `GET`, `PUT` and `DELETE .../keys/gpg/{alias}` | `distribution_signing_key` and `distribution_vault_signing_key`, protocol `gpg` **[S]** | P24 | GAP-DIST-0006 |
+| `GET /artifactory/api/release/bundles/{name}/{version}/status` and `.../artifacts`, and the target-side `DELETE /artifactory/api/release/bundles/{name}/{version}` | 7.146.7 release notes **[I]** | P24 | GAP-DIST-0007 |
+
 ## Rationale
 
 Freezing the resolved artifact list at creation and signing the canonical manifest is what
@@ -876,8 +887,11 @@ Alternatives considered:
   Edge edition lacks stay available (DV-212).
 - `distribution` pairing needs peer protocol 1.2 on both sides; a 1.1 peer is refused as
   0021 refuses a 1.0 peer for the P14 use cases.
-- Release bundles v2 and their distribution operations remain unimplemented until P24;
-  P20 inventories the full operation set, including key, tracker and priority APIs.
+- Release bundles v2 and their distribution operations remain unimplemented until P24.
+  The full operation set, including key, tracker and priority APIs, is listed in
+  [`sources/distribution-operations.json`](../../implementation/capability-inventory/sources/distribution-operations.json):
+  the v2 distribution operations are GAP-DIST-0003, and the operations outside the
+  specification GAP-DIST-0006 and GAP-DIST-0007.
 - `archive=true` marks versions archived and keeps them, following Distribution 1.x
   (#2146). Whether 7.x does the same, and whether an archived version stays readable
   and distributable, is **[I]** on #216.
@@ -898,7 +912,7 @@ Alternatives considered:
   `artifactory_federated_releasebundles_repository` apply, plan clean and destroy. The
   release bundle and distribution webhook domains apply and commit their typed producer
   events; P19a qualifies their receiver-observed delivery.
-- The 16 retained operations answer 501 in the Distribution envelope.
+- The 15 retained operations answer 501 in the Distribution envelope.
 - Live comparison of the **[I]** items belongs to P19, not to this phase.
 
 ## References
