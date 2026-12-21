@@ -143,6 +143,7 @@ func TestUnitSecurityParseRefusals(t *testing.T) {
 	for doc, want := range map[string]string{
 		"security:\n  anonAccessToBuildInfosDisabled: true\n":                                       "security.anonAccessToBuildInfosDisabled is deprecated",
 		"security:\n  samlSettings: {bogus: 1}\n":                                                   "security.samlSettings: unknown field bogus",
+		"security:\n  oauthSettings: {bogus: 1}\n":                                                  "unknown field bogus",
 		"security:\n  hideUnauthorizedResources: null\n":                                            "security.hideUnauthorizedResources cannot be null",
 		"security:\n  hideUnauthorizedResources: 'true'\n":                                          "security.hideUnauthorizedResources must be a boolean",
 		"security:\n  hideUnauthorizedResources: {}\n":                                              "security.hideUnauthorizedResources must be a boolean",

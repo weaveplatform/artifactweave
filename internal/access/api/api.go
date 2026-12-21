@@ -25,6 +25,7 @@ type API struct {
 	LDAPGroups             LDAPGroupSettings
 	Crowd                  CrowdSettings
 	SAML                   SAMLSettings
+	OAuth                  OAuthSettings
 	Security               SecurityPolicies
 	IdentityApplier        IdentityApplier
 	// External publishes identities that SAML, OAuth, Crowd and HTTP SSO

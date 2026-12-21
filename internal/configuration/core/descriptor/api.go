@@ -51,6 +51,10 @@ type Deps struct {
 	// reads them for the export. A descriptor that names connections is
 	// refused without it; an export without it has no ldapSettings.
 	LDAP accessapi.LDAPSettings
+	// OAuth checks and writes the security section's oauthSettings. A
+	// descriptor that names them is refused without it. The export never
+	// carries them, as 7.161.26's SecurityType does not.
+	OAuth accessapi.OAuthSettings
 	// LDAPGroups checks and writes the security section's LDAP group
 	// settings. A descriptor that names them is refused without it. The
 	// export never carries them, as 7.161.26's SecurityType does not.

@@ -568,6 +568,30 @@ func (e NodeLocksStatus) Valid() bool {
 	}
 }
 
+// Defines values for OAuthProviderProviderType.
+const (
+	Cloudfoundry OAuthProviderProviderType = "cloudfoundry"
+	Github       OAuthProviderProviderType = "github"
+	Google       OAuthProviderProviderType = "google"
+	OpenId       OAuthProviderProviderType = "openId"
+)
+
+// Valid indicates whether the value is a known member of the OAuthProviderProviderType enum.
+func (e OAuthProviderProviderType) Valid() bool {
+	switch e {
+	case Cloudfoundry:
+		return true
+	case Github:
+		return true
+	case Google:
+		return true
+	case OpenId:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PackageTypeFederated.
 const (
 	PackageTypeFederatedAgentpackages      PackageTypeFederated = "agentpackages"
@@ -5494,6 +5518,51 @@ type NodeLocks struct {
 
 // NodeLocksStatus Required within this object. ok when the process reported, unreachable when it did not answer; an unreachable process may still hold leases that are not listed.
 type NodeLocksStatus string
+
+// OAuthProvider One OAuth SSO provider. The client secret is never part of it.
+type OAuthProvider struct {
+	// ApiUrl Required within this object. The provider's API URL.
+	ApiUrl string `json:"apiUrl"`
+
+	// AuthUrl Required within this object. The provider's authorization URL.
+	AuthUrl string `json:"authUrl"`
+
+	// Domain Optional within this object. The Google Workspace domain accepted for authentication; present for `google` providers only.
+	Domain *string `json:"domain,omitempty"`
+
+	// Enabled Required within this object. Whether the provider is enabled. Stored only until OAuth sign-in lands.
+	Enabled bool `json:"enabled"`
+
+	// Id Required within this object. The OAuth client ID.
+	Id string `json:"id"`
+
+	// Name Required within this object. The provider's name, which is its key in the descriptor.
+	Name string `json:"name"`
+
+	// ProviderType Required within this object. The provider type.
+	ProviderType OAuthProviderProviderType `json:"providerType"`
+
+	// TokenUrl Required within this object. The provider's token URL.
+	TokenUrl string `json:"tokenUrl"`
+}
+
+// OAuthProviderProviderType Required within this object. The provider type.
+type OAuthProviderProviderType string
+
+// OAuthSettings The OAuth SSO settings, as one read. Admin only.
+type OAuthSettings struct {
+	// AllowUserToAccessProfile Required within this object. Whether a user signed in through OAuth may edit their profile.
+	AllowUserToAccessProfile bool `json:"allowUserToAccessProfile"`
+
+	// Enabled Required within this object. The integration switch, which the descriptor spells `enableIntegration`. Stored only until OAuth sign-in lands.
+	Enabled bool `json:"enabled"`
+
+	// PersistUsers Required within this object. Whether users signed in through OAuth are stored.
+	PersistUsers bool `json:"persistUsers"`
+
+	// Providers Required within this object. Every provider by name, `[]` when there is none.
+	Providers []OAuthProvider `json:"providers"`
+}
 
 // PackageCleanupPolicyRequest Body for creating or replacing a package cleanup policy. A policy selects package versions by package type, repository, package name, age, download age, version count and properties, and deletes them on a schedule or on demand.
 type PackageCleanupPolicyRequest struct {
@@ -11800,6 +11869,13 @@ type ClientInterface interface {
 	// Queues a rebuild of package metadata from the packages in a local or federated NuGet repository, or from the verified cached packages of a remote repository, named by its key or its cache's. Requires Manage on the repository. Returns 200 with a plain-text acknowledgement once queued, without waiting for the rebuild. A different package type is rejected with 400. Reindexing virtual repositories is not implemented and answers 501.
 	CalculateNuGetRepositoryMetadata(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetOAuthSettings Get the OAuth SSO settings
+	//
+	// Returns the OAuth SSO settings, the read `artifactory_oauth_settings` (jfrog/artifactory 12.11.14) refreshes from. Admin only. The settings are the configuration descriptor's `security.oauthSettings`, and they are stored only, and nothing signs in with them until OAuth sign-in lands. No form of a provider's client secret is returned. `availableTypes`, which 7.x also lists, is left out because the provider ignores it and its contents are not documented.
+	//
+	// Corresponds with GET /api/oauth (the `GetOAuthSettings` operationId).
+	GetOAuthSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CalculateOpkgRepositoryMetadata performs a POST /api/opkg/reindex/{repoKey} (the `CalculateOpkgRepositoryMetadata` operationId) request.
 	//
 	// Rebuild the Packages and Release metadata in each Opkg feed from stored IPK packages. Waits for the work to finish unless async is 1. Requires Manage on the repository. Answers "Recalculating index for Opkg repository <repoKey> scheduled to run."
@@ -17745,6 +17821,23 @@ func (c *Client) CalculateNpmRepositoryMetadata(ctx context.Context, repoKey str
 // Queues a rebuild of package metadata from the packages in a local or federated NuGet repository, or from the verified cached packages of a remote repository, named by its key or its cache's. Requires Manage on the repository. Returns 200 with a plain-text acknowledgement once queued, without waiting for the rebuild. A different package type is rejected with 400. Reindexing virtual repositories is not implemented and answers 501.
 func (c *Client) CalculateNuGetRepositoryMetadata(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCalculateNuGetRepositoryMetadataRequest(c.Server, repoKey)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetOAuthSettings Get the OAuth SSO settings
+//
+// Returns the OAuth SSO settings, the read `artifactory_oauth_settings` (jfrog/artifactory 12.11.14) refreshes from. Admin only. The settings are the configuration descriptor's `security.oauthSettings`, and they are stored only, and nothing signs in with them until OAuth sign-in lands. No form of a provider's client secret is returned. `availableTypes`, which 7.x also lists, is left out because the provider ignores it and its contents are not documented.
+//
+// Corresponds with GET /api/oauth (the `GetOAuthSettings` operationId).
+func (c *Client) GetOAuthSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetOAuthSettingsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -30536,6 +30629,33 @@ func NewCalculateNuGetRepositoryMetadataRequest(server string, repoKey string) (
 	return req, nil
 }
 
+// NewGetOAuthSettingsRequest constructs an http.Request for the GetOAuthSettings method
+func NewGetOAuthSettingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/oauth"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCalculateOpkgRepositoryMetadataRequest constructs an http.Request for the CalculateOpkgRepositoryMetadata method
 func NewCalculateOpkgRepositoryMetadataRequest(server string, repoKey string, params *CalculateOpkgRepositoryMetadataParams) (*http.Request, error) {
 	var err error
@@ -42728,6 +42848,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CalculateNuGetRepositoryMetadataWithResponse(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*CalculateNuGetRepositoryMetadataResponse, error)
+
+	// GetOAuthSettingsWithResponse Get the OAuth SSO settings
+	//
+	// Returns the OAuth SSO settings, the read `artifactory_oauth_settings` (jfrog/artifactory 12.11.14) refreshes from. Admin only. The settings are the configuration descriptor's `security.oauthSettings`, and they are stored only, and nothing signs in with them until OAuth sign-in lands. No form of a provider's client secret is returned. `availableTypes`, which 7.x also lists, is left out because the provider ignores it and its contents are not documented.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/oauth (the `GetOAuthSettings` operationId).
+	GetOAuthSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetOAuthSettingsResponse, error)
 
 	// CalculateOpkgRepositoryMetadataWithResponse performs a POST /api/opkg/reindex/{repoKey} (the `CalculateOpkgRepositoryMetadata` operationId) request.
 	//
@@ -61323,6 +61452,100 @@ func (r CalculateNuGetRepositoryMetadataResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CalculateNuGetRepositoryMetadataResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetOAuthSettingsResponse429Headers the declared response headers of an HTTP 429 response for GetOAuthSettings
+type GetOAuthSettingsResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// GetOAuthSettingsResponse503Headers the declared response headers of an HTTP 503 response for GetOAuthSettings
+type GetOAuthSettingsResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type GetOAuthSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OAuthSettings
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *SecurityUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *SecurityForbidden
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *SecurityInternalServerError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetOAuthSettingsResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetOAuthSettingsResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetOAuthSettingsResponse) GetJSON200() *OAuthSettings {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetOAuthSettingsResponse) GetJSON401() *SecurityUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetOAuthSettingsResponse) GetJSON403() *SecurityForbidden {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetOAuthSettingsResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetOAuthSettingsResponse) GetJSON500() *SecurityInternalServerError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetOAuthSettingsResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetOAuthSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetOAuthSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetOAuthSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetOAuthSettingsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -86336,6 +86559,21 @@ func (c *ClientWithResponses) CalculateNuGetRepositoryMetadataWithResponse(ctx c
 	return ParseCalculateNuGetRepositoryMetadataResponse(rsp)
 }
 
+// GetOAuthSettingsWithResponse Get the OAuth SSO settings
+//
+// Returns the OAuth SSO settings, the read `artifactory_oauth_settings` (jfrog/artifactory 12.11.14) refreshes from. Admin only. The settings are the configuration descriptor's `security.oauthSettings`, and they are stored only, and nothing signs in with them until OAuth sign-in lands. No form of a provider's client secret is returned. `availableTypes`, which 7.x also lists, is left out because the provider ignores it and its contents are not documented.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/oauth (the `GetOAuthSettings` operationId).
+func (c *ClientWithResponses) GetOAuthSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetOAuthSettingsResponse, error) {
+	rsp, err := c.GetOAuthSettings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetOAuthSettingsResponse(rsp)
+}
+
 // CalculateOpkgRepositoryMetadataWithResponse performs a POST /api/opkg/reindex/{repoKey} (the `CalculateOpkgRepositoryMetadata` operationId) request.
 //
 // Rebuild the Packages and Release metadata in each Opkg feed from stored IPK packages. Waits for the work to finish unless async is 1. Requires Manage on the repository. Answers "Recalculating index for Opkg repository <repoKey> scheduled to run."
@@ -109720,6 +109958,118 @@ func ParseCalculateNuGetRepositoryMetadataResponse(rsp *http.Response) (*Calcula
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers CalculateNuGetRepositoryMetadataResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetOAuthSettingsResponse parses an HTTP response from a GetOAuthSettingsWithResponse call
+func ParseGetOAuthSettingsResponse(rsp *http.Response) (*GetOAuthSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetOAuthSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OAuthSettings
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest SecurityUnauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest SecurityForbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest SecurityInternalServerError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetOAuthSettingsResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetOAuthSettingsResponse503Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

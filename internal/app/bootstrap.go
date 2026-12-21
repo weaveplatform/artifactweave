@@ -105,6 +105,7 @@ func configurationOver(st *appsql.Store, installation configapi.Settings) config
 		LDAPGroups:      access.LDAPGroupSettingsOf(st, external),
 		Crowd:           access.CrowdSettingsOf(st),
 		SAML:            access.SAMLSettingsOf(st),
+		OAuth:           access.OAuthSettingsOf(st),
 		Security:        access.SecurityPoliciesOf(st),
 		StoragePolicies: artifacts.StoragePoliciesOf(st),
 		Projects:        access.ProjectsOf(st),

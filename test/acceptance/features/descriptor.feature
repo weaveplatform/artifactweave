@@ -592,3 +592,60 @@ Feature: Configuration descriptor
     # The XML export carries no crowdSettings: read them through Access.
     When I GET "/artifactory/api/system/configuration" as admin
     Then the response body does not contain "crowdSettings"
+
+  Scenario: OAuth providers applied through the descriptor read back through /api/oauth
+    Given a file "oauth-descriptor.yaml" with content:
+      """
+      security:
+        oauthSettings:
+          enableIntegration: true
+          persistUsers: true
+          allowUserToAccessProfile: false
+          oauthProvidersSettings:
+            corp:
+              name: corp
+              enabled: true
+              providerType: openId
+              id: corp-client
+              secret: oauth-private-fixture
+              apiUrl: https://idp.example.com/api
+              authUrl: https://idp.example.com/auth
+              tokenUrl: https://idp.example.com/token
+            workspace:
+              providerType: google
+              id: workspace-client
+              secret: oauth-private-fixture
+              apiUrl: https://idp.example.com/api
+              authUrl: https://idp.example.com/auth
+              tokenUrl: https://idp.example.com/token
+              domain: example.com
+          availabletypes: []
+          providers: []
+      """
+    When I PATCH descriptor file "oauth-descriptor.yaml" as admin
+    Then the response status is 200
+    When I GET "/artifactory/api/oauth" as admin
+    Then the response status is 200
+    And the JSON field "enabled" equals "true"
+    And the JSON field "providers" has 2 entries
+    And the JSON field "providers.0.name" equals "corp"
+    And the JSON field "providers.0.providerType" equals "openId"
+    And the JSON field "providers.1.domain" equals "example.com"
+    And the response body does not contain "oauth-private-fixture"
+    And the response body does not contain "secret"
+    When I GET "/artifactory/api/system/configuration" as admin
+    Then the response status is 200
+    And the response body does not contain "oauth"
+    When I PATCH "/artifactory/api/system/configuration" as admin with YAML:
+      """
+      security:
+        oauthSettings:
+          enableIntegration: false
+          persistUsers: false
+          allowUserToAccessProfile: false
+          oauthProvidersSettings: {}
+      """
+    Then the response status is 200
+    When I GET "/artifactory/api/oauth" as admin
+    Then the JSON field "enabled" equals "false"
+    And the JSON field "providers" has 0 entries

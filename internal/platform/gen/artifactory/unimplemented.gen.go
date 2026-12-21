@@ -690,6 +690,10 @@ func (UnimplementedStrict) CalculateNuGetRepositoryMetadata(context.Context, Cal
 	return nil, apierror.ErrNotImplemented
 }
 
+func (UnimplementedStrict) GetOAuthSettings(context.Context, GetOAuthSettingsRequestObject) (GetOAuthSettingsResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
 func (UnimplementedStrict) CalculateOpkgRepositoryMetadata(context.Context, CalculateOpkgRepositoryMetadataRequestObject) (CalculateOpkgRepositoryMetadataResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }

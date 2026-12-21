@@ -18,3 +18,18 @@ func TestUnitNativeOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestUnitLoopbackHost(t *testing.T) {
+	for _, h := range []string{"localhost", "127.0.0.1", "127.9.9.9", "::1"} {
+		if !api.LoopbackHost(h) {
+			t.Error("refused", h)
+		}
+	}
+	// Case matters: LOCALHOST was never loopback here. An address that is not
+	// loopback, a name that only ends in localhost and an empty host are not.
+	for _, h := range []string{"", "LOCALHOST", "localhost.example.com", "evil-localhost", "10.0.0.1", "example.com", "[::1]"} {
+		if api.LoopbackHost(h) {
+			t.Error("accepted", h)
+		}
+	}
+}

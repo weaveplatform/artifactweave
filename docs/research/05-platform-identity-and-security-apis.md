@@ -865,6 +865,65 @@ Local rules, each **[I]** and listed on [#216](https://github.com/weaveplatform/
 
 The descriptor's `security.crowdSettings` writes the same document.
 
+### OAuth SSO settings
+
+Sources: [OAuth SSO](https://docs.jfrog.com/administration/docs/oauth-sso) ("Enabling OAuth
+disables internal password authentication by default"),
+[Security Configurations in Artifactory YAML](https://docs.jfrog.com/installation/docs/security-configurations-in-artifactory-yaml.md)
+(the `oauthSettings` fields and the per-provider `providerType`, `id`, `secret`, `apiUrl`,
+`authUrl`, `tokenUrl`, `basicUrl` and `domain`), and the `jfrog/artifactory` provider 12.11.14
+`resource_artifactory_oauth_settings.go` (client-source facts). Implemented by OAUTH-01
+([#2625](https://github.com/weaveplatform/artifactweave/issues/2625)).
+
+This is the *human* OAuth SSO configuration. It is not the workload OIDC exchange
+(`/access/api/v1/oidc`, `access/core/oidc`), whose provider vocabulary is different and
+which this page's settings never touch (decision
+[0019](decisions/0019-human-authentication-tiers.md)).
+
+- **Stored; sign-in arrives with OAUTH-02.** The descriptor's `security.oauthSettings` is
+  accepted and stored, and nothing reads `enableIntegration` or a provider's `enabled`:
+  no `federated.Provider` is registered, no login path consults the settings, and the
+  internal password switch is not written, so "Enabling OAuth disables internal password
+  authentication by default" is OAUTH-02's step, not this one [I]. A stored, enabled
+  provider changes nothing a user can do.
+- **Write.** `artifactory_oauth_settings` creates, updates and deletes through
+  `PATCH /artifactory/api/system/configuration`, whose body (client-source fact) has the
+  single top-level key `security` holding `oauthSettings`. yaml.v3 writes the untagged
+  fields of the provider's structs under their lower-cased names, so each provider also
+  carries `name`, and the block carries `availabletypes: []` and `providers: []`. The
+  server accepts them when they equal the key or are empty, and refuses anything else.
+- **Fields.** `oauthSettings{enableIntegration, persistUsers, allowUserToAccessProfile,
+  oauthProvidersSettings.<name>{enabled, providerType: github|openId|google|cloudfoundry,
+  id, secret, apiUrl, authUrl, tokenUrl, domain}}`. `domain` is the Google Workspace domain,
+  required for `google` and refused for the other types; the provider's schema has no
+  `domain`, so Terraform configures three of the four types and the descriptor all four.
+  `basicUrl` (GitHub basic authentication) is refused as not planned, and so is every
+  UI-only setting with no documented YAML name (PKCE, Docker and npm login, default
+  provider, GitHub organization). `enabled` defaults true, the switches false.
+- **The provider set is whole [I].** A present `oauthProvidersSettings` is the complete
+  provider set: providers it does not name are deleted in the same transaction, `{}`
+  deletes all of them, and a `null` entry deletes one. The resource's delete body
+  (`oauthProvidersSettings: {}`) and every update that drops a provider need it, or the
+  next refresh would plan a change. The scalar switches merge: an omitted one keeps its
+  stored value. `oauthSettings: null` is refused.
+- **Validation (local engineering choices [I]).** `providerType` is one of the four;
+  `id` is required; `secret` is required on create, kept when an update omits it
+  (LDAP's manager-password rule) and refused when `""`; `authUrl`, `tokenUrl` and
+  `apiUrl` are required absolute URLs with a host and no credentials, `https`, or `http`
+  for `localhost` and loopback addresses only (decision 0019's local-development
+  exception, as `native_login.origin`).
+- **Read.** `GET /artifactory/api/oauth` (admin only, 401 anonymous, 403 otherwise,
+  rechecked inside its transaction) answers `{enabled, persistUsers,
+  allowUserToAccessProfile, providers[{name, enabled, providerType, id, apiUrl, authUrl,
+  tokenUrl, domain?}]}`, providers by name, `[]` when none. The provider takes
+  `client_secret` from state because 7.x returns a hash; artifactweave returns no form of
+  the secret [I]. `availableTypes` is left out: the provider ignores it and its 7.x
+  contents are not documented. The XML export carries no OAuth, as 7.161.26's
+  `SecurityType` has none.
+- **Storage.** One `oauth` configuration document per provider, keyed by name, with the
+  secret sealed as `secret`, and one `oauth_general` document `general`. Every write of a
+  provider draws a new random revision, which OAUTH-02's `Source.Snapshot` reads.
+
 ### External sign-in publication
 
 Every external identity provider (SAML, OAuth, Crowd, HTTP SSO) signs users in through

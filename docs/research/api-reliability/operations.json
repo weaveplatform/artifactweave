@@ -8406,6 +8406,38 @@
     ]
   },
   {
+    "route": "GET /artifactory/api/oauth",
+    "spec": "artifactory.openapi.yaml",
+    "operation_id": "getOAuthSettings",
+    "state": "implemented",
+    "contract": "Returns the OAuth SSO settings, the read `artifactory_oauth_settings` (jfrog/artifactory 12.11.14) refreshes from. Admin only. The settings are the configuration descriptor's `security.oauthSettings`, and they are stored only, and nothing signs in with them until OAuth sign-in lands. No form of a provider's client secret is returned. `availableTypes`, which 7.x also lists, is left out because the provider ignores it and its contents are not documented.",
+    "handler": "internal/access/adapters/http/oauth.go: SecurityAPI.GetOAuthSettings",
+    "direct_calls": [
+      "artgen.GetOAuthSettings200JSONResponse",
+      "artgen.OAuthProviderProviderType",
+      "o.Settings",
+      "s.internalError",
+      "s.oauthTx"
+    ],
+    "review_family": "content-and-configuration",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.providers[]"
+    ],
+    "pagination_execution": "not a collection",
+    "evidence": [
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
+    ]
+  },
+  {
     "route": "GET /artifactory/api/pods/{repoKey}/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
     "handler": "internal/app/router.go: internal/artifacts/ecosystem/cocoapods/http.handler.read-fm",
