@@ -1135,10 +1135,10 @@ func TestUnitKindTable(t *testing.T) {
 			t.Errorf("kind %q: file %q is repeated or a field is empty", k.Name, k.File)
 		}
 		files[k.File] = true
-		// INV-09 sets the worker-action and webhook-event forms, INV-05
-		// allows the format-class attributes and INV-02a and INV-02b the
-		// operation attributes; every other kind still has INV-01's: no attribute and
-		// the flag off.
+		// INV-09 sets the worker-action and webhook-event forms, INV-08 the
+		// inert-field form, INV-05 allows the format-class attributes and
+		// INV-02a and INV-02b the operation attributes; every other kind still
+		// has INV-01's: no attribute and the flag off.
 		want := map[string]struct {
 			attrs    []string
 			runtimes map[string][]string
@@ -1164,6 +1164,12 @@ func TestUnitKindTable(t *testing.T) {
 			},
 			"parity-exception": {
 				attrs: []string{"deviation", "operation"},
+			},
+			// INV-08 completes inert-field.
+			"inert-field": {
+				attrs:    []string{"disposition", "evidence_class", "reader"},
+				runtimes: map[string][]string{"disposition": {RuntimeDelivered}, "reader": {RuntimeDelivered}},
+				unit:     true,
 			},
 		}[k.Name]
 		if k.UnitEvidence != want.unit || !slices.Equal(k.Attrs, want.attrs) ||
@@ -1219,6 +1225,15 @@ func TestUnitKindTable(t *testing.T) {
 		{"provider-resource", "jfrog/artifactory/artifactory_local_npm_repository", false},
 		{"provider-resource", "artifactory_local_npm_repository", false},
 		{"provider-resource", "jfrog/artifactory/ephemeral/artifactory_x", false},
+		{"inert-field", "repository/xrayIndex", true},
+		{"inert-field", "repository/contentSynchronisation.statistics.enabled", true},
+		{"inert-field", "repository/maxUniqueTags@remote", true},
+		{"inert-field", "repository/ddebSupported@virtual/debian", true},
+		{"inert-field", "repository/maxUniqueTags@edge", false},
+		{"inert-field", "build-info/governance", true},
+		{"inert-field", "worker/version", true},
+		{"inert-field", "request/POST /artifactory/api/system/usage", true},
+		{"inert-field", "xrayIndex", false},
 		{"consumer", " padded", false},
 		{"consumer", "", false},
 	} {

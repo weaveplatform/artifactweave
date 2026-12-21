@@ -135,7 +135,11 @@
 // (Kind.AttrForms), and the gaps of every stub and refusal. INV-04 (#2550)
 // adds the parity sync, the operation and deviation attributes of a
 // parity-exception row with their rules, and the gap of every entry of
-// the parity baseline.
+// the parity baseline. INV-08 (#2552) sets the inert-field kind: its
+// subject forms, the disposition, reader and evidence_class attributes,
+// unit evidence and the kind file's reviewed_notes, with the rows of every
+// repo.Config field and the FIELD gaps; TestUnitStoredOnlyNotesAreMapped
+// holds the documents' stored-only notes to those rows.
 // The other rows arrive with the other P20 tickets.
 //
 // # Testing

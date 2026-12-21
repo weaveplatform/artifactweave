@@ -122,7 +122,9 @@ The table is implemented once in `internal/platform/httpkit/apierror`, selected 
 | MySQL, HA and general web console | SQLite/PostgreSQL and single-process runtime work; these broader capabilities do not | P34 database portability; P35 HA; P39 complete console; P21 only supplies login foundations |
 
 P20 reconciles every missing route, stub, stored-only feature and client resource into
-an operation-level ledger and adds the unmapped-gap check. On **2026-10-21**,
+an operation-level ledger and adds the unmapped-gap check. Fields that are stored without
+effect are rows of [`inert-fields.json`](../implementation/capability-inventory/inert-fields.json),
+each citing the gap of the phase that makes it effective. On **2026-10-21**,
 `api/parity-baseline.json` records **63 missing operations and 8 divergent operations**:
 61 missing Mission Control/MyJFrog/bridge/JFConnect operations, two project-scoped
 repository operations, and repository upstream-project fields in eight operation shapes.

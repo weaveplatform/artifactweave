@@ -187,6 +187,9 @@ type Kind struct {
 	// UnitEvidence is the unit_evidence flag: whether a TestUnit function
 	// resolves as evidence for the kind, beside TestAcc functions.
 	UnitEvidence bool
+	// ReviewedNotes says whether the kind's file may hold the kind-level
+	// field reviewed_notes.
+	ReviewedNotes bool
 }
 
 // anySubject is the pattern of a kind whose subject form a later ticket
@@ -267,7 +270,36 @@ var Kinds = []Kind{
 		Subject:     regexp.MustCompile(`^jfrog/[a-z0-9]+/(resource|data)/[a-z0-9_]+$`),
 		SubjectForm: "jfrog/<provider>/<resource or data>/<name>",
 	},
-	{Name: "inert-field", File: "inert-fields.json", Subject: anySubject, SubjectForm: anySubjectForm},
+	{
+		Name: "inert-field",
+		File: "inert-fields.json",
+		// A repository field path is its JSON name, dotted for a nested
+		// field; a scoped row names the class, and may name a package type,
+		// where the field is inert while the base row is delivered.
+		Subject: regexp.MustCompile(`^(repository/[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*` +
+			`(@(local|remote|virtual|federated)(/[a-z0-9]+)?)?` +
+			`|(build-info|worker)/[A-Za-z][A-Za-z0-9_.]*` +
+			`|request/[A-Z]+ /\S*)$`),
+		SubjectForm: "repository/<field path>[@<class>[/<package type>]], build-info/<field>, " +
+			"worker/<field> or request/<METHOD> <path>",
+		// reader is the code that acts on a delivered field, or derives a
+		// derived one; disposition marks a field the code derives and never
+		// stores; evidence_class is the class of the intended behaviour's
+		// source.
+		Attrs:        []string{"disposition", "evidence_class", "reader"},
+		AttrRuntimes: map[string][]string{"disposition": {RuntimeDelivered}, "reader": {RuntimeDelivered}},
+		AttrValues: map[string][]string{
+			"disposition":    {"derived"},
+			"evidence_class": {"S", "D", "KB", "J", "I"},
+		},
+		AttrForms: map[string]*regexp.Regexp{
+			"reader": regexp.MustCompile(`^[^\s#]+\.go#([A-Za-z_]\w*|\(\*?[A-Za-z_]\w*\)\.[A-Za-z_]\w*)$`),
+		},
+		// The claim is narrow, that a reader changes behaviour when the field
+		// changes, and the tests that show it are mostly package tests.
+		UnitEvidence:  true,
+		ReviewedNotes: true,
+	},
 	{
 		Name: "worker-action",
 		File: "worker-actions.json",

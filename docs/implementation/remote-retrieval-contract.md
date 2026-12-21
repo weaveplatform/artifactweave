@@ -589,8 +589,12 @@ not effective remote behavior. **Existing** names a reusable current control. Ev
 row includes a concrete implementation owner and success/denial/failure evidence; all
 rows additionally require [#637](https://github.com/weaveplatform/artifactweave/issues/637) create/update/read and secret-masking fixtures. Tests
 must assert upstream counts and persisted state, not only response status. [#639](https://github.com/weaveplatform/artifactweave/issues/639) cannot
-sign off an unimplemented P9 row. Phase-owned rows are intentionally still inert in P9;
-P20 must retain their capability ledger entries until their receiving phase closes them.
+sign off an unimplemented P9 row. Phase-owned rows are intentionally still inert in P9.
+Whether anything acts on each field is recorded in
+[`inert-fields.json`](capability-inventory/inert-fields.json): a field nothing reads is an
+`inert` row citing the gap of the phase that makes it effective, and
+`TestUnitEveryConfigFieldIsInventoried` (`internal/artifacts/api/repo`) fails when a field has
+no row.
 
 | Fields | Baseline; runtime/storage/security owner | Success / denial / failure and invalidation evidence |
 |---|---|---|
@@ -599,10 +603,10 @@ P20 must retain their capability ledger entries until their receiving phase clos
 | `projectKey`, `environments` | Stored project association; [#614](https://github.com/weaveplatform/artifactweave/issues/614) design, P11/#487 authorization closure | [#616](https://github.com/weaveplatform/artifactweave/issues/616) tagged source seam tests; P11 cross-project read-only/read-write, unshare and deletion tests. P9 does not claim sharing works. |
 | `includesPattern`, `excludesPattern`, `blackedOut` | Existing read policy, [#616](https://github.com/weaveplatform/artifactweave/issues/616)/#621 integration | Allowed request fetches; denied/blackout makes zero calls even on cache hit; policy change during fetch fences response. |
 | `repoLayoutRef`, `remoteRepoLayoutRef` | Existing layout parsing, upstream mapping stored; [#616](https://github.com/weaveplatform/artifactweave/issues/616)/#625, [#213](https://github.com/weaveplatform/artifactweave/issues/213) | Mapped artifact/version lookup; malformed/unrepresentable path denied before I/O; layout change advances generation. |
-| `propertySets` | Existing property-set association; [#619](https://github.com/weaveplatform/artifactweave/issues/619)/#634 | Cached item/property behavior; unauthorized annotation fails; sync failure retains prior complete properties. |
+| `propertySets` | Stored without effect: no property set constrains an item's properties (GAP-FIELD-0003, P28); [#619](https://github.com/weaveplatform/artifactweave/issues/619)/#634 | Cached item/property behavior; unauthorized annotation fails; sync failure retains prior complete properties. |
 | `priorityResolution` | Stored selection flag; P10 | Ordered/priority merge and permission filtering; P9 must not reorder one-source responses. |
 | `downloadRedirect`, `cdnRedirect`, `signedUrlTtl` | Existing delivery machinery/read-only TTL, which a read gives as `90` when unset (`Full`, [#1479](https://github.com/weaveplatform/artifactweave/issues/1479)); [#621](https://github.com/weaveplatform/artifactweave/issues/621) | Cold fill then warm signed delivery yields same bytes; unauthorized request gets no signed URL; signing/backend failure preserves cache. |
-| `primaryKeyPairRef`, `secondaryKeyPairRef` | Existing signing keys, remote use adapter-specific; [#630](https://github.com/weaveplatform/artifactweave/issues/630)/#632 preserve upstream signatures | Rotation cannot re-sign foreign content or trust stale credentials; invalid provenance/checksum fails. P23/P28 own new signing surfaces, P29/P30 later formats. |
+| `primaryKeyPairRef`, `secondaryKeyPairRef` | Existing signing keys for `primaryKeyPairRef`; nothing signs with `secondaryKeyPairRef` (GAP-FIELD-0011, P29); remote use adapter-specific; [#630](https://github.com/weaveplatform/artifactweave/issues/630)/#632 preserve upstream signatures | Rotation cannot re-sign foreign content or trust stale credentials; invalid provenance/checksum fails. P23/P28 own new signing surfaces, P29/P30 later formats. |
 | `xrayIndex`, `xrayDataTtl` | Stored/read-only metadata; P26 | Scanner/index/TTL success and denied/failing scanner proofs belong P26; no P9 scanning claim. |
 | `url` | Stored; [#617](https://github.com/weaveplatform/artifactweave/issues/617) transport, [#618](https://github.com/weaveplatform/artifactweave/issues/618) destination policy, [#619](https://github.com/weaveplatform/artifactweave/issues/619) generation | HTTP/HTTPS fetch; reject unsupported/traversing destination; source rotation cannot reuse prior source bytes. |
 | `username`, `password`, `enableTokenAuthentication` | Sealed/masked config; [#618](https://github.com/weaveplatform/artifactweave/issues/618) Basic/Bearer, [#623](https://github.com/weaveplatform/artifactweave/issues/623) Docker challenge | Correct auth vs wrong credentials; no caller credential forwarding; rotation invalidates clients/flights/cache identity. |
@@ -653,8 +657,9 @@ Fields exclusively for virtual aggregation (`repositories`, `defaultDeploymentRe
 `useNamespaces`, `debianDefaultArchitectures`, `p2Urls`) belong P10 and the relevant
 format phase; `members` belongs P13, `encryptStates` to the implemented local Terraform
 backend, and `forceMetadataNameVersion`/`forceNonDuplicateChart` to local Helm admission.
-Their presence in a shared JSON model is not a new P9 remote capability. Future keys
-absent from this baseline must enter P20's ledger with an implementation owner.
+Their presence in a shared JSON model is not a new P9 remote capability. A key added to
+`repo.Config` gets its row in `inert-fields.json` in the same change, or
+`TestUnitEveryConfigFieldIsInventoried` fails.
 
 ## Adapter and phase handoffs
 

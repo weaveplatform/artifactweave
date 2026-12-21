@@ -53,7 +53,7 @@ One file per kind. Unknown keys are rejected everywhere.
 | `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
 | `client-workflow` | `client-workflows.json` | `<package type>/<L, R, V or F>/<publish or install>` for a format cell, which the client guard checks. Otherwise non-empty with no leading or trailing space, until the tickets that add the finer workflow rows set their forms | no | off | none |
 | `provider-resource` | `provider-resources.json` | `jfrog/<provider>/resource/<name>` or `jfrog/<provider>/data/<name>`, the name as the provider spells it | no | off | none |
-| `inert-field` | `inert-fields.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
+| `inert-field` | `inert-fields.json` | `repository/<field>`, a JSON name of `repo.Config` with nested names dotted (`contentSynchronisation.source.originAbsenceDetection`), optionally `@<class>` or `@<class>/<package type>` for a scoped row; `build-info/<field>`; `worker/<field>`; `request/<METHOD> <path>` for a request body | no | on | `disposition` (`derived`, a `delivered` row only), `reader` (a `delivered` row only), `evidence_class`; see [Inert fields](#inert-fields) |
 | `worker-action` | `worker-actions.json` | `<ACTION NAME>` as the Workers catalogue spells it, aliases included: upper case with underscores | no | on | `ticket`, `scenario`, `phase` (an `absent` row only) |
 | `webhook-event` | `webhook-events.json` | `<domain>/<event_type>`, or `<domain>` for a domain that accepts any event type (`curation`) | no | off | `topic` (a `delivered` or `partial` row only) |
 | `consumer` | `consumers.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
@@ -85,6 +85,30 @@ Neither kind has a machine contract: the specifications declare the worker and s
 operations, not the events that fire, so `schema` is `not-applicable` on every row. No gap of
 either kind is owned by a phase that the plan's Build status reports as done or qualified
 (`TestUnitNoEventGapIsOwnedByAClosedPhase`).
+
+### Inert fields
+
+`inert-fields.json` has one base row `repository/<field>` per field of `repo.Config`, nested
+fields included. A field something reads is `delivered`: `reader` is `<file>.go#<symbol>`, a
+function outside `internal/artifacts/api/repo` that selects the field, and the evidence is a test
+of the behaviour it drives. A field computed on every read and never stored is `delivered` with
+`disposition` `derived`, and its reader may be in the model package. A field stored without effect
+is `inert`, citing the gap of the phase that makes it effective, and `evidence_class` is the
+research mark for what 7.x does with it. A field that is effective on some classes or package
+types and inert on another has a scoped row `repository/<field>@<class>[/<type>]` for each inert
+scope beside its base row. `request/<METHOD> <path>` rows are request bodies the server accepts
+and discards; they cite the gap of the operation's row.
+
+`TestUnitEveryConfigFieldIsInventoried` (`internal/artifacts/api/repo`) fails when a field has no
+base row, a row names no field, a reader does not select its field or a scoped row names an
+unknown class or type. Its evidence is `TestUnit` functions as well as `TestAcc`, so
+`unit_evidence` is on for the kind.
+
+`reviewed_notes` lists the notes of fields without effect in `docs/**/*.md` and `repo.go` that no row accounts
+for, each `{path, phrase, identifier, reason}`: a Java class or metadata file the note cites, or a
+note with no field to name. `TestUnitStoredOnlyNotesAreMapped` (`internal/devtools/capabilityinventory`)
+fails when a note's backticked identifier has neither a row nor a reviewed note, and when a
+reviewed note matches no line.
 
 ### Deviations
 

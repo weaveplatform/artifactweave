@@ -49,6 +49,9 @@ var (
 	// identifier is a backticked name a row could account for: a field, an
 	// action, a path. A JSON literal or a number is a value, not a name.
 	identifier = regexp.MustCompile(`^[A-Za-z_./][A-Za-z0-9_./{}-]*$`)
+	// jsonLiterals look like names but are the values a note quotes, such
+	// as a default of `false`.
+	jsonLiterals = []string{"true", "false", "null"}
 )
 
 // scanNoteLines returns every line of the scanned files that holds a phrase,
@@ -96,7 +99,7 @@ func matchNote(path string, line int, text string) (noteLine, bool) {
 	}
 	l := noteLine{path: path, text: text, phrase: storedPhrases[i], line: line}
 	for _, m := range backticked.FindAllStringSubmatch(text, -1) {
-		if identifier.MatchString(m[1]) && !slices.Contains(l.identifiers, m[1]) {
+		if identifier.MatchString(m[1]) && !slices.Contains(jsonLiterals, m[1]) && !slices.Contains(l.identifiers, m[1]) {
 			l.identifiers = append(l.identifiers, m[1])
 		}
 	}

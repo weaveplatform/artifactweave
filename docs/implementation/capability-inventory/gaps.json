@@ -945,6 +945,265 @@
       "status": "open"
     },
     {
+      "id": "GAP-FIELD-0001",
+      "title": "Xray indexing settings of a repository",
+      "current": "xrayIndex and xrayDataTtl are accepted, stored and returned; nothing indexes or scans the repository, and no data expires by the TTL.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/createrepository.md",
+        "docs/research/10-scope-and-tiers.md"
+      ],
+      "phase": "P26",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/xray.feature",
+        "anchor": "a repository with xrayIndex on is indexed and its artifacts are scanned",
+        "proves": "Turning xrayIndex on makes the repository's artifacts scanned, and off stops it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0002",
+      "title": "Curation and pass-through flags of a remote repository",
+      "current": "curated, passThrough and sendContext are accepted, stored and returned; no policy is applied to a remote fetch and no caller context is sent upstream.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/remote-repositories.md",
+        "docs/implementation/remote-retrieval-contract.md#field-ownership-and-required-evidence"
+      ],
+      "phase": "P27",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/curation.feature",
+        "anchor": "a curated remote repository blocks a package the policy refuses",
+        "proves": "A curated remote refuses a package a Curation policy blocks, and passThrough and sendContext change what the upstream receives."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0003",
+      "title": "Property sets of a repository",
+      "current": "propertySets is accepted, stored and returned; no property set constrains the properties of the repository's items.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/local-repositories.md",
+        "docs/research/03-repository-configuration-model.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/property_sets_test.go",
+        "anchor": "TestAccPropertySetsConstrainItemProperties",
+        "proves": "A property set named by the repository refuses an item property value the set does not allow."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0004",
+      "title": "Signed URL lifetime of a repository",
+      "current": "signedUrlTtl is accepted and stored and reads as 90 when unset; a signed download URL takes the server's lifetime, not the repository's.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/getrepositoryconfigurationv2.md",
+        "docs/research/03-repository-configuration-model.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/redirect_test.go",
+        "anchor": "TestAccRedirectSignedURLLifetimeIsTheRepositorys",
+        "proves": "A signed download URL of the repository expires after its signedUrlTtl."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0005",
+      "title": "RPM file lists and group files",
+      "current": "enableFileListsIndexing and yumGroupFileNames are accepted, stored and returned; the repodata has no filelists.xml and lists no group file.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/rpm-repositories.md",
+        "docs/research/03-repository-configuration-model.md"
+      ],
+      "phase": "P29",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/rpm.feature",
+        "anchor": "dnf reads the file lists and group file of a repository with both set",
+        "proves": "With the two settings, the repodata carries filelists.xml and the named group file, and dnf reads both."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0006",
+      "title": "Composer v1 indexing",
+      "current": "enableComposerV1Indexing is accepted, stored and returned; only the Composer v2 metadata is served.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/createrepository.md",
+        "docs/research/03-repository-configuration-model.md"
+      ],
+      "phase": "P30",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/composer.feature",
+        "anchor": "a Composer 1 client installs from a repository with v1 indexing on",
+        "proves": "A Composer 1 client resolves and installs from a repository with the flag on, and not with it off."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0007",
+      "title": "NuGet normalized versions",
+      "current": "enableNormalizedVersion is accepted, stored and returned, and a virtual repository that sets it refuses members without it; no version is normalized.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/createrepository.md",
+        "docs/research/03-repository-configuration-model.md"
+      ],
+      "phase": "P30",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/nuget.feature",
+        "anchor": "a NuGet repository with normalized versions serves a package by its normalized version",
+        "proves": "A NuGet client resolves a package by its normalized version when the flag is on."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0008",
+      "title": "Hugging Face ML repository layout",
+      "current": "mlRepoLayout is accepted, stored and returned; the repository keeps one layout whatever it says.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/createrepository.md",
+        "docs/research/03-repository-configuration-model.md"
+      ],
+      "phase": "P32",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/huggingface.feature",
+        "anchor": "a Hugging Face repository with the ML layout stores and serves a model in it",
+        "proves": "With mlRepoLayout on, a model is stored and served in the ML layout, and a legacy repository migrates to it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0009",
+      "title": "Git index of Cargo repositories",
+      "current": "cargoInternalIndex and gitRegistryUrl are accepted, stored and returned; Cargo is served through the sparse index alone.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/cargo-repositories.md",
+        "docs/research/03-repository-configuration-model.md",
+        "docs/operations/cargo.md"
+      ],
+      "phase": "P30",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/cargo.feature",
+        "anchor": "cargo resolves a crate through a remote repository's Git index",
+        "proves": "A Cargo client using the Git index protocol resolves through the configured index."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0010",
+      "title": "Specs Git repository of CocoaPods remotes",
+      "current": "podsSpecsRepoUrl is accepted, stored and returned; a CocoaPods remote reads the CDN index alone.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/cocoapods-repositories",
+        "docs/research/03-repository-configuration-model.md",
+        "docs/testing/cocoapods.md"
+      ],
+      "phase": "P31",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/cocoapods.feature",
+        "anchor": "pod resolves a spec through a remote repository's Specs Git repository",
+        "proves": "A CocoaPods client resolves a pod through the remote's Specs Git repository."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0011",
+      "title": "Secondary signing key of a repository",
+      "current": "secondaryKeyPairRef is checked to name a key pair and stored; no metadata is signed with it.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/debian-repositories.md",
+        "docs/research/03-repository-configuration-model.md"
+      ],
+      "phase": "P29",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/debian.feature",
+        "anchor": "apt verifies a Release signed with the secondary key during a key rotation",
+        "proves": "The repository's metadata is signed with both keys, so a client that trusts either verifies it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0012",
+      "title": "Schema-1 manifest pushes when blockPushingSchema1 is off",
+      "current": "blockPushingSchema1 is accepted, stored and returned; every schema-1 push is refused whatever it says (DV-034).",
+      "contract": [
+        "docs/implementation/deviations.md",
+        "https://jfrog.atlassian.net/browse/RTFACT-29415",
+        "docs/research/03-repository-configuration-model.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/docker.feature",
+        "anchor": "a schema-1 push is accepted by a repository with blockPushingSchema1 off",
+        "proves": "A schema-1 manifest push succeeds when the flag is off and is refused when it is on."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0013",
+      "title": "Tag limit of a Docker remote repository",
+      "current": "maxUniqueTags is accepted, stored and returned on a remote; no cached tag of a remote is removed by it.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/remote-repositories.md",
+        "docs/research/03-repository-configuration-model.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/docker/remote_tags_test.go",
+        "anchor": "TestAccRemoteDockerMaxUniqueTagsRemovesTheOldestCachedTags",
+        "proves": "A remote Docker repository keeps at most maxUniqueTags cached tags of an image."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0014",
+      "title": "Debian debug packages on remote and virtual repositories",
+      "current": "ddebSupported is accepted, stored and returned on a Debian remote or virtual repository; neither indexes debug packages by it.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/debian-repositories.md",
+        "docs/research/03-repository-configuration-model.md"
+      ],
+      "phase": "P29",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/debian.feature",
+        "anchor": "apt installs a debug package through a virtual repository with ddebSupported on",
+        "proves": "A virtual and a remote Debian repository with the flag on serve the debug packages' index."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0015",
+      "title": "Force authentication on a P2 remote repository",
+      "current": "forceP2Authentication is accepted, stored and returned on a P2 remote; an anonymous request is not challenged.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/createrepository.md",
+        "docs/research/03-repository-configuration-model.md",
+        "docs/testing/p2.md#anonymous-access-and-force-authentication"
+      ],
+      "phase": "P31",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/p2/force_authentication_test.go",
+        "anchor": "TestAccP2ForceAuthenticationOnARemote",
+        "proves": "A P2 remote with the flag on answers an anonymous request 401 with the Basic challenge."
+      },
+      "status": "open"
+    },
+    {
       "id": "GAP-FMT-0001",
       "title": "agentplugins signed Evidence on publish and native Claude Code install",
       "current": "jf agent plugins publish, install and update work against a local repository for the Cursor and VS Code harnesses; plugins carry no signed Evidence, and the Claude Code marketplace is checked over HTTP only, not with a native Claude Code install.",

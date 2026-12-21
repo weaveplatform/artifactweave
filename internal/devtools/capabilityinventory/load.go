@@ -2,6 +2,7 @@ package capabilityinventory
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -210,6 +211,14 @@ func Canonical(name string, v any) ([]byte, error) {
 			file.Rows = []Row{}
 		}
 		slices.SortStableFunc(file.Rows, func(a, b Row) int { return strings.Compare(a.Subject, b.Subject) })
+		file.ReviewedNotes = slices.Clone(file.ReviewedNotes)
+		slices.SortStableFunc(file.ReviewedNotes, func(a, b ReviewedNote) int {
+			return cmp.Or(
+				strings.Compare(a.Path, b.Path),
+				strings.Compare(a.Phrase, b.Phrase),
+				strings.Compare(a.Identifier, b.Identifier),
+			)
+		})
 		v = file
 	case GapFile:
 		sortGaps(&file)
