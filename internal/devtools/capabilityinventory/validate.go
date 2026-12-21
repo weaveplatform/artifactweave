@@ -342,6 +342,7 @@ func (v *validator) kindFile(k Kind, file KindFile) {
 	if file.Kind != k.Name {
 		v.report(k.File, "", "kind %q does not match the file, which holds kind %q", file.Kind, k.Name)
 	}
+	v.reviewedNotes(k, file.ReviewedNotes)
 	if len(file.ReviewedLimitations) != 0 && !k.ReviewedLimitations {
 		v.report(k.File, "", "kind %s has no reviewed_limitations", k.Name)
 	}
@@ -362,9 +363,35 @@ func (v *validator) kindFile(k Kind, file KindFile) {
 	}
 }
 
+// reviewedNotes checks the kind-level reviewed_notes: only a kind whose
+// flag is on has them, and each names a repository path, a phrase and the
+// reason no row accounts for the note. Whether the note's line still exists
+// is the stored-notes test's, which scans the documents.
+func (v *validator) reviewedNotes(k Kind, notes []ReviewedNote) {
+	if len(notes) != 0 && !k.ReviewedNotes {
+		v.report(k.File, "", "kind %s has no reviewed_notes", k.Name)
+		return
+	}
+	for i, n := range notes {
+		subject := "reviewed_notes[" + strconv.Itoa(i) + "]"
+		if !repoPath(n.Path) {
+			v.report(k.File, subject, "path %q is not a repository path", n.Path)
+		}
+		if strings.TrimSpace(n.Phrase) == "" {
+			v.report(k.File, subject, "phrase is empty")
+		}
+		if strings.TrimSpace(n.Reason) == "" {
+			v.report(k.File, subject, "reason is empty; a reviewed note says why no row accounts for it")
+		}
+	}
+}
+
 func (v *validator) row(k Kind, subject string, r Row) {
 	if !k.Subject.MatchString(r.Subject) {
 		v.report(k.File, subject, "subject does not match the form of kind %s: %s", k.Name, k.SubjectForm)
+	}
+	if limit, limited := k.RuntimeSubjects[r.Runtime]; limited && !limit.Subject.MatchString(r.Subject) {
+		v.report(k.File, subject, "runtime %s is allowed only on %s", r.Runtime, limit.Form)
 	}
 	if !slices.Contains(SchemaValues, r.Schema) {
 		v.report(k.File, subject, "unknown schema value %q", r.Schema)

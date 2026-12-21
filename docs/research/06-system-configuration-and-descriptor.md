@@ -392,18 +392,21 @@ https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd.
 
 ### Top-level elements (XSD order)
 
-`repositoriesGeneralConfig`, `serverName`, `offlineMode`, `fileUploadMaxSizeMb`,
-`dateFormat`, `addons`, `mailServer`, `xrayConfig`, `security`, `backups`, `indexer`,
+`repositoriesGeneralConfig`, `forceNativeDbLocksMechanismInAutoMode`,
+`useOnlyTokenForIdentifyingXrayUser`, `serverName`, `offlineMode`, `fileUploadMaxSizeMb`,
+`revision`, `addons`, `mailServer`, `xrayConfig`, `security`, `backups`, `indexer`,
 `localRepositories`, `remoteRepositories`, `virtualRepositories`, `federatedRepositories`,
 `releaseBundlesRepositories`, `proxies`, `reverseProxies`, `propertySets`,
 `systemProperties`, `urlBase`, `federatedRepoUrlBase`, `footer`, `repoLayouts`,
 `remoteReplications`, `localReplications`, `gcConfig`, `cleanupConfig`,
 `virtualCacheCleanupConfig`, `quotaConfig`, `folderDownloadConfig`, `trashcanConfig`,
 `itemsBrowserPagingSize`, `replicationsConfig`, `sumoLogicConfig`, `releaseBundlesConfig`,
-`signedUrlConfig`, `downloadRedirectConfig`, `eula`, `subscription`, `keyPairs`,
-`retentionSettings`, `authentication`.
+`rlmConfig`, `signedUrlConfig`, `downloadRedirectConfig`, `eula`, `subscription`, `keyPairs`,
+`retentionSettings`, `authentication`: 46 elements in the XSD published on 2026-10-19
+(namespace 3.4.8) [D]. `dateFormat`, which the YAML general page still documents, is no
+longer one of them.
 
-`systemMessageConfig` is not an XSD element: the published `artifactory.xsd` (namespace
+`systemMessageConfig` is not an XSD element either: the published `artifactory.xsd` (namespace
 3.4.8) has no `systemMessage` type, while the YAML page documents the section ([D]
 https://docs.jfrog.com/installation/docs/artifactory-yaml-configuration.md, "General
 Configuration"). It is accepted by `PATCH` and absent from the XML descriptor.
@@ -674,7 +677,7 @@ refusal, so a PATCH applies to the next refusal on every instance.
 - `PATCH` applies `localRepositories`, `remoteRepositories`, `virtualRepositories`,
   `federatedRepositories`, `proxies`, `propertySets`, `repoLayouts`, `gcConfig`,
   `quotaConfig`, `trashcanConfig`, `downloadRedirectConfig`, `mailServer`, `urlBase`,
-  `backups`, `systemMessageConfig`, the `security.anonAccessEnabled` and
+  `federatedRepoUrlBase`, `backups`, `systemMessageConfig`, the `security.anonAccessEnabled` and
   `security.hideUnauthorizedResources` settings, the
   `security.userLockPolicy` and `security.passwordSettings` policies, the
   `security.ldapSettings` connections and the `security.ldapGroupSettings` group settings
@@ -690,8 +693,12 @@ refusal, so a PATCH applies to the next refusal on every instance.
   ([plan](../implementation/plan.md)). Stored federated repository configuration does
   not establish P13 peer synchronization. P36 completes scheduled backup and migration workflows;
   human identity settings follow P21/P22, and product settings follow their owners in the
-  [capability roadmap](../implementation/capability-roadmap.md). P20 inventories the
-  descriptor/XSD fields individually so a named section cannot conceal an unowned gap.
+  [capability roadmap](../implementation/capability-roadmap.md). Each section, and each
+  field of an applied section, is a row of
+  [`inert-fields.json`](../implementation/capability-inventory/inert-fields.json) that is
+  delivered, refused or inert with its gap, held to the parser's applied list and to
+  [`sources/descriptor-schema.json`](../implementation/capability-inventory/sources/descriptor-schema.json)
+  by `TestUnitEveryDescriptorSectionAndFieldIsInventoried`.
   A 200 for an unapplied section would tell a pipeline that configuration
   is in force when it is not. Unsupported contents are not stored, including any secrets.
   PRJ-04 supplies the narrow documented singleton `mailServer` fields needed for quota

@@ -170,6 +170,13 @@
 // their rules, the rows of Distribution's operations outside the
 // specification and of the format contracts five decisions handed to P20,
 // and the two hand-written source files.
+// INV-08 (#2552) sets the inert-field kind: its
+// subject forms, the disposition, reader and evidence_class attributes,
+// unit evidence and the kind file's reviewed_notes, with the rows of every
+// repo.Config field and the FIELD gaps; TestUnitStoredOnlyNotesAreMapped
+// holds the documents' stored-only notes to those rows. INV-08b (#2557)
+// adds the descriptor subject forms, the source attribute, the limit of
+// runtime refused to them and sources/descriptor-schema.json.
 // API-01 (#2394) removes the ledger resolver: each served operation's row
 // cites the test that holds its status rows, and an evidence path that is
 // the ledger is a problem.
