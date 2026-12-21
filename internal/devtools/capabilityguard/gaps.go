@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/devtools/capabilityinventory"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 )
 
 // The item kinds of the gap guard, as a problem names them.
@@ -82,6 +83,12 @@ var notRefusals = map[string]string{
 	"internal/platform/httpkit/apierror/apierror.go#defaultCode":  "maps the status to the code UNSUPPORTED",
 	"internal/app/router.go#notSupported":                         "the helper; its call sites are the items",
 	"internal/app/router.go#handwrittenStub":                      "the helper; its call sites are the items",
+	// A 501 an upstream sent, or one built for an upstream's failure, is
+	// not artifactweave declining anything (INV-03, #2556).
+	"internal/artifacts/adapters/http/pkgroute/source.go#SourceError":                "maps a source's unsupported answer to the status",
+	"internal/artifacts/adapters/upstream/client.go#(*Client).fetch":                 "reads the status an upstream sent to choose a fallback request",
+	"internal/artifacts/core/remote/discovery.go#discoveryMappingError":              "builds the error for an upstream protocol failure",
+	"internal/artifacts/ecosystem/docker/remote_probe.go#(*RegistryContent).Missing": "reads the status an upstream registry sent",
 }
 
 var (
@@ -156,6 +163,7 @@ func readJSON(root, rel string, v any) error {
 func ledgerItems(root string) ([]Item, error) {
 	var rows []struct {
 		Route   string `json:"route"`
+		Spec    string `json:"spec"`
 		State   string `json:"state"`
 		Handler string `json:"handler"`
 	}
@@ -165,12 +173,28 @@ func ledgerItems(root string) ([]Item, error) {
 	if len(rows) == 0 {
 		return nil, fmt.Errorf("%s: %w", LedgerPath, errNoRoutes)
 	}
+	// A spec operation in a stub state is also served under its second chi
+	// pattern, a ledger row with no spec. That row is a binding to the
+	// operation's own row, which stays stub and holds the 501 to a gap.
+	stubPatterns := map[string]bool{}
+	for _, r := range rows {
+		if r.Spec == "" || !strings.HasPrefix(r.State, stubState) {
+			continue
+		}
+		method, path, _ := strings.Cut(r.Route, " ")
+		for _, pattern := range httpkit.ChiPatterns(path) {
+			stubPatterns[method+" "+pattern+"\x00"+r.State] = true
+		}
+	}
 	var stubs, refusals, absences []Item
 	for _, r := range rows {
 		item := Item{RowKind: kindOperation, Subject: r.Route, Where: LedgerPath}
 		switch {
 		case strings.HasPrefix(r.State, stubState):
 			item.Label, item.Runtimes = LabelStub, []string{capabilityinventory.RuntimeStub}
+			if r.Spec == "" && stubPatterns[r.Route+"\x00"+r.State] {
+				item.Runtimes = append(item.Runtimes, capabilityinventory.RuntimeBinding)
+			}
 			stubs = append(stubs, item)
 		case strings.HasSuffix(r.Handler, notSupportedHandler):
 			item.Label, item.Runtimes = LabelProductRefusal, []string{capabilityinventory.RuntimeRefused}

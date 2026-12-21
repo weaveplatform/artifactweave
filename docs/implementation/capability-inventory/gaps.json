@@ -21,6 +21,260 @@
   },
   "gaps": [
     {
+      "id": "GAP-ACC-0001",
+      "title": "AWS IAM role mapping for users",
+      "current": "3 operations answer 501 in the Access error envelope: deleteAwsIamRole, getAwsIamRole, putAwsIamRole. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/deleteawsiamrole.md",
+        "https://docs.jfrog.com/administration/reference/getawsiamrole.md",
+        "https://docs.jfrog.com/administration/reference/putawsiamrole.md",
+        "docs/research/05-platform-identity-and-security-apis.md"
+      ],
+      "phase": "P38",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/access/aws_iam_role_test.go",
+        "anchor": "TestAccAwsIamRoleMapping",
+        "proves": "A stored IAM role for a user is returned by its read, and deleting it removes it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-ACC-0002",
+      "title": "Crowd and JIRA user directory configuration",
+      "current": "2 operations answer 501 in the Access error envelope: getCrowdConfiguration, upsertCrowdConfiguration. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/getcrowdconfiguration.md",
+        "https://docs.jfrog.com/administration/reference/upsertcrowdconfiguration.md",
+        "docs/research/05-platform-identity-and-security-apis.md"
+      ],
+      "phase": "P21",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/access/crowd_test.go",
+        "anchor": "TestAccCrowdConfiguration",
+        "proves": "A stored Crowd configuration is returned by its read and authenticates a user of the directory."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-ACC-0003",
+      "title": "HTTP SSO configuration",
+      "current": "2 operations answer 501 in the Access error envelope: getHttpSsoConfiguration, upsertHttpSsoConfiguration. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/gethttpssoconfiguration.md",
+        "https://docs.jfrog.com/administration/reference/upserthttpssoconfiguration.md",
+        "docs/research/05-platform-identity-and-security-apis.md"
+      ],
+      "phase": "P21",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/access/httpsso_test.go",
+        "anchor": "TestAccHTTPSSOConfiguration",
+        "proves": "With HTTP SSO stored and enabled, a request from the trusted proxy carrying the user header is authenticated as that user."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-ACC-0004",
+      "title": "SAML SSO settings",
+      "current": "7 operations answer 501 in the Access error envelope: createSamlSetting, deleteSamlSetting, getAllSamlSettings, getSamlGeneralSettings, getSamlSettingByName, updateSamlGeneralSettings, updateSamlSetting. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/createsamlsetting.md",
+        "https://docs.jfrog.com/administration/reference/deletesamlsetting.md",
+        "https://docs.jfrog.com/administration/reference/getallsamlsettings.md",
+        "https://docs.jfrog.com/administration/reference/getsamlgeneralsettings.md",
+        "https://docs.jfrog.com/administration/reference/getsamlsettingbyname.md",
+        "https://docs.jfrog.com/administration/reference/updatesamlgeneralsettings.md",
+        "https://docs.jfrog.com/administration/reference/updatesamlsetting.md",
+        "docs/research/05-platform-identity-and-security-apis.md"
+      ],
+      "phase": "P21",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/access/saml_test.go",
+        "anchor": "TestAccSAMLSettings",
+        "proves": "A SAML setting is created, read, updated and deleted, and a signed assertion from its identity provider logs the user in."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-ACC-0005",
+      "title": "SCIM user and group provisioning",
+      "current": "16 operations answer 501 in the Access error envelope: createScimGroup, createScimUser, deleteScimGroup, deleteScimUser, getScimGroupByName, getScimGroups, getScimResourceTypes, getScimSchemaById, getScimSchemas, getScimServiceProviderConfig, getScimUserByUsername, getScimUsers, patchScimGroup, patchScimUser, updateScimGroup, updateScimUser. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/createscimgroup.md",
+        "https://docs.jfrog.com/administration/reference/createscimuser.md",
+        "https://docs.jfrog.com/administration/reference/deletescimgroup.md",
+        "https://docs.jfrog.com/administration/reference/deletescimuser.md",
+        "https://docs.jfrog.com/administration/reference/getscimgroupbyname.md",
+        "https://docs.jfrog.com/administration/reference/getscimgroups.md",
+        "https://docs.jfrog.com/administration/reference/getscimresourcetypes.md",
+        "https://docs.jfrog.com/administration/reference/getscimschemabyid.md",
+        "https://docs.jfrog.com/administration/reference/getscimschemas.md",
+        "https://docs.jfrog.com/administration/reference/getscimserviceproviderconfig.md",
+        "https://docs.jfrog.com/administration/reference/getscimuserbyusername.md",
+        "https://docs.jfrog.com/administration/reference/getscimusers.md",
+        "https://docs.jfrog.com/administration/reference/patchscimgroup.md",
+        "https://docs.jfrog.com/administration/reference/patchscimuser.md",
+        "https://docs.jfrog.com/administration/reference/updatescimgroup.md",
+        "https://docs.jfrog.com/administration/reference/updatescimuser.md",
+        "docs/research/05-platform-identity-and-security-apis.md"
+      ],
+      "phase": "P22",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/access/scim_test.go",
+        "anchor": "TestAccSCIMProvisioning",
+        "proves": "A SCIM client creates, patches, deactivates and deletes users and groups, and reads the schemas, resource types and provider configuration."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-ACC-0006",
+      "title": "read of the effective permissions of the caller",
+      "current": "1 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/geteffectivepermissions.md",
+        "docs/research/05-platform-identity-and-security-apis.md"
+      ],
+      "phase": "P21",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/access/effective_permissions_test.go",
+        "anchor": "TestAccEffectivePermissions",
+        "proves": "The read returns the permissions the calling identity holds on each resource."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-API-0001",
+      "title": "archive of the artifacts of a build",
+      "current": "1 operation answers 501 in the Artifactory error envelope: retrieveBuildArtifactsArchive. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/retrievebuildartifactsarchive.md",
+        "docs/research/22-aql-searches-build-info.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/build_archive_test.go",
+        "anchor": "TestAccBuildArtifactsArchive",
+        "proves": "The archive returned for a build holds exactly the artifacts its build-info lists."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-API-0002",
+      "title": "build cleanup policies",
+      "current": "7 operations answer 501 in the Artifactory error envelope: createBuildCleanupPolicy, deleteBuildCleanupPolicy, enableDisableBuildCleanupPolicy, getAllBuildCleanupPolicies, getBuildCleanupPolicy, runBuildCleanupPolicy, updateBuildCleanupPolicy. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/createbuildcleanuppolicy.md",
+        "https://docs.jfrog.com/administration/reference/deletebuildcleanuppolicy.md",
+        "https://docs.jfrog.com/administration/reference/enabledisablebuildcleanuppolicy.md",
+        "https://docs.jfrog.com/administration/reference/getallbuildcleanuppolicies.md",
+        "https://docs.jfrog.com/administration/reference/getbuildcleanuppolicy.md",
+        "https://docs.jfrog.com/administration/reference/runbuildcleanuppolicy.md",
+        "https://docs.jfrog.com/administration/reference/updatebuildcleanuppolicy.md",
+        "docs/research/07-webhooks-retention-projects.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/retention/build_cleanup_test.go",
+        "anchor": "TestAccBuildCleanupPolicies",
+        "proves": "A build cleanup policy is created, read, enabled and run, and the run deletes the builds its criteria select and keeps the rest."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-API-0003",
+      "title": "distribution of artifacts to Bintray",
+      "current": "1 operation answers 501 in the Artifactory error envelope: distributeArtifact. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/distributeartifact.md",
+        "docs/research/02-artifactory-core-api-inventory.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/distribute_test.go",
+        "anchor": "TestAccDistributeArtifactAnswer",
+        "proves": "The call answers as the latest 7.x answers it now that Bintray is retired."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-API-0004",
+      "title": "download with progress marks (trace download)",
+      "current": "1 operation answers 501 in the Artifactory error envelope: artifactSyncDownload. The hand-written stub answers with the message \"<METHOD> <path> is specified but not implemented yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/artifactsyncdownload.md",
+        "docs/research/02-artifactory-core-api-inventory.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/sync_download_test.go",
+        "anchor": "TestAccArtifactSyncDownload",
+        "proves": "The download streams progress marks while a slow remote fetch runs and then the content, and with content=none only the marks."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-API-0005",
+      "title": "archive-content and license searches",
+      "current": "2 operations answer 501 in the Artifactory error envelope: searchArchive, searchLicense. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/searcharchive.md",
+        "https://docs.jfrog.com/artifactory/reference/searchlicense.md",
+        "docs/research/22-aql-searches-build-info.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/search_archive_test.go",
+        "anchor": "TestAccArchiveAndLicenseSearch",
+        "proves": "The archive search finds a class inside a stored archive, and the license search lists artifacts by licence status."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-API-0006",
+      "title": "the build list reads take the project as `project`, not `projectKey`",
+      "current": "GET /artifactory/api/build and GET /artifactory/api/build/{buildName} read the project filter from the query parameter `project` and do not read `projectKey`, which JFrog's pages name; a request with `projectKey` is answered for the default project. DV-220 records the difference; whether 7.x also reads `projectKey` is inferred.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/reference/getallbuilds.md",
+        "docs/implementation/deviations.md",
+        "docs/research/22-aql-searches-build-info.md"
+      ],
+      "phase": "P19a",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/builds_project_test.go",
+        "anchor": "TestAccBuildListProjectParameter",
+        "proves": "The two build list reads answer a request that names the project as a live 7.x answers it, for `project` and for `projectKey`."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-API-0007",
+      "title": "read of a repository configuration declares no 403",
+      "current": "GET /artifactory/api/repositories/{repoKey}/configuration declares and answers 200, 400, 401 and 404, and never 403, which JFrog's definition lists. The 7.161.26 source admits every signed-in user and answers a request without credentials 401, so no caller is refused with 403; the spec records the reading.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/getremoterepositoryconfiguration.md",
+        "docs/research/03-repository-configuration-model.md"
+      ],
+      "phase": "P19a",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/repo_configuration_status_test.go",
+        "anchor": "TestAccRepositoryConfigurationForbidden",
+        "proves": "The read answers a caller without permission on the repository as a live 7.x answers it."
+      },
+      "status": "open"
+    },
+    {
       "id": "GAP-DEV-0001",
       "title": "DV-008, DV-205: peering, federation and service trust with Artifactory",
       "current": "Peers only with artifactweave over its own signed protocol; the service-trust token exchange answers 400.",
@@ -280,6 +534,239 @@
         "path": "internal/app/workers_response_limit_test.go",
         "anchor": "TestAccWorkerHttpResponseOverEightMiB",
         "proves": "A worker reads a response body over 8 MiB through `platformHttp` and `axios`, up to a limit the operator sets."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DIST-0001",
+      "title": "release bundle repositories in the read of all repository configurations",
+      "current": "GET /artifactory/api/repositories/configurations always answers an empty RELEASE_BUNDLE group. That 7.x lists release bundle repositories there is inferred (#216).",
+      "contract": [
+        "docs/research/03-repository-configuration-model.md"
+      ],
+      "phase": "P24",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/repositories_test.go",
+        "anchor": "TestAccAllRepositoryConfigurationsListReleaseBundleRepositories",
+        "proves": "The read of all repository configurations lists each release bundle repository under RELEASE_BUNDLE."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DIST-0002",
+      "title": "release bundle cleanup policies",
+      "current": "7 operations answer 501 in the Artifactory error envelope: createReleaseBundleCleanupPolicy, deleteReleaseBundleCleanupPolicy, enableDisableReleaseBundleCleanupPolicy, getAllReleaseBundleCleanupPolicies, getReleaseBundleCleanupPolicy, runReleaseBundleCleanupPolicy, updateReleaseBundleCleanupPolicy. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/createreleasebundlecleanuppolicy.md",
+        "https://docs.jfrog.com/administration/reference/deletereleasebundlecleanuppolicy.md",
+        "https://docs.jfrog.com/administration/reference/enabledisablereleasebundlecleanuppolicy.md",
+        "https://docs.jfrog.com/administration/reference/getallreleasebundlecleanuppolicies.md",
+        "https://docs.jfrog.com/administration/reference/getreleasebundlecleanuppolicy.md",
+        "https://docs.jfrog.com/administration/reference/runreleasebundlecleanuppolicy.md",
+        "https://docs.jfrog.com/administration/reference/updatereleasebundlecleanuppolicy.md",
+        "docs/research/07-webhooks-retention-projects.md"
+      ],
+      "phase": "P24",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/retention/bundle_cleanup_test.go",
+        "anchor": "TestAccReleaseBundleCleanupPolicies",
+        "proves": "A release bundle cleanup policy is created, read, enabled and run, and the run deletes the bundle versions its criteria select and keeps the rest."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DIST-0003",
+      "title": "distribution of release bundles v2 to targets, with trackers and key propagation",
+      "current": "8 operations answer 501 in the Distribution error envelope: abortReleaseBundleV2Distribution, distributeReleaseBundleV2Version, getDistributionStatusDetailsByTrackerId, getPublicSigningKeyForDistribution, getReleaseBundleV2DistributionTrackers, propagatePublicSigningKey, remoteDeleteReleaseBundleV2Distribution, updateReleaseBundleV2DistributionPriority. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/abortreleasebundlev2distribution.md",
+        "https://docs.jfrog.com/artifactory/reference/distributereleasebundlev2version.md",
+        "https://docs.jfrog.com/artifactory/reference/getdistributionstatusdetailsbytrackerid.md",
+        "https://docs.jfrog.com/artifactory/reference/getpublicsigningkeyfordistribution.md",
+        "https://docs.jfrog.com/artifactory/reference/getreleasebundlev2distributiontrackers.md",
+        "https://docs.jfrog.com/artifactory/reference/propagatepublicsigningkey.md",
+        "https://docs.jfrog.com/artifactory/reference/remotedeletereleasebundlev2distribution.md",
+        "https://docs.jfrog.com/artifactory/reference/updatereleasebundlev2distributionpriority.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P24",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/peers/distribution_v2_test.go",
+        "anchor": "TestAccReleaseBundleV2Distribution",
+        "proves": "A release bundle v2 version is distributed to an edge, its trackers report the progress, an abort and a remote delete take effect, and the signing key is propagated and read."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DIST-0004",
+      "title": "Release Lifecycle Management REST API",
+      "current": "Every method of every path under /lifecycle/ answers 501 with the code UNSUPPORTED and the message \"Release Lifecycle Management is not supported by artifactweave\", in the error envelope of the path.",
+      "contract": [
+        "docs/research/10-scope-and-tiers.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P24",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/releases/lifecycle_api_test.go",
+        "anchor": "TestAccLifecycleAPI",
+        "proves": "A release bundle v2 is created, promoted through its stages and read through /lifecycle/api."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DIST-0005",
+      "title": "lifecycle stages and the lifecycle of a project in Access",
+      "current": "8 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/governance/reference/createlifecyclestage-1.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P24",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/access/stages_test.go",
+        "anchor": "TestAccLifecycleStages",
+        "proves": "A stage is created, read, updated and deleted, and the lifecycle of a project lists its stages in order."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EST-0001",
+      "title": "service-trust pairing for the Mission Control and bridge use cases",
+      "current": "The service-trust pairing operations serve the federated-repository, platform-federation and distribution use cases. The use cases mission-control and bridge answer 501.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/generatepairingtoken.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/peers/pairing_test.go",
+        "anchor": "TestAccPairingMissionControlAndBridge",
+        "proves": "A pairing token for the mission-control and for the bridge use case is issued, redeemed, listed and revoked between two instances."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EST-0002",
+      "title": "usage and telemetry reports are accepted and discarded",
+      "current": "POST /artifactory/api/system/usage and POST /jfconnect/api/v1/backoffice/metrics/log answer 200 to any body up to the sink limit and record nothing, so a client that reports usage does not fail.",
+      "contract": [
+        "docs/research/09-jfrog-cli-compatibility.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/system/usage_test.go",
+        "anchor": "TestAccUsageReportsAreRecorded",
+        "proves": "A usage report a client posts is recorded and can be read back by an administrator."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EST-0003",
+      "title": "licence installation and the HA licence pool",
+      "current": "4 operations answer 501 in the Artifactory error envelope: deleteHALicense, getHALicenseInfo, installHALicenses, installLicense. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/configuration/licenses_test.go",
+        "anchor": "TestAccLicenseOperations",
+        "proves": "The licence calls answer as 7.x answers an instance of the same edition: install reports a status per key, the list describes each node and delete names each hash."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EST-0004",
+      "title": "Mission Control REST API",
+      "current": "Every method of every path under /mc/ answers 404 with the message \"not found: <METHOD> <path>\", so that a client treats Mission Control as not installed.",
+      "contract": [
+        "docs/research/10-scope-and-tiers.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/estate/mission_control_api_test.go",
+        "anchor": "TestAccMissionControlAPI",
+        "proves": "A Mission Control client lists the registered platform deployments through /mc/api."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EST-0005",
+      "title": "MyJFrog account API",
+      "current": "20 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/%20addtenanttoallowlist.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/estate/myjfrog_test.go",
+        "anchor": "TestAccMyJFrogAccountAPI",
+        "proves": "A MyJFrog client manages the allow list, private links and TLS certificates of the account."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EST-0006",
+      "title": "SaaS bridge client and bridge server",
+      "current": "17 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/blockbridge.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/estate/bridge_test.go",
+        "anchor": "TestAccBridgeClientAndServer",
+        "proves": "A bridge client and a bridge server pair, and the bridge lists and removes its connections."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EST-0007",
+      "title": "JFConnect registration, entitlement, usage export and offline registration",
+      "current": "8 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/applyentitlementsairgappedjpd.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/estate/jfconnect_test.go",
+        "anchor": "TestAccJFConnectRegistration",
+        "proves": "An instance registers online and offline, reads its entitlements and exports its usage."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-EST-0008",
+      "title": "user plugins: list, download, execute, reload and build promotion",
+      "current": "7 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/integrations/reference/executebuildpromotion.md",
+        "docs/research/10-scope-and-tiers.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/user_plugins_test.go",
+        "anchor": "TestAccUserPlugins",
+        "proves": "A loaded plugin is listed and downloaded, its execution point runs, and a reload picks up a changed plugin."
       },
       "status": "open"
     },
@@ -808,6 +1295,705 @@
         "path": "test/acceptance/features/builds.feature",
         "anchor": "a build published to a federated build-info repository reaches every member",
         "proves": "jf rt build-publish to a federated build-info repository stores the run, and the other members of the federation serve it as a live Artifactory 7.x does."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0022",
+      "title": "nuget reindex of a virtual repository",
+      "current": "POST /artifactory/api/nuget/{repoKey}/reindex answers 501 for a virtual repository; local, federated and remote repositories are reindexed.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/calculatenugetrepositorymetadata.md",
+        "docs/research/29-nuget.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/reindex_test.go",
+        "anchor": "TestAccNuGetVirtualReindex",
+        "proves": "A reindex of a virtual NuGet repository answers 200 and the repository then serves rebuilt metadata."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0023",
+      "title": "pub reindex of a remote repository",
+      "current": "POST /artifactory/api/pub/{repoKey}/reindex answers 501 \"is a remote repository, which artifactweave does not reindex yet\" for a remote repository or its cache; local and one-node federated repositories are reindexed.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/calculatepubrepositorymetadata.md",
+        "docs/research/33-package-formats.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/reindex_remote_test.go",
+        "anchor": "TestAccPubRemoteReindex",
+        "proves": "A reindex of a remote Dart pub repository answers 200 and expires the cached index."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0024",
+      "title": "debian index of a cached remote repository",
+      "current": "1 operation answers 501 in the Artifactory error envelope: calculateCachedRemoteDebianRepositoryCoordinates. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/calculatecachedremotedebianrepositorycoordinates.md",
+        "docs/research/24-package-format-handlers.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/debian/index_cached_test.go",
+        "anchor": "TestAccDebianIndexCachedRemote",
+        "proves": "The call recalculates the package coordinates of the cached packages of a remote Debian repository."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0025",
+      "title": "Maven index calculation",
+      "current": "1 operation answers 501 in the Artifactory error envelope: calculateMavenIndex. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/calculatemavenindex.md",
+        "docs/research/27-maven.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/maven/index_test.go",
+        "anchor": "TestAccMavenIndexCalculation",
+        "proves": "The call schedules the Maven index of the named repositories and the index file it writes lists their artifacts."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0026",
+      "title": "native API of a repository class that a format serves only as a member of another class",
+      "current": "A request through a format's native API for a repository whose class the format does not serve there answers 501 with the message \"'<key>' is a <class> repository, which artifactweave does not serve through the <format> API yet\".",
+      "contract": [
+        "docs/research/24-package-format-handlers.md",
+        "docs/implementation/package-format-matrix.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/format_class_routes_test.go",
+        "anchor": "TestAccNativeAPIServesEveryAcceptedClass",
+        "proves": "Each class a package type accepts in configuration answers the read of its native index through the native API."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0027",
+      "title": "npm operations on a virtual repository outside the served reads",
+      "current": "An npm request to a virtual repository that is not one of the served routes answers 501 with the message \"'<key>' is a virtual repository, which artifactweave does not serve through the npm API yet\".",
+      "contract": [
+        "docs/research/25-npm.md",
+        "docs/research/p10-npm-search.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/npm/virtual_routes_test.go",
+        "anchor": "TestAccNpmVirtualServesEveryOperation",
+        "proves": "Each npm operation 7.x serves on a virtual repository answers there as 7.x does."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0028",
+      "title": "nuget operations on a virtual repository outside the served reads and publish",
+      "current": "A NuGet v2 or v3 request to a virtual repository outside the served resources answers 501 with the message \"'<key>' is a virtual repository, which artifactweave does not serve through the nuget/v3 API yet\" (nuget/v2 on the v2 routes).",
+      "contract": [
+        "docs/research/29-nuget.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/nuget/virtual_routes_test.go",
+        "anchor": "TestAccNugetVirtualServesEveryOperation",
+        "proves": "Each NuGet v2 and v3 operation 7.x serves on a virtual repository answers there as 7.x does."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0029",
+      "title": "rpm metadata calculation of a remote repository",
+      "current": "POST /artifactory/api/yum/{repoKey} for a remote RPM repository answers 501 with the message \"'<key>' is a remote repository, which artifactweave does not reindex yet\"; local, federated and virtual repositories are calculated.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/calculateyumrepositorymetadata.md",
+        "docs/research/24-package-format-handlers.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/rpm/reindex_remote_test.go",
+        "anchor": "TestAccYumMetadataOfARemoteRepository",
+        "proves": "The calculation call for a remote RPM repository is accepted and rebuilds the metadata of its cache."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0030",
+      "title": "docker catalog and tag list errors carry no `errors[].status`",
+      "current": "GET /artifactory/api/docker/{repoKey}/v2/_catalog and .../tags/list answer their 400, 401, 403, 404 and 500 in the registry envelope {\"errors\":[{\"code\",\"message\",\"detail\"}]}, without the `status` property JFrog's pages declare. DV-153 records the difference.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/listdockerrepositories.md",
+        "docs/implementation/deviations.md",
+        "docs/research/23-docker-oci-registry.md"
+      ],
+      "phase": "P19a",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/docker/list_errors_test.go",
+        "anchor": "TestAccDockerListErrorEnvelope",
+        "proves": "An error of the catalog and of the tag list has the body a live 7.x sends for the same request."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0031",
+      "title": "puppet v3 lists nest the paging fields under `pagination`",
+      "current": "GET /artifactory/api/puppet/{repoKey}/v3/modules and .../v3/releases answer 200 with limit, offset, previous, current, next and total under the object `pagination`, the Forge's shape, and not at the top level where JFrog's schema draws them. JFrog's own sample answer nests them; which of the two 7.x sends is inferred.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/getpuppetmodules.md",
+        "docs/research/33-package-formats.md"
+      ],
+      "phase": "P19a",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/puppet/list_shape_test.go",
+        "anchor": "TestAccPuppetListPagination",
+        "proves": "The module and release lists place the paging fields where a live 7.x places them."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-GOV-0001",
+      "title": "repository signing key pairs (primary and secondary)",
+      "current": "9 operations answer 501 in the Artifactory error envelope: deletePrimaryKey, deleteRepositoryKey, deleteSecondaryKey, downloadPrimaryKey, downloadSecondaryPublicKey, promoteSecondaryKey, setPrimaryKey, setRepositoryKey, setSecondaryKey. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/deleteprimarykey.md",
+        "https://docs.jfrog.com/administration/reference/deleterepositorykey.md",
+        "https://docs.jfrog.com/administration/reference/deletesecondarykey.md",
+        "https://docs.jfrog.com/administration/reference/downloadprimarykey.md",
+        "https://docs.jfrog.com/administration/reference/downloadsecondarypublickey.md",
+        "https://docs.jfrog.com/administration/reference/promotesecondarykey.md",
+        "https://docs.jfrog.com/administration/reference/setprimarykey.md",
+        "https://docs.jfrog.com/administration/reference/setrepositorykey.md",
+        "https://docs.jfrog.com/administration/reference/setsecondarykey.md",
+        "docs/research/05-platform-identity-and-security-apis.md"
+      ],
+      "phase": "P23",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/repository_keypairs_test.go",
+        "anchor": "TestAccRepositoryKeyPairs",
+        "proves": "A primary and a secondary key pair are set on a repository, the public keys download, the secondary is promoted and both are deleted."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-GOV-0002",
+      "title": "AppTrust REST API",
+      "current": "Every method of every path under /apptrust/ answers 501 with the code UNSUPPORTED and the message \"AppTrust is not supported by artifactweave\", in the error envelope of the path.",
+      "contract": [
+        "docs/research/10-scope-and-tiers.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P25",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/governance/apptrust_api_test.go",
+        "anchor": "TestAccAppTrustAPI",
+        "proves": "An application and a version are created, bound to packages and read through /apptrust/api."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-GOV-0003",
+      "title": "Evidence REST API",
+      "current": "Every method of every path under /evidence/ answers 501 with the code UNSUPPORTED and the message \"Evidence is not supported by artifactweave\", in the error envelope of the path.",
+      "contract": [
+        "docs/research/10-scope-and-tiers.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P23",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/governance/evidence_api_test.go",
+        "anchor": "TestAccEvidenceAPI",
+        "proves": "A signed evidence document is attached to an artifact and read back through /evidence/api."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-GOV-0004",
+      "title": "Unified Policy and policy evaluations",
+      "current": "16 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/governance/reference/listevaluations.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P25",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/governance/unified_policy_test.go",
+        "anchor": "TestAccUnifiedPolicy",
+        "proves": "A policy and its rules are created, and an evaluation of an application version reports the decision of each."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-OPS-0001",
+      "title": "Access CA and root certificate reads",
+      "current": "2 operations answer 501 in the Access error envelope: getCaCertificate, getRootCertificate. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/getcacertificate.md",
+        "https://docs.jfrog.com/administration/reference/getrootcertificate.md",
+        "docs/research/05-platform-identity-and-security-apis.md"
+      ],
+      "phase": "P38",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/access/certificates_test.go",
+        "anchor": "TestAccAccessCertificates",
+        "proves": "The root and CA certificate reads return the PEM certificates that sign the access tokens of the instance."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-OPS-0002",
+      "title": "cloud log collection (log shipping) configuration",
+      "current": "1 operation answers 501 in the Access error envelope: enableCloudLogCollection. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/enablecloudlogcollection.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P38",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/access/logshipping_test.go",
+        "anchor": "TestAccLogShippingConfiguration",
+        "proves": "Enabling log collection with a destination is accepted and the logs of the instance reach that destination."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-OPS-0003",
+      "title": "Access configuration export and import",
+      "current": "2 operations answer 501 in the Access error envelope: exportAccessConfiguration, importAccessConfiguration. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/exportaccessconfiguration.md",
+        "https://docs.jfrog.com/administration/reference/importaccessconfiguration.md",
+        "docs/research/05-platform-identity-and-security-apis.md"
+      ],
+      "phase": "P36",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/access/backup_test.go",
+        "anchor": "TestAccAccessBackupExportImport",
+        "proves": "An Access export written by one instance and imported by another reproduces its users, groups, permissions and tokens."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-OPS-0004",
+      "title": "Vault and secret-backend configurations",
+      "current": "4 operations answer 501 in the Access error envelope: deleteVaultConfiguration, getVaultConfigurations, setVaultConfiguration, testVaultConfiguration. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/deletevaultconfiguration.md",
+        "https://docs.jfrog.com/administration/reference/getvaultconfigurations.md",
+        "https://docs.jfrog.com/administration/reference/setvaultconfiguration.md",
+        "https://docs.jfrog.com/administration/reference/testvaultconfiguration.md",
+        "docs/research/05-platform-identity-and-security-apis.md"
+      ],
+      "phase": "P38",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/access/vault_test.go",
+        "anchor": "TestAccVaultConfigurations",
+        "proves": "A Vault configuration is stored, listed, tested against a running Vault and deleted."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-OPS-0005",
+      "title": "Artifactory system and repository import and export",
+      "current": "6 operations answer 501 in the Artifactory error envelope: exportRepositoryWithMetadata, exportSystem, fullSystemImport, getExportSystemSettingsExample, getImportSystemSettingsExample, importRepositoryContent. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/exportrepositorywithmetadata.md",
+        "https://docs.jfrog.com/administration/reference/exportsystem.md",
+        "https://docs.jfrog.com/administration/reference/fullsystemimport.md",
+        "https://docs.jfrog.com/administration/reference/getexportsystemsettingsexample.md",
+        "https://docs.jfrog.com/administration/reference/getimportsystemsettingsexample.md",
+        "https://docs.jfrog.com/administration/reference/importrepositorycontent.md",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P36",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/import_export_test.go",
+        "anchor": "TestAccSystemImportExport",
+        "proves": "A system export of one instance imported into an empty one reproduces its repositories, content and configuration; a repository import adds the content of an exported repository."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-OPS-0006",
+      "title": "SHA-256 checksum migration and recomputation",
+      "current": "3 operations answer 501 in the Artifactory error envelope: setItemSha256Checksum, startSha256Migration, stopSha256Migration. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+        "https://docs.jfrog.com/artifactory/reference/setitemsha256checksum.md",
+        "docs/research/02-artifactory-core-api-inventory.md"
+      ],
+      "phase": "P36",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/sha256_migration_test.go",
+        "anchor": "TestAccSha256Migration",
+        "proves": "An item stored without a SHA-256 gains the checksum after the recompute call, and the migration start and stop calls report the job."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-OPS-0007",
+      "title": "storage maintenance jobs: prune unreferenced data and redundant trash-can directory records",
+      "current": "4 operations answer 501 in the Artifactory error envelope: deleteRedundantRecordsToTrashCanDirectories, getPudProcessStatus, startPudProcess, stopPudProcess. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/deleteredundantrecordstotrashcandirectories.md",
+        "https://docs.jfrog.com/artifactory/reference/getpudprocessstatus.md",
+        "https://docs.jfrog.com/artifactory/reference/startpudprocess.md",
+        "https://docs.jfrog.com/artifactory/reference/stoppudprocess.md",
+        "docs/research/02-artifactory-core-api-inventory.md"
+      ],
+      "phase": "P38",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/storage_maintenance_test.go",
+        "anchor": "TestAccStorageMaintenanceJobs",
+        "proves": "The prune job starts, reports its status and stops, and the trash-can directory job is queued and removes the redundant records."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-OPS-0008",
+      "title": "metadata server reindex",
+      "current": "1 operation answers 501 in the Artifactory error envelope: reindexMetadataServer. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+        "docs/research/02-artifactory-core-api-inventory.md"
+      ],
+      "phase": "P38",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/metadata_reindex_test.go",
+        "anchor": "TestAccMetadataServerReindex",
+        "proves": "The call rebuilds the package index of the paths it names and answers as 7.x does."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-OPS-0009",
+      "title": "standalone signed URLs and their signing key",
+      "current": "2 operations answer 501 in the Artifactory error envelope: createSignedUrl, replaceSignedUrlKey. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/createsignedurl.md",
+        "https://docs.jfrog.com/artifactory/reference/replacesignedurlkey.md",
+        "docs/research/19-cdn-and-download-redirect.md"
+      ],
+      "phase": "P38",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/signed_url_test.go",
+        "anchor": "TestAccSignedURL",
+        "proves": "A signed URL downloads its item without credentials until it expires, and replacing the key invalidates the URLs signed before."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-OPS-0010",
+      "title": "system information, background tasks and lock reads",
+      "current": "4 operations answer 501 in the Artifactory error envelope: getBackgroundTasks, getClusterLocks, getNodeLocks, getSystemInfo. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+        "https://docs.jfrog.com/administration/reference/getclusterlocks.md",
+        "https://docs.jfrog.com/administration/reference/getnodelocks.md",
+        "https://docs.jfrog.com/artifactory/reference/getbackgroundtasks.md",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P38",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/configuration/system_info_test.go",
+        "anchor": "TestAccSystemInfoTasksAndLocks",
+        "proves": "The system information dump, the task list and the two lock reads answer an administrator with the state of the running instance."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-OPS-0011",
+      "title": "save of the system configuration descriptor (XML POST)",
+      "current": "1 operation answers 501 in the Artifactory error envelope: saveSystemConfiguration. The hand-written stub answers with the message \"<METHOD> <path> is specified but not implemented yet\". Nothing is stored or done.",
+      "contract": [
+        "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P36",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_post_test.go",
+        "anchor": "TestAccSystemConfigurationPost",
+        "proves": "A descriptor read from the instance, changed and posted back replaces the configuration it describes."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-OPS-0012",
+      "title": "live log configuration and data",
+      "current": "2 operations answer 501 in the Artifactory error envelope: getLiveLogsConfig, getLiveLogsData. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/reference/getlivelogsconfig.md",
+        "https://docs.jfrog.com/integrations/reference/getlivelogsdata.md",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P38",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/configuration/live_logs_test.go",
+        "anchor": "TestAccLiveLogs",
+        "proves": "The configuration read lists the log files and refresh rate, and the data read returns the tail of the named log."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-OPS-0013",
+      "title": "support bundles of Artifactory and Distribution",
+      "current": "11 operations answer 501 in the Artifactory and the Distribution error envelopes: createSpecificSupportBundle, createSupportBundle, createSupportBundle, deleteSupportBundle, deleteSupportBundle, downloadSupportBundle, getSupportBundle, getSupportBundleInfo, getSupportBundleMetadata, listSupportBundles, listSupportBundles. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+        "https://docs.jfrog.com/administration/reference/createdistributionsupportbundle.md",
+        "https://docs.jfrog.com/administration/reference/createspecificdistributionsupportbundle.md",
+        "https://docs.jfrog.com/administration/reference/deletedistributionsupportbundle.md",
+        "https://docs.jfrog.com/administration/reference/downloaddistributionsupportbundle.md",
+        "https://docs.jfrog.com/administration/reference/getdistributionsupportbundleinfo.md",
+        "https://docs.jfrog.com/administration/reference/listdistributionsupportbundles.md",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P38",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/configuration/support_bundle_test.go",
+        "anchor": "TestAccSupportBundles",
+        "proves": "A support bundle is created, listed, read, downloaded as an archive and deleted, through the Artifactory and the Distribution operations."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-OPS-0014",
+      "title": "verify connection to an external endpoint",
+      "current": "1 operation answers 501 in the Artifactory error envelope: verifyConnection. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P38",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/configuration/verify_connection_test.go",
+        "anchor": "TestAccVerifyConnection",
+        "proves": "The call reports success for a reachable endpoint and the failure for an unreachable one, through the global proxy settings."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-OPS-0015",
+      "title": "application metrics of Artifactory",
+      "current": "1 operation answers 501 in the Artifactory error envelope: getArtifactoryApplicationMetrics. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/getartifactoryapplicationmetrics.md",
+        "docs/research/41-open-metrics-7x.md"
+      ],
+      "phase": "P38",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/configuration/application_metrics_test.go",
+        "anchor": "TestAccApplicationMetrics",
+        "proves": "The read returns the application metrics in the Open Metrics text format 7.x documents."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-REP-0001",
+      "title": "multi-target, event-driven and statistics replication",
+      "current": "Single push and pull replication works. A local repository with several push targets, an advanced replication configuration, push statistics and a pull the source cannot serve answer 501 from the replication configuration and execution operations.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/getrepositoryreplicationconfiguration.md",
+        "https://docs.jfrog.com/artifactory/reference/executepullpushreplication.md",
+        "docs/research/07-webhooks-retention-projects.md"
+      ],
+      "phase": "P37",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/federation/replication_test.go",
+        "anchor": "TestAccMultiPushReplication",
+        "proves": "A local repository with several push targets is configured, read back and executed, and each target reports its own status."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-REP-0002",
+      "title": "checksum replication configuration",
+      "current": "2 operations answer 501 in the Artifactory error envelope: configureChecksumReplication, getChecksumReplication. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/configurechecksumreplication.md",
+        "https://docs.jfrog.com/artifactory/reference/getchecksumreplication.md",
+        "docs/research/02-artifactory-core-api-inventory.md"
+      ],
+      "phase": "P37",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/federation/checksum_replication_test.go",
+        "anchor": "TestAccChecksumReplicationConfiguration",
+        "proves": "The stored checksum replication setting is returned by its read and a replication run copies an item by checksum without resending its content."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-SEC-0001",
+      "title": "Curation data synchronisation between federated platform instances",
+      "current": "A platform federation and its membership are stored and returned as configuration only; the Curation data its entity types name is not synchronised between the instances.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/createfederation.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P27",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/peers/platform_federation_test.go",
+        "anchor": "TestAccPlatformFederationSynchronisesCuration",
+        "proves": "A Curation policy created on the controller of a federation appears on each follower."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-SEC-0002",
+      "title": "Curation interface settings",
+      "current": "2 operations answer 501 in the Artifactory error envelope: getCurationInterfaceSettings, updateCurationInterfaceSettings. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/getcurationinterfacesettings.md",
+        "https://docs.jfrog.com/administration/reference/updatecurationinterfacesettings.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P27",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/curation_settings_test.go",
+        "anchor": "TestAccCurationInterfaceSettings",
+        "proves": "The Curation interface settings are stored by the update and returned by the read."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-SEC-0003",
+      "title": "Xray scan of a release bundle version",
+      "current": "1 operation answers 501 in the Distribution error envelope: triggerXrayScanReleaseBundleV1Version. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/reference/triggerxrayscanreleasebundlev1version.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P26",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/releases/xray_scan_test.go",
+        "anchor": "TestAccReleaseBundleXrayScan",
+        "proves": "Triggering the scan of a release bundle version starts an Xray scan whose status the version reports."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-SEC-0004",
+      "title": "Xray REST API",
+      "current": "Every method of every path under /xray/ answers 501 with the code UNSUPPORTED and the message \"Xray is not supported by artifactweave\", in the error envelope of the path.",
+      "contract": [
+        "docs/research/10-scope-and-tiers.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P26",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/xray_api_test.go",
+        "anchor": "TestAccXrayAPI",
+        "proves": "An Xray client reads the version and scans an artifact through /xray/api, and gets findings."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-SEC-0005",
+      "title": "package rerouting configuration",
+      "current": "4 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/security/reference/deleteregistryconfig.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P27",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/artifacts/package_reroute_test.go",
+        "anchor": "TestAccPackageRerouteConfiguration",
+        "proves": "A reroute configuration is stored, read and deleted, and a request for a rerouted package resolves through it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-SEC-0006",
+      "title": "Runtime: clusters, workloads and image integrity",
+      "current": "58 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/security/reference/add-trusted-registry.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P27",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/governance/runtime_test.go",
+        "anchor": "TestAccRuntimeAPI",
+        "proves": "A cluster reports its workloads, and the running images are listed with their vulnerabilities."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-SEC-0007",
+      "title": "OneModel GraphQL gateway",
+      "current": "7 operations JFrog documents and no spec declares. No route is registered for these paths: every request falls to the catch-all and answers 404 with the message \"not found: <METHOD> <path>\".",
+      "contract": [
+        "https://docs.jfrog.com/integrations/reference/getcosmometrics.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P26",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/governance/onemodel_test.go",
+        "anchor": "TestAccOneModelGateway",
+        "proves": "A GraphQL query through the gateway returns the packages and versions of a repository."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-WRK-0001",
+      "title": "the worker list answers an object, not the array JFrog's page shows",
+      "current": "GET /worker/api/v1/workers answers 200 with {\"workers\":[...]}, as the pinned JFrog CLI reads it, and not the bare array of workers JFrog's page declares, so the eight item properties are not at [] (decision 0026, user decision 2026-12-06). Which shape 7.x sends is inferred.",
+      "contract": [
+        "https://docs.jfrog.com/administration/reference/getworkers.md",
+        "docs/research/decisions/0026-workers-runtime.md"
+      ],
+      "phase": "P19a",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/workers/list_shape_test.go",
+        "anchor": "TestAccWorkerListShape",
+        "proves": "The worker list has the shape a live 7.x sends, and the pinned JFrog CLI lists the workers from it."
       },
       "status": "open"
     }

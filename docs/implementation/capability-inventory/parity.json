@@ -1,0 +1,303 @@
+{
+  "schema": 1,
+  "kind": "parity-exception",
+  "rows": [
+    {
+      "subject": "GET /artifactory/api/build :: missing query parameter projectKey",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-API-0006",
+      "attrs": {
+        "operation": "GET /artifactory/api/build"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/build/{} :: missing query parameter projectKey",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-API-0006",
+      "attrs": {
+        "operation": "GET /artifactory/api/build/{buildName}"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/docker/{}/v2/_catalog :: missing response 400 property errors[].status",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0030",
+      "attrs": {
+        "operation": "GET /artifactory/api/docker/{repo-key}/v2/_catalog"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/docker/{}/v2/_catalog :: missing response 401 property errors[].status",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0030",
+      "attrs": {
+        "operation": "GET /artifactory/api/docker/{repo-key}/v2/_catalog"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/docker/{}/v2/_catalog :: missing response 403 property errors[].status",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0030",
+      "attrs": {
+        "operation": "GET /artifactory/api/docker/{repo-key}/v2/_catalog"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/docker/{}/v2/_catalog :: missing response 404 property errors[].status",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0030",
+      "attrs": {
+        "operation": "GET /artifactory/api/docker/{repo-key}/v2/_catalog"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/docker/{}/v2/_catalog :: missing response 500 property errors[].status",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0030",
+      "attrs": {
+        "operation": "GET /artifactory/api/docker/{repo-key}/v2/_catalog"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/docker/{}/v2/{}/tags/list :: missing response 400 property errors[].status",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0030",
+      "attrs": {
+        "operation": "GET /artifactory/api/docker/{repo-key}/v2/{imageName}/tags/list"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/docker/{}/v2/{}/tags/list :: missing response 401 property errors[].status",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0030",
+      "attrs": {
+        "operation": "GET /artifactory/api/docker/{repo-key}/v2/{imageName}/tags/list"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/docker/{}/v2/{}/tags/list :: missing response 403 property errors[].status",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0030",
+      "attrs": {
+        "operation": "GET /artifactory/api/docker/{repo-key}/v2/{imageName}/tags/list"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/docker/{}/v2/{}/tags/list :: missing response 404 property errors[].status",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0030",
+      "attrs": {
+        "operation": "GET /artifactory/api/docker/{repo-key}/v2/{imageName}/tags/list"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/docker/{}/v2/{}/tags/list :: missing response 500 property errors[].status",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0030",
+      "attrs": {
+        "operation": "GET /artifactory/api/docker/{repo-key}/v2/{imageName}/tags/list"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/puppet/{}/v3/modules :: missing response 200 property current",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0031",
+      "attrs": {
+        "operation": "GET /artifactory/api/puppet/{repoKey}/v3/modules"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/puppet/{}/v3/modules :: missing response 200 property limit",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0031",
+      "attrs": {
+        "operation": "GET /artifactory/api/puppet/{repoKey}/v3/modules"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/puppet/{}/v3/modules :: missing response 200 property next",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0031",
+      "attrs": {
+        "operation": "GET /artifactory/api/puppet/{repoKey}/v3/modules"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/puppet/{}/v3/modules :: missing response 200 property offset",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0031",
+      "attrs": {
+        "operation": "GET /artifactory/api/puppet/{repoKey}/v3/modules"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/puppet/{}/v3/modules :: missing response 200 property previous",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0031",
+      "attrs": {
+        "operation": "GET /artifactory/api/puppet/{repoKey}/v3/modules"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/puppet/{}/v3/modules :: missing response 200 property total",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0031",
+      "attrs": {
+        "operation": "GET /artifactory/api/puppet/{repoKey}/v3/modules"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/puppet/{}/v3/releases :: missing response 200 property current",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0031",
+      "attrs": {
+        "operation": "GET /artifactory/api/puppet/{repoKey}/v3/releases"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/puppet/{}/v3/releases :: missing response 200 property limit",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0031",
+      "attrs": {
+        "operation": "GET /artifactory/api/puppet/{repoKey}/v3/releases"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/puppet/{}/v3/releases :: missing response 200 property next",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0031",
+      "attrs": {
+        "operation": "GET /artifactory/api/puppet/{repoKey}/v3/releases"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/puppet/{}/v3/releases :: missing response 200 property offset",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0031",
+      "attrs": {
+        "operation": "GET /artifactory/api/puppet/{repoKey}/v3/releases"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/puppet/{}/v3/releases :: missing response 200 property previous",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0031",
+      "attrs": {
+        "operation": "GET /artifactory/api/puppet/{repoKey}/v3/releases"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/puppet/{}/v3/releases :: missing response 200 property total",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0031",
+      "attrs": {
+        "operation": "GET /artifactory/api/puppet/{repoKey}/v3/releases"
+      }
+    },
+    {
+      "subject": "GET /artifactory/api/repositories/{}/configuration :: missing response 403",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-API-0007",
+      "attrs": {
+        "operation": "GET /artifactory/api/repositories/{remoteRepoName}/configuration"
+      }
+    },
+    {
+      "subject": "GET /worker/api/v1/workers :: missing response 200 property [].action",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-WRK-0001",
+      "attrs": {
+        "operation": "GET /worker/api/v1/workers"
+      }
+    },
+    {
+      "subject": "GET /worker/api/v1/workers :: missing response 200 property [].chainKey",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-WRK-0001",
+      "attrs": {
+        "operation": "GET /worker/api/v1/workers"
+      }
+    },
+    {
+      "subject": "GET /worker/api/v1/workers :: missing response 200 property [].debug",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-WRK-0001",
+      "attrs": {
+        "operation": "GET /worker/api/v1/workers"
+      }
+    },
+    {
+      "subject": "GET /worker/api/v1/workers :: missing response 200 property [].description",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-WRK-0001",
+      "attrs": {
+        "operation": "GET /worker/api/v1/workers"
+      }
+    },
+    {
+      "subject": "GET /worker/api/v1/workers :: missing response 200 property [].enabled",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-WRK-0001",
+      "attrs": {
+        "operation": "GET /worker/api/v1/workers"
+      }
+    },
+    {
+      "subject": "GET /worker/api/v1/workers :: missing response 200 property [].filterCriteria",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-WRK-0001",
+      "attrs": {
+        "operation": "GET /worker/api/v1/workers"
+      }
+    },
+    {
+      "subject": "GET /worker/api/v1/workers :: missing response 200 property [].key",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-WRK-0001",
+      "attrs": {
+        "operation": "GET /worker/api/v1/workers"
+      }
+    },
+    {
+      "subject": "GET /worker/api/v1/workers :: missing response 200 property [].sourceCode",
+      "schema": "divergent",
+      "runtime": "partial",
+      "gap": "GAP-WRK-0001",
+      "attrs": {
+        "operation": "GET /worker/api/v1/workers"
+      }
+    }
+  ]
+}

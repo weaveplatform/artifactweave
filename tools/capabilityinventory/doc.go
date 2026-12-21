@@ -18,7 +18,8 @@
 //   - -next <AREA>, to ask for the next free gap ID of an area.
 //   - -sync <KIND>, to create and refresh the rows of a kind from its source:
 //     formats reads docs/implementation/package-format-inventory.json and
-//     the client recipes under the root.
+//     the client recipes under the root; operations reads the API ledger,
+//     api/oracle-inventory.json and api/parity-baseline.json.
 //   - With -check: the unmapped lists of the directory, the API ledger, the
 //     parity baseline and the production Go source under the root, which the
 //     guards of internal/devtools/capabilityguard read; the change log
@@ -69,6 +70,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2544
 //   - https://github.com/weaveplatform/artifactweave/issues/2545
 //   - https://github.com/weaveplatform/artifactweave/issues/2546
+//   - https://github.com/weaveplatform/artifactweave/issues/2547
 //   - docs/testing/ci.md, "Capability inventory guards".
 //
 // # Status
@@ -76,6 +78,8 @@
 // Implemented P20 (#2535, INV-01; #2538, INV-05 adds -sync formats and
 // rules F1 to F5; #2544, GRD-01 adds the gap guard, -base and
 // -write-unmapped; #2545, GRD-02 adds the change guard; #2546, GRD-03 adds
-// the client guard and -provider-schema). A row may lack the gap its runtime
-// requires only while a guard's unmapped list names it.
+// the client guard and -provider-schema; #2547, INV-02a adds -sync
+// operations and gives the rewrite the guards' lists as -check has them). A
+// row may lack the gap its runtime requires only while a guard's unmapped
+// list names it.
 package main

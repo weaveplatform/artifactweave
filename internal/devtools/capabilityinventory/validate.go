@@ -2,6 +2,7 @@ package capabilityinventory
 
 import (
 	"cmp"
+	"encoding/json"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -37,7 +38,9 @@ var (
 // resolve returns an empty string when the anchor names a proof in body, and
 // otherwise what is wrong. unit is the kind's unit_evidence flag.
 type resolver struct {
-	suffix  string
+	suffix string
+	// exact makes suffix the whole path, for a proof that is one file.
+	exact   bool
 	resolve func(body []byte, anchor string, unit bool) string
 }
 
@@ -46,6 +49,71 @@ type resolver struct {
 var resolvers = []resolver{
 	{suffix: ".feature", resolve: resolveScenario},
 	{suffix: "_test.go", resolve: resolveGoTest},
+	// Temporary, until API-01 (#2394) gives every such row a per-operation
+	// proof and removes this entry.
+	{suffix: LedgerPath, exact: true, resolve: resolveLedger},
+}
+
+// LedgerPath is the API ledger, which the ledger resolver and the operations
+// sync read. internal/app's TestAccAPIReliabilityLedger keeps it equal to
+// what the router serves.
+const LedgerPath = "docs/research/api-reliability/operations.json"
+
+// The ledger states of a spec operation, as internal/app's ledger test
+// writes them.
+const (
+	LedgerImplemented = "implemented"
+	LedgerOverride    = "partial: handwritten override of generated operation"
+	LedgerNative      = "partial: native dispatch; supported modes follow the contract"
+	LedgerLimited     = "partial: handler enforces the contract's limitations"
+	LedgerStub        = "stub: 501"
+)
+
+// ledgerRow is the part of a ledger row the inventory reads.
+type ledgerRow struct {
+	Route       string `json:"route"`
+	Spec        string `json:"spec"`
+	OperationID string `json:"operation_id"`
+	State       string `json:"state"`
+	Handler     string `json:"handler"`
+}
+
+// resolveLedger resolves a route of the API ledger whose state is one the
+// ledger's own tests hold to the router: implemented, which
+// TestAccUnimplementedOperationsAnswer501 and
+// TestAccStatusTableCoversImplemented keep true, and the hand-written
+// override of a generated operation. It resolves no other state: a native
+// dispatcher's supported modes are not something the ledger knows.
+func resolveLedger(body []byte, anchor string, _ bool) string {
+	states, ok := ledgerStates(body)
+	return ledgerProblem(states, ok, anchor)
+}
+
+// ledgerStates returns the state of every route of the ledger in body, and
+// false when body does not decode.
+func ledgerStates(body []byte) (map[string]string, bool) {
+	var rows []ledgerRow
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return nil, false
+	}
+	states := make(map[string]string, len(rows))
+	for _, r := range rows {
+		states[r.Route] = r.State
+	}
+	return states, true
+}
+
+func ledgerProblem(states map[string]string, decoded bool, anchor string) string {
+	state, found := states[anchor]
+	switch {
+	case !decoded:
+		return "does not decode as the API ledger"
+	case !found:
+		return fmt.Sprintf("no ledger route %q", anchor)
+	case state != LedgerImplemented && state != LedgerOverride:
+		return fmt.Sprintf("route %q is in ledger state %q, which is not evidence of delivery", anchor, state)
+	}
+	return ""
 }
 
 // Validate applies every rule of the schema reference to inv and returns
@@ -102,6 +170,14 @@ type validator struct {
 	gaps     map[string]Gap
 	cited    map[string]bool
 	problems []Problem
+	// ledger holds the decoded API ledger once the first row names it as
+	// evidence: several hundred rows do, and the file is large.
+	ledger        map[string]string
+	ledgerDecoded bool
+	ledgerRead    bool
+	// register holds the IDs of the deviation register's rows once a
+	// parity-exception row names one.
+	register map[string]bool
 }
 
 func (v *validator) report(file, subject, format string, args ...any) {
@@ -271,6 +347,15 @@ func (v *validator) acceptance(subject string, g Gap) {
 		v.report(GapsFile, subject, "acceptance path %q must end .feature or _test.go", a.Path)
 		sound = false
 	}
+	// An open gap's test need not exist, but it must be named: a gap with no
+	// anchor names no test that would close it.
+	if strings.TrimSpace(a.Anchor) == "" {
+		v.report(GapsFile, subject, "acceptance anchor is empty; it names the scenario or TestAcc function that will prove the gap closed")
+		sound = false
+	}
+	if strings.TrimSpace(a.Proves) == "" {
+		v.report(GapsFile, subject, "acceptance proves is empty; it says what the test proves")
+	}
 	switch g.Status {
 	case StatusOpen:
 		if g.ClosedBy != 0 {
@@ -369,6 +454,14 @@ func (v *validator) row(k Kind, subject string, r Row) {
 			v.report(k.File, subject, "evidence %s", problem)
 		}
 	}
+	v.attrs(k, subject, r)
+	if k.Name == parityKind {
+		v.parityRow(k, subject, r)
+	}
+}
+
+// attrs checks a row's attributes against the kind's rules.
+func (v *validator) attrs(k Kind, subject string, r Row) {
 	for _, name := range slices.Sorted(maps.Keys(r.Attrs)) {
 		if !slices.Contains(k.Attrs, name) {
 			v.report(k.File, subject, "attribute %q is not allowed for kind %s", name, k.Name)
@@ -376,6 +469,12 @@ func (v *validator) row(k Kind, subject string, r Row) {
 		}
 		if runtimes, limited := k.AttrRuntimes[name]; limited && !slices.Contains(runtimes, r.Runtime) {
 			v.report(k.File, subject, "attribute %q is not allowed on a row with runtime %s", name, r.Runtime)
+		}
+		if values, limited := k.AttrValues[name]; limited && !slices.Contains(values, r.Attrs[name]) {
+			v.report(k.File, subject, "attribute %q is %q; it is %s", name, r.Attrs[name], strings.Join(values, " or "))
+		}
+		if form, limited := k.AttrForms[name]; limited && !form.MatchString(r.Attrs[name]) {
+			v.report(k.File, subject, "attribute %q is %q; it matches %s", name, r.Attrs[name], form)
 		}
 	}
 }
@@ -414,19 +513,29 @@ func (v *validator) resolve(p, anchor string, unit bool) string {
 		return fmt.Sprintf("path %q is not a repository path", p)
 	}
 	for _, r := range resolvers {
-		if !strings.HasSuffix(p, r.suffix) {
+		if !strings.HasSuffix(p, r.suffix) || (r.exact && p != r.suffix) {
 			continue
+		}
+		if r.suffix == LedgerPath && v.ledgerRead {
+			if problem := ledgerProblem(v.ledger, v.ledgerDecoded, anchor); problem != "" {
+				return p + ": " + problem
+			}
+			return ""
 		}
 		body, err := os.ReadFile(filepath.Join(v.root, filepath.FromSlash(p)))
 		if err != nil {
 			return fmt.Sprintf("path %q does not exist", p)
+		}
+		if r.suffix == LedgerPath {
+			v.ledger, v.ledgerDecoded = ledgerStates(body)
+			v.ledgerRead = true
 		}
 		if problem := r.resolve(body, anchor, unit); problem != "" {
 			return p + ": " + problem
 		}
 		return ""
 	}
-	return fmt.Sprintf("path %q has no evidence form; it ends .feature or _test.go", p)
+	return fmt.Sprintf("path %q has no evidence form; it ends .feature or _test.go, or is the API ledger", p)
 }
 
 // resolveScenario resolves the exact title of a Scenario or Scenario Outline.

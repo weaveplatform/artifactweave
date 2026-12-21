@@ -21,7 +21,7 @@ func main() {
 	output := flag.String("output", "docs/implementation/capability-gaps.md", "generated Markdown")
 	root := flag.String("root", ".", "repository root that paths in the inventory are resolved against")
 	next := flag.String("next", "", "print the next free gap ID of this `AREA` and exit")
-	sync := flag.String("sync", "", "create and refresh the rows of this `KIND` from its source (formats) and exit")
+	sync := flag.String("sync", "", "create and refresh the rows of this `KIND` from its source (formats, operations or parity) and exit")
 	base := flag.String("base", "", "with -check: the `commit` to compare the inventory and the unmapped lists with; empty skips the comparisons")
 	writeUnmapped := flag.String("write-unmapped", "", "rewrite the unmapped `LIST` (gaps or clients) from the items with no mapped row and exit")
 	providerSchema := flag.String(
@@ -79,8 +79,13 @@ func main() {
 	case *check:
 		problems = checkAll(*dir, *output, *root, baseGiven, *base)
 	default:
-		var err error
-		if problems, err = capabilityinventory.Generate(*dir, *output, *root); err != nil {
+		// The rewrite reports what -check would of the inventory's own
+		// rules, so a row a guard's list excuses is not a problem here either.
+		lists, err := capabilityguard.ReadLists(*dir)
+		if err != nil {
+			fail(err)
+		}
+		if problems, err = capabilityinventory.Generate(*dir, *output, *root, capabilityguard.Listed(lists)); err != nil {
 			fail(err)
 		}
 	}

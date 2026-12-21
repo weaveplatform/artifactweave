@@ -5,6 +5,22 @@
     "handler": "internal/app/router.go: internal/app.notFound"
   },
   {
+    "route": "GET /svc/api/v1/files/*",
+    "state": "stub: 501",
+    "handler": "internal/app/router.go: handwrittenStub"
+  },
+  {
+    "route": "GET /svc/api/v1/files/{path}",
+    "spec": "svc.openapi.yaml",
+    "state": "stub: 501",
+    "handler": "internal/app/router.go: handwrittenStub"
+  },
+  {
+    "route": "GET /svc/api/v1/other/*",
+    "state": "stub: 501",
+    "handler": "internal/app/router.go: handwrittenStub"
+  },
+  {
     "route": "GET /svc/api/v1/things",
     "state": "implemented",
     "handler": "internal/svc/handler.go: internal/svc.(*Server).List"

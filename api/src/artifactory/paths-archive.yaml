@@ -1426,9 +1426,9 @@ paths:
       - path:policyKey
       x-oracle-source: https://docs.jfrog.com/administration/reference/createsmartarchivingpolicy.md
     put:
-      description: Replaces a policy's configuration. A running policy cannot be updated (400). enabled is ignored
-        here; use the enablement operation. Platform administrators manage every policy; project administrators
-        manage the policies of their own projects.
+      description: Replaces a policy's configuration. A running policy cannot be updated (400). The stored enabled
+        flag is kept whatever the body carries; the enablement operation changes it. Platform administrators manage
+        every policy; project administrators manage the policies of their own projects.
       operationId: updateSmartArchivingPolicy
       parameters:
       - description: Required path parameter. Key of the smart archiving policy.

@@ -839,7 +839,7 @@ paths:
   /api/search/artifact:
     get:
       description: Finds files whose name contains the given text. Only local repositories and remote caches are
-        searched; a virtual repository key in repos is ignored. Anonymous callers may search when anonymous access
+        searched; a virtual repository key in repos matches no file. Anonymous callers may search when anonymous access
         is enabled. Each result is a file info URI unless X-Result-Detail asks for more.
       operationId: searchArtifact
       parameters:
