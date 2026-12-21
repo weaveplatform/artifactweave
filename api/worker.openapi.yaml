@@ -1328,11 +1328,13 @@ components:
           items:
             $ref: '#/components/schemas/ChainSharedEntry'
           type: [array, "null"]
+          x-omitempty: true
         secrets:
           description: Optional within this object. Secrets shared with every member, sealed at rest. Together with properties, at most 50 entries. Null or omitted stores none.
           items:
             $ref: '#/components/schemas/ChainSharedEntry'
           type: [array, "null"]
+          x-omitempty: true
         workers:
           description: Required within this object. Keys of existing workers, at least one and without duplicates. Each belongs to projectKey's project or to no project, and to no other chain; only platform administrators may add a worker with no project.
           items:
@@ -1385,11 +1387,13 @@ components:
           items:
             $ref: '#/components/schemas/ChainSharedEntry'
           type: [array, "null"]
+          x-omitempty: true
         secrets:
           description: Optional within this object. Entries merged by key with the stored secrets; keys not sent are kept. A secret's value is replaced by sending the key once with markedForRemoval and once with the new value. Null or omitted leaves the secrets unchanged.
           items:
             $ref: '#/components/schemas/ChainSharedEntry'
           type: [array, "null"]
+          x-omitempty: true
       type: object
     CodeSampleSummary:
       description: One sample worker for an action, without its code or payload example.
@@ -1713,6 +1717,7 @@ components:
           items:
             $ref: '#/components/schemas/WorkerSecret'
           type: [array, "null"]
+          x-omitempty: true
         sourceCode:
           description: Required within this object. The worker script, TypeScript or JavaScript, as plain text or as base64:<encoded source>. A script that does not transpile is rejected with 400 and the compiler message.
           type: string
@@ -2168,6 +2173,7 @@ components:
           items:
             $ref: '#/components/schemas/WorkerSecret'
           type: [array, "null"]
+          x-omitempty: true
         sourceCode:
           description: Optional within this object. The worker script, TypeScript or JavaScript, as plain text or as base64:<encoded source>. A script that does not transpile is rejected with 400 and the compiler message.
           type: string

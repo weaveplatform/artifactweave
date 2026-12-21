@@ -1078,28 +1078,34 @@ components:
           format: int64
           minimum: 0
           type: [integer, "null"]
+          x-omitempty: true
         lastDownloaded:
           description: Optional within this object. Time of the last download, in Unix milliseconds.
           format: int64
           minimum: 0
           type: [integer, "null"]
+          x-omitempty: true
         lastDownloadedBy:
           description: Optional within this object. User who made the last download.
           type: [string, "null"]
+          x-omitempty: true
         remoteDownloadCount:
           description: Optional within this object. Downloads counted on other instances that serve this file
             through a remote repository, 0 or more.
           format: int64
           minimum: 0
           type: [integer, "null"]
+          x-omitempty: true
         remoteLastDownloaded:
           description: Optional within this object. Time of the last such remote download, in Unix milliseconds.
           format: int64
           minimum: 0
           type: [integer, "null"]
+          x-omitempty: true
         remoteLastDownloadedBy:
           description: Optional within this object. User who made the last such remote download.
           type: [string, "null"]
+          x-omitempty: true
       type: object
 paths:
   /api/archive/buildArtifacts:

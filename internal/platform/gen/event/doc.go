@@ -4,7 +4,7 @@
 // # Role
 //
 // platform layer, in platform/gen, where make generate writes the strict
-// server of every specification. oapi-codegen v2.8.0 writes server.gen.go,
+// server of every specification. oapi-codegen v2.9.0 writes server.gen.go,
 // the server with its models and embedded document, from
 // api/event.openapi.yaml with api/oapi-server-event.yaml; tools/stubgen
 // writes unimplemented.gen.go from its strict interface. This doc.go is the

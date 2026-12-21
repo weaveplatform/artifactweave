@@ -850,6 +850,7 @@ paths:
                     null or omitted means the version's storing_repository, else the instance default
                     (release-bundles). It must be a local or federated releasebundles repository.
                   type: [string, "null"]
+                  x-omitempty: true
               type: object
         description: Optional storing repository.
         required: false

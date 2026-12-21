@@ -191,6 +191,7 @@ components:
               description:
                 description: Optional within this object. Free text, null when none was given.
                 type: [string, "null"]
+                x-omitempty: true
               id:
                 description: Optional within this object. The bundle identifier.
                 type: string

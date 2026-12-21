@@ -4,11 +4,13 @@
 // # Role
 //
 // platform layer, in platform/gen, where make generate writes the strict
-// server of every specification. oapi-codegen v2.8.0 writes server.gen.go,
+// server of every specification. oapi-codegen v2.9.0 writes server.gen.go,
 // the server with its models and embedded document, from
 // api/artifactory.openapi.yaml with api/oapi-server-artifactory.yaml;
 // tools/stubgen writes unimplemented.gen.go from its strict interface. This
-// doc.go is the one hand-written file, and make generate leaves it alone.
+// doc.go and repository_json.go are hand-written, and make generate leaves
+// them alone; repository_json.go restores the JSON delegation of the
+// repository reads that v2.9.0 no longer generates.
 // In the target layout the interface spans six modules, each with a
 // partial strict server: artifacts (storage, repositories, builds,
 // searches, package types and trash), access (security), configuration

@@ -38,8 +38,14 @@ response shape: repositories, the legacy security shims, Access v2 users, groups
 permissions, tokens, roles, environments, projects, webhooks, cleanup policies and system.
 
 **OpenAPI version.** The specs declare OpenAPI `3.1.0`.
-The generator is oapi-codegen v2.8.0, in the `minimal` variant of the trial
-([research 43](../43-openapi-3-1-trial.md)). Moving to v2.9.0 is a separate ticket.
+The generator is oapi-codegen v2.9.0, in the `minimal` variant of the trial
+([research 43](../43-openapi-3-1-trial.md)), since OAS-04
+([#2595](https://github.com/weaveplatform/artifactweave/issues/2595)).
+Its answers are byte-identical to v2.8.0's: `x-omitempty: true` keeps `omitempty` on the 21
+optional nullable properties v2.9.0 would write as `null`, `repository_json.go` in
+`internal/platform/gen/artifactory` restores the MarshalJSON delegation of the four
+repository read responses, and the Workers execute and rerun handlers write their own
+200 so a run without a value still leaves `data` out.
 
 **Hand-written handlers for item paths.** Operations with multi-segment path parameters or
 mode-switch responses (artifact deploy and download, storage item info, properties, copy,
@@ -209,10 +215,9 @@ spec preserves one documented contract.
 
 OpenAPI 3.1.0 is the current OpenAPI version, and the trial shows the toolchain accepts it
 (`docs/research/evidence/openapi-3.1-trial.json`, reported in
-[research 43](../43-openapi-3-1-trial.md)). v2.8.0 is kept because v2.9.0 changes two
-answers (a repository's empty `environments` and the OIDC identity mappings' null
-fields). v2.8.0 generates `UpdatePropertiesRequest.props` as an anonymous struct with no
-JSON form (research 43 sections 4 and 7); no handler or client method uses that type.
+[research 43](../43-openapi-3-1-trial.md)). v2.9.0 generates `UpdatePropertiesRequest.props`
+as a named union, where v2.8.0 generated an anonymous struct with no JSON form (research
+43 sections 4 and 7); no handler or client method uses that type.
 hostweave stays on 3.0.3, so artifactweave now differs from the pattern it copied; hostweave's
 version is not binding here.
 
