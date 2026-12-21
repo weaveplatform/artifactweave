@@ -4699,10 +4699,10 @@ type FederatedRepositoryConfiguration = repo.Config
 
 // FederatedRepositoryStatus Repository key, outbound member event state, binary tasks and artifact counts.
 type FederatedRepositoryStatus struct {
-	// BinariesTasksInfo Optional within this object. Binary task counts from current pending changes and failed-fetch records.
+	// BinariesTasksInfo Optional within this object. Binary tasks recorded for this repository.
 	BinariesTasksInfo *FederatedStatusBinaryTasks `json:"binariesTasksInfo,omitempty"`
 
-	// FederatedArtifactStatus Optional within this object. Counts of replicated files and files awaiting content.
+	// FederatedArtifactStatus Optional within this object. Actual files and changes awaiting a binary.
 	FederatedArtifactStatus *FederatedArtifactStatus `json:"federatedArtifactStatus,omitempty"`
 
 	// LocalKey Optional within this object. The repository key on this instance.
@@ -6904,7 +6904,9 @@ type TrustedKeyList struct {
 // UpdatePropertiesRequest Partial update of an item's properties, a file's download statistics, or both. Keys not mentioned are left as they are. At least one of `props` and `stats` must be present.
 type UpdatePropertiesRequest struct {
 	// Props Optional within this object. Map from property key to the new value. A string sets a single value, an array sets multiple values, and `null` removes the key. An empty map changes nothing.
-	Props *map[string]*UpdatePropertiesRequest_Props_AdditionalProperties `json:"props,omitempty"`
+	Props *map[string]*struct {
+		union json.RawMessage
+	} `json:"props,omitempty"`
 
 	// Stats Optional within this object. Download statistics merged into the file's own. A folder has none, so sending this for a folder is refused with 400.
 	Stats *UpdateStatsRequest `json:"stats,omitempty"`
@@ -6915,11 +6917,6 @@ type UpdatePropertiesRequestProps0 = string
 
 // UpdatePropertiesRequestProps1 Several values.
 type UpdatePropertiesRequestProps1 = []string
-
-// UpdatePropertiesRequest_Props_AdditionalProperties A single string sets one value, an array of strings sets several, and null removes the key.
-type UpdatePropertiesRequest_Props_AdditionalProperties struct {
-	union json.RawMessage
-}
 
 // UpdateSingleReplicationConfigurationRequest A partial target update. A body with include or exclude URL patterns is refused with 400; the bulk enable and disable operations take them.
 type UpdateSingleReplicationConfigurationRequest struct {
@@ -9639,68 +9636,6 @@ func (t SetSingleReplicationConfigurationRequest) MarshalJSON() ([]byte, error) 
 }
 
 func (t *SetSingleReplicationConfigurationRequest) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsUpdatePropertiesRequestProps0 returns the union data inside the UpdatePropertiesRequest_Props_AdditionalProperties as a UpdatePropertiesRequestProps0
-func (t UpdatePropertiesRequest_Props_AdditionalProperties) AsUpdatePropertiesRequestProps0() (UpdatePropertiesRequestProps0, error) {
-	var body UpdatePropertiesRequestProps0
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromUpdatePropertiesRequestProps0 overwrites any union data inside the UpdatePropertiesRequest_Props_AdditionalProperties as the provided UpdatePropertiesRequestProps0
-func (t *UpdatePropertiesRequest_Props_AdditionalProperties) FromUpdatePropertiesRequestProps0(v UpdatePropertiesRequestProps0) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeUpdatePropertiesRequestProps0 performs a merge with any union data inside the UpdatePropertiesRequest_Props_AdditionalProperties, using the provided UpdatePropertiesRequestProps0
-func (t *UpdatePropertiesRequest_Props_AdditionalProperties) MergeUpdatePropertiesRequestProps0(v UpdatePropertiesRequestProps0) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsUpdatePropertiesRequestProps1 returns the union data inside the UpdatePropertiesRequest_Props_AdditionalProperties as a UpdatePropertiesRequestProps1
-func (t UpdatePropertiesRequest_Props_AdditionalProperties) AsUpdatePropertiesRequestProps1() (UpdatePropertiesRequestProps1, error) {
-	var body UpdatePropertiesRequestProps1
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromUpdatePropertiesRequestProps1 overwrites any union data inside the UpdatePropertiesRequest_Props_AdditionalProperties as the provided UpdatePropertiesRequestProps1
-func (t *UpdatePropertiesRequest_Props_AdditionalProperties) FromUpdatePropertiesRequestProps1(v UpdatePropertiesRequestProps1) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeUpdatePropertiesRequestProps1 performs a merge with any union data inside the UpdatePropertiesRequest_Props_AdditionalProperties, using the provided UpdatePropertiesRequestProps1
-func (t *UpdatePropertiesRequest_Props_AdditionalProperties) MergeUpdatePropertiesRequestProps1(v UpdatePropertiesRequestProps1) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t UpdatePropertiesRequest_Props_AdditionalProperties) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *UpdatePropertiesRequest_Props_AdditionalProperties) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

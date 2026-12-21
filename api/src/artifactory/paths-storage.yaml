@@ -1047,17 +1047,18 @@ components:
       properties:
         props:
           additionalProperties:
-            description: A single string sets one value, an array of strings sets several, and null removes the
-              key.
-            nullable: true
-            oneOf:
-            - description: A single value.
-              type: string
-            - description: Several values.
-              items:
-                description: One value.
+            anyOf:
+            - description: A single string sets one value, an array of strings sets several, and null removes the
+                key.
+              oneOf:
+              - description: A single value.
                 type: string
-              type: array
+              - description: Several values.
+                items:
+                  description: One value.
+                  type: string
+                type: array
+            - type: "null"
           description: Optional within this object. Map from property key to the new value. A string sets a single
             value, an array sets multiple values, and `null` removes the key. An empty map changes nothing.
           type: object
@@ -1076,35 +1077,29 @@ components:
           description: Optional within this object. Downloads counted, 0 or more.
           format: int64
           minimum: 0
-          nullable: true
-          type: integer
+          type: [integer, "null"]
         lastDownloaded:
           description: Optional within this object. Time of the last download, in Unix milliseconds.
           format: int64
           minimum: 0
-          nullable: true
-          type: integer
+          type: [integer, "null"]
         lastDownloadedBy:
           description: Optional within this object. User who made the last download.
-          nullable: true
-          type: string
+          type: [string, "null"]
         remoteDownloadCount:
           description: Optional within this object. Downloads counted on other instances that serve this file
             through a remote repository, 0 or more.
           format: int64
           minimum: 0
-          nullable: true
-          type: integer
+          type: [integer, "null"]
         remoteLastDownloaded:
           description: Optional within this object. Time of the last such remote download, in Unix milliseconds.
           format: int64
           minimum: 0
-          nullable: true
-          type: integer
+          type: [integer, "null"]
         remoteLastDownloadedBy:
           description: Optional within this object. User who made the last such remote download.
-          nullable: true
-          type: string
+          type: [string, "null"]
       type: object
 paths:
   /api/archive/buildArtifacts:
