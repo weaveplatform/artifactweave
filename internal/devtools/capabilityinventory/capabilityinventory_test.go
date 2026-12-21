@@ -1037,6 +1037,58 @@ func TestUnitValidateRejects(t *testing.T) {
 			want:   gapOpen + ": acceptance proves is empty",
 		},
 		{
+			name: "an inert-field subject in none of the kind's forms",
+			mutate: func(f *fixture) {
+				f.addRow("inert-field", inertField("repo/xrayIndex", RuntimeInert, nil))
+			},
+			want: "repo/xrayIndex: subject does not match the form of kind inert-field",
+		},
+		{
+			name: "an inert-field disposition other than derived",
+			mutate: func(f *fixture) {
+				f.addRow("inert-field", inertField("repository/enableNpmSupport", RuntimeDelivered,
+					map[string]string{"disposition": "computed", "reader": "internal/artifacts/api/repo/views.go#Full"}))
+			},
+			want: `repository/enableNpmSupport: attribute "disposition" is "computed"; it is derived`,
+		},
+		{
+			name: "an inert-field evidence_class outside the five classes",
+			mutate: func(f *fixture) {
+				f.addRow("inert-field", inertField("repository/xrayIndex", RuntimeInert, map[string]string{"evidence_class": "X"}))
+			},
+			want: `repository/xrayIndex: attribute "evidence_class" is "X"; it is S or D or KB or J or I`,
+		},
+		{
+			name: "an inert-field reader not of the form <Go file>#<symbol>",
+			mutate: func(f *fixture) {
+				f.addRow("inert-field", inertField("repository/offline", RuntimeDelivered,
+					map[string]string{"reader": "internal/artifacts/core/remote/fetch.go"}))
+			},
+			want: `repository/offline: attribute "reader" is "internal/artifacts/core/remote/fetch.go"; it matches`,
+		},
+		{
+			name: "a reviewed note with an empty reason",
+			mutate: func(f *fixture) {
+				f.addRow("inert-field", inertField("repository/xrayIndex", RuntimeInert, nil))
+				f.extra[len(f.extra)-1].ReviewedNotes = []ReviewedNote{{Path: "docs/research/contract.md", Phrase: "stored only"}}
+			},
+			want: "inert-fields.json: reviewed_notes[0]: reason is empty",
+		},
+		{
+			name: "an inert-field source outside xsd, yaml and both",
+			mutate: func(f *fixture) {
+				f.addRow("inert-field", inertField("descriptor/xrayConfig", RuntimeRefused, map[string]string{"source": "json"}))
+			},
+			want: `descriptor/xrayConfig: attribute "source" is "json"; it is xsd or yaml or both`,
+		},
+		{
+			name: "a refused inert-field row that is not a descriptor section or field",
+			mutate: func(f *fixture) {
+				f.addRow("inert-field", inertField("repository/xrayIndex", RuntimeRefused, nil))
+			},
+			want: "repository/xrayIndex: runtime refused is allowed only on descriptor/<section> or descriptor/<section>.<field path>",
+		},
+		{
 			name: "a consumer subject in none of the five forms",
 			mutate: func(f *fixture) {
 				f.addRow(consumerKind, consumerRow("graphql-type/catalog/package", nil))
@@ -1352,11 +1404,12 @@ func TestUnitKindTable(t *testing.T) {
 			t.Errorf("kind %q: file %q is repeated or a field is empty", k.Name, k.File)
 		}
 		files[k.File] = true
-		// INV-09 sets the worker-action and webhook-event forms, INV-05
-		// allows the format-class attributes, INV-06 and INV-06b the
-		// client-workflow ones, INV-07 the provider-resource ones and
-		// INV-02a and INV-02b the operation attributes; every other kind
-		// still has INV-01's: no attribute and the flag off.
+		// INV-09 sets the worker-action and webhook-event forms, INV-08 the
+		// inert-field form, INV-05 allows the format-class attributes,
+		// INV-06 and INV-06b the client-workflow ones, INV-07 the
+		// provider-resource ones and INV-02a and INV-02b the operation
+		// attributes; every other kind still has INV-01's: no attribute and
+		// the flag off.
 		want := map[string]struct {
 			attrs    []string
 			runtimes map[string][]string
@@ -1391,6 +1444,12 @@ func TestUnitKindTable(t *testing.T) {
 			},
 			"parity-exception": {
 				attrs: []string{"deviation", "operation"},
+			},
+			// INV-08 completes inert-field and INV-08b adds source.
+			"inert-field": {
+				attrs:    []string{"disposition", "evidence_class", "reader", "source"},
+				runtimes: map[string][]string{"disposition": {RuntimeDelivered}, "reader": {RuntimeDelivered}},
+				unit:     true,
 			},
 			// INV-11 completes consumer.
 			"consumer": {
@@ -1472,6 +1531,18 @@ func TestUnitKindTable(t *testing.T) {
 		{"provider-resource", "jfrog/mission-control", true},
 		{"provider-resource", "jfrog/", false},
 		{"provider-resource", "jfrog/Xray", false},
+		{"inert-field", "repository/xrayIndex", true},
+		{"inert-field", "repository/contentSynchronisation.statistics.enabled", true},
+		{"inert-field", "repository/maxUniqueTags@remote", true},
+		{"inert-field", "repository/ddebSupported@virtual/debian", true},
+		{"inert-field", "repository/maxUniqueTags@edge", false},
+		{"inert-field", "build-info/governance", true},
+		{"inert-field", "worker/version", true},
+		{"inert-field", "request/POST /artifactory/api/system/usage", true},
+		{"inert-field", "xrayIndex", false},
+		{"inert-field", "descriptor/xrayConfig", true},
+		{"inert-field", "descriptor/security.ldapSettings.search.managerDn", true},
+		{"inert-field", "descriptor/", false},
 		{"consumer", " padded", false},
 		{"consumer", "", false},
 	} {
@@ -1693,6 +1764,19 @@ const (
 	parityFinding  = "GET /access/api/v1/system/ping :: missing response 403"
 	parityRegister = "# Deviations\n\n## Section\n\n| DV-1 | a | b | c | d | e |\n"
 )
+
+// inertField returns an inert-field row with the runtime and attributes; a
+// delivered one has the fixture's TestUnit evidence, which the kind's
+// unit_evidence flag lets resolve, and any other cites the open gap.
+func inertField(subject, runtime string, attrs map[string]string) Row {
+	r := Row{Subject: subject, Schema: SchemaPresent, Runtime: runtime, Attrs: attrs}
+	if runtime == RuntimeDelivered {
+		r.Evidence = []Evidence{{Path: goTestPath, Anchor: "TestUnitPing"}}
+	} else {
+		r.Gap = gapOpen
+	}
+	return r
+}
 
 // consumerRow returns an absent consumer row citing the fixture's open gap.
 func consumerRow(subject string, attrs map[string]string) Row {

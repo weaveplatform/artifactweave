@@ -98,10 +98,12 @@ behavior; neither response closes the compatibility obligation.
 - The acceptance suite drives the real JFrog CLI and the real Terraform providers against
   the binary ([0015](0015-testing-and-acceptance.md)).
 - `TestAccStatusTable` checks the implemented status rows.
-- **Not delivered (owner: P20).** [#2394](https://github.com/weaveplatform/artifactweave/issues/2394)
-  owns the inventory-wide proof.
-  A table-driven test asserts the status code and envelope of every endpoint in the
-  inventory, with the research tables as the oracle.
+- `TestAccInventoryOperationsHaveProof` joins every operation of the capability inventory
+  that has a spec operation to its status rows, or to its proven 501 when it is a stub, and
+  `TestAccStatusTable` holds every error row to its service's or protocol's envelope
+  (`support.CheckEnvelope`), with the research tables as the oracle. Native protocol routes
+  and routes with no spec operation follow in
+  [API-02](https://github.com/weaveplatform/artifactweave/issues/2558).
 - Current stubs have tests for envelope/status; their owning phases must replace them
   with real workflow proof. P20 adds an operation-level unmapped-gap guard.
 - `TestAccSpecParity` compares `api/*.openapi.yaml` with a gitignored cache of JFrog's

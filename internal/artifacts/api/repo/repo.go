@@ -279,6 +279,11 @@ type Config struct {
 	// Settings of 7.161.26's read model that its configuration XSD
 	// (artifactory.xsd) does not hold, so the YAML descriptor refuses them
 	// (descriptor:"-"). Each is accepted and stored; nothing acts on it.
+	// Each has an inert row in
+	// docs/implementation/capability-inventory/inert-fields.json citing the
+	// gap of the phase that makes it effective, as every field of Config has
+	// a row: TestUnitEveryConfigFieldIsInventoried fails for a field without
+	// one, and a field nothing reads is inert, not delivered.
 	EnableNormalizedVersion *bool `json:"enableNormalizedVersion,omitempty" descriptor:"-"`
 	MLRepoLayout            *bool `json:"mlRepoLayout,omitempty"            descriptor:"-"`
 	SendContext             *bool `json:"sendContext,omitempty"             descriptor:"-"`

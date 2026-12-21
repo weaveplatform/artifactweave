@@ -30,6 +30,10 @@ func replicationMatrix() []matrixRow {
 	}
 	return []matrixRow{
 		row("GET "+member, mine, "", administrators, 200).seeding(seed),
+		row("GET /artifactory/api/replication/{repoPath}", "/artifactory/api/replication/rep-{p}", "", administrators, 200).seeding(seed),
+		// The fixture runs no replication coordinator, so every caller that
+		// authenticates gets the 501 ahead of any permission check.
+		row("POST /artifactory/api/replication/execute/{repoPath}", "/artifactory/api/replication/execute/rep-{p}", "", anyone, 501).seeding(seed),
 		row("PUT "+member, mine, body, administrators, 201).seeding(seed),
 		row("POST "+member, mine, `{"enabled":false}`, administrators, 200).seeding(seed),
 		row("DELETE "+member, mine, "", administrators, 200).seeding(seed),

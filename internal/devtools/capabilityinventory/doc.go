@@ -34,8 +34,7 @@
 //   - The API ledger, docs/research/api-reliability/operations.json, JFrog's
 //     catalogue, api/oracle-inventory.json, and the parity baseline,
 //     api/parity-baseline.json, under the root: the operations sync reads
-//     all three, and the ledger resolves as evidence for a route it records
-//     as implemented or as a hand-written override.
+//     all three.
 //   - A jf binary (WalkJF), which it runs offline for its help pages, and
 //     the committed command list sources/jf-commands.json (ReadJFCommands).
 //   - The Terraform scenarios under deploy/artifactweave/terraform, whose
@@ -96,8 +95,8 @@
 //   - A gap has exactly one owning phase, and the plan has a heading for it,
 //     and names the test that will close it: its acceptance anchor and
 //     proves are never empty.
-//   - The ledger is evidence only for the two states its own tests hold to
-//     the router, and only until API-01 (#2394) replaces it.
+//   - The ledger is never evidence, for a row of any kind: it records what
+//     the router mounts, not what it answers (API-01, #2394).
 //   - Within an area the gap numbers are 0001 to N with no hole, so an ID
 //     cannot be freed and reused inside the file. Deleting the highest and
 //     reusing its number is visible only against the merge base (GRD-02).
@@ -171,6 +170,16 @@
 // their rules, the rows of Distribution's operations outside the
 // specification and of the format contracts five decisions handed to P20,
 // and the two hand-written source files.
+// INV-08 (#2552) sets the inert-field kind: its
+// subject forms, the disposition, reader and evidence_class attributes,
+// unit evidence and the kind file's reviewed_notes, with the rows of every
+// repo.Config field and the FIELD gaps; TestUnitStoredOnlyNotesAreMapped
+// holds the documents' stored-only notes to those rows. INV-08b (#2557)
+// adds the descriptor subject forms, the source attribute, the limit of
+// runtime refused to them and sources/descriptor-schema.json.
+// API-01 (#2394) removes the ledger resolver: each served operation's row
+// cites the test that holds its status rows, and an evidence path that is
+// the ledger is a problem.
 // The other rows arrive with the other P20 tickets.
 //
 // # Testing
@@ -203,10 +212,10 @@
 //     and unregistered rows it keeps, and what it refuses to rewrite.
 //   - TestUnitSyncOperations, TestUnitSyncOperationsKeepsDecisions,
 //     TestUnitSyncOperationsSources, TestUnitSyncHandwrittenOperations,
-//     TestUnitSyncParity,
-//     TestUnitLedgerEvidence: the operations
-//     sync's defaults and second run, the decisions it keeps, the sources it
-//     refuses, and the ledger states that resolve as evidence.
+//     TestUnitSyncParity: the operations sync's defaults and second run, the
+//     decisions it keeps and the sources it refuses.
+//   - TestUnitEvidenceRejectsLedgerPath: the ledger as evidence is a
+//     problem for a row of any kind.
 //   - TestUnitValidateReportsEveryProblem: every fault is reported, sorted.
 //   - TestUnitRenderAndDrift: the Markdown's counts, schema-only line and
 //     register, and Check's drift.

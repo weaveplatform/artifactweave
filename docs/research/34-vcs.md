@@ -42,9 +42,9 @@ it.
 - The [versioned inventory](../implementation/package-format-inventory.json) already
   approves VCS class `R`, but records only the generic item route and a protocol gap.
   `pkg/repo/repo.go` and `pkg/repo/repo_test.go` already enforce remote-only VCS
-  configuration. `vcsType`, `vcsGitProvider` and `vcsGitDownloadUrl` are stored but
-  not used by a VCS handler; the existing provider enum does not include GitLab,
-  despite the current JFrog provider example above.
+  configuration. The VCS handler builds its refs and archive URLs from `vcsGitProvider`
+  and `vcsGitDownloadUrl` (`internal/artifacts/ecosystem/vcs/http/paths.go`); `vcsType`
+  has the one value `GIT`, in 7.x as here. The provider enum includes GitLab.
 - `api/src/artifactory/paths-repositories.yaml` and the generated Artifactory server
   interface already declare the standard, alternate and subgroup VCS routes. The
   `artifactoryService` embeds `UnimplementedStrict`, so these operations currently

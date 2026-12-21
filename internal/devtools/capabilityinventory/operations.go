@@ -201,10 +201,12 @@ func syncOperations(file KindFile, src operationSource) KindFile {
 }
 
 // newSpecRow is the row of a spec operation with the runtime the sync gives
-// a row it creates. The ledger's word makes a row delivered only for the two
-// states the ledger resolver accepts; a native dispatcher and a handler with
-// a stated limitation start partial with no gap, which the check rejects
-// until a reviewer decides the row.
+// a row it creates. The ledger's two served states start delivered with no
+// evidence, which the check rejects until the row cites the test that holds
+// the operation's status rows: the ledger records what the router mounts,
+// not what it answers. A native dispatcher and a handler with a stated
+// limitation start partial with no gap, which the check rejects until a
+// reviewer decides the row.
 func newSpecRow(op ledgerRow, src operationSource) Row {
 	r := Row{
 		Subject: op.Route,
@@ -225,7 +227,6 @@ func newSpecRow(op ledgerRow, src operationSource) Row {
 	switch op.State {
 	case LedgerImplemented, LedgerOverride:
 		r.Runtime = RuntimeDelivered
-		r.Evidence = []Evidence{{Path: LedgerPath, Anchor: op.Route}}
 	case LedgerStub:
 		r.Runtime = RuntimeStub
 	}

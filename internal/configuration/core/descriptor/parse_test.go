@@ -523,3 +523,31 @@ func TestUnitParseErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestUnitParseNuGetBlock flattens every field of a NuGet remote's nuget
+// block onto the JSON API's names.
+func TestUnitParseNuGetBlock(t *testing.T) {
+	p, err := Parse([]byte(`remoteRepositories:
+  n:
+    type: nuget
+    url: https://www.nuget.org/
+    nuget:
+      feedContextPath: api/v2
+      downloadContextPath: api/v2/package
+      v3FeedUrl: https://api.nuget.org/v3/index.json
+      symbolServerUrl: https://symbols.nuget.org/download/symbols
+`), noEnv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]any{
+		"feedContextPath":     "api/v2",
+		"downloadContextPath": "api/v2/package",
+		"v3FeedUrl":           "https://api.nuget.org/v3/index.json",
+		"symbolServerUrl":     "https://symbols.nuget.org/download/symbols",
+	} {
+		if got := field(t, p.Repos[0], name); got != want {
+			t.Errorf("%s = %v, want %v", name, got, want)
+		}
+	}
+}

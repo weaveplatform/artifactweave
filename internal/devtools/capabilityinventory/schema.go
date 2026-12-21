@@ -85,6 +85,9 @@ type KindFile struct {
 	Schema int    `json:"schema"`
 	Kind   string `json:"kind"`
 	Rows   []Row  `json:"rows"`
+	// ReviewedNotes is a kind-level field of the kinds whose ReviewedNotes
+	// flag is on: the stored-only notes of the documents that need no row.
+	ReviewedNotes []ReviewedNote `json:"reviewed_notes,omitempty"`
 	// ReviewedLimitations is the kind-level list of a kind whose table entry
 	// sets ReviewedLimitations: the recorded limitations that are no gap.
 	ReviewedLimitations []ReviewedLimitation `json:"reviewed_limitations,omitempty"`
@@ -99,6 +102,17 @@ type KindFile struct {
 type ReviewedLimitation struct {
 	Ref    string `json:"ref"`
 	Reason string `json:"reason"`
+}
+
+// ReviewedNote is a document line that says something is stored or accepted
+// without effect and that no row accounts for, with the reason. Identifier
+// is the backticked name on the line the entry covers; without it the entry
+// covers the line's phrase.
+type ReviewedNote struct {
+	Path       string `json:"path"`
+	Phrase     string `json:"phrase"`
+	Identifier string `json:"identifier,omitempty"`
+	Reason     string `json:"reason"`
 }
 
 // Row is one inventory row: an item of its kind, whether a committed contract
@@ -200,6 +214,12 @@ type Kind struct {
 	// UnitEvidence is the unit_evidence flag: whether a TestUnit function
 	// resolves as evidence for the kind, beside TestAcc functions.
 	UnitEvidence bool
+	// ReviewedNotes says whether the kind's file may hold the kind-level
+	// field reviewed_notes.
+	ReviewedNotes bool
+	// RuntimeSubjects limits a runtime value to the rows whose subject
+	// matches; a runtime it does not name may appear on any subject.
+	RuntimeSubjects map[string]SubjectLimit
 	// ReviewedLimitations says whether the kind's file may carry the
 	// kind-level field reviewed_limitations.
 	ReviewedLimitations bool
@@ -208,11 +228,12 @@ type Kind struct {
 	LocalOnly bool
 }
 
-// anySubject is the pattern of a kind whose subject form a later ticket
-// sets: non-empty, no leading or trailing space.
-var anySubject = regexp.MustCompile(`^\S(.*\S)?$`)
-
-const anySubjectForm = "non-empty, with no leading or trailing space"
+// SubjectLimit is the subject pattern a runtime value is limited to, with
+// the form in words for the problem a row outside it is reported with.
+type SubjectLimit struct {
+	Subject *regexp.Regexp
+	Form    string
+}
 
 // Kinds is the kind table: every kind a row file may hold, with its file,
 // subject pattern, allowed attribute names, whether binding is allowed and
@@ -322,7 +343,46 @@ var Kinds = []Kind{
 		Attrs:      []string{"checker", "deprecated", "resource"},
 		AttrValues: map[string][]string{"deprecated": {"true"}},
 	},
-	{Name: "inert-field", File: "inert-fields.json", Subject: anySubject, SubjectForm: anySubjectForm},
+	{
+		Name: "inert-field",
+		File: "inert-fields.json",
+		// A repository field path is its JSON name, dotted for a nested
+		// field; a scoped row names the class, and may name a package type,
+		// where the field is inert while the base row is delivered.
+		Subject: regexp.MustCompile(`^(repository/[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*` +
+			`(@(local|remote|virtual|federated)(/[a-z0-9]+)?)?` +
+			`|(build-info|worker)/[A-Za-z][A-Za-z0-9_.]*` +
+			`|request/[A-Z]+ /\S*` +
+			`|descriptor/[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*)$`),
+		SubjectForm: "repository/<field path>[@<class>[/<package type>]], build-info/<field>, " +
+			"worker/<field>, request/<METHOD> <path>, descriptor/<section> or descriptor/<section>.<field path>",
+		// reader is the code that acts on a delivered field, or derives a
+		// derived one; disposition marks a field the code derives and never
+		// stores; evidence_class is the class of the intended behaviour's
+		// source; source says whether JFrog's XSD, its YAML pages or both
+		// define a descriptor section or field.
+		Attrs:        []string{"disposition", "evidence_class", "reader", "source"},
+		AttrRuntimes: map[string][]string{"disposition": {RuntimeDelivered}, "reader": {RuntimeDelivered}},
+		AttrValues: map[string][]string{
+			"disposition":    {"derived"},
+			"evidence_class": {"S", "D", "KB", "J", "I"},
+			"source":         {"xsd", "yaml", "both"},
+		},
+		AttrForms: map[string]*regexp.Regexp{
+			"reader": regexp.MustCompile(`^[^\s#]+\.go#([A-Za-z_]\w*|\(\*?[A-Za-z_]\w*\)\.[A-Za-z_]\w*)$`),
+		},
+		// The claim is narrow, that a reader changes behaviour when the field
+		// changes, and the tests that show it are mostly package tests.
+		UnitEvidence:  true,
+		ReviewedNotes: true,
+		// Only the descriptor parser answers 400 for a name it does not
+		// apply; a repository field it does not act on is stored, not
+		// refused.
+		RuntimeSubjects: map[string]SubjectLimit{RuntimeRefused: {
+			Subject: regexp.MustCompile(`^descriptor/`),
+			Form:    "descriptor/<section> or descriptor/<section>.<field path>",
+		}},
+	},
 	{
 		Name: "worker-action",
 		File: "worker-actions.json",
