@@ -1,0 +1,2033 @@
+{
+  "schema": 1,
+  "kind": "refusal",
+  "rows": [
+    {
+      "subject": "internal/access/adapters/http/access_state.go#(accessState).content",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /access/api/v1/environments/{environmentName}",
+        "operation DELETE /access/api/v1/ldap/groups/{name}",
+        "operation DELETE /access/api/v1/ldap/settings/{key}",
+        "operation DELETE /access/api/v1/oidc/{name}",
+        "operation DELETE /access/api/v1/oidc/{provider_name}/identity_mappings/{mapping_name}",
+        "operation DELETE /access/api/v1/projects/_/attach/repositories/{repoName}",
+        "operation DELETE /access/api/v1/projects/_/share/repositories/{repoName}",
+        "operation DELETE /access/api/v1/projects/_/share/repositories/{repoName}/{targetProjectKey}",
+        "operation DELETE /access/api/v1/projects/{projectKey}",
+        "operation DELETE /access/api/v1/projects/{projectKey}/environments/{environmentName}",
+        "operation DELETE /access/api/v1/projects/{projectKey}/groups/{group}",
+        "operation DELETE /access/api/v1/projects/{projectKey}/roles/{role}",
+        "operation DELETE /access/api/v1/projects/{projectKey}/users/{user}",
+        "operation DELETE /access/api/v1/roles/{role}",
+        "operation DELETE /access/api/v2/groups/{name}",
+        "operation DELETE /access/api/v2/users/{username}",
+        "operation GET /access/api/v1/config/security/authentication/basic_authentication_enabled",
+        "operation GET /access/api/v1/config/security/user_lock_policy",
+        "operation GET /access/api/v1/config/token/default_expiry",
+        "operation GET /access/api/v1/environments",
+        "operation GET /access/api/v1/ldap/groups",
+        "operation GET /access/api/v1/ldap/groups/strategy",
+        "operation GET /access/api/v1/ldap/groups/{name}",
+        "operation GET /access/api/v1/ldap/settings",
+        "operation GET /access/api/v1/ldap/settings/{key}",
+        "operation GET /access/api/v1/oidc",
+        "operation GET /access/api/v1/oidc/{name}",
+        "operation GET /access/api/v1/oidc/{provider_name}/identity_mappings",
+        "operation GET /access/api/v1/oidc/{provider_name}/identity_mappings/{mapping_name}",
+        "operation GET /access/api/v1/projects",
+        "operation GET /access/api/v1/projects/_/repositories/{repoName}",
+        "operation GET /access/api/v1/projects/{projectKey}",
+        "operation GET /access/api/v1/projects/{projectKey}/environments",
+        "operation GET /access/api/v1/projects/{projectKey}/groups",
+        "operation GET /access/api/v1/projects/{projectKey}/groups/{group}",
+        "operation GET /access/api/v1/projects/{projectKey}/roles",
+        "operation GET /access/api/v1/projects/{projectKey}/roles/{role}",
+        "operation GET /access/api/v1/projects/{projectKey}/users",
+        "operation GET /access/api/v1/projects/{projectKey}/users/{user}",
+        "operation GET /access/api/v1/roles",
+        "operation GET /access/api/v1/roles/{role}",
+        "operation GET /access/api/v2/groups",
+        "operation GET /access/api/v2/groups/{name}",
+        "operation GET /access/api/v2/projects",
+        "operation GET /access/api/v2/users/{username}",
+        "operation PATCH /access/api/v1/config/security/password_policy",
+        "operation PATCH /access/api/v2/groups/{name}",
+        "operation PATCH /access/api/v2/groups/{name}/members",
+        "operation PATCH /access/api/v2/users/{username}",
+        "operation PATCH /access/api/v2/users/{username}/groups",
+        "operation POST /access/api/v1/environments",
+        "operation POST /access/api/v1/environments/{environmentName}/rename",
+        "operation POST /access/api/v1/ldap/groups",
+        "operation POST /access/api/v1/ldap/groups/import",
+        "operation POST /access/api/v1/ldap/groups/search",
+        "operation POST /access/api/v1/ldap/groups/{name}/refresh",
+        "operation POST /access/api/v1/ldap/settings",
+        "operation POST /access/api/v1/ldap/settings/reorder",
+        "operation POST /access/api/v1/ldap/settings/test",
+        "operation POST /access/api/v1/oidc",
+        "operation POST /access/api/v1/oidc/token",
+        "operation POST /access/api/v1/oidc/{provider_name}/identity_mappings",
+        "operation POST /access/api/v1/projects",
+        "operation POST /access/api/v1/projects/{projectKey}/environments",
+        "operation POST /access/api/v1/projects/{projectKey}/environments/{environmentName}/rename",
+        "operation POST /access/api/v1/projects/{projectKey}/roles",
+        "operation POST /access/api/v1/roles",
+        "operation POST /access/api/v2/groups",
+        "operation POST /access/api/v2/users",
+        "operation POST /access/api/v2/users/expire_password_for_all_users",
+        "operation POST /access/api/v2/users/unexpire_password_for_all_users",
+        "operation POST /access/api/v2/users/{username}/password/expire",
+        "operation POST /access/api/v2/users/{username}/unlock",
+        "operation PUT /access/api/v1/config/security/authentication/basic_authentication_enabled",
+        "operation PUT /access/api/v1/config/security/password_policy",
+        "operation PUT /access/api/v1/config/security/user_lock_policy",
+        "operation PUT /access/api/v1/config/token/default_expiry",
+        "operation PUT /access/api/v1/ldap/groups",
+        "operation PUT /access/api/v1/ldap/settings",
+        "operation PUT /access/api/v1/oidc/{name}",
+        "operation PUT /access/api/v1/oidc/{provider_name}/identity_mappings/{mapping_name}",
+        "operation PUT /access/api/v1/projects/_/attach/repositories/{repoName}/{targetProjectKey}",
+        "operation PUT /access/api/v1/projects/_/share/repositories/{repoName}",
+        "operation PUT /access/api/v1/projects/_/share/repositories/{repoName}/{targetProjectKey}",
+        "operation PUT /access/api/v1/projects/{projectKey}",
+        "operation PUT /access/api/v1/projects/{projectKey}/groups/{group}",
+        "operation PUT /access/api/v1/projects/{projectKey}/roles/{role}",
+        "operation PUT /access/api/v1/projects/{projectKey}/users/{user}",
+        "operation PUT /access/api/v1/roles/{role}",
+        "operation PUT /access/api/v2/groups/{name}",
+        "operation PUT /access/api/v2/users/{username}/password"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/access/adapters/http/ldap.go#(AccessService).TestLdapConnection",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /access/api/v1/ldap/settings/test"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/access/adapters/http/ldap_groups.go#(AccessService).directoryReady",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /access/api/v1/ldap/groups/search",
+        "operation POST /access/api/v1/ldap/groups/{name}/refresh",
+        "operation POST /access/api/v2/groups",
+        "operation PUT /access/api/v2/groups/{name}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/access/adapters/http/oidc.go#(AccessService).OidcTokenExchange",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /access/api/v1/oidc/token"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/access/adapters/http/project_access.go#(AccessService).projectAccess",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /access/api/v1/projects/_/attach/repositories/{repoName}",
+        "operation DELETE /access/api/v1/projects/_/share/repositories/{repoName}",
+        "operation DELETE /access/api/v1/projects/_/share/repositories/{repoName}/{targetProjectKey}",
+        "operation DELETE /access/api/v1/projects/{projectKey}",
+        "operation DELETE /access/api/v1/projects/{projectKey}/environments/{environmentName}",
+        "operation DELETE /access/api/v1/projects/{projectKey}/groups/{group}",
+        "operation DELETE /access/api/v1/projects/{projectKey}/roles/{role}",
+        "operation DELETE /access/api/v1/projects/{projectKey}/users/{user}",
+        "operation GET /access/api/v1/projects",
+        "operation GET /access/api/v1/projects/_/repositories/{repoName}",
+        "operation GET /access/api/v1/projects/{projectKey}",
+        "operation GET /access/api/v1/projects/{projectKey}/environments",
+        "operation GET /access/api/v1/projects/{projectKey}/groups",
+        "operation GET /access/api/v1/projects/{projectKey}/groups/{group}",
+        "operation GET /access/api/v1/projects/{projectKey}/roles",
+        "operation GET /access/api/v1/projects/{projectKey}/roles/{role}",
+        "operation GET /access/api/v1/projects/{projectKey}/users",
+        "operation GET /access/api/v1/projects/{projectKey}/users/{user}",
+        "operation GET /access/api/v2/projects",
+        "operation POST /access/api/v1/projects",
+        "operation POST /access/api/v1/projects/{projectKey}/environments",
+        "operation POST /access/api/v1/projects/{projectKey}/environments/{environmentName}/rename",
+        "operation POST /access/api/v1/projects/{projectKey}/roles",
+        "operation PUT /access/api/v1/projects/_/attach/repositories/{repoName}/{targetProjectKey}",
+        "operation PUT /access/api/v1/projects/_/share/repositories/{repoName}",
+        "operation PUT /access/api/v1/projects/_/share/repositories/{repoName}/{targetProjectKey}",
+        "operation PUT /access/api/v1/projects/{projectKey}",
+        "operation PUT /access/api/v1/projects/{projectKey}/groups/{group}",
+        "operation PUT /access/api/v1/projects/{projectKey}/roles/{role}",
+        "operation PUT /access/api/v1/projects/{projectKey}/users/{user}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/access/adapters/http/tokens.go#(tokenAPI).mint",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /access/api/v1/tokens/revoke",
+        "operation DELETE /access/api/v1/tokens/{tokenId}",
+        "operation GET /access/api/v1/config/token/default_expiry",
+        "operation GET /access/api/v1/tokens",
+        "operation GET /access/api/v1/tokens/{tokenId}",
+        "operation PUT /access/api/v1/config/token/default_expiry"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/access/adapters/http/tokens.go#(tokenAPI).service",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /access/api/v1/tokens/revoke",
+        "operation DELETE /access/api/v1/tokens/{tokenId}",
+        "operation GET /access/api/v1/config/token/default_expiry",
+        "operation GET /access/api/v1/tokens",
+        "operation GET /access/api/v1/tokens/{tokenId}",
+        "operation PUT /access/api/v1/config/token/default_expiry"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/app/router.go#NewRouter",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation CONNECT /apptrust/*",
+        "operation CONNECT /evidence/*",
+        "operation CONNECT /lifecycle/*",
+        "operation CONNECT /xray/*",
+        "operation DELETE /apptrust/*",
+        "operation DELETE /evidence/*",
+        "operation DELETE /lifecycle/*",
+        "operation DELETE /xray/*",
+        "operation GET /apptrust/*",
+        "operation GET /evidence/*",
+        "operation GET /lifecycle/*",
+        "operation GET /xray/*",
+        "operation HEAD /apptrust/*",
+        "operation HEAD /evidence/*",
+        "operation HEAD /lifecycle/*",
+        "operation HEAD /xray/*",
+        "operation OPTIONS /apptrust/*",
+        "operation OPTIONS /evidence/*",
+        "operation OPTIONS /lifecycle/*",
+        "operation OPTIONS /xray/*",
+        "operation PATCH /apptrust/*",
+        "operation PATCH /evidence/*",
+        "operation PATCH /lifecycle/*",
+        "operation PATCH /xray/*",
+        "operation POST /apptrust/*",
+        "operation POST /evidence/*",
+        "operation POST /lifecycle/*",
+        "operation POST /xray/*",
+        "operation PUT /apptrust/*",
+        "operation PUT /evidence/*",
+        "operation PUT /lifecycle/*",
+        "operation PUT /xray/*",
+        "operation QUERY /apptrust/*",
+        "operation QUERY /evidence/*",
+        "operation QUERY /lifecycle/*",
+        "operation QUERY /xray/*",
+        "operation TRACE /apptrust/*",
+        "operation TRACE /evidence/*",
+        "operation TRACE /lifecycle/*",
+        "operation TRACE /xray/*"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "The call sites of notSupported: the four product prefixes, whose rows cite the gaps."
+    },
+    {
+      "subject": "internal/app/router.go#pairingAPIs",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /artifactory/api/v1/service_trust/pairing/{usecase}",
+        "operation DELETE /artifactory/api/v1/service_trust/revoke/{usecase}",
+        "operation GET /artifactory/api/v1/service_trust/pairings/{usecase}",
+        "operation POST /access/api/v1/service_trust/pairing/{useCase}",
+        "operation POST /artifactory/api/v1/service_trust/pairing/{usecase}",
+        "operation PUT /artifactory/api/v1/service_trust/pairing/{usecase}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Hands handwrittenStub to the service-trust routes for the use cases a later phase serves."
+    },
+    {
+      "subject": "internal/app/router.go#registerHandwrittenStubs",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/download/{repoKey}/{filePath}",
+        "operation POST /artifactory/api/system/configuration"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "The call site of handwrittenStub: every hand-written operation no handler serves, whose rows cite the gaps."
+    },
+    {
+      "subject": "internal/artifacts/adapters/http/builds.go#(ArtifactoryAPI).GetBuildInfo",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DEV-0007",
+      "attrs": {
+        "status": "501"
+      }
+    },
+    {
+      "subject": "internal/artifacts/adapters/http/itemkit/kit.go#(*Kit).Content",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /artifactory/api/storage/{repoKey}/{itemPath}",
+        "operation DELETE /artifactory/{repoKey}/{filePath}",
+        "operation GET /artifactory/api/storage/{repoKey}/{itemPath}",
+        "operation GET /artifactory/{repoKey}/{filePath}",
+        "operation PUT /artifactory/api/storage/{repoKey}/{itemPath}",
+        "operation PUT /artifactory/{repoKey}/{filePath}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it. Every item route and format handler reads the store through it; the rows named are the item operations."
+    },
+    {
+      "subject": "internal/artifacts/adapters/http/itemkit/publication.go#(*Kit).CurrentAccess",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /artifactory/api/storage/{repoKey}/{itemPath}",
+        "operation DELETE /artifactory/{repoKey}/{filePath}",
+        "operation GET /artifactory/api/storage/{repoKey}/{itemPath}",
+        "operation GET /artifactory/{repoKey}/{filePath}",
+        "operation PUT /artifactory/api/storage/{repoKey}/{itemPath}",
+        "operation PUT /artifactory/{repoKey}/{filePath}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it. Every item route and format handler resolves its caller through it; the rows named are the item operations."
+    },
+    {
+      "subject": "internal/artifacts/adapters/http/itemkit/reindex.go#(*Kit).OperationRepo",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FMT-0023",
+      "attrs": {
+        "status": "501"
+      },
+      "note": "A reindex of a class 7.x reindexes and artifactweave does not: a remote pub repository, and a remote RPM repository (GAP-FMT-0029)."
+    },
+    {
+      "subject": "internal/artifacts/adapters/http/itemkit/reindex.go#(*Kit).ReindexAs",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /artifactory/api/alpine/{repoKey}/reindex",
+        "operation POST /artifactory/api/bower/{repoKey}/reindex",
+        "operation POST /artifactory/api/cargo/{repoKey}/reindex",
+        "operation POST /artifactory/api/chef/{repoKey}/reindex",
+        "operation POST /artifactory/api/cocoapods/{repoKey}/reindex",
+        "operation POST /artifactory/api/composer/{repoKey}/reindex",
+        "operation POST /artifactory/api/conan/{repoKey}/reindex",
+        "operation POST /artifactory/api/conda/{repoKey}/reindex",
+        "operation POST /artifactory/api/cran/reindex/{repoKey}",
+        "operation POST /artifactory/api/deb/reindex/{repoKey}",
+        "operation POST /artifactory/api/gems/{repoKey}/reindex",
+        "operation POST /artifactory/api/helm/{repoKey}/reindex",
+        "operation POST /artifactory/api/nix/{repoKey}/reindex",
+        "operation POST /artifactory/api/npm/{repoKey}/reindex",
+        "operation POST /artifactory/api/nuget/{repoKey}/reindex",
+        "operation POST /artifactory/api/opkg/reindex/{repoKey}",
+        "operation POST /artifactory/api/pub/{repoKey}/reindex",
+        "operation POST /artifactory/api/puppet/{repoKey}/reindex",
+        "operation POST /artifactory/api/pypi/{repoKey}/reindex",
+        "operation POST /artifactory/api/swift/{repoKey}/reindex",
+        "operation POST /artifactory/api/terraform/{repoKey}/reindex",
+        "operation POST /artifactory/api/yum/{repoKey}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only for a package type whose format handler is not registered with a reindexer; every type with a reindex route has one."
+    },
+    {
+      "subject": "internal/artifacts/adapters/http/multipart.go#(ArtifactoryAPI).multipartService",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /artifactory/api/v1/uploads/abort",
+        "operation POST /artifactory/api/v1/uploads/complete",
+        "operation POST /artifactory/api/v1/uploads/create",
+        "operation POST /artifactory/api/v1/uploads/status",
+        "operation POST /artifactory/api/v1/uploads/urlPart",
+        "operation PUT /artifactory/api/v1/uploads/part"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only without a blob store that supports multipart upload; the configuration read then answers supported false and the CLI does not call these."
+    },
+    {
+      "subject": "internal/artifacts/adapters/http/pkgroute/committed.go#(*Kit).DeployItem",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "format-class *"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/artifacts/adapters/http/pkgroute/pkgroute.go#(*Kit).resolve",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FMT-0026",
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Also the guard of a router built without a store."
+    },
+    {
+      "subject": "internal/artifacts/adapters/http/pkgroute/source.go#(Remote).Read",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "format-class *"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/artifacts/adapters/http/smart_status.go#(ArtifactoryAPI).SmartStatus",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/artifactweave/remote-status/{repoKey}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/artifacts/adapters/http/strict.go#(ArtifactoryAPI).content",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /artifactory/api/build/{buildName}",
+        "operation DELETE /artifactory/api/repositories/{repoKey}",
+        "operation DELETE /artifactory/api/trash/clean/{repoPath}",
+        "operation DELETE /artifactory/api/v2/repositories/batch",
+        "operation DELETE /artifactory/{repoKey}/{filePath}",
+        "operation GET /artifactory/api/admin/projects/{projectKey}/connectableRepos",
+        "operation GET /artifactory/api/admin/repositories/{repoKey}/projectScopedConsumers",
+        "operation GET /artifactory/api/build",
+        "operation GET /artifactory/api/build/{buildName}",
+        "operation GET /artifactory/api/build/{buildName}/{buildNumber}",
+        "operation GET /artifactory/api/builds/buildArtifacts/{buildName}/{buildNumber}/{buildRepo}",
+        "operation GET /artifactory/api/repositories",
+        "operation GET /artifactory/api/repositories/configurations",
+        "operation GET /artifactory/api/repositories/{remoteRepoName}/configuration",
+        "operation GET /artifactory/api/repositories/{repoKey}",
+        "operation GET /artifactory/api/search/artifact",
+        "operation GET /artifactory/api/search/badChecksum",
+        "operation GET /artifactory/api/search/checksum",
+        "operation GET /artifactory/api/search/creation",
+        "operation GET /artifactory/api/search/dates",
+        "operation GET /artifactory/api/search/dependency",
+        "operation GET /artifactory/api/search/gavc",
+        "operation GET /artifactory/api/search/latestVersion",
+        "operation GET /artifactory/api/search/pattern",
+        "operation GET /artifactory/api/search/prop",
+        "operation GET /artifactory/api/search/usage",
+        "operation GET /artifactory/api/search/versions",
+        "operation GET /artifactory/api/storageinfo",
+        "operation GET /artifactory/api/v2/repositories/batch",
+        "operation GET /artifactory/api/v2/repositories/{repoKey}",
+        "operation POST /artifactory/api/build/append/{buildName}/{buildNumber}",
+        "operation POST /artifactory/api/build/promote/{buildName}/{buildNumber}",
+        "operation POST /artifactory/api/build/rename/{buildName}",
+        "operation POST /artifactory/api/build/retention/{buildName}",
+        "operation POST /artifactory/api/copy/{srcRepoKey}/{srcFilePath}",
+        "operation POST /artifactory/api/move/{srcRepoKey}/{srcFilePath}",
+        "operation POST /artifactory/api/repositories/{repoKey}",
+        "operation POST /artifactory/api/search/aql",
+        "operation POST /artifactory/api/search/buildArtifacts",
+        "operation POST /artifactory/api/system/storage/gc",
+        "operation POST /artifactory/api/trash/empty",
+        "operation POST /artifactory/api/trash/restore/{fromPath}",
+        "operation POST /artifactory/api/v2/repositories/batch",
+        "operation POST /artifactory/api/zap/{repoPath}",
+        "operation PUT /artifactory/api/build",
+        "operation PUT /artifactory/api/repositories/{repoKey}",
+        "operation PUT /artifactory/api/v2/repositories/batch"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/composer/http/composer.go#(handler).hosted",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "format-class composer/*"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/conan/http/auth.go#(handler).authenticate",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "format-class conan/*"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached without a token service, or when the caller authenticated by a means other than a password and sent a Basic secret that is not a token, which no served login produces."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/docker/http/docker.go#(*Registry).resolveInto",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "format-class docker/*",
+        "format-class helmoci/*",
+        "format-class oci/*"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/docker/http/virtual.go#(DockerAPI).virtualParents",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /artifactory/api/docker/{repo-key}/v2/parentManifests"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/huggingface/http/protocol.go#(handler).xetUnavailable",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "format-class huggingfaceml/*"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached when Xet transfer is switched off in configuration or its keys are not wired; the client then falls back to LFS transfer."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/npm/http/login.go#(NPMAPI).npmCredential",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/npm/auth",
+        "operation GET /artifactory/api/npm/{repoKey}/auth/{scope}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/npm/http/user.go#(handler).login",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "format-class npm/*"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/npm/http/virtual.go#(handler).virtualRouteGate",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FMT-0027",
+      "attrs": {
+        "status": "501"
+      }
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/nuget/http/virtual.go#(handler).virtualV3",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FMT-0028",
+      "attrs": {
+        "status": "501"
+      }
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/nuget/http/virtual_v2.go#(handler).virtualV2",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FMT-0028",
+      "attrs": {
+        "status": "501"
+      }
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/terraform/http/signed.go#(handler).downloadURL",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "format-class terraform/*"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/terraform/http/signed.go#(handler).signDownloadURL",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "format-class terraform/*"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/terraform/http/signed.go#(handler).signed",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "format-class terraform/R"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only by a validly signed download link for a remote path that is neither a provider nor a module, which artifactweave never mints."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/terraformbackend/http/states.go#(handler).createState",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "format-class terraformbackend/*"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/terraformbackend/http/terraformbackend.go#(handler).wrap",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "format-class terraformbackend/*"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/vcs/http/vcs_download.go#(VCSAPI).vcsOpenResult",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/vcs/downloadBranch/{repoKey}/{userOrg}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranch/{repoKey}/{userOrg}/{repo}/archive/refs/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranch/{repoKey}/{userOrg}/{repo}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranchFile/{repoKey}/{userOrg}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranchFile/{repoKey}/{userOrg}/{repo}/archive/refs/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranchFile/{repoKey}/{userOrg}/{repo}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadCommit/{repoKey}/{userOrg}/{repo}/{commitId}",
+        "operation GET /artifactory/api/vcs/downloadRelease/{repoKey}/{userOrg}/{repo}/{releaseName}",
+        "operation GET /artifactory/api/vcs/downloadTag/{repoKey}/{userOrg}/{repo}/archive/refs/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTag/{repoKey}/{userOrg}/{repo}/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTag/{repoKey}/{userOrg}/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTagFile/{repoKey}/{userOrg}/{repo}/archive/refs/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTagFile/{repoKey}/{userOrg}/{repo}/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTagFile/{repoKey}/{userOrg}/{tagName}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/vcs/http/vcs_routes.go#(VCSAPI).vcsRead",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/vcs/branches/{repoKey}/{userOrg}/{repo}",
+        "operation GET /artifactory/api/vcs/downloadBranch/{repoKey}/{userOrg}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranch/{repoKey}/{userOrg}/{repo}/archive/refs/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranch/{repoKey}/{userOrg}/{repo}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranchFile/{repoKey}/{userOrg}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranchFile/{repoKey}/{userOrg}/{repo}/archive/refs/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranchFile/{repoKey}/{userOrg}/{repo}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadCommit/{repoKey}/{userOrg}/{repo}/{commitId}",
+        "operation GET /artifactory/api/vcs/downloadRelease/{repoKey}/{userOrg}/{repo}/{releaseName}",
+        "operation GET /artifactory/api/vcs/downloadTag/{repoKey}/{userOrg}/{repo}/archive/refs/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTag/{repoKey}/{userOrg}/{repo}/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTag/{repoKey}/{userOrg}/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTagFile/{repoKey}/{userOrg}/{repo}/archive/refs/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTagFile/{repoKey}/{userOrg}/{repo}/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTagFile/{repoKey}/{userOrg}/{tagName}",
+        "operation GET /artifactory/api/vcs/refs/{repoKey}/{userOrg}/{repo}",
+        "operation GET /artifactory/api/vcs/tags/{repoKey}/{userOrg}/{repo}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/vcs/http/vcs_routes.go#(VCSAPI).vcsRepository",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/vcs/branches/{repoKey}/{userOrg}/{repo}",
+        "operation GET /artifactory/api/vcs/downloadBranch/{repoKey}/{userOrg}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranch/{repoKey}/{userOrg}/{repo}/archive/refs/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranch/{repoKey}/{userOrg}/{repo}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranchFile/{repoKey}/{userOrg}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranchFile/{repoKey}/{userOrg}/{repo}/archive/refs/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranchFile/{repoKey}/{userOrg}/{repo}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadCommit/{repoKey}/{userOrg}/{repo}/{commitId}",
+        "operation GET /artifactory/api/vcs/downloadRelease/{repoKey}/{userOrg}/{repo}/{releaseName}",
+        "operation GET /artifactory/api/vcs/downloadTag/{repoKey}/{userOrg}/{repo}/archive/refs/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTag/{repoKey}/{userOrg}/{repo}/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTag/{repoKey}/{userOrg}/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTagFile/{repoKey}/{userOrg}/{repo}/archive/refs/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTagFile/{repoKey}/{userOrg}/{repo}/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTagFile/{repoKey}/{userOrg}/{tagName}",
+        "operation GET /artifactory/api/vcs/refs/{repoKey}/{userOrg}/{repo}",
+        "operation GET /artifactory/api/vcs/tags/{repoKey}/{userOrg}/{repo}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only for a stored Git provider outside the nine the repository configuration accepts."
+    },
+    {
+      "subject": "internal/artifacts/ecosystem/vcs/http/vcs_routes.go#(VCSAPI).vcsResultBytes",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/vcs/branches/{repoKey}/{userOrg}/{repo}",
+        "operation GET /artifactory/api/vcs/downloadBranch/{repoKey}/{userOrg}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranch/{repoKey}/{userOrg}/{repo}/archive/refs/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranch/{repoKey}/{userOrg}/{repo}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranchFile/{repoKey}/{userOrg}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranchFile/{repoKey}/{userOrg}/{repo}/archive/refs/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadBranchFile/{repoKey}/{userOrg}/{repo}/{branchName}",
+        "operation GET /artifactory/api/vcs/downloadCommit/{repoKey}/{userOrg}/{repo}/{commitId}",
+        "operation GET /artifactory/api/vcs/downloadRelease/{repoKey}/{userOrg}/{repo}/{releaseName}",
+        "operation GET /artifactory/api/vcs/downloadTag/{repoKey}/{userOrg}/{repo}/archive/refs/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTag/{repoKey}/{userOrg}/{repo}/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTag/{repoKey}/{userOrg}/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTagFile/{repoKey}/{userOrg}/{repo}/archive/refs/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTagFile/{repoKey}/{userOrg}/{repo}/{tagName}",
+        "operation GET /artifactory/api/vcs/downloadTagFile/{repoKey}/{userOrg}/{tagName}",
+        "operation GET /artifactory/api/vcs/refs/{repoKey}/{userOrg}/{repo}",
+        "operation GET /artifactory/api/vcs/tags/{repoKey}/{userOrg}/{repo}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/configuration/adapters/http/descriptor.go#(SystemAPI).GetConfiguration",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/system/configuration"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/configuration/adapters/http/loggers.go#(SystemAPI).DeleteLoggerDebugLevels",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /artifactory/api/system/debug/loggers"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/configuration/adapters/http/loggers.go#(SystemAPI).GetLoggerDebugLevel",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/system/debug/loggers/{className}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/configuration/adapters/http/loggers.go#(SystemAPI).SetLoggerDebugLevels",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /artifactory/api/system/debug/loggers"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/configuration/adapters/http/reverseproxy.go#(SystemAPI).GetReverseProxySnippet",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/system/configuration/reverseProxy/nginx"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/configuration/adapters/http/reverseproxy.go#(SystemAPI).PutBaseURL",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation PUT /artifactory/api/system/configuration/baseUrl"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/configuration/adapters/http/reverseproxy.go#(SystemAPI).UpdateReverseProxyConfiguration",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /artifactory/api/system/configuration/webServer"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/configuration/adapters/http/system.go#(SystemAPI).content",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/system/configuration",
+        "operation PATCH /artifactory/api/system/configuration"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/access_federation.go#(AccessFederationAPI).DeleteAccessFederation",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /access/api/v1/system/federation/{serverName}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/access_federation.go#(AccessFederationAPI).FullBroadcastAccessFederation",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation PUT /access/api/v1/system/federation/{serverName}/full_broadcast"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/access_federation.go#(AccessFederationAPI).GetAccessFederation",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /access/api/v1/system/federation/{serverName}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/access_federation.go#(AccessFederationAPI).GetAllAccessFederations",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /access/api/v1/system/federation"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/access_federation.go#(AccessFederationAPI).RegisterAccessFederation",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /access/api/v1/system/federation"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/access_federation.go#(AccessFederationAPI).UpdateAccessFederation",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation PATCH /access/api/v1/system/federation/{serverName}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/access_federation.go#(AccessFederationAPI).ValidateFederationTarget",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /access/api/v1/system/federation/validate_server"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/binaries.go#(FederatedAPI).DeleteFailedBinaryTasks",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /artifactory/api/federation/binaries/failures/delete"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/binaries.go#(FederatedAPI).GetFederatedBinaryTasks",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/federation/binaries/tasks/{repoKey}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/binaries.go#(FederatedAPI).GetFederatedRepositoryBinaryState",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/federation/status/repoState/{repoKey}/binaries/"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/binaries.go#(FederatedAPI).GetListOfFailedBinaryTasks",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/federation/binaries/failures/list"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/binaries.go#(FederatedAPI).ReplayFailedBinaryTasks",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation PUT /artifactory/api/federation/binaries/failures/replay"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/connections.go#(FederatedAPI).GetFederationConnectionDetails",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/federation/status/connectionStates/{repoKey}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/execute.go#(ReplicationAPI).execute",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /artifactory/api/replication/execute/{repoPath}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/federated.go#(FederatedAPI).ops",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/federation/migration/status",
+        "operation GET /artifactory/api/federation/rtfs",
+        "operation POST /artifactory/api/federation/configSync/{repoKey}",
+        "operation POST /artifactory/api/federation/convertToLocal",
+        "operation POST /artifactory/api/federation/forceFullSync/{repoKey}",
+        "operation POST /artifactory/api/federation/fullSync/{repoKey}",
+        "operation POST /artifactory/api/federation/migrate/{repoKey}",
+        "operation POST /artifactory/api/federation/reconnect",
+        "operation POST /artifactory/api/federation/recovery",
+        "operation POST /artifactory/api/federation/removeMember",
+        "operation POST /artifactory/api/federation/replaceUrl",
+        "operation POST /artifactory/api/federation/updateMemberUrl",
+        "operation PUT /artifactory/api/federation/prioritization/{repoKey}",
+        "operation PUT /artifactory/api/federation/propagateCreatedTime"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/federated.go#federatedError",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /artifactory/api/federation/binaries/failures/delete",
+        "operation GET /artifactory/api/federation/binaries/failures/list",
+        "operation GET /artifactory/api/federation/binaries/tasks/{repoKey}",
+        "operation GET /artifactory/api/federation/inconsistentRepos",
+        "operation GET /artifactory/api/federation/migration/status",
+        "operation GET /artifactory/api/federation/rtfs",
+        "operation GET /artifactory/api/federation/state",
+        "operation GET /artifactory/api/federation/status/connectionStates/{repoKey}",
+        "operation GET /artifactory/api/federation/status/mirrorsLag",
+        "operation GET /artifactory/api/federation/status/repo/{repoKey}",
+        "operation GET /artifactory/api/federation/status/repo/{repoKey}/{federatedKey}",
+        "operation GET /artifactory/api/federation/status/repoState/{repoKey}/binaries/",
+        "operation GET /artifactory/api/federation/status/stateList",
+        "operation GET /artifactory/api/federation/status/stateSummary",
+        "operation GET /artifactory/api/federation/status/unavailableMirrors",
+        "operation GET /artifactory/api/v2/federation/status/repo/{repoKey}",
+        "operation GET /artifactory/api/v2/federation/status/repo/{repoKey}/{federatedKey}",
+        "operation POST /artifactory/api/federation/configSync/{repoKey}",
+        "operation POST /artifactory/api/federation/convertToLocal",
+        "operation POST /artifactory/api/federation/forceFullSync/{repoKey}",
+        "operation POST /artifactory/api/federation/fullSync/{repoKey}",
+        "operation POST /artifactory/api/federation/migrate/{repoKey}",
+        "operation POST /artifactory/api/federation/reconnect",
+        "operation POST /artifactory/api/federation/recovery",
+        "operation POST /artifactory/api/federation/removeMember",
+        "operation POST /artifactory/api/federation/replaceUrl",
+        "operation POST /artifactory/api/federation/updateMemberUrl",
+        "operation PUT /artifactory/api/federation/binaries/failures/replay",
+        "operation PUT /artifactory/api/federation/prioritization/{repoKey}",
+        "operation PUT /artifactory/api/federation/propagateCreatedTime"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only when the federation module runs without its stream engine."
+    },
+    {
+      "subject": "internal/federation/adapters/http/grid.go#(GridAPI).ListJPDs",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /grid/api/v1/jpds"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/grid_monitoring.go#(GridAPI).GetMonitoringEntityDetail",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /grid/api/v1/topology/{key}/monitoring/entities/{entity_type}/{entity_id}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/grid_monitoring.go#(GridAPI).GetMonitoringEntityList",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /grid/api/v1/topology/{key}/monitoring/entities"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/grid_monitoring.go#(GridAPI).GetMonitoringSummary",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /grid/api/v1/topology/{key}/monitoring/entities/summary"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/grid_topologies.go#(GridAPI).CreateGridTopology",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /grid/api/v1/topology"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/grid_topologies.go#(GridAPI).DeleteGridTopology",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /grid/api/v1/topology/{key}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/grid_topologies.go#(GridAPI).GetGridTopology",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /grid/api/v1/topology/{key}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/grid_topologies.go#(GridAPI).ListGridTopologies",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /grid/api/v1/topology"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/grid_topologies.go#(GridAPI).UpdateGridTopology",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation PATCH /grid/api/v1/topology/{key}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/monitor.go#(FederatedAPI).monitor",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/federation/inconsistentRepos",
+        "operation GET /artifactory/api/federation/state",
+        "operation GET /artifactory/api/federation/status/mirrorsLag",
+        "operation GET /artifactory/api/federation/status/repo/{repoKey}",
+        "operation GET /artifactory/api/federation/status/repo/{repoKey}/{federatedKey}",
+        "operation GET /artifactory/api/federation/status/stateList",
+        "operation GET /artifactory/api/federation/status/stateSummary",
+        "operation GET /artifactory/api/federation/status/unavailableMirrors",
+        "operation GET /artifactory/api/v2/federation/status/repo/{repoKey}",
+        "operation GET /artifactory/api/v2/federation/status/repo/{repoKey}/{federatedKey}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/pfed.go#(PfedAPI).AddFollowerJpd",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /pfed/api/v1/jpd"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/pfed.go#(PfedAPI).DeleteFollowerJpd",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /pfed/api/v1/jpd/{id}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/pfed.go#(PfedAPI).GetFollowerJpd",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /pfed/api/v1/jpd/{id}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/pfed.go#(PfedAPI).ListFollowerJpds",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /pfed/api/v1/jpd"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/pfed.go#(PfedAPI).UpdateFollowerJpd",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation PUT /pfed/api/v1/jpd/{id}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/pfed_federations.go#(PfedAPI).CreateFederation",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /pfed/api/v1/federations"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/pfed_federations.go#(PfedAPI).DeleteFederation",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /pfed/api/v1/federations/{id}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/pfed_federations.go#(PfedAPI).GetFederation",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /pfed/api/v1/federations/{id}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/pfed_federations.go#(PfedAPI).ListFederations",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /pfed/api/v1/federations"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/replication.go#(ReplicationAPI).service",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /artifactory/api/replications/{repoKey}",
+        "operation GET /artifactory/api/replications/{repoKey}",
+        "operation GET /artifactory/api/system/replications",
+        "operation POST /artifactory/api/replications/disable",
+        "operation POST /artifactory/api/replications/enable",
+        "operation POST /artifactory/api/replications/{repoKey}",
+        "operation POST /artifactory/api/system/replications/block",
+        "operation POST /artifactory/api/system/replications/unblock",
+        "operation PUT /artifactory/api/replications/{repoKey}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/http/replication.go#replicationError",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-REP-0001",
+      "attrs": {
+        "status": "501"
+      }
+    },
+    {
+      "subject": "internal/federation/adapters/http/servicetrust.go#(ServiceTrustAPI).notImplemented",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-EST-0001",
+      "attrs": {
+        "status": "501"
+      }
+    },
+    {
+      "subject": "internal/federation/adapters/http/status.go#(ReplicationAPI).getStatus",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/replication/{repoPath}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/federation/adapters/peer/repositories.go#(RepositoryServer).GetRepositoryConfiguration",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactweave/peer/v1/repositories/{repoKey}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/notifications/adapters/http/delivery.go#(SubscriptionsAPI).StreamWebhookTroubleshooting",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /event/api/v1/troubleshooting"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/notifications/adapters/http/delivery.go#(SubscriptionsAPI).TestWebhookSubscription",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /event/api/v1/subscriptions/test"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/notifications/adapters/http/delivery.go#(SubscriptionsAPI).UpdateWebhookSubscriptionSecret",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation PUT /event/api/v1/subscriptions/{key}/secrets/{name}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/notifications/adapters/http/subscriptions.go#(SubscriptionsAPI).CreateWebhookSubscription",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /event/api/v1/subscriptions"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/notifications/adapters/http/subscriptions.go#(SubscriptionsAPI).DeleteWebhookSubscription",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /event/api/v1/subscriptions/{key}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/notifications/adapters/http/subscriptions.go#(SubscriptionsAPI).GetWebhookSubscription",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /event/api/v1/subscriptions/{key}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/notifications/adapters/http/subscriptions.go#(SubscriptionsAPI).GetWebhookSubscriptions",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /event/api/v1/subscriptions"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/notifications/adapters/http/subscriptions.go#(SubscriptionsAPI).UpdateWebhookSubscription",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation PUT /event/api/v1/subscriptions/{key}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/notifications/module.go#(Deps).currentPolicy",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /event/api/v1/subscriptions/{key}",
+        "operation GET /event/api/v1/subscriptions",
+        "operation GET /event/api/v1/subscriptions/{key}",
+        "operation POST /event/api/v1/subscriptions",
+        "operation POST /event/api/v1/subscriptions/test",
+        "operation PUT /event/api/v1/subscriptions/{key}",
+        "operation PUT /event/api/v1/subscriptions/{key}/secrets/{name}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/platform/idempotency/keyed.go#(Replay).serve",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /artifactory/api/retention/archive/policies/{policyKey}/stop",
+        "operation POST /artifactory/api/retention/archive/policies/{policyKey}/trigger",
+        "operation PUT /artifactory/api/archive/v2/packages/policies/runs/{runId}",
+        "operation PUT /artifactory/api/archive/v2/packages/policies/{policyKey}/run"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it. It serves every operation that takes an Idempotency-Key; the rows named are the archive runs."
+    },
+    {
+      "subject": "internal/releases/adapters/http/artifactory_bundles.go#(ReleaseBundlesAPI).view",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /artifactory/api/release/bundles/source/{bundleName}/{bundleVersion}",
+        "operation GET /artifactory/api/release/bundles",
+        "operation GET /artifactory/api/release/bundles/{bundleName}",
+        "operation GET /artifactory/api/release/bundles/{bundleName}/{bundleVersion}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/releases/adapters/http/bundles.go#(DistributionAPI).bundles",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /distribution/api/v1/release_bundle/{release_bundle_name}",
+        "operation DELETE /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}",
+        "operation GET /distribution/api/v1/release_bundle",
+        "operation GET /distribution/api/v1/release_bundle/{release_bundle_name}",
+        "operation GET /distribution/api/v1/release_bundle/{release_bundle_name}/LATEST",
+        "operation GET /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}",
+        "operation HEAD /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}",
+        "operation POST /distribution/api/v1/release_bundle",
+        "operation POST /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/sign",
+        "operation PUT /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/releases/adapters/http/distribute.go#(DistributionAPI).distributor",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /distribution/api/v1/distribution/edge_nodes",
+        "operation GET /distribution/api/v1/release_bundle/distribution",
+        "operation GET /distribution/api/v1/release_bundle/{release_bundle_name}/distribution",
+        "operation GET /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/distribution",
+        "operation GET /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/distribution/{distribution_tracker}",
+        "operation POST /distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}",
+        "operation POST /distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}/delete",
+        "operation POST /distribution/api/v1/dynamic/distribute",
+        "operation PUT /distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}/abort"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/releases/adapters/http/distribution.go#(DistributionAPI).system",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /distribution/api/v1/system/info",
+        "operation GET /distribution/api/v1/system/ping",
+        "operation GET /distribution/api/v1/system/settings",
+        "operation POST /distribution/api/v1/system/settings"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/releases/adapters/http/export.go#(DistributionAPI).exporter",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /distribution/api/v1/export/release_bundle/{release_bundle_name}/{release_bundle_version}",
+        "operation GET /distribution/api/v1/export/release_bundle/{release_bundle_name}/{release_bundle_version}/status",
+        "operation POST /distribution/api/v1/export/release_bundle/{release_bundle_name}/{release_bundle_version}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/releases/adapters/http/export.go#importer",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/release/import/{name}/{version}/status",
+        "operation POST /artifactory/api/release/import",
+        "operation POST /distribution/api/release/import"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/releases/adapters/http/keys.go#(DistributionAPI).keys",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /distribution/api/v1/keys/pgp/{alias}",
+        "operation GET /distribution/api/v1/keys/pgp",
+        "operation GET /distribution/api/v1/keys/pgp/aliases",
+        "operation GET /distribution/api/v1/keys/pgp/{alias}",
+        "operation POST /distribution/api/v1/keys/pgp",
+        "operation POST /distribution/api/v1/keys/pgp/propagate",
+        "operation PUT /distribution/api/v1/keys/pgp/{alias}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/releases/adapters/http/maintenance.go#(DistributionAPI).DistributeDynamicReleaseBundleV1",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /distribution/api/v1/dynamic/distribute"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/releases/adapters/http/maintenance.go#(DistributionAPI).maintenance",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /distribution/api/v1/maintenance/generate_token/{actionType}",
+        "operation GET /distribution/api/v1/maintenance/stuck_distributions",
+        "operation POST /distribution/api/v1/maintenance/distributeByLastDays",
+        "operation POST /distribution/api/v1/maintenance/execute/{actionType}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/releases/adapters/http/releasebundles.go#(ReleaseBundlesAPI).retention",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/v1/bundle/retention/audit",
+        "operation GET /artifactory/api/v1/bundle/retention/config",
+        "operation GET /artifactory/api/v1/bundle/retention/config/enable",
+        "operation POST /artifactory/api/v1/bundle/retention/config",
+        "operation POST /artifactory/api/v1/bundle/retention/config/enable",
+        "operation POST /artifactory/api/v1/bundle/retention/delete",
+        "operation POST /artifactory/api/v1/bundle/retention/keep",
+        "operation POST /artifactory/api/v1/bundle/retention/report"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/releases/adapters/http/security.go#(DistributionAPI).permissions",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /distribution/api/v1/security/permissions/{permission_name}",
+        "operation GET /distribution/api/v1/security/permissions",
+        "operation GET /distribution/api/v1/security/permissions/{permission_name}",
+        "operation PUT /distribution/api/v1/security/permissions/{permission_name}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/releases/adapters/http/security.go#(DistributionAPI).tokens",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /distribution/api/v1/security/token",
+        "operation POST /distribution/api/v1/security/token",
+        "operation POST /distribution/api/v1/security/token/revoke"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/releases/adapters/http/sign.go#(DistributionAPI).signer",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /distribution/api/v1/release_bundle",
+        "operation POST /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/sign",
+        "operation PUT /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/retention/adapters/http/archive_policies.go#(ArchivePoliciesAPI).service",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /artifactory/api/archive/v2/packages/policies/{policyKey}",
+        "operation DELETE /artifactory/api/retention/archive/policies/{policyKey}",
+        "operation GET /artifactory/api/archive/v2/packages/policies",
+        "operation GET /artifactory/api/archive/v2/packages/policies/view",
+        "operation GET /artifactory/api/archive/v2/packages/policies/{policyKey}",
+        "operation GET /artifactory/api/retention/archive/policies",
+        "operation GET /artifactory/api/retention/archive/policies/{policyKey}",
+        "operation POST /artifactory/api/archive/v2/packages/policies/{policyKey}",
+        "operation POST /artifactory/api/archive/v2/packages/policies/{policyKey}/enablement",
+        "operation POST /artifactory/api/retention/archive/policies/{policyKey}",
+        "operation PUT /artifactory/api/archive/v2/packages/policies/{policyKey}",
+        "operation PUT /artifactory/api/retention/archive/policies/{policyKey}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/retention/adapters/http/archive_preview.go#(ArchivePreviewAPI).PreviewArchivePolicyByKey",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /artifactory/api/retention/archive/policies/{policyKey}/preview"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/retention/adapters/http/legacy_archive_idempotency.go#(LegacyArchiveRunsAPI).KeyedBindings",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /artifactory/api/retention/archive/policies/{policyKey}/stop",
+        "operation POST /artifactory/api/retention/archive/policies/{policyKey}/trigger"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/retention/adapters/http/legacy_archive_runs.go#(LegacyArchiveRunsAPI).GetArchivePolicyStatus",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/retention/archive/executions"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/retention/adapters/http/legacy_archive_runs.go#(LegacyArchiveRunsAPI).RunArchivePolicy",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /artifactory/api/retention/archive/policies/{policyKey}/trigger"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/retention/adapters/http/legacy_archive_runs.go#(LegacyArchiveRunsAPI).StopArchivePolicy",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation POST /artifactory/api/retention/archive/policies/{policyKey}/stop"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/retention/adapters/http/policies.go#(PackagePoliciesAPI).service",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /artifactory/api/cleanup/packages/policies/{policyKey}",
+        "operation GET /artifactory/api/cleanup/packages/policies",
+        "operation GET /artifactory/api/cleanup/packages/policies/{policyKey}",
+        "operation GET /artifactory/api/cleanup/policies/runs/downloadReport",
+        "operation GET /artifactory/api/cleanup/policies/runs/summaryReports",
+        "operation GET /artifactory/api/cleanup/policies/runs/view",
+        "operation GET /artifactory/api/cleanup/policies/runs/{policyKey}/{triggerId}",
+        "operation GET /artifactory/api/cleanup/policies/view",
+        "operation POST /artifactory/api/cleanup/packages/policies/{policyKey}",
+        "operation POST /artifactory/api/cleanup/packages/policies/{policyKey}/enablement",
+        "operation PUT /artifactory/api/cleanup/packages/policies/{policyKey}",
+        "operation PUT /artifactory/api/cleanup/packages/policies/{policyKey}/run",
+        "operation PUT /artifactory/api/cleanup/policies/forceDisableAll",
+        "operation PUT /artifactory/api/cleanup/policies/runs/forceStopAll",
+        "operation PUT /artifactory/api/cleanup/policies/runs/{runId}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/retention/adapters/http/smart_archive_idempotency.go#(SmartArchiveRunsAPI).KeyedBindings",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation PUT /artifactory/api/archive/v2/packages/policies/runs/{runId}",
+        "operation PUT /artifactory/api/archive/v2/packages/policies/{policyKey}/run"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/retention/adapters/http/smart_archive_reports.go#(SmartArchiveRunsAPI).DownloadSmartArchivingPolicyRunReport",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/archive/v2/packages/policies/runs/downloadReport"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/retention/adapters/http/smart_archive_reports.go#(SmartArchiveRunsAPI).ViewSmartArchivingPolicyRunSummaryReport",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /artifactory/api/archive/v2/packages/policies/runs/summaryReports"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/retention/adapters/http/smart_archive_runs.go#(SmartArchiveRunsAPI).DisableAllSmartArchivingPolicies",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation PUT /artifactory/api/archive/v2/packages/policies/forceDisableAll"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/retention/adapters/http/smart_archive_runs.go#(SmartArchiveRunsAPI).RunSmartArchivingPolicy",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation PUT /artifactory/api/archive/v2/packages/policies/{policyKey}/run"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/retention/adapters/http/smart_archive_runs.go#(SmartArchiveRunsAPI).StopAllRunningSmartArchivingPolicies",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation PUT /artifactory/api/archive/v2/packages/policies/runs/forceStopAll"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/retention/adapters/http/smart_archive_runs.go#(SmartArchiveRunsAPI).StopRunningSmartArchivingPolicy",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation PUT /artifactory/api/archive/v2/packages/policies/runs/{runId}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/workers/adapters/http/definitions.go#(WorkersAPI).definitionsServed",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /worker/api/v1/chains/{chainKey}",
+        "operation DELETE /worker/api/v1/chains/{chainKey}/members/{workerKey}",
+        "operation DELETE /worker/api/v1/workers/{workerKey}",
+        "operation GET /worker/api/v1/chains",
+        "operation GET /worker/api/v1/chains/{chainKey}",
+        "operation GET /worker/api/v1/workers",
+        "operation GET /worker/api/v1/workers/{workerKey}",
+        "operation POST /worker/api/v1/chains",
+        "operation POST /worker/api/v1/chains/{chainKey}/members",
+        "operation POST /worker/api/v1/workers",
+        "operation POST /worker/api/v2/workers",
+        "operation PUT /worker/api/v1/chains/{chainKey}",
+        "operation PUT /worker/api/v1/workers",
+        "operation PUT /worker/api/v2/workers"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/workers/adapters/http/execute.go#(WorkersAPI).runsServed",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation GET /worker/api/v1/execution_history",
+        "operation POST /worker/api/v1/execute/{workerKey}",
+        "operation POST /worker/api/v1/rerun/{workerKey}",
+        "operation POST /worker/api/v1/test",
+        "operation POST /worker/api/v1/test/{workerKey}",
+        "operation POST /worker/api/v2/test/{workerKey}"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    },
+    {
+      "subject": "internal/workers/adapters/http/workers.go#(WorkersAPI).served",
+      "schema": "not-applicable",
+      "runtime": "binding",
+      "covered_by": [
+        "operation DELETE /worker/api/v1/chains/{chainKey}",
+        "operation DELETE /worker/api/v1/chains/{chainKey}/members/{workerKey}",
+        "operation DELETE /worker/api/v1/workers/{workerKey}",
+        "operation GET /worker/api/v1/actions",
+        "operation GET /worker/api/v1/chains",
+        "operation GET /worker/api/v1/chains/{chainKey}",
+        "operation GET /worker/api/v1/code-samples",
+        "operation GET /worker/api/v1/execution_history",
+        "operation GET /worker/api/v1/options",
+        "operation GET /worker/api/v1/scaffold/tsconfig",
+        "operation GET /worker/api/v1/system/liveness",
+        "operation GET /worker/api/v1/system/readiness",
+        "operation GET /worker/api/v1/workers",
+        "operation GET /worker/api/v1/workers/{workerKey}",
+        "operation GET /worker/api/v2/actions",
+        "operation POST /worker/api/v1/chains",
+        "operation POST /worker/api/v1/chains/{chainKey}/members",
+        "operation POST /worker/api/v1/execute/{workerKey}",
+        "operation POST /worker/api/v1/rerun/{workerKey}",
+        "operation POST /worker/api/v1/test",
+        "operation POST /worker/api/v1/test/{workerKey}",
+        "operation POST /worker/api/v1/workers",
+        "operation POST /worker/api/v2/test/{workerKey}",
+        "operation POST /worker/api/v2/workers",
+        "operation PUT /worker/api/v1/chains/{chainKey}",
+        "operation PUT /worker/api/v1/workers",
+        "operation PUT /worker/api/v2/workers"
+      ],
+      "attrs": {
+        "status": "501"
+      },
+      "note": "Reached only on a router built without the dependency the condition tests, as the routing tests build it."
+    }
+  ]
+}

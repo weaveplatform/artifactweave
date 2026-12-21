@@ -30,6 +30,12 @@ func TestUnitGapItemsReadEverySource(t *testing.T) {
 	}
 	site := []string{inventory.RuntimeRefused, inventory.RuntimeDelivered, inventory.RuntimeBinding}
 	want := []Item{
+		// The second chi pattern of a stub operation may be a binding to it;
+		// a stub pattern of no spec operation, and the operation itself, may
+		// not.
+		{"stub", "operation", "GET /svc/api/v1/files/*", []string{"stub", "binding"}, treeLedger},
+		{"stub", "operation", "GET /svc/api/v1/files/{path}", []string{"stub"}, treeLedger},
+		{"stub", "operation", "GET /svc/api/v1/other/*", []string{"stub"}, treeLedger},
 		{"stub", "operation", "GET /worker/api/v1/workers", []string{"stub"}, treeLedger},
 		{"product refusal", "operation", "GET /xray/*", []string{"refused"}, treeLedger},
 		{"product refusal", "operation", "POST /xray/*", []string{"refused"}, treeLedger},
@@ -295,6 +301,22 @@ func TestUnitGapGuardRejects(t *testing.T) {
 			"stub row is partial",
 			func(s *guardSet) { s.setRow("operation", stubRoute, runtime(inventory.RuntimePartial)) },
 			"operation " + stubRoute + ` is "partial" but the ledger records stub: 501`,
+		},
+		{
+			"stub alias row is a binding",
+			func(s *guardSet) {
+				s.items[0].Runtimes = []string{inventory.RuntimeStub, inventory.RuntimeBinding}
+				s.setRow("operation", stubRoute, func(r *inventory.Row) { r.Runtime, r.Gap = inventory.RuntimeBinding, "" })
+			},
+			"",
+		},
+		{
+			"stub alias row is delivered",
+			func(s *guardSet) {
+				s.items[0].Runtimes = []string{inventory.RuntimeStub, inventory.RuntimeBinding}
+				s.setRow("operation", stubRoute, func(r *inventory.Row) { r.Runtime, r.Gap = inventory.RuntimeDelivered, "" })
+			},
+			"operation " + stubRoute + ` is "delivered" but the ledger records stub: 501 on a second pattern of a stub operation`,
 		},
 		{
 			"product refusal row is not refused",

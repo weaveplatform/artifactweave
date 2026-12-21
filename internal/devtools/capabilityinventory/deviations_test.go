@@ -311,7 +311,7 @@ func TestUnitDeviationGenerate(t *testing.T) {
 		}
 	}
 	output := filepath.Join(t.TempDir(), "gaps.md")
-	problems, err := Generate(dir, output, root)
+	problems, err := Generate(dir, output, root, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

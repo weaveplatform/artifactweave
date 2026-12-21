@@ -10288,7 +10288,7 @@ type ClientInterface interface {
 
 	// UpdateSmartArchivingPolicyWithBody Update a smart archiving policy
 	//
-	// Replaces a policy's configuration. A running policy cannot be updated (400). enabled is ignored here; use the enablement operation. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+	// Replaces a policy's configuration. A running policy cannot be updated (400). The stored enabled flag is kept whatever the body carries; the enablement operation changes it. Platform administrators manage every policy; project administrators manage the policies of their own projects.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10297,7 +10297,7 @@ type ClientInterface interface {
 
 	// UpdateSmartArchivingPolicy Update a smart archiving policy
 	//
-	// Replaces a policy's configuration. A running policy cannot be updated (400). enabled is ignored here; use the enablement operation. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+	// Replaces a policy's configuration. A running policy cannot be updated (400). The stored enabled flag is kept whatever the body carries; the enablement operation changes it. Platform administrators manage every policy; project administrators manage the policies of their own projects.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12247,7 +12247,7 @@ type ClientInterface interface {
 
 	// SearchArtifact performs a GET /api/search/artifact (the `SearchArtifact` operationId) request.
 	//
-	// Finds files whose name contains the given text. Only local repositories and remote caches are searched; a virtual repository key in repos is ignored. Anonymous callers may search when anonymous access is enabled. Each result is a file info URI unless X-Result-Detail asks for more.
+	// Finds files whose name contains the given text. Only local repositories and remote caches are searched; a virtual repository key in repos matches no file. Anonymous callers may search when anonymous access is enabled. Each result is a file info URI unless X-Result-Detail asks for more.
 	SearchArtifact(ctx context.Context, params *SearchArtifactParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchBadChecksum performs a GET /api/search/badChecksum (the `SearchBadChecksum` operationId) request.
@@ -12712,7 +12712,7 @@ type ClientInterface interface {
 
 	// UnlockLockedOutUsersWithBody Unlock users
 	//
-	// Clears the lock on each named user. Admin only. Unknown names are ignored so a stale list does not fail the whole call; an empty array is a 400.
+	// Clears the lock on each named user. Admin only. Unknown names are skipped so a stale list does not fail the whole call; an empty array is a 400.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12721,7 +12721,7 @@ type ClientInterface interface {
 
 	// UnlockLockedOutUsers Unlock users
 	//
-	// Clears the lock on each named user. Admin only. Unknown names are ignored so a stale list does not fail the whole call; an empty array is a 400.
+	// Clears the lock on each named user. Admin only. Unknown names are skipped so a stale list does not fail the whole call; an empty array is a 400.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14280,7 +14280,7 @@ func (c *Client) CreateSmartArchivingPolicy(ctx context.Context, policyKey strin
 
 // UpdateSmartArchivingPolicyWithBody Update a smart archiving policy
 //
-// Replaces a policy's configuration. A running policy cannot be updated (400). enabled is ignored here; use the enablement operation. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+// Replaces a policy's configuration. A running policy cannot be updated (400). The stored enabled flag is kept whatever the body carries; the enablement operation changes it. Platform administrators manage every policy; project administrators manage the policies of their own projects.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14299,7 +14299,7 @@ func (c *Client) UpdateSmartArchivingPolicyWithBody(ctx context.Context, policyK
 
 // UpdateSmartArchivingPolicy Update a smart archiving policy
 //
-// Replaces a policy's configuration. A running policy cannot be updated (400). enabled is ignored here; use the enablement operation. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+// Replaces a policy's configuration. A running policy cannot be updated (400). The stored enabled flag is kept whatever the body carries; the enablement operation changes it. Platform administrators manage every policy; project administrators manage the policies of their own projects.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18921,7 +18921,7 @@ func (c *Client) SearchArchive(ctx context.Context, params *SearchArchiveParams,
 
 // SearchArtifact performs a GET /api/search/artifact (the `SearchArtifact` operationId) request.
 //
-// Finds files whose name contains the given text. Only local repositories and remote caches are searched; a virtual repository key in repos is ignored. Anonymous callers may search when anonymous access is enabled. Each result is a file info URI unless X-Result-Detail asks for more.
+// Finds files whose name contains the given text. Only local repositories and remote caches are searched; a virtual repository key in repos matches no file. Anonymous callers may search when anonymous access is enabled. Each result is a file info URI unless X-Result-Detail asks for more.
 func (c *Client) SearchArtifact(ctx context.Context, params *SearchArtifactParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSearchArtifactRequest(c.Server, params)
 	if err != nil {
@@ -19941,7 +19941,7 @@ func (c *Client) UnlockAllLockedOutUsers(ctx context.Context, reqEditors ...Requ
 
 // UnlockLockedOutUsersWithBody Unlock users
 //
-// Clears the lock on each named user. Admin only. Unknown names are ignored so a stale list does not fail the whole call; an empty array is a 400.
+// Clears the lock on each named user. Admin only. Unknown names are skipped so a stale list does not fail the whole call; an empty array is a 400.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19960,7 +19960,7 @@ func (c *Client) UnlockLockedOutUsersWithBody(ctx context.Context, contentType s
 
 // UnlockLockedOutUsers Unlock users
 //
-// Clears the lock on each named user. Admin only. Unknown names are ignored so a stale list does not fail the whole call; an empty array is a 400.
+// Clears the lock on each named user. Admin only. Unknown names are skipped so a stale list does not fail the whole call; an empty array is a 400.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -40963,7 +40963,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateSmartArchivingPolicyWithBodyWithResponse Update a smart archiving policy
 	//
-	// Replaces a policy's configuration. A running policy cannot be updated (400). enabled is ignored here; use the enablement operation. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+	// Replaces a policy's configuration. A running policy cannot be updated (400). The stored enabled flag is kept whatever the body carries; the enablement operation changes it. Platform administrators manage every policy; project administrators manage the policies of their own projects.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -40972,7 +40972,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateSmartArchivingPolicyWithResponse Update a smart archiving policy
 	//
-	// Replaces a policy's configuration. A running policy cannot be updated (400). enabled is ignored here; use the enablement operation. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+	// Replaces a policy's configuration. A running policy cannot be updated (400). The stored enabled flag is kept whatever the body carries; the enablement operation changes it. Platform administrators manage every policy; project administrators manage the policies of their own projects.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43256,7 +43256,7 @@ type ClientWithResponsesInterface interface {
 
 	// SearchArtifactWithResponse performs a GET /api/search/artifact (the `SearchArtifact` operationId) request.
 	//
-	// Finds files whose name contains the given text. Only local repositories and remote caches are searched; a virtual repository key in repos is ignored. Anonymous callers may search when anonymous access is enabled. Each result is a file info URI unless X-Result-Detail asks for more.
+	// Finds files whose name contains the given text. Only local repositories and remote caches are searched; a virtual repository key in repos matches no file. Anonymous callers may search when anonymous access is enabled. Each result is a file info URI unless X-Result-Detail asks for more.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	SearchArtifactWithResponse(ctx context.Context, params *SearchArtifactParams, reqEditors ...RequestEditorFn) (*SearchArtifactResponse, error)
@@ -43795,7 +43795,7 @@ type ClientWithResponsesInterface interface {
 
 	// UnlockLockedOutUsersWithBodyWithResponse Unlock users
 	//
-	// Clears the lock on each named user. Admin only. Unknown names are ignored so a stale list does not fail the whole call; an empty array is a 400.
+	// Clears the lock on each named user. Admin only. Unknown names are skipped so a stale list does not fail the whole call; an empty array is a 400.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43804,7 +43804,7 @@ type ClientWithResponsesInterface interface {
 
 	// UnlockLockedOutUsersWithResponse Unlock users
 	//
-	// Clears the lock on each named user. Admin only. Unknown names are ignored so a stale list does not fail the whole call; an empty array is a 400.
+	// Clears the lock on each named user. Admin only. Unknown names are skipped so a stale list does not fail the whole call; an empty array is a 400.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -82850,7 +82850,7 @@ func (c *ClientWithResponses) CreateSmartArchivingPolicyWithResponse(ctx context
 
 // UpdateSmartArchivingPolicyWithBodyWithResponse Update a smart archiving policy
 //
-// Replaces a policy's configuration. A running policy cannot be updated (400). enabled is ignored here; use the enablement operation. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+// Replaces a policy's configuration. A running policy cannot be updated (400). The stored enabled flag is kept whatever the body carries; the enablement operation changes it. Platform administrators manage every policy; project administrators manage the policies of their own projects.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -82865,7 +82865,7 @@ func (c *ClientWithResponses) UpdateSmartArchivingPolicyWithBodyWithResponse(ctx
 
 // UpdateSmartArchivingPolicyWithResponse Update a smart archiving policy
 //
-// Replaces a policy's configuration. A running policy cannot be updated (400). enabled is ignored here; use the enablement operation. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+// Replaces a policy's configuration. A running policy cannot be updated (400). The stored enabled flag is kept whatever the body carries; the enablement operation changes it. Platform administrators manage every policy; project administrators manage the policies of their own projects.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86756,7 +86756,7 @@ func (c *ClientWithResponses) SearchArchiveWithResponse(ctx context.Context, par
 
 // SearchArtifactWithResponse performs a GET /api/search/artifact (the `SearchArtifact` operationId) request.
 //
-// Finds files whose name contains the given text. Only local repositories and remote caches are searched; a virtual repository key in repos is ignored. Anonymous callers may search when anonymous access is enabled. Each result is a file info URI unless X-Result-Detail asks for more.
+// Finds files whose name contains the given text. Only local repositories and remote caches are searched; a virtual repository key in repos matches no file. Anonymous callers may search when anonymous access is enabled. Each result is a file info URI unless X-Result-Detail asks for more.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) SearchArtifactWithResponse(ctx context.Context, params *SearchArtifactParams, reqEditors ...RequestEditorFn) (*SearchArtifactResponse, error) {
@@ -87636,7 +87636,7 @@ func (c *ClientWithResponses) UnlockAllLockedOutUsersWithResponse(ctx context.Co
 
 // UnlockLockedOutUsersWithBodyWithResponse Unlock users
 //
-// Clears the lock on each named user. Admin only. Unknown names are ignored so a stale list does not fail the whole call; an empty array is a 400.
+// Clears the lock on each named user. Admin only. Unknown names are skipped so a stale list does not fail the whole call; an empty array is a 400.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -87651,7 +87651,7 @@ func (c *ClientWithResponses) UnlockLockedOutUsersWithBodyWithResponse(ctx conte
 
 // UnlockLockedOutUsersWithResponse Unlock users
 //
-// Clears the lock on each named user. Admin only. Unknown names are ignored so a stale list does not fail the whole call; an empty array is a 400.
+// Clears the lock on each named user. Admin only. Unknown names are skipped so a stale list does not fail the whole call; an empty array is a 400.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

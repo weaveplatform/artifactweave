@@ -16,10 +16,19 @@ const (
 	stPeerRepoConfig    = "PUT /artifactweave/peer/v1/repositories/{repoKey}"
 	stPeerRepoURL       = "/artifactweave/peer/v1/repositories/libs-fed"
 	stPeerRepoBody      = `{"configuration":{"key":"libs-fed","rclass":"federated"}}`
+	// The read (FED-01) and the cleanup coordination (#1424) are served by
+	// the same adapter as the write, yet the ledger recorded both as 501
+	// stubs until they were listed here.
+	stPeerRepoRead    = "GET /artifactweave/peer/v1/repositories/{repoKey}"
+	stPeerCleanup     = "POST /artifactweave/peer/v1/repositories/{repoKey}/cleanup-exclusions"
+	stPeerCleanupURL  = "/artifactweave/peer/v1/repositories/libs-fed/cleanup-exclusions"
+	stPeerCleanupBody = `{}`
 )
 
 var peerStatusStatusPart = statusPart{
-	generated: map[string]bool{stPeerStatus: true, stPeerRepoConfig: true, stPeerDownloads: true},
+	generated: map[string]bool{
+		stPeerStatus: true, stPeerRepoConfig: true, stPeerDownloads: true, stPeerRepoRead: true, stPeerCleanup: true,
+	},
 	rows: func() []statusCase {
 		return []statusCase{
 			{stPeerStatus, stPeerStatusURL, "", "", 400},
@@ -28,6 +37,8 @@ var peerStatusStatusPart = statusPart{
 			{stPeerRepoConfig, stPeerRepoURL, "admin", stPeerRepoBody, 400},
 			{stPeerDownloads, stPeerDownloadsURL, "", stPeerDownloadsBody, 400},
 			{stPeerDownloads, stPeerDownloadsURL, "admin", stPeerDownloadsBody, 400},
+			{stPeerRepoRead, stPeerRepoURL, "", "", 400},
+			{stPeerCleanup, stPeerCleanupURL, "", stPeerCleanupBody, 400},
 		}
 	},
 }
@@ -40,6 +51,8 @@ var peerStatusMatrixPart = matrixPart{
 			{route: stPeerStatus, path: stPeerStatusURL, who: noCredentials, ok: 400, open: true},
 			{route: stPeerRepoConfig, path: stPeerRepoURL, body: stPeerRepoBody, who: noCredentials, ok: 400, open: true},
 			{route: stPeerDownloads, path: stPeerDownloadsURL, body: stPeerDownloadsBody, who: noCredentials, ok: 400, open: true},
+			{route: stPeerRepoRead, path: stPeerRepoURL, who: noCredentials, ok: 400, open: true},
+			{route: stPeerCleanup, path: stPeerCleanupURL, body: stPeerCleanupBody, who: noCredentials, ok: 400, open: true},
 		}
 	},
 }

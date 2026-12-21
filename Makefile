@@ -255,9 +255,11 @@ client-recipes:
 capability-inventory:
 	$(GO) run ./tools/capabilityinventory
 
-## capability-inventory-sync: create and refresh the rows that sources determine (format and class pairs), then regenerate
+## capability-inventory-sync: create and refresh the rows that sources determine (format and class pairs, operations, parity findings), then regenerate
 capability-inventory-sync:
 	$(GO) run ./tools/capabilityinventory -sync formats
+	$(GO) run ./tools/capabilityinventory -sync operations
+	$(GO) run ./tools/capabilityinventory -sync parity
 	$(GO) run ./tools/capabilityinventory
 
 ## deps-sync: synchronize current dependency references and generated client evidence

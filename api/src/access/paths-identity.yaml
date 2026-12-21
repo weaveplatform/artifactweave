@@ -2248,7 +2248,7 @@ paths:
   /api/v2/groups/{name}/members:
     patch:
       description: Applies the add list then the remove list to the group's members and returns the resulting full
-        member list. Unknown usernames in add answer 404; names already present or already absent are ignored. Admin
+        member list. Unknown usernames in add answer 404; names already present or already absent change nothing. Admin
         only.
       operationId: updateGroupMembers
       parameters:
@@ -3107,7 +3107,7 @@ paths:
   /api/v2/users/{username}/groups:
     patch:
       description: Applies the add list then the remove list to the user's memberships and returns the resulting
-        full membership. Names that are already present (add) or already absent (remove) are ignored; a name in
+        full membership. Names that are already present (add) or already absent (remove) change nothing; a name in
         both lists ends up removed. Admin only.
       operationId: updateUserGroups
       parameters:

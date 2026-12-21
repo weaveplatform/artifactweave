@@ -31,9 +31,11 @@ const (
 	opInert     = "PATCH /access/api/v1/scim/v2/Users/{id}"
 	opBinding   = "HEAD /access/api/v1/system/ping"
 
-	gapOpen   = "GAP-ACC-0001"
-	gapClosed = "GAP-ACC-0002"
-	gapFormat = "GAP-FMT-0001"
+	gapOpen = "GAP-ACC-0001"
+	// refusalSite is a subject of kind refusal.
+	refusalSite = "internal/app/router.go#(Server).Handle"
+	gapClosed   = "GAP-ACC-0002"
+	gapFormat   = "GAP-FMT-0001"
 )
 
 // fixture is a complete, valid inventory. A test changes it and writes it,
@@ -771,6 +773,61 @@ func TestUnitValidateRejects(t *testing.T) {
 			want:  "formats.json: the format rules cannot read their sources: " + npmRecipe + " does not decode",
 		},
 		{
+			name:   "operation origin other than oracle",
+			mutate: func(f *fixture) { f.row(&f.ops, opAbsent).Attrs = map[string]string{"origin": "research"} },
+			want:   opAbsent + `: attribute "origin" is "research"; it is oracle`,
+		},
+		{
+			name: "parity exception whose operation is not a row",
+			mutate: func(f *fixture) {
+				f.addRow("parity-exception", parityRow(RuntimePartial, map[string]string{"operation": "GET /nothing"}))
+			},
+			want: parityFinding + `: attribute "operation" names "GET /nothing", which is not the subject of an operation row`,
+		},
+		{
+			name: "parity exception whose deviation is not in the register",
+			mutate: func(f *fixture) {
+				f.addRow("parity-exception", parityRow(RuntimeDelivered, map[string]string{"operation": opDelivered, "deviation": "DV-9"}))
+			},
+			after: func(t *testing.T, root string) { writeFile(t, root, RegisterPath, parityRegister) },
+			want:  parityFinding + `: attribute "deviation" names DV-9, which is not a row of ` + RegisterPath,
+		},
+		{
+			name: "delivered parity exception without a deviation",
+			mutate: func(f *fixture) {
+				f.addRow("parity-exception", parityRow(RuntimeDelivered, map[string]string{"operation": opDelivered}))
+			},
+			want: parityFinding + ": a delivered parity exception names the deviation that records the difference",
+		},
+		{
+			name: "parity exception with a deviation beside a gap",
+			mutate: func(f *fixture) {
+				f.addRow("parity-exception", parityRow(RuntimePartial, map[string]string{"operation": opDelivered, "deviation": "DV-1"}))
+			},
+			after: func(t *testing.T, root string) { writeFile(t, root, RegisterPath, parityRegister) },
+			want:  parityFinding + `: attribute "deviation" is for a delivered row; a row with runtime partial cites a gap`,
+		},
+		{
+			name: "refusal status that is not three digits",
+			mutate: func(f *fixture) {
+				f.addRow("refusal", Row{
+					Subject: refusalSite, Schema: SchemaNotApplicable, Runtime: RuntimeRefused, Gap: gapOpen,
+					Attrs: map[string]string{"status": "5xx"},
+				})
+			},
+			want: refusalSite + `: attribute "status" is "5xx"; it matches ^[0-9]{3}$`,
+		},
+		{
+			name:   "gap with an empty acceptance anchor",
+			mutate: func(f *fixture) { f.gap(gapOpen).Acceptance.Anchor = "" },
+			want:   gapOpen + ": acceptance anchor is empty",
+		},
+		{
+			name:   "gap with an empty acceptance proves",
+			mutate: func(f *fixture) { f.gap(gapOpen).Acceptance.Proves = " " },
+			want:   gapOpen + ": acceptance proves is empty",
+		},
+		{
 			name: "a file not in canonical form",
 			after: func(t *testing.T, root string) {
 				edit(t, root, gapsJSON, "  \"schema\": 1,", "    \"schema\": 1,")
@@ -971,7 +1028,31 @@ func TestUnitCommittedInventoryIsValid(t *testing.T) {
 	if _, err := os.Stat(repopath.Path(t, inventoryDir+"/gaps.json")); err != nil {
 		t.Fatalf("capability inventory missing: %v", err)
 	}
-	for _, p := range Check(repopath.Path(t, inventoryDir), repopath.Path(t, gapsMarkdown), root, nil) {
+	// The guards' unmapped lists are read as -check reads them: a row a list
+	// names may lack its gap. The lists' own rules, and that they only
+	// shrink, are internal/devtools/capabilityguard's.
+	listed := map[string]bool{}
+	lists, err := filepath.Glob(repopath.Path(t, inventoryDir+"/unmapped-*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range lists {
+		data, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var list struct {
+			Keys []string `json:"keys"`
+		}
+		if err := json.Unmarshal(data, &list); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		for _, key := range list.Keys {
+			listed[key] = true
+		}
+	}
+	excused := func(kind, subject string) bool { return listed[kind+" "+subject] }
+	for _, p := range Check(repopath.Path(t, inventoryDir), repopath.Path(t, gapsMarkdown), root, excused) {
 		t.Error(p)
 	}
 }
@@ -1016,9 +1097,10 @@ func TestUnitKindTable(t *testing.T) {
 			t.Errorf("kind %q: file %q is repeated or a field is empty", k.Name, k.File)
 		}
 		files[k.File] = true
-		// INV-09 sets the worker-action and webhook-event forms and INV-05
-		// allows the format-class attributes; every other kind still has
-		// INV-01's: no attribute and the flag off.
+		// INV-09 sets the worker-action and webhook-event forms, INV-05
+		// allows the format-class attributes and INV-02a and INV-02b the
+		// operation attributes; every other kind still has INV-01's: no attribute and
+		// the flag off.
 		want := map[string]struct {
 			attrs    []string
 			runtimes map[string][]string
@@ -1035,6 +1117,15 @@ func TestUnitKindTable(t *testing.T) {
 			},
 			"format-class": {
 				attrs: []string{"client", "recipe"},
+			},
+			"operation": {
+				attrs: []string{"handler", "ledger_state", "operation_id", "oracle_key", "origin", "spec"},
+			},
+			"refusal": {
+				attrs: []string{"status"},
+			},
+			"parity-exception": {
+				attrs: []string{"deviation", "operation"},
 			},
 		}[k.Name]
 		if k.UnitEvidence != want.unit || !slices.Equal(k.Attrs, want.attrs) ||
@@ -1210,7 +1301,7 @@ func TestUnitGenerate(t *testing.T) {
 		}
 		writeFile(t, root, inventoryDir+"/"+name, string(data))
 	}
-	found, err := Generate(dir, output, root)
+	found, err := Generate(dir, output, root, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1272,7 +1363,7 @@ func TestUnitGenerate(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFile(t, root, inventoryDir+"/gaps.json", string(before)+" ")
-	found, err = Generate(dir, output, root)
+	found, err = Generate(dir, output, root, nil)
 	if err != nil || len(found) != 1 || !strings.Contains(found[0].String(), "extra.json: unknown file") {
 		t.Errorf("Generate with an unknown file: %v, %v", found, err)
 	}
@@ -1284,7 +1375,7 @@ func TestUnitGenerate(t *testing.T) {
 	}
 
 	// Failures to write are errors, not problems of the inventory.
-	if _, err := Generate(dir, filepath.Join(root, "absent", "gaps.md"), root); err == nil ||
+	if _, err := Generate(dir, filepath.Join(root, "absent", "gaps.md"), root, nil); err == nil ||
 		!strings.Contains(err.Error(), "write the generated Markdown") {
 		t.Errorf("Generate into a missing directory: %v", err)
 	}
@@ -1303,4 +1394,21 @@ func TestUnitGenerate(t *testing.T) {
 	if err := Write(dir, inv); err == nil || !strings.Contains(err.Error(), "write gaps.json") {
 		t.Errorf("Write over a directory: %v", err)
 	}
+}
+
+// parityFinding is a subject of kind parity-exception, and parityRegister a
+// deviation register that holds DV-1 alone.
+const (
+	parityFinding  = "GET /access/api/v1/system/ping :: missing response 403"
+	parityRegister = "# Deviations\n\n## Section\n\n| DV-1 | a | b | c | d | e |\n"
+)
+
+// parityRow returns a parity-exception row with the runtime and attributes;
+// one that is not delivered cites the fixture's open gap.
+func parityRow(runtime string, attrs map[string]string) Row {
+	r := Row{Subject: parityFinding, Schema: SchemaDivergent, Runtime: runtime, Attrs: attrs}
+	if runtime != RuntimeDelivered {
+		r.Gap = gapOpen
+	}
+	return r
 }

@@ -112,7 +112,10 @@
 // Implemented P20 (#2544, GRD-01): the gap guard, the unmapped lists and the
 // comparison with the merge base. P20 (#2545, GRD-02): the change guard and
 // the change log. P20 (#2546, GRD-03): the client guard and the provider name
-// list.
+// list. P20 (#2549, INV-02b): a stub item whose route is the second chi
+// pattern of a stub spec operation accepts a binding row. P20 (#2556,
+// INV-03): notRefusals names the four functions that read or build an
+// upstream's 501.
 //
 // # Testing
 //

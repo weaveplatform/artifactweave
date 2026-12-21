@@ -15,10 +15,15 @@ const (
 	stPeerEvents  = "/artifactweave/peer/v1/streams/test:s/events"
 	stPeerBlobURL = "/artifactweave/peer/v1/blobs/0000000000000000000000000000000000000000000000000000000000000000"
 	stPeerBatch   = `{"origin":"jfrt@x","from_seq":1,"events":[]}`
+	// The resync a member asks for (FED-04) is served by the stream
+	// adapter; the ledger recorded it as a 501 stub until it was listed.
+	stPeerResync     = "POST /artifactweave/peer/v1/streams/{stream}/resync"
+	stPeerResyncURL  = "/artifactweave/peer/v1/streams/test:s/resync"
+	stPeerResyncBody = `{"forced":false}`
 )
 
 var peerStreamsStatusPart = statusPart{
-	generated: map[string]bool{stPeerPush: true, stPeerPull: true, stPeerBlob: true, stPeerSnap: true},
+	generated: map[string]bool{stPeerPush: true, stPeerPull: true, stPeerBlob: true, stPeerSnap: true, stPeerResync: true},
 	rows: func() []statusCase {
 		return []statusCase{
 			{stPeerPush, stPeerEvents, "", stPeerBatch, 400},
@@ -26,6 +31,7 @@ var peerStreamsStatusPart = statusPart{
 			{stPeerPull, stPeerEvents, "", "", 400},
 			{stPeerBlob, stPeerBlobURL, "", "", 400},
 			{stPeerSnap, stPeerSnapURL, "", "", 400},
+			{stPeerResync, stPeerResyncURL, "", stPeerResyncBody, 400},
 		}
 	},
 }
@@ -39,6 +45,7 @@ var peerStreamsMatrixPart = matrixPart{
 			{route: stPeerPull, path: stPeerEvents, who: noCredentials, ok: 400, open: true},
 			{route: stPeerBlob, path: stPeerBlobURL, who: noCredentials, ok: 400, open: true},
 			{route: stPeerSnap, path: stPeerSnapURL, who: noCredentials, ok: 400, open: true},
+			{route: stPeerResync, path: stPeerResyncURL, body: stPeerResyncBody, who: noCredentials, ok: 400, open: true},
 		}
 	},
 }

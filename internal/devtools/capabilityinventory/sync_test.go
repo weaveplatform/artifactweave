@@ -150,7 +150,7 @@ func TestUnitSyncFormatsKeepsDecisions(t *testing.T) {
 
 func TestUnitSyncErrors(t *testing.T) {
 	root, dir := validFixture().write(t)
-	if err := Sync(dir, root, "operations"); !errors.Is(err, errUnknownSync) {
+	if err := Sync(dir, root, "consumers"); !errors.Is(err, errUnknownSync) {
 		t.Errorf("Sync of an unknown kind: %v", err)
 	}
 
