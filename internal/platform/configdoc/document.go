@@ -13,6 +13,8 @@ type ConfigKind string
 const (
 	ConfigOIDC             ConfigKind = "oidc"
 	ConfigOIDCMapping      ConfigKind = "oidc_identity_mapping"
+	ConfigOAuth            ConfigKind = "oauth"
+	ConfigOAuthGeneral     ConfigKind = "oauth_general"
 	ConfigLDAP             ConfigKind = "ldap"
 	ConfigLDAPOrder        ConfigKind = "ldap_order"
 	ConfigLDAPGroup        ConfigKind = "ldap_group"

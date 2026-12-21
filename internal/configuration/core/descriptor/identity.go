@@ -7,8 +7,9 @@ import (
 )
 
 // planIdentity and applyIdentity run the security section's identity-provider
-// parts in one fixed order: LDAP connections, LDAP group settings, then the
-// Crowd settings and the SAML setting, which may name an LDAP group setting. They are one step of applyPlan so that each provider the
+// parts in one fixed order: LDAP connections, LDAP group settings, the
+// Crowd settings, the SAML setting, which may name an LDAP group setting,
+// then the OAuth settings. They are one step of applyPlan so that each provider the
 // descriptor learns adds a line here, not a branch to applyPlan, whose
 // complexity the linter bounds.
 func planIdentity(ctx context.Context, d Deps, p *Patch, res *configapi.Result) error {
@@ -21,7 +22,10 @@ func planIdentity(ctx context.Context, d Deps, p *Patch, res *configapi.Result) 
 	if err := planCrowd(ctx, d, p, res); err != nil {
 		return err
 	}
-	return planSAML(ctx, d, p, res)
+	if err := planSAML(ctx, d, p, res); err != nil {
+		return err
+	}
+	return planOAuth(ctx, d, p, res)
 }
 
 func applyIdentity(ctx context.Context, d Deps, p *Patch) error {
@@ -34,5 +38,8 @@ func applyIdentity(ctx context.Context, d Deps, p *Patch) error {
 	if err := applyCrowd(ctx, d, p); err != nil {
 		return err
 	}
-	return applySAML(ctx, d, p)
+	if err := applySAML(ctx, d, p); err != nil {
+		return err
+	}
+	return applyOAuth(ctx, d, p)
 }

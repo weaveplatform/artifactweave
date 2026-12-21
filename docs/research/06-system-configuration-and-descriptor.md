@@ -384,9 +384,21 @@ https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd.
   ([research 05](05-platform-identity-and-security-apis.md#crowd-settings)).
 - The other documented security fields answer 400 with their own reason, before anything
   is written: `anonAccessToBuildInfosDisabled` is deprecated since 6.6 and not applied,
-  and `oauthSettings` and `httpSsoSettings` with P21 (decision
+  and `httpSsoSettings` with P21 (decision
   [0019](decisions/0019-human-authentication-tiers.md)). The internal password switch is
   in neither the YAML page nor the XSD, so it is not a descriptor field.
+- `security.oauthSettings` (OAUTH-01) is applied through access's `OAuthSettings`, one
+  provider document each, with the `secret` sealed, and read back at
+  `GET /artifactory/api/oauth` (research 05, "OAuth SSO settings"). The fields are
+  `enableIntegration`, `persistUsers`, `allowUserToAccessProfile` and
+  `oauthProvidersSettings.<name>{enabled, providerType, id, secret, apiUrl, authUrl,
+  tokenUrl, domain}`; the untagged `name`, `availabletypes` and `providers` that
+  yaml.v3 writes are tolerated when equal to the key or empty. A present
+  `oauthProvidersSettings` is the **whole provider set [I]**: providers it leaves out are
+  deleted and `{}` deletes all, as `artifactory_oauth_settings`' delete body and its
+  updates need, the same reasoning as `ldapGroupSettings: null`. The settings are stored
+  and inert until OAUTH-02; the XML export has no `oauthSettings` element, as
+  7.161.26's `SecurityType` has none.
 - A successful patch answers `<n> changes to config merged successfully` ([J]
   [RTFACT-31174](https://jfrog.atlassian.net/browse/RTFACT-31174) quotes "14 changes to
   config merged successfully" from 7.84; [RTFACT-17040](https://jfrog.atlassian.net/browse/RTFACT-17040)).

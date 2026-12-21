@@ -97,6 +97,7 @@ func New(d Deps) (*Module, error) {
 		LDAPGroups:      d.Access.LDAPGroups,
 		Crowd:           d.Access.Crowd,
 		SAML:            d.Access.SAML,
+		OAuth:           d.Access.OAuth,
 		Security:        d.Access.Security,
 		StoragePolicies: d.StoragePolicies,
 		Projects:        d.Access.Projects,

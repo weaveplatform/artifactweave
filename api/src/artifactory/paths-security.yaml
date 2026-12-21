@@ -242,6 +242,73 @@ components:
           description: Optional within this object. Always Bearer.
           type: string
       type: object
+    OAuthProvider:
+      description: One OAuth SSO provider. The client secret is never part of it.
+      properties:
+        apiUrl:
+          description: Required within this object. The provider's API URL.
+          type: string
+        authUrl:
+          description: Required within this object. The provider's authorization URL.
+          type: string
+        domain:
+          description: Optional within this object. The Google Workspace domain accepted for authentication; present
+            for `google` providers only.
+          type: string
+        enabled:
+          description: Required within this object. Whether the provider is enabled. Stored only until OAuth sign-in
+            lands.
+          type: boolean
+        id:
+          description: Required within this object. The OAuth client ID.
+          type: string
+        name:
+          description: Required within this object. The provider's name, which is its key in the descriptor.
+          type: string
+        providerType:
+          description: Required within this object. The provider type.
+          enum:
+          - github
+          - openId
+          - google
+          - cloudfoundry
+          type: string
+        tokenUrl:
+          description: Required within this object. The provider's token URL.
+          type: string
+      required:
+      - name
+      - enabled
+      - providerType
+      - id
+      - apiUrl
+      - authUrl
+      - tokenUrl
+      type: object
+    OAuthSettings:
+      description: The OAuth SSO settings, as one read. Admin only.
+      properties:
+        allowUserToAccessProfile:
+          description: Required within this object. Whether a user signed in through OAuth may edit their profile.
+          type: boolean
+        enabled:
+          description: Required within this object. The integration switch, which the descriptor spells
+            `enableIntegration`. Stored only until OAuth sign-in lands.
+          type: boolean
+        persistUsers:
+          description: Required within this object. Whether users signed in through OAuth are stored.
+          type: boolean
+        providers:
+          description: Required within this object. Every provider by name, `[]` when there is none.
+          items:
+            $ref: '#/components/schemas/OAuthProvider'
+          type: array
+      required:
+      - enabled
+      - persistUsers
+      - allowUserToAccessProfile
+      - providers
+      type: object
     PasswordChangeRequest:
       description: A password change for a user named in the body, proven by the current password.
       properties:
@@ -828,6 +895,32 @@ paths:
       x-idempotency-natural:
       - route
       x-oracle-source: https://docs.jfrog.com/administration/reference/setgpgpassphrase.md
+  /api/oauth:
+    get:
+      description: Returns the OAuth SSO settings, the read `artifactory_oauth_settings` (jfrog/artifactory 12.11.14)
+        refreshes from. Admin only. The settings are the configuration descriptor's `security.oauthSettings`, and
+        they are stored only, and nothing signs in with them until OAuth sign-in lands. No form of a provider's client
+        secret is returned. `availableTypes`, which 7.x also lists, is left out because the provider ignores it
+        and its contents are not documented.
+      operationId: getOAuthSettings
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthSettings'
+          description: The current settings, with no provider when none is stored.
+        '401':
+          $ref: '#/components/responses/SecurityUnauthorized'
+        '403':
+          $ref: '#/components/responses/SecurityForbidden'
+        '500':
+          $ref: '#/components/responses/SecurityInternalServerError'
+      summary: Get the OAuth SSO settings
+      tags:
+      - security
+      x-cost: ordinary
+      x-idempotency: safe
   /api/security/apiKey:
     delete:
       deprecated: true
