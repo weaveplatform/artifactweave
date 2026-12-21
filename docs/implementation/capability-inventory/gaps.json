@@ -275,6 +275,213 @@
       "status": "open"
     },
     {
+      "id": "GAP-CLIENT-0001",
+      "title": "virtual publication by the native client for 20 package types",
+      "current": "A deploy to a virtual repository of alpine, ansible, bazelmodules, bower, chef, cocoapods, composer, conda, cran, debian, gems, generic, gitlfs, helm, hex, huggingfaceml, nix, opkg, puppet or rpm lands in its default deployment repository (itemkit.ItemDeployTarget, or the format's own publish route), and answers 405 without one; none of these recipes claims V publish, so no recipe-backed native-client run proves it.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/alpine-linux-repositories",
+        "https://docs.jfrog.com/artifactory/docs/ansible-repositories",
+        "https://docs.jfrog.com/artifactory/docs/bazel-modules-repositories",
+        "https://docs.jfrog.com/artifactory/docs/bower-repositories",
+        "https://docs.jfrog.com/artifactory/docs/chef-repositories",
+        "https://docs.jfrog.com/artifactory/docs/cocoapods-repositories",
+        "https://docs.jfrog.com/artifactory/docs/php-composer-repositories",
+        "https://docs.jfrog.com/artifactory/docs/conda-repositories",
+        "https://docs.jfrog.com/artifactory/docs/cran-repositories",
+        "https://docs.jfrog.com/artifactory/docs/debian-repositories",
+        "https://docs.jfrog.com/artifactory/docs/rubygems-repositories",
+        "https://docs.jfrog.com/artifactory/docs/repository-support-for-package-clients",
+        "https://docs.jfrog.com/artifactory/docs/git-lfs-repositories",
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "https://docs.jfrog.com/artifactory/docs/hex-repositories",
+        "https://docs.jfrog.com/artifactory/docs/hugging-face-repositories",
+        "https://docs.jfrog.com/artifactory/docs/nix-repositories",
+        "https://docs.jfrog.com/artifactory/docs/opkg-repositories",
+        "https://docs.jfrog.com/artifactory/docs/puppet-repositories",
+        "https://docs.jfrog.com/artifactory/docs/rpm-repositories",
+        "docs/operations/virtual-repositories.md",
+        "docs/research/24-package-format-handlers.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/virtual_publication.feature",
+        "anchor": "each format's native client publishes through a virtual repository to its default deployment repository",
+        "proves": "For each of the 20 types the recipe's publish command, pointed at a virtual repository, stores the package in the default deployment repository, and the recipe claims V publish."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-CLIENT-0002",
+      "title": "p2 deploy to a virtual repository",
+      "current": "A deploy to a virtual P2 repository answers 405 \"P2 repositories are remote or virtual; publish to a local Maven or Generic member\" (itemkit.DeployTarget). JFrog documents P2 repositories as remote and virtual aggregations; what 7.x answers a deploy to one is unobserved (#216).",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/p2-repositories"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/p2.feature",
+        "anchor": "a deploy to a virtual P2 repository answers as 7.x does",
+        "proves": "A deploy to a virtual P2 repository gets the status and message a live Artifactory 7.x gives."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-CLIENT-0003",
+      "title": "Ivy publication to local and federated repositories",
+      "current": "Ivy resolves from local, remote, virtual and one-node federated repositories and publishes through a virtual's deployment target; the local and federated resolve scenarios seed their files by REST, so no scenario runs ivy publish against a local or federated repository.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "docs/research/27-maven.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/system_recipes.feature",
+        "anchor": "Ivy publishes into a <class> repository and resolves with a fresh cache",
+        "proves": "The recipe's Ivy publish stores a module in a local and in a one-node federated repository, and a fresh cache resolves it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-CLIENT-0004",
+      "title": "Go checksum-database proxying and VCS-backed module remotes",
+      "current": "The registry implements no checksum database and its Go remote proxies neither sum.golang.org nor VCS-backed modules; clients keep public checksum verification and scope GONOSUMDB to private namespaces.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "docs/research/26-go-modules.md"
+      ],
+      "phase": "P28",
+      "depends_on": [
+        "GAP-FMT-0006"
+      ],
+      "acceptance": {
+        "path": "test/acceptance/features/go.feature",
+        "anchor": "go verifies modules through a proxied checksum database and resolves a VCS-backed module through a remote",
+        "proves": "go with GOSUMDB pointed at the remote verifies a module against the proxied checksum database, and resolves a module the remote fetches from its VCS origin."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-CLIENT-0005",
+      "title": "SwiftPM registry login",
+      "current": "No route serves the package registry login endpoint, so the recipe configures credentials directly and swift package-registry login is not proved.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/swift-repositories",
+        "https://github.com/swiftlang/swift-package-manager/blob/main/Documentation/PackageRegistry/Registry.md",
+        "docs/testing/swift.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "internal/artifacts/ecosystem/swift/http/swift_test.go",
+        "anchor": "TestAccSwiftPMRegistryLogin",
+        "proves": "swift package-registry login stores credentials that a later publish and resolve use, and refuses bad ones."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-CLIENT-0006",
+      "title": "Terraform generic Git, Mercurial, SSH and cloud module source getters",
+      "current": "Remote module sources serve HTTP(S) vanity, checksum-file and archive sources and GitHub HTTP snapshots; generic Git, Mercurial, SSH and cloud getters stay disabled until their target and credential contract is decided.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "docs/research/31-terraform.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/terraform_getters.feature",
+        "anchor": "terraform init resolves Git, Mercurial, SSH and cloud module sources through a remote",
+        "proves": "A fresh terraform init resolves a module through each enabled getter kind with its credential contract."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-CLIENT-0007",
+      "title": "Terraform Cloud remote plans and runs",
+      "current": "The Terraform backend stores state and workspace locks for local execution; no remote plan, run or execution-service API is served.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/connect-your-package-manager-to-artifactory",
+        "docs/research/32-terraform-backend.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/terraform_backend.feature",
+        "anchor": "a remote plan and apply run through the backend's execution service",
+        "proves": "terraform plan and apply with remote execution run against the backend, or the research records the execution-service decision that replaces them."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-CLIENT-0008",
+      "title": "jf package-manager commands that no scenario runs",
+      "current": "served; no `jf` run proves this command. The repositories these wrappers resolve from and publish to answer the native clients' own runs, but no scenario runs the jf wrapper (jf apk, apt, cargo, choco, conan, go, mvnw, nix, nuget, pipenv, pnpm, ruby, yarn, the four PowerShell PSResource commands, jf hugging-face download and upload, jf agent apm install and publish).",
+      "contract": [
+        "docs/research/09-jfrog-cli-compatibility.md",
+        "docs/implementation/package-format-inventory.json"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/jf_commands.feature",
+        "anchor": "each package-manager command of the pinned jf resolves and publishes through artifactweave",
+        "proves": "Each listed jf wrapper runs its native client against artifactweave, resolves or publishes a package and records build-info where the command collects it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-CLIENT-0009",
+      "title": "jf management and utility commands that no scenario runs",
+      "current": "served; no `jf` run proves this command. The operations these commands call are served, but no scenario runs them: jf api, jf stats, jf rt group-delete, users-create, replication-create, replication-delete, git-lfs-clean, podman-push, podman-pull, oc and build-add-dependencies, jf agent plugins delete and search, the jf skills shortcuts of jf agent skills except search, jf worker add-property and jf evd generate-key-pair with its upload of the public key.",
+      "contract": [
+        "docs/research/09-jfrog-cli-compatibility.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/jf_commands.feature",
+        "anchor": "each management command of the pinned jf succeeds against artifactweave",
+        "proves": "Each listed jf command runs against artifactweave and its effect reads back through the API it changes."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-CLIENT-0010",
+      "title": "jf login browser login",
+      "current": "jf login asks the platform for a browser login session under /access/api/v2/authentication/jfrog_client_login/, which has no route, so the command cannot obtain a token.",
+      "contract": [
+        "docs/research/09-jfrog-cli-compatibility.md",
+        "docs/research/10-scope-and-tiers.md"
+      ],
+      "phase": "P21",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/jf_commands.feature",
+        "anchor": "jf login obtains a token through a browser login",
+        "proves": "jf login opens a browser login, the user signs in and jf stores a working access token."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-CLIENT-0011",
+      "title": "jf pl Pipelines commands",
+      "current": "artifactweave has no Pipelines service: jf pl status, sync, sync-status, trigger and version reach no route.",
+      "contract": [
+        "docs/research/10-scope-and-tiers.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/jf_commands.feature",
+        "anchor": "jf pl triggers a pipeline and reads its status",
+        "proves": "jf pl version, trigger and status run against the Pipelines contract that P40 chooses, or the commands are recorded as superseded with a named replacement."
+      },
+      "status": "open"
+    },
+    {
       "id": "GAP-DEV-0001",
       "title": "DV-008, DV-205: peering, federation and service trust with Artifactory",
       "current": "Peers only with artifactweave over its own signed protocol; the service-trust token exchange answers 400.",
@@ -2455,6 +2662,446 @@
         "path": "test/server/configuration/application_metrics_test.go",
         "anchor": "TestAccApplicationMetrics",
         "proves": "The read returns the application metrics in the Open Metrics text format 7.x documents."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0001",
+      "title": "jfrog/artifactory repository resources that no scenario applies",
+      "current": "The repository API serves these types and classes, but no Terraform scenario applies the resource, so no apply, plan and destroy proves it: artifactory_federated_docker_v1_repository, artifactory_local_cargo_repository, artifactory_local_docker_v1_repository, artifactory_local_huggingfaceml_repository, artifactory_local_machinelearning_repository, artifactory_local_opkg_repository, artifactory_local_vagrant_repository, artifactory_remote_aieditorextensions_repository, artifactory_remote_bazel_repository, artifactory_remote_cargo_repository, artifactory_remote_huggingfaceml_repository, artifactory_remote_jetbrainsplugins_repository, artifactory_remote_opkg_repository, artifactory_remote_vcs_repository.",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/federated_docker_v1_repository",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/local_cargo_repository",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/local_docker_v1_repository",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/local_huggingfaceml_repository",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/local_machinelearning_repository",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/local_opkg_repository",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/local_vagrant_repository",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/remote_aieditorextensions_repository",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/remote_bazel_repository",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/remote_cargo_repository",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/remote_huggingfaceml_repository",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/remote_jetbrainsplugins_repository",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/remote_opkg_repository",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/remote_vcs_repository",
+        "docs/research/08-terraform-providers.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/repositories/main.tf",
+        "anchor": "resource \"artifactory_local_cargo_repository\"",
+        "proves": "Each listed resource applies against artifactweave with the pinned provider, plans empty after a refresh and destroys."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0002",
+      "title": "jfrog/artifactory and jfrog/platform user, security, artifact and replication resources that no scenario applies",
+      "current": "The endpoints these resources call are served, but no Terraform scenario applies them: artifactory_anonymous_user, artifactory_artifact, artifactory_certificate, artifactory_global_environment, artifactory_ldap_group_setting, artifactory_ldap_setting, artifactory_password_expiration_policy, artifactory_permission_target, artifactory_pull_replication, artifactory_unmanaged_user, artifactory_user_lock_policy, platform_global_role, platform_group_members. artifactory_ldap_setting and artifactory_ldap_group_setting apply but cannot read back, as on 7.x, where the v2 resources manage LDAP.",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/anonymous_user",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/artifact",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/certificate",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/global_environment",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/ldap_group_setting",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/ldap_setting",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/password_expiration_policy",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/permission_target",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/pull_replication",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/unmanaged_user",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/user_lock_policy",
+        "https://registry.terraform.io/providers/jfrog/platform/2.2.11/docs/resources/global_role",
+        "https://registry.terraform.io/providers/jfrog/platform/2.2.11/docs/resources/group_members",
+        "docs/research/08-terraform-providers.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/identity/main.tf",
+        "anchor": "resource \"artifactory_unmanaged_user\"",
+        "proves": "Each listed resource applies against artifactweave with the pinned provider, plans empty after a refresh and destroys, or is recorded as a client constraint where 7.x cannot read it back."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0003",
+      "title": "jfrog/artifactory data sources that no scenario reads",
+      "current": "The reads these data sources call are served (the repository read, storage and security reads), but no Terraform scenario declares the data source, so no plan proves it; the data sources of the resources a gap already covers cite that gap.",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs",
+        "docs/research/08-terraform-providers.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/repositories/main.tf",
+        "anchor": "data \"artifactory_local_npm_repository\"",
+        "proves": "Each listed data source reads a repository, file, group or user that the scenario manages, and the read matches the managed values."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0004",
+      "title": "SAML, OAuth, Crowd and HTTP SSO settings resources",
+      "current": "platform_saml_settings, platform_crowd_settings and platform_http_sso_settings meet the generated 501 of their Access operations; artifactory_saml_settings and artifactory_oauth_settings send security.samlSettings and oauthSettings, which the configuration PATCH refuses as planned for P21, and GET /artifactory/api/oauth has no route.",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/oauth_settings",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/saml_settings",
+        "https://registry.terraform.io/providers/jfrog/platform/2.2.11/docs/resources/crowd_settings",
+        "https://registry.terraform.io/providers/jfrog/platform/2.2.11/docs/resources/http_sso_settings",
+        "https://registry.terraform.io/providers/jfrog/platform/2.2.11/docs/resources/saml_settings",
+        "docs/research/08-terraform-providers.md"
+      ],
+      "phase": "P21",
+      "depends_on": [
+        "GAP-ACC-0002",
+        "GAP-ACC-0003",
+        "GAP-ACC-0004"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/sso/main.tf",
+        "anchor": "resource \"platform_saml_settings\"",
+        "proves": "Each SSO settings resource applies against artifactweave, and a browser login through the configured provider succeeds."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0005",
+      "title": "SCIM user and group resources of jfrog/platform",
+      "current": "platform_scim_user and platform_scim_group meet the generated 501 of the SCIM operations under /access/api/v1/scim/v2/.",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/platform/2.2.11/docs/resources/scim_group",
+        "https://registry.terraform.io/providers/jfrog/platform/2.2.11/docs/resources/scim_user",
+        "docs/research/08-terraform-providers.md"
+      ],
+      "phase": "P22",
+      "depends_on": [
+        "GAP-ACC-0005"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/scim/main.tf",
+        "anchor": "resource \"platform_scim_user\"",
+        "proves": "A SCIM user and group apply, read back and destroy, and the user is provisioned in Access."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0006",
+      "title": "Lifecycle, stage and release bundle v2 resources",
+      "current": "artifactory_release_bundle_v2 and artifactory_release_bundle_v2_promotion meet the 501 of the /lifecycle/ prefix, artifactory_release_bundle_v2_cleanup_policy the generated 501 of the bundle cleanup policies, and platform_lifecycle and platform_lifecycle_stage find no route (404) under /access/api/v2/.",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/release_bundle_v2",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/release_bundle_v2_cleanup_policy",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/release_bundle_v2_promotion",
+        "https://registry.terraform.io/providers/jfrog/platform/2.2.11/docs/resources/lifecycle",
+        "https://registry.terraform.io/providers/jfrog/platform/2.2.11/docs/resources/lifecycle_stage",
+        "docs/research/08-terraform-providers.md"
+      ],
+      "phase": "P24",
+      "depends_on": [
+        "GAP-DIST-0002",
+        "GAP-DIST-0004",
+        "GAP-DIST-0005"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/lifecycle/main.tf",
+        "anchor": "resource \"artifactory_release_bundle_v2\"",
+        "proves": "A stage, the lifecycle, a release bundle v2, its promotion and a bundle cleanup policy apply, read back and destroy."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0007",
+      "title": "artifactory_api_key",
+      "current": "API keys are retired (DV-003, whose replacement is reference and identity tokens): creating one answers 400, so the resource cannot be applied.",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/api_key",
+        "docs/research/08-terraform-providers.md",
+        "docs/implementation/deviations.md"
+      ],
+      "phase": "P36",
+      "depends_on": [],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/identity/main.tf",
+        "anchor": "resource \"artifactory_scoped_token\"",
+        "proves": "A configuration that declares artifactory_api_key is migrated to artifactory_scoped_token with a reference token, as DV-003 describes, and applies."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0008",
+      "title": "multi-push replication resources",
+      "current": "artifactory_local_repository_multi_replication and artifactory_push_replication call /artifactory/api/replications/multiple/{repo}, whose operations answer the generated 501.",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/local_repository_multi_replication",
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/push_replication",
+        "docs/research/08-terraform-providers.md"
+      ],
+      "phase": "P37",
+      "depends_on": [
+        "GAP-REP-0001"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/single-replication/main.tf",
+        "anchor": "resource \"artifactory_local_repository_multi_replication\"",
+        "proves": "A local repository with two push replications applies, both replicate, and the configuration reads back and destroys."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0009",
+      "title": "artifactory_vault_configuration",
+      "current": "The resource calls /access/api/v1/vault/configs, whose operations answer the generated 501.",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/vault_configuration",
+        "docs/research/08-terraform-providers.md"
+      ],
+      "phase": "P38",
+      "depends_on": [
+        "GAP-OPS-0004"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/vault/main.tf",
+        "anchor": "resource \"artifactory_vault_configuration\"",
+        "proves": "A Vault configuration applies, a repository credential resolves through it, and it destroys."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0010",
+      "title": "platform_aws_iam_role",
+      "current": "The resource calls /access/api/v1/aws/iam_role, whose operations answer the generated 501.",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/platform/2.2.11/docs/resources/aws_iam_role",
+        "docs/research/08-terraform-providers.md"
+      ],
+      "phase": "P38",
+      "depends_on": [
+        "GAP-ACC-0001"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/aws-iam/main.tf",
+        "anchor": "resource \"platform_aws_iam_role\"",
+        "proves": "An IAM role mapping applies to a user, reads back and destroys."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0011",
+      "title": "platform_license",
+      "current": "The resource posts to /artifactory/api/system/licenses, whose operations answer the generated 501.",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/platform/2.2.11/docs/resources/license",
+        "docs/research/08-terraform-providers.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0003"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/license/main.tf",
+        "anchor": "resource \"platform_license\"",
+        "proves": "A licence installs through the resource, reads back and the resource destroys."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0012",
+      "title": "platform_myjfrog_ip_allowlist",
+      "current": "The resource, which the provider deprecates in favour of jfrog/myjfrog, calls the MyJFrog account API, which artifactweave does not serve.",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/platform/2.2.11/docs/resources/myjfrog_ip_allowlist",
+        "docs/research/08-terraform-providers.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0005"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/myjfrog/main.tf",
+        "anchor": "resource \"platform_myjfrog_ip_allowlist\"",
+        "proves": "An IP allowlist applies through the account contract P40 chooses, or the resource is recorded as superseded by jfrog/myjfrog."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0013",
+      "title": "the jfrog/apptrust Terraform provider",
+      "current": "The provider is not pinned and no scenario uses it; the AppTrust API it manages is not served (GAP-GOV-0002).",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/apptrust/latest/docs",
+        "docs/research/08-terraform-providers.md",
+        "docs/implementation/capability-roadmap.md"
+      ],
+      "phase": "P25",
+      "depends_on": [
+        "GAP-GOV-0002"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/apptrust/main.tf",
+        "anchor": "resource \"apptrust_application\"",
+        "proves": "The jfrog/apptrust provider, pinned, applies its resources against artifactweave, plans empty after a refresh and destroys."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0014",
+      "title": "the jfrog/bridge Terraform provider",
+      "current": "The provider is not pinned and no scenario uses it; the the SaaS bridge API it manages is not served (GAP-EST-0006).",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/bridge/latest/docs",
+        "docs/research/08-terraform-providers.md",
+        "docs/implementation/capability-roadmap.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0006"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/bridge/main.tf",
+        "anchor": "every resource of the pinned jfrog/bridge provider",
+        "proves": "The jfrog/bridge provider, pinned, applies its resources against artifactweave, plans empty after a refresh and destroys."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0015",
+      "title": "the jfrog/distribution Terraform provider",
+      "current": "The provider is not pinned and no scenario uses it; the Distribution v2 API it manages is not served (GAP-DIST-0003).",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/distribution/latest/docs",
+        "docs/research/08-terraform-providers.md",
+        "docs/implementation/capability-roadmap.md"
+      ],
+      "phase": "P24",
+      "depends_on": [
+        "GAP-DIST-0003"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/distribution/main.tf",
+        "anchor": "resource \"distribution_signing_key\"",
+        "proves": "The jfrog/distribution provider, pinned, applies its resources against artifactweave, plans empty after a refresh and destroys."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0016",
+      "title": "the jfrog/mission-control Terraform provider",
+      "current": "The provider is not pinned and no scenario uses it; the Mission Control API it manages is not served (GAP-EST-0004).",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/mission-control/latest/docs",
+        "docs/research/08-terraform-providers.md",
+        "docs/implementation/capability-roadmap.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0004"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/mission-control/main.tf",
+        "anchor": "a platform deployment registered through the pinned jfrog/mission-control provider",
+        "proves": "The jfrog/mission-control provider, pinned, applies its resources against artifactweave, plans empty after a refresh and destroys."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0017",
+      "title": "the jfrog/myjfrog Terraform provider",
+      "current": "The provider is not pinned and no scenario uses it; the MyJFrog API it manages is not served (GAP-EST-0005).",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/myjfrog/latest/docs",
+        "docs/research/08-terraform-providers.md",
+        "docs/implementation/capability-roadmap.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0005"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/myjfrog/main.tf",
+        "anchor": "resource \"myjfrog_ip_allowlist\"",
+        "proves": "The jfrog/myjfrog provider, pinned, applies its resources against artifactweave, plans empty after a refresh and destroys."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0018",
+      "title": "the jfrog/pipeline Terraform provider",
+      "current": "The provider is not pinned and no scenario uses it; the Pipelines API it manages is not served (GAP-CLIENT-0011).",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/pipeline/latest/docs",
+        "docs/research/08-terraform-providers.md",
+        "docs/implementation/capability-roadmap.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-CLIENT-0011"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/pipeline/main.tf",
+        "anchor": "resource \"pipeline_project_integration\"",
+        "proves": "The jfrog/pipeline provider, pinned, applies its resources against artifactweave, plans empty after a refresh and destroys."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0019",
+      "title": "the jfrog/runtime Terraform provider",
+      "current": "The provider is not pinned and no scenario uses it; the Runtime API it manages is not served (GAP-SEC-0006).",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/runtime/latest/docs",
+        "docs/research/08-terraform-providers.md",
+        "docs/implementation/capability-roadmap.md"
+      ],
+      "phase": "P27",
+      "depends_on": [
+        "GAP-SEC-0006"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/runtime/main.tf",
+        "anchor": "resource \"runtime_registration_token\"",
+        "proves": "The jfrog/runtime provider, pinned, applies its resources against artifactweave, plans empty after a refresh and destroys."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0020",
+      "title": "the jfrog/unifiedpolicy Terraform provider",
+      "current": "The provider is not pinned and no scenario uses it; the Unified Policy API it manages is not served (GAP-GOV-0004).",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/unifiedpolicy/latest/docs",
+        "docs/research/08-terraform-providers.md",
+        "docs/implementation/capability-roadmap.md"
+      ],
+      "phase": "P25",
+      "depends_on": [
+        "GAP-GOV-0004"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/unifiedpolicy/main.tf",
+        "anchor": "resource \"unifiedpolicy_lifecycle_policy\"",
+        "proves": "The jfrog/unifiedpolicy provider, pinned, applies its resources against artifactweave, plans empty after a refresh and destroys."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-PROVIDER-0021",
+      "title": "the jfrog/xray Terraform provider",
+      "current": "The provider is not pinned and no scenario uses it; the Xray API it manages is not served (GAP-SEC-0004).",
+      "contract": [
+        "https://registry.terraform.io/providers/jfrog/xray/latest/docs",
+        "docs/research/08-terraform-providers.md",
+        "docs/implementation/capability-roadmap.md"
+      ],
+      "phase": "P26",
+      "depends_on": [
+        "GAP-SEC-0004"
+      ],
+      "acceptance": {
+        "path": "deploy/artifactweave/terraform/xray/main.tf",
+        "anchor": "resource \"xray_watch\"",
+        "proves": "The jfrog/xray provider, pinned, applies its resources against artifactweave, plans empty after a refresh and destroys."
       },
       "status": "open"
     },

@@ -36,6 +36,10 @@ const (
 	refusalSite = "internal/app/router.go#(Server).Handle"
 	gapClosed   = "GAP-ACC-0002"
 	gapFormat   = "GAP-FMT-0001"
+
+	// npmLimitation is the one limitation sentence of the fixture's npm
+	// recipe.
+	npmLimitation = "A repeated publish of an existing version is refused."
 )
 
 // fixture is a complete, valid inventory. A test changes it and writes it,
@@ -186,9 +190,10 @@ func validFixture() *fixture {
 			},
 		}}},
 		recipes: map[string]clientRecipe{"npm": {
-			Publish:  recipeOperation{Classes: "L"},
-			Install:  recipeOperation{Classes: "LV"},
-			Evidence: []recipeEvidence{{Path: recipePath}},
+			Publish:     recipeOperation{Classes: "L"},
+			Install:     recipeOperation{Classes: "LV"},
+			Limitations: []string{npmLimitation},
+			Evidence:    []recipeEvidence{{Path: recipePath}},
 		}},
 	}
 }
@@ -294,6 +299,9 @@ func (f *fixture) write(t *testing.T) (root, dir string) {
 	writeFile(t, root, inventoryDir+"/unmapped-gaps.json", "{\"keys\": [\"operation "+opStub+"\"]}\n")
 	writeFile(t, root, inventoryDir+"/changes.json", "{\"changes\": []}\n")
 	writeFile(t, root, inventoryDir+"/sources/example.json", "[\"a\", \"b\"]\n")
+	writeFile(t, root, scenarioTF, "resource \"artifactory_local_npm_repository\" \"npm\" {\n  key = \"npm-local\"\n}\n\n"+
+		"data \"artifactory_repositories\" \"all\" {}\n")
+	writeFile(t, root, checkerPath, "print(\"fixture\")\n")
 	return root, filepath.Join(root, filepath.FromSlash(inventoryDir))
 }
 
@@ -762,6 +770,155 @@ func TestUnitValidateRejects(t *testing.T) {
 				"a virtual_evidence path of the type or an evidence path of docs/client-recipes/src/npm.json",
 		},
 		{
+			name:   "C1: a client workflow subject in neither form",
+			mutate: func(f *fixture) { f.addRow(clientKind, clientCell("npm/publish")) },
+			want:   "client-workflows.json: npm/publish: subject does not match the form of kind client-workflow",
+		},
+		{
+			name: "C2: a recipe attribute that names no recipe source",
+			mutate: func(f *fixture) {
+				r := clientCell("npm/L/publish")
+				r.Attrs["recipe"] = recipeDir + "/missing.json"
+				f.addRow(clientKind, r)
+			},
+			want: `npm/L/publish: C2: attribute recipe "docs/client-recipes/src/missing.json" is not an existing file under ` +
+				recipeDir + "/",
+		},
+		{
+			name: "C3: delivered client evidence in a file no format source lists",
+			mutate: func(f *fixture) {
+				r := clientCell("npm/L/publish")
+				r.Evidence = []Evidence{{Path: "test/acceptance/features/other.feature", Anchor: "Elsewhere"}}
+				f.addRow(clientKind, r)
+			},
+			after: func(t *testing.T, root string) {
+				writeFile(t, root, "test/acceptance/features/other.feature", "Feature: Other\n\n  Scenario: Elsewhere\n")
+			},
+			want: `npm/L/publish: C3: evidence path "test/acceptance/features/other.feature" is not the type's evidence file, ` +
+				"a virtual_evidence path of the type or an evidence path of docs/client-recipes/src/npm.json",
+		},
+		{
+			name: "C4: a row of a type with a recipe source and no recipe attribute",
+			mutate: func(f *fixture) {
+				r := clientCell("npm/L/publish")
+				delete(r.Attrs, "recipe")
+				f.addRow(clientKind, r)
+			},
+			want: "npm/L/publish: C4: type npm has the recipe source " + npmRecipe + ", which attribute recipe names",
+		},
+		{
+			name: "C5: a cell row with no client attribute",
+			mutate: func(f *fixture) {
+				r := clientCell("npm/L/publish")
+				delete(r.Attrs, "client")
+				f.addRow(clientKind, r)
+			},
+			want: `npm/L/publish: C5: a cell row names the format inventory's client "npm" in attribute client`,
+		},
+		{
+			name: "C6: a limitation reference that matches no sentence",
+			mutate: func(f *fixture) {
+				r := clientCell("npm/L/publish")
+				r.Attrs["limitation"] = "npm#000000000000"
+				f.addRow(clientKind, r)
+			},
+			want: `npm/L/publish: C6: attribute limitation "npm#000000000000" matches no limitation sentence of ` + npmRecipe,
+		},
+		{
+			name: "C7: a reviewed limitation with no reason",
+			mutate: func(f *fixture) {
+				f.addRow(clientKind, clientCell("npm/L/publish"))
+				f.extra[0].ReviewedLimitations = []ReviewedLimitation{{Ref: LimitationRef("npm", npmLimitation)}}
+			},
+			want: "client-workflows.json: " + LimitationRef("npm", npmLimitation) + ": C7: reviewed limitation has no reason",
+		},
+		{
+			name:   "a provider row in none of the three forms",
+			mutate: func(f *fixture) { f.addRow(providerKind, providerRow("jfrog/artifactory/resources/artifactory_x")) },
+			want: "provider-resources.json: jfrog/artifactory/resources/artifactory_x: subject does not match the form of kind " +
+				"provider-resource: jfrog/<provider>/<resource or data>/<name>, or jfrog/<provider>",
+		},
+		{
+			name: "a .tf evidence entry whose file does not declare the block",
+			mutate: func(f *fixture) {
+				r := providerRow(npmResource)
+				r.Evidence[0].Anchor = `resource "artifactory_local_pypi_repository"`
+				f.addRow(providerKind, r)
+			},
+			want: `evidence ` + scenarioTF + `: declares no block resource "artifactory_local_pypi_repository"`,
+		},
+		{
+			name: "a delivered provider row proved by a feature file",
+			mutate: func(f *fixture) {
+				r := providerRow(npmResource)
+				r.Evidence = []Evidence{{Path: featurePath, Anchor: "A client pings Access"}}
+				f.addRow(providerKind, r)
+			},
+			want: npmResource + ": a delivered row's evidence is a .tf file under deploy/artifactweave/terraform/",
+		},
+		{
+			name: "deprecated other than true",
+			mutate: func(f *fixture) {
+				r := providerRow(npmResource)
+				r.Attrs["deprecated"] = "yes"
+				f.addRow(providerKind, r)
+			},
+			want: npmResource + `: attribute "deprecated" is "yes"; it is true`,
+		},
+		{
+			name: "a checker that is not a test/terraform checker",
+			mutate: func(f *fixture) {
+				r := providerRow(npmResource)
+				r.Attrs["checker"] = "test/terraform/run.sh"
+				f.addRow(providerKind, r)
+			},
+			want: npmResource + `: attribute checker "test/terraform/run.sh" is not an existing test/terraform/check-*.py`,
+		},
+		{
+			name: "a resource attribute on a resource row",
+			mutate: func(f *fixture) {
+				r := providerRow(npmResource)
+				r.Attrs["resource"] = npmResource
+				f.addRow(providerKind, r)
+			},
+			want: npmResource + ": attribute resource is for a data source row only",
+		},
+		{
+			name: "a provider-level row that is delivered",
+			mutate: func(f *fixture) {
+				r := providerRow("jfrog/xray")
+				r.Schema = SchemaAbsent
+				delete(r.Attrs, "checker")
+				f.addRow(providerKind, r)
+			},
+			want: "provider-resources.json: jfrog/xray: a provider-level row is never delivered",
+		},
+		{
+			name: "a jf subject with an empty segment",
+			mutate: func(f *fixture) {
+				f.addRow(clientKind, Row{
+					Subject: "jf//upload", Schema: SchemaNotApplicable, Runtime: RuntimePartial, Gap: gapOpen,
+					Attrs: map[string]string{"jf_version": "2.131.0"},
+				})
+			},
+			want: "client-workflows.json: jf//upload: subject does not match the form of kind client-workflow",
+		},
+		{
+			name: "a jf row without jf_version",
+			mutate: func(f *fixture) {
+				f.addRow(clientKind, Row{Subject: "jf/rt/upload", Schema: SchemaNotApplicable, Runtime: RuntimePartial, Gap: gapOpen})
+			},
+			want: "client-workflows.json: jf/rt/upload: a jf row has no attribute jf_version",
+		},
+		{
+			name: "a local_only entry with no reason",
+			mutate: func(f *fixture) {
+				f.addRow(clientKind, clientCell("npm/L/publish"))
+				f.extra[0].LocalOnly = []LocalOnly{{Path: "config add"}}
+			},
+			want: "client-workflows.json: jf/config/add: local_only entry has no reason",
+		},
+		{
 			name:  "the format inventory does not decode",
 			after: func(t *testing.T, root string) { writeFile(t, root, FormatInventoryPath, "{") },
 			want: "formats.json: the format rules cannot read their sources: " + FormatInventoryPath +
@@ -1150,9 +1307,11 @@ func TestUnitKindTable(t *testing.T) {
 		}
 		files[k.File] = true
 		// INV-09 sets the worker-action and webhook-event forms, INV-08 the
-		// inert-field form, INV-05 allows the format-class attributes and
-		// INV-02a and INV-02b the operation attributes; every other kind still
-		// has INV-01's: no attribute and the flag off.
+		// inert-field form, INV-05 allows the format-class attributes,
+		// INV-06 and INV-06b the client-workflow ones, INV-07 the
+		// provider-resource ones and INV-02a and INV-02b the operation
+		// attributes; every other kind still has INV-01's: no attribute and
+		// the flag off.
 		want := map[string]struct {
 			attrs    []string
 			runtimes map[string][]string
@@ -1169,6 +1328,12 @@ func TestUnitKindTable(t *testing.T) {
 			},
 			"format-class": {
 				attrs: []string{"client", "recipe"},
+			},
+			"client-workflow": {
+				attrs: []string{"client", "jf_version", "limitation", "recipe"},
+			},
+			"provider-resource": {
+				attrs: []string{"checker", "deprecated", "resource"},
 			},
 			"operation": {
 				attrs: []string{"handler", "ledger_state", "operation_id", "oracle_key", "origin", "spec"},
@@ -1194,6 +1359,12 @@ func TestUnitKindTable(t *testing.T) {
 			if !slices.Equal(k.AttrRuntimes[name], runtimes) {
 				t.Errorf("kind %s: attribute %s is limited to %v, want %v", k.Name, name, k.AttrRuntimes[name], runtimes)
 			}
+		}
+		if k.ReviewedLimitations != (k.Name == "client-workflow") {
+			t.Errorf("kind %s: reviewed_limitations allowed = %t", k.Name, k.ReviewedLimitations)
+		}
+		if k.LocalOnly != (k.Name == "client-workflow") {
+			t.Errorf("kind %s: local_only allowed = %t", k.Name, k.LocalOnly)
 		}
 		if k.Binding != (k.Name == "operation" || k.Name == "refusal") {
 			t.Errorf("kind %s: binding allowed = %t", k.Name, k.Binding)
@@ -1232,13 +1403,29 @@ func TestUnitKindTable(t *testing.T) {
 		{"webhook-event", "artifact/deployed/x", false},
 		{"deviation", devID(9), true},
 		{"deviation", "DV-9", false},
-		{"client-workflow", "npm/local/publish", true},
 		{"client-workflow", "npm/F/publish", true},
+		{"client-workflow", "npm/limitation/virtual-search", true},
+		{"client-workflow", "npm/limitation/sumdb", true},
+		{"client-workflow", "npm/local/publish", false},
+		{"client-workflow", "npm/F/yank", false},
+		{"client-workflow", "npm/limitation/Virtual-Search", false},
+		{"client-workflow", "npm/limitation/-search", false},
+		{"client-workflow", "npm/limitation/", false},
+		{"client-workflow", "jf/rt/upload", true},
+		{"client-workflow", "jf/Install-PSResource", true},
+		{"client-workflow", "jf", false},
+		{"client-workflow", "jf/", false},
+		{"client-workflow", "jf/rt/", false},
+		{"client-workflow", "jf/rt upload", false},
 		{"provider-resource", "jfrog/artifactory/resource/artifactory_local_npm_repository", true},
 		{"provider-resource", "jfrog/platform/data/platform_oidc_configuration", true},
 		{"provider-resource", "jfrog/artifactory/artifactory_local_npm_repository", false},
 		{"provider-resource", "artifactory_local_npm_repository", false},
 		{"provider-resource", "jfrog/artifactory/ephemeral/artifactory_x", false},
+		{"provider-resource", "jfrog/xray", true},
+		{"provider-resource", "jfrog/mission-control", true},
+		{"provider-resource", "jfrog/", false},
+		{"provider-resource", "jfrog/Xray", false},
 		{"inert-field", "repository/xrayIndex", true},
 		{"inert-field", "repository/contentSynchronisation.statistics.enabled", true},
 		{"inert-field", "repository/maxUniqueTags@remote", true},

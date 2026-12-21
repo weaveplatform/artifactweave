@@ -85,15 +85,13 @@ components:
             at most 50 entries. Null or omitted stores none.
           items:
             $ref: '#/components/schemas/ChainSharedEntry'
-          nullable: true
-          type: array
+          type: [array, "null"]
         secrets:
           description: Optional within this object. Secrets shared with every member, sealed at rest. Together with
             properties, at most 50 entries. Null or omitted stores none.
           items:
             $ref: '#/components/schemas/ChainSharedEntry'
-          nullable: true
-          type: array
+          type: [array, "null"]
         workers:
           description: Required within this object. Keys of existing workers, at least one and without duplicates.
             Each belongs to projectKey's project or to no project, and to no other chain; only platform
@@ -155,16 +153,14 @@ components:
             together hold at most 50 entries.
           items:
             $ref: '#/components/schemas/ChainSharedEntry'
-          nullable: true
-          type: array
+          type: [array, "null"]
         secrets:
           description: Optional within this object. Entries merged by key with the stored secrets; keys not sent are
             kept. A secret's value is replaced by sending the key once with markedForRemoval and once with the new
             value. Null or omitted leaves the secrets unchanged.
           items:
             $ref: '#/components/schemas/ChainSharedEntry'
-          nullable: true
-          type: array
+          type: [array, "null"]
       type: object
     CodeSampleSummary:
       description: One sample worker for an action, without its code or payload example.

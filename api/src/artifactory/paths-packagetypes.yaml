@@ -4928,15 +4928,13 @@ components:
       properties:
         author:
           description: Required within this object. The module's author; null when metadata.json has none.
-          nullable: true
-          type: string
+          type: [string, "null"]
         dependencies:
           description: Required within this object. The modules the release depends on; null when
             metadata.json has none.
           items:
             $ref: '#/components/schemas/PuppetDependency'
-          nullable: true
-          type: array
+          type: [array, "null"]
         description:
           description: Required within this object. The module's description, as metadata.json gives it;
             null when it has none.
@@ -4946,8 +4944,7 @@ components:
         license:
           description: Required within this object. The license name metadata.json gives; null when it gives
             none.
-          nullable: true
-          type: string
+          type: [string, "null"]
         name:
           description: Required within this object. The module's name, as `<owner>-<name>`.
           type: string
@@ -4957,13 +4954,11 @@ components:
         source:
           description: Required within this object. The module's source repository URL; null when
             metadata.json gives none.
-          nullable: true
-          type: string
+          type: [string, "null"]
         summary:
           description: Required within this object. One-line summary of the module; null when metadata.json
             gives none.
-          nullable: true
-          type: string
+          type: [string, "null"]
         tags:
           description: Required within this object. The tags metadata.json gives, as it gives them, a list of
             names in a module the Puppet Development Kit wrote; null when it gives none.
@@ -4991,8 +4986,7 @@ components:
           description: Required within this object. When the module's first release was published, as
             `YYYY-MM-DD hh:mm:ss ±hhmm`; null when no release gives a date in that form. A remote repository
             gives its upstream's value.
-          nullable: true
-          type: string
+          type: [string, "null"]
         current_release:
           allOf:
           - $ref: '#/components/schemas/PuppetRelease'
@@ -5004,18 +4998,15 @@ components:
         endorsement:
           description: Required within this object. The module's endorsement; null unless a remote
             repository's upstream gives one.
-          nullable: true
-          type: string
+          type: [string, "null"]
         homepage_url:
           description: Required within this object. The newest release's metadata.json `project_page`; null
             when it gives none. A remote repository gives its upstream's value.
-          nullable: true
-          type: string
+          type: [string, "null"]
         issues_url:
           description: Required within this object. The newest release's metadata.json `issues_url`; null
             when it gives none. A remote repository gives its upstream's value.
-          nullable: true
-          type: string
+          type: [string, "null"]
         module_group:
           description: Required within this object. The module's group, `base` unless a remote repository's
             upstream gives another.
@@ -5044,8 +5035,7 @@ components:
           description: Required within this object. When a release of the module last changed, as
             `YYYY-MM-DD hh:mm:ss ±hhmm`; null when no release gives a date in that form. A remote repository
             gives its upstream's value.
-          nullable: true
-          type: string
+          type: [string, "null"]
         uri:
           description: Required within this object. The module's path, `/v3/modules/<owner>-<name>`.
           type: string
@@ -5088,8 +5078,7 @@ components:
         gravatar_id:
           description: Required within this object. The owner's Gravatar hash; null unless a remote
             repository's upstream gives one.
-          nullable: true
-          type: string
+          type: [string, "null"]
         slug:
           description: Required within this object. The owner's name.
           type: string
@@ -5122,15 +5111,13 @@ components:
           type: integer
         next:
           description: Required within this object. Link to the next page; null on the last page.
-          nullable: true
-          type: string
+          type: [string, "null"]
         offset:
           description: Required within this object. Number of entries before this page.
           type: integer
         previous:
           description: Required within this object. Link to the previous page; null on the first page.
-          nullable: true
-          type: string
+          type: [string, "null"]
         total:
           description: Required within this object. Number of entries in the whole list.
           type: integer
@@ -5150,27 +5137,23 @@ components:
         changelog:
           description: Required within this object. The release's changelog text; null unless a remote
             repository's upstream gives one.
-          nullable: true
-          type: string
+          type: [string, "null"]
         created_at:
           description: Required within this object. When the release was published, as
             `YYYY-MM-DD hh:mm:ss ±hhmm`, in UTC for a hosted release; a remote repository gives its
             upstream's value as it is.
-          nullable: true
-          type: string
+          type: [string, "null"]
         deleted_at:
           description: Required within this object. When the release was deleted upstream; null unless a
             remote repository's upstream gives a date.
-          nullable: true
-          type: string
+          type: [string, "null"]
         downloads:
           description: Required within this object. How many times the release's archive was downloaded
             from the repository; a remote repository gives its upstream's count.
           type: integer
         file_md5:
           description: Required within this object. MD5 of the archive in hex; null when none is known.
-          nullable: true
-          type: string
+          type: [string, "null"]
         file_sha256:
           description: Required within this object. SHA-256 of the archive in hex, which the client checks
             the download against.
@@ -5185,8 +5168,7 @@ components:
         license:
           description: Required within this object. The release's license text; null unless a remote
             repository's upstream gives one.
-          nullable: true
-          type: string
+          type: [string, "null"]
         metadata:
           allOf:
           - $ref: '#/components/schemas/PuppetManifest'
@@ -5198,8 +5180,7 @@ components:
         readme:
           description: Required within this object. The release's README text; null unless a remote
             repository's upstream gives one.
-          nullable: true
-          type: string
+          type: [string, "null"]
         slug:
           description: Required within this object. The release's name, as `<owner>-<name>-<version>`.
           type: string
@@ -5218,8 +5199,7 @@ components:
           description: Required within this object. When the release last changed, as
             `YYYY-MM-DD hh:mm:ss ±hhmm`, in UTC for a hosted release; a remote repository gives its
             upstream's value as it is.
-          nullable: true
-          type: string
+          type: [string, "null"]
         uri:
           description: Required within this object. The release's path,
             `/v3/releases/<owner>-<name>-<version>`.
@@ -5267,8 +5247,7 @@ components:
         deprecated_at:
           description: Required within this object. When the module was deprecated; null unless a remote
             repository's upstream gives a date.
-          nullable: true
-          type: string
+          type: [string, "null"]
         name:
           description: Required within this object. The module's name without its owner.
           type: string

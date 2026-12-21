@@ -913,6 +913,14 @@ jobs:
         if: needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',jf,')
         uses: ./.github/actions/jfrog-cli
 
+      # The committed command list must be the pinned binary's: a jf bump that
+      # adds, renames or removes a command fails here until the list is
+      # regenerated and every new command has a row (INV-06b). One job is the
+      # proof; the other jobs that install jf do not repeat it.
+      - name: JFrog CLI command inventory
+        if: needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',jf,')
+        run: GOWORK=off go run ./tools/capabilityinventory -jf-commands "$ARTIFACTWEAVE_JF_BIN" -check
+
       - name: APM CLI (pinned)
         if: needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',apm,')
         uses: ./.github/actions/apm-client

@@ -7,7 +7,7 @@ directory; edit the fragments, never the bundle. One directory per service
 
 | File | Holds |
 |---|---|
-| `info.yaml` | `openapi`, `info`, `servers`, `tags`, `security` |
+| `info.yaml` | `openapi` (`3.1.0` in every service), `info`, `servers`, `tags`, `security` |
 | `paths-<family>.yaml` | `paths` and the `components` only that family uses |
 | `components-common.yaml` | Schemas shared by every family (the error envelope) |
 

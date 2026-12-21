@@ -200,7 +200,11 @@ and native package-client operations.
   `delivered`: a provider resource is delivered only when a scenario applies it, and a client
   operation only when the recipe claims it for that class.
 - **The list.** An item with no mapped row must be a key of `unmapped-clients.json`, which
-  only shrinks, as `unmapped-gaps.json` does.
+  only shrinks, as `unmapped-gaps.json` does. Every client operation has a row in
+  `client-workflows.json` and the list holds no `client-workflow` key, so a new format row or
+  class letter fails this guard as `unmapped client operation` until it has a row; a new
+  recipe limitation sentence fails `TestUnitEveryRecipeLimitationIsReviewed` until a row
+  cites it or `reviewed_limitations` gives its reason.
 - **Failures.** Beside the unmapped, stale-key and list-grew failures of the gap guard:
   `provider-resource … is "delivered" but no scenario under deploy/artifactweave/terraform declares it`;
   `client-workflow npm/F/publish is "delivered" but docs/client-recipes/src/npm.json does not claim publish for class F`;
@@ -419,7 +423,7 @@ tests run as part of `make deploy-check`.
 
 | Job | Runner | Added in | What |
 |---|---|---|---|
-| `acceptance` | `ubuntu-26.04` | P0 | Builds `artifactweave` with `-cover` and runs the core deterministic godog scenarios with pinned clients; full runs delegate NuGet and JVM recipes to separate required partitions. Uploads `cover-accept` |
+| `acceptance` | `ubuntu-26.04` | P0 | Builds `artifactweave` with `-cover` and runs the core deterministic godog scenarios with pinned clients; full runs delegate NuGet and JVM recipes to separate required partitions. Its step `JFrog CLI command inventory` walks the pinned `jf` and fails when `docs/implementation/capability-inventory/sources/jf-commands.json` differs from the binary's command tree. Uploads `cover-accept` |
 | `acceptance-nuget` | `ubuntu-latest` | P9 | Runs all `@nuget` scenarios with the pinned .NET 10 LTS and newest .NET SDK images and JFrog CLI, then prints each image's SDK version. Uploads `cover-accept-nuget` |
 | `acceptance-jvm` | `ubuntu-latest` | P9c | Full runs execute the 13 Ivy, direct Gradle and sbt recipe scenarios in parallel with the core suite. Uploads required `cover-accept-jvm`; narrow Maven runs retain these scenarios in `acceptance` |
 | `acceptance-gradle` | `ubuntu-latest` | P9 | Runs the `@gradle` scenario independently as informational evidence, records its outcome and uploads `cover-gradle` when available. Its outcome does not gate merge |
@@ -431,7 +435,6 @@ tests run as part of `make deploy-check`.
 | `acceptance-peers-restore` (`Go acceptance (Linux, peer restores)`) | `ubuntu-latest` | P18 | Runs repository, clone and Access Federation restore scenarios on SQLite and PostgreSQL. Uploads `cover-accept-peers-restore` and, on failure, `peer-restore-logs` |
 | `deploy-terraform` | `ubuntu-latest` | P4b | `make deploy-check`: the `prove-matrix` table test and the reference-deployment contract lint, then over every Terraform root in `deploy/` and `test/terraform`: `terraform fmt -check`, `terraform validate`, tflint with the aws, google and azurerm rulesets, `trivy config`, `terraform test` against mocked providers, and the terraform-docs drift check (#124, decision 0030). Needs no cloud credentials |
 | `release-image` | `ubuntu-latest` | P18 | Runs the [release smoke list](#release-smoke-list) and all 19 Terraform scenarios against the GoReleaser snapshot and supplies its result to the full-profile gate |
-| `openapi31-trial` (`OpenAPI 3.1 trial reproduces`, workflow `go \| OpenAPI 3.1 trial`) | `ubuntu-latest` | P20 | `make openapi31-trial-check`: reruns the OpenAPI 3.1 trial with the generator and kin-openapi versions that `docs/research/evidence/openapi-3.1-trial.json` records and fails when the results differ byte for byte ([research 43](../research/43-openapi-3-1-trial.md), [#2536](https://github.com/weaveplatform/artifactweave/issues/2536)). For each recorded generator and for the minimal and the unwrapped variant it converts the specs in a git worktree of `HEAD` outside the checkout, runs `make generate`, builds, vets, runs the tests that read the specs or use the generated clients and compares what the parity oracle loads. It passes whatever the verdicts in the file are, and it never asks for a newest version, so only a change in the repository or a withdrawn module version can fail it. Triggers: `workflow_dispatch`, and pull requests that change `api/**`, `Makefile`, `go.mod`, `tools/openapi31trial/**`, `internal/devtools/openapi31/**`, `internal/devtools/openapibundle/**`, `internal/devtools/optable/**`, `internal/devtools/specoracle/**`, `tools/stubgen/**` or the workflow file. Not required: it is its own workflow and is not in the `gate` job's `needs` |
 
 The required native acceptance partitions, `oci-conformance`, `terraform` and
 the three peer jobs are listed in the coverage job's `needs` and in the `gate` job's
@@ -1814,6 +1817,10 @@ committed `docs/implementation/capability-inventory/sources/provider-schema.json
 `make terraform TERRAFORM_SCHEMA=write` rewrites the file instead;
 `deploy/ci/jfrog-providers.sh update` does that on every bump. The step contacts no server.
 
+A resource or data source a scenario declares is the capability inventory's proof of it; one
+no scenario declares is a gap with an owning phase, both recorded in
+`docs/implementation/capability-inventory/provider-resources.json`.
+
 `make terraform` runs `test/terraform/run.sh` over `TERRAFORM_SCENARIOS`: the 19 references
 in `deploy/artifactweave/terraform/` named `repositories`, `identity`, `oidc`,
 `cdn-repositories`, `remote-repositories`, `virtual-repositories`, `webhooks`,
@@ -2302,7 +2309,6 @@ The `release-image-smoke` artifact retains the item results and both service log
 | `make oci-conformance` | The OCI conformance job (needs network the first time, to fetch and build the suite into `.tools/`); reports in `oci-report/` |
 | `make generate` | Regenerate servers and clients; CI fails on drift |
 | `GOWORK=off go run ./tools/capabilityinventory -check -base origin/main` | The step `Verify capability inventory and guards`: the inventory's rules, the guards and the comparison of the inventory, the change records and the unmapped lists with `origin/main` |
-| `make openapi31-trial` | Run the OpenAPI 3.1 trial and rewrite `docs/research/evidence/openapi-3.1-trial.json` (commit first: it converts a git worktree of `HEAD`; needs the module proxy for the generator versions). `make openapi31-trial-check` is the `openapi31-trial` job: it reruns the recorded versions and fails when the results differ |
 | `make terraform TERRAFORM_MODE=apply` | The terraform job (needs `terraform`; without the mode it only validates) |
 | `make terraform TERRAFORM_SCHEMA=write` | Regenerate `docs/implementation/capability-inventory/sources/provider-schema.json` from the pinned providers (needs `terraform`) |
 | `make deploy-check` | The deploy-terraform job (fetches pinned tools into `.tools/`; set `GITHUB_TOKEN` if tflint hits GitHub's rate limit) |

@@ -1,9 +1,0 @@
-components:
-  schemas:
-    Bad:
-      properties:
-        field:
-          exclusiveMinimum: true
-          minimum: 0
-          type: integer
-      type: object
