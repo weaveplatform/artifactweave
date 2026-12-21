@@ -1,6 +1,6 @@
 # Client pins: Composer 2.11.1; Composer 1.10.28 local compatibility.
 # The legacy Composer lane verifies local compatibility during JFrog's support window.
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 # When getcomposer.org does not answer, each phar comes from the copy Composer
 # attaches to its GitHub release, the same bytes (#1322).
 COPY fetch-pinned.sh /usr/local/bin/fetch-pinned
