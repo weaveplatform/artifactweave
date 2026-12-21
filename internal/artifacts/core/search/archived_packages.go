@@ -101,7 +101,12 @@ func validateArchivedPackageQuery(q artifactsapi.ArchivedPackageQuery) error {
 	if strings.TrimSpace(q.PackageType) == "" {
 		return refused("Package type cannot be blank")
 	}
-	known := slices.Concat(repo.AllowedPackageTypes(repo.Local), repo.AllowedPackageTypes(repo.Federated))
+	// The local types alone: every type a federated repository holds a
+	// package index for is a local type too. The federated class also
+	// accepts the remote-only types (VCS, P2, AI Editor Extensions, JetBrains
+	// Plugins, NIM), whose repositories index no packages, and naming them
+	// here would change this answer with no 7.x evidence for it (#2577).
+	known := repo.AllowedPackageTypes(repo.Local)
 	if !archiveQueryValue(q.PackageType) || !slices.ContainsFunc(repo.PackageTypesNamed(q.PackageType), func(typ repo.PackageType) bool {
 		return slices.Contains(known, typ)
 	}) {

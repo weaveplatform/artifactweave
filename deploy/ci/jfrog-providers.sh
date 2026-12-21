@@ -12,10 +12,16 @@
 #   - each reference's .terraform.lock.hcl, for linux and darwin on amd64
 #     and arm64, from a filesystem mirror of the checked zips;
 #   - the versions the references' READMEs name, and their terraform-docs
-#     sections.
+#     sections;
+#   - docs/implementation/capability-inventory/sources/provider-schema.json,
+#     the resource and data source names of the pinned versions, which
+#     run.sh regenerates from the new pins.
 #
 # It then runs run.sh validate over every reference, so the pins, the
 # checksums and the locks are known to agree before anything is committed.
+# That run has TERRAFORM_SCHEMA=write: a bump that adds a resource type
+# arrives with the name list that names it, and the capability guard then
+# stops the pull request until the type has an inventory row.
 #
 #   jfrog-providers.sh check      each provider's pinned and latest version
 #                                 and the bump; changes nothing
@@ -252,7 +258,7 @@ update() {
 	"$root/deploy/check.sh" docs
 	# The pins, the checksums and the locks agree, or this fails.
 	# shellcheck disable=SC2046 # one argument per reference
-	(cd "$root" && ./test/terraform/run.sh validate $(references | sed "s|^$root/||"))
+	(cd "$root" && TERRAFORM_SCHEMA='write' ./test/terraform/run.sh validate $(references | sed "s|^$root/||"))
 	rm -rf "$work"
 	echo "moved to $versions"
 	output changed "$changed" major "$major" versions "$versions"
@@ -275,13 +281,22 @@ dry_run() {
 	mkdir -p "$copy/test"
 	cp -R "$root/deploy" "$copy/deploy"
 	cp -R "$root/test/terraform" "$copy/test/terraform"
+	# run.sh downloads the provider zips through this script.
+	mkdir -p "$copy/test/acceptance/clients"
+	cp "$root/test/acceptance/clients/fetch-pinned.sh" "$copy/test/acceptance/clients/"
 	cp "$root/.terraform-docs.yml" "$copy/"
 	cp "$root/Makefile" "$copy/"
+	mkdir -p "$copy/docs/implementation/capability-inventory"
+	cp -R "$root/docs/implementation/capability-inventory/sources" "$copy/docs/implementation/capability-inventory/sources"
 	[ -d "$root/.tools" ] && ln -s "$root/.tools" "$copy/.tools"
-	JFROG_PROVIDERS_ROOT=$copy GITHUB_OUTPUT='' "$here/jfrog-providers.sh" update
+	# The copy has no go.mod and no tools/, so run.sh runs the name list's
+	# reducer from the real tree and writes the copy's list.
+	JFROG_PROVIDERS_ROOT=$copy GITHUB_OUTPUT='' TERRAFORM_GO_ROOT=$root "$here/jfrog-providers.sh" update
 	echo "== the update would change:"
 	(cd "$root" && diff -ru -x .terraform -x '.terraform.lock.hcl.bak' deploy/artifactweave "$copy/deploy/artifactweave" | sed "s|$copy/||") || true
 	(cd "$root" && diff -u test/terraform/run.sh "$copy/test/terraform/run.sh" | sed "s|$copy/||") || true
+	(cd "$root" && diff -u docs/implementation/capability-inventory/sources/provider-schema.json \
+		"$copy/docs/implementation/capability-inventory/sources/provider-schema.json" | sed "s|$copy/||") || true
 	rm -rf "$copy"
 }
 

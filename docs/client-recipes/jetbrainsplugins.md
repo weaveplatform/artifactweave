@@ -4,7 +4,7 @@
 
 Read the [common setup and credential rules](README.md) first. [All recipes](index.md).
 
-Client: **IntelliJ IDEA 2026.2.4**. Registered classes: **remote**.
+Client: **IntelliJ IDEA 2026.2.4**. Registered classes: **remote, federated**.
 
 Endpoint: `${AW_URL}/artifactory/api/jetbrainsplugins/${AW_REPO}`
 
@@ -46,9 +46,9 @@ idea.sh installPlugins "$AW_PLUGIN_ID"
 
 ## Limits
 
-Classes outside **remote** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
+Classes outside **remote, federated** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
 
-- Only the remote class is supported.
+- Only the remote class is served. A federated repository can be created, as Artifactory 7.x allows, but the Marketplace API does not serve it.
 - Keep the custom Marketplace host separate from the ordinary IDE user profile.
 - REST authentication support does not imply the native IDE can supply repository tokens.
 

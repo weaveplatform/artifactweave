@@ -89,7 +89,7 @@ Five types are newer than the JSON page's lists:
   the provider's map adds federated ones;
 - Hex, with virtual repositories in the same release, from [7.111.4](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71114-self-managed);
   the [Hex page](https://docs.jfrog.com/artifactory/docs/hex-repositories.md) describes local,
-  remote and virtual repositories, and no source has a federated one;
+  remote and virtual repositories, and federated ones follow the federation rule below;
 - Nix, local, remote, virtual and federated, from [7.146.7](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71467-self-managed),
   and the [Nix page](https://docs.jfrog.com/artifactory/docs/nix-repositories.md) says
   "Artifactory supports federated Nix repositories". The provider has no federated Nix;
@@ -108,17 +108,54 @@ original 44 types, the refused sets are:
 | local | `vcs`, `p2`, `aieditorextensions`, `jetbrainsplugins` |
 | remote | `terraformbackend`, `vagrant`, `machinelearning`, `releasebundles` |
 | virtual | `cargo`, `vagrant`, `terraformbackend`, `machinelearning`, `vcs`, `aieditorextensions`, `jetbrainsplugins`, `releasebundles` |
-| federated | `terraformbackend`, `vcs`, `p2`, `hex`, `aieditorextensions`, `jetbrainsplugins` |
+| federated | `terraformbackend` |
 
 Each class accepts every original type it does not refuse, of the local list above and of
 `vcs`, `p2`, `hex`, `nix`, `machinelearning`, `aieditorextensions`, `jetbrainsplugins` and
 `releasebundles`.
 
+The federated row follows Artifactory's own rule rather than the union of the sources above
+([#2577](https://github.com/weaveplatform/artifactweave/issues/2577)): its
+`unsupported.federation.packages.types` defaults to `terraformbackend` alone **[S]**
+([research 40 section 4](40-federated-repositories-7x.md#4-package-types)), and the
+[federated package-type page](https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types.md)
+(updated 2026-11-11) excludes only Terraform Backend **[D]**. It outranks a type's own page
+that names local repositories only (Skills, Agent Plugins) or describes a remote-only type
+(VCS, P2, AI Editor Extensions, JetBrains Plugins, NIM). Of those, only Hex has a native
+protocol that serves a federated repository; the others are accepted and stored, as on 7.x,
+and served by no package handler (GAP-FMT-0002, GAP-FMT-0018 and GAP-FMT-0020 in the
+[capability inventory](../implementation/capability-inventory/gaps.json)).
+
+`buildinfo` is accepted on the federated class alone ([#2583](https://github.com/weaveplatform/artifactweave/issues/2583)):
+- **federated:** accepted. The federated package-type page names `buildinfo` among the
+  supported types **[D]**, and 7.x converts `artifactory-build-info` to a federated
+  repository ([J] [RTFACT-29474](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-29474),
+  [RTFACT-30405](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-30405)). jfrog-cli-core's
+  transfer drops `*-build-info` keys from both its local and its federated repository lists
+  and takes the build-info repositories from the storage summary's `BuildInfo` rows **[S]**
+  (`transferfiles/transfer.go`, `getAllLocalRepos`, `f12a0f43`). A client's federated
+  build-info repository is stored and echoed, and `POST /api/federation/migrate/{repoKey}`
+  converts `artifactory-build-info` or `<project>-build-info`, which the build API keeps
+  publishing to; that the other members serve the runs is P28's (GAP-FMT-0021);
+- **remote and virtual:** refused. 6.20 refuses "a Remote/virtual buildinfo repository"
+  (`RepositoriesConfigurationChangesInterceptor.assertNoBuildInfoInRemoteVirtual`) **[S]**,
+  and no 7.x source offers either;
+- **local:** refused. 6.20 refuses a second local build-info repository
+  (`assertNoMoreThanOneBuildInfo`) **[S]**, and 7.x creates the local ones itself:
+  `artifactory-build-info` and, with each project, `<project>-build-info`. No 7.x source says
+  a client may create one, so the refusal stands **[I]**
+  ([#216](https://github.com/weaveplatform/artifactweave/issues/216)).
+
+The list (`GET /api/repositories`) gives a build-info repository its class's `type`
+(`LOCAL`, or `FEDERATED` once federated) and `packageType` `BuildInfo`, the spelling the
+storage summary and jfrog-cli-core's `transfer_test.go` use.
+
 P9b adds five types, bringing configuration admission to **49** types. The
 [versioned P9b contract](33-package-formats.md) gives the guide evidence and the
 target-version uncertainties. `luarocks` (L/R/V/F), `nimmodel` (R), `skills` (L),
 `agentplugins` (L) and `agentpackages` (L/F) are accepted, and every other
-combination of these five is rejected. The `luarocks`, `nimmodel` and `skills`
+combination of these five is rejected, except that #2577 adds F for `nimmodel`,
+`skills` and `agentplugins` under the federation rule above. The `luarocks`, `nimmodel` and `skills`
 repository JSON keys are **[I]**, derived from documented native prefixes while
 JFrog's published management enum lags them. The list display names `LuaRocks`,
 `NimModel`, `Skills`, `AgentPlugins` and `AgentPackages` are also **[I]** pending
@@ -643,8 +680,8 @@ value, which keeps its spelling, as 6.20 reads a package type without regard to 
 (`RepoType.fromType`) **[I]** ([#492](https://github.com/weaveplatform/artifactweave/issues/492)).
 An update therefore does not check the key rules again, so a
 repository the server creates under a reserved name, such as `artifactory-build-info`, is not
-refused for its name, and that repository keeps its package type `buildinfo`, which no class
-lets a client choose. No 7.x error text is documented; artifactweave answers 400 with messages
+refused for its name, and that repository keeps its package type `buildinfo`, which only
+the federated class lets a client choose. No 7.x error text is documented; artifactweave answers 400 with messages
 of its own, in the order of 6.20's `RepositoryNameValidator` **[I]**.
 
 ## Local fields
@@ -1129,7 +1166,7 @@ Settled since the audit:
 - `repositories` is optional: a virtual repository may have no members, sent as an absent or an empty list, and it still takes updates after its last member is deleted. The evidence is [D] [configuration-json-files](https://docs.jfrog.com/integrations/docs/configuration-json-files.md), which marks `repositories` optional; [S] provider 12.11.14 [`virtual.go`](https://github.com/jfrog/terraform-provider-artifactory/blob/v12.11.14/pkg/artifactory/resource/repository/virtual/virtual.go), which makes it optional with a default of `[]` and leaves it out of the request when it is empty (`omitempty`), and whose `TestAccVirtualRepository_basic` creates a virtual repository with `repositories = []` against live Artifactory and checks that `repositories.#` is 0; and [J] [RTFACT-12840](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-12840) and [RTFACT-14101](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-14101), virtual repositories without members in 4.13 and 5.2. The create page's OpenAPI lists `repositories` as required, which the provider's empty list contradicts. A read lists no members as `[]`: the provider reads an absent key as null against its `[]` default **[I]**. A save that sets `defaultDeploymentRepo` must name a member, so a virtual repository without members has none. It answers as an empty repository: downloads find nothing, listings and searches are empty, and a deploy answers 405 for want of a deployment repository ([#394](https://github.com/weaveplatform/artifactweave/issues/394)).
 - From [7.133.3](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71333-self-managed) (SaaS 7.126.0, RTDEV-62756) the repositories API refuses a member, local, remote or virtual, whose package type does not match a non-generic virtual repository's. A generic virtual repository aggregates any type ([D] [virtual-repositories](https://docs.jfrog.com/artifactory/docs/virtual-repositories.md), "Generic Virtual Repositories"), and Helm and Helm OCI do not mix ([D] [kubernetes-helm-chart-repositories](https://docs.jfrog.com/artifactory/docs/kubernetes-helm-chart-repositories.md), "Repository Compatibility"). Maven, Gradle, Ivy, SBT and P2 count as one type, and so do OCI and Helm OCI: [S] 7.161.26's `VirtualRepoConfigChangeInterceptor` checks `RepoType.MAVEN_GROUP` and `isHelmOciGroup`, superseding the 6.20 editor this bullet first cited. A P2 virtual repository also takes a local Generic member ([D] [p2-repositories](https://docs.jfrog.com/artifactory/docs/p2-repositories.md)). artifactweave refuses a mismatch with 400 on create, update, both batch operations and the configuration descriptor, when the save changes the members or the default deployment repository, with the interceptor's message, `Virtual repository '<key>' has package type '<V>' but includes non-matching repository '<m>' with package type '<M>'`, which names the types as `RepoType` does (`Npm`, `HelmOCI`). The interceptor runs on every save, so the write paths beyond the create API follow it; its rules for missing references and the default deployment repository are in [decision 0008, R11](decisions/0008-virtual-repositories.md#r11-package-types) ([#394](https://github.com/weaveplatform/artifactweave/issues/394), [#1532](https://github.com/weaveplatform/artifactweave/issues/1532)).
 - A key follows the rules in "Key rules": a length for each class (64, 58 for remote, 63 for Docker, OCI and Helm OCI local and federated), none of the documented or provider-refused characters, no reserved name or prefix in any case, no `-cache` suffix, and lower case without `_` for Docker, OCI and Helm OCI. The evidence is [D] [repository-management-overview](https://docs.jfrog.com/artifactory/docs/repository-management-overview.md) and [S] terraform-provider-shared [`repo_key.go`](https://github.com/jfrog/terraform-provider-shared/blob/adad42471470/validator/fw/string/repo_key.go). artifactweave refuses a key that breaks them with 400 on create, batch create and the configuration descriptor, and accepts a leading digit, as 7.x has since 7.53.1 ([#395](https://github.com/weaveplatform/artifactweave/issues/395)).
-- An update never changes a key. A body `key` that differs from the stored key, letter case included, answers the key mismatch's 400 on the repositories API for every package type; the batch update finds a repository only by its key as stored, and the descriptor refuses an entry `key` that differs from the entry's name. The seeded `artifactory-build-info` repository takes updates on every write path and keeps its package type `buildinfo`, which no other repository may have. 7.x documents neither: its delete pages refuse only the build-info repository's deletion ([#397](https://github.com/weaveplatform/artifactweave/issues/397)), which suggests it is otherwise managed like a local repository **[I]** ([#472](https://github.com/weaveplatform/artifactweave/issues/472)).
+- An update never changes a key. A body `key` that differs from the stored key, letter case included, answers the key mismatch's 400 on the repositories API for every package type; the batch update finds a repository only by its key as stored, and the descriptor refuses an entry `key` that differs from the entry's name. The seeded `artifactory-build-info` repository takes updates on every write path and keeps its package type `buildinfo`, which no other local repository may have. 7.x documents neither: its delete pages refuse only the build-info repository's deletion ([#397](https://github.com/weaveplatform/artifactweave/issues/397)), which suggests it is otherwise managed like a local repository **[I]** ([#472](https://github.com/weaveplatform/artifactweave/issues/472)).
 - The support bundle repository's key is `jfrog-support-bundle`, singular, as the reserved names list spells it ([D] [repository-management-overview](https://docs.jfrog.com/artifactory/docs/repository-management-overview.md)) and as 7.x's own log lines quoted in its Jira do ([J] [RTFACT-22258](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-22258), [RTFACT-21053](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-21053), [RTFACT-20834](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-20834)). A delete of it, in any case, answers 400. The [deleterepository](https://docs.jfrog.com/artifactory/reference/deleterepository.md) page's example names it `JFrog-Support-Bundles` instead, which is on [#216](https://github.com/weaveplatform/artifactweave/issues/216) ([#472](https://github.com/weaveplatform/artifactweave/issues/472)).
 - An update whose `rclass` or `packageType` differs from the stored value only in case keeps the stored value in its own spelling, on the repositories API, the batch update and the descriptor; any other value still answers 400. 6.20 reads a package type without regard to case (`RepoType.fromType`), and no 7.x source shows a refusal **[I]** ("Key rules", [#492](https://github.com/weaveplatform/artifactweave/issues/492)).
 - An administrator's `GET /api/v2/repositories/batch` sends each repository's full configuration, as the page's text says; its sample is shortened as the single read's "full configuration" sample is, and no JFrog client reads the batch ([D] [getbatchofrepositoriesbyname](https://docs.jfrog.com/artifactory/reference/getbatchofrepositoriesbyname.md), "Field sets of the reads", [#492](https://github.com/weaveplatform/artifactweave/issues/492)).

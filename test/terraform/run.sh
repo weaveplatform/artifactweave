@@ -16,6 +16,14 @@
 # bootstrap admin's password, which the server takes because it starts with
 # token.allow_basic_auth on; TERRAFORM_ACCESS_TOKEN overrides it.
 # TERRAFORM_IMAGE selects a local release image for Linux apply runs.
+#
+# Before any scenario, both modes ask the pinned providers for their schema
+# and hold docs/implementation/capability-inventory/sources/provider-schema.json,
+# the committed list of their resource and data source names, to it: a list
+# that differs fails the run. TERRAFORM_SCHEMA=write rewrites the list
+# instead, which is how a provider bump regenerates it. TERRAFORM_GO_ROOT
+# names the module to run the reducer from when this tree is a partial copy
+# with no go.mod (deploy/ci/jfrog-providers.sh dry-run).
 set -euo pipefail
 umask 077
 
@@ -214,6 +222,46 @@ tf() {
 	if [ -n "$server_ready" ]; then require_server; fi
 	return "$status"
 }
+
+# provider_schema holds the committed name list of the pinned providers to
+# what those providers report. The impact job has no Terraform, so the guard
+# that reads the list there (tools/capabilityinventory -check) cannot see a
+# provider bump that adds a resource type; this step, in the one job that
+# has the providers, can. It installs from the same checksum-pinned mirror
+# as the scenarios and contacts no server. Only names, versions and the
+# deprecation flag leave $work: the schema itself is never committed.
+provider_schema() {
+	local check=-check
+	[ "${TERRAFORM_SCHEMA:-}" != write ] || check=
+	mkdir -p "$work/schema"
+	cat >"$work/schema/versions.tf" <<TF
+terraform {
+  required_providers {
+    artifactory = {
+      source  = "jfrog/artifactory"
+      version = "$ARTIFACTORY_VERSION"
+    }
+    platform = {
+      source  = "jfrog/platform"
+      version = "$PLATFORM_VERSION"
+    }
+    project = {
+      source  = "jfrog/project"
+      version = "$PROJECT_VERSION"
+    }
+  }
+}
+TF
+	terraform -chdir="$work/schema" init -input=false >/dev/null
+	terraform -chdir="$work/schema" providers schema -json >"$work/schema/schema.json"
+	# $check is unquoted so that an empty value passes no argument; bash 3.2
+	# rejects an empty array under set -u.
+	# shellcheck disable=SC2086
+	GOWORK=off go -C "${TERRAFORM_GO_ROOT:-$root}" run ./tools/capabilityinventory -root "$root" \
+		-provider-schema "$work/schema/schema.json" \
+		-provider-versions "artifactory=$ARTIFACTORY_VERSION,platform=$PLATFORM_VERSION,project=$PROJECT_VERSION" $check
+}
+provider_schema
 
 for scenario in "${scenarios[@]}"; do
 	dir="$work/scenarios/$scenario"

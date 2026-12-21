@@ -43,7 +43,8 @@
   },
   "limitations": [
     "The retained proof is metadata HTTP plus a real registry-client pull. It is not proof that the NGC CLI can be pointed at artifactweave.",
-    "NIM metadata and Docker image caches are separate; both must be warmed before an offline transfer."
+    "NIM metadata and Docker image caches are separate; both must be warmed before an offline transfer.",
+    "A federated NIM repository can be created, as Artifactory 7.x allows, but the NIM API does not serve it."
   ],
   "evidence": [
     {

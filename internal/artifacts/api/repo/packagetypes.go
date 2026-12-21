@@ -11,7 +11,7 @@ var packageTypes = []PackageType{
 	NPM, NuGet, OCI, Opkg, Pub, Puppet, PyPI, RPM, SBT, Swift, Terraform,
 	TerraformBackend, Vagrant, Ansible, BazelModules, Generic,
 	VCS, P2, Hex, Nix, MachineLearning, AIEditorExtensions, JetBrainsPlugins, ReleaseBundles,
-	LuaRocks, NIMModel, Skills, AgentPlugins, AgentPackages,
+	LuaRocks, NIMModel, Skills, AgentPlugins, AgentPackages, BuildInfo,
 }
 
 // refused names, for each class, the package types no 7.x source offers for
@@ -24,8 +24,24 @@ var packageTypes = []PackageType{
 // Skills and agent format rows follow their guides' class matrix; their
 // unobserved negative pairs are [I]
 // until #216's live target capture.
+//
+// Federated is the exception to the guides: Artifactory's own
+// unsupported.federation.packages.types defaults to terraformbackend alone,
+// and the federated package-type page excludes nothing else (research 40
+// § 4). That outranks a type's guide that names local repositories only
+// (Skills, Agent Plugins) or describes a remote-only type (VCS, P2, AI
+// Editor Extensions, JetBrains Plugins, NIM): 7.x creates the repository, so
+// refusing it here would fail the client's create.
+//
+// buildinfo is federated only. The federated page names it among the
+// supported types, and 7.x converts artifactory-build-info to a federated
+// repository (RTFACT-29474). 6.20 refuses a remote or virtual build-info
+// repository and a second local one (RepositoriesConfigurationChangesInterceptor),
+// and 7.x creates the local ones itself, artifactory-build-info and each
+// project's <project>-build-info, which ValidateStored keeps. Whether 7.x
+// lets a client create a local one is [I] (#2583).
 var refused = map[Class][]PackageType{
-	Local: {VCS, P2, AIEditorExtensions, JetBrainsPlugins, NIMModel},
+	Local: {VCS, P2, AIEditorExtensions, JetBrainsPlugins, NIMModel, BuildInfo},
 	Remote: {
 		TerraformBackend,
 		Vagrant,
@@ -34,6 +50,7 @@ var refused = map[Class][]PackageType{
 		Skills,
 		AgentPlugins,
 		AgentPackages,
+		BuildInfo,
 	},
 	Virtual: {
 		Cargo,
@@ -48,18 +65,9 @@ var refused = map[Class][]PackageType{
 		Skills,
 		AgentPlugins,
 		AgentPackages,
+		BuildInfo,
 	},
-	Federated: {
-		TerraformBackend,
-		VCS,
-		P2,
-		Hex,
-		AIEditorExtensions,
-		JetBrainsPlugins,
-		NIMModel,
-		Skills,
-		AgentPlugins,
-	},
+	Federated: {TerraformBackend},
 }
 
 // AllowedPackageTypes returns the package types a repository of the given

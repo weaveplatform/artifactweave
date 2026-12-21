@@ -41,6 +41,11 @@ elif sys.argv[1] == "list": print("github.com/weaveplatform/artifactweave")
 elif sys.argv[1] == "build":
     shutil.copyfile(os.environ["DRIVER_TEST_APP"], sys.argv[sys.argv.index("-o") + 1])
     pathlib.Path(sys.argv[sys.argv.index("-o") + 1]).chmod(0o700)
+# The schema step's reducer, from this tree or from TERRAFORM_GO_ROOT.
+elif sys.argv[1:3] == ["run", "./tools/capabilityinventory"] or (
+        sys.argv[1] == "-C" and sys.argv[3:5] == ["run", "./tools/capabilityinventory"]):
+    with (pathlib.Path(os.environ["DRIVER_TEST_ROOT"]) / "go.jsonl").open("a") as out:
+        out.write(__import__("json").dumps(sys.argv[1:]) + "\n")
 else: sys.exit("unexpected go invocation")
 '''
 TERRAFORM = r'''#!/usr/bin/env python3
@@ -94,6 +99,8 @@ else:
     if os.environ.get("DRIVER_TEST_PROBE_CLIENT") and sys.argv[2] in ("apply", "plan", "destroy"):
         import urllib.request
         urllib.request.urlopen(os.environ["TF_VAR_url"] + "/artifactory/api/v1/system/readiness", timeout=2).read()
+    # The schema step reads the pinned providers' schema from stdout.
+    if sys.argv[2] == "providers": print('{"format_version":"1.0","provider_schemas":{}}')
     with (pathlib.Path(os.environ["DRIVER_TEST_ROOT"]) / "terraform.jsonl").open("a") as out:
         out.write(json.dumps(sys.argv[2:]) + "\n")
 '''
@@ -347,7 +354,12 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(cfg["blob"], {"backend": "fs", "fs": {"root": str(data / "blobs")}})
         self.assertEqual(cfg["cold_blob"], {"backend": ""})
         calls = [json.loads(line)[0] for line in (self.work / "terraform.jsonl").read_text().splitlines()]
-        self.assertEqual(calls, ["init", "validate", "apply", "plan", "destroy"])
+        self.assertEqual(calls, ["init", "providers", "init", "validate", "apply", "plan", "destroy"])
+        reducer = [json.loads(line) for line in (self.work / "go.jsonl").read_text().splitlines()]
+        self.assertEqual(len(reducer), 1, reducer)
+        self.assertEqual(reducer[0][:5], ["-C", str(ROOT), "run", "./tools/capabilityinventory", "-root"])
+        self.assertEqual(reducer[0][-1], "-check")
+        self.assertNotIn("-base", reducer[0])
         self.assertEqual(list(poison.iterdir()), [poison / "artifactweave.yaml"])
 
     def test_caller_token_and_automatic_workspace_cleanup_are_preserved(self):

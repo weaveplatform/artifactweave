@@ -32,7 +32,7 @@
     }
   ],
   "publish": {
-    "classes": "L",
+    "classes": "LF",
     "note": "Publish only to the classes listed here. A federated recipe proves one-node behavior; remote repositories are read-only client sources.",
     "steps": [
       {
@@ -43,7 +43,7 @@
     ]
   },
   "install": {
-    "classes": "LRV",
+    "classes": "LRVF",
     "note": "Use the selected repository key. Virtual resolution requires readable configured members; remote resolution requires an administrator-configured upstream.",
     "steps": [
       {
@@ -54,7 +54,7 @@
     ]
   },
   "limitations": [
-    "Federated repositories are not registered for Hex.",
+    "A federated repository behaves as a local one on each instance; replication to its peers is the federation service's.",
     "A fresh HEX_HOME and new project deps/_build directories are required; no unsafe registry/signature flags are needed."
   ],
   "evidence": [
@@ -63,7 +63,8 @@
       "contains": [
         "--public-key=/work/hex-local.pem",
         "I run mix \"deps.get\"",
-        "Remote cache survives upstream outage with a fresh Hex client"
+        "Remote cache survives upstream outage with a fresh Hex client",
+        "mix hex publishes to and resolves from a one-node federated repository"
       ]
     },
     {

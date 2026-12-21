@@ -34,9 +34,12 @@
     },
     {
       "subject": "agentplugins/F",
-      "schema": "absent",
+      "schema": "present",
       "runtime": "absent",
-      "gap": "GAP-FMT-0002"
+      "gap": "GAP-FMT-0002",
+      "attrs": {
+        "client": "Claude Code; JFrog CLI for Cursor and VS Code"
+      }
     },
     {
       "subject": "agentplugins/L",
@@ -52,6 +55,15 @@
       "attrs": {
         "client": "Claude Code; JFrog CLI for Cursor and VS Code",
         "recipe": "publish,install"
+      }
+    },
+    {
+      "subject": "aieditorextensions/F",
+      "schema": "present",
+      "runtime": "refused",
+      "gap": "GAP-FMT-0020",
+      "attrs": {
+        "client": "VS Code 1.143.1 gallery client"
       }
     },
     {
@@ -307,6 +319,15 @@
       "attrs": {
         "client": "bower",
         "recipe": "install"
+      }
+    },
+    {
+      "subject": "buildinfo/F",
+      "schema": "present",
+      "runtime": "partial",
+      "gap": "GAP-FMT-0021",
+      "attrs": {
+        "client": "JFrog CLI build-info (jf rt build-publish)"
       }
     },
     {
@@ -1270,9 +1291,18 @@
     },
     {
       "subject": "hex/F",
-      "schema": "absent",
-      "runtime": "absent",
-      "gap": "GAP-FMT-0009"
+      "schema": "present",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/hex.feature",
+          "anchor": "mix hex publishes to and resolves from a one-node federated repository"
+        }
+      ],
+      "attrs": {
+        "client": "mix hex",
+        "recipe": "publish,install"
+      }
     },
     {
       "subject": "hex/L",
@@ -1444,6 +1474,15 @@
       }
     },
     {
+      "subject": "jetbrainsplugins/F",
+      "schema": "present",
+      "runtime": "refused",
+      "gap": "GAP-FMT-0020",
+      "attrs": {
+        "client": "JetBrains IDE"
+      }
+    },
+    {
       "subject": "jetbrainsplugins/R",
       "schema": "present",
       "runtime": "delivered",
@@ -1611,6 +1650,15 @@
       "attrs": {
         "client": "maven",
         "recipe": "publish,install"
+      }
+    },
+    {
+      "subject": "nimmodel/F",
+      "schema": "present",
+      "runtime": "refused",
+      "gap": "GAP-FMT-0020",
+      "attrs": {
+        "client": "curl (model metadata and files), crane (paired Docker image)"
       }
     },
     {
@@ -1939,6 +1987,15 @@
       "attrs": {
         "client": "opkg",
         "recipe": "install"
+      }
+    },
+    {
+      "subject": "p2/F",
+      "schema": "present",
+      "runtime": "refused",
+      "gap": "GAP-FMT-0020",
+      "attrs": {
+        "client": "Eclipse p2"
       }
     },
     {
@@ -2301,9 +2358,12 @@
     },
     {
       "subject": "skills/F",
-      "schema": "absent",
-      "runtime": "absent",
-      "gap": "GAP-FMT-0018"
+      "schema": "present",
+      "runtime": "refused",
+      "gap": "GAP-FMT-0018",
+      "attrs": {
+        "client": "skills"
+      }
     },
     {
       "subject": "skills/L",
@@ -2483,6 +2543,15 @@
       "attrs": {
         "client": "Vagrant 2.4.9",
         "recipe": "publish,install"
+      }
+    },
+    {
+      "subject": "vcs/F",
+      "schema": "present",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0020",
+      "attrs": {
+        "client": "curl 8.18.0 (VCS REST archive and ref client)"
       }
     },
     {

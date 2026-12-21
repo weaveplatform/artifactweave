@@ -218,8 +218,7 @@ func TestUnitHexLocalAndVirtualSignedRegistry(t *testing.T) {
 				gotPackages, err)
 		}
 	}
-	// A federated member is local during a nested walk, even though Hex's
-	// direct federated protocol and repository creation remain unsupported.
+	// A federated member is local during a nested walk.
 	member, err := w.db.Repos().Get(t.Context(), "hex-local")
 	if err != nil {
 		t.Fatal(err)
@@ -400,31 +399,48 @@ func TestUnitHexInvalidRoutesAndRepositoryConfigurationFailClosed(t *testing.T) 
 	}
 }
 
-func TestUnitHexFederatedClassRefused(t *testing.T) {
-	if slices.Contains(repo.AllowedPackageTypes(repo.Federated), repo.Hex) {
-		t.Fatal("federated Hex class advertised")
+// TestUnitHexFederatedServedAsLocal holds a one-node federated Hex
+// repository to its local behaviour: 7.x excludes only terraformbackend from
+// federation (research 40 § 4), so the create succeeds, a tarball deploys and
+// the signed registry lists it. Replication to peers is P13's.
+func TestUnitHexFederatedServedAsLocal(t *testing.T) {
+	if !slices.Contains(repo.AllowedPackageTypes(repo.Federated), repo.Hex) {
+		t.Fatal("federated Hex class not advertised")
 	}
 	w := newItemWorld(t, false)
-	create := w.do(http.MethodPut, "/artifactory/api/repositories/hex-federated-create", "admin",
-		`{"rclass":"federated","packageType":"hex"}`)
-	if create.Code != http.StatusBadRequest {
-		t.Fatalf("federated create %d: %s", create.Code, create.Body)
-	}
-	c := *repo.Defaults(&repo.Config{Key: "hex-federated", Class: repo.Federated, PackageType: repo.Hex})
-	// Even if an older store contains a now-unsupported class, the native
-	// protocol must fail the class gate instead of serving generic items.
-	if err := w.db.Repos().Create(t.Context(), c); err != nil {
+	keys := testKeys()
+	if err := w.db.Keys().CreateKeypair(t.Context(), api.Keypair{
+		Name: "hex-signing", Type: api.KeypairRSA,
+		PrivateKey: keys.private, PublicKey: keys.public,
+	}); err != nil {
 		t.Fatal(err)
 	}
-	got := w.do(http.MethodGet, "/artifactory/api/hex/hex-federated/packages/decimal", "admin", "")
-	if got.Code != http.StatusNotImplemented {
-		t.Fatalf("federated route %d: %s", got.Code, got.Body)
+	create := w.do(http.MethodPut, "/artifactory/api/repositories/hex-federated", "admin",
+		`{"rclass":"federated","packageType":"hex","primaryKeyPairRef":"hex-signing"}`,
+		"Content-Type", "application/json")
+	if create.Code != http.StatusOK {
+		t.Fatalf("federated create %d: %s", create.Code, create.Body)
 	}
 	fixture := repopath.Read(t, "internal/artifacts/ecosystem/hex/testdata/decimal-2.0.0.tar")
 	write := w.do(http.MethodPut, "/artifactory/hex-federated/tarballs/decimal-2.0.0.tar",
 		"admin", string(fixture))
-	if write.Code != http.StatusBadRequest {
-		t.Fatalf("federated package bypassed Hex admission: %d %s", write.Code, write.Body)
+	if write.Code != http.StatusCreated {
+		t.Fatalf("federated deploy %d: %s", write.Code, write.Body)
+	}
+	public, err := hexfmt.ParsePublicKey(keys.public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := w.do(http.MethodGet, "/artifactory/api/hex/hex-federated/packages/decimal", "reader", "")
+	registry, err := hexfmt.DecodePackage(got.Body.Bytes(), public)
+	if got.Code != http.StatusOK || err != nil || registry.Name != "decimal" ||
+		len(registry.Releases) != 1 {
+		t.Fatalf("federated package %d: %s, %+v %v", got.Code, got.Body, registry, err)
+	}
+	tarball := w.do(http.MethodGet, "/artifactory/api/hex/hex-federated/tarballs/decimal-2.0.0.tar",
+		"reader", "")
+	if tarball.Code != http.StatusOK || !bytes.Equal(tarball.Body.Bytes(), fixture) {
+		t.Fatalf("federated tarball %d: %d bytes", tarball.Code, tarball.Body.Len())
 	}
 }
 

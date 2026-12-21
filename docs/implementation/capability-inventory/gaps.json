@@ -476,7 +476,7 @@
     {
       "id": "GAP-FMT-0002",
       "title": "agentplugins federated repositories",
-      "current": "The repository API rejects this class for this type.",
+      "current": "The repository API accepts this class for this type, as 7.x does, but the plugin marketplace routes serve local repositories only and answer a federated one 404.",
       "contract": [
         "https://docs.jfrog.com/artifactory/docs/agent-plugins-repositories",
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
@@ -595,7 +595,7 @@
     {
       "id": "GAP-FMT-0009",
       "title": "hex federated repositories",
-      "current": "The repository API rejects this class for this type, and the native router refuses a stored federated Hex configuration.",
+      "current": "The repository API rejected this class for this type, and the native router refused a stored federated Hex configuration; a one-node federated Hex repository is now created, published to and resolved by mix as a local one.",
       "contract": [
         "https://docs.jfrog.com/artifactory/docs/hex-repositories",
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
@@ -607,7 +607,8 @@
         "anchor": "mix hex publishes to and resolves from a one-node federated repository",
         "proves": "A federated Hex repository is created and mix hex publishes a package to it and resolves it in a fresh project."
       },
-      "status": "open"
+      "status": "closed",
+      "closed_by": 2582
     },
     {
       "id": "GAP-FMT-0010",
@@ -745,7 +746,7 @@
     {
       "id": "GAP-FMT-0018",
       "title": "skills federated repositories",
-      "current": "The repository API rejects this class for this type.",
+      "current": "The repository API accepts this class for this type, as 7.x does, but the skills API serves local repositories only and answers a federated one 501.",
       "contract": [
         "https://docs.jfrog.com/artifactory/docs/skills-repositories",
         "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types"
@@ -773,6 +774,40 @@
         "path": "test/acceptance/features/terraform_registry.feature",
         "anchor": "terraform init resolves a module from a federated repository",
         "proves": "terraform init installs a module and a provider published to a one-node federated Terraform repository."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0020",
+      "title": "federated repositories of the remote-only types",
+      "current": "The repository API accepts a federated VCS, P2, AI Editor Extensions, JetBrains Plugins or NIM repository, as 7.x does, but no native protocol serves one: the gallery, Marketplace and NIM APIs answer 501, the VCS API 404 and a P2 deploy 405. What 7.x serves from such a repository is unobserved (#216).",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types",
+        "docs/research/40-federated-repositories-7x.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/federated_remote_only_types.feature",
+        "anchor": "a one-node federated repository of each remote-only type answers its native client as 7.x does",
+        "proves": "A federated VCS, P2, AI Editor Extensions, JetBrains Plugins and NIM repository each answer their native client as a live Artifactory 7.x does."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0021",
+      "title": "federated build-info repositories",
+      "current": "The repository API accepts a federated buildinfo repository, as the federated package-type page lists the type, and stores and echoes it. POST federation/migrate converts artifactory-build-info or a project's <project>-build-info to federated, as 7.x does (RTFACT-29474), and the build API keeps publishing to it. The build API never publishes to any other federated build-info repository, and that the other members of a federation serve the runs is unproved.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/federated-repository-supported-package-types",
+        "https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-29474"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/builds.feature",
+        "anchor": "a build published to a federated build-info repository reaches every member",
+        "proves": "jf rt build-publish to a federated build-info repository stores the run, and the other members of the federation serve it as a live Artifactory 7.x does."
       },
       "status": "open"
     }

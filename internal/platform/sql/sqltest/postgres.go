@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
@@ -101,6 +102,83 @@ func ScratchDSN(t *testing.T, dsn string) string {
 	q := u.Query()
 	q.Set("search_path", name)
 	u.RawQuery = q.Encode()
+	return u.String()
+}
+
+// Template creates a database of its own on the server that dsn names,
+// passes its DSN to prepare, and returns a function that gives each test
+// that calls it a copy of that database (CREATE DATABASE … TEMPLATE) and its
+// DSN. Copying a migrated database costs about 0.08s where migrating an
+// empty schema costs 0.70s, which is most of a contract case (#2588).
+// prepare must close every connection it opens before it returns, because
+// PostgreSQL copies no database that has a session; Template waits up to ten
+// seconds for the server to end those sessions and fails t after that. Each
+// copy is dropped when the test that asked for it ends, and the template when
+// t ends, so t must outlive every test that copies it. dsn is a postgres://
+// or postgresql:// URL or key=value pairs.
+func Template(t *testing.T, dsn string, prepare func(ctx context.Context, dsn string) error) func(*testing.T) string {
+	t.Helper()
+	admin := postgresDB(t, dsn)
+	tmpl := scratchDatabase(t, admin, "template_")
+	if err := prepare(t.Context(), withDatabase(t, dsn, tmpl)); err != nil {
+		t.Fatalf("prepare template %s: %v", tmpl, err)
+	}
+	// A pool's Close returns before the server has ended its sessions.
+	const sessions = "SELECT COUNT(*) FROM pg_stat_activity WHERE datname = $1"
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		var n int
+		if err := admin.QueryRowContext(t.Context(), sessions, tmpl).Scan(&n); err != nil {
+			t.Fatalf("sessions on template %s: %v", tmpl, err)
+		}
+		if n == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("template %s still has %d sessions after prepare returned", tmpl, n)
+		}
+	}
+	return func(t *testing.T) string {
+		t.Helper()
+		return withDatabase(t, dsn, scratchDatabase(t, admin, "copy_", tmpl))
+	}
+}
+
+// scratchDatabase creates a database named prefix and a random suffix, as a
+// copy of the template when one is given, and drops it, with any session
+// still open on it, when t ends.
+func scratchDatabase(t *testing.T, admin *sql.DB, prefix string, template ...string) string {
+	t.Helper()
+	name := prefix + strings.ToLower(rand.Text())
+	from := ""
+	if len(template) > 0 {
+		from = " TEMPLATE " + template[0]
+	}
+	if _, err := admin.ExecContext(t.Context(), "CREATE DATABASE "+name+from); err != nil {
+		t.Fatalf("create database %s: %v", name, err)
+	}
+	t.Cleanup(func() {
+		// Runs before admin closes: admin's cleanup is t's, or that of a test
+		// that outlives t.
+		_, err := admin.ExecContext(context.Background(), "DROP DATABASE "+name+" WITH (FORCE)")
+		if err != nil {
+			t.Errorf("drop database %s: %v", name, err)
+		}
+	})
+	return name
+}
+
+// withDatabase returns dsn with its database replaced by name.
+func withDatabase(t *testing.T, dsn, name string) string {
+	t.Helper()
+	if !strings.HasPrefix(dsn, "postgres://") && !strings.HasPrefix(dsn, "postgresql://") {
+		// pgx keeps the last of a repeated key.
+		return dsn + " dbname=" + name
+	}
+	u, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + name
 	return u.String()
 }
 

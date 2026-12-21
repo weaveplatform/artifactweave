@@ -570,52 +570,65 @@ func (e NodeLocksStatus) Valid() bool {
 
 // Defines values for PackageTypeFederated.
 const (
-	PackageTypeFederatedAgentpackages   PackageTypeFederated = "agentpackages"
-	PackageTypeFederatedAlpine          PackageTypeFederated = "alpine"
-	PackageTypeFederatedAnsible         PackageTypeFederated = "ansible"
-	PackageTypeFederatedBazelmodules    PackageTypeFederated = "bazelmodules"
-	PackageTypeFederatedBower           PackageTypeFederated = "bower"
-	PackageTypeFederatedCargo           PackageTypeFederated = "cargo"
-	PackageTypeFederatedChef            PackageTypeFederated = "chef"
-	PackageTypeFederatedCocoapods       PackageTypeFederated = "cocoapods"
-	PackageTypeFederatedComposer        PackageTypeFederated = "composer"
-	PackageTypeFederatedConan           PackageTypeFederated = "conan"
-	PackageTypeFederatedConda           PackageTypeFederated = "conda"
-	PackageTypeFederatedCran            PackageTypeFederated = "cran"
-	PackageTypeFederatedDebian          PackageTypeFederated = "debian"
-	PackageTypeFederatedDocker          PackageTypeFederated = "docker"
-	PackageTypeFederatedGems            PackageTypeFederated = "gems"
-	PackageTypeFederatedGeneric         PackageTypeFederated = "generic"
-	PackageTypeFederatedGitlfs          PackageTypeFederated = "gitlfs"
-	PackageTypeFederatedGo              PackageTypeFederated = "go"
-	PackageTypeFederatedGradle          PackageTypeFederated = "gradle"
-	PackageTypeFederatedHelm            PackageTypeFederated = "helm"
-	PackageTypeFederatedHelmoci         PackageTypeFederated = "helmoci"
-	PackageTypeFederatedHuggingfaceml   PackageTypeFederated = "huggingfaceml"
-	PackageTypeFederatedIvy             PackageTypeFederated = "ivy"
-	PackageTypeFederatedLuarocks        PackageTypeFederated = "luarocks"
-	PackageTypeFederatedMachinelearning PackageTypeFederated = "machinelearning"
-	PackageTypeFederatedMaven           PackageTypeFederated = "maven"
-	PackageTypeFederatedNix             PackageTypeFederated = "nix"
-	PackageTypeFederatedNpm             PackageTypeFederated = "npm"
-	PackageTypeFederatedNuget           PackageTypeFederated = "nuget"
-	PackageTypeFederatedOci             PackageTypeFederated = "oci"
-	PackageTypeFederatedOpkg            PackageTypeFederated = "opkg"
-	PackageTypeFederatedPub             PackageTypeFederated = "pub"
-	PackageTypeFederatedPuppet          PackageTypeFederated = "puppet"
-	PackageTypeFederatedPypi            PackageTypeFederated = "pypi"
-	PackageTypeFederatedReleasebundles  PackageTypeFederated = "releasebundles"
-	PackageTypeFederatedRpm             PackageTypeFederated = "rpm"
-	PackageTypeFederatedSbt             PackageTypeFederated = "sbt"
-	PackageTypeFederatedSwift           PackageTypeFederated = "swift"
-	PackageTypeFederatedTerraform       PackageTypeFederated = "terraform"
-	PackageTypeFederatedVagrant         PackageTypeFederated = "vagrant"
+	PackageTypeFederatedAgentpackages      PackageTypeFederated = "agentpackages"
+	PackageTypeFederatedAgentplugins       PackageTypeFederated = "agentplugins"
+	PackageTypeFederatedAieditorextensions PackageTypeFederated = "aieditorextensions"
+	PackageTypeFederatedAlpine             PackageTypeFederated = "alpine"
+	PackageTypeFederatedAnsible            PackageTypeFederated = "ansible"
+	PackageTypeFederatedBazelmodules       PackageTypeFederated = "bazelmodules"
+	PackageTypeFederatedBower              PackageTypeFederated = "bower"
+	PackageTypeFederatedBuildinfo          PackageTypeFederated = "buildinfo"
+	PackageTypeFederatedCargo              PackageTypeFederated = "cargo"
+	PackageTypeFederatedChef               PackageTypeFederated = "chef"
+	PackageTypeFederatedCocoapods          PackageTypeFederated = "cocoapods"
+	PackageTypeFederatedComposer           PackageTypeFederated = "composer"
+	PackageTypeFederatedConan              PackageTypeFederated = "conan"
+	PackageTypeFederatedConda              PackageTypeFederated = "conda"
+	PackageTypeFederatedCran               PackageTypeFederated = "cran"
+	PackageTypeFederatedDebian             PackageTypeFederated = "debian"
+	PackageTypeFederatedDocker             PackageTypeFederated = "docker"
+	PackageTypeFederatedGems               PackageTypeFederated = "gems"
+	PackageTypeFederatedGeneric            PackageTypeFederated = "generic"
+	PackageTypeFederatedGitlfs             PackageTypeFederated = "gitlfs"
+	PackageTypeFederatedGo                 PackageTypeFederated = "go"
+	PackageTypeFederatedGradle             PackageTypeFederated = "gradle"
+	PackageTypeFederatedHelm               PackageTypeFederated = "helm"
+	PackageTypeFederatedHelmoci            PackageTypeFederated = "helmoci"
+	PackageTypeFederatedHex                PackageTypeFederated = "hex"
+	PackageTypeFederatedHuggingfaceml      PackageTypeFederated = "huggingfaceml"
+	PackageTypeFederatedIvy                PackageTypeFederated = "ivy"
+	PackageTypeFederatedJetbrainsplugins   PackageTypeFederated = "jetbrainsplugins"
+	PackageTypeFederatedLuarocks           PackageTypeFederated = "luarocks"
+	PackageTypeFederatedMachinelearning    PackageTypeFederated = "machinelearning"
+	PackageTypeFederatedMaven              PackageTypeFederated = "maven"
+	PackageTypeFederatedNimmodel           PackageTypeFederated = "nimmodel"
+	PackageTypeFederatedNix                PackageTypeFederated = "nix"
+	PackageTypeFederatedNpm                PackageTypeFederated = "npm"
+	PackageTypeFederatedNuget              PackageTypeFederated = "nuget"
+	PackageTypeFederatedOci                PackageTypeFederated = "oci"
+	PackageTypeFederatedOpkg               PackageTypeFederated = "opkg"
+	PackageTypeFederatedP2                 PackageTypeFederated = "p2"
+	PackageTypeFederatedPub                PackageTypeFederated = "pub"
+	PackageTypeFederatedPuppet             PackageTypeFederated = "puppet"
+	PackageTypeFederatedPypi               PackageTypeFederated = "pypi"
+	PackageTypeFederatedReleasebundles     PackageTypeFederated = "releasebundles"
+	PackageTypeFederatedRpm                PackageTypeFederated = "rpm"
+	PackageTypeFederatedSbt                PackageTypeFederated = "sbt"
+	PackageTypeFederatedSkills             PackageTypeFederated = "skills"
+	PackageTypeFederatedSwift              PackageTypeFederated = "swift"
+	PackageTypeFederatedTerraform          PackageTypeFederated = "terraform"
+	PackageTypeFederatedVagrant            PackageTypeFederated = "vagrant"
+	PackageTypeFederatedVcs                PackageTypeFederated = "vcs"
 )
 
 // Valid indicates whether the value is a known member of the PackageTypeFederated enum.
 func (e PackageTypeFederated) Valid() bool {
 	switch e {
 	case PackageTypeFederatedAgentpackages:
+		return true
+	case PackageTypeFederatedAgentplugins:
+		return true
+	case PackageTypeFederatedAieditorextensions:
 		return true
 	case PackageTypeFederatedAlpine:
 		return true
@@ -624,6 +637,8 @@ func (e PackageTypeFederated) Valid() bool {
 	case PackageTypeFederatedBazelmodules:
 		return true
 	case PackageTypeFederatedBower:
+		return true
+	case PackageTypeFederatedBuildinfo:
 		return true
 	case PackageTypeFederatedCargo:
 		return true
@@ -657,15 +672,21 @@ func (e PackageTypeFederated) Valid() bool {
 		return true
 	case PackageTypeFederatedHelmoci:
 		return true
+	case PackageTypeFederatedHex:
+		return true
 	case PackageTypeFederatedHuggingfaceml:
 		return true
 	case PackageTypeFederatedIvy:
+		return true
+	case PackageTypeFederatedJetbrainsplugins:
 		return true
 	case PackageTypeFederatedLuarocks:
 		return true
 	case PackageTypeFederatedMachinelearning:
 		return true
 	case PackageTypeFederatedMaven:
+		return true
+	case PackageTypeFederatedNimmodel:
 		return true
 	case PackageTypeFederatedNix:
 		return true
@@ -676,6 +697,8 @@ func (e PackageTypeFederated) Valid() bool {
 	case PackageTypeFederatedOci:
 		return true
 	case PackageTypeFederatedOpkg:
+		return true
+	case PackageTypeFederatedP2:
 		return true
 	case PackageTypeFederatedPub:
 		return true
@@ -689,11 +712,15 @@ func (e PackageTypeFederated) Valid() bool {
 		return true
 	case PackageTypeFederatedSbt:
 		return true
+	case PackageTypeFederatedSkills:
+		return true
 	case PackageTypeFederatedSwift:
 		return true
 	case PackageTypeFederatedTerraform:
 		return true
 	case PackageTypeFederatedVagrant:
+		return true
+	case PackageTypeFederatedVcs:
 		return true
 	default:
 		return false
@@ -5591,7 +5618,7 @@ type PackageCleanupSearchCriteria struct {
 	Repos []string `json:"repos"`
 }
 
-// PackageTypeFederated Package types a federated repository may serve. Every type is allowed except terraformbackend, vcs, p2, hex, aieditorextensions and jetbrainsplugins.
+// PackageTypeFederated Package types a federated repository may serve. Every type is allowed except terraformbackend.
 type PackageTypeFederated string
 
 // PackageTypeLocal Package types a local repository may serve. Every type is allowed except vcs, p2, aieditorextensions and jetbrainsplugins.
@@ -12001,7 +12028,7 @@ type ClientInterface interface {
 
 	// UpdateRepositoryConfigurationWithBody Update a repository configuration
 	//
-	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12010,7 +12037,7 @@ type ClientInterface interface {
 
 	// UpdateRepositoryConfiguration Update a repository configuration
 	//
-	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12019,7 +12046,7 @@ type ClientInterface interface {
 
 	// UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesFederatedRepositoryConfigurationPlusJSONBody Update a repository configuration
 	//
-	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 	//
 	// Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.FederatedRepositoryConfiguration+json` content type.
 	//
@@ -12028,7 +12055,7 @@ type ClientInterface interface {
 
 	// UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesLocalRepositoryConfigurationPlusJSONBody Update a repository configuration
 	//
-	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 	//
 	// Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.LocalRepositoryConfiguration+json` content type.
 	//
@@ -12037,7 +12064,7 @@ type ClientInterface interface {
 
 	// UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationPlusJSONBody Update a repository configuration
 	//
-	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 	//
 	// Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.RemoteRepositoryConfiguration+json` content type.
 	//
@@ -12046,7 +12073,7 @@ type ClientInterface interface {
 
 	// UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesVirtualRepositoryConfigurationPlusJSONBody Update a repository configuration
 	//
-	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 	//
 	// Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.VirtualRepositoryConfiguration+json` content type.
 	//
@@ -18335,7 +18362,7 @@ func (c *Client) GetRepositoryConfiguration(ctx context.Context, repoKey RepoKey
 
 // UpdateRepositoryConfigurationWithBody Update a repository configuration
 //
-// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18354,7 +18381,7 @@ func (c *Client) UpdateRepositoryConfigurationWithBody(ctx context.Context, repo
 
 // UpdateRepositoryConfiguration Update a repository configuration
 //
-// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18373,7 +18400,7 @@ func (c *Client) UpdateRepositoryConfiguration(ctx context.Context, repoKey Repo
 
 // UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesFederatedRepositoryConfigurationPlusJSONBody Update a repository configuration
 //
-// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 //
 // Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.FederatedRepositoryConfiguration+json` content type.
 //
@@ -18392,7 +18419,7 @@ func (c *Client) UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifact
 
 // UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesLocalRepositoryConfigurationPlusJSONBody Update a repository configuration
 //
-// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 //
 // Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.LocalRepositoryConfiguration+json` content type.
 //
@@ -18411,7 +18438,7 @@ func (c *Client) UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifact
 
 // UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationPlusJSONBody Update a repository configuration
 //
-// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 //
 // Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.RemoteRepositoryConfiguration+json` content type.
 //
@@ -18430,7 +18457,7 @@ func (c *Client) UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifact
 
 // UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesVirtualRepositoryConfigurationPlusJSONBody Update a repository configuration
 //
-// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 //
 // Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.VirtualRepositoryConfiguration+json` content type.
 //
@@ -42990,7 +43017,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateRepositoryConfigurationWithBodyWithResponse Update a repository configuration
 	//
-	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42999,7 +43026,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateRepositoryConfigurationWithResponse Update a repository configuration
 	//
-	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43008,7 +43035,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesFederatedRepositoryConfigurationPlusJSONBodyWithResponse Update a repository configuration
 	//
-	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 	//
 	// Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.FederatedRepositoryConfiguration+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43017,7 +43044,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesLocalRepositoryConfigurationPlusJSONBodyWithResponse Update a repository configuration
 	//
-	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 	//
 	// Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.LocalRepositoryConfiguration+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43026,7 +43053,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationPlusJSONBodyWithResponse Update a repository configuration
 	//
-	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 	//
 	// Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.RemoteRepositoryConfiguration+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43035,7 +43062,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesVirtualRepositoryConfigurationPlusJSONBodyWithResponse Update a repository configuration
 	//
-	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+	// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 	//
 	// Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.VirtualRepositoryConfiguration+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -86286,7 +86313,7 @@ func (c *ClientWithResponses) GetRepositoryConfigurationWithResponse(ctx context
 
 // UpdateRepositoryConfigurationWithBodyWithResponse Update a repository configuration
 //
-// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86301,7 +86328,7 @@ func (c *ClientWithResponses) UpdateRepositoryConfigurationWithBodyWithResponse(
 
 // UpdateRepositoryConfigurationWithResponse Update a repository configuration
 //
-// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86316,7 +86343,7 @@ func (c *ClientWithResponses) UpdateRepositoryConfigurationWithResponse(ctx cont
 
 // UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesFederatedRepositoryConfigurationPlusJSONBodyWithResponse Update a repository configuration
 //
-// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 //
 // Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.FederatedRepositoryConfiguration+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86331,7 +86358,7 @@ func (c *ClientWithResponses) UpdateRepositoryConfigurationWithApplicationVndOrg
 
 // UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesLocalRepositoryConfigurationPlusJSONBodyWithResponse Update a repository configuration
 //
-// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 //
 // Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.LocalRepositoryConfiguration+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86346,7 +86373,7 @@ func (c *ClientWithResponses) UpdateRepositoryConfigurationWithApplicationVndOrg
 
 // UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationPlusJSONBodyWithResponse Update a repository configuration
 //
-// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 //
 // Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.RemoteRepositoryConfiguration+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86361,7 +86388,7 @@ func (c *ClientWithResponses) UpdateRepositoryConfigurationWithApplicationVndOrg
 
 // UpdateRepositoryConfigurationWithApplicationVndOrgJfrogArtifactoryRepositoriesVirtualRepositoryConfigurationPlusJSONBodyWithResponse Update a repository configuration
 //
-// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
+// Merges the body into the stored configuration: fields present are replaced, fields absent keep their value, and an explicit null resets a field to its default. rclass, packageType and key are immutable and a different value is rejected with 400. An rclass or packageType that differs from the stored value only in letter case is the stored value, which keeps its spelling; a key that differs from the stored key only in letter case is a different value. The seeded `artifactory-build-info` repository takes updates and keeps its package type `buildinfo`, which no other local repository may have. A remote password omitted from the body keeps the stored secret. Changing projectKey moves the repository; in a project, missing environments become DEV (decision 0013). Requires platform administration or the current configuration-management privilege for the repository class from its owning project. Only platform administrators may change projectKey through this endpoint. Answers 200 with a plain-text confirmation.
 //
 // Takes a body of the `application/vnd.org.jfrog.artifactory.repositories.VirtualRepositoryConfiguration+json` content type, and returns a wrapper object for the known response body format(s).
 //

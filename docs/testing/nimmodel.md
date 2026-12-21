@@ -5,8 +5,9 @@ NIM uses two repositories. Create a `nimmodel` **remote** with upstream
 `password`. The NIM remote defaults to Bearer authentication for that key.
 Create a separate Docker remote at `https://nvcr.io/` with username
 `$oauthtoken` and the key as password. Give users read access to each
-repository independently. NIM local, virtual and federated repositories are
-not admitted.
+repository independently. NIM local and virtual repositories are not
+admitted. A federated NIM repository is created, as Artifactory 7.x allows, but
+the NIM API does not serve it.
 
 For a NIM 1.3+ container, set `NGC_API_ENDPOINT` and `NGC_AUTH_ENDPOINT` to
 `<host>/artifactory/api/nimmodel/<nim-repo>`, `NGC_API_SCHEME` to `https`, and
