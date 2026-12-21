@@ -1761,7 +1761,7 @@
       ],
       "phase": "P25",
       "depends_on": [
-        "GAP-SEC-0007"
+        "P26"
       ],
       "acceptance": {
         "path": "test/server/governance/onemodel_test.go",
@@ -1779,9 +1779,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P26",
-      "depends_on": [
-        "GAP-SEC-0007"
-      ],
+      "depends_on": [],
       "acceptance": {
         "path": "test/server/governance/onemodel_test.go",
         "anchor": "TestAccOneModelCatalogFields",
@@ -1799,7 +1797,7 @@
       ],
       "phase": "P23",
       "depends_on": [
-        "GAP-SEC-0007"
+        "P26"
       ],
       "acceptance": {
         "path": "test/server/governance/onemodel_test.go",
@@ -1817,9 +1815,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P26",
-      "depends_on": [
-        "GAP-SEC-0007"
-      ],
+      "depends_on": [],
       "acceptance": {
         "path": "test/server/governance/onemodel_test.go",
         "anchor": "TestAccOneModelPlatformFederationFields",
@@ -1837,7 +1833,7 @@
       ],
       "phase": "P24",
       "depends_on": [
-        "GAP-SEC-0007"
+        "P26"
       ],
       "acceptance": {
         "path": "test/server/governance/onemodel_test.go",
@@ -1855,9 +1851,7 @@
         "docs/research/42-non-rest-contracts.md"
       ],
       "phase": "P26",
-      "depends_on": [
-        "GAP-SEC-0007"
-      ],
+      "depends_on": [],
       "acceptance": {
         "path": "test/server/governance/onemodel_test.go",
         "anchor": "TestAccOneModelStoredPackagesFields",
