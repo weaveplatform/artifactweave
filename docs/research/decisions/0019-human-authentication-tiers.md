@@ -292,9 +292,17 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   the login, and a connection's change ends its logins, tokens and downloads at once.
 - P21's session expiry, logout, provider changes and redirect validation are settled by
   [XR-11 to XR-14](../44-external-identity-sessions-mfa.md#decision-register), and its MFA behaviour by XR-17 to XR-23;
-  trusted proxy headers stay with
+  trusted proxy headers are below and in
   [HSSO-02](https://github.com/weaveplatform/artifactweave/issues/2635). P22 must define
   ownership conflicts and deprovisioning effects before either phase claims compatibility.
+  - Trusted proxy headers (HSSO-01, [#2627](https://github.com/weaveplatform/artifactweave/issues/2627)):
+    the proxies trusted to assert the HTTP SSO user are the application setting
+    `http_sso.trusted_proxies`, CIDR prefixes in the strict YAML configuration with flag,
+    environment and file precedence. It is set where the listener is set and never through
+    the Access API or the descriptor, which a stolen administrator token could widen. Trust is
+    decided from the raw TCP peer, and an empty list trusts no peer. 7.x has no such setting,
+    only the advice to bind Artifactory to a co-located proxy, which a process that listens on
+    a network port cannot enforce **[I]**. The request-time rules are HSSO-02's.
 
 ## Verification
 

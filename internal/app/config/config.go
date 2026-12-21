@@ -126,6 +126,7 @@ type Config struct {
 	Distribution      Distribution     `yaml:"distribution"`
 	Metrics           Metrics          `yaml:"metrics"`
 	OutboundTLS       OutboundTLS      `yaml:"outbound_tls"`
+	HTTPSSO           HTTPSSO          `yaml:"http_sso"`
 	Workers           Workers          `yaml:"workers"`
 	Webhooks          Webhooks         `yaml:"webhooks"`
 	Server            Server           `yaml:"server"`
@@ -590,6 +591,7 @@ var keys = append(append(append(append(append([]string{
 	"metrics.enabled",
 	"metrics.collect_interval",
 	"outbound_tls.crl_files", "outbound_tls.crl_issuer_files",
+	"http_sso.trusted_proxies",
 }, workerKeys...), webhookKeys...), blobKeys("blob")...), blobKeys("cold_blob")...), serverKeys...)
 
 func envName(key string) string {
@@ -709,6 +711,7 @@ func sections(cfg *Config) map[string]func(sub, key, value string) error {
 		"xz.":           func(sub, key, value string) error { return setXZ(&cfg.XZ, sub, key, value) },
 		"distribution.": func(sub, key, value string) error { return setDistribution(&cfg.Distribution, sub, key, value) },
 		"outbound_tls.": cfg.OutboundTLS.set,
+		"http_sso.":     cfg.HTTPSSO.set,
 		"workers.":      func(sub, key, value string) error { return setWorkers(&cfg.Workers, sub, key, value) },
 		"webhooks.":     func(sub, key, value string) error { return setWebhooks(&cfg.Webhooks, sub, key, value) },
 		"server.":       func(sub, key, value string) error { return setServer(&cfg.Server, sub, key, value) },
@@ -912,6 +915,7 @@ func (c Config) Validate() error {
 			ErrInvalidValue, c.NPM.LoginTokenExpiry))
 	}
 	errs = append(errs, c.NativeLogin.validate()...)
+	errs = append(errs, c.HTTPSSO.validate()...)
 	return errors.Join(errs...)
 }
 

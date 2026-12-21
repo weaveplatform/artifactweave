@@ -116,6 +116,7 @@ func New(d Deps) (*Module, error) {
 			Crowd:                  CrowdSettingsOf(d.Store),
 			SAML:                   SAMLSettingsOf(d.Store),
 			OAuth:                  OAuthSettingsOf(d.Store),
+			HTTPSSO:                HTTPSSOSettingsOf(d.Store),
 			Security:               securityPolicies{st: d.Store, a: d.Authenticator},
 			IdentityApplier:        IdentityApplierOf(d.Store),
 			Settings:               d.Settings,
@@ -297,6 +298,10 @@ func CrowdSettingsOf(st Store) accessapi.CrowdSettings { return crowdSettings{st
 // SAMLSettingsOf returns the SAML settings binding over st alone, for the
 // same callers as LDAPSettingsOf.
 func SAMLSettingsOf(st Store) accessapi.SAMLSettings { return samlSettings{st: st} }
+
+// HTTPSSOSettingsOf returns the HTTP SSO settings binding over st alone, for
+// the same callers as LDAPSettingsOf.
+func HTTPSSOSettingsOf(st Store) accessapi.HTTPSSOSettings { return httpSSOSettings{st: st} }
 
 // OAuthSettingsOf returns the OAuth SSO settings binding over st alone, for
 // code that holds a store before any module exists, such as config apply and

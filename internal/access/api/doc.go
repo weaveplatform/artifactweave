@@ -124,6 +124,9 @@
 //     OAuthInvalid: the OAuth SSO settings the descriptor plans and applies
 //     and GET /artifactory/api/oauth reads, never a client secret. They are
 //     stored; sign-in arrives with OAUTH-02.
+//   - HTTPSSOSettings, with HTTPSSOConfig, HTTPSSOChange, HTTPSSOOutcome and the
+//     refusal HTTPSSOInvalid: the stored, inert HTTP SSO settings the descriptor
+//     plans and applies.
 //   - SecurityPolicies, with SecurityPolicy, PasswordEncryption and the
 //     refusal SecurityPolicyInvalid: the lock, expiration and password
 //     encryption policies the configuration descriptor applies and exports.

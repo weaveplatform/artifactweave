@@ -26,6 +26,7 @@ var flagKeys = map[string]string{
 	"bootstrap":                     "bootstrap.descriptor",
 	"outbound_tls.crl_files":        "outbound_tls.crl_files",
 	"outbound_tls.crl_issuer_files": "outbound_tls.crl_issuer_files",
+	"http_sso.trusted_proxies":      "http_sso.trusted_proxies",
 }
 
 func main() {
@@ -52,6 +53,8 @@ func newRoot() *cobra.Command {
 	pf.String("log-format", "", "json or text")
 	pf.String("outbound_tls.crl_files", "", "comma-separated paths to outbound TLS revocation lists")
 	pf.String("outbound_tls.crl_issuer_files", "", "comma-separated paths to the CA certificates that sign the revocation lists")
+
+	pf.String("http_sso.trusted_proxies", "", "comma-separated CIDR prefixes of reverse proxies trusted to assert the HTTP SSO user")
 
 	load := func(cmd *cobra.Command, file string) (config.Config, error) {
 		if file == "" {

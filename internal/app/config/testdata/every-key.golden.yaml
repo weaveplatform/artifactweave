@@ -229,6 +229,11 @@ outbound_tls:
         - /trust/authority.crl
     crl_issuer_files:
         - /trust/authority.pem
+http_sso:
+    trusted_proxies:
+        - 10.1.2.3/8
+        - ::ffff:192.0.2.1
+        - 2001:db8::1/32
 workers:
     timeout: 45s
     call_timeout: 3s

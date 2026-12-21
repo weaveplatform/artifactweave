@@ -486,7 +486,7 @@ padding (`cliSafe`, `internal/auth/token/jwt.go`; decision 0005, "As implemented
 | GET / PUT / PATCH / DELETE | `/access/api/v1/scim/v2/Users/{id}`, `/Groups/{id}` | 200 / 204 | currently 501, P22 |
 | GET / POST / PUT / DELETE | `/access/api/v1/saml[/{name}]` | 200 / **201** / 204 | plus `/saml/general_settings` `{enable,certificateIsPresent}`; settings are stored, sign-in arrives with SAML-02; see [SAML settings](#saml-settings) |
 | GET / POST / PUT | `/access/api/v1/ldap/settings` | 200 / **201** | plus `GET` and `DELETE /settings/{key}` (204); see [LDAP connections](#ldap-connections). `POST /settings/test` (LDAP-02) 204 or 400, see [LDAP login](#ldap-login); the group settings `/ldap/groups[/{name}]`, `strategy`, `search`, `import` and `{name}/refresh` (LDAP-03), see [LDAP groups](#ldap-groups) |
-| GET / PUT | `/access/api/v1/httpsso` | 200 | currently 501, P21 |
+| GET / PUT | `/access/api/v1/httpsso` | 200 | the five HTTP SSO settings, stored and inert until HTTP SSO login lands (HSSO-02); see [HTTP SSO settings](#http-sso-settings) |
 | GET / PUT | `/access/api/v1/crowd` | 200 | the Crowd settings, stored and inert until Crowd login lands (CRWD-01, P21); see [Crowd settings](#crowd-settings) |
 | GET / PUT | `/access/api/v1/config/security/authentication/basic_authentication_enabled` | 200 | `{"enabled":true}`; internal passwords only, see [internal password login](#internal-password-login) |
 | PUT / PATCH | `/access/api/v1/config/security/password_policy` | **204** | `{uppercase,lowercase,digit,special_char,length,not_match_old}`; PUT overwrites all, PATCH is partial; no body |
@@ -616,6 +616,62 @@ Local rules, each **[I]** and listed on [#216](https://github.com/weaveplatform/
 
 The descriptor's `security.ldapSettings` writes the same connections
 ([research 06](06-system-configuration-and-descriptor.md#security)).
+
+### HTTP SSO settings
+
+Sources: [HTTP SSO](https://docs.jfrog.com/administration/docs/http-sso) and the
+[YAML security configuration](https://docs.jfrog.com/installation/docs/security-configurations-in-artifactory-yaml.md)
+(both read 2026-12-21), and `jfrog/terraform-provider-platform`
+`pkg/platform/resource_http_sso_settings.go` (`platform_http_sso_settings`, pinned at 2.2.11).
+Implemented by HSSO-01
+([#2627](https://github.com/weaveplatform/artifactweave/issues/2627)).
+
+`GET` and `PUT /access/api/v1/httpsso` read and replace one singleton; both need an
+administrator, an administrator's token included. The body is `{http_sso_proxied,
+auto_create_user, allow_user_to_access_profile, remote_user_request_variable,
+sync_ldap_groups}`. The provider requires `http_sso_proxied`, makes the others optional and
+computed, creates and updates with `PUT`, reads with `GET` (a 404 would remove the resource
+from state), sends nothing on delete ("HTTP SSO settings cannot be deleted") and imports by
+writing the ID to `remote_user_request_variable`.
+
+The descriptor's `security.httpSsoSettings` carries the same fields as `httpSsoProxied`,
+`remoteUserRequestVariable`, `allowUserToAccessProfile`, `syncLdapGroups` and
+`noAutoUserCreation`, **the inverse of `auto_create_user`**. Defaults, from the YAML
+template: `httpSsoProxied false`, `remoteUserRequestVariable` `REMOTE_USER`,
+`allowUserToAccessProfile false`, `noAutoUserCreation false` (so `auto_create_user` reads
+**true**, though the provider's own default for the field is false: it always sends the
+field, so the two never disagree on the wire) and `syncLdapGroups false`.
+
+Local rules, each **[I]**:
+
+- **Inert.** The settings are stored, `http_sso_proxied: true` included, and nothing reads
+  the switch until HTTP SSO login lands (HSSO-02, ruling R10): no request header becomes a
+  user, no federated provider is registered, and the internal password switch is never
+  written.
+- A read before any write answers 200 with the defaults and writes nothing. `PUT` replaces
+  the whole document: a field it leaves out takes its default.
+- `remote_user_request_variable` is a non-empty RFC 9110 field-name token of at most 128
+  characters, and none of `Authorization`, `Proxy-Authorization`, `Cookie`, `Host`,
+  `X-JFrog-Art-Api`, `X-Api-Key`, `X-NuGet-ApiKey`, `Forwarded`, `X-Forwarded-*`,
+  `Connection`, `Upgrade`, `Te`, `Trailer`, `Transfer-Encoding`, `Keep-Alive` or
+  `Content-Length`, compared case-insensitively with `-` and `_` alike. A refusal answers
+  400 with a message that starts with `remote_user_request_variable`. The list guards
+  against misconfiguration; peer trust is the boundary. `REMOTE_USER`, 7.x's default,
+  contains an underscore and is accepted; nginx drops such headers unless
+  `underscores_in_headers on` is set
+  ([reverse proxy](../operations/reverse-proxy.md#http-sso-not-yet-available)).
+- **Trusted proxies are an application setting**, `http_sso.trusted_proxies` (a list of CIDR
+  prefixes in the strict YAML configuration, with flag, environment and file precedence;
+  [configuration reference](../operations/configuration-reference.md)). 7.x has no such
+  setting: JFrog's page says Artifactory "should be explicitly and exclusively bound to the
+  reverse proxy co-located on the same machine", which a process that listens on a network
+  port cannot enforce. Trust is decided from the raw TCP peer, never from
+  `X-Forwarded-For`. The list is process configuration and not part of the Access API or the
+  descriptor, so a stolen administrator token cannot widen it. HSSO-02 reads it, and refuses a
+  write that enables HTTP SSO while it is empty.
+- The XML export carries no `httpSsoSettings`: no `artifactory.xsd` is in the repository and
+  7.x is closed source; research 06 records the same for `ldapSettings` and
+  `ldapGroupSettings`. Read the settings at `GET /access/api/v1/httpsso`.
 
 ### LDAP login
 

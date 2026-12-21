@@ -984,7 +984,7 @@ type HashicorpVaultMount struct {
 // HashicorpVaultMountType Optional within this object. Secret engine version: KV1 or KV2.
 type HashicorpVaultMountType string
 
-// HttpSsoConfiguration HTTP single sign-on through an authenticating reverse proxy. Not supported.
+// HttpSsoConfiguration HTTP single sign-on settings for an authenticating reverse proxy. Stored and returned as set, and inert until HTTP SSO login lands; http_sso_proxied has no effect before then. The reverse proxies trusted to assert the user are an application setting (http_sso.trusted_proxies), never part of this object.
 type HttpSsoConfiguration struct {
 	// AllowUserToAccessProfile Optional within this object. Whether proxied users may open their own profile.
 	AllowUserToAccessProfile *bool `json:"allow_user_to_access_profile,omitempty"`
@@ -3296,25 +3296,25 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/environments/{environmentName}/rename (the `RenameGlobalEnvironment` operationId).
 	RenameGlobalEnvironment(ctx context.Context, environmentName EnvironmentName, body RenameGlobalEnvironmentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetHttpSsoConfiguration Get the HTTP single sign-on configuration (not supported)
+	// GetHttpSsoConfiguration Get the HTTP single sign-on configuration
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns the HTTP SSO settings, or the defaults (http_sso_proxied false, auto_create_user true, allow_user_to_access_profile false, remote_user_request_variable REMOTE_USER, sync_ldap_groups false) before any write. Requires a platform admin.
 	//
 	// Corresponds with GET /api/v1/httpsso (the `GetHttpSsoConfiguration` operationId).
 	GetHttpSsoConfiguration(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpsertHttpSsoConfigurationWithBody Set the HTTP single sign-on configuration (not supported)
+	// UpsertHttpSsoConfigurationWithBody Set the HTTP single sign-on configuration
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /api/v1/httpsso (the `UpsertHttpSsoConfiguration` operationId).
 	UpsertHttpSsoConfigurationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpsertHttpSsoConfiguration Set the HTTP single sign-on configuration (not supported)
+	// UpsertHttpSsoConfiguration Set the HTTP single sign-on configuration
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5330,9 +5330,9 @@ func (c *Client) RenameGlobalEnvironment(ctx context.Context, environmentName En
 	return c.Client.Do(req)
 }
 
-// GetHttpSsoConfiguration Get the HTTP single sign-on configuration (not supported)
+// GetHttpSsoConfiguration Get the HTTP single sign-on configuration
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns the HTTP SSO settings, or the defaults (http_sso_proxied false, auto_create_user true, allow_user_to_access_profile false, remote_user_request_variable REMOTE_USER, sync_ldap_groups false) before any write. Requires a platform admin.
 //
 // Corresponds with GET /api/v1/httpsso (the `GetHttpSsoConfiguration` operationId).
 func (c *Client) GetHttpSsoConfiguration(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5347,9 +5347,9 @@ func (c *Client) GetHttpSsoConfiguration(ctx context.Context, reqEditors ...Requ
 	return c.Client.Do(req)
 }
 
-// UpsertHttpSsoConfigurationWithBody Set the HTTP single sign-on configuration (not supported)
+// UpsertHttpSsoConfigurationWithBody Set the HTTP single sign-on configuration
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
 //
 // Takes any type of body and a specified content type.
 //
@@ -5366,9 +5366,9 @@ func (c *Client) UpsertHttpSsoConfigurationWithBody(ctx context.Context, content
 	return c.Client.Do(req)
 }
 
-// UpsertHttpSsoConfiguration Set the HTTP single sign-on configuration (not supported)
+// UpsertHttpSsoConfiguration Set the HTTP single sign-on configuration
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15529,27 +15529,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/environments/{environmentName}/rename (the `RenameGlobalEnvironment` operationId).
 	RenameGlobalEnvironmentWithResponse(ctx context.Context, environmentName EnvironmentName, body RenameGlobalEnvironmentJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameGlobalEnvironmentResponse, error)
 
-	// GetHttpSsoConfigurationWithResponse Get the HTTP single sign-on configuration (not supported)
+	// GetHttpSsoConfigurationWithResponse Get the HTTP single sign-on configuration
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns the HTTP SSO settings, or the defaults (http_sso_proxied false, auto_create_user true, allow_user_to_access_profile false, remote_user_request_variable REMOTE_USER, sync_ldap_groups false) before any write. Requires a platform admin.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/httpsso (the `GetHttpSsoConfiguration` operationId).
 	GetHttpSsoConfigurationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHttpSsoConfigurationResponse, error)
 
-	// UpsertHttpSsoConfigurationWithBodyWithResponse Set the HTTP single sign-on configuration (not supported)
+	// UpsertHttpSsoConfigurationWithBodyWithResponse Set the HTTP single sign-on configuration
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /api/v1/httpsso (the `UpsertHttpSsoConfiguration` operationId).
 	UpsertHttpSsoConfigurationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpsertHttpSsoConfigurationResponse, error)
 
-	// UpsertHttpSsoConfigurationWithResponse Set the HTTP single sign-on configuration (not supported)
+	// UpsertHttpSsoConfigurationWithResponse Set the HTTP single sign-on configuration
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18973,8 +18973,6 @@ type GetHttpSsoConfigurationResponse struct {
 	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -19001,11 +18999,6 @@ func (r GetHttpSsoConfigurationResponse) GetJSON403() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetHttpSsoConfigurationResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetHttpSsoConfigurationResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -19069,8 +19062,6 @@ type UpsertHttpSsoConfigurationResponse struct {
 	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -19102,11 +19093,6 @@ func (r UpsertHttpSsoConfigurationResponse) GetJSON403() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r UpsertHttpSsoConfigurationResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r UpsertHttpSsoConfigurationResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -31910,9 +31896,9 @@ func (c *ClientWithResponses) RenameGlobalEnvironmentWithResponse(ctx context.Co
 	return ParseRenameGlobalEnvironmentResponse(rsp)
 }
 
-// GetHttpSsoConfigurationWithResponse Get the HTTP single sign-on configuration (not supported)
+// GetHttpSsoConfigurationWithResponse Get the HTTP single sign-on configuration
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns the HTTP SSO settings, or the defaults (http_sso_proxied false, auto_create_user true, allow_user_to_access_profile false, remote_user_request_variable REMOTE_USER, sync_ldap_groups false) before any write. Requires a platform admin.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -31925,9 +31911,9 @@ func (c *ClientWithResponses) GetHttpSsoConfigurationWithResponse(ctx context.Co
 	return ParseGetHttpSsoConfigurationResponse(rsp)
 }
 
-// UpsertHttpSsoConfigurationWithBodyWithResponse Set the HTTP single sign-on configuration (not supported)
+// UpsertHttpSsoConfigurationWithBodyWithResponse Set the HTTP single sign-on configuration
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -31940,9 +31926,9 @@ func (c *ClientWithResponses) UpsertHttpSsoConfigurationWithBodyWithResponse(ctx
 	return ParseUpsertHttpSsoConfigurationResponse(rsp)
 }
 
-// UpsertHttpSsoConfigurationWithResponse Set the HTTP single sign-on configuration (not supported)
+// UpsertHttpSsoConfigurationWithResponse Set the HTTP single sign-on configuration
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -36849,13 +36835,6 @@ func ParseGetHttpSsoConfigurationResponse(rsp *http.Response) (*GetHttpSsoConfig
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -36967,13 +36946,6 @@ func ParseUpsertHttpSsoConfigurationResponse(rsp *http.Response) (*UpsertHttpSso
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

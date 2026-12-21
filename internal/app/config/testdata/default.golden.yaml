@@ -227,6 +227,8 @@ metrics:
 outbound_tls:
     crl_files: []
     crl_issuer_files: []
+http_sso:
+    trusted_proxies: []
 workers:
     timeout: 20s
     call_timeout: 5s

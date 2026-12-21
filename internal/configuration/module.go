@@ -98,6 +98,7 @@ func New(d Deps) (*Module, error) {
 		Crowd:           d.Access.Crowd,
 		SAML:            d.Access.SAML,
 		OAuth:           d.Access.OAuth,
+		HTTPSSO:         d.Access.HTTPSSO,
 		Security:        d.Access.Security,
 		StoragePolicies: d.StoragePolicies,
 		Projects:        d.Access.Projects,

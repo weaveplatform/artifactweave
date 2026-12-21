@@ -106,6 +106,7 @@ func configurationOver(st *appsql.Store, installation configapi.Settings) config
 		Crowd:           access.CrowdSettingsOf(st),
 		SAML:            access.SAMLSettingsOf(st),
 		OAuth:           access.OAuthSettingsOf(st),
+		HTTPSSO:         access.HTTPSSOSettingsOf(st),
 		Security:        access.SecurityPoliciesOf(st),
 		StoragePolicies: artifacts.StoragePoliciesOf(st),
 		Projects:        access.ProjectsOf(st),

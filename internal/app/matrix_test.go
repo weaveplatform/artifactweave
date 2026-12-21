@@ -624,6 +624,7 @@ func matrixTable() []matrixRow {
 		crowdMatrix(),
 		ldapGroupMatrix(),
 		samlMatrix(),
+		httpSSOMatrix(),
 		buildMatrix(),
 		searchMatrix(),
 		webServerMatrixRows(),
@@ -828,6 +829,16 @@ func ldapGroupMatrix() []matrixRow {
 			administrators, 204),
 		// The refresh reaches the directory, which nothing answers.
 		row("POST "+groups+"/{name}/refresh", groups+"/lg-{p}/refresh", "", administrators, 400),
+	}
+}
+
+// httpSSOMatrix covers the HTTP SSO settings (HSSO-01), administrators' alone.
+// Both operations act on one singleton, so the write runs alone.
+func httpSSOMatrix() []matrixRow {
+	const path = "/access/api/v1/httpsso"
+	return []matrixRow{
+		at("GET "+path, "", administrators, 200),
+		at("PUT "+path, `{"http_sso_proxied":false}`, administrators, 200).alone(),
 	}
 }
 
