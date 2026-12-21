@@ -87,7 +87,12 @@
 //     (Kind.AttrRuntimes): a worker-action's phase is for an absent row, a
 //     webhook-event's topic for a delivered or partial one.
 //   - A kind may limit an attribute to some values (Kind.AttrValues): an
-//     operation's origin is oracle.
+//     operation's origin is oracle or research.
+//   - A research row is held by no spec, and a hand-off answer stands on
+//     its evidence class: superseded names its replacement and
+//     not-established its question on #216. The operations sync never
+//     touches a research row and keeps a hand-off answer on a route no spec
+//     declares.
 //   - A gap has exactly one owning phase, and the plan has a heading for it,
 //     and names the test that will close it: its acceptance anchor and
 //     proves are never empty.
@@ -162,6 +167,10 @@
 // subject form, the checker, deprecated and resource attributes, the .tf
 // evidence resolver, scenario files as acceptance paths, and a row for every
 // name of the pinned providers and every unpinned jfrog provider.
+// INV-10 (#2553) adds the research origin and the hand-off attributes with
+// their rules, the rows of Distribution's operations outside the
+// specification and of the format contracts five decisions handed to P20,
+// and the two hand-written source files.
 // INV-08 (#2552) sets the inert-field kind: its
 // subject forms, the disposition, reader and evidence_class attributes,
 // unit evidence and the kind file's reviewed_notes, with the rows of every
@@ -222,6 +231,10 @@
 //   - TestUnitDeviationCheckRejects, TestUnitDeviationRuleMessages,
 //     TestUnitDeviationGenerate: each register mutation is rejected naming
 //     its ID, each rule's message, and the rewrite of the generated table.
+//   - TestUnitDistributionOperationSetIsMapped,
+//     TestUnitDecisionHandoffsAreMapped, TestUnitNoDecisionHandsWorkToP20:
+//     decision 0023's operation set and the five format hand-offs have rows
+//     and gaps, and the six records hand no work to P20.
 //   - TestUnitMappedAndRow, TestUnitKindTable, TestUnitEvidenceForms,
 //     TestUnitLoadProblems, TestUnitGenerate: the shared definitions, the
 //     kind table's patterns, the other evidence and read failures, and the

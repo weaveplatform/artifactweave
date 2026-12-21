@@ -842,6 +842,42 @@
       "status": "open"
     },
     {
+      "id": "GAP-DIST-0006",
+      "title": "Distribution signing keys under the gpg protocol path and the PUT form of keys/pgp",
+      "current": "The /distribution mount answers 404 for every keys/gpg path and 405 for PUT keys/pgp; only POST, GET and the alias operations of keys/pgp are served.",
+      "contract": [
+        "https://github.com/jfrog/jfrog-client-go/blob/45c51cfca4f7/distribution/services/setsigningkey.go",
+        "https://github.com/jfrog/terraform-provider-distribution/blob/v1.3.0/pkg/distribution/signing_key.go",
+        "docs/research/decisions/0023-release-bundles-and-distribution.md"
+      ],
+      "phase": "P24",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/release_bundles.feature",
+        "anchor": "A signing key is set and read under both key protocols",
+        "proves": "jfrog-client-go's SetSigningKey and the distribution_signing_key resource with protocol gpg set, read, update and delete a signing key."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-DIST-0007",
+      "title": "the Artifactory bundle view of release bundles v2: version status, artifacts and target-side delete",
+      "current": "GET .../bundles/{name}/{version}/status and .../artifacts answer 404 and DELETE /artifactory/api/release/bundles/{name}/{version} answers 405; the view serves release bundles v1 only.",
+      "contract": [
+        "https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71467-self-managed",
+        "docs/research/decisions/0023-release-bundles-and-distribution.md",
+        "docs/research/16-enterprise-products.md"
+      ],
+      "phase": "P24",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/release_bundles.feature",
+        "anchor": "A target reads and deletes a received release bundle v2 version",
+        "proves": "A target lists a received release bundle v2 version with type=target, reads its status and artifacts, and deletes it."
+      },
+      "status": "open"
+    },
+    {
       "id": "GAP-EST-0001",
       "title": "service-trust pairing for the Mission Control and bridge use cases",
       "current": "The service-trust pairing operations serve the federated-repository, platform-federation and distribution use cases. The use cases mission-control and bridge answer 501.",
@@ -2306,6 +2342,431 @@
         "path": "test/server/artifacts/puppet/list_shape_test.go",
         "anchor": "TestAccPuppetListPagination",
         "proves": "The module and release lists place the paging fields where a live 7.x places them."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0032",
+      "title": "npm token list, create and revoke",
+      "current": "The npm mount answers 404 for GET and 405 for POST and DELETE under /-/npm/v1/tokens; npm token fails.",
+      "contract": [
+        "https://docs.npmjs.com/cli/v11/commands/npm-token",
+        "docs/research/25-npm.md",
+        "docs/research/decisions/0034-npm.md"
+      ],
+      "phase": "P28",
+      "depends_on": [
+        "P21"
+      ],
+      "acceptance": {
+        "path": "test/acceptance/features/npm.feature",
+        "anchor": "npm token lists, creates and revokes a token",
+        "proves": "npm token list, create and revoke run against an npm repository and the revoked token stops working."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0033",
+      "title": "npm profile get and set",
+      "current": "The npm mount answers 404 for GET and 405 for POST on /-/npm/v1/user; npm profile fails.",
+      "contract": [
+        "https://docs.npmjs.com/cli/v11/commands/npm-profile",
+        "docs/research/25-npm.md",
+        "docs/research/decisions/0034-npm.md"
+      ],
+      "phase": "P28",
+      "depends_on": [
+        "P21"
+      ],
+      "acceptance": {
+        "path": "test/acceptance/features/npm.feature",
+        "anchor": "npm profile reads the caller's profile",
+        "proves": "npm profile get answers the caller's profile from an npm repository."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0034",
+      "title": "npm staged publication",
+      "current": "POST /-/stage/package/... answers 405 after authentication; npm publish --stage fails.",
+      "contract": [
+        "https://docs.npmjs.com/cli/v11/commands/npm-publish",
+        "docs/research/25-npm.md",
+        "docs/research/decisions/0034-npm.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/npm.feature",
+        "anchor": "npm publish --stage stages a version",
+        "proves": "npm publish --stage stages a version that installs only once it is approved."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0035",
+      "title": "npm legacy search",
+      "current": "GET /-/all answers 404 in the npm envelope; only /-/v1/search is served.",
+      "contract": [
+        "docs/research/04-package-protocols.md",
+        "docs/research/p10-npm-search.md",
+        "docs/research/decisions/0034-npm.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/npm_search_auth.feature",
+        "anchor": "A legacy client searches through /-/all",
+        "proves": "A client of the legacy search reads the package list from /-/all."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0036",
+      "title": "PyPI legacy download alias /api/pypi/<repo>/packages/<path>",
+      "current": "GET /api/pypi/<repo>/packages/<path> answers 404; only /api/pypi/<repo>/<path> serves the file.",
+      "contract": [
+        "https://jfrog.atlassian.net/browse/RTFACT-30372",
+        "https://docs.jfrog.com/artifactory/docs/pypi-repositories.md",
+        "docs/research/decisions/0037-pypi.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/pypi_reads.feature",
+        "anchor": "pip downloads through the legacy packages link",
+        "proves": "pip installs a package from a link of the form /api/pypi/<repo>/packages/<path>, or the alias's replacement and migration are proved."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0037",
+      "title": "the global NuGet force-authentication system property",
+      "current": "No equivalent of artifactory.nuget.forceAuthentication; only the repository's force authentication challenges an anonymous NuGet client (#1904 holds the descriptor and system-property surface).",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/nuget-repositories.md",
+        "docs/research/40-federated-repositories-7x.md",
+        "docs/research/decisions/0038-nuget.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/nuget_v3.feature",
+        "anchor": "A global setting makes every NuGet repository challenge anonymous clients",
+        "proves": "With the global setting on and anonymous access allowed, a NuGet client is challenged for credentials on every NuGet repository."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0038",
+      "title": "the NuGet anonymous root GET system property",
+      "current": "No equivalent of artifactory.nuget.allowRootGetWithAnon; the v2 root answers by the repository's permissions (#1904 holds the descriptor and system-property surface).",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/nuget-repositories.md",
+        "docs/research/40-federated-repositories-7x.md",
+        "docs/research/decisions/0038-nuget.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/nuget_v2.feature",
+        "anchor": "An anonymous client reads the v2 root of a forced-authentication repository",
+        "proves": "With the setting on, an anonymous GET of a NuGet v2 root answers while every other request is challenged."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0039",
+      "title": "the remaining NuGet v2 OData query grammar and aliases",
+      "current": "FindPackagesById() and Packages() answer the subset of OData decision 0038 lists; GetUpdates() answers 404.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/nuget-repositories.md",
+        "https://learn.microsoft.com/en-us/nuget/api/overview",
+        "docs/research/decisions/0038-nuget.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/nuget_v2.feature",
+        "anchor": "A v2 client runs every query the target serves",
+        "proves": "nuget.exe and Chocolatey run their v2 queries, GetUpdates() included, against a NuGet repository and get the target's answers."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0040",
+      "title": "NuGet target-framework filter semantics",
+      "current": "Search() ignores targetFramework and v3 query ignores supportedFramework.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/nuget-repositories.md",
+        "https://learn.microsoft.com/en-us/nuget/api/search-query-service-resource",
+        "docs/research/decisions/0038-nuget.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/nuget_search.feature",
+        "anchor": "A search filters by target framework",
+        "proves": "A NuGet search with a target framework answers only the versions that framework can use, as the target does."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0041",
+      "title": "NuGet non-normalized repositories",
+      "current": "Every NuGet repository is normalized and there is no switch (DV-111); a non-normalized layout cannot be created.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/nuget-repositories.md#nuget-enforce-layout-enabling-packagebaseaddress-api",
+        "docs/research/decisions/0038-nuget.md"
+      ],
+      "phase": "P28",
+      "depends_on": [
+        "P36"
+      ],
+      "acceptance": {
+        "path": "test/acceptance/features/nuget_v3.feature",
+        "anchor": "A non-normalized repository serves packages at their published version",
+        "proves": "A NuGet repository with Enforce Layout off stores and serves packages under their published versions, and the client resolves them."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0042",
+      "title": "NuGet SemVer2 and global authentication settings",
+      "current": "The SemVer 2 search filter is always on and the global NuGet settings have no surface (#1904).",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/nuget-repositories.md#nuget-semver-20-package-support",
+        "docs/research/40-federated-repositories-7x.md",
+        "docs/research/decisions/0038-nuget.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/nuget_search.feature",
+        "anchor": "A global setting turns off the SemVer 2 search filter",
+        "proves": "With the global setting on, an old NuGet client's search answers SemVer 2 versions from a local repository."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0043",
+      "title": "NuGet symbol identities beyond MSF 7 and Portable PDB",
+      "current": "The symbol server resolves Microsoft PDB v7 and Portable PDB identities only.",
+      "contract": [
+        "https://docs.jfrog.com/artifactory/docs/nuget-repositories.md#artifactory-as-your-symbol-server",
+        "docs/research/decisions/0038-nuget.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/nuget_remote_symbols.feature",
+        "anchor": "A debugger resolves every symbol identity the target serves",
+        "proves": "A debugger resolves each symbol identity the target serves from a NuGet repository."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0044",
+      "title": "Terraform registry module details",
+      "current": "The module details operations answer 404; only versions and download are served.",
+      "contract": [
+        "https://developer.hashicorp.com/terraform/registry/api-docs",
+        "docs/research/31-terraform.md",
+        "docs/research/decisions/0040-terraform.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/terraform_modules.feature",
+        "anchor": "A client reads a module's details",
+        "proves": "A registry client reads the details of a module and of one of its versions."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0045",
+      "title": "Terraform registry latest-version download",
+      "current": "The latest download answers 404; a download names a version.",
+      "contract": [
+        "https://developer.hashicorp.com/terraform/registry/api-docs",
+        "docs/research/31-terraform.md",
+        "docs/research/decisions/0040-terraform.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/terraform_modules.feature",
+        "anchor": "A client downloads a module's latest version",
+        "proves": "A registry client downloads a module's latest version without naming it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0046",
+      "title": "Terraform registry module search",
+      "current": "The module search answers 404.",
+      "contract": [
+        "https://developer.hashicorp.com/terraform/registry/api-docs",
+        "docs/research/31-terraform.md",
+        "docs/research/decisions/0040-terraform.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/terraform_modules.feature",
+        "anchor": "A client searches the modules",
+        "proves": "A registry client searches a repository's modules and gets the matches."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0047",
+      "title": "Terraform registry module listing",
+      "current": "The module listing operations answer 404.",
+      "contract": [
+        "https://developer.hashicorp.com/terraform/registry/api-docs",
+        "docs/research/31-terraform.md",
+        "docs/research/decisions/0040-terraform.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/terraform_modules.feature",
+        "anchor": "A client lists the modules",
+        "proves": "A registry client lists a repository's modules, all and by namespace."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0048",
+      "title": "Terraform state-version outputs",
+      "current": "The Terraform backend mount answers 404; the backend serves remote state with local execution only.",
+      "contract": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/api-docs/state-version-outputs",
+        "https://docs.jfrog.com/artifactory/docs/terraform-opentofu-and-terraform-backend-repositories.md",
+        "docs/research/32-terraform-backend.md",
+        "docs/research/decisions/0041-terraform-backend.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/terraform_backend.feature",
+        "anchor": "Terraform state-version outputs with the cloud block",
+        "proves": "terraform_remote_state reads the outputs of a stored state."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0049",
+      "title": "Terraform cloud execution mode for a workspace",
+      "current": "The Terraform backend mount answers 404; the backend serves remote state with local execution only.",
+      "contract": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/api-docs/workspaces",
+        "https://docs.jfrog.com/artifactory/docs/terraform-opentofu-and-terraform-backend-repositories.md",
+        "docs/research/32-terraform-backend.md",
+        "docs/research/decisions/0041-terraform-backend.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/terraform_backend.feature",
+        "anchor": "Terraform cloud execution mode for a workspace with the cloud block",
+        "proves": "A workspace set to remote execution runs plan and apply on the server."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0050",
+      "title": "Terraform runs",
+      "current": "The Terraform backend mount answers 404; the backend serves remote state with local execution only.",
+      "contract": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/api-docs/run",
+        "https://docs.jfrog.com/artifactory/docs/terraform-opentofu-and-terraform-backend-repositories.md",
+        "docs/research/32-terraform-backend.md",
+        "docs/research/decisions/0041-terraform-backend.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/terraform_backend.feature",
+        "anchor": "Terraform runs with the cloud block",
+        "proves": "terraform plan with the cloud block creates a run and reads its status."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0051",
+      "title": "Terraform configuration versions",
+      "current": "The Terraform backend mount answers 404; the backend serves remote state with local execution only.",
+      "contract": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/api-docs/configuration-versions",
+        "https://docs.jfrog.com/artifactory/docs/terraform-opentofu-and-terraform-backend-repositories.md",
+        "docs/research/32-terraform-backend.md",
+        "docs/research/decisions/0041-terraform-backend.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/terraform_backend.feature",
+        "anchor": "Terraform configuration versions with the cloud block",
+        "proves": "The cloud block uploads a configuration version and reads it back."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0052",
+      "title": "Terraform workspace variables",
+      "current": "The Terraform backend mount answers 404; the backend serves remote state with local execution only.",
+      "contract": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/api-docs/workspace-variables",
+        "https://docs.jfrog.com/artifactory/docs/terraform-opentofu-and-terraform-backend-repositories.md",
+        "docs/research/32-terraform-backend.md",
+        "docs/research/decisions/0041-terraform-backend.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/terraform_backend.feature",
+        "anchor": "Terraform workspace variables with the cloud block",
+        "proves": "A workspace's variables are listed and created."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0053",
+      "title": "Terraform projects",
+      "current": "The Terraform backend mount answers 404; the backend serves remote state with local execution only.",
+      "contract": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/api-docs/projects",
+        "https://docs.jfrog.com/artifactory/docs/terraform-opentofu-and-terraform-backend-repositories.md",
+        "docs/research/32-terraform-backend.md",
+        "docs/research/decisions/0041-terraform-backend.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/terraform_backend.feature",
+        "anchor": "Terraform projects with the cloud block",
+        "proves": "The cloud block's project setting resolves against the organization's projects."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FMT-0054",
+      "title": "Terraform workspace tags",
+      "current": "The Terraform backend mount answers 404; the backend serves remote state with local execution only.",
+      "contract": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/api-docs/workspaces#add-tags-to-a-workspace",
+        "https://docs.jfrog.com/artifactory/docs/terraform-opentofu-and-terraform-backend-repositories.md",
+        "docs/research/32-terraform-backend.md",
+        "docs/research/decisions/0041-terraform-backend.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/terraform_backend.feature",
+        "anchor": "Terraform workspace tags with the cloud block",
+        "proves": "The cloud block's tags select and tag workspaces."
       },
       "status": "open"
     },
