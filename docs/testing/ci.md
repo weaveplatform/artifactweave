@@ -1818,6 +1818,10 @@ committed `docs/implementation/capability-inventory/sources/provider-schema.json
 `make terraform TERRAFORM_SCHEMA=write` rewrites the file instead;
 `deploy/ci/jfrog-providers.sh update` does that on every bump. The step contacts no server.
 
+A resource or data source a scenario declares is the capability inventory's proof of it; one
+no scenario declares is a gap with an owning phase, both recorded in
+`docs/implementation/capability-inventory/provider-resources.json`.
+
 `make terraform` runs `test/terraform/run.sh` over `TERRAFORM_SCENARIOS`: the 19 references
 in `deploy/artifactweave/terraform/` named `repositories`, `identity`, `oidc`,
 `cdn-repositories`, `remote-repositories`, `virtual-repositories`, `webhooks`,

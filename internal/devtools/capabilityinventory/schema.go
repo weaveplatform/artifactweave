@@ -281,9 +281,16 @@ var Kinds = []Kind{
 	{
 		Name: "provider-resource",
 		File: "provider-resources.json",
-		// The names are the providers' own: lower case, digits and "_".
-		Subject:     regexp.MustCompile(`^jfrog/[a-z0-9]+/(resource|data)/[a-z0-9_]+$`),
-		SubjectForm: "jfrog/<provider>/<resource or data>/<name>",
+		// The names are the providers' own: lower case, digits and "_". A
+		// provider that is not pinned has one row of its own, named as the
+		// registry names it (mission-control).
+		Subject:     regexp.MustCompile(`^jfrog/([a-z0-9]+/(resource|data)/[a-z0-9_]+|[a-z0-9]+(-[a-z0-9]+)*)$`),
+		SubjectForm: "jfrog/<provider>/<resource or data>/<name>, or jfrog/<provider>",
+		// checker is the test/terraform/check-*.py that pins the resource,
+		// deprecated marks a name the provider's schema deprecates, and
+		// resource, on a data source, is the subject of its resource's row.
+		Attrs:      []string{"checker", "deprecated", "resource"},
+		AttrValues: map[string][]string{"deprecated": {"true"}},
 	},
 	{Name: "inert-field", File: "inert-fields.json", Subject: anySubject, SubjectForm: anySubjectForm},
 	{
@@ -361,6 +368,9 @@ var Files = []FileEntry{
 	// job checks against the binary; listed apart from sources/ so a rename
 	// of it is a change to this table.
 	{Name: JFCommandsFile, Form: FormJSON},
+	// The providers of the Terraform Registry's jfrog namespace, which
+	// TestUnitEveryJFrogProviderIsOwned holds the provider-level rows to.
+	{Name: JFrogProvidersFile, Form: FormJSON},
 	{Name: "sources/", Form: FormJSON},
 }
 

@@ -36,7 +36,7 @@ ticket that adds it registers it by name in the file table (`Files` in `schema.g
 | `unmapped-*.json` | The guards' [unmapped lists](#unmapped-lists): `unmapped-gaps.json` and `unmapped-clients.json` | Decoded strictly by the guards; only a registered list name is accepted |
 | `changes.json` | The change guard's [change records](#changing-a-row-or-a-gap-when-a-change-record-is-required) | Decoded strictly by the change guard; canonical form; append-only against the merge base |
 | `deviations.json` | The classification of every row of the [deviations register](../deviations.md) | Decoded strictly; every rule of [Deviations](#deviations) |
-| `sources/` | Generated name lists that a guard compares the inventory with. Each is checked for drift by the job that has its tool: `sources/provider-schema.json`, the resource and data source names of the pinned JFrog Terraform providers, by the `terraform` job, and `sources/jf-commands.json`, every command path of the pinned JFrog CLI with its aliases, by the `acceptance` job (see [JFrog CLI commands](#jfrog-cli-commands)) | Every file under it is valid JSON; the guard that reads a file decodes it strictly |
+| `sources/` | Generated name lists that a guard compares the inventory with. Each is checked for drift by the job that has its tool: `sources/provider-schema.json`, the resource and data source names of the pinned JFrog Terraform providers, by the `terraform` job, `sources/jfrog-providers.json`, the providers of the Terraform Registry's jfrog namespace (see [Provider resources](#provider-resources)), and `sources/jf-commands.json`, every command path of the pinned JFrog CLI with its aliases, by the `acceptance` job (see [JFrog CLI commands](#jfrog-cli-commands)) | Every file under it is valid JSON; the guard that reads a file decodes it strictly |
 
 Only derived facts are committed: names, paths, counts and the project's own wording. A
 contract is cited by URL or path and never copied.
@@ -52,7 +52,7 @@ One file per kind. Unknown keys are rejected everywhere.
 | `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | `operation`, `deviation`; see [Parity baseline](#parity-baseline) |
 | `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
 | `client-workflow` | `client-workflows.json` | `<package type>/<L, R, V or F>/<publish or install>` for a format cell, which the client guard checks, `<package type>/limitation/<slug>` for a recorded client limitation that is a gap, the slug in lower case with hyphens, or `jf/<segment>(/<segment>)*` for a command of the pinned JFrog CLI. See [Client workflows](#client-workflows) | no | off | `recipe`, `client`, `limitation`, `jf_version` |
-| `provider-resource` | `provider-resources.json` | `jfrog/<provider>/resource/<name>` or `jfrog/<provider>/data/<name>`, the name as the provider spells it | no | off | none |
+| `provider-resource` | `provider-resources.json` | `jfrog/<provider>/resource/<name>` or `jfrog/<provider>/data/<name>`, the name as the provider spells it, or `jfrog/<provider>` for a provider that is not pinned. See [Provider resources](#provider-resources) | no | off | `checker`, `deprecated`, `resource` |
 | `inert-field` | `inert-fields.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
 | `worker-action` | `worker-actions.json` | `<ACTION NAME>` as the Workers catalogue spells it, aliases included: upper case with underscores | no | on | `ticket`, `scenario`, `phase` (an `absent` row only) |
 | `webhook-event` | `webhook-events.json` | `<domain>/<event_type>`, or `<domain>` for a domain that accepts any event type (`curation`) | no | off | `topic` (a `delivered` or `partial` row only) |
@@ -168,6 +168,10 @@ A row may cite only a gap that exists and is open.
 - `*_test.go`: a top-level function in that file whose name starts `TestAcc`. For a kind whose
   `unit_evidence` flag is on, a function whose name starts `TestUnit` also resolves. The flag
   is on for `worker-action` only.
+- `*.tf`: `resource "<type>"` or `data "<type>"`, a block of that type the file declares. A
+  `delivered` `provider-resource` row is proved this way only, by a file under
+  `deploy/artifactweave/terraform/`, with its own type; the `terraform` job applies, plans and
+  destroys every scenario there, which is what the block stands for.
 
 - `docs/research/api-reliability/operations.json`, the API ledger: a `route` of the ledger
   whose `state` is `implemented` or `partial: handwritten override of generated operation`.
@@ -323,7 +327,7 @@ adds another: that is a `renamed` record whose `to` is the new `<kind> <subject>
 | `contract` | At least one entry. Each is an `https://` URL, or a repository path that exists, optionally followed by `#fragment` |
 | `phase` | Exactly one phase. `docs/implementation/plan.md` has a heading `## <phase>: ` |
 | `depends_on` | Always present, may be `[]`. Each entry is the `id` of another gap or a phase that resolves as `phase` does. No gap depends on itself, directly or through other gaps |
-| `acceptance` | `path` ends `.feature` or `_test.go` and lies under `test/`, `internal/`, `pkg/` or `api/`; `anchor` is the scenario title or `TestAcc…` function that will prove the gap closed; `proves` is one sentence. Neither `anchor` nor `proves` may be empty, whatever the gap's status: a gap names the test that would close it. While the gap is open the file and anchor need not exist. Once it is closed they must resolve as evidence does |
+| `acceptance` | `path` ends `.feature` or `_test.go` and lies under `test/`, `internal/`, `pkg/` or `api/`, or is a `.tf` file under `deploy/artifactweave/terraform/`; `anchor` is the scenario title or `TestAcc…` function that will prove the gap closed; `proves` is one sentence. Neither `anchor` nor `proves` may be empty, whatever the gap's status: a gap names the test that would close it. While the gap is open the file and anchor need not exist. Once it is closed they must resolve as evidence does |
 | `status` | `open` or `closed` |
 | `closed_by` | Required when `closed`, forbidden when `open`: the number of the pull request that delivered it |
 
@@ -634,6 +638,41 @@ Each command path has exactly one row `jf/<path with slashes>` (`jf/rt/upload`) 
 Every `jf/` row carries `attrs.jf_version`, the list's `version`; no other row does.
 `TestUnitEveryJFCommandHasARow` holds the rows to the list on every OS; `-check` rejects a `jf/`
 row without `jf_version` and a `local_only` entry without a path or reason.
+
+## Provider resources
+
+`provider-resources.json` holds one row for every resource and data source name of the pinned
+JFrog providers in `sources/provider-schema.json`, and one row `jfrog/<provider>` for each
+provider of the Terraform Registry's jfrog namespace that is not pinned.
+`sources/jfrog-providers.json` lists that namespace's providers, as `{"source": …,
+"retrieved": "<date>", "providers": [ … ]}`, names only, sorted.
+
+- A name a scenario under `deploy/artifactweave/terraform/` declares is `delivered`, its
+  evidence a declaring `.tf` file and the block anchor. A configure step is not a resource:
+  only an apply proves one.
+- Any other resource is `partial` (its calls are served; no scenario applies it), `stub`,
+  `refused` or `absent`, with a `PROVIDER` gap; where the `operation` rows behind it cite a gap,
+  the provider gap names that gap in `depends_on`.
+- A data source of a repository resource names it in `attrs.resource`; it cites the resource's
+  gap when the resource has one, and otherwise the gap of the data sources no scenario reads.
+- A provider-level row is `absent`, never `delivered`, with a gap of the owning phase.
+- A name the provider deprecates keeps its row with `attrs.deprecated` = `true`.
+
+A gap's acceptance may be a scenario file, a `.tf` file under `deploy/artifactweave/terraform/`
+whose anchor is the block that will prove the gap closed.
+
+| Attribute | Meaning |
+| --- | --- |
+| `checker` | The `test/terraform/check-*.py` that pins the resource, an existing file |
+| `deprecated` | `true` when the provider's schema deprecates the name |
+| `resource` | On a data source row only: the subject of its resource's row |
+
+GRD-03's client guard requires a row for every name, so a provider bump that adds a resource
+type fails `-check` until the bump's pull request adds the type's row with a gap and a phase.
+`TestUnitProviderRowsFollowTheScenarios` holds the rows to the scenarios,
+`TestUnitEveryJFrogProviderIsOwned` the provider-level rows to the registry list and their
+phases, and `TestUnitProviderNamesLeaveTheUnmappedList` keeps the provider names off
+`unmapped-clients.json`.
 
 ## Canonical form
 

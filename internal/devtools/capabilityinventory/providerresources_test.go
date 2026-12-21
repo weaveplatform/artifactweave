@@ -1,7 +1,8 @@
+package capabilityinventory_test
+
 // The tests of the committed provider rows read the name list and the
 // scenarios through internal/devtools/capabilityguard, which imports this
 // package, so they are in the external test package.
-package capabilityinventory_test
 
 import (
 	"encoding/json"

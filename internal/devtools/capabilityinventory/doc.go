@@ -38,6 +38,9 @@
 //     as implemented or as a hand-written override.
 //   - A jf binary (WalkJF), which it runs offline for its help pages, and
 //     the committed command list sources/jf-commands.json (ReadJFCommands).
+//   - The Terraform scenarios under deploy/artifactweave/terraform, whose
+//     .tf files resolve a provider-resource row's evidence, and the
+//     test/terraform checkers a row names.
 //
 // # Outputs
 //
@@ -69,6 +72,9 @@
 //     list walked from the binary, written, and compared with the committed
 //     one by path; JFRowProblems: the jf rows of client-workflows.json
 //     against the list and the feature files.
+//   - ProviderOwnerProblems: the provider-level rows of
+//     provider-resources.json against the registry's jfrog providers
+//     (JFrogProviders, sources/jfrog-providers.json) and their phases.
 //
 // # Invariants
 //
@@ -120,6 +126,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2556
 //   - https://github.com/weaveplatform/artifactweave/issues/2550
 //   - https://github.com/weaveplatform/artifactweave/issues/2555
+//   - https://github.com/weaveplatform/artifactweave/issues/2551
 //
 // # Status
 //
@@ -151,6 +158,10 @@
 // the parity baseline. INV-06b (#2555) adds the jf command walker, the
 // committed command list, the jf/ subject form, jf_version and local_only,
 // and a row or local_only entry for every command of the pinned jf.
+// INV-07 (#2551) completes the provider-resource kind: the provider-level
+// subject form, the checker, deprecated and resource attributes, the .tf
+// evidence resolver, scenario files as acceptance paths, and a row for every
+// name of the pinned providers and every unpinned jfrog provider.
 // The other rows arrive with the other P20 tickets.
 //
 // # Testing
@@ -166,6 +177,12 @@
 //     walker over a stub jf and its failures, and the drift by path.
 //   - TestUnitEveryJFCommandHasARow: every command of the committed list has
 //     one row or local_only entry, and its four faults.
+//   - TestUnitProviderRowRules: a valid provider-resources file and the
+//     faults the reject cases do not show.
+//   - TestUnitProviderRowsFollowTheScenarios, TestUnitEveryJFrogProviderIsOwned,
+//     TestUnitProviderNamesLeaveTheUnmappedList (external test package, as
+//     they read capabilityguard): the committed provider rows against the
+//     scenarios, the registry list and the client list.
 //   - TestUnitClientCellsLeaveTheUnmappedList: the committed client list
 //     holds no client-workflow key.
 //   - TestUnitEveryRecipeLimitationIsReviewed: each recipe limitation

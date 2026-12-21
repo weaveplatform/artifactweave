@@ -42,6 +42,12 @@ func TestUnitProviderRowRules(t *testing.T) {
 			Attrs:   map[string]string{"resource": npmResource, "deprecated": "true"},
 		})
 		f.addRow(providerKind, Row{Subject: "jfrog/xray", Schema: SchemaAbsent, Runtime: RuntimeAbsent, Gap: gapOpen})
+		// A provider gap's acceptance test may be a Terraform scenario.
+		f.gap(gapOpen).Acceptance = Acceptance{
+			Path:   "deploy/artifactweave/terraform/xray/main.tf",
+			Anchor: `resource "xray_watch"`,
+			Proves: "The pinned jfrog/xray provider applies a watch.",
+		}
 	}
 	f := validFixture()
 	valid(f)
