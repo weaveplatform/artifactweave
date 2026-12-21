@@ -66,7 +66,10 @@ func parseSecurity(top map[string]any, p *Patch) error {
 			return fmt.Errorf("%w: security.%s %s", ErrInvalid, name, reason)
 		}
 	}
-	if bad := unknown(m, []string{"anonAccessEnabled", hideField, lockSection, passwordSection, ldapSection, ldapGroupSection, crowdSection, samlSection, oauthSection}); bad != "" {
+	if bad := unknown(
+		m,
+		[]string{"anonAccessEnabled", hideField, lockSection, passwordSection, ldapSection, ldapGroupSection, crowdSection, samlSection, oauthSection},
+	); bad != "" {
 		return fmt.Errorf("%w: security: unknown field %s", ErrInvalid, bad)
 	}
 	if value, present := m["anonAccessEnabled"]; present {
