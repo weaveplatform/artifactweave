@@ -240,6 +240,7 @@ components:
           description: Optional within this object. Human-readable name of the holding task, such as the cleanup
             policy run it belongs to. Null when the task has no name.
           type: [string, "null"]
+          x-omitempty: true
       required:
       - category
       - key

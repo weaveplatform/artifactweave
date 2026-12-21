@@ -278,7 +278,7 @@ bundle:
 ## generate: bundle the specs, regenerate the strict chi servers, Go clients, 501 stubs and the operation table
 # Pinned by version so every developer and CI produce byte-identical output; the
 # drift check in verify-generate depends on that.
-OAPI_CODEGEN := github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.0
+OAPI_CODEGEN := github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
 # One service per api/src/<service>/info.yaml; adding a service is a new directory.
 SPECS := $(patsubst api/src/%/info.yaml,%,$(wildcard api/src/*/info.yaml))
 generate: bundle

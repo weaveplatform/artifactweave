@@ -451,6 +451,26 @@ func TestAccOIDCReadBack(t *testing.T) {
 	}
 }
 
+// A mapping written without groups_patterns reads back without the key, not
+// as null: the read is recoded through the generated TokenSpec, whose tag
+// for that nullable field oapi-codegen v2.9.0 writes without omitempty
+// (OAS-04, #2595).
+func TestAccOIDCMappingLeavesOutUnsetGroupsPatterns(t *testing.T) {
+	w := newOIDCWorld(t)
+	admin := basic("admin", "pw")
+	created := w.call(t, http.MethodPost, "/access/api/v1/oidc/ci/identity_mappings", jsonAs(admin),
+		`{"name":"plain","token_spec":{"username":"dev","scope":"applied-permissions/user"}}`, http.StatusOK)
+	one := w.call(t, http.MethodGet, "/access/api/v1/oidc/ci/identity_mappings/plain", admin, "",
+		http.StatusOK)
+	list := w.call(t, http.MethodGet, "/access/api/v1/oidc/ci/identity_mappings", admin, "",
+		http.StatusOK)
+	for name, body := range map[string]string{"create": created, "get": one, "list": list} {
+		if !strings.Contains(body, `"token_spec"`) || strings.Contains(body, "groups_patterns") {
+			t.Errorf("%s: %s", name, body)
+		}
+	}
+}
+
 // TestAccOIDCWithoutTokens: the exchange answers 501 without a token service,
 // as the token API does.
 func TestAccOIDCWithoutTokens(t *testing.T) {
