@@ -19,6 +19,9 @@ const operationKind = "operation"
 // consumerKind is the kind of the consumers REST parity cannot see.
 const consumerKind = "consumer"
 
+// workerActionKind is the kind a consumer row's replacement names.
+const workerActionKind = "worker-action"
+
 // The sources of the operations sync beside the ledger, as slash-separated
 // repository paths.
 const (

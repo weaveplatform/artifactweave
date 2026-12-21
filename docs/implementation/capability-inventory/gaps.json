@@ -1752,6 +1752,846 @@
       "status": "open"
     },
     {
+      "id": "GAP-NONREST-0001",
+      "title": "OneModel GraphQL: the apptrust subgraph's fields",
+      "current": "5 fields research 42 names. No route serves the gateway: POST /onemodel/api/v1/graphql falls to the catch-all and answers 404 {\"errors\":[{\"status\":404,\"message\":\"not found: POST /onemodel/api/v1/graphql\"}]}, so no field of the subgraph resolves.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/apptrust-onemodel-graphql",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P25",
+      "depends_on": [
+        "GAP-SEC-0007"
+      ],
+      "acceptance": {
+        "path": "test/server/governance/onemodel_test.go",
+        "anchor": "TestAccOneModelApptrustFields",
+        "proves": "Every field of the apptrust subgraph answers through the gateway with data filtered by the caller's permissions, and a failing field answers HTTP 200 with the documented errors entry and extension code."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0002",
+      "title": "OneModel GraphQL: the catalog subgraph's fields",
+      "current": "7 fields research 42 names. No route serves the gateway: POST /onemodel/api/v1/graphql falls to the catch-all and answers 404 {\"errors\":[{\"status\":404,\"message\":\"not found: POST /onemodel/api/v1/graphql\"}]}, so no field of the subgraph resolves.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/catalog-onemodel-graphql",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P26",
+      "depends_on": [
+        "GAP-SEC-0007"
+      ],
+      "acceptance": {
+        "path": "test/server/governance/onemodel_test.go",
+        "anchor": "TestAccOneModelCatalogFields",
+        "proves": "Every field of the catalog subgraph answers through the gateway with data filtered by the caller's permissions, and a failing field answers HTTP 200 with the documented errors entry and extension code."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0003",
+      "title": "OneModel GraphQL: the evidence subgraph's fields",
+      "current": "3 fields research 42 names. No route serves the gateway: POST /onemodel/api/v1/graphql falls to the catch-all and answers 404 {\"errors\":[{\"status\":404,\"message\":\"not found: POST /onemodel/api/v1/graphql\"}]}, so no field of the subgraph resolves.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/evidence-onemodel-graphql",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P23",
+      "depends_on": [
+        "GAP-SEC-0007"
+      ],
+      "acceptance": {
+        "path": "test/server/governance/onemodel_test.go",
+        "anchor": "TestAccOneModelEvidenceFields",
+        "proves": "Every field of the evidence subgraph answers through the gateway with data filtered by the caller's permissions, and a failing field answers HTTP 200 with the documented errors entry and extension code."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0004",
+      "title": "OneModel GraphQL: the platform-federation subgraph's fields",
+      "current": "4 fields research 42 names. No route serves the gateway: POST /onemodel/api/v1/graphql falls to the catch-all and answers 404 {\"errors\":[{\"status\":404,\"message\":\"not found: POST /onemodel/api/v1/graphql\"}]}, so no field of the subgraph resolves.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/platform-federation-onemodel-graphql",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P26",
+      "depends_on": [
+        "GAP-SEC-0007"
+      ],
+      "acceptance": {
+        "path": "test/server/governance/onemodel_test.go",
+        "anchor": "TestAccOneModelPlatformFederationFields",
+        "proves": "Every field of the platform-federation subgraph answers through the gateway with data filtered by the caller's permissions, and a failing field answers HTTP 200 with the documented errors entry and extension code."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0005",
+      "title": "OneModel GraphQL: the release-lifecycle-management subgraph's fields",
+      "current": "1 fields research 42 names. No route serves the gateway: POST /onemodel/api/v1/graphql falls to the catch-all and answers 404 {\"errors\":[{\"status\":404,\"message\":\"not found: POST /onemodel/api/v1/graphql\"}]}, so no field of the subgraph resolves.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/release-lifecycle-management-graphql",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P24",
+      "depends_on": [
+        "GAP-SEC-0007"
+      ],
+      "acceptance": {
+        "path": "test/server/governance/onemodel_test.go",
+        "anchor": "TestAccOneModelReleaseLifecycleManagementFields",
+        "proves": "Every field of the release-lifecycle-management subgraph answers through the gateway with data filtered by the caller's permissions, and a failing field answers HTTP 200 with the documented errors entry and extension code."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0006",
+      "title": "OneModel GraphQL: the stored-packages subgraph's fields",
+      "current": "5 fields research 42 names. No route serves the gateway: POST /onemodel/api/v1/graphql falls to the catch-all and answers 404 {\"errors\":[{\"status\":404,\"message\":\"not found: POST /onemodel/api/v1/graphql\"}]}, so no field of the subgraph resolves.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/stored-packages-onemodel-graphql",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P26",
+      "depends_on": [
+        "GAP-SEC-0007"
+      ],
+      "acceptance": {
+        "path": "test/server/governance/onemodel_test.go",
+        "anchor": "TestAccOneModelStoredPackagesFields",
+        "proves": "Every field of the stored-packages subgraph answers through the gateway with data filtered by the caller's permissions, and a failing field answers HTTP 200 with the documented errors entry and extension code."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0007",
+      "title": "user plugins: the build execution points",
+      "current": "No plugin host: no Groovy plugin loads, so none of the 2 build points runs. The plugin REST operations answer 404 (GAP-EST-0008).",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/write-plugins",
+        "https://docs.jfrog.com/integrations/docs/plugin-template-source",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0008"
+      ],
+      "acceptance": {
+        "path": "test/server/artifacts/user_plugins_test.go",
+        "anchor": "TestAccUserPluginBuild",
+        "proves": "A loaded plugin's build points run on the event they name with the documented parameters, or a proved Workers migration replaces each one."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0008",
+      "title": "user plugins: the download execution points",
+      "current": "No plugin host: no Groovy plugin loads, so none of the 10 download points runs. The plugin REST operations answer 404 (GAP-EST-0008).",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/write-plugins",
+        "https://docs.jfrog.com/integrations/docs/plugin-template-source",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0008"
+      ],
+      "acceptance": {
+        "path": "test/server/artifacts/user_plugins_test.go",
+        "anchor": "TestAccUserPluginDownload",
+        "proves": "A loaded plugin's download points run on the event they name with the documented parameters, or a proved Workers migration replaces each one."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0009",
+      "title": "user plugins: the executions execution points",
+      "current": "No plugin host: no Groovy plugin loads, so none of the 1 executions points runs. The plugin REST operations answer 404 (GAP-EST-0008).",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/write-plugins",
+        "https://docs.jfrog.com/integrations/docs/plugin-template-source",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0008"
+      ],
+      "acceptance": {
+        "path": "test/server/artifacts/user_plugins_test.go",
+        "anchor": "TestAccUserPluginExecutions",
+        "proves": "A loaded plugin's executions points run on the event they name with the documented parameters, or a proved Workers migration replaces each one."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0010",
+      "title": "user plugins: the globally bound variables",
+      "current": "No plugin host: no Groovy plugin loads, so no script receives the 5 bound variables. Mission Control user plugins were removed in 7.117 (research 10), so these are the server's own plugin variables.",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/write-plugins",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0008"
+      ],
+      "acceptance": {
+        "path": "test/server/artifacts/user_plugins_test.go",
+        "anchor": "TestAccUserPluginGlobals",
+        "proves": "A loaded plugin reads repositories, searches, security, builds and log, and each answers as the matching REST operation does."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0011",
+      "title": "user plugins: the jobs execution points",
+      "current": "No plugin host: no Groovy plugin loads, so none of the 1 jobs points runs. The plugin REST operations answer 404 (GAP-EST-0008).",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/write-plugins",
+        "https://docs.jfrog.com/integrations/docs/plugin-template-source",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0008"
+      ],
+      "acceptance": {
+        "path": "test/server/artifacts/user_plugins_test.go",
+        "anchor": "TestAccUserPluginJobs",
+        "proves": "A loaded plugin's jobs points run on the event they name with the documented parameters, or a proved Workers migration replaces each one."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0012",
+      "title": "user plugins: the promotions execution points",
+      "current": "No plugin host: no Groovy plugin loads, so none of the 1 promotions points runs. The plugin REST operations answer 404 (GAP-EST-0008).",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/write-plugins",
+        "https://docs.jfrog.com/integrations/docs/plugin-template-source",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0008"
+      ],
+      "acceptance": {
+        "path": "test/server/artifacts/user_plugins_test.go",
+        "anchor": "TestAccUserPluginPromotions",
+        "proves": "A loaded plugin's promotions points run on the event they name with the documented parameters, or a proved Workers migration replaces each one."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0013",
+      "title": "user plugins: the realms execution points",
+      "current": "No plugin host: no Groovy plugin loads, so none of the 3 realms points runs. The plugin REST operations answer 404 (GAP-EST-0008).",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/write-plugins",
+        "https://docs.jfrog.com/integrations/docs/plugin-template-source",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0008"
+      ],
+      "acceptance": {
+        "path": "test/server/artifacts/user_plugins_test.go",
+        "anchor": "TestAccUserPluginRealms",
+        "proves": "A loaded plugin's realms points run on the event they name with the documented parameters, or a proved Workers migration replaces each one."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0014",
+      "title": "user plugins: the replication execution points",
+      "current": "No plugin host: no Groovy plugin loads, so none of the 5 replication points runs. The plugin REST operations answer 404 (GAP-EST-0008).",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/write-plugins",
+        "https://docs.jfrog.com/integrations/docs/plugin-template-source",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0008",
+        "GAP-EVENT-0002"
+      ],
+      "acceptance": {
+        "path": "test/server/artifacts/user_plugins_test.go",
+        "anchor": "TestAccUserPluginReplication",
+        "proves": "A loaded plugin's replication points run on the event they name with the documented parameters, or a proved Workers migration replaces each one."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0015",
+      "title": "user plugins: the staging execution points",
+      "current": "No plugin host: no Groovy plugin loads, so none of the 1 staging points runs. The plugin REST operations answer 404 (GAP-EST-0008).",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/write-plugins",
+        "https://docs.jfrog.com/integrations/docs/plugin-template-source",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0008"
+      ],
+      "acceptance": {
+        "path": "test/server/artifacts/user_plugins_test.go",
+        "anchor": "TestAccUserPluginStaging",
+        "proves": "A loaded plugin's staging points run on the event they name with the documented parameters, or a proved Workers migration replaces each one."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0016",
+      "title": "user plugins: the storage execution points",
+      "current": "No plugin host: no Groovy plugin loads, so none of the 12 storage points runs. The plugin REST operations answer 404 (GAP-EST-0008).",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/write-plugins",
+        "https://docs.jfrog.com/integrations/docs/plugin-template-source",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0008"
+      ],
+      "acceptance": {
+        "path": "test/server/artifacts/user_plugins_test.go",
+        "anchor": "TestAccUserPluginStorage",
+        "proves": "A loaded plugin's storage points run on the event they name with the documented parameters, or a proved Workers migration replaces each one."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0017",
+      "title": "user plugins: the upload execution points",
+      "current": "No plugin host: no Groovy plugin loads, so none of the 1 upload points runs. The plugin REST operations answer 404 (GAP-EST-0008).",
+      "contract": [
+        "https://docs.jfrog.com/integrations/docs/write-plugins",
+        "https://docs.jfrog.com/integrations/docs/plugin-template-source",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-EST-0008"
+      ],
+      "acceptance": {
+        "path": "test/server/artifacts/user_plugins_test.go",
+        "anchor": "TestAccUserPluginUpload",
+        "proves": "A loaded plugin's upload points run on the event they name with the documented parameters, or a proved Workers migration replaces each one."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0018",
+      "title": "MCP AI Catalog tools whose calls are not served",
+      "current": "4 tools. artifactweave serves no MCP endpoint, and at least one call of each tool is not a delivered operation, so the JFrog MCP Server pointed at artifactweave cannot answer them. 3 of them call an endpoint JFrog does not publish, or no platform endpoint at all, so no operation row can serve them.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-FMT-0017",
+        "GAP-FMT-0018"
+      ],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPAICatalogTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each AI Catalog tool from the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0019",
+      "title": "MCP AI Catalog tools whose calls are all served",
+      "current": "1 tools. Every REST operation each tool calls is delivered; no test runs the JFrog MCP Server against artifactweave, so the tools themselves are unproved.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P41",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPAICatalogServedTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each AI Catalog tool with the result of the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0020",
+      "title": "MCP Access: OIDC tools whose calls are all served",
+      "current": "1 tools. Every REST operation each tool calls is delivered; no test runs the JFrog MCP Server against artifactweave, so the tools themselves are unproved.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P41",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPAccessOIDCServedTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Access: OIDC tool with the result of the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0021",
+      "title": "MCP Access: Projects tools whose calls are all served",
+      "current": "13 tools. Every REST operation each tool calls is delivered; no test runs the JFrog MCP Server against artifactweave, so the tools themselves are unproved.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P41",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPAccessProjectsServedTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Access: Projects tool with the result of the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0022",
+      "title": "MCP Access: Roles tools whose calls are all served",
+      "current": "2 tools. Every REST operation each tool calls is delivered; no test runs the JFrog MCP Server against artifactweave, so the tools themselves are unproved.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P41",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPAccessRolesServedTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Access: Roles tool with the result of the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0023",
+      "title": "MCP Access: Stages tools whose calls are not served",
+      "current": "1 tools. artifactweave serves no MCP endpoint, and at least one call of each tool is not a delivered operation, so the JFrog MCP Server pointed at artifactweave cannot answer them.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-DIST-0005"
+      ],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPAccessStagesTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Access: Stages tool from the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0024",
+      "title": "MCP Access: Tokens tools whose calls are all served",
+      "current": "2 tools. Every REST operation each tool calls is delivered; no test runs the JFrog MCP Server against artifactweave, so the tools themselves are unproved.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P41",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPAccessTokensServedTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Access: Tokens tool with the result of the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0025",
+      "title": "MCP Access: Users and Groups tools whose calls are all served",
+      "current": "4 tools. Every REST operation each tool calls is delivered; no test runs the JFrog MCP Server against artifactweave, so the tools themselves are unproved.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P41",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPAccessUsersAndGroupsServedTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Access: Users and Groups tool with the result of the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0026",
+      "title": "MCP Artifactory: Builds tools whose calls are all served",
+      "current": "3 tools. Every REST operation each tool calls is delivered; no test runs the JFrog MCP Server against artifactweave, so the tools themselves are unproved.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P41",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPArtifactoryBuildsServedTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Artifactory: Builds tool with the result of the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0027",
+      "title": "MCP Artifactory: Federation tools whose calls are all served",
+      "current": "3 tools. Every REST operation each tool calls is delivered; no test runs the JFrog MCP Server against artifactweave, so the tools themselves are unproved.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P41",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPArtifactoryFederationServedTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Artifactory: Federation tool with the result of the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0028",
+      "title": "MCP Artifactory: Packages tools whose calls are not served",
+      "current": "3 tools. artifactweave serves no MCP endpoint, and at least one call of each tool is not a delivered operation, so the JFrog MCP Server pointed at artifactweave cannot answer them. 1 of them call an endpoint JFrog does not publish, or no platform endpoint at all, so no operation row can serve them.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-NONREST-0006",
+        "GAP-SEC-0007"
+      ],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPArtifactoryPackagesTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Artifactory: Packages tool from the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0029",
+      "title": "MCP Artifactory: Repositories tools whose calls are all served",
+      "current": "4 tools. Every REST operation each tool calls is delivered; no test runs the JFrog MCP Server against artifactweave, so the tools themselves are unproved.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P41",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPArtifactoryRepositoriesServedTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Artifactory: Repositories tool with the result of the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0030",
+      "title": "MCP Artifactory: Storage tools whose calls are all served",
+      "current": "1 tools. Every REST operation each tool calls is delivered; no test runs the JFrog MCP Server against artifactweave, so the tools themselves are unproved.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P41",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPArtifactoryStorageServedTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Artifactory: Storage tool with the result of the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0031",
+      "title": "MCP Artifactory: Troubleshooting tools whose calls are not served",
+      "current": "6 tools. artifactweave serves no MCP endpoint, and at least one call of each tool is not a delivered operation, so the JFrog MCP Server pointed at artifactweave cannot answer them. 6 of them call an endpoint JFrog does not publish, or no platform endpoint at all, so no operation row can serve them.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPArtifactoryTroubleshootingTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Artifactory: Troubleshooting tool from the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0032",
+      "title": "MCP Curation tools whose calls are not served",
+      "current": "8 tools. artifactweave serves no MCP endpoint, and at least one call of each tool is not a delivered operation, so the JFrog MCP Server pointed at artifactweave cannot answer them. 1 of them call an endpoint JFrog does not publish, or no platform endpoint at all, so no operation row can serve them.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-SEC-0004"
+      ],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPCurationTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Curation tool from the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0033",
+      "title": "MCP Distribution tools whose calls are not served",
+      "current": "9 tools. artifactweave serves no MCP endpoint, and at least one call of each tool is not a delivered operation, so the JFrog MCP Server pointed at artifactweave cannot answer them. 3 of them call an endpoint JFrog does not publish, or no platform endpoint at all, so no operation row can serve them.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-DIST-0003"
+      ],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPDistributionTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Distribution tool from the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0034",
+      "title": "MCP Evaluations tools whose calls are not served",
+      "current": "4 tools. artifactweave serves no MCP endpoint, and at least one call of each tool is not a delivered operation, so the JFrog MCP Server pointed at artifactweave cannot answer them.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-GOV-0002",
+        "GAP-GOV-0004"
+      ],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPEvaluationsTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Evaluations tool from the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0035",
+      "title": "MCP Events tools whose calls are not served",
+      "current": "1 tools. artifactweave serves no MCP endpoint, and at least one call of each tool is not a delivered operation, so the JFrog MCP Server pointed at artifactweave cannot answer them. 1 of them call an endpoint JFrog does not publish, or no platform endpoint at all, so no operation row can serve them.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPEventsTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Events tool from the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0036",
+      "title": "MCP Events tools whose calls are all served",
+      "current": "7 tools. Every REST operation each tool calls is delivered; no test runs the JFrog MCP Server against artifactweave, so the tools themselves are unproved.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "https://docs.jfrog.com/integrations/docs/jfrog-mcp-server-tools",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P41",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPEventsServedTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Events tool with the result of the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0037",
+      "title": "MCP Evidence: Categories tools whose calls are not served",
+      "current": "2 tools. artifactweave serves no MCP endpoint, and at least one call of each tool is not a delivered operation, so the JFrog MCP Server pointed at artifactweave cannot answer them. 2 of them call an endpoint JFrog does not publish, or no platform endpoint at all, so no operation row can serve them.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPEvidenceCategoriesTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Evidence: Categories tool from the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0038",
+      "title": "MCP Evidence: Config tools whose calls are not served",
+      "current": "3 tools. artifactweave serves no MCP endpoint, and at least one call of each tool is not a delivered operation, so the JFrog MCP Server pointed at artifactweave cannot answer them. 3 of them call an endpoint JFrog does not publish, or no platform endpoint at all, so no operation row can serve them.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "https://docs.jfrog.com/integrations/docs/jfrog-mcp-server-tools",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPEvidenceConfigTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Evidence: Config tool from the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0039",
+      "title": "MCP Evidence: Records tools whose calls are not served",
+      "current": "6 tools. artifactweave serves no MCP endpoint, and at least one call of each tool is not a delivered operation, so the JFrog MCP Server pointed at artifactweave cannot answer them. 1 of them call an endpoint JFrog does not publish, or no platform endpoint at all, so no operation row can serve them.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-GOV-0003"
+      ],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPEvidenceRecordsTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Evidence: Records tool from the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0040",
+      "title": "MCP Grid tools whose calls are all served",
+      "current": "6 tools. Every REST operation each tool calls is delivered; no test runs the JFrog MCP Server against artifactweave, so the tools themselves are unproved.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P41",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPGridServedTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Grid tool with the result of the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0041",
+      "title": "MCP JFrog AppTrust tools whose calls are not served",
+      "current": "12 tools. artifactweave serves no MCP endpoint, and at least one call of each tool is not a delivered operation, so the JFrog MCP Server pointed at artifactweave cannot answer them.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-GOV-0002"
+      ],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPJFrogAppTrustTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each JFrog AppTrust tool from the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0042",
+      "title": "MCP OneModel tools whose calls are not served",
+      "current": "2 tools. artifactweave serves no MCP endpoint, and at least one call of each tool is not a delivered operation, so the JFrog MCP Server pointed at artifactweave cannot answer them.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-SEC-0007"
+      ],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPOneModelTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each OneModel tool from the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0043",
+      "title": "MCP Security tools whose calls are not served",
+      "current": "9 tools. artifactweave serves no MCP endpoint, and at least one call of each tool is not a delivered operation, so the JFrog MCP Server pointed at artifactweave cannot answer them. 1 of them call an endpoint JFrog does not publish, or no platform endpoint at all, so no operation row can serve them.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-NONREST-0002",
+        "GAP-SEC-0004",
+        "GAP-SEC-0007"
+      ],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPSecurityTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Security tool from the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0044",
+      "title": "MCP Unified Policy tools whose calls are not served",
+      "current": "17 tools. artifactweave serves no MCP endpoint, and at least one call of each tool is not a delivered operation, so the JFrog MCP Server pointed at artifactweave cannot answer them. 5 of them call an endpoint JFrog does not publish, or no platform endpoint at all, so no operation row can serve them.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "GAP-GOV-0004"
+      ],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPUnifiedPolicyTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Unified Policy tool from the operations it calls."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-NONREST-0045",
+      "title": "MCP Workers tools whose calls are all served",
+      "current": "8 tools. Every REST operation each tool calls is delivered; no test runs the JFrog MCP Server against artifactweave, so the tools themselves are unproved.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/mcp-server-tools-version-1-0",
+        "https://docs.jfrog.com/integrations/docs/jfrog-mcp-server-tools",
+        "docs/research/42-non-rest-contracts.md"
+      ],
+      "phase": "P41",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/server/mcp/mcp_test.go",
+        "anchor": "TestAccMCPWorkersServedTools",
+        "proves": "The JFrog MCP Server 1.0.x pointed at artifactweave answers each Workers tool with the result of the operations it calls."
+      },
+      "status": "open"
+    },
+    {
       "id": "GAP-OPS-0001",
       "title": "Access CA and root certificate reads",
       "current": "2 operations answer 501 in the Access error envelope: getCaCertificate, getRootCertificate. The generated stub answers with the code NOT_IMPLEMENTED and the message \"not implemented by artifactweave yet\". Nothing is stored or done.",
@@ -2624,6 +3464,42 @@
         "path": "test/server/governance/onemodel_test.go",
         "anchor": "TestAccOneModelGateway",
         "proves": "A GraphQL query through the gateway returns the packages and versions of a repository."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-UI-0001",
+      "title": "web console",
+      "current": "No console: GET /ui/ and every page under it fall to the catch-all and answer 404 {\"errors\":[{\"status\":404,\"message\":\"not found: GET /ui/\"}]}.",
+      "contract": [
+        "docs/implementation/plan.md",
+        "docs/research/10-scope-and-tiers.md"
+      ],
+      "phase": "P39",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/web_console.feature",
+        "anchor": "a developer and a restricted administrator complete their workflows in the console",
+        "proves": "The console serves its entry page and the developer and administrator workflows of plan § P39 over the same public APIs, and denied actions stay denied by the server."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-UI-0002",
+      "title": "console pages JFrog's clients open or print",
+      "current": "No console: the pages jf opens for web login and prints in build and package summaries answer 404 from the catch-all, so jf login cannot complete and the printed links lead nowhere.",
+      "contract": [
+        "docs/implementation/plan.md",
+        "docs/research/10-scope-and-tiers.md"
+      ],
+      "phase": "P39",
+      "depends_on": [
+        "GAP-UI-0001"
+      ],
+      "acceptance": {
+        "path": "test/acceptance/features/web_console.feature",
+        "anchor": "jf login completes through the console and printed links open their pages",
+        "proves": "jf login completes after the user approves in the console, and the build and package links jf prints open the matching pages."
       },
       "status": "open"
     },

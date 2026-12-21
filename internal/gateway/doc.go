@@ -14,7 +14,8 @@
 // # Outputs
 //
 // None yet. The target layout names no code for this directory itself (lines
-// 364-366); its subpackages are onemodel (P26) and console (P39).
+// 364-366); its subpackages are onemodel (P26, with the P23 to P25
+// subgraphs) and console (P39).
 //
 // # References
 //
@@ -27,10 +28,14 @@
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Placeholders".
 //   - Plan:
-//     docs/implementation/plan.md#p26-security-scanning-and-intelligence,
-//     #p39-web-console.
+//     docs/implementation/plan.md#p23-evidence-and-provenance,
+//     #p24-lifecycle-and-release-bundles-v2,
+//     #p25-apptrust-and-policy-governance,
+//     #p26-security-scanning-and-intelligence, #p39-web-console.
+//   - Consumer rows: docs/implementation/capability-inventory/consumers.json,
+//     whose gaps' owners this Status lists.
 //
 // # Status
 //
-// Placeholder: implemented by P26, P39.
+// Placeholder: implemented by P23, P24, P25, P26, P39.
 package gateway
