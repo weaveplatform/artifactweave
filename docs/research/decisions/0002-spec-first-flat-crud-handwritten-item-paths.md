@@ -46,6 +46,9 @@ optional nullable properties v2.9.0 would write as `null`, `repository_json.go` 
 `internal/platform/gen/artifactory` restores the MarshalJSON delegation of the four
 repository read responses, and the Workers execute and rerun handlers write their own
 200 so a run without a value still leaves `data` out.
+One answer changes, by the maintainer's decision of 2026-12-21: an array body to
+`POST /artifactory/api/system/licenses`, which JFrog documents as valid, now reaches the
+stub and answers 501 like an object body, where v2.8.0 failed to decode it and answered 400.
 
 **Hand-written handlers for item paths.** Operations with multi-segment path parameters or
 mode-switch responses (artifact deploy and download, storage item info, properties, copy,
