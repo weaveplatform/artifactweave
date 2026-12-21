@@ -211,15 +211,12 @@ A row may cite only a gap that exists and is open.
   `deploy/artifactweave/terraform/`, with its own type; the `terraform` job applies, plans and
   destroys every scenario there, which is what the block stands for.
 
-- `docs/research/api-reliability/operations.json`, the API ledger: a `route` of the ledger
-  whose `state` is `implemented` or `partial: handwritten override of generated operation`.
-  The ledger's `implemented` is a test-held fact: `TestAccUnimplementedOperationsAnswer501`
-  calls every specified operation outside the implemented set and requires its 501, and
-  `TestAccStatusTableCoversImplemented` requires a status-table row for every route in it.
-  This is the weakest evidence the inventory accepts, and it is temporary: API-01
-  ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)) replaces it with a
-  per-operation proof on every row that uses it and removes the resolver. No other ledger
-  state resolves: a native dispatcher's supported modes are not something the ledger knows.
+The API ledger (`operations.json` under `docs/research/api-reliability/`) is never evidence,
+for a row of any kind: it records what the router mounts, not what it answers. A served
+operation's row cites the test that holds its status rows (`internal/app/status_test.go`
+`TestAccStatusTable`, or the format suite under `test/server/artifacts/` that owns the
+route), and `TestAccInventoryOperationsHaveProof` joins each spec row to that proof (API-01,
+[#2394](https://github.com/weaveplatform/artifactweave/issues/2394)).
 
 A ticket that needs another form of proof adds a resolver to the table in `validate.go`.
 
@@ -433,20 +430,21 @@ that differ only in a parameter name stay two rows.
 
 | Ledger `state` | `runtime` the test allows | Evidence |
 | --- | --- | --- |
-| `implemented` | `delivered`, `partial` | The ledger resolves |
-| `partial: handwritten override of generated operation` | `delivered`, `partial` | The ledger resolves |
+| `implemented` | `delivered`, `partial` | The test that holds its status rows |
+| `partial: handwritten override of generated operation` | `delivered`, `partial` | The test that holds its status rows |
 | `partial: native dispatch; supported modes follow the contract` | `delivered`, `partial` | `delivered` needs a scenario or `TestAcc` anchor |
 | `partial: handler enforces the contract's limitations` | `partial` | not applicable |
 | `stub: 501` | `stub` | not applicable |
-| none (an oracle-only row) | `absent`, or `delivered` or `partial` with a scenario or `TestAcc` anchor | The ledger does not resolve |
+| none (an oracle-only row) | `absent`, or `delivered` or `partial` with a scenario or `TestAcc` anchor | A scenario or `TestAcc` anchor |
 
 A `partial` row always cites a gap; it may not rest on an unmapped list, whose keys do not
 carry a row's `runtime`. A row for an operation that no longer exists fails the test: remove
 it with a `removed` change record.
 
 `make capability-inventory-sync` runs `-sync operations` beside the formats sync. It creates
-a missing row with the default `runtime`: `delivered` on the ledger's evidence for
-`implemented` and the hand-written override, `stub` for `stub: 501`, `absent` for an
+a missing row with the default `runtime`: `delivered` with no evidence for `implemented` and
+the hand-written override, which the check rejects until the row cites the test that holds
+its status rows, `stub` for `stub: 501`, `absent` for an
 oracle-only row, and `partial` with no gap for the other two states, which the check rejects
 until a reviewer decides the row. On an existing row it rewrites `schema` and the attributes,
 dropping one that no longer applies, and keeps `runtime`, `gap`, `evidence`, `covered_by` and

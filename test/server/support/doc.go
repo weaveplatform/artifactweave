@@ -20,6 +20,8 @@
 //     principal tables to its inventory, and the router's guards in
 //     internal/app count those routes as covered; DockerHandwrittenRoutes and
 //     NPMGeneratedRoutes give those guards the parts they treat apart.
+//   - CheckEnvelope, which holds an error answer to its apierror profile's
+//     document, for the status tables of internal/app and the format suites.
 //   - Request helpers (Do, Basic, Bearer, ArtifactoryError) and seeding (Seed,
 //     over any SeedStore, with the fast TestHash and CheapHash, the hash of
 //     the shared password).
@@ -43,6 +45,8 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/673
 //
 // # Status
+//
+// API-01 (#2394) adds CheckEnvelope.
 //
 // RUN-02 adds UnreadBody for checking routes that ignore request bodies.
 //

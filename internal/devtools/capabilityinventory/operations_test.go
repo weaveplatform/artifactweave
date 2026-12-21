@@ -78,8 +78,7 @@ func TestUnitSyncOperations(t *testing.T) {
 		},
 		{
 			Subject: routeImplemented, Schema: SchemaPresent, Runtime: RuntimeDelivered,
-			Evidence: []Evidence{{Path: LedgerPath, Anchor: routeImplemented}},
-			Attrs:    spec("getRepository", LedgerImplemented, "GET /artifactory/api/repositories/{}"),
+			Attrs: spec("getRepository", LedgerImplemented, "GET /artifactory/api/repositories/{}"),
 		},
 		{Subject: keyOracleOnly, Schema: SchemaAbsent, Runtime: RuntimeAbsent, Attrs: map[string]string{"origin": OriginOracle}},
 		{Subject: routeLimited, Schema: SchemaPresent, Runtime: RuntimePartial, Attrs: spec("searchArtifact", LedgerLimited, "")},
@@ -171,52 +170,30 @@ func TestUnitSyncOperationsSources(t *testing.T) {
 	}
 }
 
-func TestUnitLedgerEvidence(t *testing.T) {
-	for _, tc := range []struct{ name, anchor, want string }{
-		{"an implemented route resolves", routeImplemented, ""},
-		{"a stub is not evidence", routeStub, `is in ledger state "stub: 501", which is not evidence of delivery`},
-		{"a native dispatcher is not evidence", routeNative, "which is not evidence of delivery"},
-		{"an unknown route", "GET /artifactory/api/none", `no ledger route "GET /artifactory/api/none"`},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+// TestUnitEvidenceRejectsLedgerPath: the API ledger is never evidence, for
+// a row of any kind, whatever route it is anchored at and whether or not
+// the file decodes.
+func TestUnitEvidenceRejectsLedgerPath(t *testing.T) {
+	for _, anchor := range []string{routeImplemented, routeStub, "GET /artifactory/api/none"} {
+		t.Run(anchor, func(t *testing.T) {
 			f := validFixture()
-			// Two rows name the ledger, so the second reads the decoded copy.
-			for _, subject := range []string{opDelivered, opBinding} {
-				r := f.row(&f.ops, subject)
-				*r = Row{
-					Subject: subject, Schema: SchemaPresent, Runtime: RuntimeDelivered,
-					Evidence: []Evidence{{Path: LedgerPath, Anchor: tc.anchor}},
-				}
-			}
+			ledger := []Evidence{{Path: LedgerPath, Anchor: anchor}}
+			op := f.row(&f.ops, opDelivered)
+			op.Evidence = ledger
+			format := &f.formats.Rows[0]
+			format.Evidence = append(format.Evidence, ledger...)
+			subjects := []string{op.Subject, format.Subject}
 			root, dir := f.write(t)
 			writeOperationSources(t, root, fixtureLedger())
 			got := problems(t, dir, root, listedStub)
-			if tc.want == "" {
-				if len(got) != 0 {
-					t.Fatalf("problems: %q", got)
+			for _, subject := range subjects {
+				if !slices.ContainsFunc(got, func(p string) bool {
+					return strings.Contains(p, subject) && strings.Contains(p, "is the API ledger")
+				}) {
+					t.Errorf("no problem rejects the ledger as %s's evidence: %q", subject, got)
 				}
-				return
-			}
-			if len(got) != 2 || !strings.Contains(got[0], tc.want) || !strings.Contains(got[1], tc.want) {
-				t.Fatalf("problems %q, want two containing %q", got, tc.want)
 			}
 		})
-	}
-
-	// A ledger that does not decode proves nothing, and a file that merely
-	// ends like the ledger's path is not the ledger.
-	f := validFixture()
-	f.row(&f.ops, opDelivered).Evidence = []Evidence{
-		{Path: LedgerPath, Anchor: routeImplemented},
-		{Path: "copy/" + LedgerPath, Anchor: routeImplemented},
-	}
-	root, dir := f.write(t)
-	writeFile(t, root, LedgerPath, "{")
-	got := problems(t, dir, root, listedStub)
-	for _, want := range []string{"does not decode as the API ledger", `path "copy/` + LedgerPath + `" has no evidence form`} {
-		if !containing(got, want) {
-			t.Errorf("no problem contains %q; got %q", want, got)
-		}
 	}
 }
 

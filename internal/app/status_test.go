@@ -168,7 +168,13 @@ func debianSnapshotStatusRows() []statusCase {
 }
 
 func systemStatusRows() []statusCase {
+	const ping = "GET /artifactory/api/system/ping"
 	return []statusCase{
+		// Ping answers OK as text to any caller, but refuses wrong
+		// credentials (docs/research/06-system-configuration-and-descriptor.md).
+		{ping, "/artifactory/api/system/ping", "", "", 200},
+		{ping, "/artifactory/api/system/ping", "admin", "", 200},
+		{ping, "/artifactory/api/system/ping", "forged", "", 401},
 		// Version answers any caller but anonymous while anonymous access is
 		// off, unlike ping and the probes (RTFACT-26414).
 		{"GET /artifactory/api/system/version", "/artifactory/api/system/version", "", "", 401},
@@ -489,6 +495,7 @@ func mirrorStatusRows() []statusCase {
 func itemStatusRows() []statusCase {
 	const (
 		put    = "PUT /artifactory/{repoKey}/{filePath}"
+		byCS   = checksumDeployRoute
 		get    = "GET /artifactory/{repoKey}/{filePath}"
 		head   = "HEAD /artifactory/{repoKey}/{filePath}"
 		remove = "DELETE /artifactory/{repoKey}/{filePath}"
@@ -512,12 +519,12 @@ func itemStatusRows() []statusCase {
 		// Checksum deploys: fixture/get.txt holds "fixture". A caller that
 		// may read no file with the content gets the 404 of a miss (#379;
 		// the matrix has callers that may deploy but not read).
-		{put, lib + "/new/cs.bin", "admin", "checksum:" + sha1Hex("fixture"), 201},
-		{put, lib + "/new/cs-miss.bin", "admin", "checksum:" + sha1Hex("never stored"), 404},
-		{put, lib + "/new/cs-bad.bin", "admin", "checksum:zz", 400},
-		{put, lib + "/new/cs.bin", "user", "checksum:" + sha1Hex("fixture"), 403},
-		{put, lib + "/new/cs.bin", "anonymous", "checksum:" + sha1Hex("fixture"), 401},
-		{put, lib + "/new/cs.bin", "", "checksum:" + sha1Hex("fixture"), 401},
+		{byCS, lib + "/new/cs.bin", "admin", "checksum:" + sha1Hex("fixture"), 201},
+		{byCS, lib + "/new/cs-miss.bin", "admin", "checksum:" + sha1Hex("never stored"), 404},
+		{byCS, lib + "/new/cs-bad.bin", "admin", "checksum:zz", 400},
+		{byCS, lib + "/new/cs.bin", "user", "checksum:" + sha1Hex("fixture"), 403},
+		{byCS, lib + "/new/cs.bin", "anonymous", "checksum:" + sha1Hex("fixture"), 401},
+		{byCS, lib + "/new/cs.bin", "", "checksum:" + sha1Hex("fixture"), 401},
 
 		{get, lib + "/fixture/get.txt", "admin", "", 200},
 		{get, lib + "/fixture/get.txt.sha256", "admin", "", 200},
@@ -926,6 +933,7 @@ func TestAccStatusTable(t *testing.T) {
 		}
 		live[u+"-token"] = tok
 	}
+	exempted := map[envelopeKey]bool{}
 	for _, c := range statusTable() {
 		h, headers := off, map[string]string(nil)
 		switch c.as {
@@ -966,8 +974,83 @@ func TestAccStatusTable(t *testing.T) {
 		if rec.Code != c.expected {
 			t.Errorf("%s %s as %q: status %d, want %d: %s",
 				c.method(), c.path, c.as, rec.Code, c.expected, rec.Body)
+			continue
+		}
+		if c.expected < http.StatusBadRequest {
+			continue
+		}
+		if _, ok := envelopeExempt[envelopeKey{c.route, c.expected}]; ok {
+			exempted[envelopeKey{c.route, c.expected}] = true
+			continue
+		}
+		path, _, _ := strings.Cut(fill.Replace(c.path), "?")
+		if err := support.CheckEnvelope(errorProfileFor(path), rec.Code,
+			rec.Header().Get("Content-Type"), rec.Body.Bytes()); err != nil {
+			t.Errorf("%s %s as %q (route %s): %d: %v", c.method(), c.path, c.as, c.route, rec.Code, err)
 		}
 	}
+	for key, reason := range envelopeExempt {
+		if !exempted[key] {
+			t.Errorf("envelopeExempt %s %d (%s) matches no row of the status table", key.route, key.status, reason)
+		}
+	}
+}
+
+// envelopeKey is a route and the status one of its rows expects.
+type envelopeKey struct {
+	route  string
+	status int
+}
+
+// envelopeExempt are the status rows whose correct answer is not an error
+// envelope, with the reason and its source marker. TestAccStatusTable fails
+// on an entry that matches no row, so an exemption leaves with its row.
+var envelopeExempt = map[envelopeKey]string{
+	// A delete's refusal is the spec's RemoveRepositoryFailureReport, and
+	// the batch's its RepoBulkRemoval reports: [S] RemoveRepositoryServiceImpl
+	// (7.161.26).
+	{"DELETE /artifactory/api/repositories/{repoKey}", 400}: "RemoveRepositoryFailureReport [S]",
+	{"DELETE /artifactory/api/repositories/{repoKey}", 403}: "RemoveRepositoryFailureReport [S]",
+	{"DELETE /artifactory/api/repositories/{repoKey}", 404}: "RemoveRepositoryFailureReport [S]",
+	{"DELETE /artifactory/api/v2/repositories/batch", 400}:  "RepoBulkRemovalFailFastReport [S]",
+	{"DELETE /artifactory/api/v2/repositories/batch", 403}:  "RepoBulkRemovalFailFastReport [S]",
+	// A delete in a virtual repository answers 404 with no body: [S]
+	// DeleteMethod.handle (7.161.26, 75-83).
+	{"DELETE /artifactory/{repoKey}/{filePath}", 404}: "empty 404 of DeleteMethod.handle [S]",
+	// Copy, move and promotion answer the CopyOrMoveResult and promotion
+	// reports' messages list: [D] JFrog's copy, move and promote pages, [I]
+	// for the forbidden targets (transfer.go forbiddenTarget).
+	{"POST /artifactory/api/copy/{srcRepoKey}/{srcFilePath}", 400}:         "CopyOrMoveResult messages [D]",
+	{"POST /artifactory/api/move/{srcRepoKey}/{srcFilePath}", 400}:         "CopyOrMoveResult messages [D]",
+	{"POST /artifactory/api/build/promote/{buildName}/{buildNumber}", 400}: "promotion report messages [D]",
+	// The federation reads and conversion answer their 400 in the spec's
+	// own response bodies, with an empty read model or the failed keys.
+	{"GET /artifactory/api/federation/status/connectionStates/{repoKey}", 400}: "the spec's memberConnections 400 [D]",
+	{"GET /artifactory/api/federation/status/stateList", 400}:                  "the spec's federations 400 [D]",
+	{"GET /artifactory/api/federation/status/stateSummary", 400}:               "the spec's federationStates 400 [D]",
+	{"POST /artifactory/api/federation/convertToLocal", 400}:                   "the spec's failedConversionRepositories 400 [D]",
+	// The legacy token route refuses as TokenRequestException does, with an
+	// OAuth error body: [S] TokenResponseErrorModel.
+	{"POST /artifactory/api/security/token", 400}: "OAuth error of TokenRequestException [S]",
+	// The OAuth endpoints answer RFC 6749 section 5.2 errors, which the
+	// Terraform CLI's login and the native login read [D].
+	{"POST /artifactory/api/oauth2/token", 400}: "RFC 6749 error [D]",
+	{"GET /ui/terraform/oauth2/authorize", 400}: "RFC 6749 error [D]",
+	{"GET /ui/native-login", 400}:               "RFC 6749 error [D]",
+	{"POST /ui/native-login", 400}:              "RFC 6749 error [D]",
+	// service_trust answers {"message": ...}: [S] 7.161.26's service_trust
+	// resources (research 40, section 5; servicetrust.go message).
+	{"POST /artifactory/api/v1/service_trust/pairing/{usecase}", 404}:   "service_trust message [S]",
+	{"PUT /artifactory/api/v1/service_trust/pairing/{usecase}", 400}:    "service_trust message [S]",
+	{"PUT /artifactory/api/v1/service_trust/pairing/{usecase}", 404}:    "service_trust message [S]",
+	{"DELETE /artifactory/api/v1/service_trust/pairing/{usecase}", 400}: "service_trust message [S]",
+	{"DELETE /artifactory/api/v1/service_trust/pairing/{usecase}", 404}: "service_trust message [S]",
+	{"GET /artifactory/api/v1/service_trust/pairings/{usecase}", 404}:   "service_trust message [S]",
+	{"DELETE /artifactory/api/v1/service_trust/revoke/{usecase}", 404}:  "service_trust message [S]",
+	{"POST /artifactory/api/v1/service_trust/exchange", 400}:            "service_trust message [S]",
+	{"POST /access/api/v1/service_trust/pairing/{useCase}", 404}:        "service_trust message [S]",
+	// A HEAD answer has no body (RFC 9110 section 9.3.2).
+	{"HEAD /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}", 404}: "HEAD has no body [D]",
 }
 
 // implementedHandwritten lists the hand-written routes with real handlers,
@@ -980,6 +1063,8 @@ var implementedHandwritten = routeUnion(
 		uploadRoutes,
 		legacyTokenRoutes,
 		descriptorRoutes,
+		probeRoutes,
+		replicationRunRoutes,
 		support.DockerHandwrittenRoutes(),
 		support.NuGetRoutes(),
 		support.NPMRoutes(),
@@ -992,9 +1077,16 @@ var implementedHandwritten = routeUnion(
 	}, partRoutes(func(p statusPart) map[string]bool { return p.handwritten })...)...,
 )
 
+// checksumDeployRoute is deployArtifactByChecksum: the deploy URL's PUT
+// with X-Checksum-Deploy, which the spec names with a /checksum suffix
+// because one path cannot hold two PUT operations. The rows that send that
+// header use it, so the operation's own rows are the ones that prove it.
+const checksumDeployRoute = "PUT /artifactory/{repoKey}/{filePath}/checksum"
+
 // contentRoutes are the item, storage, transfer and archive routes.
 var contentRoutes = map[string]bool{
 	"PUT /artifactory/{repoKey}/{filePath}":                  true,
+	checksumDeployRoute:                                      true,
 	"GET /artifactory/{repoKey}/{filePath}":                  true,
 	"HEAD /artifactory/{repoKey}/{filePath}":                 true,
 	"DELETE /artifactory/{repoKey}/{filePath}":               true,
@@ -1039,6 +1131,23 @@ var descriptorRoutes = map[string]bool{
 	"PATCH /artifactory/api/system/configuration":       true,
 	"GET /artifactory/api/system/configuration":         true,
 	"PUT /artifactory/api/system/configuration/baseUrl": true,
+}
+
+// probeRoutes are the health probes and the usage sink, which the router
+// mounts by hand ahead of authentication.
+var probeRoutes = map[string]bool{
+	"GET /artifactory/api/system/ping":    true,
+	"GET /access/api/v1/system/ping":      true,
+	"GET /access/api/v1/system/readiness": true,
+	"GET /access/api/v1/system/liveness":  true,
+	"POST /artifactory/api/system/usage":  true,
+}
+
+// replicationRunRoutes are the replication status and run-now routes, which
+// take a repository path of any depth and so are mounted by hand.
+var replicationRunRoutes = map[string]bool{
+	"GET /artifactory/api/replication/{repoPath}":          true,
+	"POST /artifactory/api/replication/execute/{repoPath}": true,
 }
 
 // routeUnion is every route in maps.
