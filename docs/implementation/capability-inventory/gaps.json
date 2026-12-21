@@ -416,6 +416,72 @@
       "status": "open"
     },
     {
+      "id": "GAP-CLIENT-0008",
+      "title": "jf package-manager commands that no scenario runs",
+      "current": "served; no `jf` run proves this command. The repositories these wrappers resolve from and publish to answer the native clients' own runs, but no scenario runs the jf wrapper (jf apk, apt, cargo, choco, conan, go, mvnw, nix, nuget, pipenv, pnpm, ruby, yarn, the four PowerShell PSResource commands, jf hugging-face download and upload, jf agent apm install and publish).",
+      "contract": [
+        "docs/research/09-jfrog-cli-compatibility.md",
+        "docs/implementation/package-format-inventory.json"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/jf_commands.feature",
+        "anchor": "each package-manager command of the pinned jf resolves and publishes through artifactweave",
+        "proves": "Each listed jf wrapper runs its native client against artifactweave, resolves or publishes a package and records build-info where the command collects it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-CLIENT-0009",
+      "title": "jf management and utility commands that no scenario runs",
+      "current": "served; no `jf` run proves this command. The operations these commands call are served, but no scenario runs them: jf api, jf stats, jf rt group-delete, users-create, replication-create, replication-delete, git-lfs-clean, podman-push, podman-pull, oc and build-add-dependencies, jf agent plugins delete and search, the jf skills shortcuts of jf agent skills except search, jf worker add-property and jf evd generate-key-pair with its upload of the public key.",
+      "contract": [
+        "docs/research/09-jfrog-cli-compatibility.md"
+      ],
+      "phase": "P28",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/jf_commands.feature",
+        "anchor": "each management command of the pinned jf succeeds against artifactweave",
+        "proves": "Each listed jf command runs against artifactweave and its effect reads back through the API it changes."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-CLIENT-0010",
+      "title": "jf login browser login",
+      "current": "jf login asks the platform for a browser login session under /access/api/v2/authentication/jfrog_client_login/, which has no route, so the command cannot obtain a token.",
+      "contract": [
+        "docs/research/09-jfrog-cli-compatibility.md",
+        "docs/research/10-scope-and-tiers.md"
+      ],
+      "phase": "P21",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/jf_commands.feature",
+        "anchor": "jf login obtains a token through a browser login",
+        "proves": "jf login opens a browser login, the user signs in and jf stores a working access token."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-CLIENT-0011",
+      "title": "jf pl Pipelines commands",
+      "current": "artifactweave has no Pipelines service: jf pl status, sync, sync-status, trigger and version reach no route.",
+      "contract": [
+        "docs/research/10-scope-and-tiers.md"
+      ],
+      "phase": "P40",
+      "depends_on": [],
+      "acceptance": {
+        "path": "test/acceptance/features/jf_commands.feature",
+        "anchor": "jf pl triggers a pipeline and reads its status",
+        "proves": "jf pl version, trigger and status run against the Pipelines contract that P40 chooses, or the commands are recorded as superseded with a named replacement."
+      },
+      "status": "open"
+    },
+    {
       "id": "GAP-DEV-0001",
       "title": "DV-008, DV-205: peering, federation and service trust with Artifactory",
       "current": "Peers only with artifactweave over its own signed protocol; the service-trust token exchange answers 400.",

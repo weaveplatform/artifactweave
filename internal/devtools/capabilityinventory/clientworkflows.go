@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -34,6 +35,7 @@ func (v *validator) clientWorkflowRules() {
 	if !ok {
 		return
 	}
+	v.jfRows(file)
 	src, found, problem := loadFormats(v.root)
 	// formatRules reports a source it cannot read.
 	if !found || problem != "" {
@@ -47,7 +49,12 @@ func (v *validator) clientWorkflowRules() {
 		}
 	}
 	for _, r := range file.Rows {
-		v.clientRow(name, src, sentences, r)
+		// A jf command is no package type's: rules C2 to C6 are about the
+		// format inventory and the recipes, and JFRowProblems holds jf rows
+		// to the command list.
+		if !strings.HasPrefix(r.Subject, jfSubjectPrefix) {
+			v.clientRow(name, src, sentences, r)
+		}
 	}
 	for _, e := range file.ReviewedLimitations {
 		if strings.TrimSpace(e.Reason) == "" {
@@ -96,5 +103,31 @@ func (v *validator) clientRow(file string, src formatSource, sentences map[strin
 	}
 	if ref, ok := r.Attrs["limitation"]; ok && (!sentences[ref] || !strings.HasPrefix(ref, typ+"#")) {
 		v.report(file, r.Subject, "C6: attribute limitation %q matches no limitation sentence of %s", ref, own)
+	}
+}
+
+// jfRows applies the rules of the jf rows that need no command list: a jf
+// row names the list's version it was mapped from in jf_version, no other
+// row has one, and a local_only entry names a path and gives its reason.
+func (v *validator) jfRows(file KindFile) {
+	name := fileOf(clientKind)
+	for _, r := range file.Rows {
+		_, has := r.Attrs["jf_version"]
+		switch jf := strings.HasPrefix(r.Subject, jfSubjectPrefix); {
+		case jf && strings.TrimSpace(r.Attrs["jf_version"]) == "":
+			v.report(name, r.Subject, "a jf row has no attribute jf_version")
+		case !jf && has:
+			v.report(name, r.Subject, "attribute jf_version is for a jf row only")
+		}
+	}
+	for i, e := range file.LocalOnly {
+		subject := jfSubjectPrefix + strings.ReplaceAll(e.Path, " ", "/")
+		if strings.TrimSpace(e.Path) == "" {
+			subject = "local_only[" + strconv.Itoa(i) + "]"
+			v.report(name, subject, "local_only entry has no path")
+		}
+		if strings.TrimSpace(e.Reason) == "" {
+			v.report(name, subject, "local_only entry has no reason")
+		}
 	}
 }

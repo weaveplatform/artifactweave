@@ -36,7 +36,7 @@ ticket that adds it registers it by name in the file table (`Files` in `schema.g
 | `unmapped-*.json` | The guards' [unmapped lists](#unmapped-lists): `unmapped-gaps.json` and `unmapped-clients.json` | Decoded strictly by the guards; only a registered list name is accepted |
 | `changes.json` | The change guard's [change records](#changing-a-row-or-a-gap-when-a-change-record-is-required) | Decoded strictly by the change guard; canonical form; append-only against the merge base |
 | `deviations.json` | The classification of every row of the [deviations register](../deviations.md) | Decoded strictly; every rule of [Deviations](#deviations) |
-| `sources/` | Generated name lists that a guard compares the inventory with. Each is checked for drift by the job that has its tool: `sources/provider-schema.json`, the resource and data source names of the pinned JFrog Terraform providers, by the `terraform` job | Every file under it is valid JSON; the guard that reads a file decodes it strictly |
+| `sources/` | Generated name lists that a guard compares the inventory with. Each is checked for drift by the job that has its tool: `sources/provider-schema.json`, the resource and data source names of the pinned JFrog Terraform providers, by the `terraform` job, and `sources/jf-commands.json`, every command path of the pinned JFrog CLI with its aliases, by the `acceptance` job (see [JFrog CLI commands](#jfrog-cli-commands)) | Every file under it is valid JSON; the guard that reads a file decodes it strictly |
 
 Only derived facts are committed: names, paths, counts and the project's own wording. A
 contract is cited by URL or path and never copied.
@@ -51,7 +51,7 @@ One file per kind. Unknown keys are rejected everywhere.
 | `refusal` | `refusals.json` | `<repository path of a .go file>#<enclosing top-level function>`, the function written `Func` or `(Recv).Method`, or `package` for a package-level declaration | yes | off | `status`; see [Stubs and refusals](#stubs-and-refusals) |
 | `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | `operation`, `deviation`; see [Parity baseline](#parity-baseline) |
 | `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
-| `client-workflow` | `client-workflows.json` | `<package type>/<L, R, V or F>/<publish or install>` for a format cell, which the client guard checks, or `<package type>/limitation/<slug>` for a recorded client limitation that is a gap, the slug in lower case with hyphens. See [Client workflows](#client-workflows) | no | off | `recipe`, `client`, `limitation` |
+| `client-workflow` | `client-workflows.json` | `<package type>/<L, R, V or F>/<publish or install>` for a format cell, which the client guard checks, `<package type>/limitation/<slug>` for a recorded client limitation that is a gap, the slug in lower case with hyphens, or `jf/<segment>(/<segment>)*` for a command of the pinned JFrog CLI. See [Client workflows](#client-workflows) | no | off | `recipe`, `client`, `limitation`, `jf_version` |
 | `provider-resource` | `provider-resources.json` | `jfrog/<provider>/resource/<name>` or `jfrog/<provider>/data/<name>`, the name as the provider spells it | no | off | none |
 | `inert-field` | `inert-fields.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
 | `worker-action` | `worker-actions.json` | `<ACTION NAME>` as the Workers catalogue spells it, aliases included: upper case with underscores | no | on | `ticket`, `scenario`, `phase` (an `absent` row only) |
@@ -142,8 +142,9 @@ one `gap`; an item with several scopes is written as one row per scope.
 | `attrs` | no | String-to-string map. The kind table lists the attribute names each kind allows; any other name is rejected |
 | `note` | no | One line in the project's own words |
 
-A kind file has one kind-level field beside its rows: `reviewed_limitations`, which only the
-`client-workflow` file may carry (see [Client workflows](#client-workflows)).
+A kind file has two kind-level fields beside its rows, which only the `client-workflow` file
+may carry: `reviewed_limitations` (see [Client workflows](#client-workflows)) and `local_only`
+(see [JFrog CLI commands](#jfrog-cli-commands)).
 
 ### Runtime values
 
@@ -593,7 +594,7 @@ The rules apply whenever the format inventory exists under the root:
 
 | Rule | Requirement |
 | --- | --- |
-| C1 | The subject has one of the kind's two forms |
+| C1 | The subject has one of the kind's forms |
 | C2 | `attrs.recipe` is an existing file under `docs/client-recipes/src/` and is the type's own recipe |
 | C3 | A `delivered` row's evidence paths are each the type's `evidence` file, a `virtual_evidence` path of the type, or an `evidence[].path` of its recipe: rule F5 of [Format and class pairs](#format-and-class-pairs) |
 | C4 | The row's type is in the format inventory; `attrs.recipe` is present exactly when the type has a recipe source |
@@ -601,12 +602,45 @@ The rules apply whenever the format inventory exists under the root:
 | C6 | `attrs.limitation` is the reference of a limitation sentence of the type's recipe |
 | C7 | Each `reviewed_limitations` entry has a non-empty `reason` and a `ref` that is the reference of a limitation sentence of a recipe |
 
+Rules C2 to C6 do not apply to a `jf/` row, which is no package type's.
+
+### JFrog CLI commands
+
+`sources/jf-commands.json` lists every command path of the pinned `jf`
+(`.github/actions/jfrog-cli/action.yml`) as `{"client": "jf", "version": "…", "commands":
+[{"path": "rt upload", "aliases": ["u"]}, …]}`, sorted by path. It is generated from the binary
+and never edited by hand: `go run ./tools/capabilityinventory -jf-commands <jf>` walks
+`jf --help` and `jf <path> --help` for every name the help lists, recording each leaf and each
+namespace whose own options hold more than `--help` (`jf api`). The `acceptance` job's step
+`JFrog CLI command inventory` runs the same walk with `-check` against the binary the action
+installs, and fails, naming each path, when the list is stale; a `jf` bump therefore cannot
+merge until the list is regenerated and every new command is mapped.
+
+Each command path has exactly one row `jf/<path with slashes>` (`jf/rt/upload`) or one
+`local_only` entry, and nothing names a path the list lacks:
+
+- a command a scenario runs is `delivered`, its evidence the feature file and the scenario's
+  exact title; the scenario has a step `I run jf "…"`, `I run jf Python "…"`,
+  `I run jf dotnet client "…"`, `within <n> seconds jf "…"` or `I run jf setup apt "…"` (which
+  runs `jf setup`) whose command line starts with the path, its last name given by name or alias;
+- a command no scenario runs whose calls are served is `partial` with a gap whose `current`
+  says "served; no `jf` run proves this command";
+- a command whose calls are not served is `absent`, `refused` or `partial` with the gap that
+  the call's `operation` row cites, or a `CLIENT` gap where no row does;
+- a completion, configuration-only, plugin-management or help command that makes no call to
+  the platform is a `local_only` entry `{"path": "<command path>", "reason": "<one line>"}`
+  and has no row.
+
+Every `jf/` row carries `attrs.jf_version`, the list's `version`; no other row does.
+`TestUnitEveryJFCommandHasARow` holds the rows to the list on every OS; `-check` rejects a `jf/`
+row without `jf_version` and a `local_only` entry without a path or reason.
+
 ## Canonical form
 
 Two-space indent; rows sorted by `subject` and gaps by `id`; the keys of a row and of a gap in
 the order of the field tables above (a row: `subject`, `schema`, `runtime`, `gap`, `evidence`,
 `covered_by`, `attrs`, `note`); `attrs` keys sorted by name; `reviewed_limitations` after
-`rows`, sorted by `ref`; empty optional fields omitted; one trailing newline. `-check` fails
+`rows`, sorted by `ref`, then `local_only`, sorted by `path`; empty optional fields omitted; one trailing newline. `-check` fails
 when a file is not byte-identical to its canonical form. `make capability-inventory` rewrites
 every file in it.
 

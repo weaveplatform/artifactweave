@@ -2508,6 +2508,1957 @@
       }
     },
     {
+      "subject": "jf/Install-PSResource",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/Publish-PSResource",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/Save-PSResource",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/Update-PSResource",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/access-token-create",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/oidc.feature",
+          "anchor": "A transient user from an exchange mints its own token with jf atc, which downloads as the exchanged token does"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/agent/apm/install",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/agent/apm/publish",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/agent/plugins/delete",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/agent/plugins/install",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/agent_plugins_clients.feature",
+          "anchor": "install v1, publish v2 and update Cursor"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/agent/plugins/list",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/agent_plugins_clients.feature",
+          "anchor": "install v1, publish v2 and update Cursor"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/agent/plugins/publish",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/agent_plugins.feature",
+          "anchor": "publish a multi-harness plugin and read both indexes"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/agent/plugins/search",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/agent/plugins/update",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/agent_plugins_clients.feature",
+          "anchor": "install v1, publish v2 and update Cursor"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/agent/skills/delete",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/skills.feature",
+          "anchor": "publish, list, search, install and delete a skill"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/agent/skills/install",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/skills.feature",
+          "anchor": "publish, list, search, install and delete a skill"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/agent/skills/list",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/skills.feature",
+          "anchor": "publish, list, search, install and delete a skill"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/agent/skills/publish",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/skills.feature",
+          "anchor": "publish, list, search, install and delete a skill"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/agent/skills/search",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/skills.feature",
+          "anchor": "publish, list, search, install and delete a skill"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/agent/skills/update",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/skills.feature",
+          "anchor": "publish, list, search, install and delete a skill"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/api",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apk",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/app-create",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/app-delete",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/app-export",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/app-import",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/app-update",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/package-bind",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/package-unbind",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/ping",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/version-create",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/version-delete",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/version-delete-remote",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/version-distribute",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/version-export",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/version-import",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/version-promote",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/version-release",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/version-rollback",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/version-update",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apptrust/version-update-sources",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0002",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/apt",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/audit",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-SEC-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/build-scan",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-SEC-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/cargo",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/choco",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/conan",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/config/add",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/jfrog_cli.feature",
+          "anchor": "jf config add with a dummy token does not contact the server"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/curation-audit",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-SEC-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/docker",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/registry_clients.feature",
+          "anchor": "jf docker push and pull record build-info"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/dotnet",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/nuget_exit.feature",
+          "anchor": "<dotnet> publishes and restores with JFrog native build-info"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/ds/release-bundle-create",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/release_bundles.feature",
+          "anchor": "jf ds rbc creates a version, jf ds rbu changes it and jf ds rbdel deletes it"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/ds/release-bundle-delete",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/release_bundles.feature",
+          "anchor": "jf ds rbc creates a version, jf ds rbu changes it and jf ds rbdel deletes it"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/ds/release-bundle-distribute",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/release_bundles.feature",
+          "anchor": "jf ds rbd without a paired edge is refused"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/ds/release-bundle-sign",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/release_bundles.feature",
+          "anchor": "jf ds rbs signs a version and the server stores it"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/ds/release-bundle-update",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/release_bundles.feature",
+          "anchor": "jf ds rbc creates a version, jf ds rbu changes it and jf ds rbdel deletes it"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/evd/create-evidence",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0003",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/evd/generate-key-pair",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/evd/get-evidence",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0003",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/evd/verify-evidence",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-GOV-0003",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/exchange-oidc-token",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/oidc.feature",
+          "anchor": "jf eot exchanges a CI token for an access token that downloads through its mapping's group"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/go",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/go-config",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/go.feature",
+          "anchor": "jf go-publish with a build and jf rt bp, then go downloads and builds against it"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/go-publish",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/go.feature",
+          "anchor": "jf go-publish with a build and jf rt bp, then go downloads and builds against it"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/gradle",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/maven.feature",
+          "anchor": "jf gradle publishes through <class> with a build, and jf rt bp publishes it"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/gradle-config",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/maven.feature",
+          "anchor": "jf gradle publishes through <class> with a build, and jf rt bp publishes it"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/helm",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/helm_oci.feature",
+          "anchor": "jf helm push publishes a build-info naming the chart"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/hugging-face/download",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/hugging-face/upload",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/login",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-CLIENT-0010",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/malicious-scan",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-SEC-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/mc/jpd-add",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/mc/jpd-delete",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/mc/license-acquire",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/mc/license-deploy",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/mc/license-release",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/mvn",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/maven.feature",
+          "anchor": "jf mvn deploys a release and a snapshot through <class> with a build, and jf rt bp publishes it"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/mvn-config",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/maven.feature",
+          "anchor": "jf mvn deploys a release and a snapshot through <class> with a build, and jf rt bp publishes it"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/mvnw",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/nix",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/npm",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/npm_search_auth.feature",
+          "anchor": "jf npm install with a user name and password asks api/npm/auth for npm's credentials"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/npm-config",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/npm_search_auth.feature",
+          "anchor": "jf npm install with a user name and password asks api/npm/auth for npm's credentials"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/nuget",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/pip",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/pypi_uploads.feature",
+          "anchor": "JFrog twine and pip publish artifact and dependency build records"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/pip-config",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/pypi_uploads.feature",
+          "anchor": "JFrog twine and pip publish artifact and dependency build records"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/pipenv",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/pl/status",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-CLIENT-0011",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/pl/sync",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-CLIENT-0011",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/pl/sync-status",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-CLIENT-0011",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/pl/trigger",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-CLIENT-0011",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/pl/version",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-CLIENT-0011",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/pnpm",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/poetry",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/pypi_uploads.feature",
+          "anchor": "JFrog Poetry publishes an artifact build record"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/poetry-config",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/pypi_uploads.feature",
+          "anchor": "JFrog Poetry publishes an artifact build record"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/release-bundle-annotate",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DIST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/release-bundle-create",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DIST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/release-bundle-delete-local",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DIST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/release-bundle-delete-remote",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DIST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/release-bundle-distribute",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DIST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/release-bundle-export",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DIST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/release-bundle-finalize",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DIST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/release-bundle-import",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DIST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/release-bundle-promote",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DIST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/release-bundle-search",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DIST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/release-bundle-update",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-DIST-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/build-add-dependencies",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/build-append",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/builds.feature",
+          "anchor": "jf rt ba appends a published build to the next one"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/build-clean",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/builds.feature",
+          "anchor": "jf rt u with a build, jf rt bp, and jf rt bp --overwrite"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/build-collect-env",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/workers_integrated.feature",
+          "anchor": "one jf session fires every produced action's worker once on <backend>"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/build-discard",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/builds.feature",
+          "anchor": "jf rt bpr promotes a build and jf rt bdi discards its old runs"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/build-docker-create",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/registry_clients.feature",
+          "anchor": "jf rt build-docker-create records an image crane pushed"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/build-promote",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/builds.feature",
+          "anchor": "jf rt bpr promotes a build and jf rt bdi discards its old runs"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/build-publish",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/builds.feature",
+          "anchor": "jf rt u with a build, jf rt bp, and jf rt bp --overwrite"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/copy",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/copy_move.feature",
+          "anchor": "jf rt cp and jf rt mv, with a dry run"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/curl",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/workers_integrated.feature",
+          "anchor": "one jf session fires every produced action's worker once on <backend>"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/delete",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/aql_roots.feature",
+          "anchor": "jf rt s finds the files, and jf rt dl and jf rt del pass the root over"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/delete-props",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/storage.feature",
+          "anchor": "jf rt sp and jf rt delp on the repository itself"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/direct-download",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/generic_remote.feature",
+          "anchor": "jf rt direct-download through a virtual takes a local copy before the remote cache"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/docker-promote",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/docker.feature",
+          "anchor": "jf rt docker-promote copies, renames and moves an image"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/download",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/aql_roots.feature",
+          "anchor": "jf rt s finds the files, and jf rt dl and jf rt del pass the root over"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/git-lfs-clean",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/group-add-users",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/security.feature",
+          "anchor": "jf rt group-create, user-create, group-add-users and users-delete"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/group-create",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/security.feature",
+          "anchor": "jf rt group-create, user-create, group-add-users and users-delete"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/group-delete",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/move",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/copy_move.feature",
+          "anchor": "jf rt cp and jf rt mv, with a dry run"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/oc",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/permission-target-create",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/permissions.feature",
+          "anchor": "jf rt permission-target-create, -update and -delete"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/permission-target-delete",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/permissions.feature",
+          "anchor": "jf rt permission-target-create, -update and -delete"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/permission-target-update",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/permissions.feature",
+          "anchor": "jf rt permission-target-create, -update and -delete"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/ping",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/jfrog_cli.feature",
+          "anchor": "jf rt ping"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/podman-pull",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/podman-push",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/replication-create",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/replication-delete",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/repo-create",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/repositories.feature",
+          "anchor": "jf rt repo-create, repo-update and repo-delete from templates"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/repo-delete",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/repositories.feature",
+          "anchor": "jf rt repo-create, repo-update and repo-delete from templates"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/repo-update",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/repositories.feature",
+          "anchor": "jf rt repo-create, repo-update and repo-delete from templates"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/search",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/aql_roots.feature",
+          "anchor": "jf rt s finds the files, and jf rt dl and jf rt del pass the root over"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/set-props",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/storage.feature",
+          "anchor": "jf rt sp and jf rt delp on the repository itself"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/transfer-config",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-OPS-0005",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/transfer-config-merge",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-OPS-0005",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/transfer-files",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EST-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/transfer-plugin-install",
+      "schema": "not-applicable",
+      "runtime": "absent",
+      "gap": "GAP-EST-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/upload",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/artifacts.feature",
+          "anchor": "jf rt u through a virtual repository"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/user-create",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/identity_exit.feature",
+          "anchor": "A user, group and permission target made with jf read through tokens, and a repository-scoped token reads only its repository"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/users-create",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/rt/users-delete",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/security.feature",
+          "anchor": "jf rt group-create, user-create, group-add-users and users-delete"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/ruby",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/sbom-enrich",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-SEC-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/scan",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-SEC-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/setup",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/debian.feature",
+          "anchor": "jf setup apt --import-key installs the repository's signing key"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/skills/delete",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/skills/install",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/skills/list",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/skills/publish",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/skills/search",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/searches.feature",
+          "anchor": "jf skills search --prop finds a skill through the property search"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/skills/update",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/stats",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/terraform",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/terraform_publish.feature",
+          "anchor": "publish two modules and a build, then initialize one"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/terraform-config",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/terraform_publish.feature",
+          "anchor": "publish two modules and a build, then initialize one"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/twine",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/pypi_uploads.feature",
+          "anchor": "JFrog twine and pip publish artifact and dependency build records"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/worker/add-property",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0009",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/worker/add-secret",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/workers.feature",
+          "anchor": "jf worker add-secret stores a secret that never comes back on <backend>"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/worker/deploy",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/workers.feature",
+          "anchor": "jf worker deploys, lists and undeploys a worker on <backend>"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/worker/edit-schedule",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/workers.feature",
+          "anchor": "jf worker edit-schedule runs a worker at the next minute on <backend>"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/worker/execute",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/workers.feature",
+          "anchor": "jf worker counts state, tests, fails and reruns a worker on <backend>"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/worker/execution-history",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/workers.feature",
+          "anchor": "jf worker counts state, tests, fails and reruns a worker on <backend>"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/worker/init",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/workers.feature",
+          "anchor": "jf worker init scaffolds a GENERIC_EVENT worker"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/worker/list",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/workers.feature",
+          "anchor": "jf worker deploys, lists and undeploys a worker on <backend>"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/worker/list-event",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/workers.feature",
+          "anchor": "jf worker list-event lists the catalogue's actions"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/worker/test-run",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/workers_execution.feature",
+          "anchor": "jf worker test-runs, deploys, executes and lists a worker's runs on <backend>"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/worker/undeploy",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "test/acceptance/features/workers.feature",
+          "anchor": "jf worker deploys, lists and undeploys a worker on <backend>"
+        }
+      ],
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/xr/curl",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-SEC-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/xr/status",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-SEC-0004",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
+      "subject": "jf/yarn",
+      "schema": "not-applicable",
+      "runtime": "partial",
+      "gap": "GAP-CLIENT-0008",
+      "attrs": {
+        "jf_version": "2.131.0"
+      }
+    },
+    {
       "subject": "luarocks/F/install",
       "schema": "not-applicable",
       "runtime": "delivered",
@@ -4788,6 +6739,148 @@
     {
       "ref": "vcs#a9733cdb3845",
       "reason": "A description of selected-file caching and how to refresh it."
+    }
+  ],
+  "local_only": [
+    {
+      "path": "api docs describe",
+      "reason": "reads the OpenAPI spec embedded in the binary; no call to the platform"
+    },
+    {
+      "path": "api docs search",
+      "reason": "searches the OpenAPI spec embedded in the binary; no call to the platform"
+    },
+    {
+      "path": "completion bash",
+      "reason": "prints a shell completion script; no call to the platform"
+    },
+    {
+      "path": "completion fish",
+      "reason": "prints a shell completion script; no call to the platform"
+    },
+    {
+      "path": "completion zsh",
+      "reason": "prints a shell completion script; no call to the platform"
+    },
+    {
+      "path": "conan-config",
+      "reason": "configuration only: writes the project's jf build configuration file"
+    },
+    {
+      "path": "config edit",
+      "reason": "edits a stored server configuration in the local jf home; no call to the platform"
+    },
+    {
+      "path": "config export",
+      "reason": "prints a stored server configuration as a token; no call to the platform"
+    },
+    {
+      "path": "config import",
+      "reason": "stores a server configuration from a token; no call to the platform"
+    },
+    {
+      "path": "config remove",
+      "reason": "removes a stored server configuration; no call to the platform"
+    },
+    {
+      "path": "config show",
+      "reason": "prints the stored server configurations; no call to the platform"
+    },
+    {
+      "path": "config use",
+      "reason": "chooses the default stored server configuration; no call to the platform"
+    },
+    {
+      "path": "dotnet-config",
+      "reason": "configuration only: writes the project's jf build configuration file"
+    },
+    {
+      "path": "generate-summary-markdown",
+      "reason": "writes a Markdown summary of commands recorded on this machine; no call to the platform"
+    },
+    {
+      "path": "help",
+      "reason": "prints help; no call to the platform"
+    },
+    {
+      "path": "ide setup",
+      "reason": "configuration only: writes an IDE's settings to resolve through a repository URL given as an argument"
+    },
+    {
+      "path": "mcp install",
+      "reason": "configuration only: configures a local AI agent to reach JFrog's hosted MCP server, not the platform"
+    },
+    {
+      "path": "mcp show",
+      "reason": "prints a local AI agent's MCP configuration; no call to the platform"
+    },
+    {
+      "path": "mcp uninstall",
+      "reason": "removes a local AI agent's MCP configuration; no call to the platform"
+    },
+    {
+      "path": "nuget-config",
+      "reason": "configuration only: writes the project's jf build configuration file"
+    },
+    {
+      "path": "options",
+      "reason": "prints the environment variables jf reads; no call to the platform"
+    },
+    {
+      "path": "pipenv-config",
+      "reason": "configuration only: writes the project's jf build configuration file"
+    },
+    {
+      "path": "plugin install",
+      "reason": "plugin management: installs a jf plugin from JFrog's plugin registry, not from the platform"
+    },
+    {
+      "path": "plugin publish",
+      "reason": "plugin management: publishes a jf plugin to a plugin registry, not a platform operation"
+    },
+    {
+      "path": "plugin uninstall",
+      "reason": "plugin management: removes a locally installed jf plugin"
+    },
+    {
+      "path": "pnpm-config",
+      "reason": "configuration only: writes the project's jf build configuration file"
+    },
+    {
+      "path": "rt build-add-git",
+      "reason": "adds the local Git revision to locally collected build-info; no call to the platform"
+    },
+    {
+      "path": "rt nuget-deps-tree",
+      "reason": "prints a .NET solution's dependency tree from local files; no call to the platform"
+    },
+    {
+      "path": "rt permission-target-template",
+      "reason": "writes a permission target JSON template locally; no call to the platform"
+    },
+    {
+      "path": "rt replication-template",
+      "reason": "writes a replication JSON template locally; no call to the platform"
+    },
+    {
+      "path": "rt repo-template",
+      "reason": "writes a repository JSON template locally; no call to the platform"
+    },
+    {
+      "path": "rt transfer-settings",
+      "reason": "configuration only: stores the local settings of jf rt transfer-files"
+    },
+    {
+      "path": "ruby-config",
+      "reason": "configuration only: writes the project's jf build configuration file"
+    },
+    {
+      "path": "xr offline-update",
+      "reason": "downloads Xray's vulnerability database from JFrog's update service for an air-gapped Xray; no call to the platform"
+    },
+    {
+      "path": "yarn-config",
+      "reason": "configuration only: writes the project's jf build configuration file"
     }
   ]
 }

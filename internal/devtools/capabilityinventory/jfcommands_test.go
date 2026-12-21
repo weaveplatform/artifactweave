@@ -99,7 +99,7 @@ OPTIONS:
 `},
 		// The wrapped client is not on the walker's PATH.
 		"agent apm install --help": {Out: "[Error] apm install failed: exec: \"apm\": executable file not found in $PATH\n", Exit: 1},
-		"agent apm help install":    leaf("agent apm install", "Install APM packages."),
+		"agent apm help install":   leaf("agent apm install", "Install APM packages."),
 		"api --help": {Out: `NAME:
    jf api - Invoke a JFrog Platform HTTP API.
 
@@ -161,7 +161,8 @@ func buildJFStub(t *testing.T) func(pages map[string]stubPage) string {
 		name += ".exe"
 	}
 	built := filepath.Join(t.TempDir(), name)
-	build := exec.Command("go", "build", "-o", built, "./testdata/jfstub")
+	build := exec.Command("go", "build", "-o", built, "./internal/devtools/capabilityinventory/testdata/jfstub")
+	build.Dir = repopath.Root(t)
 	build.Env = append(os.Environ(), "GOWORK=off", "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build the jf stub: %v\n%s", err, out)

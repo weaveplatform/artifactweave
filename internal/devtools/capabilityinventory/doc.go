@@ -36,6 +36,8 @@
 //     api/parity-baseline.json, under the root: the operations sync reads
 //     all three, and the ledger resolves as evidence for a route it records
 //     as implemented or as a hand-written override.
+//   - A jf binary (WalkJF), which it runs offline for its help pages, and
+//     the committed command list sources/jf-commands.json (ReadJFCommands).
 //
 // # Outputs
 //
@@ -63,6 +65,10 @@
 //     -sync.
 //   - Row.Mapped and Inventory.Row: the one definition of a mapped row, and
 //     the lookup the guards share.
+//   - WalkJF, WriteJFCommands and JFCommandsDrift: the pinned jf's command
+//     list walked from the binary, written, and compared with the committed
+//     one by path; JFRowProblems: the jf rows of client-workflows.json
+//     against the list and the feature files.
 //
 // # Invariants
 //
@@ -95,6 +101,8 @@
 //     of a native client using a repository of that class, in a file the
 //     format's own guards watch (F5). Sync never changes a decision: it sets
 //     runtime and evidence only on a row it creates, and never deletes one.
+//   - A jf help page the walker cannot read is an error naming the path,
+//     never an empty list, and the list is only ever written by the walk.
 //   - Problems and the generated Markdown use forward slashes and hold no
 //     date and no commit, so they are the same on every OS and every run.
 //
@@ -111,6 +119,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2549
 //   - https://github.com/weaveplatform/artifactweave/issues/2556
 //   - https://github.com/weaveplatform/artifactweave/issues/2550
+//   - https://github.com/weaveplatform/artifactweave/issues/2555
 //
 // # Status
 //
@@ -139,7 +148,9 @@
 // (Kind.AttrForms), and the gaps of every stub and refusal. INV-04 (#2550)
 // adds the parity sync, the operation and deviation attributes of a
 // parity-exception row with their rules, and the gap of every entry of
-// the parity baseline.
+// the parity baseline. INV-06b (#2555) adds the jf command walker, the
+// committed command list, the jf/ subject form, jf_version and local_only,
+// and a row or local_only entry for every command of the pinned jf.
 // The other rows arrive with the other P20 tickets.
 //
 // # Testing
@@ -151,6 +162,10 @@
 //     F5 and C1 to C7 included.
 //   - TestUnitClientWorkflowRules: a valid client-workflow file and the
 //     faults of rules C2 to C7 the reject cases do not show.
+//   - TestUnitJFCommandTreeWalks, TestUnitJFCommandsCheckReportsDrift: the
+//     walker over a stub jf and its failures, and the drift by path.
+//   - TestUnitEveryJFCommandHasARow: every command of the committed list has
+//     one row or local_only entry, and its four faults.
 //   - TestUnitClientCellsLeaveTheUnmappedList: the committed client list
 //     holds no client-workflow key.
 //   - TestUnitEveryRecipeLimitationIsReviewed: each recipe limitation

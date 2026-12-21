@@ -75,6 +75,9 @@ type KindFile struct {
 	// ReviewedLimitations is the kind-level list of a kind whose table entry
 	// sets ReviewedLimitations: the recorded limitations that are no gap.
 	ReviewedLimitations []ReviewedLimitation `json:"reviewed_limitations,omitempty"`
+	// LocalOnly is the kind-level list of a kind whose table entry sets
+	// LocalOnly: the jf commands that make no server call and have no row.
+	LocalOnly []LocalOnly `json:"local_only,omitempty"`
 }
 
 // ReviewedLimitation is a recorded client limitation that is not a gap: a
@@ -187,6 +190,9 @@ type Kind struct {
 	// ReviewedLimitations says whether the kind's file may carry the
 	// kind-level field reviewed_limitations.
 	ReviewedLimitations bool
+	// LocalOnly says whether the kind's file may carry the kind-level field
+	// local_only.
+	LocalOnly bool
 }
 
 // anySubject is the pattern of a kind whose subject form a later ticket
@@ -255,14 +261,22 @@ var Kinds = []Kind{
 		Name: "client-workflow",
 		File: "client-workflows.json",
 		// A publish or install cell of the format inventory, which the client
-		// guard checks, or a recorded client limitation that is a gap, named
-		// by a lower-case slug.
-		Subject:     regexp.MustCompile(`^[a-z0-9]+/([LRVF]/(publish|install)|limitation/[a-z0-9]+(-[a-z0-9]+)*)$`),
-		SubjectForm: "<package type>/<L, R, V or F>/<publish or install>, or <package type>/limitation/<slug>",
+		// guard checks, a recorded client limitation that is a gap, named by
+		// a lower-case slug, or a command of the pinned jf, its path with
+		// slashes (jf/rt/upload). A jf name may be mixed case
+		// (Install-PSResource).
+		Subject: regexp.MustCompile(
+			`^([a-z0-9]+/([LRVF]/(publish|install)|limitation/[a-z0-9]+(-[a-z0-9]+)*)|jf(/[A-Za-z0-9][A-Za-z0-9_.-]*)+)$`,
+		),
+		SubjectForm: "<package type>/<L, R, V or F>/<publish or install>, <package type>/limitation/<slug>, " +
+			"or jf/<segment>(/<segment>)*",
 		// recipe is the type's recipe source, client the format inventory's
-		// client and limitation a sentence reference (LimitationRef).
-		Attrs:               []string{"client", "limitation", "recipe"},
+		// client and limitation a sentence reference (LimitationRef);
+		// jf_version, required on a jf row, is the version of the command
+		// list the row was mapped from.
+		Attrs:               []string{"client", "jf_version", "limitation", "recipe"},
 		ReviewedLimitations: true,
+		LocalOnly:           true,
 	},
 	{
 		Name: "provider-resource",
@@ -343,6 +357,10 @@ var Files = []FileEntry{
 	// The classification of the deviations register; CheckDeviations
 	// decodes it strictly and owns its rules.
 	{Name: DeviationsFile, Form: FormJSON},
+	// The pinned jf's command list, which WalkJF writes and the acceptance
+	// job checks against the binary; listed apart from sources/ so a rename
+	// of it is a change to this table.
+	{Name: JFCommandsFile, Form: FormJSON},
 	{Name: "sources/", Form: FormJSON},
 }
 
