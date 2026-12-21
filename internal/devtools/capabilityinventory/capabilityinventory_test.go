@@ -866,6 +866,20 @@ func TestUnitValidateRejects(t *testing.T) {
 			want: "inert-fields.json: reviewed_notes[0]: reason is empty",
 		},
 		{
+			name: "an inert-field source outside xsd, yaml and both",
+			mutate: func(f *fixture) {
+				f.addRow("inert-field", inertField("descriptor/xrayConfig", RuntimeRefused, map[string]string{"source": "json"}))
+			},
+			want: `descriptor/xrayConfig: attribute "source" is "json"; it is xsd or yaml or both`,
+		},
+		{
+			name: "a refused inert-field row that is not a descriptor section or field",
+			mutate: func(f *fixture) {
+				f.addRow("inert-field", inertField("repository/xrayIndex", RuntimeRefused, nil))
+			},
+			want: "repository/xrayIndex: runtime refused is allowed only on descriptor/<section> or descriptor/<section>.<field path>",
+		},
+		{
 			name: "a file not in canonical form",
 			after: func(t *testing.T, root string) {
 				edit(t, root, gapsJSON, "  \"schema\": 1,", "    \"schema\": 1,")
@@ -1165,9 +1179,9 @@ func TestUnitKindTable(t *testing.T) {
 			"parity-exception": {
 				attrs: []string{"deviation", "operation"},
 			},
-			// INV-08 completes inert-field.
+			// INV-08 completes inert-field and INV-08b adds source.
 			"inert-field": {
-				attrs:    []string{"disposition", "evidence_class", "reader"},
+				attrs:    []string{"disposition", "evidence_class", "reader", "source"},
 				runtimes: map[string][]string{"disposition": {RuntimeDelivered}, "reader": {RuntimeDelivered}},
 				unit:     true,
 			},
@@ -1234,6 +1248,9 @@ func TestUnitKindTable(t *testing.T) {
 		{"inert-field", "worker/version", true},
 		{"inert-field", "request/POST /artifactory/api/system/usage", true},
 		{"inert-field", "xrayIndex", false},
+		{"inert-field", "descriptor/xrayConfig", true},
+		{"inert-field", "descriptor/security.ldapSettings.search.managerDn", true},
+		{"inert-field", "descriptor/", false},
 		{"consumer", " padded", false},
 		{"consumer", "", false},
 	} {

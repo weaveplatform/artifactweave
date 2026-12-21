@@ -279,14 +279,15 @@ var Kinds = []Kind{
 		Subject: regexp.MustCompile(`^(repository/[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*` +
 			`(@(local|remote|virtual|federated)(/[a-z0-9]+)?)?` +
 			`|(build-info|worker)/[A-Za-z][A-Za-z0-9_.]*` +
-			`|request/[A-Z]+ /\S*)$`),
+			`|request/[A-Z]+ /\S*` +
+			`|descriptor/[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*)$`),
 		SubjectForm: "repository/<field path>[@<class>[/<package type>]], build-info/<field>, " +
-			"worker/<field> or request/<METHOD> <path>",
+			"worker/<field>, request/<METHOD> <path>, descriptor/<section> or descriptor/<section>.<field path>",
 		// reader is the code that acts on a delivered field, or derives a
 		// derived one; disposition marks a field the code derives and never
 		// stores; evidence_class is the class of the intended behaviour's
 		// source.
-		Attrs:        []string{"disposition", "evidence_class", "reader"},
+		Attrs:        []string{"disposition", "evidence_class", "reader", "source"},
 		AttrRuntimes: map[string][]string{"disposition": {RuntimeDelivered}, "reader": {RuntimeDelivered}},
 		AttrValues: map[string][]string{
 			"disposition":    {"derived"},
