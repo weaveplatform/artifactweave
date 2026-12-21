@@ -2,8 +2,10 @@ package notificationshttp
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,6 +20,7 @@ import (
 	eventgen "github.com/weaveplatform/artifactweave/internal/platform/gen/event"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
+	eventclient "github.com/weaveplatform/artifactweave/pkg/client/event"
 )
 
 type fakeTester struct {
@@ -191,6 +194,59 @@ func TestAccWebhookTroubleshootingFetch(t *testing.T) {
 	h.want(h.do(http.MethodGet, "troubleshooting?start=0&count=1", "", ""), http.StatusForbidden)
 	if h.scopes[len(h.scopes)-1] != kernel.ScopeRead {
 		t.Errorf("scopes %v", h.scopes)
+	}
+}
+
+// The generated event client reads a bounded troubleshooting fetch of 0, 1
+// and 2 stored records, one JSON record per line, and gives every record
+// back (#2597).
+func TestAccWebhookTroubleshootingThroughGeneratedClient(t *testing.T) {
+	for _, n := range []int{0, 1, 2} {
+		t.Run(fmt.Sprintf("%d records", n), func(t *testing.T) {
+			h := newDeliveryHarness(t)
+			h.want(h.do(http.MethodPost, "subscriptions", "application/json", testBody), http.StatusCreated)
+			for i := range n {
+				h.record("probe", fmt.Sprintf("https://hooks.example/%d", i), i+1)
+			}
+			server := httptest.NewServer(h.router)
+			t.Cleanup(server.Close)
+			client, err := eventclient.NewClientWithResponses(server.URL+"/event", eventclient.WithHTTPClient(server.Client()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			start, count := int64(0), 10
+			res, err := client.StreamWebhookTroubleshootingWithResponse(t.Context(),
+				&eventclient.StreamWebhookTroubleshootingParams{Start: &start, Count: &count})
+			if err != nil {
+				t.Fatalf("the generated client failed: %v", err)
+			}
+			if res.StatusCode() != http.StatusOK || res.HTTPResponse.Header.Get("Content-Type") != "application/json" {
+				t.Fatalf("%d %s: %s", res.StatusCode(), res.HTTPResponse.Header.Get("Content-Type"), res.Body)
+			}
+			records, err := res.Records()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(records) != n {
+				t.Fatalf("%d records, want %d: %s", len(records), n, res.Body)
+			}
+			for i, r := range records {
+				if r.Timestamp == nil || *r.Timestamp != int64(i+1)*60000 || r.Request == nil || r.Request.Url == nil ||
+					*r.Request.Url != fmt.Sprintf("https://hooks.example/%d", i) {
+					t.Errorf("record %d: %s", i, res.Body)
+				}
+			}
+			// The client's record type is written by hand; a field the
+			// server sends and the type lacks fails here.
+			dec := json.NewDecoder(bytes.NewReader(res.Body))
+			dec.DisallowUnknownFields()
+			for dec.More() {
+				var r eventclient.TroubleshootingRecord
+				if err := dec.Decode(&r); err != nil {
+					t.Fatalf("the client's record type: %v", err)
+				}
+			}
+		})
 	}
 }
 

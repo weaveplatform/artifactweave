@@ -1,0 +1,18 @@
+# Overlay applied by oapi-codegen to api/event.openapi.yaml for the generated
+# event client only (api/oapi-client-event.yaml); the spec and the server are
+# left as they are.
+#
+# streamWebhookTroubleshooting answers application/json carrying zero or more
+# JSON records, one per line, as JFrog documents, while the spec, like
+# JFrog's, declares one object. With that schema ClientWithResponses
+# json.Unmarshals the body and fails on an empty stream or on two or more
+# records. Without it the client leaves the body raw in Body, and
+# ReadTroubleshootingRecords in pkg/client/event splits it (#2597).
+overlay: 1.0.0
+info:
+  title: event client overlay
+  version: 1.0.0
+actions:
+  - target: "$.paths['/api/v1/troubleshooting'].get.responses['200'].content['application/json'].schema"
+    description: The 200 body is newline-separated records, not one JSON value.
+    remove: true

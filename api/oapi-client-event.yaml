@@ -8,3 +8,7 @@ output-options:
   skip-prune: true
   exclude-tags:
     - handwritten
+  # Drops the 200 schema of streamWebhookTroubleshooting, whose body is
+  # newline-separated records (see the overlay file).
+  overlay:
+    path: api/oapi-client-event-overlay.yaml
