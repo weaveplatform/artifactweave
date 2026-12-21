@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.7.0](https://github.com/weaveplatform/artifactweave/compare/v0.6.0...v0.7.0) (2026-12-21)
+
+
+### Features
+
+* add instance clone and diverged distribution recovery, and match Artifactory 7.161.26 on Terraform state, hardFail remotes and key pairs ([#2518](https://github.com/weaveplatform/artifactweave/issues/2518)) ([1f9caf5](https://github.com/weaveplatform/artifactweave/commit/1f9caf578a4cb6c3db1d16120583dd52d3777899))
+* add project-scoped remotes, webhook delivery and Smart Archive restore, and fix cleanup path and age criteria ([#2521](https://github.com/weaveplatform/artifactweave/issues/2521)) ([741ac93](https://github.com/weaveplatform/artifactweave/commit/741ac93aa45469488df6136f4722af6486fceb22))
+* **inventory:** add the capability inventory schema and its checker ([#2569](https://github.com/weaveplatform/artifactweave/issues/2569)) ([84058c3](https://github.com/weaveplatform/artifactweave/commit/84058c319a90aa3953e0de6eeed73323a8801dd5))
+* **inventory:** generate the capability roadmap and the phase gaps page from the inventory ([#2606](https://github.com/weaveplatform/artifactweave/issues/2606)) ([536df81](https://github.com/weaveplatform/artifactweave/commit/536df8189b4f8845db2e066c55dec0ba1fb4d90e))
+* **inventory:** inventory every operation, route binding, refusal and parity exception ([#2592](https://github.com/weaveplatform/artifactweave/issues/2592)) ([2c4c482](https://github.com/weaveplatform/artifactweave/commit/2c4c48203759e44e1ce66bbb63dbddbd9d971bbe))
+* **inventory:** inventory every package format and class pair ([#2575](https://github.com/weaveplatform/artifactweave/issues/2575)) ([8279745](https://github.com/weaveplatform/artifactweave/commit/82797454044303498d910b140dbfedab6703a186))
+* **inventory:** map every package-client workflow, CLI command and provider resource ([#2594](https://github.com/weaveplatform/artifactweave/issues/2594)) ([0e367cc](https://github.com/weaveplatform/artifactweave/commit/0e367cc3db2f25ec0f74de21716c2e0b2cc9ba6b))
+* **inventory:** map every repository and descriptor configuration field ([#2600](https://github.com/weaveplatform/artifactweave/issues/2600)) ([23c6c78](https://github.com/weaveplatform/artifactweave/commit/23c6c78314c5dd30667d6291a0228de375c4c2d2))
+* **inventory:** map GraphQL fields, MCP tools, user plugins and UI-only routes ([#2601](https://github.com/weaveplatform/artifactweave/issues/2601)) ([a55fd91](https://github.com/weaveplatform/artifactweave/commit/a55fd91fed0a751186c32cef5274baf25ce58c1c))
+* **inventory:** map worker actions and webhook events to producers and classify the deviation register ([#2579](https://github.com/weaveplatform/artifactweave/issues/2579)) ([0a40ee1](https://github.com/weaveplatform/artifactweave/commit/0a40ee14da4dc58fd79155e74cc7312b25b393e6))
+* **specoracle:** complete the oracle's source catalogue and catalogue the non-REST contracts ([#2576](https://github.com/weaveplatform/artifactweave/issues/2576)) ([f209f70](https://github.com/weaveplatform/artifactweave/commit/f209f70768fe025289c96ec8d8a7e12e35309eb8))
+
+
+### Bug Fixes
+
+* **api:** describe the webhook troubleshooting stream as newline-separated records ([#2605](https://github.com/weaveplatform/artifactweave/issues/2605)) ([3fc78b2](https://github.com/weaveplatform/artifactweave/commit/3fc78b239870495f987ee8c5aac53000668d5f01))
+* **api:** match Artifactory 7.161.26 across access, remotes, formats, release bundles, Workers and federation ([#2516](https://github.com/weaveplatform/artifactweave/issues/2516)) ([5b26323](https://github.com/weaveplatform/artifactweave/commit/5b263238b8c63a2e9a0f962aede664c2a8c41176))
+* **api:** match Artifactory 7.161.26 on base URLs, trash restore, deploy properties and promotion ([#2510](https://github.com/weaveplatform/artifactweave/issues/2510)) ([4c39504](https://github.com/weaveplatform/artifactweave/commit/4c3950403a6b71c8898197367d6fd712d7b56985))
+* **api:** refresh the API ledger after the workers run answer ([#2595](https://github.com/weaveplatform/artifactweave/issues/2595)) ([#2604](https://github.com/weaveplatform/artifactweave/issues/2604)) ([2257746](https://github.com/weaveplatform/artifactweave/commit/225774686bdb9b254593d61a9e5b9734939dd114))
+* **builds:** keep the project filter on the build list and runs operations and record JFrog's projectKey pages ([#2571](https://github.com/weaveplatform/artifactweave/issues/2571)) ([c05e136](https://github.com/weaveplatform/artifactweave/commit/c05e136b4bbd021cbcb58fdfa873f3272b42b713))
+* **ci:** let the provider dry run complete a real upgrade ([#2593](https://github.com/weaveplatform/artifactweave/issues/2593)) ([7bf6faa](https://github.com/weaveplatform/artifactweave/commit/7bf6faa3f603e22941b60aca187594867cdc51ca))
+* **federation:** refuse an edge's entries on a stream the restored source found diverged ([#2581](https://github.com/weaveplatform/artifactweave/issues/2581)) ([fbf22a4](https://github.com/weaveplatform/artifactweave/commit/fbf22a45f4731bcc92b9e7f4c89050db13a34883))
+* **inventory:** let an unmapped list catch up with items the base already derives ([#2591](https://github.com/weaveplatform/artifactweave/issues/2591)) ([0fa3e43](https://github.com/weaveplatform/artifactweave/commit/0fa3e43c8571c3043a70ecbf34baac1234f4c758))
+* **repo:** accept buildinfo repositories on the classes 7.x accepts ([#2587](https://github.com/weaveplatform/artifactweave/issues/2587)) ([79bf2cd](https://github.com/weaveplatform/artifactweave/commit/79bf2cd9be7fbc25f9d16aff86a4f9eaa982fae6))
+* **repo:** accept federated repositories of every package type 7.x accepts ([#2582](https://github.com/weaveplatform/artifactweave/issues/2582)) ([4bdaec1](https://github.com/weaveplatform/artifactweave/commit/4bdaec1e5e8049ba096fd4f67da5fc00292eb505))
+
 ## [0.6.0](https://github.com/weaveplatform/artifactweave/compare/v0.5.0...v0.6.0) (2026-12-16)
 
 
