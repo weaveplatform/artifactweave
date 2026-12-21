@@ -86,8 +86,17 @@ func sharedField(field string, rows map[string]inventoryRow) bool {
 	if _, isJSON := jsonFields[top]; !isJSON {
 		return false
 	}
-	_, row := rows["repository/"+field]
-	return !nested || row
+	if !nested {
+		return true
+	}
+	// A nested object of the JSON API, such as contentSynchronisation, has
+	// rows for its leaves; an inner level is shared when a leaf below it is.
+	for subject := range rows {
+		if subject == "repository/"+field || strings.HasPrefix(subject, "repository/"+field+".") {
+			return true
+		}
+	}
+	return false
 }
 
 // sourceOf is a section's or a field's source flag as a row's
@@ -134,7 +143,7 @@ func descriptorProblems(applied []string, schema descriptorSchema, rows map[stri
 		}
 		for _, f := range s.Fields {
 			if repositorySection(s.Name) && sharedField(f.Name, rows) {
-				if _, ok := rows["repository/"+f.Name]; !ok {
+				if _, ok := rows["repository/"+f.Name]; !ok && !strings.Contains(f.Name, ".") {
 					problems = append(problems, fmt.Sprintf("%s.%s: repository/%s has no row", subject, f.Name, f.Name))
 				}
 				continue

@@ -3,6 +3,3725 @@
   "kind": "inert-field",
   "rows": [
     {
+      "subject": "descriptor/addons",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0022",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/authentication",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/backups",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/backup_test.go",
+          "anchor": "TestUnitBackupProviderLifecycleRoundTrips"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/backup.go#parseBackups",
+        "source": "both"
+      },
+      "note": "Each definition is checked, stored and exported; the fields that would run a backup are inert rows."
+    },
+    {
+      "subject": "descriptor/backups.createArchive",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0034",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/backups.cronExp",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0034",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/backups.dir",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0034",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/backups.enabled",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0034",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/backups.excludeBuilds",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0034",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/backups.excludeNewRepositories",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0034",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/backups.excludedRepositories",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0034",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/backups.exportMissionControl",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0034",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/backups.key",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/backup_test.go",
+          "anchor": "TestUnitBackupProviderLifecycleRoundTrips"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/backup.go#parseBackups",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/backups.precalculate",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0034",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/backups.retentionPeriodHours",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0034",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/backups.sendMailOnError",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0034",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/cleanupConfig",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0021",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/dateFormat",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0022",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/downloadRedirectConfig",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/redirect_test.go",
+          "anchor": "TestUnitApplyDownloadRedirectConfig"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/redirect.go#parseDownloadRedirect",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/downloadRedirectConfig.fileMinimumSize",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/redirect_test.go",
+          "anchor": "TestUnitApplyDownloadRedirectConfig"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/redirect.go#parseDownloadRedirect",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/eula",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0023",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepoUrlBase",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/webserver_test.go",
+          "anchor": "TestUnitWebServerExportOrder"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/webserver.go#parseURLBase",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseRefusesUnappliedSections"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#repoChange",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.cargoConfig",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.cargoConfig.cargoAnonymousAccess",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.cargoConfig.cargoInternalIndex",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.cdnRedirect.enabled",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.downloadRedirect.enabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.federatedMembers",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.federatedMembers.enabled",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.federatedMembers.mode",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.federatedMembers.url",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.localRepoChecksumPolicyType",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.maxNumberOfThreads",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.modificationDate",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.optionalIndexCompressionFormats.debianFormat",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.proxyRef",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.repoLayout",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#renamed",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.type",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#renamed",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.xray",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#blocks",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.xray.dataTtl",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.xray.enabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/federatedRepositories.xray.xrayNotAvailableMode",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/fileUploadMaxSizeMb",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0022",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/folderDownloadConfig",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0028",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/footer",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0022",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/forceNativeDbLocksMechanismInAutoMode",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0032",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/gcConfig",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/storage_test.go",
+          "anchor": "TestUnitStorageParse"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/storage.go#parseStorage",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/gcConfig.cronExp",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/storage_test.go",
+          "anchor": "TestUnitStorageParse"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/storage.go#parseStorage",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/indexer",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0029",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/itemsBrowserPagingSize",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0022",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/keyPairs",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0024",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/localReplications",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0018",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/localRepositories",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#repoChange",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/localRepositories.cargoConfig",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/localRepositories.cargoConfig.cargoAnonymousAccess",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/localRepositories.cargoConfig.cargoInternalIndex",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/localRepositories.cdnRedirect.enabled",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/localRepositories.downloadRedirect.enabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/localRepositories.localRepoChecksumPolicyType",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/localRepositories.optionalIndexCompressionFormats.debianFormat",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/localRepositories.primaryKeyPairDescriptor",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#renamed",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/localRepositories.repoLayout",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#renamed",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/localRepositories.type",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#renamed",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/localRepositories.xray",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#blocks",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/localRepositories.xray.dataTtl",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/localRepositories.xray.enabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/localRepositories.xray.xrayNotAvailableMode",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/mailServer",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/mail_test.go",
+          "anchor": "TestUnitMailServerDescriptorMergesSealedSecretsAndEnablement"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/mail.go#parseMailServer",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/mailServer.artifactoryUrl",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/mail_test.go",
+          "anchor": "TestUnitMailServerDescriptorRejectsInvalidPatchesBeforeStorage"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/mail.go#parseMailServer",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/mailServer.enabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/mail_test.go",
+          "anchor": "TestUnitMailServerDescriptorMergesSealedSecretsAndEnablement"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/mail.go#parseMailServer",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/mailServer.from",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/mail_test.go",
+          "anchor": "TestUnitMailServerDescriptorMergesSealedSecretsAndEnablement"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/mail.go#parseMailServer",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/mailServer.host",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/mail_test.go",
+          "anchor": "TestUnitMailServerDescriptorMergesSealedSecretsAndEnablement"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/mail.go#parseMailServer",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/mailServer.password",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/mail_test.go",
+          "anchor": "TestUnitMailServerDescriptorMergesSealedSecretsAndEnablement"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/mail.go#parseMailServer",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/mailServer.port",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/mail_test.go",
+          "anchor": "TestUnitMailServerDescriptorMergesSealedSecretsAndEnablement"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/mail.go#parseMailServer",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/mailServer.ssl",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/mail_test.go",
+          "anchor": "TestUnitMailServerDescriptorRejectsInvalidPatchesBeforeStorage"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/mail.go#parseMailServer",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/mailServer.subjectPrefix",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/mail_test.go",
+          "anchor": "TestUnitMailServerDescriptorRejectsInvalidPatchesBeforeStorage"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/mail.go#parseMailServer",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/mailServer.tls",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/mail_test.go",
+          "anchor": "TestUnitMailServerDescriptorMergesSealedSecretsAndEnablement"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/mail.go#parseMailServer",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/mailServer.username",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/mail.go#parseMailServer",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/offlineMode",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0028",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/propertySets",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "both"
+      },
+      "note": "Each set is stored and exported; what a set constrains is inert (GAP-FIELD-0003)."
+    },
+    {
+      "subject": "descriptor/propertySets.name",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/propertySets.properties",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0003",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/propertySets.properties.closedPredefinedValues",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0003",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/propertySets.properties.multipleChoice",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0003",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/propertySets.properties.name",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0003",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/propertySets.properties.predefinedValues",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0003",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/propertySets.properties.predefinedValues.defaultValue",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0003",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/propertySets.properties.predefinedValues.value",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0003",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/propertySets.visible",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0003",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/proxies",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/proxies.domain",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/config_validation_test.go",
+          "anchor": "TestUnitDescriptorConfigFieldTypes"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/proxies.host",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseRefusesUnappliedSections"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/proxies.key",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/proxies.ntHost",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/config_validation_test.go",
+          "anchor": "TestUnitDescriptorConfigFieldTypes"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/proxies.password",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/proxies.platformDefault",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/proxies.port",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseDownloadRedirectSpellings"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/proxies.redirectedToHosts",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/export_test.go",
+          "anchor": "TestUnitExportMixedCurrentStateAndProviderPaths"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/proxies.services",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/export_test.go",
+          "anchor": "TestUnitExportMixedCurrentStateAndProviderPaths"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/proxies.username",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/quotaConfig",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/quota_test.go",
+          "anchor": "TestUnitQuotaParse"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/quota.go#parseQuota",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/quotaConfig.diskSpaceLimitPercentage",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/quota_test.go",
+          "anchor": "TestUnitQuotaParse"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/quota.go#parseQuota",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/quotaConfig.diskSpaceWarningPercentage",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/quota_test.go",
+          "anchor": "TestUnitQuotaParse"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/quota.go#parseQuota",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/quotaConfig.enabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/quota_test.go",
+          "anchor": "TestUnitQuotaParse"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/quota.go#parseQuota",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/releaseBundlesConfig",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0017",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/releaseBundlesRepositories",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0017",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteReplications",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0018",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#repoChange",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.bower",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#blocks",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.bower.bowerRegistryUrl",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.cargoConfig",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.cargoConfig.cargoAnonymousAccess",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.cargoConfig.cargoInternalIndex",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.cdnRedirect.enabled",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.cocoaPods",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#blocks",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.cocoaPods.cocoaPodsSpecsRepoUrl",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.cocoaPods.specRepoProvider",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0010",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.cocoaPods.specRepoProvider.downloadUrl",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0010",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.cocoaPods.specRepoProvider.provider",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0010",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.composer",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#blocks",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.composer.composerRegistryUrl",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.downloadRedirect.enabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.externalDependencies",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#blocks",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.externalDependencies.enabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.externalDependencies.patterns",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.externalDependencies.remoteRepo",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.git",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.git.registryUrl",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.helm",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#blocks",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.helm.chartsBaseUrl",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.nuget",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#blocks",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.nuget.downloadContextPath",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.nuget.feedContextPath",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.nuget.symbolServerUrl",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseNuGetBlock"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.nuget.v3FeedUrl",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.p2OriginalUrl",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.p2Support",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.proxyRef",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.pypi",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#blocks",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.pypi.indexContextPath",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.pypi.packagesContextPath",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.pypi.pyPIRegistryUrl",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.pypi.repositorySuffix",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.remoteRepoLayout",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#renamed",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.repoLayout",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#renamed",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.terraform",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.terraform.terraformProvidersUrl",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.terraform.terraformRegistryUrl",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.type",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#renamed",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.vcs",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#blocks",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.vcs.git",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.vcs.git.downloadUrl",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.vcs.git.provider",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.vcs.type",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.xray",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#blocks",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.xray.dataTtl",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.xray.enabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/remoteRepositories.xray.xrayNotAvailableMode",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/replicationsConfig",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0018",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/repoLayouts",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/layout_name_test.go",
+          "anchor": "TestUnitRepositoryLayoutResourceCycle"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/repoLayouts.artifactPathPattern",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/layout_name_test.go",
+          "anchor": "TestUnitRepositoryLayoutResourceCycle"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/repoLayouts.descriptorPathPattern",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/layout_name_test.go",
+          "anchor": "TestUnitRepositoryLayoutResourceCycle"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/repoLayouts.distinctiveDescriptorPathPattern",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/layout_name_test.go",
+          "anchor": "TestUnitRepositoryLayoutResourceCycle"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/repoLayouts.fileIntegrationRevisionRegExp",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/layout_name_test.go",
+          "anchor": "TestUnitRepositoryLayoutResourceCycle"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/repoLayouts.folderIntegrationRevisionRegExp",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/layout_name_test.go",
+          "anchor": "TestUnitRepositoryLayoutResourceCycle"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#configSections",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/repoLayouts.name",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/layout_name_test.go",
+          "anchor": "TestUnitRepositoryLayoutResourceCycle"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#ownNames",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/repositoriesGeneralConfig",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0028",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/retentionSettings",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0028",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/reverseProxies",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0030",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      },
+      "note": "PATCH refuses the section; POST /api/system/configuration/webServer applies the reverse proxy and the export carries it."
+    },
+    {
+      "subject": "descriptor/revision",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0033",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/rlmConfig",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0017",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/security_test.go",
+          "anchor": "TestUnitSecurityParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/security.go#parseSecurity",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/security.anonAccessEnabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/security_test.go",
+          "anchor": "TestUnitSecurityParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/security.go#parseSecurity",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.anonAccessToBuildInfosDisabled",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0027",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.buildGlobalBasicReadAllowed",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0027",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security.buildGlobalBasicReadForAnonymous",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0027",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security.centralOAuthProviders",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security.centralOAuthProviders.enabled",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security.crowdSettings",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.crowdSettings.allowUserToAccessProfile",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.crowdSettings.applicationName",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.crowdSettings.customCookieTokenKey",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.crowdSettings.directAuthentication",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.crowdSettings.enable",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.crowdSettings.enableIntegration",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.crowdSettings.noAutoUserCreation",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.crowdSettings.overrideAllGroupsUponLogin",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.crowdSettings.password",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.crowdSettings.serverUrl",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.crowdSettings.sessionValidationInterval",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.crowdSettings.useDefaultProxy",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.hideUnauthorizedResources",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/security_test.go",
+          "anchor": "TestUnitSecurityParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/security.go#parsePolicies",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security.httpSsoSettings",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.httpSsoSettings.allowUserToAccessProfile",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.httpSsoSettings.httpSsoProxied",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.httpSsoSettings.noAutoUserCreation",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.httpSsoSettings.remoteUserRequestVariable",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.httpSsoSettings.syncLdapGroups",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapGroupSettings",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/security_test.go",
+          "anchor": "TestUnitSecurityExportProjection"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap_groups.go#parseLDAPGroups",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapGroupSettings.descriptionAttribute",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_groups_test.go",
+          "anchor": "TestUnitLDAPGroupsParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap_groups.go#ldapGroupFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapGroupSettings.enabledLdap",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_groups_test.go",
+          "anchor": "TestUnitLDAPGroupsParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap_groups.go#ldapGroupFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapGroupSettings.filter",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_groups_test.go",
+          "anchor": "TestUnitLDAPGroupsParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap_groups.go#ldapGroupFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapGroupSettings.groupBaseDn",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_groups_test.go",
+          "anchor": "TestUnitLDAPGroupsParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap_groups.go#ldapGroupFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapGroupSettings.groupMemberAttribute",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_groups_test.go",
+          "anchor": "TestUnitLDAPGroupsParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap_groups.go#ldapGroupFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapGroupSettings.groupNameAttribute",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_groups_test.go",
+          "anchor": "TestUnitLDAPGroupsParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap_groups.go#ldapGroupFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapGroupSettings.strategy",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_groups_test.go",
+          "anchor": "TestUnitLDAPGroupsParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap_groups.go#ldapGroupFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapGroupSettings.subTree",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_groups_test.go",
+          "anchor": "TestUnitLDAPGroupsParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap_groups.go#ldapGroupFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapSettings",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/security_test.go",
+          "anchor": "TestUnitSecurityForgetAfterCommit"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap.go#parseLDAP",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapSettings.allowUserToAccessProfile",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_test.go",
+          "anchor": "TestUnitLDAPParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap.go#ldapFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapSettings.autoCreateUser",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_test.go",
+          "anchor": "TestUnitLDAPParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap.go#ldapFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapSettings.emailAttribute",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_test.go",
+          "anchor": "TestUnitLDAPParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap.go#ldapFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapSettings.enabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/security_test.go",
+          "anchor": "TestUnitSecurityParseRefusals"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap.go#ldapFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapSettings.ldapPoisoningProtection",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_test.go",
+          "anchor": "TestUnitLDAPParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap.go#ldapFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapSettings.ldapUrl",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_test.go",
+          "anchor": "TestUnitLDAPParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap.go#ldapFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapSettings.pagingSupportEnabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_test.go",
+          "anchor": "TestUnitLDAPParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap.go#ldapFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapSettings.search",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_test.go",
+          "anchor": "TestUnitLDAPParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap.go#ldapSearch",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapSettings.search.managerDn",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_test.go",
+          "anchor": "TestUnitLDAPParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap.go#ldapSearch",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapSettings.search.managerPassword",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_test.go",
+          "anchor": "TestUnitLDAPParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap.go#ldapSearch",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapSettings.search.searchBase",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_test.go",
+          "anchor": "TestUnitLDAPParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap.go#ldapSearch",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapSettings.search.searchFilter",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_test.go",
+          "anchor": "TestUnitLDAPParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap.go#ldapSearch",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapSettings.search.searchSubTree",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_test.go",
+          "anchor": "TestUnitLDAPParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap.go#ldapSearch",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.ldapSettings.userDnPattern",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/ldap_test.go",
+          "anchor": "TestUnitLDAPParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/ldap.go#ldapFields",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.oauthSettings",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.oauthSettings.allowUserToAccessProfile",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.oauthSettings.enableIntegration",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.oauthSettings.oauthProvidersSettings",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.oauthSettings.oauthProvidersSettings.apiUrl",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.oauthSettings.oauthProvidersSettings.authUrl",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.oauthSettings.oauthProvidersSettings.basicUrl",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.oauthSettings.oauthProvidersSettings.domain",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.oauthSettings.oauthProvidersSettings.enabled",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.oauthSettings.oauthProvidersSettings.id",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.oauthSettings.oauthProvidersSettings.providerType",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.oauthSettings.oauthProvidersSettings.secret",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.oauthSettings.oauthProvidersSettings.tokenUrl",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.oauthSettings.persistUsers",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.passwordSettings",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/security_test.go",
+          "anchor": "TestUnitSecurityParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/security.go#parsePolicies",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/security.passwordSettings.encryptionPolicy",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/security_test.go",
+          "anchor": "TestUnitSecurityParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/security.go#encryptionPolicy",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.passwordSettings.expirationPolicy",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/security_test.go",
+          "anchor": "TestUnitSecurityParseRefusals"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/security.go#parsePolicies",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/security.passwordSettings.expirationPolicy.currentPasswordValidFor",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0026",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security.passwordSettings.expirationPolicy.enabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/security_test.go",
+          "anchor": "TestUnitSecurityParseRefusals"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/security.go#parsePolicies",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/security.passwordSettings.expirationPolicy.notifyByEmail",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/security_test.go",
+          "anchor": "TestUnitSecurityParseRefusals"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/security.go#parsePolicies",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/security.passwordSettings.expirationPolicy.passwordMaxAge",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/security_test.go",
+          "anchor": "TestUnitSecurityParseRefusals"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/security.go#parsePolicies",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/security.passwordSettings.resetPolicy",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0026",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security.passwordSettings.resetPolicy.enabled",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0026",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security.passwordSettings.resetPolicy.maxAttemptsPerAddress",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0026",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security.passwordSettings.resetPolicy.timeToBlockInMinutes",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0026",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security.samlSettings",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.samlSettings.allowUserToAccessProfile",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.samlSettings.autoRedirect",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.samlSettings.certificate",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.samlSettings.emailAttribute",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.samlSettings.enableIntegration",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.samlSettings.groupAttribute",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.samlSettings.loginUrl",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.samlSettings.logoutUrl",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.samlSettings.nameIdAttribute",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.samlSettings.noAutoUserCreation",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.samlSettings.serviceProviderName",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.samlSettings.syncGroups",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.samlSettings.verifyAudienceRestriction",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.signingKeysSettings",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0024",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security.signingKeysSettings.keyStorePassword",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0024",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security.sshServerSettings",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security.sshServerSettings.enableSshServer",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security.sshServerSettings.sshServerPort",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0025",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/security.userLockPolicy",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/security_test.go",
+          "anchor": "TestUnitSecurityParseMapsEveryField"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/security.go#parsePolicies",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.userLockPolicy.enabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/security_test.go",
+          "anchor": "TestUnitSecurityParseRefusals"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/security.go#parsePolicies",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/security.userLockPolicy.loginAttempts",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/security_test.go",
+          "anchor": "TestUnitSecurityParseRefusals"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/security.go#parsePolicies",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/serverName",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0028",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/signedUrlConfig",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0020",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/subscription",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0023",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/sumoLogicConfig",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0019",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/systemMessageConfig",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/sysmessage_test.go",
+          "anchor": "TestUnitSystemMessageMergesFieldsAndStaysOutOfXML"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/sysmessage.go#parseSystemMessage",
+        "source": "yaml"
+      },
+      "note": "Stored and exported; nothing shows the banner until the web console."
+    },
+    {
+      "subject": "descriptor/systemMessageConfig.enabled",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0022",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/systemMessageConfig.message",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0022",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/systemMessageConfig.title",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0022",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/systemMessageConfig.titleColor",
+      "schema": "not-applicable",
+      "runtime": "inert",
+      "gap": "GAP-FIELD-0022",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/systemProperties",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0028",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/trashcanConfig",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/storage_test.go",
+          "anchor": "TestUnitStorageParse"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/storage.go#parseStorage",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/trashcanConfig.allowPermDeletes",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0028",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/trashcanConfig.enabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/storage_test.go",
+          "anchor": "TestUnitStorageParse"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/storage.go#parseStorage",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/trashcanConfig.retentionPeriodDays",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/storage_test.go",
+          "anchor": "TestUnitStorageParse"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/storage.go#parseStorage",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/urlBase",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/webserver_test.go",
+          "anchor": "TestUnitParseURLBase"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/webserver.go#parseURLBase",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/useOnlyTokenForIdentifyingXrayUser",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0016",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/virtualCacheCleanupConfig",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0021",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#repoChange",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories.cargoConfig",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories.cargoConfig.cargoAnonymousAccess",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories.cargoConfig.cargoInternalIndex",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories.debianOptionalIndexCompressionFormats",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories.debianOptionalIndexCompressionFormats.debianFormat",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0031",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories.externalDependencies",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#blocks",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories.externalDependencies.enabled",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories.externalDependencies.patterns",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories.externalDependencies.remoteRepo",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "xsd"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories.p2",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#blocks",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories.p2.urls",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories.repoLayout",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#renamed",
+        "source": "yaml"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories.type",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#renamed",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories.virtualCacheConfig",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#blocks",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/virtualRepositories.virtualCacheConfig.virtualRetrievalCachePeriodSecs",
+      "schema": "not-applicable",
+      "runtime": "delivered",
+      "evidence": [
+        {
+          "path": "internal/configuration/core/descriptor/parse_test.go",
+          "anchor": "TestUnitParseJFrogExample"
+        }
+      ],
+      "attrs": {
+        "reader": "internal/configuration/core/descriptor/parse.go#addBlock",
+        "source": "both"
+      }
+    },
+    {
+      "subject": "descriptor/xrayConfig",
+      "schema": "not-applicable",
+      "runtime": "refused",
+      "gap": "GAP-FIELD-0016",
+      "attrs": {
+        "evidence_class": "D",
+        "source": "both"
+      }
+    },
+    {
       "subject": "repository/allowAnyHostAuth",
       "schema": "present",
       "runtime": "delivered",

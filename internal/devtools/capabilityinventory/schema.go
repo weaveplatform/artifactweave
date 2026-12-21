@@ -190,6 +190,16 @@ type Kind struct {
 	// ReviewedNotes says whether the kind's file may hold the kind-level
 	// field reviewed_notes.
 	ReviewedNotes bool
+	// RuntimeSubjects limits a runtime value to the rows whose subject
+	// matches; a runtime it does not name may appear on any subject.
+	RuntimeSubjects map[string]SubjectLimit
+}
+
+// SubjectLimit is the subject pattern a runtime value is limited to, with
+// the form in words for the problem a row outside it is reported with.
+type SubjectLimit struct {
+	Subject *regexp.Regexp
+	Form    string
 }
 
 // anySubject is the pattern of a kind whose subject form a later ticket
@@ -286,12 +296,14 @@ var Kinds = []Kind{
 		// reader is the code that acts on a delivered field, or derives a
 		// derived one; disposition marks a field the code derives and never
 		// stores; evidence_class is the class of the intended behaviour's
-		// source.
+		// source; source says whether JFrog's XSD, its YAML pages or both
+		// define a descriptor section or field.
 		Attrs:        []string{"disposition", "evidence_class", "reader", "source"},
 		AttrRuntimes: map[string][]string{"disposition": {RuntimeDelivered}, "reader": {RuntimeDelivered}},
 		AttrValues: map[string][]string{
 			"disposition":    {"derived"},
 			"evidence_class": {"S", "D", "KB", "J", "I"},
+			"source":         {"xsd", "yaml", "both"},
 		},
 		AttrForms: map[string]*regexp.Regexp{
 			"reader": regexp.MustCompile(`^[^\s#]+\.go#([A-Za-z_]\w*|\(\*?[A-Za-z_]\w*\)\.[A-Za-z_]\w*)$`),
@@ -300,6 +312,13 @@ var Kinds = []Kind{
 		// changes, and the tests that show it are mostly package tests.
 		UnitEvidence:  true,
 		ReviewedNotes: true,
+		// Only the descriptor parser answers 400 for a name it does not
+		// apply; a repository field it does not act on is stored, not
+		// refused.
+		RuntimeSubjects: map[string]SubjectLimit{RuntimeRefused: {
+			Subject: regexp.MustCompile(`^descriptor/`),
+			Form:    "descriptor/<section> or descriptor/<section>.<field path>",
+		}},
 	},
 	{
 		Name: "worker-action",

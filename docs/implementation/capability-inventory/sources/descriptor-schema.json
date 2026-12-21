@@ -1,0 +1,1982 @@
+{
+  "source": [
+    "https://docs.jfrog.com/installation/docs/artifactory-yaml-file-format.md",
+    "https://docs.jfrog.com/installation/docs/delete-an-existing-element-in-artifactory-yaml.md",
+    "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+    "https://docs.jfrog.com/installation/docs/repositories-configurations-in-artifactory-yaml.md",
+    "https://docs.jfrog.com/installation/docs/general-general-property-sets-proxy-mail-configurations-in-artifactory-yaml.md",
+    "https://docs.jfrog.com/installation/docs/security-configurations-in-artifactory-yaml.md",
+    "https://docs.jfrog.com/installation/docs/service-configurations-in-artifactory-yaml.md",
+    "https://docs.jfrog.com/installation/docs/replication-push-and-pull-configurations-in-artifactory-yaml.md",
+    "https://docs.jfrog.com/installation/docs/advanced-configurations-in-artifactory-yaml.md",
+    "https://jfrog.atlassian.net/browse/RTFACT-29540"
+  ],
+  "namespace": "http://artifactory.jfrog.org/xsd/3.4.8",
+  "retrieved": "2026-12-21",
+  "sections": [
+    {
+      "name": "repositoriesGeneralConfig",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "forceNativeDbLocksMechanismInAutoMode",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "useOnlyTokenForIdentifyingXrayUser",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "serverName",
+      "xsd": true,
+      "yaml": true
+    },
+    {
+      "name": "offlineMode",
+      "xsd": true,
+      "yaml": true
+    },
+    {
+      "name": "fileUploadMaxSizeMb",
+      "xsd": true,
+      "yaml": true
+    },
+    {
+      "name": "revision",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "addons",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "mailServer",
+      "xsd": true,
+      "yaml": true,
+      "fields": [
+        {
+          "name": "artifactoryUrl",
+          "source": "both"
+        },
+        {
+          "name": "enabled",
+          "source": "both"
+        },
+        {
+          "name": "from",
+          "source": "both"
+        },
+        {
+          "name": "host",
+          "source": "both"
+        },
+        {
+          "name": "password",
+          "source": "both"
+        },
+        {
+          "name": "port",
+          "source": "both"
+        },
+        {
+          "name": "ssl",
+          "source": "both"
+        },
+        {
+          "name": "subjectPrefix",
+          "source": "both"
+        },
+        {
+          "name": "tls",
+          "source": "both"
+        },
+        {
+          "name": "username",
+          "source": "both"
+        }
+      ]
+    },
+    {
+      "name": "xrayConfig",
+      "xsd": true,
+      "yaml": true
+    },
+    {
+      "name": "security",
+      "xsd": true,
+      "yaml": true,
+      "fields": [
+        {
+          "name": "anonAccessEnabled",
+          "source": "yaml"
+        },
+        {
+          "name": "anonAccessToBuildInfosDisabled",
+          "source": "yaml"
+        },
+        {
+          "name": "buildGlobalBasicReadAllowed",
+          "source": "xsd"
+        },
+        {
+          "name": "buildGlobalBasicReadForAnonymous",
+          "source": "xsd"
+        },
+        {
+          "name": "centralOAuthProviders",
+          "source": "xsd"
+        },
+        {
+          "name": "centralOAuthProviders.enabled",
+          "source": "xsd"
+        },
+        {
+          "name": "crowdSettings",
+          "source": "yaml"
+        },
+        {
+          "name": "crowdSettings.allowUserToAccessProfile",
+          "source": "yaml"
+        },
+        {
+          "name": "crowdSettings.applicationName",
+          "source": "yaml"
+        },
+        {
+          "name": "crowdSettings.customCookieTokenKey",
+          "source": "yaml"
+        },
+        {
+          "name": "crowdSettings.directAuthentication",
+          "source": "yaml"
+        },
+        {
+          "name": "crowdSettings.enable",
+          "source": "yaml"
+        },
+        {
+          "name": "crowdSettings.enableIntegration",
+          "source": "yaml"
+        },
+        {
+          "name": "crowdSettings.noAutoUserCreation",
+          "source": "yaml"
+        },
+        {
+          "name": "crowdSettings.overrideAllGroupsUponLogin",
+          "source": "yaml"
+        },
+        {
+          "name": "crowdSettings.password",
+          "source": "yaml"
+        },
+        {
+          "name": "crowdSettings.serverUrl",
+          "source": "yaml"
+        },
+        {
+          "name": "crowdSettings.sessionValidationInterval",
+          "source": "yaml"
+        },
+        {
+          "name": "crowdSettings.useDefaultProxy",
+          "source": "yaml"
+        },
+        {
+          "name": "hideUnauthorizedResources",
+          "source": "xsd"
+        },
+        {
+          "name": "httpSsoSettings",
+          "source": "yaml"
+        },
+        {
+          "name": "httpSsoSettings.allowUserToAccessProfile",
+          "source": "yaml"
+        },
+        {
+          "name": "httpSsoSettings.httpSsoProxied",
+          "source": "yaml"
+        },
+        {
+          "name": "httpSsoSettings.noAutoUserCreation",
+          "source": "yaml"
+        },
+        {
+          "name": "httpSsoSettings.remoteUserRequestVariable",
+          "source": "yaml"
+        },
+        {
+          "name": "httpSsoSettings.syncLdapGroups",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapGroupSettings",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapGroupSettings.descriptionAttribute",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapGroupSettings.enabledLdap",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapGroupSettings.filter",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapGroupSettings.groupBaseDn",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapGroupSettings.groupMemberAttribute",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapGroupSettings.groupNameAttribute",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapGroupSettings.strategy",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapGroupSettings.subTree",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapSettings",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapSettings.allowUserToAccessProfile",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapSettings.autoCreateUser",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapSettings.emailAttribute",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapSettings.enabled",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapSettings.ldapPoisoningProtection",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapSettings.ldapUrl",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapSettings.pagingSupportEnabled",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapSettings.search",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapSettings.search.managerDn",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapSettings.search.managerPassword",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapSettings.search.searchBase",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapSettings.search.searchFilter",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapSettings.search.searchSubTree",
+          "source": "yaml"
+        },
+        {
+          "name": "ldapSettings.userDnPattern",
+          "source": "yaml"
+        },
+        {
+          "name": "oauthSettings",
+          "source": "yaml"
+        },
+        {
+          "name": "oauthSettings.allowUserToAccessProfile",
+          "source": "yaml"
+        },
+        {
+          "name": "oauthSettings.enableIntegration",
+          "source": "yaml"
+        },
+        {
+          "name": "oauthSettings.oauthProvidersSettings",
+          "source": "yaml"
+        },
+        {
+          "name": "oauthSettings.oauthProvidersSettings.apiUrl",
+          "source": "yaml"
+        },
+        {
+          "name": "oauthSettings.oauthProvidersSettings.authUrl",
+          "source": "yaml"
+        },
+        {
+          "name": "oauthSettings.oauthProvidersSettings.basicUrl",
+          "source": "yaml"
+        },
+        {
+          "name": "oauthSettings.oauthProvidersSettings.domain",
+          "source": "yaml"
+        },
+        {
+          "name": "oauthSettings.oauthProvidersSettings.enabled",
+          "source": "yaml"
+        },
+        {
+          "name": "oauthSettings.oauthProvidersSettings.id",
+          "source": "yaml"
+        },
+        {
+          "name": "oauthSettings.oauthProvidersSettings.providerType",
+          "source": "yaml"
+        },
+        {
+          "name": "oauthSettings.oauthProvidersSettings.secret",
+          "source": "yaml"
+        },
+        {
+          "name": "oauthSettings.oauthProvidersSettings.tokenUrl",
+          "source": "yaml"
+        },
+        {
+          "name": "oauthSettings.persistUsers",
+          "source": "yaml"
+        },
+        {
+          "name": "passwordSettings",
+          "source": "both"
+        },
+        {
+          "name": "passwordSettings.encryptionPolicy",
+          "source": "yaml"
+        },
+        {
+          "name": "passwordSettings.expirationPolicy",
+          "source": "both"
+        },
+        {
+          "name": "passwordSettings.expirationPolicy.currentPasswordValidFor",
+          "source": "xsd"
+        },
+        {
+          "name": "passwordSettings.expirationPolicy.enabled",
+          "source": "both"
+        },
+        {
+          "name": "passwordSettings.expirationPolicy.notifyByEmail",
+          "source": "both"
+        },
+        {
+          "name": "passwordSettings.expirationPolicy.passwordMaxAge",
+          "source": "both"
+        },
+        {
+          "name": "passwordSettings.resetPolicy",
+          "source": "xsd"
+        },
+        {
+          "name": "passwordSettings.resetPolicy.enabled",
+          "source": "xsd"
+        },
+        {
+          "name": "passwordSettings.resetPolicy.maxAttemptsPerAddress",
+          "source": "xsd"
+        },
+        {
+          "name": "passwordSettings.resetPolicy.timeToBlockInMinutes",
+          "source": "xsd"
+        },
+        {
+          "name": "samlSettings",
+          "source": "yaml"
+        },
+        {
+          "name": "samlSettings.allowUserToAccessProfile",
+          "source": "yaml"
+        },
+        {
+          "name": "samlSettings.autoRedirect",
+          "source": "yaml"
+        },
+        {
+          "name": "samlSettings.certificate",
+          "source": "yaml"
+        },
+        {
+          "name": "samlSettings.emailAttribute",
+          "source": "yaml"
+        },
+        {
+          "name": "samlSettings.enableIntegration",
+          "source": "yaml"
+        },
+        {
+          "name": "samlSettings.groupAttribute",
+          "source": "yaml"
+        },
+        {
+          "name": "samlSettings.loginUrl",
+          "source": "yaml"
+        },
+        {
+          "name": "samlSettings.logoutUrl",
+          "source": "yaml"
+        },
+        {
+          "name": "samlSettings.nameIdAttribute",
+          "source": "yaml"
+        },
+        {
+          "name": "samlSettings.noAutoUserCreation",
+          "source": "yaml"
+        },
+        {
+          "name": "samlSettings.serviceProviderName",
+          "source": "yaml"
+        },
+        {
+          "name": "samlSettings.syncGroups",
+          "source": "yaml"
+        },
+        {
+          "name": "samlSettings.verifyAudienceRestriction",
+          "source": "yaml"
+        },
+        {
+          "name": "signingKeysSettings",
+          "source": "xsd"
+        },
+        {
+          "name": "signingKeysSettings.keyStorePassword",
+          "source": "xsd"
+        },
+        {
+          "name": "sshServerSettings",
+          "source": "xsd"
+        },
+        {
+          "name": "sshServerSettings.enableSshServer",
+          "source": "xsd"
+        },
+        {
+          "name": "sshServerSettings.sshServerPort",
+          "source": "xsd"
+        },
+        {
+          "name": "userLockPolicy",
+          "source": "yaml"
+        },
+        {
+          "name": "userLockPolicy.enabled",
+          "source": "yaml"
+        },
+        {
+          "name": "userLockPolicy.loginAttempts",
+          "source": "yaml"
+        }
+      ]
+    },
+    {
+      "name": "backups",
+      "xsd": true,
+      "yaml": true,
+      "fields": [
+        {
+          "name": "createArchive",
+          "source": "both"
+        },
+        {
+          "name": "cronExp",
+          "source": "both"
+        },
+        {
+          "name": "dir",
+          "source": "xsd"
+        },
+        {
+          "name": "enabled",
+          "source": "both"
+        },
+        {
+          "name": "excludeBuilds",
+          "source": "yaml"
+        },
+        {
+          "name": "excludeNewRepositories",
+          "source": "both"
+        },
+        {
+          "name": "excludedRepositories",
+          "source": "both"
+        },
+        {
+          "name": "exportMissionControl",
+          "source": "xsd"
+        },
+        {
+          "name": "key",
+          "source": "xsd"
+        },
+        {
+          "name": "precalculate",
+          "source": "xsd"
+        },
+        {
+          "name": "retentionPeriodHours",
+          "source": "both"
+        },
+        {
+          "name": "sendMailOnError",
+          "source": "both"
+        }
+      ]
+    },
+    {
+      "name": "indexer",
+      "xsd": true,
+      "yaml": true
+    },
+    {
+      "name": "localRepositories",
+      "xsd": true,
+      "yaml": true,
+      "fields": [
+        {
+          "name": "archiveBrowsingEnabled",
+          "source": "xsd"
+        },
+        {
+          "name": "blackedOut",
+          "source": "both"
+        },
+        {
+          "name": "blockPushingSchema1",
+          "source": "both"
+        },
+        {
+          "name": "calculateYumMetadata",
+          "source": "both"
+        },
+        {
+          "name": "cargoConfig",
+          "source": "xsd"
+        },
+        {
+          "name": "cargoConfig.cargoAnonymousAccess",
+          "source": "xsd"
+        },
+        {
+          "name": "cargoConfig.cargoInternalIndex",
+          "source": "xsd"
+        },
+        {
+          "name": "cdnRedirect",
+          "source": "both"
+        },
+        {
+          "name": "cdnRedirect.enabled",
+          "source": "xsd"
+        },
+        {
+          "name": "checksumPolicyType",
+          "source": "yaml"
+        },
+        {
+          "name": "ddebSupported",
+          "source": "xsd"
+        },
+        {
+          "name": "debianTrivialLayout",
+          "source": "both"
+        },
+        {
+          "name": "description",
+          "source": "both"
+        },
+        {
+          "name": "dockerApiVersion",
+          "source": "both"
+        },
+        {
+          "name": "dockerTagRetention",
+          "source": "xsd"
+        },
+        {
+          "name": "downloadRedirect",
+          "source": "both"
+        },
+        {
+          "name": "downloadRedirect.enabled",
+          "source": "both"
+        },
+        {
+          "name": "enableComposerV1Indexing",
+          "source": "xsd"
+        },
+        {
+          "name": "enableFileListsIndexing",
+          "source": "both"
+        },
+        {
+          "name": "excludesPattern",
+          "source": "both"
+        },
+        {
+          "name": "forceConanAuthentication",
+          "source": "xsd"
+        },
+        {
+          "name": "forceNugetAuthentication",
+          "source": "both"
+        },
+        {
+          "name": "handleReleases",
+          "source": "both"
+        },
+        {
+          "name": "handleSnapshots",
+          "source": "both"
+        },
+        {
+          "name": "includesPattern",
+          "source": "both"
+        },
+        {
+          "name": "key",
+          "source": "xsd"
+        },
+        {
+          "name": "localRepoChecksumPolicyType",
+          "source": "xsd"
+        },
+        {
+          "name": "maxUniqueSnapshots",
+          "source": "both"
+        },
+        {
+          "name": "maxUniqueTags",
+          "source": "both"
+        },
+        {
+          "name": "notes",
+          "source": "both"
+        },
+        {
+          "name": "optionalIndexCompressionFormats",
+          "source": "xsd"
+        },
+        {
+          "name": "optionalIndexCompressionFormats.debianFormat",
+          "source": "xsd"
+        },
+        {
+          "name": "primaryKeyPairDescriptor",
+          "source": "yaml"
+        },
+        {
+          "name": "primaryKeyPairRef",
+          "source": "xsd"
+        },
+        {
+          "name": "priorityResolution",
+          "source": "xsd"
+        },
+        {
+          "name": "propertySets",
+          "source": "both"
+        },
+        {
+          "name": "repoLayout",
+          "source": "yaml"
+        },
+        {
+          "name": "repoLayoutRef",
+          "source": "xsd"
+        },
+        {
+          "name": "secondaryKeyPairRef",
+          "source": "both"
+        },
+        {
+          "name": "signedUrlTtl",
+          "source": "xsd"
+        },
+        {
+          "name": "snapshotVersionBehavior",
+          "source": "both"
+        },
+        {
+          "name": "suppressPomConsistencyChecks",
+          "source": "both"
+        },
+        {
+          "name": "terraformType",
+          "source": "xsd"
+        },
+        {
+          "name": "type",
+          "source": "both"
+        },
+        {
+          "name": "xray",
+          "source": "both"
+        },
+        {
+          "name": "xray.dataTtl",
+          "source": "xsd"
+        },
+        {
+          "name": "xray.enabled",
+          "source": "both"
+        },
+        {
+          "name": "xray.xrayNotAvailableMode",
+          "source": "xsd"
+        },
+        {
+          "name": "yumGroupFileNames",
+          "source": "both"
+        },
+        {
+          "name": "yumRootDepth",
+          "source": "both"
+        }
+      ]
+    },
+    {
+      "name": "remoteRepositories",
+      "xsd": true,
+      "yaml": true,
+      "fields": [
+        {
+          "name": "allowAnyHostAuth",
+          "source": "both"
+        },
+        {
+          "name": "archiveBrowsingEnabled",
+          "source": "xsd"
+        },
+        {
+          "name": "assumedOfflinePeriodSecs",
+          "source": "both"
+        },
+        {
+          "name": "blackedOut",
+          "source": "both"
+        },
+        {
+          "name": "blockMismatchingMimeTypes",
+          "source": "both"
+        },
+        {
+          "name": "blockPushingSchema1",
+          "source": "both"
+        },
+        {
+          "name": "bower",
+          "source": "both"
+        },
+        {
+          "name": "bower.bowerRegistryUrl",
+          "source": "both"
+        },
+        {
+          "name": "bypassHeadRequests",
+          "source": "both"
+        },
+        {
+          "name": "cargoConfig",
+          "source": "xsd"
+        },
+        {
+          "name": "cargoConfig.cargoAnonymousAccess",
+          "source": "xsd"
+        },
+        {
+          "name": "cargoConfig.cargoInternalIndex",
+          "source": "xsd"
+        },
+        {
+          "name": "cdnRedirect",
+          "source": "xsd"
+        },
+        {
+          "name": "cdnRedirect.enabled",
+          "source": "xsd"
+        },
+        {
+          "name": "clientTlsCertificate",
+          "source": "both"
+        },
+        {
+          "name": "cocoaPods",
+          "source": "both"
+        },
+        {
+          "name": "cocoaPods.cocoaPodsSpecsRepoUrl",
+          "source": "both"
+        },
+        {
+          "name": "cocoaPods.specRepoProvider",
+          "source": "both"
+        },
+        {
+          "name": "cocoaPods.specRepoProvider.downloadUrl",
+          "source": "both"
+        },
+        {
+          "name": "cocoaPods.specRepoProvider.provider",
+          "source": "both"
+        },
+        {
+          "name": "composer",
+          "source": "both"
+        },
+        {
+          "name": "composer.composerRegistryUrl",
+          "source": "both"
+        },
+        {
+          "name": "contentSynchronisation",
+          "source": "both"
+        },
+        {
+          "name": "contentSynchronisation.enabled",
+          "source": "both"
+        },
+        {
+          "name": "contentSynchronisation.properties",
+          "source": "both"
+        },
+        {
+          "name": "contentSynchronisation.properties.enabled",
+          "source": "both"
+        },
+        {
+          "name": "contentSynchronisation.source",
+          "source": "both"
+        },
+        {
+          "name": "contentSynchronisation.source.originAbsenceDetection",
+          "source": "both"
+        },
+        {
+          "name": "contentSynchronisation.statistics",
+          "source": "both"
+        },
+        {
+          "name": "contentSynchronisation.statistics.enabled",
+          "source": "both"
+        },
+        {
+          "name": "customHttpHeaders",
+          "source": "yaml"
+        },
+        {
+          "name": "ddebSupported",
+          "source": "xsd"
+        },
+        {
+          "name": "description",
+          "source": "both"
+        },
+        {
+          "name": "disableProxy",
+          "source": "both"
+        },
+        {
+          "name": "disableUrlNormalization",
+          "source": "both"
+        },
+        {
+          "name": "dockerApiVersion",
+          "source": "both"
+        },
+        {
+          "name": "downloadRedirect",
+          "source": "both"
+        },
+        {
+          "name": "downloadRedirect.enabled",
+          "source": "both"
+        },
+        {
+          "name": "enableCookieManagement",
+          "source": "both"
+        },
+        {
+          "name": "enableTokenAuthentication",
+          "source": "both"
+        },
+        {
+          "name": "excludesPattern",
+          "source": "both"
+        },
+        {
+          "name": "externalDependencies",
+          "source": "xsd"
+        },
+        {
+          "name": "externalDependencies.enabled",
+          "source": "xsd"
+        },
+        {
+          "name": "externalDependencies.patterns",
+          "source": "xsd"
+        },
+        {
+          "name": "externalDependencies.remoteRepo",
+          "source": "xsd"
+        },
+        {
+          "name": "fetchJarsEagerly",
+          "source": "both"
+        },
+        {
+          "name": "fetchSourcesEagerly",
+          "source": "both"
+        },
+        {
+          "name": "forceConanAuthentication",
+          "source": "xsd"
+        },
+        {
+          "name": "forceNugetAuthentication",
+          "source": "both"
+        },
+        {
+          "name": "git",
+          "source": "xsd"
+        },
+        {
+          "name": "git.registryUrl",
+          "source": "xsd"
+        },
+        {
+          "name": "handleReleases",
+          "source": "both"
+        },
+        {
+          "name": "handleSnapshots",
+          "source": "both"
+        },
+        {
+          "name": "hardFail",
+          "source": "xsd"
+        },
+        {
+          "name": "helm",
+          "source": "both"
+        },
+        {
+          "name": "helm.chartsBaseUrl",
+          "source": "both"
+        },
+        {
+          "name": "includesPattern",
+          "source": "both"
+        },
+        {
+          "name": "key",
+          "source": "xsd"
+        },
+        {
+          "name": "listRemoteFolderItems",
+          "source": "both"
+        },
+        {
+          "name": "localAddress",
+          "source": "xsd"
+        },
+        {
+          "name": "maxUniqueSnapshots",
+          "source": "both"
+        },
+        {
+          "name": "maxUniqueTags",
+          "source": "both"
+        },
+        {
+          "name": "metadataRetrievalTimeoutSecs",
+          "source": "xsd"
+        },
+        {
+          "name": "mismatchingMimeTypesOverrideList",
+          "source": "both"
+        },
+        {
+          "name": "missedRetrievalCachePeriodSecs",
+          "source": "both"
+        },
+        {
+          "name": "notes",
+          "source": "both"
+        },
+        {
+          "name": "nuget",
+          "source": "both"
+        },
+        {
+          "name": "nuget.downloadContextPath",
+          "source": "both"
+        },
+        {
+          "name": "nuget.feedContextPath",
+          "source": "both"
+        },
+        {
+          "name": "nuget.symbolServerUrl",
+          "source": "xsd"
+        },
+        {
+          "name": "nuget.v3FeedUrl",
+          "source": "xsd"
+        },
+        {
+          "name": "offline",
+          "source": "both"
+        },
+        {
+          "name": "p2OriginalUrl",
+          "source": "xsd"
+        },
+        {
+          "name": "p2Support",
+          "source": "xsd"
+        },
+        {
+          "name": "password",
+          "source": "both"
+        },
+        {
+          "name": "primaryKeyPairRef",
+          "source": "xsd"
+        },
+        {
+          "name": "priorityResolution",
+          "source": "both"
+        },
+        {
+          "name": "propagateQueryParams",
+          "source": "xsd"
+        },
+        {
+          "name": "propertySets",
+          "source": "both"
+        },
+        {
+          "name": "proxy",
+          "source": "yaml"
+        },
+        {
+          "name": "proxyRef",
+          "source": "xsd"
+        },
+        {
+          "name": "pypi",
+          "source": "xsd"
+        },
+        {
+          "name": "pypi.indexContextPath",
+          "source": "xsd"
+        },
+        {
+          "name": "pypi.packagesContextPath",
+          "source": "xsd"
+        },
+        {
+          "name": "pypi.pyPIRegistryUrl",
+          "source": "xsd"
+        },
+        {
+          "name": "pypi.repositorySuffix",
+          "source": "xsd"
+        },
+        {
+          "name": "queryParams",
+          "source": "both"
+        },
+        {
+          "name": "rejectInvalidJars",
+          "source": "xsd"
+        },
+        {
+          "name": "remoteRepoChecksumPolicyType",
+          "source": "both"
+        },
+        {
+          "name": "remoteRepoLayout",
+          "source": "yaml"
+        },
+        {
+          "name": "remoteRepoLayoutRef",
+          "source": "xsd"
+        },
+        {
+          "name": "repoLayout",
+          "source": "yaml"
+        },
+        {
+          "name": "repoLayoutRef",
+          "source": "xsd"
+        },
+        {
+          "name": "retrievalCachePeriodSecs",
+          "source": "both"
+        },
+        {
+          "name": "secondaryKeyPairRef",
+          "source": "xsd"
+        },
+        {
+          "name": "shareConfiguration",
+          "source": "xsd"
+        },
+        {
+          "name": "signedUrlTtl",
+          "source": "xsd"
+        },
+        {
+          "name": "socketTimeoutMillis",
+          "source": "both"
+        },
+        {
+          "name": "storeArtifactsLocally",
+          "source": "xsd"
+        },
+        {
+          "name": "suppressPomConsistencyChecks",
+          "source": "xsd"
+        },
+        {
+          "name": "synchronizeProperties",
+          "source": "both"
+        },
+        {
+          "name": "terraform",
+          "source": "xsd"
+        },
+        {
+          "name": "terraform.terraformProvidersUrl",
+          "source": "xsd"
+        },
+        {
+          "name": "terraform.terraformRegistryUrl",
+          "source": "xsd"
+        },
+        {
+          "name": "type",
+          "source": "both"
+        },
+        {
+          "name": "unusedArtifactsCleanupPeriodHours",
+          "source": "both"
+        },
+        {
+          "name": "url",
+          "source": "both"
+        },
+        {
+          "name": "username",
+          "source": "both"
+        },
+        {
+          "name": "vcs",
+          "source": "both"
+        },
+        {
+          "name": "vcs.git",
+          "source": "both"
+        },
+        {
+          "name": "vcs.git.downloadUrl",
+          "source": "both"
+        },
+        {
+          "name": "vcs.git.provider",
+          "source": "both"
+        },
+        {
+          "name": "vcs.type",
+          "source": "both"
+        },
+        {
+          "name": "xray",
+          "source": "both"
+        },
+        {
+          "name": "xray.dataTtl",
+          "source": "xsd"
+        },
+        {
+          "name": "xray.enabled",
+          "source": "both"
+        },
+        {
+          "name": "xray.xrayNotAvailableMode",
+          "source": "xsd"
+        }
+      ]
+    },
+    {
+      "name": "virtualRepositories",
+      "xsd": true,
+      "yaml": true,
+      "fields": [
+        {
+          "name": "artifactoryRequestsCanRetrieveRemoteArtifacts",
+          "source": "both"
+        },
+        {
+          "name": "cachingLocalForeignLayersEnabled",
+          "source": "xsd"
+        },
+        {
+          "name": "cargoConfig",
+          "source": "xsd"
+        },
+        {
+          "name": "cargoConfig.cargoAnonymousAccess",
+          "source": "xsd"
+        },
+        {
+          "name": "cargoConfig.cargoInternalIndex",
+          "source": "xsd"
+        },
+        {
+          "name": "ddebSupported",
+          "source": "xsd"
+        },
+        {
+          "name": "debianDefaultArchitectures",
+          "source": "xsd"
+        },
+        {
+          "name": "debianOptionalIndexCompressionFormats",
+          "source": "xsd"
+        },
+        {
+          "name": "debianOptionalIndexCompressionFormats.debianFormat",
+          "source": "xsd"
+        },
+        {
+          "name": "defaultDeploymentRepo",
+          "source": "xsd"
+        },
+        {
+          "name": "description",
+          "source": "both"
+        },
+        {
+          "name": "dockerApiVersion",
+          "source": "both"
+        },
+        {
+          "name": "excludesPattern",
+          "source": "both"
+        },
+        {
+          "name": "externalDependencies",
+          "source": "both"
+        },
+        {
+          "name": "externalDependencies.enabled",
+          "source": "both"
+        },
+        {
+          "name": "externalDependencies.patterns",
+          "source": "both"
+        },
+        {
+          "name": "externalDependencies.remoteRepo",
+          "source": "xsd"
+        },
+        {
+          "name": "forceConanAuthentication",
+          "source": "xsd"
+        },
+        {
+          "name": "forceMavenAuthentication",
+          "source": "both"
+        },
+        {
+          "name": "forceNugetAuthentication",
+          "source": "both"
+        },
+        {
+          "name": "hideUnauthorizedResources",
+          "source": "xsd"
+        },
+        {
+          "name": "includesPattern",
+          "source": "both"
+        },
+        {
+          "name": "key",
+          "source": "xsd"
+        },
+        {
+          "name": "keyPair",
+          "source": "both"
+        },
+        {
+          "name": "notes",
+          "source": "both"
+        },
+        {
+          "name": "p2",
+          "source": "both"
+        },
+        {
+          "name": "p2.urls",
+          "source": "both"
+        },
+        {
+          "name": "pomRepositoryReferencesCleanupPolicy",
+          "source": "both"
+        },
+        {
+          "name": "primaryKeyPairRef",
+          "source": "xsd"
+        },
+        {
+          "name": "repoLayout",
+          "source": "yaml"
+        },
+        {
+          "name": "repoLayoutRef",
+          "source": "xsd"
+        },
+        {
+          "name": "repositories",
+          "source": "both"
+        },
+        {
+          "name": "resolveDockerTagsByTimestamp",
+          "source": "xsd"
+        },
+        {
+          "name": "secondaryKeyPairRef",
+          "source": "xsd"
+        },
+        {
+          "name": "signedUrlTtl",
+          "source": "xsd"
+        },
+        {
+          "name": "type",
+          "source": "both"
+        },
+        {
+          "name": "useNamespaces",
+          "source": "xsd"
+        },
+        {
+          "name": "virtualCacheConfig",
+          "source": "both"
+        },
+        {
+          "name": "virtualCacheConfig.virtualRetrievalCachePeriodSecs",
+          "source": "both"
+        }
+      ]
+    },
+    {
+      "name": "federatedRepositories",
+      "xsd": true,
+      "yaml": true,
+      "fields": [
+        {
+          "name": "archiveBrowsingEnabled",
+          "source": "both"
+        },
+        {
+          "name": "blackedOut",
+          "source": "both"
+        },
+        {
+          "name": "blockPushingSchema1",
+          "source": "both"
+        },
+        {
+          "name": "calculateYumMetadata",
+          "source": "both"
+        },
+        {
+          "name": "cargoConfig",
+          "source": "xsd"
+        },
+        {
+          "name": "cargoConfig.cargoAnonymousAccess",
+          "source": "xsd"
+        },
+        {
+          "name": "cargoConfig.cargoInternalIndex",
+          "source": "xsd"
+        },
+        {
+          "name": "cdnRedirect",
+          "source": "both"
+        },
+        {
+          "name": "cdnRedirect.enabled",
+          "source": "xsd"
+        },
+        {
+          "name": "checksumPolicyType",
+          "source": "yaml"
+        },
+        {
+          "name": "ddebSupported",
+          "source": "xsd"
+        },
+        {
+          "name": "debianTrivialLayout",
+          "source": "both"
+        },
+        {
+          "name": "description",
+          "source": "both"
+        },
+        {
+          "name": "disableProxy",
+          "source": "both"
+        },
+        {
+          "name": "dockerApiVersion",
+          "source": "both"
+        },
+        {
+          "name": "dockerTagRetention",
+          "source": "xsd"
+        },
+        {
+          "name": "downloadRedirect",
+          "source": "both"
+        },
+        {
+          "name": "downloadRedirect.enabled",
+          "source": "xsd"
+        },
+        {
+          "name": "enableComposerV1Indexing",
+          "source": "xsd"
+        },
+        {
+          "name": "enableFileListsIndexing",
+          "source": "both"
+        },
+        {
+          "name": "excludesPattern",
+          "source": "both"
+        },
+        {
+          "name": "federatedMembers",
+          "source": "both"
+        },
+        {
+          "name": "federatedMembers.enabled",
+          "source": "xsd"
+        },
+        {
+          "name": "federatedMembers.mode",
+          "source": "xsd"
+        },
+        {
+          "name": "federatedMembers.url",
+          "source": "both"
+        },
+        {
+          "name": "forceConanAuthentication",
+          "source": "xsd"
+        },
+        {
+          "name": "forceNugetAuthentication",
+          "source": "xsd"
+        },
+        {
+          "name": "handleReleases",
+          "source": "both"
+        },
+        {
+          "name": "handleSnapshots",
+          "source": "both"
+        },
+        {
+          "name": "includesPattern",
+          "source": "both"
+        },
+        {
+          "name": "key",
+          "source": "xsd"
+        },
+        {
+          "name": "localRepoChecksumPolicyType",
+          "source": "xsd"
+        },
+        {
+          "name": "maxNumberOfThreads",
+          "source": "xsd"
+        },
+        {
+          "name": "maxUniqueSnapshots",
+          "source": "both"
+        },
+        {
+          "name": "maxUniqueTags",
+          "source": "both"
+        },
+        {
+          "name": "modificationDate",
+          "source": "xsd"
+        },
+        {
+          "name": "notes",
+          "source": "both"
+        },
+        {
+          "name": "optionalIndexCompressionFormats",
+          "source": "both"
+        },
+        {
+          "name": "optionalIndexCompressionFormats.debianFormat",
+          "source": "xsd"
+        },
+        {
+          "name": "packageType",
+          "source": "yaml"
+        },
+        {
+          "name": "primaryKeyPairRef",
+          "source": "both"
+        },
+        {
+          "name": "priorityResolution",
+          "source": "both"
+        },
+        {
+          "name": "propertySets",
+          "source": "both"
+        },
+        {
+          "name": "proxy",
+          "source": "yaml"
+        },
+        {
+          "name": "proxyRef",
+          "source": "xsd"
+        },
+        {
+          "name": "rclass",
+          "source": "yaml"
+        },
+        {
+          "name": "repoLayout",
+          "source": "yaml"
+        },
+        {
+          "name": "repoLayoutRef",
+          "source": "both"
+        },
+        {
+          "name": "secondaryKeyPairRef",
+          "source": "both"
+        },
+        {
+          "name": "signedUrlTtl",
+          "source": "xsd"
+        },
+        {
+          "name": "snapshotVersionBehavior",
+          "source": "both"
+        },
+        {
+          "name": "suppressPomConsistencyChecks",
+          "source": "both"
+        },
+        {
+          "name": "terraformType",
+          "source": "xsd"
+        },
+        {
+          "name": "type",
+          "source": "both"
+        },
+        {
+          "name": "xray",
+          "source": "xsd"
+        },
+        {
+          "name": "xray.dataTtl",
+          "source": "xsd"
+        },
+        {
+          "name": "xray.enabled",
+          "source": "xsd"
+        },
+        {
+          "name": "xray.xrayNotAvailableMode",
+          "source": "xsd"
+        },
+        {
+          "name": "xrayIndex",
+          "source": "yaml"
+        },
+        {
+          "name": "yumGroupFileNames",
+          "source": "xsd"
+        },
+        {
+          "name": "yumRootDepth",
+          "source": "both"
+        }
+      ]
+    },
+    {
+      "name": "releaseBundlesRepositories",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "proxies",
+      "xsd": true,
+      "yaml": true,
+      "fields": [
+        {
+          "name": "domain",
+          "source": "both"
+        },
+        {
+          "name": "host",
+          "source": "both"
+        },
+        {
+          "name": "key",
+          "source": "xsd"
+        },
+        {
+          "name": "ntHost",
+          "source": "both"
+        },
+        {
+          "name": "password",
+          "source": "both"
+        },
+        {
+          "name": "platformDefault",
+          "source": "both"
+        },
+        {
+          "name": "port",
+          "source": "both"
+        },
+        {
+          "name": "redirectedToHosts",
+          "source": "both"
+        },
+        {
+          "name": "services",
+          "source": "both"
+        },
+        {
+          "name": "username",
+          "source": "both"
+        }
+      ]
+    },
+    {
+      "name": "reverseProxies",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "propertySets",
+      "xsd": true,
+      "yaml": true,
+      "fields": [
+        {
+          "name": "name",
+          "source": "xsd"
+        },
+        {
+          "name": "properties",
+          "source": "both"
+        },
+        {
+          "name": "properties.closedPredefinedValues",
+          "source": "both"
+        },
+        {
+          "name": "properties.multipleChoice",
+          "source": "both"
+        },
+        {
+          "name": "properties.name",
+          "source": "xsd"
+        },
+        {
+          "name": "properties.predefinedValues",
+          "source": "both"
+        },
+        {
+          "name": "properties.predefinedValues.defaultValue",
+          "source": "both"
+        },
+        {
+          "name": "properties.predefinedValues.value",
+          "source": "xsd"
+        },
+        {
+          "name": "visible",
+          "source": "both"
+        }
+      ]
+    },
+    {
+      "name": "systemProperties",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "urlBase",
+      "xsd": true,
+      "yaml": true,
+      "fields": []
+    },
+    {
+      "name": "federatedRepoUrlBase",
+      "xsd": true,
+      "yaml": false,
+      "fields": []
+    },
+    {
+      "name": "footer",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "repoLayouts",
+      "xsd": true,
+      "yaml": false,
+      "fields": [
+        {
+          "name": "artifactPathPattern",
+          "source": "xsd"
+        },
+        {
+          "name": "descriptorPathPattern",
+          "source": "xsd"
+        },
+        {
+          "name": "distinctiveDescriptorPathPattern",
+          "source": "xsd"
+        },
+        {
+          "name": "fileIntegrationRevisionRegExp",
+          "source": "xsd"
+        },
+        {
+          "name": "folderIntegrationRevisionRegExp",
+          "source": "xsd"
+        },
+        {
+          "name": "name",
+          "source": "xsd"
+        }
+      ]
+    },
+    {
+      "name": "remoteReplications",
+      "xsd": true,
+      "yaml": true
+    },
+    {
+      "name": "localReplications",
+      "xsd": true,
+      "yaml": true
+    },
+    {
+      "name": "gcConfig",
+      "xsd": true,
+      "yaml": true,
+      "fields": [
+        {
+          "name": "cronExp",
+          "source": "both"
+        }
+      ]
+    },
+    {
+      "name": "cleanupConfig",
+      "xsd": true,
+      "yaml": true
+    },
+    {
+      "name": "virtualCacheCleanupConfig",
+      "xsd": true,
+      "yaml": true
+    },
+    {
+      "name": "quotaConfig",
+      "xsd": true,
+      "yaml": true,
+      "fields": [
+        {
+          "name": "diskSpaceLimitPercentage",
+          "source": "both"
+        },
+        {
+          "name": "diskSpaceWarningPercentage",
+          "source": "both"
+        },
+        {
+          "name": "enabled",
+          "source": "both"
+        }
+      ]
+    },
+    {
+      "name": "folderDownloadConfig",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "trashcanConfig",
+      "xsd": true,
+      "yaml": true,
+      "fields": [
+        {
+          "name": "allowPermDeletes",
+          "source": "xsd"
+        },
+        {
+          "name": "enabled",
+          "source": "both"
+        },
+        {
+          "name": "retentionPeriodDays",
+          "source": "both"
+        }
+      ]
+    },
+    {
+      "name": "itemsBrowserPagingSize",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "replicationsConfig",
+      "xsd": true,
+      "yaml": true
+    },
+    {
+      "name": "sumoLogicConfig",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "releaseBundlesConfig",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "rlmConfig",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "signedUrlConfig",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "downloadRedirectConfig",
+      "xsd": true,
+      "yaml": false,
+      "fields": [
+        {
+          "name": "fileMinimumSize",
+          "source": "xsd"
+        }
+      ]
+    },
+    {
+      "name": "eula",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "subscription",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "keyPairs",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "retentionSettings",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "authentication",
+      "xsd": true,
+      "yaml": false
+    },
+    {
+      "name": "dateFormat",
+      "xsd": false,
+      "yaml": true
+    },
+    {
+      "name": "systemMessageConfig",
+      "xsd": false,
+      "yaml": true,
+      "fields": [
+        {
+          "name": "enabled",
+          "source": "yaml"
+        },
+        {
+          "name": "message",
+          "source": "yaml"
+        },
+        {
+          "name": "title",
+          "source": "yaml"
+        },
+        {
+          "name": "titleColor",
+          "source": "yaml"
+        }
+      ]
+    }
+  ]
+}

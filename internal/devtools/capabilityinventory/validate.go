@@ -426,6 +426,9 @@ func (v *validator) row(k Kind, subject string, r Row) {
 	if !k.Subject.MatchString(r.Subject) {
 		v.report(k.File, subject, "subject does not match the form of kind %s: %s", k.Name, k.SubjectForm)
 	}
+	if limit, limited := k.RuntimeSubjects[r.Runtime]; limited && !limit.Subject.MatchString(r.Subject) {
+		v.report(k.File, subject, "runtime %s is allowed only on %s", r.Runtime, limit.Form)
+	}
 	if !slices.Contains(SchemaValues, r.Schema) {
 		v.report(k.File, subject, "unknown schema value %q", r.Schema)
 	}

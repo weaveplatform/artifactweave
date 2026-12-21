@@ -1204,6 +1204,381 @@
       "status": "open"
     },
     {
+      "id": "GAP-FIELD-0016",
+      "title": "Xray settings of the descriptor",
+      "current": "400 naming the section or field; nothing stored: xrayConfig and useOnlyTokenForIdentifyingXrayUser.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "https://docs.jfrog.com/installation/docs/service-configurations-in-artifactory-yaml.md",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P26",
+      "depends_on": [
+        "GAP-SEC-0004"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorXraySettings",
+        "proves": "A PATCH with xrayConfig is applied, read back and changes how the Xray integration is reached."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0017",
+      "title": "Release bundle sections of the descriptor",
+      "current": "400 naming the section or field; nothing stored: releaseBundlesRepositories, releaseBundlesConfig and rlmConfig.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P24",
+      "depends_on": [
+        "GAP-DIST-0004"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorReleaseBundleSections",
+        "proves": "A PATCH with the release bundle sections is applied, read back and changes release bundle handling."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0018",
+      "title": "Replication sections of the descriptor",
+      "current": "400 naming the section or field; nothing stored: localReplications, remoteReplications and replicationsConfig.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "https://docs.jfrog.com/installation/docs/replication-push-and-pull-configurations-in-artifactory-yaml.md",
+        "https://docs.jfrog.com/installation/docs/general-general-property-sets-proxy-mail-configurations-in-artifactory-yaml.md",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P37",
+      "depends_on": [
+        "GAP-REP-0001"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorReplicationSections",
+        "proves": "A PATCH with a replication entry creates the replication, and blockPushReplications stops push replication."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0019",
+      "title": "Sumo Logic settings of the descriptor",
+      "current": "400 naming the section or field; nothing stored: sumoLogicConfig.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P38",
+      "depends_on": [
+        "GAP-OPS-0002"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorSumoLogicSettings",
+        "proves": "A PATCH with sumoLogicConfig is applied and read back, and logs are shipped as it says."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0020",
+      "title": "Signed URL settings of the descriptor",
+      "current": "400 naming the section or field; nothing stored: signedUrlConfig.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P38",
+      "depends_on": [
+        "GAP-OPS-0009"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorSignedURLSettings",
+        "proves": "A PATCH with signedUrlConfig is applied, read back and bounds the lifetime of a signed URL."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0021",
+      "title": "Schedules of cached-artifact and virtual-cache cleanup",
+      "current": "400 naming the section or field; nothing stored: cleanupConfig and virtualCacheCleanupConfig.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "https://docs.jfrog.com/installation/docs/service-configurations-in-artifactory-yaml.md",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P38",
+      "depends_on": [
+        "P38"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorCleanupSchedules",
+        "proves": "A PATCH with either schedule is applied, read back and runs the cleanup at the scheduled time."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0022",
+      "title": "Web console settings of the descriptor",
+      "current": "400 naming the section or field; nothing stored for dateFormat, footer, itemsBrowserPagingSize, fileUploadMaxSizeMb and addons; systemMessageConfig is stored and shown nowhere.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "https://docs.jfrog.com/installation/docs/general-general-property-sets-proxy-mail-configurations-in-artifactory-yaml.md",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P39",
+      "depends_on": [
+        "P39"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorWebConsoleSettings",
+        "proves": "A PATCH with the console settings is applied and read back, and the console shows the date format, footer, paging and system message they set."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0023",
+      "title": "Licence and subscription sections of the descriptor",
+      "current": "400 naming the section or field; nothing stored: eula and subscription.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P40",
+      "depends_on": [
+        "P40"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorLicenceSections",
+        "proves": "A PATCH with eula and subscription is applied, read back and recorded as the instance's acceptance and subscription."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0024",
+      "title": "Signing key pairs and key store settings of the descriptor",
+      "current": "400 naming the section or field; nothing stored: keyPairs and security.signingKeysSettings.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P23",
+      "depends_on": [
+        "GAP-GOV-0001"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorSigningKeys",
+        "proves": "A PATCH with a key pair is applied, read back and signs the metadata of a repository that names it."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0025",
+      "title": "Human identity settings of the descriptor",
+      "current": "400 naming the section or field; nothing stored: authentication and the security sections for Crowd, SAML, OAuth, HTTP SSO, central OAuth providers and the SSH server.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "https://docs.jfrog.com/installation/docs/security-configurations-in-artifactory-yaml.md",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P21",
+      "depends_on": [
+        "GAP-ACC-0002",
+        "GAP-ACC-0003",
+        "GAP-ACC-0004"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorIdentitySettings",
+        "proves": "A PATCH with each identity section is applied, read back, and a login through that provider succeeds."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0026",
+      "title": "Password reset and expiry grace settings",
+      "current": "400 naming the section or field; nothing stored: security.passwordSettings.resetPolicy and expirationPolicy.currentPasswordValidFor.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P21",
+      "depends_on": [
+        "P21"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorPasswordResetPolicy",
+        "proves": "A PATCH with resetPolicy limits reset requests per address and blocks for the set time, and the grace period lets an expired password log in."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0027",
+      "title": "Global build-info read settings",
+      "current": "400 naming the section or field; nothing stored: security.buildGlobalBasicReadAllowed, buildGlobalBasicReadForAnonymous and anonAccessToBuildInfosDisabled.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "https://docs.jfrog.com/installation/docs/security-configurations-in-artifactory-yaml.md",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P21",
+      "depends_on": [
+        "P21"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorGlobalBuildRead",
+        "proves": "With buildGlobalBasicReadAllowed set, a user without build permission reads a build's basic information."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0028",
+      "title": "Global settings of the descriptor",
+      "current": "400 naming the section or field; nothing stored: repositoriesGeneralConfig, serverName, offlineMode, systemProperties, folderDownloadConfig, retentionSettings and trashcanConfig.allowPermDeletes.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "https://docs.jfrog.com/installation/docs/general-general-property-sets-proxy-mail-configurations-in-artifactory-yaml.md",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P28",
+      "depends_on": [
+        "P28"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorGlobalSettings",
+        "proves": "A PATCH with each global setting is applied, read back and changes the behaviour it names, such as global offline mode refusing remote fetches."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0029",
+      "title": "Maven indexer settings of the descriptor",
+      "current": "400 naming the section or field; nothing stored: indexer.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "https://docs.jfrog.com/installation/docs/service-configurations-in-artifactory-yaml.md",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P28",
+      "depends_on": [
+        "GAP-FMT-0025"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorIndexerSchedule",
+        "proves": "A PATCH with indexer is applied, read back and indexes the included repositories on its schedule."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0030",
+      "title": "Reverse proxy section of the descriptor",
+      "current": "PATCH answers 400 for reverseProxies; POST /api/system/configuration/webServer applies the reverse proxy.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "docs/research/06-system-configuration-and-descriptor.md",
+        "docs/research/08-terraform-providers.md"
+      ],
+      "phase": "P28",
+      "depends_on": [
+        "P28"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorReverseProxySection",
+        "proves": "A PATCH with reverseProxies is applied as the webServer call applies it, and reads back the same."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0031",
+      "title": "Descriptor spellings of repository and entry fields",
+      "current": "400 naming the section or field; nothing stored: XSD and YAML spellings the parser does not map, such as cargoConfig, federatedMembers, proxyRef, the Terraform and Git blocks, xray.dataTtl, and a key or name repeated inside a proxy or property set entry.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "https://docs.jfrog.com/installation/docs/repositories-configurations-in-artifactory-yaml.md",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P28",
+      "depends_on": [
+        "P28"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorRepositorySpellings",
+        "proves": "Each spelling is applied to the JSON API field it names and reads back through the repositories API."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0032",
+      "title": "Native database locks in high-availability auto mode",
+      "current": "400 naming the section or field; nothing stored: forceNativeDbLocksMechanismInAutoMode.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P35",
+      "depends_on": [
+        "P35"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorNativeDatabaseLocks",
+        "proves": "A PATCH with the flag is applied, read back and selects the native database lock mechanism."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0033",
+      "title": "Revision of the descriptor",
+      "current": "400 naming the section or field; nothing stored: revision.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P36",
+      "depends_on": [
+        "GAP-OPS-0011"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorRevision",
+        "proves": "Every save increments the revision, and a PATCH or POST that names an older revision is refused."
+      },
+      "status": "open"
+    },
+    {
+      "id": "GAP-FIELD-0034",
+      "title": "Scheduled backups from their definitions",
+      "current": "A backup definition is checked, stored and exported; no backup runs, and dir answers 400.",
+      "contract": [
+        "https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd",
+        "https://docs.jfrog.com/installation/docs/service-configurations-in-artifactory-yaml.md",
+        "docs/research/06-system-configuration-and-descriptor.md"
+      ],
+      "phase": "P36",
+      "depends_on": [
+        "P36"
+      ],
+      "acceptance": {
+        "path": "test/server/configuration/descriptor_sections_test.go",
+        "anchor": "TestAccDescriptorScheduledBackup",
+        "proves": "A definition with a schedule writes a backup to its directory at that time, retains it for retentionPeriodHours and mails on error."
+      },
+      "status": "open"
+    },
+    {
       "id": "GAP-FMT-0001",
       "title": "agentplugins signed Evidence on publish and native Claude Code install",
       "current": "jf agent plugins publish, install and update work against a local repository for the Cursor and VS Code harnesses; plugins carry no signed Evidence, and the Claude Code marketplace is checked over HTTP only, not with a native Claude Code install.",

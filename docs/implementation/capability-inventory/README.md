@@ -36,7 +36,7 @@ ticket that adds it registers it by name in the file table (`Files` in `schema.g
 | `unmapped-*.json` | The guards' [unmapped lists](#unmapped-lists): `unmapped-gaps.json` and `unmapped-clients.json` | Decoded strictly by the guards; only a registered list name is accepted |
 | `changes.json` | The change guard's [change records](#changing-a-row-or-a-gap-when-a-change-record-is-required) | Decoded strictly by the change guard; canonical form; append-only against the merge base |
 | `deviations.json` | The classification of every row of the [deviations register](../deviations.md) | Decoded strictly; every rule of [Deviations](#deviations) |
-| `sources/` | Generated name lists that a guard compares the inventory with. Each is checked for drift by the job that has its tool: `sources/provider-schema.json`, the resource and data source names of the pinned JFrog Terraform providers, by the `terraform` job | Every file under it is valid JSON; the guard that reads a file decodes it strictly |
+| `sources/` | Generated name lists that a guard compares the inventory with. Each is checked for drift by the job that has its tool: `sources/provider-schema.json`, the resource and data source names of the pinned JFrog Terraform providers, by the `terraform` job. `sources/descriptor-schema.json` holds the names of JFrog's configuration descriptor, read from its XSD and YAML pages (see [Inert fields](#inert-fields)); `TestUnitEveryDescriptorSectionAndFieldIsInventoried` reads it | Every file under it is valid JSON; the guard that reads a file decodes it strictly |
 
 Only derived facts are committed: names, paths, counts and the project's own wording. A
 contract is cited by URL or path and never copied.
@@ -53,7 +53,7 @@ One file per kind. Unknown keys are rejected everywhere.
 | `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
 | `client-workflow` | `client-workflows.json` | `<package type>/<L, R, V or F>/<publish or install>` for a format cell, which the client guard checks. Otherwise non-empty with no leading or trailing space, until the tickets that add the finer workflow rows set their forms | no | off | none |
 | `provider-resource` | `provider-resources.json` | `jfrog/<provider>/resource/<name>` or `jfrog/<provider>/data/<name>`, the name as the provider spells it | no | off | none |
-| `inert-field` | `inert-fields.json` | `repository/<field>`, a JSON name of `repo.Config` with nested names dotted (`contentSynchronisation.source.originAbsenceDetection`), optionally `@<class>` or `@<class>/<package type>` for a scoped row; `build-info/<field>`; `worker/<field>`; `request/<METHOD> <path>` for a request body | no | on | `disposition` (`derived`, a `delivered` row only), `reader` (a `delivered` row only), `evidence_class`; see [Inert fields](#inert-fields) |
+| `inert-field` | `inert-fields.json` | `repository/<field>`, a JSON name of `repo.Config` with nested names dotted (`contentSynchronisation.source.originAbsenceDetection`), optionally `@<class>` or `@<class>/<package type>` for a scoped row; `build-info/<field>`; `worker/<field>`; `request/<METHOD> <path>` for a request body; `descriptor/<section>` and `descriptor/<section>.<field path>` for the configuration descriptor. `refused` only on a `descriptor/` row | no | on | `disposition` (`derived`, a `delivered` row only), `reader` (a `delivered` row only), `evidence_class`, `source` (`xsd`, `yaml` or `both`); see [Inert fields](#inert-fields) |
 | `worker-action` | `worker-actions.json` | `<ACTION NAME>` as the Workers catalogue spells it, aliases included: upper case with underscores | no | on | `ticket`, `scenario`, `phase` (an `absent` row only) |
 | `webhook-event` | `webhook-events.json` | `<domain>/<event_type>`, or `<domain>` for a domain that accepts any event type (`curation`) | no | off | `topic` (a `delivered` or `partial` row only) |
 | `consumer` | `consumers.json` | Non-empty, no leading or trailing space, until the ticket that first needs the kind sets the form | no | off | none |
@@ -103,6 +103,20 @@ and discards; they cite the gap of the operation's row.
 base row, a row names no field, a reader does not select its field or a scoped row names an
 unknown class or type. Its evidence is `TestUnit` functions as well as `TestAcc`, so
 `unit_evidence` is on for the kind.
+
+`descriptor/<section>` rows are one per section of JFrog's configuration descriptor, the XSD's
+top-level elements and the sections only its YAML pages document, as
+`sources/descriptor-schema.json` lists them; `descriptor/<section>.<field path>` rows are one
+per field of an applied section, with the entry level of a keyed section left out
+(`descriptor/proxies.host`). `source` says which of the XSD and the YAML pages define the name.
+A section the parser applies is `delivered`, with a `reader` in
+`internal/configuration/core/descriptor` and a test there; any other is `refused`, as the parser
+answers 400 for it, citing the gap of the phase that applies it. A field is `delivered`,
+`refused` or `inert`. A repository section's field spelled as the JSON API spells it has no
+descriptor row: its row is the `repository/<field>` row. The schema file holds names only, never
+the XSD's definitions or documentation. `TestUnitEveryDescriptorSectionAndFieldIsInventoried`
+(`internal/configuration/core/descriptor`) fails when the parser's applied list, the schema file
+and the rows disagree.
 
 `reviewed_notes` lists the notes of fields without effect in `docs/**/*.md` and `repo.go` that no row accounts
 for, each `{path, phrase, identifier, reason}`: a Java class or metadata file the note cites, or a

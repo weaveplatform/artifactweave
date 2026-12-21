@@ -139,7 +139,9 @@
 // subject forms, the disposition, reader and evidence_class attributes,
 // unit evidence and the kind file's reviewed_notes, with the rows of every
 // repo.Config field and the FIELD gaps; TestUnitStoredOnlyNotesAreMapped
-// holds the documents' stored-only notes to those rows.
+// holds the documents' stored-only notes to those rows. INV-08b (#2557)
+// adds the descriptor subject forms, the source attribute, the limit of
+// runtime refused to them and sources/descriptor-schema.json.
 // The other rows arrive with the other P20 tickets.
 //
 // # Testing
