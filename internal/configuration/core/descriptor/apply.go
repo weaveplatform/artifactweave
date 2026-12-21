@@ -87,9 +87,6 @@ func applyPlan(ctx context.Context, d Deps, p *Patch, now time.Time, dryRun bool
 	if err := planIdentity(ctx, d, p, &res); err != nil {
 		return res, err
 	}
-	if err := planOAuth(ctx, d, p, &res); err != nil {
-		return res, err
-	}
 	if err := planStorage(ctx, d, p, now, &res); err != nil {
 		return res, err
 	}
@@ -147,9 +144,6 @@ func applyPlan(ctx context.Context, d Deps, p *Patch, now time.Time, dryRun bool
 			return err
 		}
 		if err := applyIdentity(ctx, d, p); err != nil {
-			return err
-		}
-		if err := applyOAuth(ctx, d, p); err != nil {
 			return err
 		}
 		if err := applyStorage(ctx, d, p, now); err != nil {

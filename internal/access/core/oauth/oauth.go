@@ -26,24 +26,23 @@ const secretName = "secret"
 const generalKey = "general"
 
 // providerDoc is the stored form of a provider: its settings without the
-// client secret, and the revision that sign-in caches by. The field names
-// are the descriptor's spelling.
+// client secret, and the revision that sign-in caches by.
 type providerDoc struct {
 	Name     string `json:"name"`
 	Enabled  bool   `json:"enabled"`
-	Type     string `json:"providerType"`
+	Type     string `json:"provider_type"`
 	ClientID string `json:"id"`
-	APIURL   string `json:"apiUrl"`
-	AuthURL  string `json:"authUrl"`
-	TokenURL string `json:"tokenUrl"`
+	APIURL   string `json:"api_url"`
+	AuthURL  string `json:"auth_url"`
+	TokenURL string `json:"token_url"`
 	Domain   string `json:"domain,omitempty"`
 	Revision string `json:"revision"`
 }
 
 type generalDoc struct {
-	EnableIntegration        bool   `json:"enableIntegration"`
-	PersistUsers             bool   `json:"persistUsers"`
-	AllowUserToAccessProfile bool   `json:"allowUserToAccessProfile"`
+	EnableIntegration        bool   `json:"enable_integration"`
+	PersistUsers             bool   `json:"persist_users"`
+	AllowUserToAccessProfile bool   `json:"allow_user_to_access_profile"`
 	Revision                 string `json:"revision"`
 }
 
