@@ -1098,6 +1098,21 @@
       }
     },
     {
+      "subject": "DELETE /artifactory/api/npm/{}/-/npm/v1/tokens/token/{}",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0032",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0034",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817241",
+        "source_class": "S"
+      },
+      "note": "npm token revoke. Answers 405 today."
+    },
+    {
       "subject": "DELETE /artifactory/api/nuget/{repoKey}/*",
       "schema": "not-applicable",
       "runtime": "binding",
@@ -1134,6 +1149,21 @@
         "oracle_key": "DELETE /artifactory/api/release/bundles/source/{}/{}",
         "spec": "artifactory.openapi.yaml"
       }
+    },
+    {
+      "subject": "DELETE /artifactory/api/release/bundles/{}/{}",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-DIST-0007",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0023",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898816939",
+        "source_class": "I"
+      },
+      "note": "The target-side delete the 7.146.7 release notes list; no reference page. The path answers 405 today."
     },
     {
       "subject": "DELETE /artifactory/api/replications/{repoKey}",
@@ -1689,6 +1719,20 @@
         "oracle_key": "DELETE /distribution/api/v1/export/release_bundle/{}/{}",
         "spec": "distribution.openapi.yaml"
       }
+    },
+    {
+      "subject": "DELETE /distribution/api/v1/keys/gpg/{}",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-DIST-0006",
+      "attrs": {
+        "applicability": "served",
+        "applicability_evidence": "S",
+        "handoff": "0023",
+        "origin": "research",
+        "source_class": "S"
+      },
+      "note": "The provider deletes a key under keys/{protocol}/{alias}. The mount answers 404 today."
     },
     {
       "subject": "DELETE /distribution/api/v1/keys/pgp/{alias}",
@@ -5638,6 +5682,51 @@
       }
     },
     {
+      "subject": "GET /artifactory/api/npm/{}/-/all",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0035",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0034",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817734",
+        "source_class": "J"
+      },
+      "note": "The legacy search of older npm clients. Answers 404 today."
+    },
+    {
+      "subject": "GET /artifactory/api/npm/{}/-/npm/v1/tokens",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0032",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0034",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817241",
+        "source_class": "S"
+      },
+      "note": "npm token list. Answers 404 today."
+    },
+    {
+      "subject": "GET /artifactory/api/npm/{}/-/npm/v1/user",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0033",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0034",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817241",
+        "source_class": "S"
+      },
+      "note": "npm profile get. Answers 404 today."
+    },
+    {
       "subject": "GET /artifactory/api/nuget/v3/{repoKey}/",
       "schema": "not-applicable",
       "runtime": "binding",
@@ -5664,38 +5753,44 @@
     {
       "subject": "GET /artifactory/api/nuget/v3/{repoKey}/flatcontainer/*",
       "schema": "not-applicable",
-      "runtime": "binding",
-      "covered_by": [
-        "format-class nuget/*"
-      ],
+      "runtime": "partial",
+      "gap": "GAP-FMT-0041",
       "attrs": {
+        "applicability": "served",
+        "applicability_evidence": "D",
         "handler": "internal/app/router.go: internal/artifacts/ecosystem/nuget/http.handler.flat-fm",
+        "handoff": "0038",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
-      }
+      },
+      "note": "7.x documents non-normalized repositories (Enforce Layout off), which serve no PackageBaseAddress; every repository here is normalized (DV-111)."
     },
     {
       "subject": "GET /artifactory/api/nuget/v3/{repoKey}/index.json",
       "schema": "not-applicable",
-      "runtime": "binding",
-      "covered_by": [
-        "format-class nuget/*"
-      ],
+      "runtime": "partial",
+      "gap": "GAP-FMT-0037",
       "attrs": {
+        "applicability": "served",
+        "applicability_evidence": "S",
         "handler": "internal/app/router.go: internal/artifacts/ecosystem/nuget/http.handler.serviceIndex-fm",
+        "handoff": "0038",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
-      }
+      },
+      "note": "artifactory.nuget.forceAuthentication is declared in 7.161.26's ConstantValues. With anonymous access on, an anonymous request is not challenged today unless the repository sets force authentication."
     },
     {
       "subject": "GET /artifactory/api/nuget/v3/{repoKey}/query",
       "schema": "not-applicable",
-      "runtime": "binding",
-      "covered_by": [
-        "format-class nuget/*"
-      ],
+      "runtime": "partial",
+      "gap": "GAP-FMT-0042",
       "attrs": {
+        "applicability": "served",
+        "applicability_evidence": "S",
         "handler": "internal/app/router.go: internal/artifacts/ecosystem/nuget/http.handler.search-fm",
+        "handoff": "0038",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
-      }
+      },
+      "note": "7.161.26 declares nuget.disableSemVer2SearchFilterForLocalRepos and nuget.disableSemverComparator, and the documentation names the first. The SemVer 2 filter is not optional today."
     },
     {
       "subject": "GET /artifactory/api/nuget/v3/{repoKey}/registration-semver2/*",
@@ -5724,26 +5819,31 @@
     {
       "subject": "GET /artifactory/api/nuget/v3/{repoKey}/{symbol}/{key}/{file}",
       "schema": "not-applicable",
-      "runtime": "binding",
-      "covered_by": [
-        "format-class nuget/*"
-      ],
+      "runtime": "partial",
+      "gap": "GAP-FMT-0043",
       "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
         "handler": "internal/app/router.go: internal/artifacts/ecosystem/nuget/http.handler.symbolFile-fm",
-        "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
-      }
+        "handoff": "0038",
+        "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818434"
+      },
+      "note": "7.x documents Microsoft PDB v7 and Portable PDB v1.0, which are served; whether it resolves any other symbol identity is not known."
     },
     {
       "subject": "GET /artifactory/api/nuget/{repoKey}/",
       "schema": "not-applicable",
-      "runtime": "binding",
-      "covered_by": [
-        "format-class nuget/*"
-      ],
+      "runtime": "partial",
+      "gap": "GAP-FMT-0038",
       "attrs": {
+        "applicability": "served",
+        "applicability_evidence": "S",
         "handler": "internal/app/router.go: internal/artifacts/ecosystem/nuget/http.handler.v2-fm",
+        "handoff": "0038",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
-      }
+      },
+      "note": "artifactory.nuget.allowRootGetWithAnon is declared in 7.161.26's ConstantValues. The v2 root follows the repository's permissions today."
     },
     {
       "subject": "GET /artifactory/api/nuget/{repoKey}/*",
@@ -5756,6 +5856,63 @@
         "handler": "internal/app/router.go: internal/artifacts/ecosystem/nuget/http.handler.v2-fm",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
       }
+    },
+    {
+      "subject": "GET /artifactory/api/nuget/{}/FindPackagesById()",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0039",
+      "attrs": {
+        "applicability": "served",
+        "applicability_evidence": "D",
+        "handoff": "0038",
+        "origin": "research",
+        "source_class": "D"
+      },
+      "note": "Answers today with the filters decision 0038 lists; the rest of the target's grammar is missing."
+    },
+    {
+      "subject": "GET /artifactory/api/nuget/{}/GetUpdates()",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0039",
+      "attrs": {
+        "applicability": "served",
+        "applicability_evidence": "D",
+        "handoff": "0038",
+        "origin": "research",
+        "source_class": "D"
+      },
+      "note": "The v2 update query. Answers 404 today."
+    },
+    {
+      "subject": "GET /artifactory/api/nuget/{}/Packages()",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0039",
+      "attrs": {
+        "applicability": "served",
+        "applicability_evidence": "D",
+        "handoff": "0038",
+        "origin": "research",
+        "source_class": "D"
+      },
+      "note": "Answers today with the filters decision 0038 lists; the rest of the target's grammar is missing."
+    },
+    {
+      "subject": "GET /artifactory/api/nuget/{}/Search()",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0040",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0038",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818220",
+        "source_class": "D"
+      },
+      "note": "targetFramework is ignored today."
     },
     {
       "subject": "GET /artifactory/api/package-reroute/config",
@@ -6058,6 +6215,21 @@
       }
     },
     {
+      "subject": "GET /artifactory/api/pypi/{}/packages/{}",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0036",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0037",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817972",
+        "source_class": "J"
+      },
+      "note": "The 6.x link form. Answers 404 today: no item can sit under packages/."
+    },
+    {
       "subject": "GET /artifactory/api/release/bundles",
       "schema": "present",
       "runtime": "delivered",
@@ -6107,6 +6279,36 @@
         "oracle_key": "GET /artifactory/api/release/bundles/{}/{}",
         "spec": "artifactory.openapi.yaml"
       }
+    },
+    {
+      "subject": "GET /artifactory/api/release/bundles/{}/{}/artifacts",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-DIST-0007",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0023",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898816939",
+        "source_class": "I"
+      },
+      "note": "Listed by the 7.146.7 release notes; no reference page. The path answers 404 today."
+    },
+    {
+      "subject": "GET /artifactory/api/release/bundles/{}/{}/status",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-DIST-0007",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0023",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898816939",
+        "source_class": "I"
+      },
+      "note": "Listed by the 7.146.7 release notes with type=target; no reference page. The path answers 404 today."
     },
     {
       "subject": "GET /artifactory/api/release/import/{name}/{version}/status",
@@ -7422,6 +7624,21 @@
       }
     },
     {
+      "subject": "GET /artifactory/api/terraform/remote/v2/configuration-versions/{}",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0051",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0041",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
+        "source_class": "D"
+      },
+      "note": "A configuration version's read. Answers 404 today."
+    },
+    {
       "subject": "GET /artifactory/api/terraform/remote/v2/organizations/{repo}",
       "schema": "not-applicable",
       "runtime": "binding",
@@ -7470,6 +7687,36 @@
       }
     },
     {
+      "subject": "GET /artifactory/api/terraform/remote/v2/organizations/{}/projects",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0053",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0041",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
+        "source_class": "D"
+      },
+      "note": "An organization's projects. Answers 404 today."
+    },
+    {
+      "subject": "GET /artifactory/api/terraform/remote/v2/organizations/{}/tags",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0054",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0041",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
+        "source_class": "D"
+      },
+      "note": "An organization's tags. Answers 404 today."
+    },
+    {
       "subject": "GET /artifactory/api/terraform/remote/v2/ping",
       "schema": "not-applicable",
       "runtime": "binding",
@@ -7480,6 +7727,36 @@
         "handler": "internal/artifacts/ecosystem/terraformbackend/http/terraformbackend.go: internal/artifacts/ecosystem/terraformbackend/http.Register.func2.2",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
       }
+    },
+    {
+      "subject": "GET /artifactory/api/terraform/remote/v2/runs/{}",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0050",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0041",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
+        "source_class": "D"
+      },
+      "note": "A run's read. Answers 404 today."
+    },
+    {
+      "subject": "GET /artifactory/api/terraform/remote/v2/state-version-outputs/{}",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0048",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0041",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
+        "source_class": "D"
+      },
+      "note": "One output of a state version. Answers 404 today."
     },
     {
       "subject": "GET /artifactory/api/terraform/remote/v2/state-versions",
@@ -7518,6 +7795,21 @@
       }
     },
     {
+      "subject": "GET /artifactory/api/terraform/remote/v2/state-versions/{}/outputs",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0048",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0041",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
+        "source_class": "D"
+      },
+      "note": "The outputs of a state version. Answers 404 today."
+    },
+    {
       "subject": "GET /artifactory/api/terraform/remote/v2/workspaces/{id}",
       "schema": "not-applicable",
       "runtime": "binding",
@@ -7540,6 +7832,141 @@
         "handler": "internal/artifacts/ecosystem/terraformbackend/http/terraformbackend.go: internal/artifacts/ecosystem/terraformbackend/http.handler.wrap.1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
       }
+    },
+    {
+      "subject": "GET /artifactory/api/terraform/remote/v2/workspaces/{}/current-state-version-outputs",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0048",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0041",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
+        "source_class": "D"
+      },
+      "note": "The outputs of a workspace's current state. Answers 404 today."
+    },
+    {
+      "subject": "GET /artifactory/api/terraform/remote/v2/workspaces/{}/runs",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0050",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0041",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
+        "source_class": "D"
+      },
+      "note": "A workspace's runs. Answers 404 today."
+    },
+    {
+      "subject": "GET /artifactory/api/terraform/remote/v2/workspaces/{}/vars",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0052",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0041",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
+        "source_class": "D"
+      },
+      "note": "A workspace's variables. Answers 404 today."
+    },
+    {
+      "subject": "GET /artifactory/api/terraform/{}/v1/modules",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0047",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0040",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818736",
+        "source_class": "D"
+      },
+      "note": "The public registry's module list. Answers 404 today."
+    },
+    {
+      "subject": "GET /artifactory/api/terraform/{}/v1/modules/search",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0046",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0040",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818736",
+        "source_class": "D"
+      },
+      "note": "The public registry's module search. Answers 404 today."
+    },
+    {
+      "subject": "GET /artifactory/api/terraform/{}/v1/modules/{}",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0047",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0040",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818736",
+        "source_class": "D"
+      },
+      "note": "The public registry's module list of a namespace. Answers 404 today."
+    },
+    {
+      "subject": "GET /artifactory/api/terraform/{}/v1/modules/{}/{}/{}",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0044",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0040",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818736",
+        "source_class": "D"
+      },
+      "note": "The public registry's module details, latest version. Answers 404 today."
+    },
+    {
+      "subject": "GET /artifactory/api/terraform/{}/v1/modules/{}/{}/{}/download",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0045",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0040",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818736",
+        "source_class": "D"
+      },
+      "note": "The public registry's download of the latest version. Answers 404 today."
+    },
+    {
+      "subject": "GET /artifactory/api/terraform/{}/v1/modules/{}/{}/{}/{}",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0044",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0040",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818736",
+        "source_class": "D"
+      },
+      "note": "The public registry's module details for a version. Answers 404 today."
     },
     {
       "subject": "GET /artifactory/api/v1/bundle/retention/audit",
@@ -8451,6 +8878,20 @@
         "oracle_key": "GET /distribution/api/v1/export/release_bundle/{}/{}/status",
         "spec": "distribution.openapi.yaml"
       }
+    },
+    {
+      "subject": "GET /distribution/api/v1/keys/gpg/{}",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-DIST-0006",
+      "attrs": {
+        "applicability": "served",
+        "applicability_evidence": "S",
+        "handoff": "0023",
+        "origin": "research",
+        "source_class": "S"
+      },
+      "note": "The provider reads a key under keys/{protocol}/{alias}. The mount answers 404 today."
     },
     {
       "subject": "GET /distribution/api/v1/keys/pgp",
@@ -12280,6 +12721,21 @@
       }
     },
     {
+      "subject": "PATCH /artifactory/api/terraform/remote/v2/organizations/{}/workspaces/{}",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0049",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0041",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
+        "source_class": "D"
+      },
+      "note": "A workspace update, which sets execution-mode remote. Answers 404 today."
+    },
+    {
       "subject": "PATCH /bridge-client/api/v1/bridges/{}",
       "schema": "absent",
       "runtime": "absent",
@@ -14877,6 +15333,51 @@
       }
     },
     {
+      "subject": "POST /artifactory/api/npm/{}/-/npm/v1/tokens",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0032",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0034",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817241",
+        "source_class": "S"
+      },
+      "note": "npm token create. Answers 405 today."
+    },
+    {
+      "subject": "POST /artifactory/api/npm/{}/-/npm/v1/user",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0033",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0034",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817241",
+        "source_class": "S"
+      },
+      "note": "npm profile set. Answers 405 today."
+    },
+    {
+      "subject": "POST /artifactory/api/npm/{}/-/stage/package/{}",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0034",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0034",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898817469",
+        "source_class": "S"
+      },
+      "note": "npm publish --stage. Answers 405 after authentication today."
+    },
+    {
       "subject": "POST /artifactory/api/nuget/{repoKey}/*",
       "schema": "not-applicable",
       "runtime": "binding",
@@ -16004,6 +16505,21 @@
       }
     },
     {
+      "subject": "POST /artifactory/api/terraform/remote/v2/runs",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0050",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0041",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
+        "source_class": "D"
+      },
+      "note": "Run creation. Answers 404 today."
+    },
+    {
       "subject": "POST /artifactory/api/terraform/remote/v2/workspaces/{id}/actions/force-unlock",
       "schema": "not-applicable",
       "runtime": "binding",
@@ -16050,6 +16566,51 @@
         "handler": "internal/artifacts/ecosystem/terraformbackend/http/terraformbackend.go: internal/artifacts/ecosystem/terraformbackend/http.handler.wrap.1",
         "ledger_state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes"
       }
+    },
+    {
+      "subject": "POST /artifactory/api/terraform/remote/v2/workspaces/{}/configuration-versions",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0051",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0041",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
+        "source_class": "D"
+      },
+      "note": "Configuration version creation. Answers 404 today."
+    },
+    {
+      "subject": "POST /artifactory/api/terraform/remote/v2/workspaces/{}/relationships/tags",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0054",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0041",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
+        "source_class": "D"
+      },
+      "note": "A workspace's tags. Answers 404 today."
+    },
+    {
+      "subject": "POST /artifactory/api/terraform/remote/v2/workspaces/{}/vars",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-FMT-0052",
+      "attrs": {
+        "applicability": "not-established",
+        "applicability_evidence": "I",
+        "handoff": "0041",
+        "origin": "research",
+        "question": "https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7898818976",
+        "source_class": "D"
+      },
+      "note": "Variable creation. Answers 404 today."
     },
     {
       "subject": "POST /artifactory/api/terraform/{repoKey}/reindex",
@@ -16699,6 +17260,20 @@
         "oracle_key": "POST /distribution/api/v1/export/release_bundle/{}/{}",
         "spec": "distribution.openapi.yaml"
       }
+    },
+    {
+      "subject": "POST /distribution/api/v1/keys/gpg",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-DIST-0006",
+      "attrs": {
+        "applicability": "served",
+        "applicability_evidence": "S",
+        "handoff": "0023",
+        "origin": "research",
+        "source_class": "S"
+      },
+      "note": "The distribution_signing_key and distribution_vault_signing_key resources accept protocol gpg or pgp and create under keys/{protocol}. The mount answers 404 today."
     },
     {
       "subject": "POST /distribution/api/v1/keys/pgp",
@@ -20174,6 +20749,34 @@
         "oracle_key": "PUT /distribution/api/v1/distribution/{}/{}/abort",
         "spec": "distribution.openapi.yaml"
       }
+    },
+    {
+      "subject": "PUT /distribution/api/v1/keys/gpg/{}",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-DIST-0006",
+      "attrs": {
+        "applicability": "served",
+        "applicability_evidence": "S",
+        "handoff": "0023",
+        "origin": "research",
+        "source_class": "S"
+      },
+      "note": "The provider updates a key under keys/{protocol}/{alias}. The mount answers 404 today."
+    },
+    {
+      "subject": "PUT /distribution/api/v1/keys/pgp",
+      "schema": "absent",
+      "runtime": "absent",
+      "gap": "GAP-DIST-0006",
+      "attrs": {
+        "applicability": "served",
+        "applicability_evidence": "S",
+        "handoff": "0023",
+        "origin": "research",
+        "source_class": "S"
+      },
+      "note": "jfrog-client-go SetSigningKeyService.execSetSigningKey sends the key pair with PUT and expects 200. The mount answers 405 today."
     },
     {
       "subject": "PUT /distribution/api/v1/keys/pgp/{alias}",

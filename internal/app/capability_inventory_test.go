@@ -286,8 +286,11 @@ func TestAccCapabilityInventoryOperations(t *testing.T) {
 	}
 	for _, subject := range slices.Sorted(mapKeys(src.rows)) {
 		row := src.rows[subject]
-		if !known[subject] {
-			t.Errorf("J6: row %s is neither a route of the ledger nor a catalogue key that no spec declares", subject)
+		// A research row (INV-10, #2553) holds an operation that JFrog's
+		// documentation, release notes or client source show and that
+		// neither the ledger nor the catalogue knows.
+		if !known[subject] && row.Attrs[capInvOriginAttr] != capabilityinventory.OriginResearch {
+			t.Errorf("J6: row %s is neither a route of the ledger, a catalogue key that no spec declares nor a research row", subject)
 		}
 		if row.Runtime == capabilityinventory.RuntimePartial && row.Gap == "" {
 			t.Errorf("J7: %s is partial and cites no gap; a partial row may not rest on the unmapped list", subject)

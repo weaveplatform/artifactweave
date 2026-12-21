@@ -36,7 +36,7 @@ ticket that adds it registers it by name in the file table (`Files` in `schema.g
 | `unmapped-*.json` | The guards' [unmapped lists](#unmapped-lists): `unmapped-gaps.json` and `unmapped-clients.json` | Decoded strictly by the guards; only a registered list name is accepted |
 | `changes.json` | The change guard's [change records](#changing-a-row-or-a-gap-when-a-change-record-is-required) | Decoded strictly by the change guard; canonical form; append-only against the merge base |
 | `deviations.json` | The classification of every row of the [deviations register](../deviations.md) | Decoded strictly; every rule of [Deviations](#deviations) |
-| `sources/` | Generated name lists that a guard compares the inventory with. Each is checked for drift by the job that has its tool: `sources/provider-schema.json`, the resource and data source names of the pinned JFrog Terraform providers, by the `terraform` job, `sources/jfrog-providers.json`, the providers of the Terraform Registry's jfrog namespace (see [Provider resources](#provider-resources)), and `sources/jf-commands.json`, every command path of the pinned JFrog CLI with its aliases, by the `acceptance` job (see [JFrog CLI commands](#jfrog-cli-commands)) | Every file under it is valid JSON; the guard that reads a file decodes it strictly |
+| `sources/` | Name lists that a guard or a test compares the inventory with. The generated lists are each checked for drift by the job that has its tool: `sources/provider-schema.json`, the resource and data source names of the pinned JFrog Terraform providers, by the `terraform` job, `sources/jfrog-providers.json`, the providers of the Terraform Registry's jfrog namespace (see [Provider resources](#provider-resources)), and `sources/jf-commands.json`, every command path of the pinned JFrog CLI with its aliases, by the `acceptance` job (see [JFrog CLI commands](#jfrog-cli-commands)). `sources/distribution-operations.json` and `sources/decision-handoffs.json` are written by hand from research and held by the tests of [Research rows](#research-rows) | Every file under it is valid JSON; the guard or test that reads a file decodes it strictly |
 
 Only derived facts are committed: names, paths, counts and the project's own wording. A
 contract is cited by URL or path and never copied.
@@ -47,7 +47,7 @@ One file per kind. Unknown keys are rejected everywhere.
 
 | Kind | File | Row subject | `binding` allowed | `unit_evidence` | Attributes |
 | --- | --- | --- | --- | --- | --- |
-| `operation` | `operations.json` | `<METHOD> <path>`. For a route the API ledger lists: its `route` string, verbatim. For an operation only JFrog's catalogue lists: its `key` in `api/oracle-inventory.json`, verbatim (parameters written `{}`) | yes | off | `spec`, `operation_id`, `ledger_state`, `oracle_key`, `origin` (`oracle` only), `handler`; see [Operations](#operations) and [Bindings](#bindings) |
+| `operation` | `operations.json` | `<METHOD> <path>`. For a route the API ledger lists: its `route` string, verbatim. For an operation only JFrog's catalogue lists: its `key` in `api/oracle-inventory.json`, verbatim (parameters written `{}`). For a research row: the method and path, parameters written `{}` | yes | off | `spec`, `operation_id`, `ledger_state`, `oracle_key`, `origin` (`oracle` or `research`), `handler`, and the research attributes `source_class`, `handoff`, `applicability`, `applicability_evidence`, `replacement`, `question`; see [Operations](#operations), [Bindings](#bindings) and [Research rows](#research-rows) |
 | `refusal` | `refusals.json` | `<repository path of a .go file>#<enclosing top-level function>`, the function written `Func` or `(Recv).Method`, or `package` for a package-level declaration | yes | off | `status`; see [Stubs and refusals](#stubs-and-refusals) |
 | `parity-exception` | `parity.json` | `<oracle key> :: <finding>`, both copied from `divergent` in `api/parity-baseline.json` | no | off | `operation`, `deviation`; see [Parity baseline](#parity-baseline) |
 | `format-class` | `formats.json` | `<package type>/<L, R, V or F>` | no | off | `client`, `recipe` |
@@ -388,6 +388,7 @@ ledger, the catalogue and the parity baseline; it reads the ledger and never rec
 | --- | --- | --- | --- |
 | Spec operation | The ledger's `route`, verbatim | `divergent` when the parity baseline has findings for the operation's catalogue key, otherwise `present` | `spec`, `operation_id` and `ledger_state` copy the ledger row; `oracle_key` is the method and the path with every parameter written `{}`, present only when the catalogue has that key |
 | Oracle-only operation | The catalogue `key`, verbatim; a key two families list is one row | `absent` | `origin` = `oracle` and nothing else |
+| Research row | The method and path, parameters written `{}` | `absent` | `origin` = `research` and the attributes of [Research rows](#research-rows) |
 
 The join to the ledger is by `route` and never by a normalised form, so two spec operations
 that differ only in a parameter name stay two rows.
@@ -412,6 +413,43 @@ oracle-only row, and `partial` with no gap for the other two states, which the c
 until a reviewer decides the row. On an existing row it rewrites `schema` and the attributes,
 dropping one that no longer applies, and keeps `runtime`, `gap`, `evidence`, `covered_by` and
 `note`. It never deletes a row, and a second run changes no file.
+
+## Research rows
+
+A research row is an operation, or a contract on a route, that JFrog's documentation,
+release notes or client source show and that neither a spec nor the catalogue holds. Its
+`attrs.origin` is `research`, its `schema` is `absent`, and it cites a gap. The operations
+sync never creates, changes or deletes one; `TestAccCapabilityInventoryOperations` accepts it
+in J6. When the owning phase adds the path to `api/src/`, `-sync operations` creates the
+ledger-form row, and that phase's pull request moves the gap to it.
+
+| Attribute | Content |
+| --- | --- |
+| `source_class` | The class of the source that shows the operation exists: `S`, `D`, `KB`, `J` or `I` ([research README](../../research/README.md)) |
+| `handoff` | The decision, four digits, that handed the contract to P20 |
+| `applicability` | `served`: the latest 7.x serves it; `superseded`: 7.x replaced it; `not-established`: only observation can tell |
+| `applicability_evidence` | The class of that answer; required with `applicability` |
+| `replacement` | Required with `superseded`: the replacement's name. MAP-02 ([#2560](https://github.com/weaveplatform/artifactweave/issues/2560)) validates it; until then the row keeps its gap |
+| `question` | Required with `not-established`: the URL of the comment on [#216](https://github.com/weaveplatform/artifactweave/issues/216) that asks it |
+
+A contract that is not a route of its own, such as a system property or a query grammar,
+takes its answer on the route whose answer it changes. When the ledger has that route, its
+row carries `handoff` and the answer without `origin`, is `partial` and cites the gap; the
+sync keeps those attributes as it keeps `runtime`. A `research` row on a spec row fails.
+
+Two source files list what the rows must cover:
+
+- `sources/distribution-operations.json`: decision 0023's whole operation set, the specified
+  operations of `distribution.openapi.yaml` and the Artifactory-side bundle, retention and
+  trusted-key operations, and those found outside the specification, each with its `subject`,
+  `source`, `source_class` and `in_spec`, and the jfrog-client-go version read.
+  `TestUnitDistributionOperationSetIsMapped` holds every specified row to an entry and every
+  entry outside the specification to a research row that cites an open gap.
+- `sources/decision-handoffs.json`: one entry per contract that decisions 0034, 0037, 0038,
+  0040 and 0041 handed to P20, with its decision, path, rows, gap and owning phase.
+  `TestUnitDecisionHandoffsAreMapped` holds each row to the gap, the `handoff` and an answer,
+  and the gap to the phase. `TestUnitNoDecisionHandsWorkToP20` keeps the six records from
+  handing work to P20 again.
 
 ## Bindings
 
