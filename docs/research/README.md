@@ -122,7 +122,7 @@ assigns implementation work and names what could not be verified from public sou
 | NuGet client | 8.1.0.12 (`350273adcd4c`) | `NuGet.Protocol` and `NuGet.Commands`, read for the v3 and v2 requests ([29](29-nuget.md)) |
 | Go | 1.27 | module baseline |
 | chi | v5.3.2 | |
-| oapi-codegen | v2.8.0 | OpenAPI 3.0.3 specs |
+| oapi-codegen | v2.8.0 | OpenAPI 3.1.0 specs |
 | testcontainers-go | v0.44.0 | Linux jobs only |
 | golangci-lint | v2.14.0 | |
 

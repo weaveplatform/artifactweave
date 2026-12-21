@@ -28,13 +28,19 @@
 //   - The package format inventory,
 //     docs/implementation/package-format-inventory.json, and the client
 //     recipes, docs/client-recipes/src/<type>.json, under the root: the
-//     registered format and class pairs that rules F1 to F5 and the formats
-//     sync read. Both are decoded leniently, since their tools own them.
+//     registered format and class pairs that rules F1 to F5, rules C1 to C7
+//     and the formats sync read, and the recipes' limitation sentences.
+//     Both are decoded leniently, since their tools own them.
 //   - The API ledger, docs/research/api-reliability/operations.json, JFrog's
 //     catalogue, api/oracle-inventory.json, and the parity baseline,
 //     api/parity-baseline.json, under the root: the operations sync reads
 //     all three, and the ledger resolves as evidence for a route it records
 //     as implemented or as a hand-written override.
+//   - A jf binary (WalkJF), which it runs offline for its help pages, and
+//     the committed command list sources/jf-commands.json (ReadJFCommands).
+//   - The Terraform scenarios under deploy/artifactweave/terraform, whose
+//     .tf files resolve a provider-resource row's evidence, and the
+//     test/terraform checkers a row names.
 //
 // # Outputs
 //
@@ -62,6 +68,13 @@
 //     -sync.
 //   - Row.Mapped and Inventory.Row: the one definition of a mapped row, and
 //     the lookup the guards share.
+//   - WalkJF, WriteJFCommands and JFCommandsDrift: the pinned jf's command
+//     list walked from the binary, written, and compared with the committed
+//     one by path; JFRowProblems: the jf rows of client-workflows.json
+//     against the list and the feature files.
+//   - ProviderOwnerProblems: the provider-level rows of
+//     provider-resources.json against the registry's jfrog providers
+//     (JFrogProviders, sources/jfrog-providers.json) and their phases.
 //
 // # Invariants
 //
@@ -99,6 +112,8 @@
 //     of a native client using a repository of that class, in a file the
 //     format's own guards watch (F5). Sync never changes a decision: it sets
 //     runtime and evidence only on a row it creates, and never deletes one.
+//   - A jf help page the walker cannot read is an error naming the path,
+//     never an empty list, and the list is only ever written by the walk.
 //   - Problems and the generated Markdown use forward slashes and hold no
 //     date and no commit, so they are the same on every OS and every run.
 //
@@ -115,6 +130,8 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2549
 //   - https://github.com/weaveplatform/artifactweave/issues/2556
 //   - https://github.com/weaveplatform/artifactweave/issues/2550
+//   - https://github.com/weaveplatform/artifactweave/issues/2555
+//   - https://github.com/weaveplatform/artifactweave/issues/2551
 //
 // # Status
 //
@@ -125,7 +142,10 @@
 // action matrix and to the webhook model and topics. MAP-03 (#2540) adds
 // deviations.json, the deviation kind and its DEV gaps, and the register
 // rules. INV-05 (#2538) adds the format-class rows, rules F1 to F5, the
-// client and recipe attributes and the formats sync. GRD-01 (#2544): Check
+// client and recipe attributes and the formats sync. INV-06 (#2548) adds the
+// client-workflow rows, one per publish and install cell and one per client
+// limitation that is a gap, their CLIENT gaps, reviewed_limitations and
+// rules C1 to C7. GRD-01 (#2544): Check
 // takes the guards' listed predicate; the guards against other sources and
 // the comparison with the merge base are internal/devtools/capabilityguard.
 // INV-02a (#2547) adds the operation attributes, the rule that a gap's
@@ -140,10 +160,17 @@
 // (Kind.AttrForms), and the gaps of every stub and refusal. INV-04 (#2550)
 // adds the parity sync, the operation and deviation attributes of a
 // parity-exception row with their rules, and the gap of every entry of
-// the parity baseline. INV-10 (#2553) adds the research origin and the
-// hand-off attributes with their rules, the rows of Distribution's
-// operations outside the specification and of the format contracts five
-// decisions handed to P20, and the two hand-written source files.
+// the parity baseline. INV-06b (#2555) adds the jf command walker, the
+// committed command list, the jf/ subject form, jf_version and local_only,
+// and a row or local_only entry for every command of the pinned jf.
+// INV-07 (#2551) completes the provider-resource kind: the provider-level
+// subject form, the checker, deprecated and resource attributes, the .tf
+// evidence resolver, scenario files as acceptance paths, and a row for every
+// name of the pinned providers and every unpinned jfrog provider.
+// INV-10 (#2553) adds the research origin and the hand-off attributes with
+// their rules, the rows of Distribution's operations outside the
+// specification and of the format contracts five decisions handed to P20,
+// and the two hand-written source files.
 // The other rows arrive with the other P20 tickets.
 //
 // # Testing
@@ -152,7 +179,23 @@
 //     the files the table accepts without owning and one listed row, has no
 //     problem.
 //   - TestUnitValidateRejects: one case for each rule of the schema, F1 to
-//     F5 included.
+//     F5 and C1 to C7 included.
+//   - TestUnitClientWorkflowRules: a valid client-workflow file and the
+//     faults of rules C2 to C7 the reject cases do not show.
+//   - TestUnitJFCommandTreeWalks, TestUnitJFCommandsCheckReportsDrift: the
+//     walker over a stub jf and its failures, and the drift by path.
+//   - TestUnitEveryJFCommandHasARow: every command of the committed list has
+//     one row or local_only entry, and its four faults.
+//   - TestUnitProviderRowRules: a valid provider-resources file and the
+//     faults the reject cases do not show.
+//   - TestUnitProviderRowsFollowTheScenarios, TestUnitEveryJFrogProviderIsOwned,
+//     TestUnitProviderNamesLeaveTheUnmappedList (external test package, as
+//     they read capabilityguard): the committed provider rows against the
+//     scenarios, the registry list and the client list.
+//   - TestUnitClientCellsLeaveTheUnmappedList: the committed client list
+//     holds no client-workflow key.
+//   - TestUnitEveryRecipeLimitationIsReviewed: each recipe limitation
+//     sentence is a row's limitation or a reviewed limitation.
 //   - TestUnitFormatRulesReadTheirSources: the format rules without the
 //     format inventory, with an unreadable source and with no recipe.
 //   - TestUnitSyncFormatsDefaults, TestUnitSyncFormatsKeepsDecisions,

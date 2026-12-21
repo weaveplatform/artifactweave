@@ -190,8 +190,7 @@ components:
                 type: string
               description:
                 description: Optional within this object. Free text, null when none was given.
-                nullable: true
-                type: string
+                type: [string, "null"]
               id:
                 description: Optional within this object. The bundle identifier.
                 type: string

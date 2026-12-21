@@ -874,8 +874,7 @@ components:
           description: Required within this object. Server-owned. RFC 3339 time of the last successful authentication;
             null when the user has never logged in.
           format: date-time
-          nullable: true
-          type: string
+          type: [string, "null"]
         manage_webhook:
           description: Optional within this object. Webhook management right.
           type: boolean

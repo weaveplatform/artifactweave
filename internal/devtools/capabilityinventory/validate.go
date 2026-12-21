@@ -49,6 +49,8 @@ type resolver struct {
 var resolvers = []resolver{
 	{suffix: ".feature", resolve: resolveScenario},
 	{suffix: "_test.go", resolve: resolveGoTest},
+	// A block of a Terraform scenario, for a provider-resource row (INV-07).
+	{suffix: ".tf", resolve: resolveTerraform},
 	// Temporary, until API-01 (#2394) gives every such row a per-operation
 	// proof and removes this entry.
 	{suffix: LedgerPath, exact: true, resolve: resolveLedger},
@@ -139,6 +141,8 @@ func Validate(inv Inventory, root string, listed func(kind, subject string) bool
 		}
 	}
 	v.formatRules()
+	v.clientWorkflowRules()
+	v.providerRows()
 	for _, g := range inv.Gaps.Gaps {
 		if g.Status == StatusOpen && !v.cited[g.ID] {
 			v.report(GapsFile, g.ID, "open gap is cited by no row")
@@ -339,12 +343,15 @@ func (v *validator) contract(subject, entry string) {
 func (v *validator) acceptance(subject string, g Gap) {
 	a := g.Acceptance
 	sound := true
-	if !repoPath(a.Path) || !slices.ContainsFunc(acceptanceRoots, func(r string) bool { return strings.HasPrefix(a.Path, r) }) {
-		v.report(GapsFile, subject, "acceptance path %q must lie under test/, internal/, pkg/ or api/", a.Path)
+	// A provider gap closes when a Terraform scenario applies the resource,
+	// so a scenario file is an acceptance path too (INV-07).
+	scenario := repoPath(a.Path) && strings.HasPrefix(a.Path, scenarioDir) && strings.HasSuffix(a.Path, ".tf")
+	if !scenario && (!repoPath(a.Path) || !slices.ContainsFunc(acceptanceRoots, func(r string) bool { return strings.HasPrefix(a.Path, r) })) {
+		v.report(GapsFile, subject, "acceptance path %q must lie under test/, internal/, pkg/ or api/, or be a .tf file under %s", a.Path, scenarioDir)
 		sound = false
 	}
-	if !strings.HasSuffix(a.Path, ".feature") && !strings.HasSuffix(a.Path, "_test.go") {
-		v.report(GapsFile, subject, "acceptance path %q must end .feature or _test.go", a.Path)
+	if !scenario && !strings.HasSuffix(a.Path, ".feature") && !strings.HasSuffix(a.Path, "_test.go") {
+		v.report(GapsFile, subject, "acceptance path %q must end .feature or _test.go, or be a .tf file under %s", a.Path, scenarioDir)
 		sound = false
 	}
 	// An open gap's test need not exist, but it must be named: a gap with no
@@ -383,6 +390,12 @@ func (v *validator) kindFile(k Kind, file KindFile) {
 	}
 	if file.Kind != k.Name {
 		v.report(k.File, "", "kind %q does not match the file, which holds kind %q", file.Kind, k.Name)
+	}
+	if len(file.ReviewedLimitations) != 0 && !k.ReviewedLimitations {
+		v.report(k.File, "", "kind %s has no reviewed_limitations", k.Name)
+	}
+	if len(file.LocalOnly) != 0 && !k.LocalOnly {
+		v.report(k.File, "", "kind %s has no local_only", k.Name)
 	}
 	seen := map[string]bool{}
 	for i, r := range file.Rows {
@@ -562,7 +575,7 @@ func (v *validator) resolve(p, anchor string, unit bool) string {
 		}
 		return ""
 	}
-	return fmt.Sprintf("path %q has no evidence form; it ends .feature or _test.go, or is the API ledger", p)
+	return fmt.Sprintf("path %q has no evidence form; it ends .feature, _test.go or .tf, or is the API ledger", p)
 }
 
 // resolveScenario resolves the exact title of a Scenario or Scenario Outline.

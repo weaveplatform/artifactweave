@@ -30,6 +30,11 @@ func main() {
 		"reduce this `FILE`, the output of terraform providers schema -json, to the name list under -root; with -check only compare",
 	)
 	providerVersions := flag.String("provider-versions", "", "with -provider-schema: the pinned `VERSIONS`, artifactory=<v>,platform=<v>,project=<v>")
+	jfCommands := flag.String(
+		"jf-commands",
+		"",
+		"walk the command tree of the jf binary at this `PATH` and write "+capabilityinventory.JFCommandsFile+" under -dir; with -check only compare",
+	)
 	flag.Parse()
 	baseGiven := false
 	flag.Visit(func(f *flag.Flag) { baseGiven = baseGiven || f.Name == "base" })
@@ -60,6 +65,13 @@ func main() {
 			fail(errBaseWithSchema)
 		}
 		problems = providerNames(*providerSchema, *providerVersions, *root, *check)
+	case *jfCommands != "":
+		// Like -provider-schema: the acceptance job has the pinned binary and
+		// holds the committed list to it, and nothing else is checked.
+		if baseGiven {
+			fail(errBaseWithJF)
+		}
+		problems = jfCommandList(*jfCommands, *dir, *check)
 	case *writeUnmapped != "":
 		// A list written from a partial read would drop the rows that were
 		// not read and list their items as unmapped.
@@ -337,7 +349,30 @@ func providerNames(schema, pinned, root string, check bool) []capabilityinventor
 	return capabilityguard.ProviderSchemaDrift(list, reduced)
 }
 
+// jfCommandList is -jf-commands: it walks the binary and writes the command
+// list into the inventory directory, or with check compares the walk with the
+// committed list and returns the drift.
+func jfCommandList(bin, dir string, check bool) []capabilityinventory.Problem {
+	walked, err := capabilityinventory.WalkJF(bin)
+	if err != nil {
+		fail(err)
+	}
+	file := filepath.Join(dir, filepath.FromSlash(capabilityinventory.JFCommandsFile))
+	if !check {
+		if err := capabilityinventory.WriteJFCommands(file, walked); err != nil {
+			fail(err)
+		}
+		return nil
+	}
+	committed, err := capabilityinventory.ReadJFCommands(file)
+	if err != nil {
+		fail(err)
+	}
+	return capabilityinventory.JFCommandsDrift(walked, committed)
+}
+
 var (
+	errBaseWithJF     = errors.New("-jf-commands compares the command list only and takes no -base")
 	errNoGuard        = errors.New("no guard owns the unmapped list")
 	errBaseWithSchema = errors.New("-provider-schema compares the name list only and takes no -base")
 	errNoBase         = errors.New("is not a commit of this repository")

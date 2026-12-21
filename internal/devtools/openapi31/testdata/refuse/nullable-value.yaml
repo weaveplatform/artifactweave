@@ -1,8 +1,0 @@
-components:
-  schemas:
-    Bad:
-      properties:
-        field:
-          nullable: sometimes
-          type: string
-      type: object

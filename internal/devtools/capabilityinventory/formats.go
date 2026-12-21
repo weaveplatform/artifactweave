@@ -47,12 +47,15 @@ type virtualProof struct {
 	Anchor string `json:"anchor"`
 }
 
-// clientRecipe is the part of a client recipe the format rules and the sync
-// read; tools/clientrecipes owns its shape.
+// clientRecipe is the part of a client recipe the format rules, the client
+// workflow rules and the sync read. Its fields copy those of the type recipe
+// in tools/clientrecipes (main.go), which owns the shape and is a main
+// package that cannot be imported.
 type clientRecipe struct {
-	Publish  recipeOperation  `json:"publish"`
-	Install  recipeOperation  `json:"install"`
-	Evidence []recipeEvidence `json:"evidence"`
+	Publish     recipeOperation  `json:"publish"`
+	Install     recipeOperation  `json:"install"`
+	Limitations []string         `json:"limitations"`
+	Evidence    []recipeEvidence `json:"evidence"`
 }
 
 type recipeOperation struct {

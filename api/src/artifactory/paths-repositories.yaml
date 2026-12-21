@@ -2525,8 +2525,7 @@ components:
               type: boolean
             xrayNotAvailableMode:
               description: Optional within this object. Always null.
-              nullable: true
-              type: string
+              type: [string, "null"]
           type: object
       required:
       - '@class'

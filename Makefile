@@ -301,18 +301,6 @@ verify-generate: generate
 	@u=$$(git ls-files --others --exclude-standard -- $(GEN_PATHS)); \
 	if [ -n "$$u" ]; then echo "verify-generate: untracked generated files:" >&2; echo "$$u" >&2; exit 1; fi
 
-## openapi31-trial: convert a discarded copy of the specs to OpenAPI 3.1, generate, build, test and compare it, and write the results
-# The specs here stay 3.0.3 (decision 0002). Each generator and variant runs in
-# its own git worktree of HEAD outside the repository, so commit first; the
-# results record the versions tried.
-OPENAPI31_RESULTS := docs/research/evidence/openapi-3.1-trial.json
-openapi31-trial:
-	$(GO) run ./tools/openapi31trial run -out $(OPENAPI31_RESULTS)
-
-## openapi31-trial-check: rerun the trial with the versions the committed results record and fail if they differ
-openapi31-trial-check:
-	$(GO) run ./tools/openapi31trial check -out $(OPENAPI31_RESULTS)
-
 ## oracle-fetch: cache JFrog's published OpenAPI blocks under .specoracle (gitignored; test oracle only)
 oracle-fetch:
 	$(GO) run ./tools/specoracle fetch -cache .specoracle
@@ -338,4 +326,4 @@ parity-baseline:
 ## gate: local Go checks with both test kinds; native clients and Terraform are separate targets
 gate: vet lint test accept-go cover vuln build
 
-.PHONY: deps-sync client-recipes capability-inventory capability-inventory-sync api-ledger jfrog-providers oci-conformance docker bundle oracle-inventory scaffold oracle-fetch parity parity-baseline help init fmt fmt-check lint vet test accept-go accept conan-accept e2e cover vuln build generate verify-generate openapi31-trial openapi31-trial-check gate terraform deploy-check deploy-docs capture-aql
+.PHONY: deps-sync client-recipes capability-inventory capability-inventory-sync api-ledger jfrog-providers oci-conformance docker bundle oracle-inventory scaffold oracle-fetch parity parity-baseline help init fmt fmt-check lint vet test accept-go accept conan-accept e2e cover vuln build generate verify-generate gate terraform deploy-check deploy-docs capture-aql

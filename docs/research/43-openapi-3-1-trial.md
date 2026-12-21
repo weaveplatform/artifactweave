@@ -275,3 +275,7 @@ generated type would get a value it cannot read.
   touches the specs, the generator pin, `go.mod` or the tools the trial drives.
 
 The verdict is OAS-02's.
+
+The trial tool, its library, its make targets and its workflow were removed with the
+OpenAPI 3.1.0 migration ([OAS-03](https://github.com/weaveplatform/artifactweave/issues/2543));
+this report and the results file stay as the record.

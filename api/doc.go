@@ -1,4 +1,4 @@
-// Package api holds the authored OpenAPI documents (decision record 0002) and
+// Package api holds the authored OpenAPI 3.1.0 documents (decision record 0002) and
 // the parity test that checks them against the gitignored cache of JFrog's
 // published definitions.
 //
@@ -54,7 +54,8 @@
 // peer API of decision 0021, which has no JFrog counterpart and which
 // TestAccSpecParity does not compare. P20 added oracle-sources.json, the
 // parity test's check that it covers every family the docs site lists, and
-// nonrest-contracts.json.
+// nonrest-contracts.json, and moved every document from OpenAPI 3.0.3 to
+// 3.1.0 (#2543), which TestUnitSpecsDeclareOpenAPI31 holds.
 //
 // # Testing
 //
