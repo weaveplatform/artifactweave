@@ -28,7 +28,7 @@ surfaces include global GPG/passphrase controls and repository signing-key assig
 (P23), trusted Distribution keys (P15, extended in P23/P24), and system encryption,
 Access root/CA reads and external secret sources (P38). Keypair CRUD and remote client
 certificate CRUD are already implemented; they do not make every signing or certificate
-route operational. P20 tracks these distinctions at operation level.
+route operational; each owning phase proves its own routes.
 
 Where a claim names the kind of source behind it, it uses these labels:
 

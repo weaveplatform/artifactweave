@@ -29,7 +29,7 @@ not current runtime support ([build status](../implementation/plan.md#build-stat
 | Initial P13–P15 peers are artifactweave instances | the first management APIs use artifactweave's planned peer protocol ([0021](decisions/0021-peer-trust-and-sync-protocol.md)); P37 owns vendor federation/Distribution interoperability and P40 estate/bridge integration |
 | Workers run on goja with esbuild | TypeScript is transpiled in-process and executed by a pure-Go engine; no Node runtime; executions run in helper processes of the same binary so a 64 MiB per-execution memory cap and a 1 s CPU budget are enforced ([0026](decisions/0026-workers-runtime.md)) |
 | Initial P16 cold storage is a blob tier | archived content moves to a second blob store inside the same instance ([0024](decisions/0024-cold-storage-tier.md)); P37 owns separate cold-instance contracts |
-| Initial delivery sequence | P13–P17 precede P18/P19 qualification. The expanded P20–P41 roadmap follows [0042](decisions/0042-capability-scope-and-supersession.md); the initial milestone is not full-platform completion |
+| Initial delivery sequence | P13–P17 precede P18/P19 qualification. The expanded P21–P41 roadmap follows [0042](decisions/0042-capability-scope-and-supersession.md); the initial milestone is not full-platform completion |
 
 ## What is not reproducible
 

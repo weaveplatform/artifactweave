@@ -2,7 +2,7 @@
 
 Status: Accepted (2026-12-10)
 
-Implementation status (2026-12-14): **implemented in P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). P18 verifies the initial wire projections against the bundled schemas ([#2393](https://github.com/weaveplatform/artifactweave/issues/2393)). P20 owns the expanded inventory.
+Implementation status (2026-12-14): **implemented in P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). P18 verifies the initial wire projections against the bundled schemas ([#2393](https://github.com/weaveplatform/artifactweave/issues/2393)). The owning phases P21 to P40 add the expanded entities.
 
 Checked against: Artifactory 7.161.32; audited against KB, Jira and client sources on
 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
@@ -28,8 +28,7 @@ counts). The stores ([0004](0004-storage-sql-metadata-and-blobs.md)), the author
 The initial domain model derives from [research 15](../15-data-model.md), section 2:
 an entity exists because an operation reads or writes it, and its fields are the union
 of those contracts. This dated inventory is not a closed set. Under
-[0042](0042-capability-scope-and-supersession.md), P20 inventories the expanded surface
-and P21 to P40 add the required entities, migrations and converters, including GraphQL
+[0042](0042-capability-scope-and-supersession.md), P21 to P40 add the required entities, migrations and converters, including GraphQL
 and external integration contracts. Existing tables alone do not prove a service works.
 
 - **One internal representation per entity.** Each entity has one Go type in the

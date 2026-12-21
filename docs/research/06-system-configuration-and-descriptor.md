@@ -30,8 +30,7 @@ where the source matters:
 The status column is the Artifactory compatibility contract. Notes identify current
 artifactweave gaps and their owners in the
 [capability roadmap](../implementation/capability-roadmap.md); a generated route or
-schema does not establish the successful behavior. P20 maintains the operation-level
-inventory. Hosted or commercial APIs remain planned integrations, subject to observed
+schema does not establish the successful behavior. Hosted or commercial APIs remain planned integrations, subject to observed
 contracts and provider access.
 
 | Method | Path | Auth | Status | Notes |

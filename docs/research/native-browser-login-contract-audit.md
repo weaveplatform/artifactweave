@@ -18,7 +18,7 @@ The ticket's request to amend a “no UI” decision is obsolete:
 before P39. [P21 task 1](../implementation/plan.md#p21-browser-and-enterprise-authentication)
 names both clients. Tasks 2–3 separately own enterprise providers, account linking,
 MFA and real identity-provider qualification. Completing local-user approval must not
-claim those capabilities. The phase-level P20/P12 dependencies do not identify a missing
+claim those capabilities. The phase-level P19a/P12 dependencies do not identify a missing
 wire fact that prevents a bounded #262 implementation over existing local identities.
 
 Read together: [R17](17-undocumented-shapes.md#npm-web-login),

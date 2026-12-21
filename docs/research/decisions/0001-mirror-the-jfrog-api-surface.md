@@ -2,7 +2,7 @@
 
 Status: Accepted (2026-12-10)
 
-Implementation status (2026-12-10): **implemented in P0 (Done 2026-10-12) and P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). The API inventory, authored schemas and parity oracle are in place. The capability roadmap assigns remaining runtime gaps, and P20 owns the wider operation-level inventory guard and status and envelope proof ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)).
+Implementation status (2026-12-10): **implemented in P0 (Done 2026-10-12) and P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). The API inventory, authored schemas and parity oracle are in place. The capability roadmap assigns remaining runtime gaps, and P20 delivered the status and envelope proof before it was skipped; no inventory guard exists ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)).
 
 Checked against: Artifactory 7.161.32; audited against KB, Jira and client sources on
 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
