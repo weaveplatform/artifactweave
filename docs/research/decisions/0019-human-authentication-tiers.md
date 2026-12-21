@@ -2,9 +2,9 @@
 
 Status: Accepted (2026-12-10)
 
-Implementation status (2026-12-10): **implemented in P4 (Done 2026-10-14) and P12 (Done 2026-11-23)** ([Build status](../../implementation/plan.md#build-status)). Local identity, workload OIDC exchange and LDAP are delivered. Local npm and Terraform approval also shipped with its [security review](https://github.com/weaveplatform/artifactweave/issues/262#issuecomment-7211767957). P21 owns approval with external identity providers and enterprise session policy, and P22 owns SCIM and its lifecycle effects.
+Implementation status (2026-12-10): **implemented in P4 (Done 2026-10-14) and P12 (Done 2026-11-23)** ([Build status](../../implementation/plan.md#build-status)). Local identity, workload OIDC exchange and LDAP are delivered. Local npm and Terraform approval also shipped with its [security review](https://github.com/weaveplatform/artifactweave/issues/262#issuecomment-7211767957). P21 owns approval with external identity providers and enterprise session policy, and P22 owns SCIM and its lifecycle effects. P21's contracts are settled in [research 44](../44-external-identity-sessions-mfa.md) (2026-12-21); its implementing tickets are pending.
 
-Checked against: Artifactory 7.161.32
+Checked against: Artifactory 7.161.26
 
 ## Context
 
@@ -116,6 +116,112 @@ Security review covers the browser/session boundary, exact origin and redirect
 binding, replay/concurrency, expiry, current authority, HTML escaping and secret
 handling. It is required acceptance evidence for #262.
 
+### External identities and browser SSO (P21)
+
+[Research 44](../44-external-identity-sessions-mfa.md) settles these as decisions; each links its register row. Not
+yet implemented: ID-02, ID-03 and the provider sign-in tickets build them.
+
+- **Realms** ([XR-01](../44-external-identity-sessions-mfa.md#external-realms-and-users)): a created user carries `saml`,
+  `oauth` (every provider type), `crowd` or `http-sso`, the 7.161.26 add-ons' values.
+- **Auto-creation** (XR-02): each provider's switch off means a transient user, nothing
+  stored, acting in the auto-join groups only.
+- **Usernames** (XR-03): folded like local names; SAML NameID (never a transient one) or
+  `name_id_attribute`, GitHub `login`, OIDC `preferred_username`, Google's verified
+  `email`, UAA `user_name`, the Crowd name, the HTTP SSO variable. The provider's stable
+  subject is recorded at first sign-in, and a later sign-in with another subject for that
+  name is refused.
+- **Linking** ([XR-04](../44-external-identity-sessions-mfa.md#account-linking-and-name-conflicts)): by folded username only,
+  never by email; the realm is unchanged; a stored administrator of another realm is
+  refused (owner decision 11).
+- **Email and profile** (XR-05): SAML's `email_attribute` at every sign-in; other providers
+  refresh their own realm's users; the profile is open while the stored flag or the
+  provider's current setting is on.
+- **Groups** ([XR-06](../44-external-identity-sessions-mfa.md#group-mapping)): exact matches to existing groups, persisted and
+  owned by the provider (owner decision 12): a fresh sign-in replaces that provider's
+  memberships and keeps administrators' ([DV-221](../../implementation/deviations.md#security)).
+  OAuth maps none.
+- **Unusable accounts** (XR-07): disabled, locked, invited and mid-flow-deleted users
+  publish nothing; `disable_ui_access` refuses every browser sign-in.
+- **Internal passwords** ([XR-08](../44-external-identity-sessions-mfa.md#internal-passwords-recovery-and-identity-provider-failure)),
+  **recovery** (XR-09) and **failure** (XR-10): see Constraints. An IdP failure publishes
+  nothing, counts toward no lock, and shows one 401 page.
+- **SSO session** ([XR-11](../44-external-identity-sessions-mfa.md#browser-sso-sessions-and-logout)): `aw_sso_session`, a
+  32-byte secret stored as its SHA-256, HttpOnly, SameSite=Strict,
+  `Path=/ui/native-login`, Secure on HTTPS; 30 minutes idle and 8 hours absolute through
+  `native_login.session_idle` and `native_login.session_lifetime`; in-process, ended by
+  restart; only while `native_login.enabled` is on with its origin (owner decision 16).
+- **Logout** (XR-12): ends the session, cancels its pending approvals, leaves an approval
+  already approved redeemable and revokes no issued token. SAML redirects to `logout_url`
+  without Single Logout messages; OIDC redirects to `end_session_endpoint` and accepts
+  back-channel logout; front-channel logout is refused.
+- **Provider changes** (XR-13): end that provider's sessions and cancel their pending and
+  approved approvals at once; issued tokens survive.
+- **Redirects and CSRF** ([XR-14](../44-external-identity-sessions-mfa.md#redirects-csrf-and-the-trusted-origin)): every URL
+  from `native_login.origin`; a single-use, 300-second flow record bound to the
+  `__Host-aw_sso_flow` cookie (SameSite=None, so the SAML HTTP-POST binding returns with
+  it); `state` and RelayState carry only its handle; IdP-initiated SAML answers 303 to the
+  SP-initiated flow.
+- **Endpoints** (XR-15): the SAML ACS at `/ui/api/v1/auth/saml/loginResponse/<setting_name>`
+  and the OAuth redirect at `/artifactory/api/oauth2/loginResponse`, as 7.x documents them.
+- **Approval eligibility** ([XR-16](../44-external-identity-sessions-mfa.md#native-approval-through-an-external-identity)):
+  stored internal, LDAP and Crowd users through the password form, and stored users with
+  a SAML or OAuth session; transient users are refused with a page message (owner
+  decision 13); HTTP SSO is not offered.
+
+Deliberate changes to the #262 contract above:
+
+- XR-11 adds the SSO session beside each approval's `aw_native_session`; the approval's
+  two-minute and one-minute lifetimes are unchanged.
+- XR-12 keeps "Browser sign-out cancels its pending approval" and states that an approval
+  already approved stays redeemable after sign-out.
+- XR-14 widens the approval page's `form-action` to each enabled provider's declared
+  origins.
+- XR-16 replaces "Only internal accounts": LDAP, Crowd and SSO-session users may approve.
+- XR-23 replaces the refusal of an account recorded as MFA=ENABLED with a code challenge.
+
+### Multi-factor authentication (P21)
+
+From [research 44](../44-external-identity-sessions-mfa.md#multi-factor-authentication); ID-04 implements it.
+
+- **Statuses** (XR-17): `NONE`, `ENROLL`, `VERIFY`, as 7.161.26's `UserMFAStatus` has
+  them, not the documented `ENABLED` and `DISABLED`
+  ([#2638](https://github.com/weaveplatform/artifactweave/issues/2638)).
+- **Enablement** (XR-18): the vendor setting is Access's
+  `security.multi-factor-authentication.authenticators`; it covers internal, LDAP and Crowd
+  password sign-ins, not SSO; enrolment is required at the next sign-in.
+- **Enrolment** (XR-19): TOTP, SHA1, 6 digits, 30 seconds; an `otpauth://` URI and no QR
+  image (owner decision 8); the secret shown once and sealed; no recovery codes; a
+  `disable_ui_access` user cannot enrol.
+- **Challenge** (XR-20): one step either side, each step once, wrong codes count toward
+  the lock policy.
+- **Reset** (XR-21): `DELETE /access/api/v1/auth/mfa/{username}/status`, administrators
+  only, as JFrog's KB documents; an administrator who is not enrolled may reset another
+  user.
+- **Blocked credentials** (XR-22): for `ENROLL` and `VERIFY` users a verified password
+  never authenticates an API request (403 "When multi-factor authentication is enabled
+  only bearer token is accepted"); access tokens are unaffected.
+- **Approval and external realms** (XR-23): IdP-side MFA passes through the IdP (owner
+  decision 2); the approval page's password form asks for a code.
+- **Federation** (XR-24): enrolment is instance-local and the secret never replicates
+  (owner decision 15).
+
+### Libraries (owner decisions, 2026-12-21)
+
+- **SAML:** `github.com/crewjam/saml` `x/samlsp`, with `github.com/russellhaering/goxmldsig`
+  at v1.6.1 or later, for its maintained SP flow and signature verification. The latest
+  tag, v0.6.3, has no `x/` tree, so ruling R7 pins the commit infraweave uses,
+  `v0.6.4-0.20261113124236-7dcc89e61df7`, until a tag contains `x/`.
+- **Human OIDC and OAuth:** `github.com/coreos/go-oidc/v3` v3.22.0 with
+  `golang.org/x/oauth2`, for ID-token verification and back-channel logout; GitHub through
+  x/oauth2's `endpoints.GitHub` plus its `/user` API.
+- **TOTP:** own RFC 6238/4226 code on `crypto/hmac` and `crypto/subtle`: a few lines with
+  constant-time comparison, and no QR library is needed.
+- **Crowd:** an own `net/http` client; no maintained Go client exists.
+- **HTTP SSO:** no library; trust comes from the TCP peer address against configured
+  CIDRs, never `chi/middleware.RealIP`, which would believe a forwarded header.
+
+Each implementing ticket adds its module and confirms the version here.
+
 ## Rationale
 
 Local identities and workload exchange establish the token and permission model first.
@@ -132,7 +238,11 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
 
 - LDAP and federated login must keep a local administrator fallback. With internal password
   login enabled, LDAP-02 checks the internal password before any directory, so the local
-  administrator can log in while every directory is unreachable.
+  administrator can log in while every directory is unreachable. The same holds for
+  SSO: the approval page keeps its internal password form while the switch is on, and an
+  administrator access token or the switch written on recovers with every identity
+  provider down; no further break-glass credential is added
+  ([XR-09](../44-external-identity-sessions-mfa.md#internal-passwords-recovery-and-identity-provider-failure)).
 - **Conflict with 7.x's internal password default (CFG-04,
   [#1828](https://github.com/weaveplatform/artifactweave/issues/1828)).** From 7.104,
   enabling LDAP turns "Disable Internal Password Login" on by default, and 7.x exempts no
@@ -150,6 +260,9 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   locked out with no provider to replace them (#2495). An installation without LDAP sees
   no change
   ([research 05](../05-platform-identity-and-security-apis.md#internal-password-login)).
+  SAML, OAuth, Crowd and HTTP SSO count like LDAP, for the default and for writing the
+  switch back on, once each provider's sign-in ticket has landed; an inert setting never
+  counts ([XR-08](../44-external-identity-sessions-mfa.md#internal-passwords-recovery-and-identity-provider-failure)).
 - Administrators set LDAP precedence with `POST /access/api/v1/ldap/settings/reorder`.
   The complete list of connection keys commits as one preference. Login and group
   synchronization try enabled directories in that order. Recent password logins
@@ -159,9 +272,11 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
 - No metadata transaction spans directory I/O: the directory answers first, then one
   guarded transaction rechecks the connection's revision and the user before it publishes
   the login, and a connection's change ends its logins, tokens and downloads at once.
-- P21 must define trusted proxy headers, redirect validation, session expiry and MFA
-  behavior; P22 must define ownership conflicts and deprovisioning effects before either
-  phase claims compatibility.
+- P21's session expiry, logout, provider changes and redirect validation are settled by
+  [XR-11 to XR-14](../44-external-identity-sessions-mfa.md#decision-register), and its MFA behaviour by XR-17 to XR-23;
+  trusted proxy headers stay with
+  [HSSO-02](https://github.com/weaveplatform/artifactweave/issues/2635). P22 must define
+  ownership conflicts and deprovisioning effects before either phase claims compatibility.
 
 ## Verification
 
@@ -174,12 +289,32 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   and directory passwords with internal password login on and off and LDAP enabled and
   disabled, and the default the first connection writes (CFG-04).
 - P21: real identity-provider login and native-client approval, including denial, replay,
-  expired sessions and untrusted proxy headers.
+  expired sessions and untrusted proxy headers. Planned, not yet passed, against the
+  [research 44 acceptance matrix](../44-external-identity-sessions-mfa.md#acceptance-matrix-for-the-implementing-tickets):
+  - [ID-02](https://github.com/weaveplatform/artifactweave/issues/2629): each provider's
+    realm, transient users, username and subject rules, refusal of an administrator's
+    name, email never linking, provider-owned groups and the internal password counting.
+  - [ID-03](https://github.com/weaveplatform/artifactweave/issues/2630): SSO session
+    expiry and restart, logout, provider changes, flow-record binding and replay, origin-only
+    URLs, IdP-initiated refusal and approval eligibility.
+  - [ID-04](https://github.com/weaveplatform/artifactweave/issues/2631): MFA statuses,
+    enrolment, the time-step window and replay, lock counting, administrator reset and the
+    refusal of password credentials.
+  - [SAML-02](https://github.com/weaveplatform/artifactweave/issues/2632): the ACS paths,
+    request ID and issuer binding, replayed and SHA-1 assertions, skew, groups and logout.
+  - [OAUTH-02](https://github.com/weaveplatform/artifactweave/issues/2633): one redirect
+    for every type, state, nonce and PKCE binding, claims per type, end-session and
+    back-channel logout.
+  - [CRWD-02](https://github.com/weaveplatform/artifactweave/issues/2634): Crowd realm,
+    transient users, outage versus refusal counting and group ownership.
+  - [HSSO-02](https://github.com/weaveplatform/artifactweave/issues/2635): the
+    `http-sso` realm, the user variable, LDAP group association and untrusted peers.
 - P22: real SCIM provider create/update/group-sync/deactivate flows and resulting access
   and token revocation checks.
 
 ## References
 
 - [05-platform-identity-and-security-apis](../05-platform-identity-and-security-apis.md)
+- [44-external-identity-sessions-mfa](../44-external-identity-sessions-mfa.md)
 - [10-scope-and-tiers](../10-scope-and-tiers.md)
 - <https://docs.jfrog.com/administration/reference/jfrog-platform-rest-apis/llms.txt>
