@@ -298,6 +298,7 @@ func CrowdSettingsOf(st Store) accessapi.CrowdSettings { return crowdSettings{st
 // SAMLSettingsOf returns the SAML settings binding over st alone, for the
 // same callers as LDAPSettingsOf.
 func SAMLSettingsOf(st Store) accessapi.SAMLSettings { return samlSettings{st: st} }
+
 // HTTPSSOSettingsOf returns the HTTP SSO settings binding over st alone, for
 // the same callers as LDAPSettingsOf.
 func HTTPSSOSettingsOf(st Store) accessapi.HTTPSSOSettings { return httpSSOSettings{st: st} }
