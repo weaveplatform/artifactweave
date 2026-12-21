@@ -128,8 +128,10 @@ handling. It is required acceptance evidence for #262.
 
 ### External identities and browser SSO (P21)
 
-[Research 44](../44-external-identity-sessions-mfa.md) settles these as decisions; each links its register row. Not
-yet implemented: ID-02, ID-03 and the provider sign-in tickets build them.
+[Research 44](../44-external-identity-sessions-mfa.md) settles these as decisions; each links its register row. ID-02
+publishes external identities; ID-03 (#2630) implements the browser sign-in, the SSO
+session and the provider port described under "Implemented by ID-03" below; the provider
+sign-in tickets (SAML-02, OAUTH-02, CRWD-02) add the protocols.
 
 - **Realms** ([XR-01](../44-external-identity-sessions-mfa.md#external-realms-and-users)): a created user carries `saml`,
   `oauth` (every provider type), `crowd` or `http-sso`, the 7.161.26 add-ons' values.
@@ -178,6 +180,32 @@ yet implemented: ID-02, ID-03 and the provider sign-in tickets build them.
   stored internal, LDAP and Crowd users through the password form, and stored users with
   a SAML or OAuth session; transient users are refused with a page message (owner
   decision 13); HTTP SSO is not offered.
+
+Implemented by ID-03 (#2630):
+
+- **Routes.** `POST /ui/native-login` gains `action=sso` with a `provider` value
+  (`kind:name`), which answers 303 to the provider's `Redirect` URL only when its origin is
+  one the provider declares. `GET /ui/native-login/sso/complete?c=…` finishes a sign-in and
+  renders consent directly. Each adapter's callbacks are public only at the patterns it
+  declares; `CheckAdapters` refuses any outside `/ui/` except the two 7.x OAuth redirects.
+- **Cookies.** `aw_sso_state` (HttpOnly, SameSite=Lax, `Path=/ui/`, `Max-Age=300`, Secure on
+  HTTPS) binds a sign-in to its browser; `aw_sso_session` (HttpOnly, SameSite=Strict,
+  `Path=/ui/native-login`, `Max-Age` the absolute lifetime, Secure on HTTPS) is the session.
+  `aw_native_session` is unchanged.
+- **Flow binding.** The IdP callback carries no cookie: it consumes the single-use state
+  (five minutes), publishes the assertion and answers 303 to the completion page with a
+  single-use, one-minute completion handle. That page consumes the handle only with the
+  matching `aw_sso_state`, which a Lax cookie still rides on after a cross-site return, so
+  a completion fed to another browser (login CSRF) is refused. This differs from XR-14's
+  `__Host-aw_sso_flow` (SameSite=None) checked at the callback: the check moves to the
+  completion page, where no cross-site POST is involved.
+- **Bounds.** Approvals, pending sign-ins and completions share 1,024 entries; sessions have
+  their own 1,024; one session signs in at most 64 approvals at a time.
+- **Rechecks.** Every `Open` and `Consent` of an SSO-signed approval asks the provider's
+  optional `Revalidator`, outside any transaction, then runs the guarded check. A refusal,
+  including a provider settings change (XR-13), ends the session and signs its unapproved
+  approvals out; a store or guard failure ends nothing.
+- **Keys.** `native_login.session_idle` (30m) and `native_login.session_lifetime` (8h).
 
 Deliberate changes to the #262 contract above:
 

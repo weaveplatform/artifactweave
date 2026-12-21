@@ -466,6 +466,16 @@ OAUTH-02 and ID-03:
   URL), since browsers apply `form-action` to the redirect that follows the sign-in POST.
   Everything else of #262's headers stays.
 
+**As implemented by ID-03 (#2630) [I].** The flow record's browser binding is checked one
+step later than above, so it needs no SameSite=None cookie: the callback consumes the
+single-use state and publishes, carrying no cookie at all, then answers 303 to
+`/ui/native-login/sso/complete`; that page consumes the single-use completion only with
+the matching `aw_sso_state` cookie (HttpOnly, SameSite=Lax, `Path=/ui/`, 300 s), which a
+top-level GET after a cross-site return still carries. It renders consent itself, in place
+of the refresh page, and sets the Strict `aw_sso_session` there; the next form POST is
+same-site, so it carries it. Provider adapters that keep a nonce, PKCE verifier or SAML
+request ID key them by the state's digest (the `login.Provider` port's `Redirect`).
+
 **Service-provider endpoints (XR-15).** **Vendor:**
 
 - SAML ACS: `<base>/ui/api/v1/auth/saml/loginResponse/<setting_name>`; the 6.x form

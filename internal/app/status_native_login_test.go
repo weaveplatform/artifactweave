@@ -21,6 +21,9 @@ var nativeLoginCases = []statusCase{
 	{"GET /artifactory/api/npm/{repoKey}/-/v1/done", "/artifactory/api/npm/native-status/-/v1/done?sessionId=unknown", "", "", 400},
 	{"GET /ui/native-login", "/ui/native-login?request=unknown", "", "", 400},
 	{"POST /ui/native-login", "/ui/native-login?request=unknown", "", "action=approve", 400},
+	// An unknown completion, and one presented without its aw_sso_state cookie.
+	{"GET /ui/native-login/sso/complete", "/ui/native-login/sso/complete?c=unknown", "", "", 400},
+	{"GET /ui/native-login/sso/complete", "/ui/native-login/sso/complete", "", "", 400},
 	{"GET /ui/terraform/oauth2/authorize", "/ui/terraform/oauth2/authorize", "", "", 400},
 	{"POST /artifactory/api/oauth2/token", "/artifactory/api/oauth2/token", "", "grant_type=authorization_code", 400},
 }

@@ -201,7 +201,9 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 			NPMLogin:       NPMLogin{LoginTokenExpiry: 48 * time.Hour},
 			NPMTag:         NPMTag{TagLatestByPublish: true},
 		},
-		NativeLogin:  NativeLogin{Enabled: true, Origin: "https://login.example.com"},
+		NativeLogin: NativeLogin{
+			Enabled: true, Origin: "https://login.example.com", SessionIdle: 45 * time.Minute, SessionLifetime: 12 * time.Hour,
+		},
 		Token:        Token{AllowBasicAuth: true},
 		Deploy:       Deploy{EnforceIdenticalChecksumDeploy: true},
 		Environments: Environments{GlobalLimit: 30},
@@ -263,6 +265,7 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 		case strings.HasSuffix(k, ".member_timeout"), strings.HasPrefix(k, "gc."),
 			strings.HasSuffix(k, ".ttl"), k == "work.lease", strings.HasPrefix(k, "aql_timeout."),
 			k == "metrics.collect_interval", k == "maven.snapshot_cleanup_interval", k == "npm.login_token_expiry",
+			strings.HasPrefix(k, "native_login.session_"),
 			strings.HasPrefix(k, "nuget."), strings.HasPrefix(k, "federation."), strings.HasPrefix(k, "database.conn_max_"):
 			env[envName(k)] = "45s"
 		case k == "metrics.enabled":

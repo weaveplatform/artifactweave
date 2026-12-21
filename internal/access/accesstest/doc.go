@@ -16,8 +16,8 @@
 // exception, which lets a module's test kit <m>/<m>test import its own root
 // <m> and nothing wider. Tests that need access's answers without a store
 // use the access/api/accessapitest fakes instead. The identity-provider
-// fixtures are protocol-level models, not the session-level sign-in stub
-// of ID-03; they model the protocol, not any vendor's product (owner
+// fixtures are protocol-level models, apart from SignInProviders, the
+// session-level sign-in model of ID-03; they model the protocol, not any vendor's product (owner
 // decision 3), and stand in for a vendor IdP container (revised ruling
 // R1).
 //
@@ -91,7 +91,14 @@
 //     HTTP, optionally passing the client's header, forging forwarded
 //     headers, duplicating the header and dialing from a chosen loopback
 //     source, with URL and Requests.
-//   - Every fixture but the proxy: URL, CAPEM, CertPool and Calls.
+//   - NewSignInProviders: a model of the approval page's browser sign-in
+//     providers over a chi model IdP (SignInProvider), with the federated
+//     registry they publish through (External, Publisher), the Source and
+//     Adapter the router takes, and the settings and optional
+//     Revalidator and SignOuter a test toggles (SetRevision, SetEnabled,
+//     SetAutoCreate, SetUser, SetRevalidator, SetSignOuter, Counts).
+//   - Every fixture but the proxy and the sign-in model: URL, CAPEM,
+//     CertPool and Calls.
 //
 // # Invariants
 //

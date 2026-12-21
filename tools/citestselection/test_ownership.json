@@ -451,6 +451,7 @@
       "ldap_test.go",
       "lock_events_test.go",
       "native_login_fault_test.go",
+      "native_login_sso_test.go",
       "native_login_test.go",
       "oauth_inert_test.go",
       "oauth_test.go",

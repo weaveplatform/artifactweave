@@ -139,6 +139,8 @@ federation:
 native_login:
   enabled: true
   origin: https://login.example.com
+  session_idle: 45m
+  session_lifetime: 12h
 distribution:
   edge_role: true
   site_name: edge-eu

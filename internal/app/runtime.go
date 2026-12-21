@@ -333,7 +333,7 @@ func openRuntime(
 		revocation: set,
 		meters:     telemetry.Meters(), telemetry: telemetry,
 		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens, external: publisher,
-		blobs: hot.store, coldBlobs: cold.store, namespaceID: identity.NamespaceID,
+		signIn: signInProviders(st), blobs: hot.store, coldBlobs: cold.store, namespaceID: identity.NamespaceID,
 		work: queue, transport: transport, events: eventBus, gc: collector, log: log, logging: logs,
 		stuckAfter: opts.DistributionStuckAfter, scheduleClock: opts.ScheduleClock,
 

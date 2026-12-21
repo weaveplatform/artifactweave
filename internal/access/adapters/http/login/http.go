@@ -7,7 +7,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -21,6 +23,22 @@ const (
 	authorizePath      = "/ui/terraform/oauth2/authorize"
 	tokenPath          = "/artifactory/api/oauth2/token"
 	cookieName         = "aw_native_session"
+	// completePath is where an IdP callback sends the browser to finish an
+	// external sign-in [I]. It sits under pagePath, so the approval cookie's
+	// path covers it.
+	completePath = pagePath + "/sso/complete"
+	// stateCookieName binds an external sign-in to the browser that started
+	// it. It is Lax, not Strict: the SAML HTTP-POST binding and OAuth return
+	// through a cross-site navigation, and the completion GET that follows
+	// one must still carry it. It guards only that one-use binding.
+	stateCookieName = "aw_sso_state"
+	stateCookiePath = "/ui/"
+	// sessionCookieName is the browser SSO session (research 44, XR-11):
+	// Strict, so no cross-site navigation signs a browser in through it.
+	sessionCookieName = "aw_sso_session"
+	// defaultSessionLifetime must match config.DefaultNativeLoginSessionLifetime;
+	// it applies only to a Handler built without one.
+	defaultSessionLifetime = 8 * time.Hour
 )
 
 // Handler serves only the optional native-client approval surface. Origin is
@@ -28,10 +46,20 @@ const (
 type Handler struct {
 	Service accessapi.NativeLogin
 	Origin  string
+	// Providers lists the external sign-in providers per request; nil offers
+	// none. Adapters serve the providers' callbacks.
+	Providers Source
+	Adapters  []Adapter
+	// SessionLifetime is the aw_sso_session cookie's Max-Age, the session's
+	// absolute lifetime; zero means the default.
+	SessionLifetime time.Duration
 }
 
-// Enabled rejects an incomplete embedding as well as unsafe canonical origins.
-func (h Handler) Enabled() bool { return h.Service != nil && accessapi.ValidNativeOrigin(h.Origin) }
+// Enabled rejects an incomplete embedding as well as unsafe canonical origins
+// and adapters CheckAdapters refuses.
+func (h Handler) Enabled() bool {
+	return h.Service != nil && accessapi.ValidNativeOrigin(h.Origin) && CheckAdapters(h.Adapters) == nil
+}
 
 // Public reports only the exact enabled bootstrap routes. In particular it
 // does not exempt a repository's ordinary reads, writes or legacy login.
@@ -42,6 +70,16 @@ func (h Handler) Public(r *http.Request) bool {
 	p := r.URL.Path
 	if p == pagePath {
 		return r.Method == http.MethodGet || r.Method == http.MethodPost
+	}
+	if p == completePath {
+		return r.Method == http.MethodGet
+	}
+	for _, a := range h.Adapters {
+		for _, rt := range a.Callbacks() {
+			if r.Method == rt.Method && matchPattern(rt.Path, p) {
+				return true
+			}
+		}
 	}
 	if p == authorizePath {
 		return r.Method == http.MethodGet
@@ -61,6 +99,10 @@ func (h Handler) Mount(r chi.Router) {
 	}
 	r.Get(pagePath, h.page)
 	r.Post(pagePath, h.form)
+	r.Get(completePath, h.finish)
+	for _, a := range h.Adapters {
+		a.Mount(r, h.complete)
+	}
 	r.Get(authorizePath, h.authorize)
 	r.Post(tokenPath, h.exchange)
 	r.Post("/artifactory/api/npm/{repoKey}/-/v1/login", h.start)
@@ -79,12 +121,20 @@ func npmPath(path string) (string, bool, bool) {
 	return key, tail == "-/v1/login", tail == "-/v1/done"
 }
 
-func secureHeaders(w http.ResponseWriter) {
+// secureHeaders sets the page's headers. formAction adds sources to the CSP
+// form-action list: browsers apply it to the redirects that follow a form
+// submission, so a page whose form leads to an IdP or its logout URL must
+// list that origin. Callers pass only validOrigin values.
+func secureHeaders(w http.ResponseWriter, formAction ...string) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
 	w.Header().Set("Referrer-Policy", "no-referrer")
+	extra := ""
+	for _, o := range formAction {
+		extra += " " + o
+	}
 	w.Header().
-		Set("Content-Security-Policy", "default-src 'none'; form-action 'self' http://localhost:10000 http://localhost:10001 http://localhost:10002 http://localhost:10003 http://localhost:10004 http://localhost:10005 http://localhost:10006 http://localhost:10007 http://localhost:10008 http://localhost:10009 http://localhost:10010; frame-ancestors 'none'; base-uri 'none'")
+		Set("Content-Security-Policy", "default-src 'none'; form-action 'self' http://localhost:10000 http://localhost:10001 http://localhost:10002 http://localhost:10003 http://localhost:10004 http://localhost:10005 http://localhost:10006 http://localhost:10007 http://localhost:10008 http://localhost:10009 http://localhost:10010"+extra+"; frame-ancestors 'none'; base-uri 'none'")
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cross-Origin-Opener-Policy", "same-origin")
@@ -98,6 +148,12 @@ func answer(w http.ResponseWriter, status int, v any) {
 }
 
 func failed(w http.ResponseWriter, err error) {
+	if errors.Is(err, accessapi.ErrNativeTransient) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(transientPage))
+		return
+	}
 	status := http.StatusBadRequest
 	if errors.Is(err, accessapi.ErrNativeCapacity) {
 		status = http.StatusTooManyRequests
@@ -197,43 +253,157 @@ func (h Handler) exchange(w http.ResponseWriter, r *http.Request) {
 	answer(w, http.StatusOK, map[string]any{"access_token": t.AccessToken, "token_type": "Bearer", "expires_in": t.ExpiresIn})
 }
 
-func browserCookie(r *http.Request) string {
-	c, err := r.Cookie(cookieName)
+func readCookie(r *http.Request, name string) string {
+	c, err := r.Cookie(name)
 	if err != nil {
 		return ""
 	}
 	return c.Value
 }
 
+func browserCookie(r *http.Request) string { return readCookie(r, cookieName) }
+
 func (h Handler) setCookie(w http.ResponseWriter, value string) {
+	h.cookie(w, cookieName, value, pagePath, http.SameSiteStrictMode, 300)
+}
+
+func (h Handler) cookie(w http.ResponseWriter, name, value, path string, site http.SameSite, maxAge int) {
+	if value == "" {
+		maxAge = -1
+	}
 	http.SetCookie(
 		w,
 		&http.Cookie{ //nolint:gosec // G124: Enabled permits HTTP only on loopback; all HTTPS origins set Secure.
-			Name:     cookieName,
+			Name:     name,
 			Value:    value,
-			Path:     pagePath,
+			Path:     path,
 			HttpOnly: true,
 			Secure:   strings.HasPrefix(h.Origin, "https://"),
-			SameSite: http.SameSiteStrictMode,
-			MaxAge:   300,
+			SameSite: site,
+			MaxAge:   maxAge,
 		},
 	)
 }
 
+func (h Handler) sessionLifetime() time.Duration {
+	if h.SessionLifetime > 0 {
+		return h.SessionLifetime
+	}
+	return defaultSessionLifetime
+}
+
 func (h Handler) page(w http.ResponseWriter, r *http.Request) {
 	secureHeaders(w)
-	p, err := h.Service.Open(r.URL.Query().Get("request"), browserCookie(r))
+	p, err := h.Service.Open(r.Context(), r.URL.Query().Get("request"), browserCookie(r), readCookie(r, sessionCookieName))
 	if err != nil {
 		failed(w, err)
 		return
 	}
-	h.render(w, p)
+	h.render(w, r, p)
 }
 
-func (h Handler) render(w http.ResponseWriter, p accessapi.NativePage) {
+// view is the approval template's data: the page and its provider labels.
+type view struct {
+	accessapi.NativePage
+	ProviderLabel string
+}
+
+// render serves the approval page. A page that offers providers lists their
+// origins in form-action, for the redirect after action=sso; an SSO-bound
+// page lists its provider's, for the redirect to its logout URL. Every other
+// page keeps the password page's exact policy.
+func (h Handler) render(w http.ResponseWriter, r *http.Request, p accessapi.NativePage) {
+	v := view{NativePage: p}
+	var allowed []string
+	if !p.Approved {
+		for _, pr := range usable(r.Context(), h.Providers) {
+			switch {
+			case p.User == "":
+				v.Providers = append(v.Providers, accessapi.SignInOption{Provider: pr.Ref(), Label: pr.Label()})
+				for _, o := range origins(r.Context(), pr) {
+					if !slices.Contains(allowed, o) {
+						allowed = append(allowed, o)
+					}
+				}
+			case pr.Ref() == p.Provider:
+				v.ProviderLabel = pr.Label()
+				allowed = origins(r.Context(), pr)
+			}
+		}
+	}
+	secureHeaders(w, allowed...)
 	h.setCookie(w, p.Session)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = approvalTemplate.Execute(w, p)
+	_ = approvalTemplate.Execute(w, v)
+}
+
+// parseProvider reads the provider form value, kind and name joined by a colon.
+func parseProvider(v string) (accessapi.ExternalProvider, bool) {
+	kind, name, ok := strings.Cut(v, ":")
+	return accessapi.ExternalProvider{Kind: kind, Name: name}, ok && kind != "" && name != ""
+}
+
+// sso sends the browser to the chosen provider with a fresh single-use state.
+func (h Handler) sso(w http.ResponseWriter, r *http.Request, b, c, csrf string) {
+	ref, ok := parseProvider(r.PostForm.Get("provider"))
+	if !ok {
+		failed(w, accessapi.ErrNativeLogin)
+		return
+	}
+	p, ok := find(r.Context(), h.Providers, ref)
+	if !ok {
+		failed(w, accessapi.ErrNativeLogin)
+		return
+	}
+	state, stateCookie, err := h.Service.BeginSSO(b, c, csrf, ref)
+	if err != nil {
+		failed(w, err)
+		return
+	}
+	target, err := p.Redirect(r.Context(), state)
+	if err != nil || !within(target, origins(r.Context(), p)) {
+		h.Service.CancelSSO(state)
+		failed(w, accessapi.ErrNativeLogin)
+		return
+	}
+	h.cookie(w, stateCookieName, stateCookie, stateCookiePath, http.SameSiteLaxMode, int(5*time.Minute/time.Second))
+	http.Redirect(w, r, target, http.StatusSeeOther) //nolint:gosec // G710: within checked target against the provider's declared origins above.
+}
+
+// complete is the adapters' Complete: it publishes the verified assertion and
+// sends the browser on to the completion page, on this server's origin only.
+func (h Handler) complete(w http.ResponseWriter, r *http.Request, c Completion, err error) {
+	secureHeaders(w)
+	if err != nil {
+		// The provider refused the answer (research 44, XR-10): one page with
+		// no detail of the cause. The state is spent.
+		h.Service.CancelSSO(c.State)
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(providerFailedPage))
+		return
+	}
+	completion, err := h.Service.CompleteSSO(r.Context(), c.State, c.Assertion, c.ProviderState)
+	if err != nil {
+		failed(w, err)
+		return
+	}
+	http.Redirect(w, r, h.Origin+completePath+"?c="+url.QueryEscape(completion), http.StatusSeeOther)
+}
+
+// finish serves the completion page. It renders consent directly rather than
+// redirecting: a redirect chain that began cross-site stays cross-site, so a
+// Strict cookie set here would not be sent on a redirect that followed.
+func (h Handler) finish(w http.ResponseWriter, r *http.Request) {
+	secureHeaders(w)
+	p, err := h.Service.FinishSSO(r.Context(), r.URL.Query().Get("c"), readCookie(r, stateCookieName))
+	h.cookie(w, stateCookieName, "", stateCookiePath, http.SameSiteLaxMode, -1)
+	if err != nil {
+		failed(w, err)
+		return
+	}
+	h.cookie(w, sessionCookieName, p.SSOCookie, pagePath, http.SameSiteStrictMode, int(h.sessionLifetime()/time.Second))
+	h.render(w, r, p)
 }
 
 func (h Handler) form(w http.ResponseWriter, r *http.Request) {
@@ -257,7 +427,9 @@ func (h Handler) form(w http.ResponseWriter, r *http.Request) {
 			failed(w, err)
 			return
 		}
-		h.render(w, p)
+		h.render(w, r, p)
+	case "sso":
+		h.sso(w, r, b, c, csrf)
 	case "approve", "deny":
 		redirect, err := h.Service.Consent(r.Context(), b, c, csrf, r.PostForm.Get("action") == "approve")
 		if err != nil {
@@ -271,11 +443,20 @@ func (h Handler) form(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write([]byte("<!doctype html><title>Approval complete</title><p>Return to your client. If you denied access, cancel the waiting login.</p>"))
 	case "logout":
-		if err := h.Service.Logout(b, c, csrf); err != nil {
+		logout, ended, err := h.Service.EndSession(r.Context(), b, c, csrf, readCookie(r, sessionCookieName))
+		if err != nil {
 			failed(w, err)
 			return
 		}
 		h.setCookie(w, "")
+		// A password-bound sign-out leaves an unrelated SSO session alone.
+		if ended {
+			h.cookie(w, sessionCookieName, "", pagePath, http.SameSiteStrictMode, -1)
+		}
+		if logout != "" {
+			http.Redirect(w, r, logout, http.StatusSeeOther) //nolint:gosec // G710: Registered returns only a URL inside the provider's declared origins.
+			return
+		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write([]byte("<!doctype html><title>Signed out</title><p>This approval was cancelled.</p>"))
 	default:
@@ -283,7 +464,12 @@ func (h Handler) form(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+const (
+	transientPage      = `<!doctype html><title>Approval unavailable</title><p>Your account is not stored in artifactweave, so it cannot approve a client sign-in; ask an administrator to create it.</p>`
+	providerFailedPage = `<!doctype html><title>Sign-in failed</title><p>Sign-in through the identity provider failed. Return to your client and start the login again.</p>`
+)
+
 var approvalTemplate = template.Must(
 	template.New("approval").
-		Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Approve native login</title><h1>Approve native login</h1><p>Client: {{.Client}}{{if .Repository}}. Repository: {{.Repository}}{{end}}</p>{{if .Approved}}<p>Approval granted. Return to your client.</p>{{else}}<form method="post"><input type="hidden" name="csrf" value="{{.CSRF}}">{{if .User}}<p>Signed in as {{.User}}. Approve a client access token with your current permissions?</p><button name="action" value="approve">Approve</button><button name="action" value="deny">Deny</button><button name="action" value="logout">Sign out and cancel</button>{{else}}<label>Username <input name="username" autocomplete="username" required maxlength="255"></label><label>Password <input name="password" type="password" autocomplete="current-password" required maxlength="4096"></label><button name="action" value="login">Sign in</button>{{end}}</form>{{end}}</html>`),
+		Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Approve native login</title><h1>Approve native login</h1><p>Client: {{.Client}}{{if .Repository}}. Repository: {{.Repository}}{{end}}</p>{{if .Approved}}<p>Approval granted. Return to your client.</p>{{else}}<form method="post" action="/ui/native-login?request={{.Browser}}"><input type="hidden" name="csrf" value="{{.CSRF}}">{{if .User}}<p>Signed in as {{.User}}{{if .ProviderLabel}} via {{.ProviderLabel}}{{end}}. Approve a client access token with your current permissions?</p><button name="action" value="approve">Approve</button><button name="action" value="deny">Deny</button><button name="action" value="logout">Sign out and cancel</button>{{else}}<label>Username <input name="username" autocomplete="username" required maxlength="255"></label><label>Password <input name="password" type="password" autocomplete="current-password" required maxlength="4096"></label><button name="action" value="login">Sign in</button>{{end}}</form>{{if not .User}}{{range .Providers}}<form method="post" action="/ui/native-login?request={{$.Browser}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="action" value="sso"><button name="provider" value="{{.Provider.Kind}}:{{.Provider.Name}}">Sign in with {{.Label}}</button></form>{{end}}{{end}}{{end}}</html>`),
 )

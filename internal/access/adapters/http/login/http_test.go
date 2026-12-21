@@ -16,12 +16,22 @@ type fakeLogin struct {
 	err      error
 	redirect string
 	page     accessapi.NativePage
+	// The SSO methods' answers and what they were asked.
+	ssoErr                error
+	logout                string
+	ended                 bool
+	begun, cancelled      []string
+	completed, ssoSession string
 }
 
 func (f *fakeLogin) Start(context.Context, accessapi.NativeRequest) (accessapi.NativeStart, error) {
 	return accessapi.NativeStart{Browser: "browser-handle", Poll: "poll-handle"}, f.err
 }
-func (f *fakeLogin) Open(string, string) (accessapi.NativePage, error) { return f.page, f.err }
+
+func (f *fakeLogin) Open(context.Context, string, string, string) (accessapi.NativePage, error) {
+	return f.page, f.err
+}
+
 func (f *fakeLogin) Login(context.Context, string, string, string, string, string) (accessapi.NativePage, error) {
 	return f.page, f.err
 }
@@ -30,6 +40,28 @@ func (f *fakeLogin) Consent(context.Context, string, string, string, bool) (stri
 	return f.redirect, f.err
 }
 func (f *fakeLogin) Logout(string, string, string) error { return f.err }
+func (f *fakeLogin) BeginSSO(_, _, csrf string, p accessapi.ExternalProvider) (string, string, error) {
+	if f.page.CSRF != "" && csrf != f.page.CSRF {
+		return "", "", accessapi.ErrNativeLogin
+	}
+	f.begun = append(f.begun, p.String())
+	return "state", "state-cookie", f.err
+}
+func (f *fakeLogin) CancelSSO(state string) { f.cancelled = append(f.cancelled, state) }
+func (f *fakeLogin) CompleteSSO(_ context.Context, state string, a accessapi.ExternalAssertion, _ string) (string, error) {
+	f.completed = state + "/" + a.Username
+	return "completion", f.ssoErr
+}
+
+func (f *fakeLogin) FinishSSO(context.Context, string, string) (accessapi.NativePage, error) {
+	return f.page, f.ssoErr
+}
+
+func (f *fakeLogin) EndSession(_ context.Context, _, _, _, ssoSession string) (string, bool, error) {
+	f.ssoSession = ssoSession
+	return f.logout, f.ended, f.err
+}
+
 func (f *fakeLogin) Poll(context.Context, string, string) (accessapi.IssuedToken, error) {
 	return accessapi.IssuedToken{AccessToken: "token"}, f.err
 }
@@ -134,6 +166,41 @@ func TestUnitNativeLoginPublicBoundary(t *testing.T) {
 		if got := h.Public(r); got != tc.want {
 			t.Fatal(tc, got)
 		}
+	}
+	// SSO adds exactly the completion route and the adapters' declared callbacks.
+	sso, _, _ := ssoHandler(&fakeLogin{})
+	sso.Adapters = append(sso.Adapters, &fakeAdapter{routes: []Route{{"POST", "/ui/api/v1/auth/saml/loginResponse/{name}"}, {"GET", oauthCallback}}, src: &source{}})
+	for _, tc := range []struct {
+		method, path string
+		want         bool
+	}{
+		{"GET", completePath, true},
+		{"POST", completePath, false},
+		{"HEAD", completePath, false},
+		{"GET", "/ui/native-login/sso/test/corp", true},
+		{"POST", "/ui/native-login/sso/test/corp", false},
+		{"GET", "/ui/native-login/sso/test/", false},
+		{"GET", "/ui/native-login/sso/test/a/b", false},
+		{"GET", "/ui/native-login/sso", false},
+		{"POST", "/ui/api/v1/auth/saml/loginResponse/corp", true},
+		{"GET", "/ui/api/v1/auth/saml/loginResponse/corp", false},
+		{"GET", oauthCallback, true},
+		{"GET", oauthCallbackLegacy, false},
+		{"GET", "/ui/api/v1/auth/saml/metadata/corp", false},
+		{"GET", pagePath, true},
+		{"GET", "/ui/other", false},
+	} {
+		if got := sso.Public(httptest.NewRequest(tc.method, tc.path, nil)); got != tc.want {
+			t.Fatal("SSO boundary", tc, got)
+		}
+		// Without adapters only the completion route is added.
+		if want := tc.want && (tc.path == pagePath || tc.path == completePath); h.Public(httptest.NewRequest(tc.method, tc.path, nil)) != want {
+			t.Fatal("route boundary without adapters", tc)
+		}
+	}
+	sso.Adapters = append(sso.Adapters, &fakeAdapter{routes: []Route{{"GET", "/artifactory/api/evil"}}, src: &source{}})
+	if sso.Public(httptest.NewRequest("GET", completePath, nil)) {
+		t.Fatal("refused adapters left routes public")
 	}
 	for _, off := range []Handler{{}, {Service: &fakeLogin{}, Origin: "http://evil.example"}} {
 		if off.Public(httptest.NewRequest("GET", pagePath, nil)) {

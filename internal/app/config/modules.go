@@ -19,6 +19,7 @@ func (c Config) Access() accessapi.Settings {
 	return accessapi.Settings{
 		NativeLoginEnabled: c.NativeLogin.Enabled, NativeLoginOrigin: c.NativeLogin.Origin,
 		NativeLoginTokenExpiry: c.NPM.LoginTokenExpiry,
+		NativeLoginSessionIdle: c.NativeLogin.SessionIdle, NativeLoginSessionLifetime: c.NativeLogin.SessionLifetime,
 		AllowBasicAuthTokens:   c.Token.AllowBasicAuth,
 		GlobalEnvironmentLimit: c.Environments.GlobalLimit,
 	}

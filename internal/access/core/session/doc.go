@@ -1,5 +1,6 @@
 // Package session implements bounded browser approval, session-bound CSRF,
-// native-client PKCE and callback validation.
+// native-client PKCE and callback validation, and sign-in through external
+// identity providers with a browser SSO session.
 //
 // # Role
 //
@@ -9,13 +10,34 @@
 //
 // Browser password/consent, npm polling capabilities and Terraform S256
 // challenges/verifiers with exact localhost callbacks. Identity, authority,
-// repository and token ports belong to the access module.
+// repository and token ports belong to the access module. External sign-in
+// takes a provider's verified accessapi.ExternalAssertion, which
+// Deps.PublishExternal publishes (accessapi.ExternalIdentities), and the
+// providers' revalidation and sign-out through accessapi.SSOProviders.
 //
 // # Outputs
 //
 // Expiring process-local sessions and approvals, current-authority checks
 // and single-winner P4 token delivery; no password or issued token retained
 // in approval state and no metadata transaction across authentication I/O.
+// Browser SSO sessions with idle and absolute lifetimes that sign further
+// approvals in without the identity provider.
+//
+// # Invariants
+//
+//   - Every map keys on the SHA-256 of a capability, never the capability.
+//   - Approvals, pending sign-ins and completions share 1,024 entries;
+//     sessions have their own 1,024, and one session signs in at most 64
+//     approvals.
+//   - A sign-in's state and completion are each consumed once; the completion
+//     only with the state cookie BeginSSO issued, so an answer cannot be fed
+//     to another browser.
+//   - Providers are asked, and assertions published, outside every
+//     transaction and with the mutex released; the approval is reserved
+//     meanwhile, so a concurrent transition on it answers ErrNativeLogin.
+//   - A refusal of an SSO session's principal or of its provider ends the
+//     session and signs its unapproved approvals out; a guard or store
+//     failure ends nothing.
 //
 // # References
 //
@@ -36,7 +58,8 @@
 //
 // # Status
 //
-// Implemented for #262. A browser login's token asks no
-// BEFORE_CREATE_TOKEN worker (HOOK-08, #2263). External identity providers, MFA challenges and
-// shared HA sessions retain their separate P21/P35 owners.
+// Implemented for #262, and for external identity providers by ID-03
+// (#2630). A browser login's token asks no BEFORE_CREATE_TOKEN worker
+// (HOOK-08, #2263). MFA challenges remain with ID-04 (#2631), and shared HA
+// sessions with P35.
 package session

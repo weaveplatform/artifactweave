@@ -160,6 +160,8 @@ npm:
 native_login:
     enabled: false
     origin: ""
+    session_idle: 30m0s
+    session_lifetime: 8h0m0s
 token:
     allow_basic_auth: false
 deploy:

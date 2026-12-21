@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/weaveplatform/artifactweave/internal/access"
+	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
@@ -137,7 +138,10 @@ type moduleDeps struct {
 	tokens *token.Service
 	// external publishes external identity providers' sign-ins; nil
 	// leaves the access module's API().External nil.
-	external    accessapi.ExternalIdentities
+	external accessapi.ExternalIdentities
+	// signIn lists the browser sign-in providers whose SSO sessions the
+	// access module revalidates and signs out (signInProviders).
+	signIn      nativeloginhttp.Source
 	blobs       blob.Store
 	coldBlobs   blob.Store
 	namespaceID func(context.Context) (string, error)
@@ -174,6 +178,7 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	}
 	acc, err := access.New(access.Deps{
 		Store: d.store, Authenticator: d.auth, Tokens: d.tokens, External: d.external,
+		SSOProviders:        nativeloginhttp.Registered{Source: d.signIn, Log: d.logging.Logger("artifactweave.access")},
 		NativeRepository:    nativeRepository(d.store),
 		ProjectRepositories: repos.NewProjectRepositoryReader(d.store),
 		Settings:            cfg.Access(),

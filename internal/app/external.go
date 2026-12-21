@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 
+	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/federated"
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
@@ -56,3 +57,17 @@ func (u unreadableExternal) Publish(context.Context, accessapi.ExternalAssertion
 }
 
 func (u unreadableExternal) Enabled(context.Context) (bool, error) { return false, u.err }
+
+// signInProviders lists the approval page's browser sign-in providers over
+// st, read per request (ruling R15); SAML-02, OAUTH-02 and CRWD-02 each add
+// theirs here, read from that kind's current settings. The access module's
+// SSOProviders and the router's approval page read the same list. None is
+// listed yet, so the page offers only the password form.
+func signInProviders(st *appsql.Store) nativeloginhttp.Source {
+	_ = st
+	return func(context.Context) []nativeloginhttp.Provider { return nil }
+}
+
+// signInAdapters are the provider kinds' callback adapters, fixed at
+// start-up; serve refuses to start when CheckAdapters refuses them.
+func signInAdapters() []nativeloginhttp.Adapter { return nil }

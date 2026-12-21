@@ -1042,6 +1042,7 @@ var envelopeExempt = map[envelopeKey]string{
 	{"GET /ui/terraform/oauth2/authorize", 400}: "RFC 6749 error [D]",
 	{"GET /ui/native-login", 400}:               "RFC 6749 error [D]",
 	{"POST /ui/native-login", 400}:              "RFC 6749 error [D]",
+	{"GET /ui/native-login/sso/complete", 400}:  "unknown or unbound completion",
 	// service_trust answers {"message": ...}: [S] 7.161.26's service_trust
 	// resources (research 40, section 5; servicetrust.go message).
 	{"POST /artifactory/api/v1/service_trust/pairing/{usecase}", 404}:   "service_trust message [S]",

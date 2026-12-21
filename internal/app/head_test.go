@@ -413,6 +413,7 @@ func TestAccHeadAnswersHandwrittenGets(t *testing.T) {
 	lfs := []string{"Accept", "application/vnd.git-lfs+json"}
 	cases := []headCase{
 		{path: "/ui/native-login?request=unknown"},
+		{path: "/ui/native-login/sso/complete?c=unknown"},
 		{path: "/ui/terraform/oauth2/authorize"},
 		{path: "/artifactory/api/npm/npm-local/-/v1/done?sessionId=unknown"},
 		{path: "/access/api/v1/system/ping"},
