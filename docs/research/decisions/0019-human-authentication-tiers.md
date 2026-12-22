@@ -37,10 +37,12 @@ Implementation sequence, governed by the
 The Crowd settings are managed since CRWD-01
 ([#2626](https://github.com/weaveplatform/artifactweave/issues/2626)) at
 `/access/api/v1/crowd` and `security.crowdSettings`, administrators only, the application
-password sealed and never returned; they are stored and inert, so Crowd login is pending
-(CRWD-02, [#2634](https://github.com/weaveplatform/artifactweave/issues/2634)) and the
-internal password switch is untouched until it lands, which keeps the local-administrator
-fallback. The SAML settings are managed since SAML-01
+password sealed and never returned. Since CRWD-02
+([#2634](https://github.com/weaveplatform/artifactweave/issues/2634)) enabling them signs
+Crowd users in with their Crowd password and, unless `direct_authentication` is on, through
+the Crowd SSO cookie on the approval page, and the first enabling write turns the
+never-written internal password switch off; the administrator's token keeps working while
+Crowd is down ([research 05](../05-platform-identity-and-security-apis.md#crowd-login)). The SAML settings are managed since SAML-01
 ([#2624](https://github.com/weaveplatform/artifactweave/issues/2624)), administrators only,
 and sign in through native login's approval page since SAML-02
 ([#2632](https://github.com/weaveplatform/artifactweave/issues/2632)); see Implementation
@@ -388,8 +390,15 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   - [OAUTH-02](https://github.com/weaveplatform/artifactweave/issues/2633): one redirect
     for every type, state, nonce and PKCE binding, claims per type, end-session and
     back-channel logout.
-  - [CRWD-02](https://github.com/weaveplatform/artifactweave/issues/2634): Crowd realm,
-    transient users, outage versus refusal counting and group additions.
+  - [CRWD-02](https://github.com/weaveplatform/artifactweave/issues/2634), passed against
+    the Crowd model: `TestAccCrowdLogin`, `TestAccCrowdLoginAutoCreateAndTransient`,
+    `TestAccCrowdLoginAdminNameRefused`, `TestAccCrowdLoginGroupsPublished`,
+    `TestAccCrowdLoginSettingsChangeEndsRemembered`, `TestAccCrowdLoginUnavailable`,
+    `TestAccCrowdLoginAfterLDAPRefusal`, `TestAccCrowdLoginInternalPasswordDefault`,
+    `TestAccCrowdLoginTLS` and `TestAccCrowdSSONativeSignIn` (Crowd realm, transient users,
+    outage versus refusal counting, group additions and the override, the internal password
+    default, cookie sign-in, revalidation and sign-out), with the client's faults, proxy,
+    policy and revocation in the `TestUnitCrowdClient*` tests.
   - [HSSO-02](https://github.com/weaveplatform/artifactweave/issues/2635): the
     `http-sso` realm, the user variable, LDAP group association and untrusted peers.
   - The identity providers they run against are protocol models in
