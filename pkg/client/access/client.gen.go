@@ -4021,14 +4021,14 @@ type ClientInterface interface {
 
 	// GetAllSamlSettings List SAML settings
 	//
-	// Returns every SAML identity provider setting, by name, or an empty array. The settings are stored; sign-in arrives with SAML-02. Requires a platform admin.
+	// Returns every SAML identity provider setting, by name, or an empty array. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.
 	//
 	// Corresponds with GET /api/v1/saml (the `GetAllSamlSettings` operationId).
 	GetAllSamlSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateSamlSettingWithBody Create a SAML setting
 	//
-	// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
+	// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4037,7 +4037,7 @@ type ClientInterface interface {
 
 	// CreateSamlSetting Create a SAML setting
 	//
-	// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
+	// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -4053,7 +4053,7 @@ type ClientInterface interface {
 
 	// UpdateSamlGeneralSettingsWithBody Set the SAML switch
 	//
-	// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
+	// Sets the instance-wide SAML switch and answers 204. Turning it off ends every SAML sign-in at the next request. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4062,7 +4062,7 @@ type ClientInterface interface {
 
 	// UpdateSamlGeneralSettings Set the SAML switch
 	//
-	// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
+	// Sets the instance-wide SAML switch and answers 204. Turning it off ends every SAML sign-in at the next request. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6945,7 +6945,7 @@ func (c *Client) UpdateGlobalRole(ctx context.Context, role RoleName, body Updat
 
 // GetAllSamlSettings List SAML settings
 //
-// Returns every SAML identity provider setting, by name, or an empty array. The settings are stored; sign-in arrives with SAML-02. Requires a platform admin.
+// Returns every SAML identity provider setting, by name, or an empty array. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.
 //
 // Corresponds with GET /api/v1/saml (the `GetAllSamlSettings` operationId).
 func (c *Client) GetAllSamlSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -6962,7 +6962,7 @@ func (c *Client) GetAllSamlSettings(ctx context.Context, reqEditors ...RequestEd
 
 // CreateSamlSettingWithBody Create a SAML setting
 //
-// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
+// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.
 //
 // Takes any type of body and a specified content type.
 //
@@ -6981,7 +6981,7 @@ func (c *Client) CreateSamlSettingWithBody(ctx context.Context, contentType stri
 
 // CreateSamlSetting Create a SAML setting
 //
-// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
+// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7017,7 +7017,7 @@ func (c *Client) GetSamlGeneralSettings(ctx context.Context, reqEditors ...Reque
 
 // UpdateSamlGeneralSettingsWithBody Set the SAML switch
 //
-// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
+// Sets the instance-wide SAML switch and answers 204. Turning it off ends every SAML sign-in at the next request. Requires a platform admin.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7036,7 +7036,7 @@ func (c *Client) UpdateSamlGeneralSettingsWithBody(ctx context.Context, contentT
 
 // UpdateSamlGeneralSettings Set the SAML switch
 //
-// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
+// Sets the instance-wide SAML switch and answers 204. Turning it off ends every SAML sign-in at the next request. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16332,7 +16332,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetAllSamlSettingsWithResponse List SAML settings
 	//
-	// Returns every SAML identity provider setting, by name, or an empty array. The settings are stored; sign-in arrives with SAML-02. Requires a platform admin.
+	// Returns every SAML identity provider setting, by name, or an empty array. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -16341,7 +16341,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSamlSettingWithBodyWithResponse Create a SAML setting
 	//
-	// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
+	// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16350,7 +16350,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSamlSettingWithResponse Create a SAML setting
 	//
-	// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
+	// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16368,7 +16368,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateSamlGeneralSettingsWithBodyWithResponse Set the SAML switch
 	//
-	// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
+	// Sets the instance-wide SAML switch and answers 204. Turning it off ends every SAML sign-in at the next request. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16377,7 +16377,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateSamlGeneralSettingsWithResponse Set the SAML switch
 	//
-	// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
+	// Sets the instance-wide SAML switch and answers 204. Turning it off ends every SAML sign-in at the next request. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33233,7 +33233,7 @@ func (c *ClientWithResponses) UpdateGlobalRoleWithResponse(ctx context.Context, 
 
 // GetAllSamlSettingsWithResponse List SAML settings
 //
-// Returns every SAML identity provider setting, by name, or an empty array. The settings are stored; sign-in arrives with SAML-02. Requires a platform admin.
+// Returns every SAML identity provider setting, by name, or an empty array. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -33248,7 +33248,7 @@ func (c *ClientWithResponses) GetAllSamlSettingsWithResponse(ctx context.Context
 
 // CreateSamlSettingWithBodyWithResponse Create a SAML setting
 //
-// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
+// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33263,7 +33263,7 @@ func (c *ClientWithResponses) CreateSamlSettingWithBodyWithResponse(ctx context.
 
 // CreateSamlSettingWithResponse Create a SAML setting
 //
-// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
+// Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33293,7 +33293,7 @@ func (c *ClientWithResponses) GetSamlGeneralSettingsWithResponse(ctx context.Con
 
 // UpdateSamlGeneralSettingsWithBodyWithResponse Set the SAML switch
 //
-// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
+// Sets the instance-wide SAML switch and answers 204. Turning it off ends every SAML sign-in at the next request. Requires a platform admin.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33308,7 +33308,7 @@ func (c *ClientWithResponses) UpdateSamlGeneralSettingsWithBodyWithResponse(ctx 
 
 // UpdateSamlGeneralSettingsWithResponse Set the SAML switch
 //
-// Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
+// Sets the instance-wide SAML switch and answers 204. Turning it off ends every SAML sign-in at the next request. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

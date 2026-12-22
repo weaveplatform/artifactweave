@@ -3,8 +3,11 @@ package app
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
+	"github.com/weaveplatform/artifactweave/internal/access"
 	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
+	samlsignin "github.com/weaveplatform/artifactweave/internal/access/adapters/saml"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/federated"
 	"github.com/weaveplatform/artifactweave/internal/access/core/httpsso"
@@ -20,12 +23,18 @@ import (
 // kind's current settings from st). Both the runtime and the configuration
 // binding (configurationOver) build their registries here, so the
 // providers that keep the internal password switch off are the same at
-// login and at an LDAP write. Until a kind's sign-in ticket lands, it is
-// not registered, so its stored settings change nothing for any user
-// (shared rule 6). httpSSOTrusted counts http_sso.trusted_proxies.
-func externalSources(reg *federated.Registry, st *appsql.Store, httpSSOTrusted func() int) error {
+// login and at an LDAP write. native is the access settings' native_login
+// part, without which no browser sign-in provider is enabled (owner
+// decision 16). httpSSOTrusted counts http_sso.trusted_proxies.
+func externalSources(reg *federated.Registry, st *appsql.Store, native accessapi.Settings, httpSSOTrusted func() int) error {
 	if err := reg.AddSource(accessapi.ExternalHTTPSSO, httpsso.Source(httpSSOService(st, httpSSOTrusted))); err != nil {
 		return fmt.Errorf("register the HTTP SSO provider: %w", err)
+	}
+	// SAML-02: one provider per SAML setting, read per call.
+	if err := reg.AddSource(accessapi.ExternalSAML, samlsignin.FederatedSource(
+		access.SAMLServiceOf(st), native.NativeLoginEnabled, native.NativeLoginOrigin,
+	)); err != nil {
+		return fmt.Errorf("register the SAML provider: %w", err)
 	}
 	return nil
 }
@@ -60,9 +69,9 @@ func httpSSOGroups(st *appsql.Store, d ldap.Directory) func(context.Context, str
 // externalLogins is the federated core over st with every registered
 // source: the authenticator's Options.External and, through a Publisher,
 // the access module's API().External.
-func externalLogins(st *appsql.Store, httpSSOTrusted func() int) (*federated.Logins, error) {
+func externalLogins(st *appsql.Store, native accessapi.Settings, httpSSOTrusted func() int) (*federated.Logins, error) {
 	reg := federated.NewRegistry()
-	if err := externalSources(reg, st, httpSSOTrusted); err != nil {
+	if err := externalSources(reg, st, native, httpSSOTrusted); err != nil {
 		return nil, err
 	}
 	return &federated.Logins{Registry: reg, Store: st}, nil
@@ -73,8 +82,8 @@ func externalLogins(st *appsql.Store, httpSSOTrusted func() int) (*federated.Log
 // failed read, which never writes the internal password switch back on:
 // an error here must not let a descriptor apply turn internal passwords on
 // under an enabled provider.
-func configurationExternal(st *appsql.Store, httpSSOTrusted func() int) accessapi.ExternalIdentities {
-	logins, err := externalLogins(st, httpSSOTrusted)
+func configurationExternal(st *appsql.Store, native accessapi.Settings, httpSSOTrusted func() int) accessapi.ExternalIdentities {
+	logins, err := externalLogins(st, native, httpSSOTrusted)
 	if err != nil {
 		return unreadableExternal{err: err}
 	}
@@ -91,16 +100,41 @@ func (u unreadableExternal) Publish(context.Context, accessapi.ExternalAssertion
 
 func (u unreadableExternal) Enabled(context.Context) (bool, error) { return false, u.err }
 
-// signInProviders lists the approval page's browser sign-in providers over
-// st, read per request (ruling R15); SAML-02, OAUTH-02 and CRWD-02 each add
-// theirs here, read from that kind's current settings. The access module's
-// SSOProviders and the router's approval page read the same list. None is
-// listed yet, so the page offers only the password form.
-func signInProviders(st *appsql.Store) nativeloginhttp.Source {
-	_ = st
-	return func(context.Context) []nativeloginhttp.Provider { return nil }
+// signIn is the process's browser sign-in adapters: each kind's provider
+// source and callback adapter, built once at start-up, since an adapter
+// keeps per-process state (SAML's request records and replay record).
+type signIn struct {
+	saml *samlsignin.Service
 }
 
-// signInAdapters are the provider kinds' callback adapters, fixed at
-// start-up; serve refuses to start when CheckAdapters refuses them.
-func signInAdapters() []nativeloginhttp.Adapter { return nil }
+// newSignIn builds the adapters over st; SAML-02, OAUTH-02 and CRWD-02 each
+// add theirs here.
+func newSignIn(st *appsql.Store, native accessapi.Settings, log *slog.Logger) signIn {
+	return signIn{saml: samlsignin.New(samlsignin.Deps{
+		Settings: access.SAMLServiceOf(st), Origin: native.NativeLoginOrigin,
+		NativeLogin: native.NativeLoginEnabled, Log: log,
+	})}
+}
+
+// providers lists the approval page's browser sign-in providers, read per
+// request (ruling R15), every kind's after the other. The access module's
+// SSOProviders and the router's approval page read the same list.
+func (s signIn) providers() nativeloginhttp.Source {
+	return func(ctx context.Context) []nativeloginhttp.Provider {
+		var out []nativeloginhttp.Provider
+		if s.saml != nil {
+			out = append(out, s.saml.Providers(ctx)...)
+		}
+		return out
+	}
+}
+
+// adapters are the provider kinds' callback adapters, fixed at start-up;
+// serve refuses to start when CheckAdapters refuses them.
+func (s signIn) adapters() []nativeloginhttp.Adapter {
+	var out []nativeloginhttp.Adapter
+	if s.saml != nil {
+		out = append(out, s.saml)
+	}
+	return out
+}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access"
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/artifacts"
@@ -62,7 +63,7 @@ func ApplyDescriptor(
 		return fmt.Errorf("config apply: %w", err)
 	}
 	defer func() { _ = st.Close() }()
-	res, err := configurationOver(st, cfg.Configuration(), httpSSOTrusted(cfg)).Descriptor.Apply(ctx, p, time.Now(), dryRun)
+	res, err := configurationOver(st, cfg.Configuration(), cfg.Access(), httpSSOTrusted(cfg)).Descriptor.Apply(ctx, p, time.Now(), dryRun)
 	if err != nil {
 		return fmt.Errorf("config apply: %w", err)
 	}
@@ -84,16 +85,17 @@ func ApplyDescriptor(
 // Authenticator or Authorizer, which only the export and the logger
 // administration recheck, and no loggers.
 //
-// trusted counts http_sso.trusted_proxies, which enabling HTTP SSO needs.
-// No trusted-proxy middleware exists here to invalidate: a running server
-// reads the settings again within httpsso.DefaultSettingsTTL.
-func configurationOver(st *appsql.Store, installation configapi.Settings, trusted func() int) configapi.API {
+// native is the access settings' native_login part, which SAML's provider
+// source reads; trusted counts http_sso.trusted_proxies, which enabling
+// HTTP SSO needs. No trusted-proxy middleware exists here to invalidate: a
+// running server reads the settings again within httpsso.DefaultSettingsTTL.
+func configurationOver(st *appsql.Store, installation configapi.Settings, native accessapi.Settings, trusted func() int) configapi.API {
 	// The LDAP bindings count the same external providers the runtime's
 	// authenticator does (externalSources), so a descriptor that disables
 	// the last connection keeps the internal password switch off while one
 	// is enabled. Only Enabled is asked here, so the publisher has no
 	// authenticator.
-	external := configurationExternal(st, trusted)
+	external := configurationExternal(st, native, trusted)
 	repositories := repos.NewRepositories(st, access.KeysOf(st), access.ProjectsOf(st),
 		configuration.RepositoryLifecycle(st), federation.MembershipLifecycle(st, installation.BaseURL, st.Repos().Get))
 	if installation.EdgeRole {
@@ -166,7 +168,7 @@ func applyBootstrap(
 	if err != nil {
 		return fmt.Errorf("bootstrap descriptor: %w", err)
 	}
-	conf := configurationOver(st, cfg.Configuration(), httpSSOTrusted(cfg))
+	conf := configurationOver(st, cfg.Configuration(), cfg.Access(), httpSSOTrusted(cfg))
 	p, err := conf.Descriptor.Parse(doc, os.LookupEnv)
 	if err != nil {
 		return fmt.Errorf("bootstrap descriptor %s: %w", file, err)

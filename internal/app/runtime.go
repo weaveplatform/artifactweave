@@ -11,8 +11,10 @@ import (
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access"
+	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
 	accesshttpsso "github.com/weaveplatform/artifactweave/internal/access/adapters/httpsso"
 	accessldap "github.com/weaveplatform/artifactweave/internal/access/adapters/ldap"
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/access/core/federated"
 	"github.com/weaveplatform/artifactweave/internal/access/core/ldap"
@@ -83,6 +85,13 @@ type Runtime struct {
 	Auth *authn.Authenticator
 	// Tokens issues and verifies access tokens.
 	Tokens *token.Service
+	// External publishes the external identity providers' sign-ins through
+	// Auth; SignIn lists the approval page's browser sign-in providers per
+	// request and SignInAdapters serve their callbacks. serve hands all
+	// three to the router, and test support may build one over them.
+	External       accessapi.ExternalIdentities
+	SignIn         nativeloginhttp.Source
+	SignInAdapters []nativeloginhttp.Adapter
 	// LDAP is the directory client Auth's LDAP logins and the connection
 	// test ask.
 	LDAP ldap.Directory
@@ -259,7 +268,7 @@ func openRuntime(
 	// them.
 	directory := accessldap.Client{Revocation: set, RootCAs: opts.LDAPRootCAs}
 	trusted := httpSSOTrusted(cfg)
-	authenticator, publisher, err := openAuthenticator(st, directory, tokens, opts.PasswordHash,
+	authenticator, publisher, err := openAuthenticator(st, directory, tokens, opts.PasswordHash, cfg.Access(),
 		logs.Logger("artifactweave.access"), trusted)
 	if err != nil {
 		return nil, errors.Join(err, closeTelemetryAndStore())
@@ -271,6 +280,9 @@ func openRuntime(
 		Prefixes: cfg.HTTPSSO.ParsedTrustedProxies(), Settings: httpSSOService(st, trusted).Snapshot,
 		Publisher: publisher, Groups: httpSSOGroups(st, directory),
 	}
+	// One set of sign-in adapters per process: SAML's request and replay
+	// records must be the ones every router and the access module share.
+	signIns := newSignIn(st, cfg.Access(), logs.Logger("artifactweave.access"))
 	hotTier, coldTier := tiers(cfg, st)
 	hot, err := hotTier.open(ctx, st, log)
 	if err != nil {
@@ -346,7 +358,7 @@ func openRuntime(
 		revocation: set,
 		meters:     telemetry.Meters(), telemetry: telemetry,
 		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens, external: publisher,
-		signIn: signInProviders(st), blobs: hot.store, coldBlobs: cold.store, namespaceID: identity.NamespaceID,
+		signIn: signIns.providers(), blobs: hot.store, coldBlobs: cold.store, namespaceID: identity.NamespaceID,
 		httpSSO: httpSSO, httpSSOTrusted: trusted,
 		work: queue, transport: transport, events: eventBus, gc: collector, log: log, logging: logs,
 		stuckAfter: opts.DistributionStuckAfter, scheduleClock: opts.ScheduleClock,
@@ -388,26 +400,29 @@ func openRuntime(
 	// the HTTP server has drained.
 	lctx, stop := context.WithCancel(context.WithoutCancel(ctx))
 	rt := &Runtime{
-		Revocation: set,
-		Telemetry:  telemetry,
-		Keys:       keys,
-		Logging:    logs,
-		Store:      st,
-		Auth:       authenticator,
-		LDAP:       directory,
-		HTTPSSO:    httpSSO,
-		Tokens:     tokens,
-		Artifacts:  mods.artifacts,
-		Federation: mods.federation,
-		modules:    mods,
-		closeStore: st.Close,
-		Blobs:      hot.store,
-		coldBlobs:  cold.store,
-		location:   hotTier.location(),
-		multipart:  parts,
-		Work:       queue,
-		scheduler:  scheduler,
-		stopLoops:  stop,
+		Revocation:     set,
+		Telemetry:      telemetry,
+		Keys:           keys,
+		Logging:        logs,
+		Store:          st,
+		Auth:           authenticator,
+		External:       publisher,
+		SignIn:         signIns.providers(),
+		SignInAdapters: signIns.adapters(),
+		LDAP:           directory,
+		HTTPSSO:        httpSSO,
+		Tokens:         tokens,
+		Artifacts:      mods.artifacts,
+		Federation:     mods.federation,
+		modules:        mods,
+		closeStore:     st.Close,
+		Blobs:          hot.store,
+		coldBlobs:      cold.store,
+		location:       hotTier.location(),
+		multipart:      parts,
+		Work:           queue,
+		scheduler:      scheduler,
+		stopLoops:      stop,
 
 		usageSampler: sampler,
 		gcOnPass:     gcOnPass,
@@ -634,12 +649,13 @@ func openAuthenticator(
 	directory accessldap.Client,
 	tokens *token.Service,
 	hash authn.HashParams,
+	native accessapi.Settings,
 	log *slog.Logger,
 	httpSSOTrusted func() int,
 ) (*authn.Authenticator, federated.Publisher, error) {
 	// The external identity providers resolve through the registry on every
 	// call, so a provider created at run time counts at once (ruling R17).
-	external, err := externalLogins(st, httpSSOTrusted)
+	external, err := externalLogins(st, native, httpSSOTrusted)
 	if err != nil {
 		return nil, federated.Publisher{}, err
 	}

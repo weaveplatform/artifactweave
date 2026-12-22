@@ -13,8 +13,7 @@ var _ accessapi.SAMLSettings = samlSettings{}
 // samlSettings binds the descriptor's view of the SAML settings to the same
 // core service the Access SAML API writes through, so both surfaces store one
 // document per setting. The descriptor holds the transaction and the
-// administration guard, so the calls only join ctx's. The settings are
-// stored; sign-in arrives with SAML-02.
+// administration guard, so the calls only join ctx's.
 type samlSettings struct {
 	st Store
 }
@@ -22,6 +21,9 @@ type samlSettings struct {
 func (b samlSettings) svc() saml.Service {
 	return saml.Service{
 		Configs: b.st.Configs(),
+		// An enabled setting writes a never-written internal password
+		// switch off, in the descriptor's transaction (SAML-02).
+		Settings: b.st.Settings(),
 		// The group setting is read in ctx's transaction, the one the SAML
 		// write already holds, so a group setting created earlier in the same
 		// descriptor is seen and no second transaction opens.

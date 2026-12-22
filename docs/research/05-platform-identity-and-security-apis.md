@@ -484,7 +484,7 @@ padding (`cliSafe`, `internal/auth/token/jwt.go`; decision 0005, "As implemented
 | GET | `/access/api/v1/scim/v2/ResourceTypes`, `/Schemas[/{id}]`, `/ServiceProviderConfig` | 200 | `application/scim+json`; currently 501, P22 |
 | GET / POST | `/access/api/v1/scim/v2/Users`, `/Groups` | 200 / 201 | read needs admin or `system:identities:r`, write `system:identities:w`; currently 501, P22 ([ADR 0019](decisions/0019-human-authentication-tiers.md)) |
 | GET / PUT / PATCH / DELETE | `/access/api/v1/scim/v2/Users/{id}`, `/Groups/{id}` | 200 / 204 | currently 501, P22 |
-| GET / POST / PUT / DELETE | `/access/api/v1/saml[/{name}]` | 200 / **201** / 204 | plus `/saml/general_settings` `{enable,certificateIsPresent}`; settings are stored, sign-in arrives with SAML-02; see [SAML settings](#saml-settings) |
+| GET / POST / PUT / DELETE | `/access/api/v1/saml[/{name}]` | 200 / **201** / 204 | plus `/saml/general_settings` `{enable,certificateIsPresent}`; see [SAML settings](#saml-settings) and [SAML sign-in](#saml-sign-in) |
 | GET / POST / PUT | `/access/api/v1/ldap/settings` | 200 / **201** | plus `GET` and `DELETE /settings/{key}` (204); see [LDAP connections](#ldap-connections). `POST /settings/test` (LDAP-02) 204 or 400, see [LDAP login](#ldap-login); the group settings `/ldap/groups[/{name}]`, `strategy`, `search`, `import` and `{name}/refresh` (LDAP-03), see [LDAP groups](#ldap-groups) |
 | GET / PUT | `/access/api/v1/httpsso` | 200 | the five HTTP SSO settings, read by [HTTP SSO login](#http-sso-login) (HSSO-02); see [HTTP SSO settings](#http-sso-settings) |
 | GET / PUT | `/access/api/v1/crowd` | 200 | the Crowd settings, stored and inert until Crowd login lands (CRWD-01, P21); see [Crowd settings](#crowd-settings) |
@@ -512,8 +512,9 @@ Sources: [create](https://docs.jfrog.com/administration/reference/createsamlsett
 [Security Configurations in Artifactory YAML](https://docs.jfrog.com/installation/docs/security-configurations-in-artifactory-yaml.md)
 and the `jfrog/platform` provider 2.2.11 `pkg/platform/resource_saml_settings.go`. Settings
 management is implemented by SAML-01
-([#2624](https://github.com/weaveplatform/artifactweave/issues/2624)): **stored; sign-in
-arrives with SAML-02** ([#2632](https://github.com/weaveplatform/artifactweave/issues/2632)).
+([#2624](https://github.com/weaveplatform/artifactweave/issues/2624)), and sign-in through
+the settings by SAML-02 ([#2632](https://github.com/weaveplatform/artifactweave/issues/2632);
+[SAML sign-in](#saml-sign-in)).
 
 | Method | Path | Status | Notes |
 |---|---|---|---|
@@ -537,8 +538,8 @@ computed, so `[]` would show as a diff). Defaults are the provider's schema defa
 fragment's description and required list agree).
 
 The certificate is the identity provider's public X.509 certificate, so it is stored in the
-public document and no secret is stored by SAML-01. SAML-02 adds the service-provider key
-pair to the general document, the private key sealed.
+public document. The only SAML secret is the service provider's key, sealed in the general
+document ([SAML sign-in](#saml-sign-in)).
 
 Local rules, each **[I]**:
 
@@ -547,7 +548,8 @@ Local rules, each **[I]**:
   answers 400.
 - The general switch is `enable: true` until written: `platform_saml_settings` has no
   resource for it, so a default of false would leave every Terraform-managed setting unable
-  to sign in. `certificateIsPresent` is false until SAML-02.
+  to sign in. `certificateIsPresent` is false until the service provider's key is first
+  generated, and true after.
 - Validation: `name` is not empty and has no `/` or control character; `login_url` is an
   absolute `http`/`https` URL with a host and no credentials; `logout_url` is the same or
   begins with the literal `{baseUrl}` the provider documents; `service_provider_name` is not
@@ -557,16 +559,81 @@ Local rules, each **[I]**:
   group settings. `verify_audience_restriction: false` is refused because JFrog documents it
   "cannot be disabled" from Artifactory 7.7 **[J]**.
 
-**Inert until SAML-02** (shared rule 6, this ticket's explicit exception): `enable_integration`
-and the general `enable` are accepted and stored, but nothing reads them. No route signs
-anyone in, no `federated.Provider` is registered, and the internal password switch is never
-written. JFrog's 7.104.5 note, "Enabling single sign-on authentication now disables internal
-password authentication by default", applies once sign-in exists, so SAML-02 owns that
-default together with the count of registered providers that
-[ID-02](https://github.com/weaveplatform/artifactweave/issues/2629) extends.
-
 The descriptor's `security.samlSettings` writes the setting named `Default`
 ([research 06](06-system-configuration-and-descriptor.md#security)).
+
+### SAML sign-in
+
+SAML-02 ([#2632](https://github.com/weaveplatform/artifactweave/issues/2632)) signs users in
+through the SAML settings, on native login's approval page only
+([ADR 0019](decisions/0019-human-authentication-tiers.md); research 44 XR-14 to XR-16). It
+uses `github.com/crewjam/saml`'s `x/samlsp` at the pinned pseudo-version ADR 0019 records.
+
+| Method | Path | Status | Notes |
+|---|---|---|---|
+| POST | `/ui/api/v1/auth/saml/loginResponse/{name}` | 303 / 400 / 401 / 404 / 413 | the ACS **[J]** (the path JFrog's SAML SSO page gives); 404 for a missing or disabled setting; 413 over 1 MiB **[I]**; 303 to `/ui/native-login` for an unsolicited Response **[I]** |
+| GET | `/ui/api/v1/auth/saml/metadata/{name}` | 200 / 404 | the SP metadata **[I]**: 7.x documents no SP metadata URL; HEAD answers as the GET |
+
+Both routes exist only while native login is enabled with a valid origin (owner decision
+16); then an anonymous caller meets authentication's 401 first, as on any unknown path.
+The legacy `/artifactory/ui/saml/loginResponse`, which 7.x answers with 307 to the ACS
+(research 44 XR-15), is not served: ID-03's adapters may mount only `/ui/` paths, and 7.x's
+target names no setting.
+
+- **Entity IDs.** The IdP is `service_provider_name` (JFrog's 7.161.13+ documentation): its
+  metadata EntityID and the issuer every Response must name. The SP entity ID is
+  `native_login.origin`, research 44 XR-15's "base URL", not a per-setting URL; the ACS URL
+  is `<origin>/ui/api/v1/auth/saml/loginResponse/<name>`. Nothing is fetched: the IdP
+  metadata is built from `login_url` (HTTP-Redirect SSO) and `certificate`.
+- **Requests.** Sign-in starts with a signed AuthnRequest (RSA-SHA256) over HTTP-Redirect,
+  whose RelayState is ID-03's flow handle. The adapter keeps, per handle, the request ID,
+  the issuer and the setting's revision, bounded at 1,024 and for 5 minutes **[I]**. The
+  ACS takes and deletes that record, so a resubmitted Response finds none and answers 303.
+- **Refusals.** package saml refuses a missing, wrong or SHA-1 signature, a wrapped
+  assertion, another issuer, another audience or destination, an unknown InResponseTo, an
+  assertion outside its conditions by more than 60 s of skew, and a replay. The adapter
+  refuses a Response at another setting's ACS, one begun under an older revision, a
+  plaintext assertion when `use_encrypted_assertion` is set, and a transient NameID without
+  `name_id_attribute`. Each refusal reaches ID-03's completion as a failure; logs carry the
+  setting name and the error class, never the assertion.
+- **Replay.** One process-wide record of assertion IDs, kept until each assertion expires,
+  shared by every rebuilt configuration, so a settings write does not readmit one. It is
+  not shared across nodes (P35).
+- **Keys.** One RSA-2048 key, generated on first need (the first metadata read, sign-in
+  start or setting write) in one guarded transaction that returns a key already stored, so
+  concurrent first uses keep one. It is sealed in `saml_general` as `sp_private_key`
+  (PKCS #8), never returned, logged or exported, and storing it draws no new revision. The
+  certificate is derived on every use: serial from the SHA-256 of the public key, valid from
+  the key's creation for 100 years.
+- **Encryption.** With `use_encrypted_assertion`, the metadata publishes the key for
+  encryption too and a plaintext assertion is refused; AES-GCM is accepted, AES-CBC only
+  in a signed Response. Without it, the metadata carries no encryption key.
+- **Identity.** The username is the first value of `name_id_attribute`, else the NameID;
+  the email the first value of `email_attribute`; with `sync_groups`, every value of
+  `group_attribute`. Publication, linking and groups are ID-02's (research 44 XR-01 to
+  XR-06): the SAML realm, existing groups of exactly the asserted names, added only (owner
+  decision 19), and a stored administrator's name refused (owner decision 20).
+  `ldap_group_settings` is stored with no effect (XR-06; 7.x needs
+  `security.saml.synchronize-ldap-groups`, default false, which artifactweave has no key
+  for).
+- **Transient users.** With `auto_user_creation` off, an unstored user signs in but cannot
+  approve: ID-03's page says why (XR-16).
+- **Sessions.** The provider revision is the setting's revision and the general one's, so
+  any write to the setting, its deletion, general `enable: false` or native login turned off
+  ends its SSO sessions and pending approvals at the next request; an approval granted
+  before fails at redemption (owner decision 23). Issued tokens stay valid.
+- **Logout.** Sign-out redirects to `logout_url`, a leading `{baseUrl}` replaced by the
+  origin, whose origin the provider lists so ID-03 may redirect there. No LogoutRequest is
+  sent, unlike 7.x: the port carries no NameID or SessionIndex.
+- **Auto-redirect.** `auto_redirect` is stored with no effect: the approval page always
+  offers the choice (research 44 XR-14).
+- **Internal-password default.** A write that leaves an enabled setting under the enabled
+  general switch writes `basic_authentication_enabled` false if it was never written, as
+  7.104.5 ("Enabling single sign-on authentication now disables internal password
+  authentication by default"); an administrator's value is kept. While native login is
+  off the setting cannot sign anyone in and does not count, so ID-02's force-on writes the
+  switch back on at the next login: the default lasts only while SAML can sign users in,
+  which keeps the local administrator's fallback.
 
 ### LDAP connections
 

@@ -3,9 +3,8 @@ package app
 import "encoding/json"
 
 // samlTestCertificate is a self-signed certificate for idp.example, a
-// stand-in for an identity provider's signing certificate. Nothing verifies
-// a signature with it: the settings are stored and sign-in arrives with
-// SAML-02.
+// stand-in for an identity provider's signing certificate. No row signs in
+// with it: the sign-in rows are samlLoginStatusRows.
 const samlTestCertificate = `-----BEGIN CERTIFICATE-----
 MIIBGjCBwaADAgECAgEBMAoGCCqGSM49BAMCMBYxFDASBgNVBAMTC2lkcC5leGFt
 cGxlMCAXDTI2MDEwMTAwMDAwMFoYDzIxMjYwMTAxMDAwMDAwWjAWMRQwEgYDVQQD
@@ -40,7 +39,7 @@ func samlBody(name string) string {
 // samlStatusRows covers the SAML settings (#2624, SAML-01). Rows run in
 // order against one fixture: Default is created, read, replaced and deleted;
 // every operation refuses callers who are not administrators and anonymous
-// callers. The settings are stored and inert; sign-in arrives with SAML-02.
+// callers. The sign-in callbacks' rows are samlLoginStatusRows.
 func samlStatusRows() []statusCase {
 	const (
 		list    = "GET /access/api/v1/saml"
