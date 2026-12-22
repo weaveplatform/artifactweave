@@ -14,7 +14,10 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
 )
 
-var now = time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+// now anchors the fixture at the real clock: the second prune below runs with
+// the default time.Now, so a fixed date would age the "within MaxAge" rows
+// out once the calendar passed it (#2654).
+var now = time.Now().UTC().Truncate(time.Second)
 
 // TestUnitPruneHistory: entries older than MaxAge go in batches of Batch,
 // then each worker keeps its MaxEntries newest; nothing else changes.
