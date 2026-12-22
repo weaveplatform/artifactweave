@@ -310,6 +310,16 @@ func operationBodyRoutes() map[string]bodyRoute {
 		"POST /artifactory/api/maven/generatePom/{repoKey}/{jarFilePath}":      pomGeneration,
 		"POST /artifactory/api/oauth2/token":                                   loginForm,
 		"POST /ui/native-login":                                                loginForm,
+		"POST /ui/api/v1/auth/saml/loginResponse/{name}": boundedBody(
+			"saml.MaxResponse",
+			"internal/access/adapters/saml",
+			"TestUnitSAMLLoginAdapterRefusals",
+		),
+		"POST /artifactory/ui/saml/loginResponse": boundedBody(
+			"saml.MaxResponse",
+			"internal/access/adapters/saml",
+			"TestUnitSAMLLoginLegacyACS",
+		),
 		"POST /artifactory/api/npm/{repoKey}/-/v1/login": boundedBody(
 			"npmLoginBodyLimit",
 			"internal/access/adapters/http/login",

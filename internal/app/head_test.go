@@ -20,6 +20,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
+	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artmodel "github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	skillsfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/skills"
@@ -322,6 +323,8 @@ func headWorld(t *testing.T) (*itemWorld, string) {
 	t.Helper()
 	w := newXetWorld(t, func(c *RouterConfig) {
 		nativeStatusTune(c)
+		seedSAMLLogin(t, c.Store.(*inmem.Store), nil)
+		tuneSAMLLogin(c)
 		// The item fixture normally has no token service. Bind the real service
 		// so the optional browser routes exist in this complete HEAD inventory.
 		seedFixtureIdentity(t, c.Store)
@@ -414,6 +417,8 @@ func TestAccHeadAnswersHandwrittenGets(t *testing.T) {
 	cases := []headCase{
 		{path: "/ui/native-login?request=unknown"},
 		{path: "/ui/native-login/sso/complete?c=unknown"},
+		{path: "/ui/api/v1/auth/saml/metadata/status"},
+		{path: "/ui/api/v1/auth/saml/metadata/absent"},
 		{path: "/ui/terraform/oauth2/authorize"},
 		{path: "/artifactory/api/npm/npm-local/-/v1/done?sessionId=unknown"},
 		{path: "/access/api/v1/system/ping"},
