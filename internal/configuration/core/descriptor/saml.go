@@ -16,8 +16,8 @@ import (
 // samlSection is security.samlSettings, the one block of SAML settings 7.x's
 // YAML carries. It reads and writes the Access setting named samlDefaultName,
 // the name JFrog's SAML page gives the original setting [I]; no 7.x source
-// shows how the single block migrated to named settings. The settings are
-// stored; sign-in arrives with SAML-02.
+// shows how the single block migrated to named settings. Applying an enabled
+// setting turns sign-in through it on (SAML-02).
 const (
 	samlSection     = "samlSettings"
 	samlDefaultName = "Default"

@@ -13,6 +13,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
+	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx"
 )
 
@@ -53,6 +54,9 @@ type document struct {
 type generalDocument struct {
 	Enable   bool   `json:"enable"`
 	Revision string `json:"revision"`
+	// SPKeyCreated is when the sealed SP key was generated, the derived
+	// certificate's NotBefore (RFC 3339, whole seconds); "" until then.
+	SPKeyCreated string `json:"sp_key_created,omitempty"`
 }
 
 func toDocument(s accessapi.SAMLSetting, revision string) document {
@@ -129,17 +133,19 @@ func Merge(s accessapi.SAMLSetting, ch accessapi.SAMLChange) accessapi.SAMLSetti
 }
 
 // Service manages the SAML settings, stored as configuration documents of
-// kind configdoc.ConfigSAML, and the general switch, one document of kind
-// configdoc.ConfigSAMLGeneral. Every method but Snapshot joins the
-// transaction ctx carries; its caller holds the administration guard across
-// its authority check and the write, as the HTTP adapter and the descriptor
-// do.
-//
-// Stored; sign-in arrives with SAML-02: unlike ldap.Service it never writes
-// the internal password switch.
+// kind configdoc.ConfigSAML, and the general switch and sealed SP key, one
+// document of kind configdoc.ConfigSAMLGeneral. Every method but Snapshot
+// and SPKey joins the transaction ctx carries; its caller holds the
+// administration guard across its authority check and the write, as the
+// HTTP adapter and the descriptor do.
 type Service struct {
 	// Configs holds the settings and the general document.
 	Configs configdoc.ConfigStore
+	// Settings holds the internal password switch, which a write that leaves
+	// an enabled setting under the enabled general switch turns off while it
+	// was never written (defaultInternalPasswordsOff), as ldap.Service does.
+	// Nil leaves the switch alone.
+	Settings settings.SettingsStore
 	// LDAPGroups reports whether an LDAP group setting of that name exists,
 	// in ctx's transaction. Nil means none does.
 	LDAPGroups func(ctx context.Context, name string) (bool, error)
@@ -163,6 +169,13 @@ func (s Service) now() time.Time {
 		return time.Now()
 	}
 	return s.Now()
+}
+
+func (s Service) random() io.Reader {
+	if s.Random == nil {
+		return rand.Reader
+	}
+	return s.Random
 }
 
 func decode(d configdoc.ConfigDocument) (stored, error) {
@@ -268,6 +281,28 @@ func (s Service) write(
 }
 
 func (s Service) put(ctx context.Context, setting accessapi.SAMLSetting) error {
+	if err := s.store(ctx, setting); err != nil {
+		return err
+	}
+	// A setting write is one of the SP key's first needs: the administrator
+	// who writes one next uploads the SP metadata, which carries it.
+	if _, err := s.ensureSPKey(ctx); err != nil {
+		return err
+	}
+	if !setting.EnableIntegration {
+		return nil
+	}
+	g, err := s.readGeneral(ctx)
+	if err != nil {
+		return err
+	}
+	if g.doc.Enable {
+		return s.defaultInternalPasswordsOff(ctx)
+	}
+	return nil
+}
+
+func (s Service) store(ctx context.Context, setting accessapi.SAMLSetting) error {
 	revision, err := s.revision()
 	if err != nil {
 		return err
@@ -288,12 +323,8 @@ func (s Service) put(ctx context.Context, setting accessapi.SAMLSetting) error {
 // revision draws a fresh random revision, random rather than a counter so a
 // setting deleted and created again never repeats one a client has cached.
 func (s Service) revision() (string, error) {
-	r := s.Random
-	if r == nil {
-		r = rand.Reader
-	}
 	b := make([]byte, 16)
-	if _, err := io.ReadFull(r, b); err != nil {
+	if _, err := io.ReadFull(s.random(), b); err != nil {
 		return "", fmt.Errorf("saml: draw revision: %w", err)
 	}
 	return hex.EncodeToString(b), nil
@@ -311,45 +342,66 @@ func (s Service) Delete(ctx context.Context, name string) error {
 	return nil
 }
 
-func (s Service) loadGeneral(ctx context.Context) (generalDocument, error) {
-	d, err := s.Configs.Get(ctx, configdoc.ConfigSAMLGeneral, generalKey)
-	if errors.Is(err, kernel.ErrNotFound) {
-		// Enabled until written [I]: platform_saml_settings has no resource
-		// for the general switch, so a default of false would leave every
-		// Terraform-managed setting unable to sign in (research 05).
-		return generalDocument{Enable: true}, nil
-	}
-	if err != nil {
-		return generalDocument{}, fmt.Errorf("saml: read general settings: %w", err)
-	}
-	var doc generalDocument
-	if err := json.Unmarshal(d.Document, &doc); err != nil {
-		return generalDocument{}, fmt.Errorf("saml: general settings: %w", kernel.ErrStore)
-	}
-	return doc, nil
-}
-
-// General returns the instance-wide switch. CertificatePresent is false
-// until SAML-02 installs the service-provider key pair.
+// General returns the instance-wide switch. CertificatePresent is true once
+// the SP key has been generated.
 func (s Service) General(ctx context.Context) (accessapi.SAMLGeneral, error) {
-	g, err := s.loadGeneral(ctx)
-	return accessapi.SAMLGeneral{Enable: g.Enable}, err
+	g, err := s.readGeneral(ctx)
+	return accessapi.SAMLGeneral{Enable: g.doc.Enable, CertificatePresent: g.key != ""}, err
 }
 
-// SetGeneral stores the instance-wide switch.
+// SetGeneral stores the instance-wide switch with a new revision, keeping
+// the SP key. Switching it on while a setting is enabled applies the
+// internal password default, as an enabled setting's write does.
 func (s Service) SetGeneral(ctx context.Context, enable bool) error {
 	revision, err := s.revision()
 	if err != nil {
 		return err
 	}
-	body, err := json.Marshal(generalDocument{Enable: enable, Revision: revision})
+	g, err := s.readGeneral(ctx)
 	if err != nil {
-		return fmt.Errorf("saml: encode general settings: %w", err)
+		return err
 	}
-	if err := s.Configs.Put(ctx, configdoc.ConfigDocument{
-		Kind: configdoc.ConfigSAMLGeneral, Key: generalKey, Enabled: enable, Document: body, Updated: s.now(),
-	}); err != nil {
-		return fmt.Errorf("saml: write general settings: %w", err)
+	g.doc.Enable, g.doc.Revision = enable, revision
+	if err := s.writeGeneral(ctx, g); err != nil {
+		return err
+	}
+	if !enable {
+		return nil
+	}
+	all, err := s.all(ctx)
+	if err != nil {
+		return err
+	}
+	for _, st := range all {
+		if st.setting.EnableIntegration {
+			return s.defaultInternalPasswordsOff(ctx)
+		}
+	}
+	return nil
+}
+
+// defaultInternalPasswordsOff writes the internal password switch off when
+// it was never written: "Enabling single sign-on authentication now
+// disables internal password authentication by default" (7.104.5), the rule
+// ldap.Service applies to LDAP. An administrator's value is never
+// overwritten. With native login off no SAML setting signs anyone in, so the
+// next login's force-on (authn) writes the switch back on: the default lasts
+// only while SAML can sign someone in, which keeps the local administrator's
+// fallback (research 05, "SAML sign-in").
+func (s Service) defaultInternalPasswordsOff(ctx context.Context) error {
+	if s.Settings == nil {
+		return nil
+	}
+	var on bool
+	err := s.Settings.Get(ctx, settings.SettingBasicAuthEnabled, &on)
+	switch {
+	case err == nil:
+		return nil
+	case !errors.Is(err, kernel.ErrNotFound):
+		return fmt.Errorf("saml: read the internal password switch: %w", err)
+	}
+	if err := s.Settings.Put(ctx, settings.SettingBasicAuthEnabled, false); err != nil {
+		return fmt.Errorf("saml: turn internal password login off: %w", err)
 	}
 	return nil
 }

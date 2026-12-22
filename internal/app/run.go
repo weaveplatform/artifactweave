@@ -88,7 +88,7 @@ func serve(
 	ready chan<- string,
 ) error {
 	log := rt.Logging.Logger("artifactweave")
-	adapters := signInAdapters()
+	adapters := rt.SignInAdapters
 	if err := nativeloginhttp.CheckAdapters(adapters); err != nil {
 		return fmt.Errorf("native login sign-in adapters: %w", err)
 	}
@@ -172,7 +172,7 @@ func serve(
 			CranArchiveMoverEnabled:        artifactsSettings.CranArchiveMoverEnabled,
 			HuggingFaceXetEnabled:          artifactsSettings.HuggingFaceXetEnabled,
 			GlobalEnvironmentLimit:         accessAPI.Settings.GlobalEnvironmentLimit,
-			SignInProviders:                signInProviders(rt.Store),
+			SignInProviders:                rt.SignIn,
 			SignInAdapters:                 adapters,
 			Work:                           rt.Work,
 			RemoteHTTP:                     art.RemoteHTTP(),
