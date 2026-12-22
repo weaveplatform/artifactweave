@@ -11,6 +11,6 @@
 # It has a directory of its own because Dependabot's entry for it keeps it
 # below Ruby 3.4, which an entry shared with the other Ruby images would do to
 # them too. The job builds it as artifactweave-accept-puppet.
-FROM ruby:3.3.14-slim@sha256:cda9dadf8f3f78c2e0021dc2932170ddf461ff1269ab96e0f931320a315c7b7c
+FROM ruby:3.3.14-slim@sha256:89e2d7168046c53f3bab819f80c5a5cfa6d93443f1b3fb0c745c39fe01ae7bdf
 RUN gem install --no-document puppet -v 8.10.0 && puppet --version
 ENTRYPOINT ["puppet"]
