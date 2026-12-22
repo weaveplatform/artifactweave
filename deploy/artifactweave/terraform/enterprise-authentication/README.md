@@ -54,7 +54,7 @@ The follow-up plan is empty. Enabling a provider is a separate decision: set
 `enable = true` on its resource (or `proxied = true` for HTTP SSO) once its
 identity provider or trusted proxies are in place.
 
-## Importing it
+### Importing it
 
 Each resource imports by one ID: the SAML setting by its name (`Default`), the
 Crowd connection by its `server_url`, HTTP SSO by its
