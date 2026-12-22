@@ -1,8 +1,10 @@
 package access_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"reflect"
 	"strings"
@@ -16,8 +18,8 @@ const samlPath = "/access/api/v1/saml"
 
 // samlCertificate is a self-signed certificate for idp.example, with the
 // trailing newline a PEM file carries: platform_saml_settings compares what
-// it reads with what it sent without normalising either. Nothing verifies a
-// signature with it; sign-in arrives with SAML-02.
+// it reads with what it sent without normalising either. Nothing signs in with it: the sign-in
+// tests (saml_login_test.go) use QUA-01's IdP and its certificate.
 const samlCertificate = `-----BEGIN CERTIFICATE-----
 MIIBGjCBwaADAgECAgEBMAoGCCqGSM49BAMCMBYxFDASBgNVBAMTC2lkcC5leGFt
 cGxlMCAXDTI2MDEwMTAwMDAwMFoYDzIxMjYwMTAxMDAwMDAwWjAWMRQwEgYDVQQD
@@ -299,6 +301,12 @@ func TestAccSAMLSettingsAuthority(t *testing.T) {
 	w := ldapWorld(t)
 	valid := samlPlan("Default").body(t)
 	w.call(t, http.MethodPost, samlPath, admin, valid, http.StatusCreated, nil)
+	// The create stores the general document too, holding the SP key
+	// (SAML-02); the refused calls below must leave it byte for byte.
+	general, err := w.db.Configs().Get(t.Context(), configdoc.ConfigSAMLGeneral, "general")
+	if err != nil {
+		t.Fatal(err)
+	}
 	other := samlPlan("Other").body(t)
 	reader := basic("reader", "pw")
 	scoped := w.bearer(t, "reader", "applied-permissions/user")
@@ -329,8 +337,9 @@ func TestAccSAMLSettingsAuthority(t *testing.T) {
 	if err != nil || len(all) != 1 || all[0].Key != "Default" {
 		t.Fatal("a refused caller changed the settings", err)
 	}
-	if _, err := w.db.Configs().Get(t.Context(), configdoc.ConfigSAMLGeneral, "general"); err == nil {
-		t.Fatal("a refused caller wrote the general switch")
+	after, err := w.db.Configs().Get(t.Context(), configdoc.ConfigSAMLGeneral, "general")
+	if err != nil || !bytes.Equal(after.Document, general.Document) || !maps.Equal(after.Secrets, general.Secrets) {
+		t.Fatal("a refused caller wrote the general switch", err)
 	}
 }
 
