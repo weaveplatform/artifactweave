@@ -33,6 +33,7 @@ import (
 	"github.com/cucumber/godog"
 	"github.com/go-chi/chi/v5"
 
+	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/test/clienttest"
 )
 
@@ -51,6 +52,9 @@ type nativeLoginFixture struct {
 	exchanges   atomic.Int64
 	startStatus atomic.Int64
 	npmTokens   atomic.Int64
+	// saml, when set, signs the browser in through a SAML setting in place
+	// of the password form.
+	saml *nativeSAML
 }
 
 func (w *world) registerNativeLogin(sc *godog.ScenarioContext) {
@@ -60,6 +64,8 @@ func (w *world) registerNativeLogin(sc *godog.ScenarioContext) {
 	sc.Step(`^Terraform completes browser approval and initializes a protected backend$`, w.nativeTerraformLogin)
 	sc.Step(`^the native approval token preserves permissions and is revocable$`, w.nativeTokenPermissions)
 	sc.Step(`^(npm|npm 12) is refused browser credentials while approval is disabled$`, w.nativeNPMDisabled)
+	sc.Step(`^the registry supports native browser approval through SAML( without user creation)?$`, w.startNativeSAML)
+	sc.Step(`^a transient SAML user is refused native approval with a message$`, w.nativeSAMLTransient)
 }
 
 // The TLS origin exists before the application starts, so canonical login URLs
@@ -242,8 +248,11 @@ func (f *nativeLoginFixture) approve(ctx context.Context, loginURL string) error
 	if err != nil {
 		return err
 	}
+	// The form posts back to the page, wherever a sign-in redirected the
+	// browser since.
+	page := resp.Request.URL.String()
 	post := func(values url.Values) (*http.Response, error) {
-		r, err := http.NewRequestWithContext(ctx, http.MethodPost, resp.Request.URL.String(), strings.NewReader(values.Encode()))
+		r, err := http.NewRequestWithContext(ctx, http.MethodPost, page, strings.NewReader(values.Encode()))
 		if err != nil {
 			return nil, err
 		}
@@ -251,7 +260,11 @@ func (f *nativeLoginFixture) approve(ctx context.Context, loginURL string) error
 		r.Header.Set("Origin", f.front.URL)
 		return f.client.Do(r)
 	}
-	resp, err = post(url.Values{"action": {"login"}, "csrf": {token}, "username": {"native-user"}, "password": {"Native-Password-1"}})
+	if f.saml != nil {
+		resp, err = f.samlSignIn(ctx, page, token)
+	} else {
+		resp, err = post(url.Values{"action": {"login"}, "csrf": {token}, "username": {"native-user"}, "password": {"Native-Password-1"}})
+	}
 	if err != nil {
 		return err
 	}
@@ -726,4 +739,148 @@ TF_CLI_CONFIG_FILE=/root/.terraform.d/credentials.tfrc.json /clients/terraform i
 		return fmt.Errorf("Terraform did not persist its native credential")
 	}
 	return nil
+}
+
+// nativeSAML is QUA-01's in-process SAML IdP behind the SAML setting corp,
+// and the user it signs in.
+type nativeSAML struct {
+	idp *accesstest.SAMLIdP
+	// client trusts the IdP's certificate; the browser's trusts the front.
+	client *http.Client
+	user   string
+}
+
+// startNativeSAML starts native approval with the SAML setting corp, whose
+// IdP signs native-user in, or, without user creation, saml-transient, who
+// is stored nowhere.
+func (w *world) startNativeSAML(withoutCreation string) error {
+	if err := w.startNativeLogin(); err != nil {
+		return err
+	}
+	f := w.nativeLogin
+	idp := accesstest.StartSAMLIdP(w.t)
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: idp.Primary.CertPool()}
+	f.saml = &nativeSAML{idp: idp, client: &http.Client{Transport: tr, Timeout: 15 * time.Second}, user: "native-user"}
+	create := withoutCreation == ""
+	if !create {
+		f.saml.user = "saml-transient"
+	}
+	// The setting would turn internal passwords off by default; the steps
+	// administer with the admin password, so it is kept on explicitly, a
+	// value the default never overwrites.
+	if err := w.backendRequest("PUT", "/access/api/v1/config/security/authentication/basic_authentication_enabled", `{"enabled":true}`, 200); err != nil {
+		return err
+	}
+	body, err := json.Marshal(map[string]any{
+		"name": "corp", "enable_integration": true, "login_url": idp.Primary.SSOURL(), "logout_url": "{baseUrl}/ui/native-login",
+		"certificate": idp.Primary.Certificate(), "service_provider_name": idp.Primary.EntityID(),
+		"auto_user_creation": create, "email_attribute": "mail", "verify_audience_restriction": true,
+	})
+	if err != nil {
+		return err
+	}
+	if err := w.backendRequest("POST", "/access/api/v1/saml", string(body), 201); err != nil {
+		return err
+	}
+	resp, err := f.client.Get(f.front.URL + "/ui/api/v1/auth/saml/metadata/corp")
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	md, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil || resp.StatusCode != 200 {
+		return fmt.Errorf("SP metadata status=%d: %v", resp.StatusCode, err)
+	}
+	return idp.Primary.Trust(md)
+}
+
+// samlSignIn chooses corp on the approval page, follows the redirect to the
+// IdP, which answers for the fixture's user, and posts its answer to the
+// ACS, following the browser to the page the completion renders.
+func (f *nativeLoginFixture) samlSignIn(ctx context.Context, page, csrf string) (*http.Response, error) {
+	choose := *f.client
+	choose.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	form := url.Values{"action": {"sso"}, "provider": {"saml:corp"}, "csrf": {csrf}}
+	r, err := http.NewRequestWithContext(ctx, http.MethodPost, page, strings.NewReader(form.Encode()))
+	if err != nil {
+		return nil, err
+	}
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Origin", f.front.URL)
+	resp, err := choose.Do(r)
+	if err != nil {
+		return nil, err
+	}
+	_ = resp.Body.Close()
+	target := resp.Header.Get("Location")
+	if resp.StatusCode != 303 || !strings.HasPrefix(target, f.saml.idp.Primary.SSOURL()+"?") {
+		return nil, fmt.Errorf("SAML choice status=%d location=%q", resp.StatusCode, target)
+	}
+	f.saml.idp.Primary.Queue(accesstest.SAMLIdentity{
+		NameID: f.saml.user, Format: "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
+		Attributes: map[string][]string{"mail": {f.saml.user + "@example.test"}},
+	})
+	answer, err := f.saml.idp.Primary.SignIn(ctx, f.saml.client, target)
+	if err != nil {
+		return nil, err
+	}
+	// The IdP's cross-site POST: no Origin of ours, no CSRF value.
+	r, err = http.NewRequestWithContext(ctx, http.MethodPost, f.front.URL+"/ui/api/v1/auth/saml/loginResponse/corp", strings.NewReader(answer.Form().Encode()))
+	if err != nil {
+		return nil, err
+	}
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	return f.client.Do(r)
+}
+
+// nativeSAMLTransient starts an npm web login, signs in through corp as a
+// user auto_user_creation does not store, and expects the completion's
+// refusal message, no consent form, and no stored user.
+func (w *world) nativeSAMLTransient() error {
+	f := w.nativeLogin
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	r, err := http.NewRequestWithContext(ctx, http.MethodPost, f.front.URL+"/artifactory/api/npm/native-login/-/v1/login", strings.NewReader(`{}`))
+	if err != nil {
+		return err
+	}
+	r.Header.Set("Content-Type", "application/json")
+	resp, err := f.client.Do(r)
+	if err != nil {
+		return err
+	}
+	var urls nativeURLs
+	err = json.NewDecoder(io.LimitReader(resp.Body, 8192)).Decode(&urls)
+	_ = resp.Body.Close()
+	if err != nil || resp.StatusCode != 200 {
+		return fmt.Errorf("npm web login start status=%d: %v", resp.StatusCode, err)
+	}
+	r, err = http.NewRequestWithContext(ctx, http.MethodGet, urls.LoginURL, nil)
+	if err != nil {
+		return err
+	}
+	resp, err = f.client.Do(r)
+	if err != nil {
+		return err
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 16384))
+	_ = resp.Body.Close()
+	match := approvalCSRF.FindSubmatch(body)
+	if err != nil || len(match) != 2 {
+		return fmt.Errorf("approval page status=%d: %v", resp.StatusCode, err)
+	}
+	resp, err = f.samlSignIn(ctx, resp.Request.URL.String(), string(match[1]))
+	if err != nil {
+		return err
+	}
+	body, err = io.ReadAll(io.LimitReader(resp.Body, 16384))
+	_ = resp.Body.Close()
+	if err != nil {
+		return err
+	}
+	if resp.StatusCode != 400 || !strings.Contains(string(body), "not stored in artifactweave") || strings.Contains(string(body), `value="approve"`) {
+		return fmt.Errorf("transient SAML user: status=%d body=%q", resp.StatusCode, body)
+	}
+	return w.backendRequest("GET", "/access/api/v2/users/saml-transient", "", 404)
 }

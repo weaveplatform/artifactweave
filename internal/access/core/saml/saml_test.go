@@ -240,8 +240,8 @@ func TestUnitSAMLLifecycle(t *testing.T) {
 	if docs, _ := configs.List(ctx, configdoc.ConfigSAML); len(docs) != 1 {
 		t.Fatal("delete left the document")
 	}
-	// No internal-password switch exists in this service's inputs: a setting
-	// is stored and inert until SAML-02.
+	// This service has no Settings store, so the internal-password default
+	// is not written; TestUnitSAMLInternalPasswordDefault covers it.
 }
 
 func TestUnitSAMLGeneral(t *testing.T) {

@@ -24,7 +24,10 @@ type Setting struct {
 type Snapshot struct {
 	Revision string
 	General  accessapi.SAMLGeneral
-	Settings []Setting
+	// GeneralRevision changes on every write of the general switch, and not
+	// when the SP key is first stored.
+	GeneralRevision string
+	Settings        []Setting
 }
 
 // Setting returns the setting named name.
@@ -58,29 +61,43 @@ func (s Service) Snapshot(ctx context.Context) (Snapshot, error) {
 	if s.Tx == nil || s.Guard == nil {
 		return Snapshot{}, fmt.Errorf("%w: %w", errNoSnapshot, kernel.ErrStore)
 	}
-	var (
-		all     []stored
-		general generalDocument
-	)
+	var out Snapshot
 	err := s.Tx.Tx(ctx, func(ctx context.Context) error {
 		if err := s.Guard(ctx); err != nil {
 			return fmt.Errorf("saml: guard snapshot: %w", err)
 		}
 		var err error
-		if all, err = s.all(ctx); err != nil {
-			return err
-		}
-		general, err = s.loadGeneral(ctx)
+		out, err = s.Current(ctx)
 		return err
 	})
 	if err != nil {
 		return Snapshot{}, err //nolint:wrapcheck // the guard and store errors name themselves
 	}
+	return out, nil
+}
+
+// Current reads the snapshot in the transaction ctx carries, or in the
+// store's own short reads when it carries none: publication rechecks a
+// provider's settings inside its guarded transaction, which a second
+// transaction would deadlock on SQLite.
+func (s Service) Current(ctx context.Context) (Snapshot, error) {
+	all, err := s.all(ctx)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	g, err := s.readGeneral(ctx)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	general := g.doc
 	h := sha256.New()
 	// validate refuses control characters in names, so the NUL separators
 	// keep ("ab","c") and ("a","bc") apart.
 	_, _ = fmt.Fprintf(h, "general\x00%t\x00%s\x00", general.Enable, general.Revision)
-	out := Snapshot{General: accessapi.SAMLGeneral{Enable: general.Enable}, Settings: make([]Setting, 0, len(all))}
+	out := Snapshot{
+		General:         accessapi.SAMLGeneral{Enable: general.Enable, CertificatePresent: g.key != ""},
+		GeneralRevision: general.Revision, Settings: make([]Setting, 0, len(all)),
+	}
 	for _, st := range all {
 		_, _ = h.Write([]byte(st.setting.Name + "\x00" + st.revision + "\x00"))
 		out.Settings = append(out.Settings, Setting{SAMLSetting: st.setting, Revision: st.revision})

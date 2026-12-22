@@ -61,6 +61,14 @@ type Revalidator interface {
 	Revalidate(ctx context.Context, s accessapi.SSOSession) (accessapi.SSOSession, error)
 }
 
+// AutoRedirector is optional. AutoRedirect reports whether the approval
+// page, when this is the only provider it would offer, sends the browser
+// straight to it instead of listing it (SAML's auto_redirect, owner
+// decision 31). Local state only.
+type AutoRedirector interface {
+	AutoRedirect(ctx context.Context) bool
+}
+
 // SignOuter is optional. SignOut ends the provider-side session after EndSession
 // has ended artifactweave's own.
 type SignOuter interface {
@@ -83,18 +91,21 @@ type Completion struct {
 // provider refused the response; c is then ignored and the failure page is shown.
 type Complete func(w http.ResponseWriter, r *http.Request, c Completion, err error)
 
-// The two 7.x OAuth redirect paths (research 44, XR-15), the only callbacks
-// allowed outside /ui/. OAUTH-02 mounts them once for every OAuth provider.
+// The two 7.x OAuth redirect paths and 7.x's legacy SAML ACS (research 44,
+// XR-15), the only callbacks allowed outside /ui/. OAUTH-02 mounts the
+// OAuth paths once for every OAuth provider; SAML-02 answers the legacy ACS
+// with 307 to a setting's ACS.
 const (
 	oauthCallback       = "/artifactory/api/oauth2/loginResponse"
 	oauthCallbackLegacy = "/artifactory/api/auth/oauth2/loginResponse"
+	samlACSLegacy       = "/artifactory/ui/saml/loginResponse"
 )
 
 // ErrAdapters refuses a set of adapters CheckAdapters does not accept.
 var ErrAdapters = errors.New("native login: invalid sign-in adapter callbacks")
 
 // CheckAdapters is run once at router build. It refuses a callback pattern
-// outside /ui/ other than the two 7.x OAuth callbacks, a pattern using chi
+// outside /ui/ other than the 7.x callbacks above, a pattern using chi
 // syntax other than literal segments and {name} parameters (Public matches
 // patterns itself, without building a router per request), and a method and
 // pattern that two callbacks declare.
@@ -105,7 +116,7 @@ func CheckAdapters(as []Adapter) error {
 			if rt.Method != http.MethodGet && rt.Method != http.MethodPost {
 				return fmt.Errorf("%w: %s %s: method", ErrAdapters, rt.Method, rt.Path)
 			}
-			if !strings.HasPrefix(rt.Path, "/ui/") && rt.Path != oauthCallback && rt.Path != oauthCallbackLegacy {
+			if !strings.HasPrefix(rt.Path, "/ui/") && rt.Path != oauthCallback && rt.Path != oauthCallbackLegacy && rt.Path != samlACSLegacy {
 				return fmt.Errorf("%w: %s %s: outside /ui/", ErrAdapters, rt.Method, rt.Path)
 			}
 			if !simplePattern(rt.Path) {
