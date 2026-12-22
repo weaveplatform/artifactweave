@@ -176,7 +176,10 @@ func TestAccMFAPageRouteStatus(t *testing.T) {
 		{"post_no_origin", http.MethodPost, "action=login", map[string]string{"Content-Type": "application/x-www-form-urlencoded"}, 400},
 		{"post_unknown_action", http.MethodPost, "action=reset", form, 400},
 		{"post_confirm_without_session", http.MethodPost, "action=confirm&csrf=x&code=123456", form, 400},
-		{"head", http.MethodHead, "", nil, 405},
+		// HEAD is no public method of the page, so authentication answers
+		// an anonymous one; an authenticated HEAD gets 405
+		// (TestAccHeadAnswersHandwrittenGets).
+		{"head_anonymous", http.MethodHead, "", nil, 401},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if w := do(t, h, c.method, "/ui/mfa", c.headers, c.body); w.Code != c.want {

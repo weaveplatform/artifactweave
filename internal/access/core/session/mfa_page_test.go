@@ -51,11 +51,23 @@ func pageSetup(t *testing.T) *pageFixture {
 // value (research 44, XR-19).
 func TestUnitMFAPages(t *testing.T) {
 	ctx := context.Background()
-	t.Run("enrol", func(t *testing.T) {
+	t.Run("rotates_on_login_and_code", func(t *testing.T) {
 		f := pageSetup(t)
+		first, err := f.pages.Login(ctx, "alice", "password")
+		if err != nil {
+			t.Fatal(err)
+		}
 		v, err := f.pages.Login(ctx, "alice", "password")
 		if err != nil || v.Secret != "S" || v.URI == "" || v.Session == "" || v.CSRF == "" || v.Enrolled {
 			t.Fatalf("Login = %+v, %v", v, err)
+		}
+		// Each sign-in gets new capabilities, and neither works with the
+		// other's CSRF value.
+		if v.Session == first.Session || v.CSRF == first.CSRF {
+			t.Fatal("a second sign-in reused the page session")
+		}
+		if _, err := f.pages.Confirm(ctx, first.Session, v.CSRF, "123456"); !errors.Is(err, accessapi.ErrNativeLogin) {
+			t.Fatalf("crossed CSRF: %v", err)
 		}
 		if _, err := f.pages.Confirm(ctx, v.Session, "foreign", "123456"); !errors.Is(err, accessapi.ErrNativeLogin) {
 			t.Fatalf("foreign CSRF: %v", err)
@@ -67,9 +79,12 @@ func TestUnitMFAPages(t *testing.T) {
 		if err != nil || !done.Enrolled || done.Secret != "" || done.URI != "" || len(f.confirmed) != 1 {
 			t.Fatalf("Confirm = %+v, %v", done, err)
 		}
-		// The session ended with the enrolment.
+		// The code ends the session: its capabilities no longer work.
 		if _, err := f.pages.Confirm(ctx, v.Session, v.CSRF, "123456"); !errors.Is(err, accessapi.ErrNativeLogin) {
 			t.Fatalf("second Confirm: %v", err)
+		}
+		if err := f.pages.Logout(v.Session, v.CSRF); !errors.Is(err, accessapi.ErrNativeLogin) {
+			t.Fatalf("Logout after the code: %v", err)
 		}
 	})
 	t.Run("enrolled_gets_no_secret", func(t *testing.T) {
