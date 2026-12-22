@@ -25,7 +25,8 @@ func (w *world) registerHTTPSSO(sc *godog.ScenarioContext) {
 }
 
 // proxyRegistry starts accesstest's trusted proxy in front of the binary,
-// asserting user in REMOTE_USER, and names its base URL {proxy}. A source
+// asserting user in REMOTE_USER, names its base URL {proxy}, and creates
+// the scenario's files directory, {dir}. A source
 // other than 127.0.0.1 needs all of 127.0.0.0/8 on loopback, which only
 // Linux has without setup, so elsewhere the scenario is skipped: a peer
 // address the server does not trust is what the feature proves, and macOS
@@ -46,7 +47,10 @@ func (w *world) proxyRegistry(source, user string) error {
 		w.vars = map[string]string{}
 	}
 	w.vars["proxy"] = w.idp.proxy.URL()
-	return nil
+	// {dir} expands to the scenario's files directory, which nothing else
+	// in this feature creates before jf downloads into it.
+	_, err = w.filesDir()
+	return err
 }
 
 func (w *world) getThroughProxy(path string) error {
