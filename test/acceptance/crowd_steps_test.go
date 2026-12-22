@@ -147,6 +147,12 @@ func (w *world) addJFServerToken(id string) error {
 }
 
 func (w *world) jfDownload(path, id string) error {
+	// runJF works in w.dir, which is empty until filesDir creates it; jf
+	// would otherwise write out/ into the test process's directory, where
+	// downloadedHolds never looks.
+	if _, err := w.filesDir(); err != nil {
+		return err
+	}
 	return w.runJF(fmt.Sprintf("rt dl %s out/ --flat --server-id %s --fail-no-op", path, id))
 }
 
