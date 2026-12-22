@@ -115,11 +115,14 @@ func (w *world) crowdFault(f accesstest.CrowdFault) error {
 }
 
 func (w *world) addJFServer(id, user, password string) error {
-	// --enc-password=false: jf would otherwise fetch an encrypted password
-	// from the server before storing the configuration, and fail the step
-	// for a wrong or unverifiable password that the download should refuse.
+	// {url} already ends in /artifactory. --enc-password=false: jf would
+	// otherwise fetch an encrypted password before storing the
+	// configuration, and fail the step for a wrong or unverifiable password
+	// that the download should refuse. --basic-auth-only: without it jf
+	// trades the password for a refreshable token on first use, and the
+	// scenario would no longer prove each request signs in through Crowd.
 	if err := w.runJF(fmt.Sprintf(
-		"c add %s --artifactory-url {url}/artifactory/ --user %s --password %s --enc-password=false --interactive=false",
+		"c add %s --artifactory-url {url}/ --user %s --password %s --enc-password=false --basic-auth-only --interactive=false",
 		id, user, password)); err != nil {
 		return err
 	}
@@ -136,7 +139,7 @@ func (w *world) addJFServerToken(id string) error {
 	if err := json.Unmarshal(w.body, &token); err != nil {
 		return err
 	}
-	if err := w.runJF(fmt.Sprintf("c add %s --artifactory-url {url}/artifactory/ --access-token %s --interactive=false",
+	if err := w.runJF(fmt.Sprintf("c add %s --artifactory-url {url}/ --access-token %s --interactive=false",
 		id, token.AccessToken)); err != nil {
 		return err
 	}
