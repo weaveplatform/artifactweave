@@ -115,7 +115,11 @@ func (w *world) crowdFault(f accesstest.CrowdFault) error {
 }
 
 func (w *world) addJFServer(id, user, password string) error {
-	if err := w.runJF(fmt.Sprintf("c add %s --artifactory-url {url}/artifactory/ --user %s --password %s --interactive=false",
+	// --enc-password=false: jf would otherwise fetch an encrypted password
+	// from the server before storing the configuration, and fail the step
+	// for a wrong or unverifiable password that the download should refuse.
+	if err := w.runJF(fmt.Sprintf(
+		"c add %s --artifactory-url {url}/artifactory/ --user %s --password %s --enc-password=false --interactive=false",
 		id, user, password)); err != nil {
 		return err
 	}
