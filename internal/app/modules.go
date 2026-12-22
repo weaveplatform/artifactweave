@@ -141,7 +141,7 @@ type moduleDeps struct {
 	// leaves the access module's API().External nil.
 	external accessapi.ExternalIdentities
 	// signIn lists the browser sign-in providers whose SSO sessions the
-	// access module revalidates and signs out (signInProviders).
+	// access module revalidates and signs out (signIn.providers).
 	signIn      nativeloginhttp.Source
 	blobs       blob.Store
 	coldBlobs   blob.Store

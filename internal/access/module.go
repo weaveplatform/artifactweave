@@ -12,6 +12,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/oauth"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
+	"github.com/weaveplatform/artifactweave/internal/access/core/saml"
 	"github.com/weaveplatform/artifactweave/internal/access/core/session"
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -351,6 +352,13 @@ func CrowdSettingsOf(st Store) accessapi.CrowdSettings { return crowdSettings{st
 // SAMLSettingsOf returns the SAML settings binding over st alone, for the
 // same callers as LDAPSettingsOf.
 func SAMLSettingsOf(st Store) accessapi.SAMLSettings { return samlSettings{st: st} }
+
+// SAMLServiceOf returns the SAML settings service over st, which sign-in
+// (SAML-02) reads: its Snapshot and SPKey open their own guarded
+// transactions, and Current joins the caller's.
+func SAMLServiceOf(st Store) saml.Service {
+	return saml.Service{Configs: st.Configs(), Settings: st.Settings(), Tx: st, Guard: st.Projects().Guard}
+}
 
 // HTTPSSOSettingsOf returns the HTTP SSO settings binding over st alone, for
 // the same callers as LDAPSettingsOf. trusted counts http_sso.trusted_proxies

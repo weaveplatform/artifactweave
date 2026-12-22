@@ -160,10 +160,10 @@ func (a descriptorAPI) Apply(
 		// next read may then cache the old value until PublicURLRefresh.
 		a.public.Invalidate()
 	}
-	if err == nil && !dryRun && (p.Security != nil || len(p.LDAP) > 0 || p.HTTPSSO != nil) && a.d.Security != nil {
-		// An enabled LDAP connection or HTTP SSO may have turned internal
-		// password login off, which the authenticator caches with the
-		// policies (ruling R16).
+	if err == nil && !dryRun && (p.Security != nil || len(p.LDAP) > 0 || p.HTTPSSO != nil || len(p.SAML) > 0) && a.d.Security != nil {
+		// An enabled LDAP connection, HTTP SSO or SAML setting may have
+		// turned internal password login off, which the authenticator caches
+		// with the policies (ruling R16).
 		a.d.Security.Forget()
 	}
 	if err == nil && !dryRun && p.HTTPSSO != nil && a.d.HTTPSSO != nil {

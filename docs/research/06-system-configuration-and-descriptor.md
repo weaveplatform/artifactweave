@@ -339,8 +339,8 @@ https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd.
   same patch creates. **Deliberate deviation:** JFrog documents that setting `nameIdAttribute`
   through the PATCH "has no effect: the request returns 200"; artifactweave applies it,
   because an accepted field that does nothing is the silent success rule 2 forbids. The XML
-  export carries no `samlSettings`: 7.161.26's `SecurityType` has none. The settings are
-  stored; sign-in arrives with SAML-02.
+  export carries no `samlSettings`: 7.161.26's `SecurityType` has none. An applied enabled
+  setting signs users in through native login (SAML-02, research 05 "SAML sign-in").
 - `security.userLockPolicy` and `security.passwordSettings` (CFG-04,
   [#1828](https://github.com/weaveplatform/artifactweave/issues/1828)) write the state of
   `PUT /api/security/userLockPolicy`, `PUT /api/security/configuration/passwordExpirationPolicy`
