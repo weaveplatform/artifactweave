@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access"
+	accesshttpsso "github.com/weaveplatform/artifactweave/internal/access/adapters/httpsso"
 	accessldap "github.com/weaveplatform/artifactweave/internal/access/adapters/ldap"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/access/core/federated"
@@ -85,6 +86,10 @@ type Runtime struct {
 	// LDAP is the directory client Auth's LDAP logins and the connection
 	// test ask.
 	LDAP ldap.Directory
+	// HTTPSSO is the trusted-proxy boundary of HTTP SSO login, which the
+	// router mounts and the access module invalidates after a settings
+	// write (HSSO-02).
+	HTTPSSO *accesshttpsso.Trust
 	// Artifacts is the artifacts module, whose remote sources, remote
 	// HTTP pool and registry sources serve hands the server.
 	Artifacts *artifacts.Module
@@ -253,10 +258,18 @@ func openRuntime(
 	// them is kept but logins remembered under the revision that accepted
 	// them.
 	directory := accessldap.Client{Revocation: set, RootCAs: opts.LDAPRootCAs}
+	trusted := httpSSOTrusted(cfg)
 	authenticator, publisher, err := openAuthenticator(st, directory, tokens, opts.PasswordHash,
-		logs.Logger("artifactweave.access"))
+		logs.Logger("artifactweave.access"), trusted)
 	if err != nil {
 		return nil, errors.Join(err, closeTelemetryAndStore())
+	}
+	// The settings read takes the administration guard on a cache miss, at
+	// most once per DefaultSettingsTTL or after a write, before the request
+	// is authenticated, as an LDAP login's Snapshot does.
+	httpSSO := &accesshttpsso.Trust{
+		Prefixes: cfg.HTTPSSO.ParsedTrustedProxies(), Settings: httpSSOService(st, trusted).Snapshot,
+		Publisher: publisher, Groups: httpSSOGroups(st, directory),
 	}
 	hotTier, coldTier := tiers(cfg, st)
 	hot, err := hotTier.open(ctx, st, log)
@@ -334,6 +347,7 @@ func openRuntime(
 		meters:     telemetry.Meters(), telemetry: telemetry,
 		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens, external: publisher,
 		signIn: signInProviders(st), blobs: hot.store, coldBlobs: cold.store, namespaceID: identity.NamespaceID,
+		httpSSO: httpSSO, httpSSOTrusted: trusted,
 		work: queue, transport: transport, events: eventBus, gc: collector, log: log, logging: logs,
 		stuckAfter: opts.DistributionStuckAfter, scheduleClock: opts.ScheduleClock,
 
@@ -381,6 +395,7 @@ func openRuntime(
 		Store:      st,
 		Auth:       authenticator,
 		LDAP:       directory,
+		HTTPSSO:    httpSSO,
 		Tokens:     tokens,
 		Artifacts:  mods.artifacts,
 		Federation: mods.federation,
@@ -620,10 +635,11 @@ func openAuthenticator(
 	tokens *token.Service,
 	hash authn.HashParams,
 	log *slog.Logger,
+	httpSSOTrusted func() int,
 ) (*authn.Authenticator, federated.Publisher, error) {
 	// The external identity providers resolve through the registry on every
 	// call, so a provider created at run time counts at once (ruling R17).
-	external, err := externalLogins(st)
+	external, err := externalLogins(st, httpSSOTrusted)
 	if err != nil {
 		return nil, federated.Publisher{}, err
 	}

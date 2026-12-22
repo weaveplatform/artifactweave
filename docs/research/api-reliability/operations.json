@@ -25151,11 +25151,13 @@
     "spec": "access.openapi.yaml",
     "operation_id": "upsertHttpSsoConfiguration",
     "state": "implemented",
-    "contract": "Replaces the HTTP SSO settings; a field the body leaves out takes its default. The settings are stored only. http_sso_proxied true is accepted but has no effect until HTTP SSO login lands, and the trusted-proxy list that will govern it is the application setting http_sso.trusted_proxies. Requires a platform admin.",
+    "contract": "Replaces the HTTP SSO settings; a field the body leaves out takes its default. The change applies to the next request. http_sso_proxied true is refused with 400 while the application setting http_sso.trusted_proxies is empty. Enabling it while the internal password switch was never written turns internal password login off, as for LDAP. Requires a platform admin.",
     "handler": "internal/access/adapters/http/httpsso.go: AccessService.UpsertHttpSsoConfiguration",
     "direct_calls": [
       "accessgen.UpsertHttpSsoConfiguration200JSONResponse",
       "httpkit.BadRequestf",
+      "s.deps.HTTPSSOChanged",
+      "s.forgetPolicies",
       "s.httpSSOError",
       "s.httpSSOTx",
       "svc.Put"

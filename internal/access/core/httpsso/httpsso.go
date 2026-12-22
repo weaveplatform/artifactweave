@@ -14,6 +14,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
+	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx"
 )
 
@@ -23,6 +24,10 @@ const Key = "default"
 // FieldVariable is the Access API's name of the header field, which a
 // refusal starts with.
 const FieldVariable = "remote_user_request_variable"
+
+// FieldProxied is the Access API's name of the switch, which the refusal to
+// enable HTTP SSO without a trust list starts with.
+const FieldProxied = "http_sso_proxied"
 
 // maxVariable bounds the header name [I]: far above any real name, far below
 // a size that matters to a store or a log line.
@@ -100,6 +105,20 @@ func refuse(reason string) error {
 	return &accessapi.HTTPSSOInvalid{Field: FieldVariable, Reason: reason}
 }
 
+// errNoTrustedProxies refuses enabling HTTP SSO while http_sso.trusted_proxies
+// is empty [I]: no peer could then assert a user, so the switch would read on
+// while signing nobody in, and an operator would take the 401s for a proxy
+// fault.
+var errNoTrustedProxies = &accessapi.HTTPSSOInvalid{
+	Field: FieldProxied, Reason: "HTTP SSO needs http_sso.trusted_proxies",
+}
+
+// Compare puts a header name in the form the variable is matched in: lower
+// case, with "_" for "-". Go keeps REMOTE_USER as Remote_user and Remote-User
+// as Remote-User, two different keys, so a proxy that sets one spelling while
+// the client sends the other would otherwise smuggle the client's past it.
+func Compare(name string) string { return compare(name) }
+
 // compare puts a header name in the form refusedHeaders uses.
 func compare(name string) string {
 	return strings.ReplaceAll(strings.ToLower(name), "_", "-")
@@ -150,10 +169,18 @@ type Snapshot struct {
 // Service manages the HTTP SSO settings. Every method but Snapshot joins the
 // transaction ctx carries; its caller holds the administration guard across
 // its authority check and the write, as the HTTP adapter and the descriptor
-// do. It never touches the internal password switch.
+// do.
 type Service struct {
 	// Configs holds the document.
 	Configs configdoc.ConfigStore
+	// Settings holds the internal password switch, which a write that
+	// enables HTTP SSO turns off when it was never written; nil writes no
+	// switch, as a read-only binding needs.
+	Settings settings.SettingsStore
+	// TrustedProxies counts http_sso.trusted_proxies, an application
+	// setting no API writes; nil counts none. A write that enables HTTP SSO
+	// is refused while it is zero, and the provider is disabled.
+	TrustedProxies func() int
 	// Tx and Guard give Snapshot its own guarded transaction.
 	Tx    tx.Runner
 	Guard func(context.Context) error
@@ -208,11 +235,33 @@ func (s Service) Get(ctx context.Context) (accessapi.HTTPSSOConfig, error) {
 	return st.conf, err
 }
 
+// trusted is the number of trusted proxies, zero without a counter.
+func (s Service) trusted() int {
+	if s.TrustedProxies == nil {
+		return 0
+	}
+	return s.TrustedProxies()
+}
+
+// validate is Validate plus the trust-list rule: a change that sets
+// http_sso_proxied true is refused while no proxy is trusted. A document
+// already stored as enabled stays readable and writable in its other
+// fields; with an empty list it trusts no peer, so it signs nobody in.
+func (s Service) validate(c accessapi.HTTPSSOConfig, ch accessapi.HTTPSSOChange) error {
+	if err := Validate(c); err != nil {
+		return err
+	}
+	if ch.Proxied != nil && *ch.Proxied && s.trusted() == 0 {
+		return errNoTrustedProxies
+	}
+	return nil
+}
+
 // Put replaces the settings with Defaults and the change's fields, as the
 // Access PUT does, always under a new revision.
 func (s Service) Put(ctx context.Context, ch accessapi.HTTPSSOChange) (accessapi.HTTPSSOConfig, error) {
 	c := Merge(Defaults(), ch)
-	if err := Validate(c); err != nil {
+	if err := s.validate(c, ch); err != nil {
 		return accessapi.HTTPSSOConfig{}, err
 	}
 	return c, s.write(ctx, c)
@@ -236,6 +285,35 @@ func (s Service) write(ctx context.Context, c accessapi.HTTPSSOConfig) error {
 		Kind: configdoc.ConfigHTTPSSO, Key: Key, Enabled: c.Proxied, Document: body, Updated: s.now(),
 	}); err != nil {
 		return fmt.Errorf("httpsso: write settings: %w", err)
+	}
+	if c.Proxied {
+		return s.defaultInternalPasswordsOff(ctx)
+	}
+	return nil
+}
+
+// defaultInternalPasswordsOff writes the internal password switch off when a
+// write enables HTTP SSO and the switch was never written: "Enabling single
+// sign-on authentication now disables internal password authentication by
+// default" (7.104.5 release notes), as ldap.Service does for a connection.
+// An administrator's own choice is never overwritten here; disabling writes
+// nothing, and authn's forceInternalPasswords turns the switch back on at
+// the next internal login once no provider is enabled. It joins the
+// settings' transaction, so the two commit or roll back together.
+func (s Service) defaultInternalPasswordsOff(ctx context.Context) error {
+	if s.Settings == nil {
+		return nil
+	}
+	var on bool
+	err := s.Settings.Get(ctx, settings.SettingBasicAuthEnabled, &on)
+	switch {
+	case err == nil:
+		return nil
+	case !errors.Is(err, kernel.ErrNotFound):
+		return fmt.Errorf("httpsso: read the internal password switch: %w", err)
+	}
+	if err := s.Settings.Put(ctx, settings.SettingBasicAuthEnabled, false); err != nil {
+		return fmt.Errorf("httpsso: turn internal password login off: %w", err)
 	}
 	return nil
 }
@@ -265,7 +343,7 @@ func (s Service) plan(
 		return cur.conf, 0, err
 	}
 	c := Merge(cur.conf, ch)
-	if err := Validate(c); err != nil {
+	if err := s.validate(c, ch); err != nil {
 		return c, 0, err
 	}
 	switch {

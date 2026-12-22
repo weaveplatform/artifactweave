@@ -23,7 +23,7 @@ func newService(t *testing.T) (Service, configdoc.ConfigStore) {
 	configs := platformmem.New(db).Configs()
 	return Service{
 		Configs: configs, Tx: db, Guard: func(context.Context) error { return nil },
-		Now: func() time.Time { return time.Unix(1, 0) },
+		Now: func() time.Time { return time.Unix(1, 0) }, TrustedProxies: func() int { return 1 },
 	}, configs
 }
 

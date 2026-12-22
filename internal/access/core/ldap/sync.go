@@ -429,24 +429,37 @@ func (s Sync) publishGroups(ctx context.Context, op Operation, g GroupSetting, f
 // would find it, and then every group setting of the connection that found
 // it for its groups.
 func (s Sync) resolve(ctx context.Context, snap Snapshot, name string) (resolved, error) {
+	groups, found, err := LookupMemberships(ctx, s.Directory, snap, name)
+	if err != nil {
+		return resolved{}, err
+	}
+	return resolved{name: name, found: found, groups: groups}, nil
+}
+
+// LookupMemberships asks the enabled connections of snap, in login order,
+// for name without a password, and returns the local group names of the
+// first connection that finds it (DirectoryMemberships); found is false
+// when none does. HTTP SSO's sync_ldap_groups reads a proxied user's groups
+// through it, as a sync does.
+func LookupMemberships(ctx context.Context, d Directory, snap Snapshot, name string) ([]string, bool, error) {
 	for _, c := range snap.Connections {
 		if !c.Enabled {
 			continue
 		}
-		entry, err := s.Directory.Lookup(ctx, c, name)
+		entry, err := d.Lookup(ctx, c, name)
 		if errors.Is(err, ErrUnknownUser) {
 			continue
 		}
 		if err != nil {
-			return resolved{}, fmt.Errorf("ldap: connection %s: %w", c.Key, err)
+			return nil, false, fmt.Errorf("ldap: connection %s: %w", c.Key, err)
 		}
-		groups, err := DirectoryMemberships(ctx, s.Directory, snap, c, name, entry.DN)
+		groups, err := DirectoryMemberships(ctx, d, snap, c, name, entry.DN)
 		if err != nil {
-			return resolved{}, err
+			return nil, false, err
 		}
-		return resolved{name: name, found: true, groups: groups}, nil
+		return groups, true, nil
 	}
-	return resolved{name: name}, nil
+	return nil, false, nil
 }
 
 // DirectoryMemberships asks every group setting of c for the groups of

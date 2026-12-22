@@ -45,23 +45,77 @@ as in Artifactory:
   proxy that sends only the host must send both; otherwise the URLs name the request's own
   host.
 
-## HTTP SSO (not yet available)
+## HTTP SSO
 
-HTTP SSO login, where an authenticating proxy passes the user in a request header, is not
-available yet. The settings are stored and inert: `PUT /access/api/v1/httpsso` (or the
-descriptor's `security.httpSsoSettings`) accepts `http_sso_proxied: true`, and no header
-becomes a user until HTTP SSO login lands.
+With HTTP SSO, a reverse proxy that has authenticated the user names them in a request header,
+and artifactweave signs that user in without a password. The proxy is trusted by the TCP peer
+address of its connection to artifactweave, never by anything in the request.
 
-The trusted proxies are an application setting, not an API or descriptor field:
-`http_sso.trusted_proxies`, a list of CIDR prefixes, set where `listen` is set (file,
-`ARTIFACTWEAVE_HTTP_SSO_TRUSTED_PROXIES` or `--http_sso.trusted_proxies`). Trust will be decided
-from the raw TCP peer, never from `X-Forwarded-For`, and an empty list trusts no peer. Bind
-artifactweave so that only the proxy can reach it, as JFrog's HTTP SSO page advises.
+1. Set `http_sso.trusted_proxies` to the proxy's address or prefix, where `listen` is set (file,
+   `ARTIFACTWEAVE_HTTP_SSO_TRUSTED_PROXIES` or `--http_sso.trusted_proxies`). It is an
+   application setting, not an API or descriptor field, and it is read at start-up.
+2. Enable HTTP SSO with `PUT /access/api/v1/httpsso` `{"http_sso_proxied": true}` or the
+   descriptor's `security.httpSsoSettings.httpSsoProxied: true`. While the trust list is empty
+   both answer 400, `http_sso_proxied: HTTP SSO needs http_sso.trusted_proxies`.
 
-The default header is `REMOTE_USER`, which contains an underscore. nginx drops request headers
-with underscores unless `underscores_in_headers on;` is set in the `http` or `server` block, so
-either set it or name a header with hyphens in `remote_user_request_variable`. Go canonicalises
-the name, so `REMOTE_USER` and `Remote_User` are one header.
+What artifactweave does with the header:
+
+- It reads `remote_user_request_variable` (default `REMOTE_USER`) only from a request whose
+  peer is in the trust list, and only while HTTP SSO is enabled. `X-Forwarded-For`,
+  `Forwarded` and `X-Real-IP` never decide the peer.
+- It removes the header, and `REMOTE_USER`, from every request before any handler runs, from
+  any peer and whatever the settings, so a remote repository never forwards it upstream and
+  nothing logs it. The spellings are folded together: `REMOTE_USER`, `Remote-User` and
+  `remote_user` are one header.
+- More than one value or spelling, an empty value, a value longer than 256 bytes, and a value
+  with a control character are refused with 401.
+- Explicit credentials (Basic, a token, a session) win over the header. The header never signs
+  in the internal administrator, whatever the case of the name.
+- A user signed in this way is created in the `http-sso` realm while `auto_create_user` is on,
+  and is a transient user otherwise. A stored user of the same name is signed in as that user.
+  With `sync_ldap_groups`, the user's groups are read from the enabled LDAP group settings and
+  replace their LDAP-realm memberships.
+- Enabling HTTP SSO while the internal password switch has never been written turns internal
+  passwords off, as 7.x does for an SSO provider. Write the switch first
+  (`PUT /access/api/v1/config/security/authentication/basic_authentication_enabled`) to keep it.
+- Disabling HTTP SSO, or any settings change, applies to the next request.
+
+Bind artifactweave so that only the proxy can reach it, as JFrog's HTTP SSO page advises: every
+client that can open a connection from a trusted address can name any user. Never trust a
+loopback prefix such as `127.0.0.0/8` when anything else runs on the host, and never trust a
+prefix that also holds clients.
+
+The proxy must overwrite the header on every request, clearing a client's copy in every
+spelling, and must not send it as an HTTP trailer: artifactweave reads headers only, and a
+trailer is never an identity.
+
+nginx drops request headers with underscores unless `underscores_in_headers on;` is set. The
+simplest setup names a header with hyphens and keeps the default `underscores_in_headers off`,
+which also drops a client's `REMOTE_USER`:
+
+```nginx
+location / {
+    auth_request /auth;                       # or auth_basic, or your SSO module
+    auth_request_set $sso_user $upstream_http_x_auth_user;
+    proxy_set_header Remote-User $sso_user;   # set "remote_user_request_variable": "Remote-User"
+    proxy_set_header X-Remote-User "";        # clear other spellings a client might send
+    proxy_pass http://artifactweave:8082;
+}
+```
+
+Apache httpd with `mod_auth_*` sets `REMOTE_USER` for the authenticated user; pass it on and
+drop the client's copy:
+
+```apache
+<Location />
+    AuthType Basic                     # or your SSO module
+    Require valid-user
+    RequestHeader unset REMOTE_USER early
+    RequestHeader unset Remote-User early
+    RequestHeader set REMOTE_USER "expr=%{REMOTE_USER}"
+    ProxyPass http://artifactweave:8082/
+</Location>
+```
 
 ## Docker
 

@@ -73,6 +73,13 @@ type Deps struct {
 	// Now supplies the native approval clock; nil means time.Now. Injected
 	// Authenticator and Tokens retain their own clocks. New performs no clock I/O.
 	Now func() time.Time
+	// HTTPSSOTrustedProxies counts http_sso.trusted_proxies, without which
+	// enabling HTTP SSO is refused; nil counts none.
+	HTTPSSOTrustedProxies func() int
+	// HTTPSSOChanged is called after an HTTP SSO settings change commits,
+	// so login reads the settings again on the very next request
+	// (accesshttp's httpsso.Trust.Invalidate); nil calls nothing.
+	HTTPSSOChanged func()
 	// Log receives the logs of the services the module builds itself; nil
 	// means slog.Default(). New builds none, and the bindings log nothing:
 	// each returns its errors to its caller.
@@ -121,7 +128,7 @@ func New(d Deps) (*Module, error) {
 			Crowd:                  CrowdSettingsOf(d.Store),
 			SAML:                   SAMLSettingsOf(d.Store),
 			OAuth:                  OAuthSettingsOf(d.Store),
-			HTTPSSO:                HTTPSSOSettingsOf(d.Store),
+			HTTPSSO:                HTTPSSOSettingsOf(d.Store, d.HTTPSSOTrustedProxies, d.HTTPSSOChanged),
 			Security:               securityPolicies{st: d.Store, a: d.Authenticator},
 			IdentityApplier:        IdentityApplierOf(d.Store),
 			Settings:               d.Settings,
@@ -346,8 +353,15 @@ func CrowdSettingsOf(st Store) accessapi.CrowdSettings { return crowdSettings{st
 func SAMLSettingsOf(st Store) accessapi.SAMLSettings { return samlSettings{st: st} }
 
 // HTTPSSOSettingsOf returns the HTTP SSO settings binding over st alone, for
-// the same callers as LDAPSettingsOf.
-func HTTPSSOSettingsOf(st Store) accessapi.HTTPSSOSettings { return httpSSOSettings{st: st} }
+// the same callers as LDAPSettingsOf. trusted counts http_sso.trusted_proxies
+// (nil counts none, which refuses enabling), and changed is what Forget calls
+// (nil calls nothing). Enabling writes the internal password switch off when
+// it was never written.
+func HTTPSSOSettingsOf(st Store, trusted func() int, changed func()) accessapi.HTTPSSOSettings {
+	// A pointer, since the binding holds functions: an API holding it is then
+	// reflect.DeepEqual to itself, which the router's withAccess tests use.
+	return &httpSSOSettings{st: st, trusted: trusted, changed: changed}
+}
 
 // OAuthSettingsOf returns the OAuth SSO settings binding over st alone, for
 // code that holds a store before any module exists, such as config apply and

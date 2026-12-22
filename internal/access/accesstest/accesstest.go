@@ -80,6 +80,18 @@ type options struct {
 	verifier authn.TokenVerifier
 	settings accessapi.Settings
 	projects artifactsapi.ProjectRepositoryReader
+	// httpSSOTrusted and httpSSOChanged are access.Deps' HTTP SSO hooks.
+	httpSSOTrusted func() int
+	httpSSOChanged func()
+}
+
+// WithHTTPSSO makes the HTTP SSO settings count trusted trusted proxies, so
+// that enabling HTTP SSO is accepted when it is not zero, and call changed
+// (when not nil) as API().HTTPSSO.Forget.
+func WithHTTPSSO(trusted int, changed func()) Option {
+	return func(o *options) {
+		o.httpSSOTrusted, o.httpSSOChanged = func() int { return trusted }, changed
+	}
 }
 
 // WithProjectRepositories activates project grants against a canonical,
@@ -191,7 +203,8 @@ func Over(tb testing.TB, st Store, opts ...Option) *Kit {
 	})
 	m, err := access.New(access.Deps{
 		Store: st, Authenticator: authn, Tokens: k.tokens, Settings: o.settings, Now: o.now,
-		ProjectRepositories: o.projects,
+		ProjectRepositories:   o.projects,
+		HTTPSSOTrustedProxies: o.httpSSOTrusted, HTTPSSOChanged: o.httpSSOChanged,
 	})
 	fatalIf(tb, errors.Join(authErr, err))
 	k.api = m.API()

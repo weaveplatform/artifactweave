@@ -9,9 +9,10 @@ import (
 // HTTPSSOConfig is the HTTP single sign-on settings as other modules see
 // them. The descriptor's security.httpSsoSettings and the Access API at
 // /access/api/v1/httpsso read and write the same singleton, so one value
-// describes both. Proxied is stored and has no effect until HTTP SSO login
-// lands (HSSO-02); the reverse proxies trusted to assert a user are an
-// application setting (http_sso.trusted_proxies), never part of this value.
+// describes both. Proxied turns HTTP SSO login on (HSSO-02), and is refused
+// while no proxy is trusted; the reverse proxies trusted to assert a user are
+// an application setting (http_sso.trusted_proxies), never part of this
+// value.
 type HTTPSSOConfig struct {
 	Proxied                   bool
 	AutoCreateUser            bool
@@ -67,4 +68,8 @@ type HTTPSSOSettings interface {
 	// Apply checks the change as Plan does and writes it when it changes
 	// the settings.
 	Apply(ctx context.Context, change HTTPSSOChange) (HTTPSSOOutcome, error)
+	// Forget makes a change that has committed apply to the very next
+	// request: HTTP SSO login reads the settings again. The descriptor
+	// calls it after its transaction commits.
+	Forget()
 }

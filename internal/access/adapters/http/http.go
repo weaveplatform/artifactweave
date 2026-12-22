@@ -81,6 +81,13 @@ type Deps struct {
 	// its context carries, as the binding over the same store does. The
 	// permission and role services read the repositories a section names.
 	Repositories artifactsapi.Repositories
+	// HTTPSSOTrustedProxies counts http_sso.trusted_proxies, without which
+	// enabling HTTP SSO is refused; nil counts none.
+	HTTPSSOTrustedProxies func() int
+	// HTTPSSOChanged is called after an HTTP SSO settings write commits, so
+	// the trusted-proxy middleware applies it on the very next request
+	// (httpsso.Trust.Invalidate); nil calls nothing.
+	HTTPSSOChanged func()
 }
 
 // Server holds the access module's two partial strict servers over one

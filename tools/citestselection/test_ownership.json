@@ -93,6 +93,7 @@
   "shared_files": {
     "internal/access/adapters/http": [
       "access_identity_internal_test.go",
+      "authn_asserted_test.go",
       "authn_middleware_test.go",
       "crowd_internal_test.go",
       "fixture_test.go",
@@ -441,6 +442,7 @@
       "crowd_test.go",
       "fixture_test.go",
       "gpg_instance_key_test.go",
+      "httpsso_login_test.go",
       "httpsso_test.go",
       "ignored_basic_test.go",
       "keypairs_privacy_test.go",
@@ -478,6 +480,7 @@
       "security_test.go",
       "streamed_lists_test.go",
       "streamed_memory_test.go",
+      "support_httpsso_test.go",
       "token_auth_test.go",
       "tokens_test.go",
       "username_case_test.go"

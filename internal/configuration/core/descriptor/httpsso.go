@@ -35,7 +35,8 @@ var httpSSOFlags = map[string]func(*accessapi.HTTPSSOChange) **bool{
 
 // httpSSONames rewrites the Access API's field names in a refusal into the
 // descriptor's.
-var httpSSONames = strings.NewReplacer("remote_user_request_variable", "remoteUserRequestVariable")
+var httpSSONames = strings.NewReplacer(
+	"remote_user_request_variable", "remoteUserRequestVariable", "http_sso_proxied", "httpSsoProxied")
 
 // parseHTTPSSO reads security.httpSsoSettings. Every field is optional and
 // an omitted one keeps what is stored; a null anywhere is refused, as no

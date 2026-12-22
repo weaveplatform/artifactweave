@@ -184,6 +184,9 @@ func serve(
 			Gate:                           art.Gate(),
 			AfterHook:                      art.AfterHook(),
 			RemoteHooks:                    art.RemoteHooks(),
+
+			// The same list the runtime's settings and middleware count.
+			HTTPSSO: rt.HTTPSSO, HTTPSSOTrustedProxies: cfg.HTTPSSO.ParsedTrustedProxies(),
 		}),
 		reqCtx,
 		log,

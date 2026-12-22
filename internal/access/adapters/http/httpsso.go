@@ -14,8 +14,8 @@ import (
 )
 
 // The Access HTTP SSO settings (/access/api/v1/httpsso, HSSO-01, research 05
-// "HTTP SSO settings"). They are stored and inert until HTTP SSO login lands;
-// the trusted reverse proxies are an application setting, not part of them.
+// "HTTP SSO settings"), which HTTP SSO login reads (HSSO-02); the trusted
+// reverse proxies are an application setting, not part of them.
 
 // httpSSOTx runs fn for an administrator in one transaction under the
 // administration guard, rechecking inside it that the caller is still an
@@ -33,7 +33,9 @@ func (s AccessService) httpSSOTx(ctx context.Context, fn func(context.Context, h
 	if (az == nil) != (an == nil) {
 		return fmt.Errorf("httpsso: incomplete authority bindings: %w", kernel.ErrStore)
 	}
-	svc := httpsso.Service{Configs: st.Configs()}
+	svc := httpsso.Service{
+		Configs: st.Configs(), Settings: st.Settings(), TrustedProxies: s.deps.HTTPSSOTrustedProxies,
+	}
 	return st.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // fn's errors are mapped by httpSSOError
 		if err := st.Projects().Guard(ctx); err != nil {
 			return fmt.Errorf("httpsso: guard administration: %w", err)
@@ -101,7 +103,10 @@ func (s AccessService) GetHttpSsoConfiguration(
 }
 
 // UpsertHttpSsoConfiguration replaces the settings: a field the body leaves
-// out takes its default. http_sso_proxied true is stored and inert.
+// out takes its default. http_sso_proxied true is refused while no proxy is
+// trusted; enabling may write the internal password switch off, which this
+// instance's logins then apply at once (ruling R16), and the trusted-proxy
+// middleware reads the new settings on the very next request.
 func (s AccessService) UpsertHttpSsoConfiguration(
 	ctx context.Context,
 	req accessgen.UpsertHttpSsoConfigurationRequestObject,
@@ -116,12 +121,16 @@ func (s AccessService) UpsertHttpSsoConfiguration(
 		SyncLDAPGroups: b.SyncLdapGroups,
 	}
 	var c accessapi.HTTPSSOConfig
+	defer s.forgetPolicies()
 	if err := s.httpSSOTx(ctx, func(ctx context.Context, svc httpsso.Service) error {
 		var err error
 		c, err = svc.Put(ctx, ch)
 		return err //nolint:wrapcheck // mapped by httpSSOError
 	}); err != nil {
 		return nil, s.httpSSOError(ctx, "set HTTP SSO settings", err)
+	}
+	if s.deps.HTTPSSOChanged != nil {
+		s.deps.HTTPSSOChanged()
 	}
 	return accessgen.UpsertHttpSsoConfiguration200JSONResponse(httpSSOWire(c)), nil
 }

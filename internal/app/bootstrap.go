@@ -62,7 +62,7 @@ func ApplyDescriptor(
 		return fmt.Errorf("config apply: %w", err)
 	}
 	defer func() { _ = st.Close() }()
-	res, err := configurationOver(st, cfg.Configuration()).Descriptor.Apply(ctx, p, time.Now(), dryRun)
+	res, err := configurationOver(st, cfg.Configuration(), httpSSOTrusted(cfg)).Descriptor.Apply(ctx, p, time.Now(), dryRun)
 	if err != nil {
 		return fmt.Errorf("config apply: %w", err)
 	}
@@ -83,13 +83,17 @@ func ApplyDescriptor(
 // The binding differs from the module's only in what Apply never reads: no
 // Authenticator or Authorizer, which only the export and the logger
 // administration recheck, and no loggers.
-func configurationOver(st *appsql.Store, installation configapi.Settings) configapi.API {
+//
+// trusted counts http_sso.trusted_proxies, which enabling HTTP SSO needs.
+// No trusted-proxy middleware exists here to invalidate: a running server
+// reads the settings again within httpsso.DefaultSettingsTTL.
+func configurationOver(st *appsql.Store, installation configapi.Settings, trusted func() int) configapi.API {
 	// The LDAP bindings count the same external providers the runtime's
 	// authenticator does (externalSources), so a descriptor that disables
 	// the last connection keeps the internal password switch off while one
 	// is enabled. Only Enabled is asked here, so the publisher has no
 	// authenticator.
-	external := configurationExternal(st)
+	external := configurationExternal(st, trusted)
 	repositories := repos.NewRepositories(st, access.KeysOf(st), access.ProjectsOf(st),
 		configuration.RepositoryLifecycle(st), federation.MembershipLifecycle(st, installation.BaseURL, st.Repos().Get))
 	if installation.EdgeRole {
@@ -106,7 +110,7 @@ func configurationOver(st *appsql.Store, installation configapi.Settings) config
 		Crowd:           access.CrowdSettingsOf(st),
 		SAML:            access.SAMLSettingsOf(st),
 		OAuth:           access.OAuthSettingsOf(st),
-		HTTPSSO:         access.HTTPSSOSettingsOf(st),
+		HTTPSSO:         access.HTTPSSOSettingsOf(st, trusted, nil),
 		Security:        access.SecurityPoliciesOf(st),
 		StoragePolicies: artifacts.StoragePoliciesOf(st),
 		Projects:        access.ProjectsOf(st),
@@ -162,7 +166,7 @@ func applyBootstrap(
 	if err != nil {
 		return fmt.Errorf("bootstrap descriptor: %w", err)
 	}
-	conf := configurationOver(st, cfg.Configuration())
+	conf := configurationOver(st, cfg.Configuration(), httpSSOTrusted(cfg))
 	p, err := conf.Descriptor.Parse(doc, os.LookupEnv)
 	if err != nil {
 		return fmt.Errorf("bootstrap descriptor %s: %w", file, err)

@@ -33,10 +33,10 @@ import (
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
 
-func configurationAPI(t *testing.T, db harness.Store) configapi.API {
+func configurationAPI(t *testing.T, db harness.Store, opts ...accesstest.Option) configapi.API {
 	t.Helper()
 	m, err := configuration.New(configuration.Deps{
-		Store: db, Repositories: support.Repositories(db), Layouts: support.Layouts(), Access: accesstest.Over(t, db).API(),
+		Store: db, Repositories: support.Repositories(db), Layouts: support.Layouts(), Access: accesstest.Over(t, db, opts...).API(),
 	})
 	storekit.Must(t, err)
 	return m.API()
