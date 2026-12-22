@@ -1122,12 +1122,11 @@ This is the *human* OAuth SSO configuration. It is not the workload OIDC exchang
 which this page's settings never touch (decision
 [0019](decisions/0019-human-authentication-tiers.md)).
 
-- **Stored; sign-in arrives with OAUTH-02.** The descriptor's `security.oauthSettings` is
-  accepted and stored, and nothing reads `enableIntegration` or a provider's `enabled`:
-  no `federated.Provider` is registered, no login path consults the settings, and the
-  internal password switch is not written, so "Enabling OAuth disables internal password
-  authentication by default" is OAUTH-02's step, not this one [I]. A stored, enabled
-  provider changes nothing a user can do.
+- **Signs in since OAUTH-02.** A provider signs users in while `native_login.enabled`,
+  `enableIntegration` and its `enabled` all hold (see "OAuth sign-in" below). The first
+  write that leaves such a provider writes a never-written internal password switch off:
+  "Enabling OAuth disables internal password authentication by default"
+  (primary-documentation fact); an administrator's written value is kept.
 - **Write.** `artifactory_oauth_settings` creates, updates and deletes through
   `PATCH /artifactory/api/system/configuration`, whose body (client-source fact) has the
   single top-level key `security` holding `oauthSettings`. yaml.v3 writes the untagged
@@ -1165,6 +1164,43 @@ which this page's settings never touch (decision
 - **Storage.** One `oauth` configuration document per provider, keyed by name, with the
   secret sealed as `secret`, and one `oauth_general` document `general`. Every write of a
   provider draws a new random revision, which OAUTH-02's `Source.Snapshot` reads.
+
+### OAuth sign-in
+
+Implemented by OAUTH-02 ([#2633](https://github.com/weaveplatform/artifactweave/issues/2633)),
+in `internal/access/adapters/oidcidp`, only through native-login approval (ID-03); there is
+no web console to sign in to.
+
+- **Callbacks.** 7.x's `GET /artifactory/api/oauth2/loginResponse`, and
+  `GET /artifactory/api/auth/oauth2/loginResponse` for `google` (primary-documentation
+  facts). The redirect URI is `native_login.origin` plus that path. Both are mounted only
+  while native login is enabled, answer a refused sign-in with ID-03's failure page (401),
+  and never take HEAD, which would consume a single-use state.
+- **Flow record [I].** Each choice stores, under the SHA-256 of ID-03's state, the
+  provider, its settings revision, the type, an S256 PKCE verifier and, for `openId`, a
+  nonce. Records live 5 minutes, at most 1024, and are deleted when read. A callback on
+  the other type's path, a state of another provider, or a provider whose revision,
+  `enabled` or `enableIntegration` changed is refused before any request to the IdP.
+- **Types.** `openId`: the ID token must be signed RS/ES/PS (no HS*, no none), name the
+  client in `aud` (and `azp` when present), carry the record's nonce and be within 60 s of
+  `exp`, `iat` and `nbf`; its `iss` must sit on `authUrl`'s origin, checked before
+  discovery, and discovery's endpoints must equal the configured ones (7.x settings carry
+  no issuer). The JWKS is fetched for each sign-in, so a dropped key is refused at once.
+  The userinfo at `apiUrl` must name the same `sub`. The username is
+  `preferred_username`, else a verified `email`, else `sub`. `github`: `apiUrl` (the
+  `/user` endpoint) and `apiUrl/emails` for the login and the primary verified email.
+  `google`: v1 userinfo, `hd` must equal `domain` and the email must be verified; the
+  email is the username. `cloudfoundry`: UAA userinfo `user_name`, `user_id`, and an
+  email only when verified.
+- **Users.** Published through the federated core in the `oauth` realm, created when
+  `persistUsers`, profile editable when `allowUserToAccessProfile`; no groups are mapped.
+  A name that is another realm's administrator is refused.
+- **Outbound.** One client: 10 s timeout, proxy from the environment, the outbound CRL
+  set (family `oauth`), no redirects, and every answer capped at 1 MiB; a token-endpoint
+  refusal keeps only its sanitised OAuth error code, never the body or a secret.
+- **Origins.** A provider's CSP `form-action` origin is its `authUrl`'s only (ruling R18).
+- **Not implemented.** End-session and back-channel logout; sessions end through ID-03's
+  revision recheck when the provider's settings change.
 
 ### External sign-in publication
 

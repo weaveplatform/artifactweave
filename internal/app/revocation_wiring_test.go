@@ -26,6 +26,8 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
+	"github.com/weaveplatform/artifactweave/internal/access/adapters/oidcidp"
 	"github.com/weaveplatform/artifactweave/internal/access/core/idtoken/idtokentest"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
@@ -71,6 +73,7 @@ func TestAccRevocationConfigured(t *testing.T) {
 	cfg.Webhooks.AllowPrivateTargets = true
 	cfg.OutboundTLS.CRLFiles = []string{f.CRLFile}
 	cfg.OutboundTLS.CRLIssuerFiles = []string{f.IssuerFile}
+	cfg.NativeLogin.Enabled, cfg.NativeLogin.Origin = true, "https://login.example"
 	var logs syncBuffer
 	log := slog.New(slog.NewJSONHandler(&logs, nil))
 	rt := storekit.Get[*Runtime](t)(OpenRuntime(t.Context(), cfg, log, RuntimeOptions{crlReloadInterval: 10 * time.Millisecond}))
@@ -374,6 +377,39 @@ func TestAccRevocationConfigured(t *testing.T) {
 			a.Queue = q
 			storekit.Must(t, (quota.Monitor{Admission: a, Tx: rt.Store, Guard: rt.Store.Projects().Guard}).Check(t.Context()))
 			return delivery(t, q.kind, q.key)
+		})
+	})
+	t.Run("oauth", func(t *testing.T) {
+		// Last: a provider that signs in turns internal passwords off, which
+		// the earlier subtests' administrator calls need.
+		// A GitHub-type provider's token endpoint at the revoked server:
+		// the callback's code exchange runs on the runtime's OAuth client.
+		doc := fmt.Sprintf("security:\n  oauthSettings:\n    enableIntegration: true\n    persistUsers: true\n"+
+			"    oauthProvidersSettings:\n      corp:\n        enabled: true\n        providerType: github\n"+
+			"        id: client\n        secret: client-secret\n        authUrl: %[1]s/login/oauth/authorize\n"+
+			"        tokenUrl: %[1]s/login/oauth/access_token\n        apiUrl: %[1]s/user\n", server.URL)
+		req := storekit.Get[*http.Request](t)(http.NewRequestWithContext(t.Context(), http.MethodPatch, api+"/artifactory/api/system/configuration", strings.NewReader(doc)))
+		req.Header.Set("Content-Type", "application/yaml")
+		req.SetBasicAuth("admin", cfg.Bootstrap.AdminPassword)
+		res := storekit.Get[*http.Response](t)(http.DefaultClient.Do(req))
+		storekit.Must(t, res.Body.Close())
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("oauth settings: %d", res.StatusCode)
+		}
+		var corp nativeloginhttp.Provider
+		for _, p := range rt.SignIn(t.Context()) {
+			if p.Ref().Name == "corp" {
+				corp = p
+			}
+		}
+		if corp == nil {
+			t.Fatal("the runtime lists no corp provider")
+		}
+		storekit.Get[string](t)(corp.Redirect(t.Context(), "revocation-state"))
+		assert(t, "oauth", func() error {
+			res := storekit.Get[*http.Response](t)(http.Get(api + oidcidp.CallbackPath + "?state=revocation-state&code=c")) //nolint:noctx // test request
+			defer res.Body.Close()
+			return fmt.Errorf("callback answered %d", res.StatusCode)
 		})
 	})
 }

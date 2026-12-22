@@ -15,8 +15,7 @@ import (
 // GetOAuthSettings returns the OAuth SSO settings in one read, the read
 // artifactory_oauth_settings refreshes from (jfrog/artifactory 12.11.14, which
 // takes client_secret from state because 7.x returns a hash). artifactweave
-// returns no form of the secret [I]. The settings are stored only: nothing
-// signs in with them until OAUTH-02.
+// returns no form of the secret [I].
 func (s SecurityAPI) GetOAuthSettings(
 	ctx context.Context,
 	_ artgen.GetOAuthSettingsRequestObject,

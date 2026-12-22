@@ -1056,6 +1056,11 @@ var envelopeExempt = map[envelopeKey]string{
 	{"POST /access/api/v1/service_trust/pairing/{useCase}", 404}:        "service_trust message [S]",
 	// A HEAD answer has no body (RFC 9110 section 9.3.2).
 	{"HEAD /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}", 404}: "HEAD has no body [D]",
+	// An OAuth callback the provider or the browser got wrong answers the
+	// browser ID-03's sign-in failure page, HTML with no detail (research
+	// 44, XR-10), not an API envelope.
+	{"GET /artifactory/api/oauth2/loginResponse", 401}:      "the browser's sign-in failure page (XR-10)",
+	{"GET /artifactory/api/auth/oauth2/loginResponse", 401}: "the browser's sign-in failure page (XR-10)",
 }
 
 // implementedHandwritten lists the hand-written routes with real handlers,

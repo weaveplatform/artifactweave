@@ -63,6 +63,9 @@ type OAuthUser struct {
 	ID    int64
 	Email string
 	Name  string
+	// Domain is the Google Workspace domain Google's userinfo answers as
+	// hd, for an account of one; other models ignore it.
+	Domain string
 }
 
 // OAuthFault is a way the provider misbehaves for one sign-in.
@@ -264,7 +267,8 @@ func (p *OAuthProvider) bearer(w http.ResponseWriter, r *http.Request) (queuedUs
 
 // user answers the provider's user document, in the provider's own field
 // names: GitHub's GET /user (login, id, email, name), Google's v1
-// userinfo (id, email, verified_email, name) and UAA's /userinfo
+// userinfo (id, email, verified_email, name, and hd for a Workspace
+// account) and UAA's /userinfo
 // (user_id, user_name, sub, email, name).
 //
 // ref: https://docs.github.com/en/rest/users/users
@@ -284,6 +288,9 @@ func (p *OAuthProvider) user(w http.ResponseWriter, r *http.Request) {
 		doc = map[string]any{"login": u.Login, "id": u.ID, "email": email, "name": u.Name}
 	case OAuthGoogle:
 		doc = map[string]any{"id": strconv.FormatInt(u.ID, 10), "email": email, "verified_email": email != nil, "name": u.Name}
+		if u.Domain != "" {
+			doc["hd"] = u.Domain
+		}
 	default:
 		doc = map[string]any{
 			"user_id": strconv.FormatInt(u.ID, 10), "sub": strconv.FormatInt(u.ID, 10),
