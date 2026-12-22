@@ -115,6 +115,10 @@ var handwrittenHeads = map[string]headAnswer{
 	"/artifactory/api/npm/{repoKey}/-/package/*":                     headRunsGet,
 	"/artifactory/api/luarocks/{repoKey}/api/tool_version":           headRunsGet,
 	"/artifactory/api/luarocks/{repoKey}/api/1/{key}/check_rockspec": headRunsGet,
+	// SAML-02's SP metadata: reading it changes nothing, and 7.x serves it
+	// from the Jersey UI API (/ui/api/v1/auth/saml/...), whose @GET answers
+	// a HEAD [I].
+	"/ui/api/v1/auth/saml/metadata/{name}": headRunsGet,
 }
 
 // headUnserved are the GET routes with no HEAD route of their own pattern

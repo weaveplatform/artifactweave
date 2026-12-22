@@ -6,6 +6,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/weaveplatform/artifactweave/internal/access"
+	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
+	samlsignin "github.com/weaveplatform/artifactweave/internal/access/adapters/saml"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -71,6 +74,10 @@ var nativeLoginMatrixPart = matrixPart{
 func nativeRouteInventoryConfig() RouterConfig {
 	return RouterConfig{
 		Access: accessapi.API{NativeLogin: struct{ accessapi.NativeLogin }{}, Settings: accessapi.Settings{NativeLoginEnabled: true, NativeLoginOrigin: "https://login.example"}},
+		// Each provider kind's callbacks, so the route inventories reach
+		// them; the routes are mounted whatever the settings hold, and an
+		// empty store holds none, so they answer 404.
+		SignInAdapters: []nativeloginhttp.Adapter{samlsignin.New(samlsignin.Deps{Settings: access.SAMLServiceOf(inmem.New())})},
 	}
 }
 
