@@ -1,16 +1,15 @@
 package app
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"github.com/weaveplatform/artifactweave/internal/access"
 	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
 	samlsignin "github.com/weaveplatform/artifactweave/internal/access/adapters/saml"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
-	samlsettings "github.com/weaveplatform/artifactweave/internal/access/core/saml"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
@@ -76,25 +75,10 @@ func nativeRouteInventoryConfig() RouterConfig {
 	return RouterConfig{
 		Access: accessapi.API{NativeLogin: struct{ accessapi.NativeLogin }{}, Settings: accessapi.Settings{NativeLoginEnabled: true, NativeLoginOrigin: "https://login.example"}},
 		// Each provider kind's callbacks, so the route inventories reach
-		// them; the routes are mounted whatever the settings hold.
-		SignInAdapters: []nativeloginhttp.Adapter{samlsignin.New(samlsignin.Deps{Settings: noSAMLSettings{}})},
+		// them; the routes are mounted whatever the settings hold, and an
+		// empty store holds none, so they answer 404.
+		SignInAdapters: []nativeloginhttp.Adapter{samlsignin.New(samlsignin.Deps{Settings: access.SAMLServiceOf(inmem.New())})},
 	}
-}
-
-// noSAMLSettings holds no SAML setting, so the inventory's SAML callbacks
-// answer 404 without a store.
-type noSAMLSettings struct{}
-
-func (noSAMLSettings) Snapshot(context.Context) (samlsettings.Snapshot, error) {
-	return samlsettings.Snapshot{}, nil
-}
-
-func (noSAMLSettings) Current(context.Context) (samlsettings.Snapshot, error) {
-	return samlsettings.Snapshot{}, nil
-}
-
-func (noSAMLSettings) SPKey(context.Context) (samlsettings.SPKey, error) {
-	return samlsettings.SPKey{}, nil
 }
 
 func TestUnitNativeLoginDiscoveryRequiresService(t *testing.T) {
