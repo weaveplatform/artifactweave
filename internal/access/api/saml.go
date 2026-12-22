@@ -105,8 +105,8 @@ func (e *SAMLInvalid) Unwrap() error { return kernel.ErrInvalid }
 // SAMLSettings reads and writes the SAML settings for the configuration
 // descriptor. Each call uses ctx for the store it reads or writes, so a call
 // inside a store transaction takes part in it and a refused or failed
-// descriptor writes nothing. A refusal is a *SAMLInvalid. The settings are
-// stored; sign-in arrives with SAML-02.
+// descriptor writes nothing. A refusal is a *SAMLInvalid. SAML-02's adapter
+// signs users in through the enabled settings.
 type SAMLSettings interface {
 	// Settings returns every setting, by name.
 	Settings(ctx context.Context) ([]SAMLSetting, error)

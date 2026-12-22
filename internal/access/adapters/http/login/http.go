@@ -299,7 +299,27 @@ func (h Handler) page(w http.ResponseWriter, r *http.Request) {
 		failed(w, err)
 		return
 	}
+	if pr, ok := h.autoRedirect(r, p); ok {
+		h.setCookie(w, p.Session)
+		h.begin(w, r, pr, p.Browser, p.Session, p.CSRF)
+		return
+	}
 	h.render(w, r, p)
+}
+
+// autoRedirect is the provider a sign-in page goes straight to: the only
+// usable one, when it asks to (AutoRedirector). A page with a user, an
+// approved page, or one with any other choice is rendered.
+func (h Handler) autoRedirect(r *http.Request, p accessapi.NativePage) (Provider, bool) {
+	if p.Approved || p.User != "" {
+		return nil, false
+	}
+	ps := usable(r.Context(), h.Providers)
+	if len(ps) != 1 {
+		return nil, false
+	}
+	a, ok := ps[0].(AutoRedirector)
+	return ps[0], ok && a.AutoRedirect(r.Context())
 }
 
 // view is the approval template's data: the page and its provider labels.
@@ -355,6 +375,13 @@ func (h Handler) sso(w http.ResponseWriter, r *http.Request, b, c, csrf string) 
 		failed(w, accessapi.ErrNativeLogin)
 		return
 	}
+	h.begin(w, r, p, b, c, csrf)
+}
+
+// begin starts a sign-in through p for the approval b, under the browser
+// cookie c and the page's csrf, and sends the browser to it.
+func (h Handler) begin(w http.ResponseWriter, r *http.Request, p Provider, b, c, csrf string) {
+	ref := p.Ref()
 	state, stateCookie, err := h.Service.BeginSSO(b, c, csrf, ref)
 	if err != nil {
 		failed(w, err)

@@ -1,7 +1,7 @@
 # Access platform configuration: CA and root certificates, the basic-auth switch,
 # password policy and default token lifetime, OIDC providers, identity mappings and
 # the token exchange, LDAP connections and group settings (implemented with the
-# descriptor and LDAP phase), SAML settings (stored; sign-in arrives with SAML-02), and
+# descriptor and LDAP phase), SAML settings (signed in through since SAML-02), and
 # HashiCorp Vault connections. SCIM, Crowd, HTTP SSO, cloud log shipping, AWS IAM roles and Access backup files are kept for
 # parity and answer 501 (decision 0019, research 10). Facts come from the oracle
 # (administration-jfrog-platform-rest-apis and administration-jfrog-platform-aws-iam-api
@@ -3068,7 +3068,7 @@ paths:
       x-cost: expensive
   /api/v1/saml:
     get:
-      description: Returns every SAML identity provider setting, by name, or an empty array. The settings are stored; sign-in arrives with SAML-02. Requires a platform admin.
+      description: Returns every SAML identity provider setting, by name, or an empty array. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.
       operationId: getAllSamlSettings
       responses:
         '200':
@@ -3100,7 +3100,7 @@ paths:
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.
+      description: Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.
       operationId: createSamlSetting
       requestBody:
         content:
@@ -3172,7 +3172,7 @@ paths:
       x-idempotency: safe
       x-cost: ordinary
     put:
-      description: Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.
+      description: Sets the instance-wide SAML switch and answers 204. Turning it off ends every SAML sign-in at the next request. Requires a platform admin.
       operationId: updateSamlGeneralSettings
       requestBody:
         content:
