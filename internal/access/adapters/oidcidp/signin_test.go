@@ -65,7 +65,7 @@ func TestUnitOAuthLoginTypes(t *testing.T) {
 		start              func(testing.TB) *accesstest.OAuthProvider
 		username, subject  string
 	}{
-		{"google", "example.com", GoogleCallbackPath, accesstest.StartGoogle, "octo@example.com", "42"},
+		{"google", "example.com", GoogleCallbackPath, accesstest.StartGoogle, "octo@example.com", "issuer 42"},
 		{"github", "", CallbackPath, accesstest.StartGitHub, "octo", "42"},
 		{"github-enterprise", "", CallbackPath, accesstest.StartGitHub, "octo", "42"},
 		{"cloudfoundry", "", CallbackPath, accesstest.StartUAA, "octo", "42"},
@@ -80,6 +80,10 @@ func TestUnitOAuthLoginTypes(t *testing.T) {
 				t.Fatal(got.err)
 			}
 			a := got.c.Assertion
+			if c.subject == "issuer 42" {
+				// Google's subject is its ID token's iss and sub.
+				c.subject = m.URL() + " 42"
+			}
 			if a.Username != c.username || a.Email != "octo@example.com" || a.Subject != c.subject || a.Provider.Name != c.name {
 				t.Fatalf("assertion %+v", a)
 			}
@@ -121,6 +125,55 @@ func TestUnitOAuthLoginTypes(t *testing.T) {
 		if got := w.signIn("uaa", m.SignIn); !errors.Is(got.err, errState) {
 			t.Fatalf("wrong state: %v", got.err)
 		}
+	})
+	t.Run("google-id-token", func(t *testing.T) {
+		// Each refusal of Google's ID token (owner decision 27), and an
+		// unverified email, which names no user.
+		for _, c := range []struct {
+			fault accesstest.OAuthFault
+			want  error
+		}{
+			{accesstest.FaultGoogleWrongNonce, errNonce},
+			{accesstest.FaultGoogleWrongAudience, errIDToken},
+			{accesstest.FaultGoogleExpired, errExpired},
+			{accesstest.FaultGoogleUnknownKey, errIDToken},
+			{accesstest.FaultGoogleNoIDToken, errNoIDToken},
+			{accesstest.FaultGoogleUnverifiedEmail, errNoUsername},
+		} {
+			t.Run(string(c.fault), func(t *testing.T) {
+				m := accesstest.StartGoogle(t)
+				w := newWorld(t, m.CAPEM())
+				w.src.put(modelProvider("google", m, "example.com"))
+				m.Queue(user, c.fault)
+				if got := w.signIn("google", m.SignIn); !errors.Is(got.err, c.want) {
+					t.Fatalf("%s: %v, want %v", c.fault, got.err, c.want)
+				}
+			})
+		}
+		t.Run("nonce-sent", func(t *testing.T) {
+			m := accesstest.StartGoogle(t)
+			w := newWorld(t, m.CAPEM())
+			w.src.put(modelProvider("google", m, "example.com"))
+			_, authorize := w.begin("google")
+			if q := mustURL(t, authorize).Query(); q.Get("nonce") == "" || q.Get("code_challenge_method") != "S256" {
+				t.Fatalf("authorize %s", authorize)
+			}
+		})
+		t.Run("documented-urls-differ-from-discovery", func(t *testing.T) {
+			// The model's discovery names Google's own endpoint paths, not
+			// the JFrog-documented ones configured: no equality is required.
+			m := accesstest.StartGoogle(t)
+			w := newWorld(t, m.CAPEM())
+			p := modelProvider("google", m, "example.com")
+			if p.AuthURL != m.URL()+"/o/oauth2/auth" {
+				t.Fatalf("configured %s", p.AuthURL)
+			}
+			w.src.put(p)
+			m.Queue(user)
+			if got := w.signIn("google", m.SignIn); got.err != nil {
+				t.Fatal(got.err)
+			}
+		})
 	})
 	t.Run("google-domain", func(t *testing.T) {
 		for _, u := range []accesstest.OAuthUser{

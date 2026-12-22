@@ -17,7 +17,9 @@ import (
 
 // identity is who a provider vouched for: the name to publish, the stable
 // subject publication binds it to (XR-03), and the verified email or "".
-type identity struct{ username, subject, email string }
+// identity is who a provider signed in, and for OIDC the session state
+// kept for logout (sessionState).
+type identity struct{ username, subject, email, state string }
 
 // Refusals of a provider's answer. Each is a fixed text: no code, token,
 // secret or body the provider sent is ever part of an error (a token
@@ -60,7 +62,7 @@ func (s *SignIn) identify(ctx context.Context, p oauth.Provider, rec record, tok
 	case oauth.TypeOpenID:
 		return s.openID(ctx, p, rec, tok)
 	case oauth.TypeGoogle:
-		return s.google(ctx, p, tok)
+		return s.google(ctx, p, rec, tok)
 	case oauth.TypeGitHub:
 		return s.github(ctx, p, tok)
 	default:
@@ -95,29 +97,6 @@ func (s *SignIn) getJSON(ctx context.Context, target string, tok *oauth2.Token, 
 		return errUser
 	}
 	return nil
-}
-
-// google reads Google's userinfo at apiUrl (7.x documents the v1 endpoint):
-// the account id, its email, which must be verified, and its Workspace
-// domain hd, which must be domain, compared without case since DNS names
-// have none (Q-DOMAINCASE). The username is the email.
-func (s *SignIn) google(ctx context.Context, p oauth.Provider, tok *oauth2.Token) (identity, error) {
-	var doc struct {
-		ID            string `json:"id"`
-		Email         string `json:"email"`
-		VerifiedEmail bool   `json:"verified_email"`
-		HD            string `json:"hd"`
-	}
-	if err := s.getJSON(ctx, p.APIURL, tok, &doc); err != nil {
-		return identity{}, err
-	}
-	switch {
-	case doc.HD == "" || !strings.EqualFold(doc.HD, p.Domain):
-		return identity{}, errDomain
-	case doc.Email == "" || !doc.VerifiedEmail || doc.ID == "":
-		return identity{}, errNoUsername
-	}
-	return identity{username: doc.Email, subject: doc.ID, email: doc.Email}, nil
 }
 
 // github reads GitHub's GET /user at apiUrl and GET /user/emails beside it,

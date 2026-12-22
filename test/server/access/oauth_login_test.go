@@ -939,3 +939,96 @@ func TestAccOAuthLoginOriginsEnforced(t *testing.T) {
 type elsewhere struct{ nativeloginhttp.Provider }
 
 func (elsewhere) Origins(context.Context) []string { return []string{"https://elsewhere.example"} }
+
+// TestAccOAuthLoginLogout is OIDC logout over the runtime (research 44,
+// XR-12; owner decision 26): sign-out redirects to the issuer's
+// end_session_endpoint with the session's ID token, the client and the
+// approval page; a back-channel logout token ends the session it names,
+// once, and its reuse is refused; no front-channel route is served; and
+// Google, whose discovery names no end-session endpoint, signs out locally.
+func TestAccOAuthLoginLogout(t *testing.T) {
+	for _, backend := range oauthBackends {
+		t.Run(backend, func(t *testing.T) {
+			is := accesstest.StartIssuer(t)
+			google := accesstest.StartGoogle(t)
+			w := newOAuthLoginWorld(t, backend, is.Primary.CAPEM(), google.CAPEM())
+			w.configure(true, map[string]oauthSpec{"corp": issuerSpec(is.Primary), "google": modelSpec(google, "example.com")})
+			signIn := func(sid string) *ssoBrowser {
+				t.Helper()
+				is.Primary.Queue(accesstest.Identity{Subject: "s-olga", Claims: map[string]any{"preferred_username": "olga", "sid": sid}})
+				b := w.browser()
+				w.signIn(b, "corp", "olga", is.Primary.SignIn)
+				return b
+			}
+			// tab opens a new approval with b's SSO cookie, or the one b
+			// held before sign-out removed it.
+			held := map[*ssoBrowser]*http.Cookie{}
+			tab := func(b *ssoBrowser) string {
+				if c := b.jar["aw_sso_session"]; c != nil {
+					held[b] = c
+				}
+				n := w.browser()
+				n.jar["aw_sso_session"] = held[b]
+				return n.open().Body.String()
+			}
+			t.Run("end-session-redirect", func(t *testing.T) {
+				b := signIn("sid-1")
+				tab(b)
+				rec := b.post(b.action, url.Values{"action": {"logout"}})
+				loc, err := url.Parse(rec.Header().Get("Location"))
+				if rec.Code != http.StatusSeeOther || err != nil || b.jar["aw_sso_session"] != nil {
+					t.Fatalf("sign-out: %d %v", rec.Code, rec.Header())
+				}
+				q := loc.Query()
+				if loc.Scheme+"://"+loc.Host+loc.Path != is.Primary.URL()+"/logout" || q.Get("id_token_hint") == "" ||
+					q.Get("client_id") != oauthLoginClient || q.Get("post_logout_redirect_uri") != nativeOrigin+oidcidp.PostLogoutPath {
+					t.Fatalf("end-session redirect %s", loc)
+				}
+				if body := tab(b); strings.Contains(body, "Signed in as") {
+					t.Fatal("the session outlived sign-out")
+				}
+			})
+			t.Run("backchannel-reused-jti-refused", func(t *testing.T) {
+				kept, ended := signIn("sid-kept"), signIn("sid-ended")
+				raw, err := is.Primary.LogoutToken(oauthLoginClient, map[string]any{"sub": "s-olga", "sid": "sid-ended"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				path := strings.Replace(oidcidp.BackchannelPath, "{provider}", "corp", 1)
+				post := func() *httptest.ResponseRecorder {
+					return do(t, w.h, http.MethodPost, path, map[string]string{"Content-Type": "application/x-www-form-urlencoded"},
+						url.Values{"logout_token": {raw}}.Encode())
+				}
+				if rec := post(); rec.Code != http.StatusOK {
+					t.Fatalf("logout: %d %s", rec.Code, rec.Body)
+				}
+				if body := tab(ended); strings.Contains(body, "Signed in as") {
+					t.Fatal("the named session outlived back-channel logout")
+				}
+				if body := tab(kept); !strings.Contains(body, "Signed in as olga") {
+					t.Fatal("another session of the subject ended")
+				}
+				if rec := post(); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invalid_request") {
+					t.Fatalf("reused jti: %d %s", rec.Code, rec.Body)
+				}
+			})
+			t.Run("front-channel-absent", func(t *testing.T) {
+				b := signIn("sid-front")
+				b.do(http.MethodGet, "/ui/native-login/oauth/corp/frontchannel-logout?iss="+url.QueryEscape(is.Primary.URL())+"&sid=sid-front", "", nil)
+				if body := tab(b); !strings.Contains(body, "Signed in as olga") {
+					t.Fatal("a front-channel request ended the session")
+				}
+			})
+			t.Run("google-signs-out-locally", func(t *testing.T) {
+				google.Queue(accesstest.OAuthUser{Login: "g", ID: 9, Email: "gina@example.com", Domain: "example.com"})
+				b := w.browser()
+				w.signIn(b, "google", "gina@example.com", google.SignIn)
+				rec := b.post(b.action, url.Values{"action": {"logout"}})
+				// No provider redirect: the signed-out page, the session cookie cleared.
+				if rec.Code != http.StatusOK || rec.Header().Get("Location") != "" || b.jar["aw_sso_session"] != nil {
+					t.Fatalf("google sign-out: %d %v", rec.Code, rec.Header())
+				}
+			})
+		})
+	}
+}

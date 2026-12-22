@@ -46,9 +46,13 @@
 //     exchange, so a state is redeemed at most once and only on its type's
 //     callback path.
 //   - An ID token's issuer must be on authUrl's origin before it is
-//     contacted, discovery's endpoints must be the configured ones, and the
-//     signature (RS, ES or PS only), audience, azp, nonce, expiry within
-//     60 s and the userinfo subject are all checked.
+//     contacted, openId discovery's endpoints must be the configured ones,
+//     and the signature (RS, ES or PS only, against the JWKS fetched for
+//     that sign-in), audience, azp, nonce and expiry within 60 s are all
+//     checked; for openId so is the userinfo subject. Google signs in only
+//     through its ID token (owner decision 27).
+//   - A back-channel logout token's jti is accepted once, and the set of
+//     those remembered is bounded at 4,096, refusing when full of live ones.
 //   - The settings revision read at Redirect is the assertion's, so a
 //     provider changed mid-flow publishes nothing (research 44, XR-13).
 //
@@ -57,15 +61,20 @@
 //   - Research 05: docs/research/05-platform-identity-and-security-apis.md,
 //     "OAuth sign-in".
 //   - Research 44: docs/research/44-external-identity-sessions-mfa.md,
-//     XR-03, XR-06, XR-10, XR-13 to XR-15.
+//     XR-03, XR-06, XR-10, XR-12 to XR-15.
 //   - Decision 0019:
 //     docs/research/decisions/0019-human-authentication-tiers.md.
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md.
 //   - JFrog OAuth SSO: https://docs.jfrog.com/administration/docs/oauth-sso.
+//   - Google's discovery document:
+//     https://accounts.google.com/.well-known/openid-configuration.
+//   - OpenID Connect RP-Initiated Logout 1.0 and Back-Channel Logout 1.0.
 //
 // # Status
 //
 // Implemented (P21 OAUTH-02): sign-in for every type, through native login
-// only. No groups are mapped and there is no provider logout, as in 7.x.
+// only, and for openId end-session redirect and back-channel logout
+// (research 44, XR-12). No groups are mapped; front-channel logout is not
+// served.
 package oidcidp

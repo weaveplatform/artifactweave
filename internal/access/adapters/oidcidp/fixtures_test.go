@@ -35,11 +35,18 @@ const (
 type settingsSource struct {
 	mu   sync.Mutex
 	snap oauth.Snapshot
+	err  error
 }
+
+// fail makes every later Snapshot answer err.
+func (s *settingsSource) fail(err error) { s.mu.Lock(); s.err = err; s.mu.Unlock() }
 
 func (s *settingsSource) Snapshot(context.Context) (oauth.Snapshot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.err != nil {
+		return oauth.Snapshot{}, s.err
+	}
 	out := s.snap
 	out.Providers = append([]oauth.Provider(nil), s.snap.Providers...)
 	return out, nil
@@ -112,6 +119,24 @@ type world struct {
 
 	mu   sync.Mutex
 	done []completion
+	// sessions are the browser sessions back-channel logout may end.
+	sessions []accessapi.SSOSession
+}
+
+// end is the world's login.EndSessions over w.sessions.
+func (w *world) end(provider accessapi.ExternalProvider, match func(accessapi.SSOSession) bool) int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	kept, n := w.sessions[:0], 0
+	for _, s := range w.sessions {
+		if s.Provider == provider && match(s) {
+			n++
+			continue
+		}
+		kept = append(kept, s)
+	}
+	w.sessions = kept
+	return n
 }
 
 func newWorld(t *testing.T, cas ...[]byte) *world {
@@ -144,7 +169,7 @@ func newWorldWith(t *testing.T, wrap func(http.RoundTripper) http.RoundTripper, 
 		Log: slog.New(slog.NewTextHandler(w.logs, nil)),
 	})
 	w.r = chi.NewRouter()
-	w.si.Mount(w.r, w.complete)
+	w.si.MountEnding(w.r, w.complete, w.end)
 	return w
 }
 

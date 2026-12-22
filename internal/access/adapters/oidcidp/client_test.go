@@ -243,9 +243,10 @@ func TestUnitOAuthLoginClientOnly(t *testing.T) {
 	w.src.put(modelProvider("google", google, "example.com"))
 	w.src.put(modelProvider("uaa", uaa, ""))
 	user := accesstest.OAuthUser{Login: "u", ID: 1, Email: "u@example.com", Domain: "example.com"}
-	// token, discovery, keys and userinfo; token, user and emails; token and
-	// userinfo twice.
-	want := 4 + 3 + 2 + 2
+	// openId: token, discovery, keys and userinfo; GitHub: token, user and
+	// emails; Google: token, discovery and keys (no userinfo, owner
+	// decision 27); UAA: token and userinfo.
+	want := 4 + 3 + 3 + 2
 	is.Primary.Queue(accesstest.Identity{Subject: "u"})
 	gh.Queue(user)
 	google.Queue(user)
@@ -392,10 +393,8 @@ func TestUnitOAuthLoginUserDocuments(t *testing.T) {
 			"/userinfo/emails": {200, `[{"email":"a@example.com","primary":true,"verified":false},{"email":"b@example.com","primary":false,"verified":true}]`},
 		}},
 		{name: "github-user-unreachable", kind: oauth.TypeGitHub, docs: map[string]answer{"/userinfo": {401, `{}`}}, want: errUnreachable},
-		{name: "google-unverified", kind: oauth.TypeGoogle, docs: map[string]answer{
-			"/userinfo": {200, `{"id":"1","email":"a@example.com","verified_email":false,"hd":"example.com"}`},
-		}, want: errNoUsername},
-		{name: "google-unreachable", kind: oauth.TypeGoogle, docs: map[string]answer{"/userinfo": {404, `{}`}}, want: errUnreachable},
+		{name: "google-no-id-token", kind: oauth.TypeGoogle, want: errNoIDToken},
+		{name: "google-no-discovery", kind: oauth.TypeGoogle, idToken: "self", want: errDiscovery},
 		{name: "openid-not-a-jwt", kind: oauth.TypeOpenID, idToken: "a.b", want: errIDToken},
 		{name: "openid-payload-not-base64", kind: oauth.TypeOpenID, idToken: "a.!!!.c", want: errIDToken},
 		{name: "openid-no-issuer", kind: oauth.TypeOpenID, idToken: "a." + base64URL(`{"sub":"s"}`) + ".c", want: errIDToken},

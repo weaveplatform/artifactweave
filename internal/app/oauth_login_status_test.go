@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -21,19 +22,43 @@ var oauthLoginCases = []statusCase{
 	{"GET " + oidcidp.CallbackPath, oidcidp.CallbackPath, "", "", http.StatusUnauthorized},
 	{"GET " + oidcidp.GoogleCallbackPath, oidcidp.GoogleCallbackPath + "?state=unknown&code=x", "", "", http.StatusUnauthorized},
 	{"GET " + oidcidp.GoogleCallbackPath, oidcidp.GoogleCallbackPath + "?error=access_denied", "", "", http.StatusUnauthorized},
+	// Back-channel logout (XR-12) answers a request with no logout token,
+	// or one that is no JWT, 400 with the spec's JSON error, for every
+	// caller: the provider calls it without credentials.
+	{"POST " + oidcidp.BackchannelPath, backchannel, "", "", http.StatusBadRequest},
+	{"POST " + oidcidp.BackchannelPath, backchannel, "", "logout_token=a.b", http.StatusBadRequest},
 }
+
+var backchannel = strings.Replace(oidcidp.BackchannelPath, "{provider}", "status", 1)
 
 // oauthStatusTune mounts the OAuth callbacks on a native-login router over
 // fixedOAuth, as serve mounts the runtime's.
 func oauthStatusTune(c *RouterConfig) {
+	// The status fixture runs every part's tune and then a test's own, so a
+	// second call must not mount the callbacks twice (CheckAdapters refuses
+	// a duplicate route and native login then mounts nothing).
+	for _, a := range c.SignInAdapters {
+		if _, ok := a.(*oidcidp.SignIn); ok {
+			return
+		}
+	}
 	// The provider's endpoints are never reached: no row sends a state
 	// it issued.
 	si := oidcidp.New(oidcidp.Config{Settings: accesstest.StaticOAuthSettings(accessapi.OAuthProvider{
 		Name: "status", Enabled: true, Type: "openId", ClientID: "status",
 		AuthURL: "https://idp.invalid/authorize", TokenURL: "https://idp.invalid/token", APIURL: "https://idp.invalid/userinfo",
 	}, "status-secret"), SignIn: true, Origin: c.NativeLoginOrigin})
-	c.SignInProviders = si.Providers
-	c.SignInAdapters = []nativeloginhttp.Adapter{si}
+	// Added to whatever another kind's tune mounted, as the runtime's
+	// signIn lists every kind.
+	before := c.SignInProviders
+	c.SignInProviders = func(ctx context.Context) []nativeloginhttp.Provider {
+		var out []nativeloginhttp.Provider
+		if before != nil {
+			out = before(ctx)
+		}
+		return append(out, si.Providers(ctx)...)
+	}
+	c.SignInAdapters = append(c.SignInAdapters, si)
 }
 
 var oauthLoginStatusPart = statusPart{
@@ -61,7 +86,7 @@ var oauthLoginMatrixPart = matrixPart{
 
 // TestAccOAuthLoginRouteStatus runs the callbacks' rows over the status
 // fixture, and with native login off proves no callback is mounted (owner
-// decision 16): chi's 404, not the failure page.
+// decision 16): the API's 401, not the failure page or logout's 400.
 func TestAccOAuthLoginRouteStatus(t *testing.T) {
 	h := statusFixture(t, false, oauthLoginStatusPart.tune)
 	for _, c := range oauthLoginCases {
@@ -79,5 +104,9 @@ func TestAccOAuthLoginRouteStatus(t *testing.T) {
 			w.Header().Get("Content-Type") != "application/json" || strings.Contains(w.Body.String(), "Sign-in failed") {
 			t.Fatalf("%s with native login off: %d %s", path, w.Code, w.Body)
 		}
+	}
+	if w := do(t, off, http.MethodPost, backchannel, nil, "logout_token=a.b"); w.Code != http.StatusUnauthorized ||
+		strings.Contains(w.Body.String(), "invalid_request") {
+		t.Fatalf("back-channel logout with native login off: %d %s", w.Code, w.Body)
 	}
 }

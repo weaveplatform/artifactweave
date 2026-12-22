@@ -25,9 +25,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
 	"github.com/weaveplatform/artifactweave/internal/access/adapters/oidcidp"
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/idtoken/idtokentest"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"

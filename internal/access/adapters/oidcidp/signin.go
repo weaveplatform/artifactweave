@@ -58,6 +58,7 @@ type Config struct {
 type SignIn struct {
 	cfg    Config
 	states *states
+	jtis   *jtis
 
 	mu      sync.Mutex
 	mounted map[chi.Router]bool
@@ -79,7 +80,7 @@ func New(c Config) *SignIn {
 		// cap: without the runtime's client every provider call fails.
 		c.Client = &http.Client{Transport: noClient{}}
 	}
-	return &SignIn{cfg: c, states: newStates(), mounted: map[chi.Router]bool{}, issuers: map[string]*issuer{}}
+	return &SignIn{cfg: c, states: newStates(), jtis: &jtis{seen: map[string]time.Time{}}, mounted: map[chi.Router]bool{}, issuers: map[string]*issuer{}}
 }
 
 // errNoClient answers every call of a SignIn built without a client.
@@ -184,10 +185,11 @@ func (p provider) Origins(context.Context) []string {
 	return nil
 }
 
-// LogoutURL is "": 7.x OAuth settings have no logout URL.
+// LogoutURL is "": 7.x OAuth settings have no logout URL. The end-session
+// URL depends on the session, so Registered asks SessionLogoutURL.
 func (provider) LogoutURL(context.Context) string { return "" }
 
-// Redirect records a fresh PKCE verifier, and for openId a nonce, under
+// Redirect records a fresh PKCE verifier, and for openId and Google a nonce, under
 // state, and returns the authorization URL carrying them. PKCE (S256) is
 // sent to every type [I].
 func (p provider) Redirect(ctx context.Context, state string) (string, error) {
@@ -201,9 +203,13 @@ func (p provider) Redirect(ctx context.Context, state string) (string, error) {
 		rec.nonce = rand.Text()
 		opts = append(opts, oidc.Nonce(rec.nonce))
 	case oauth.TypeGoogle:
-		// Google shows only the Workspace domain's accounts; the answer's
+		// Google shows only the Workspace domain's accounts; the ID token's
 		// hd is checked again, since a browser can drop the parameter.
-		opts = append(opts, oauth2.SetAuthURLParam("hd", p.p.Domain))
+		rec.nonce = rand.Text()
+		opts = append(opts, oidc.Nonce(rec.nonce))
+		if p.p.Domain != "" {
+			opts = append(opts, oauth2.SetAuthURLParam("hd", p.p.Domain))
+		}
 	}
 	if err := p.s.states.put(p.s.cfg.Now(), state, rec); err != nil {
 		return "", err
@@ -252,32 +258,13 @@ func originOf(raw string) string {
 	return u.Scheme + "://" + u.Host
 }
 
-// Callbacks are the two 7.x redirect paths, for every OAuth provider.
+// Callbacks are the two 7.x redirect paths, for every OAuth provider, and
+// each openId provider's back-channel logout (logout.go).
 func (s *SignIn) Callbacks() []login.Route {
-	return []login.Route{{Method: http.MethodGet, Path: CallbackPath}, {Method: http.MethodGet, Path: GoogleCallbackPath}}
-}
-
-// Mount registers the callbacks on r once. Every OAuth provider shares the
-// two patterns and chi panics on a duplicate, while the runtime and its
-// tests build many routers from one SignIn, so it remembers routers rather
-// than using sync.Once, which would leave every router but the first
-// without callbacks.
-func (s *SignIn) Mount(r chi.Router, complete login.Complete) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.mounted[r] {
-		return
-	}
-	s.mounted[r] = true
-	for _, path := range []string{CallbackPath, GoogleCallbackPath} {
-		r.Get(path, func(w http.ResponseWriter, req *http.Request) {
-			state := req.URL.Query().Get("state")
-			a, err := s.callback(req.Context(), path, req.URL.Query())
-			if err != nil {
-				s.cfg.Log.WarnContext(req.Context(), "oauth sign-in refused", "reason", err.Error())
-			}
-			complete(w, req, login.Completion{State: state, Assertion: a}, err)
-		})
+	return []login.Route{
+		{Method: http.MethodGet, Path: CallbackPath},
+		{Method: http.MethodGet, Path: GoogleCallbackPath},
+		{Method: http.MethodPost, Path: BackchannelPath},
 	}
 }
 
@@ -296,40 +283,40 @@ var (
 // assertion to publish. The record goes before any provider call, so a
 // replayed state finds nothing; the settings are read in their own short
 // transaction, and every provider call follows it, outside any.
-func (s *SignIn) callback(ctx context.Context, path string, q url.Values) (accessapi.ExternalAssertion, error) {
+func (s *SignIn) callback(ctx context.Context, path string, q url.Values) (accessapi.ExternalAssertion, string, error) {
 	rec, ok := s.states.take(s.cfg.Now(), q.Get("state"))
 	switch {
 	case !ok:
-		return accessapi.ExternalAssertion{}, errState
+		return accessapi.ExternalAssertion{}, "", errState
 	case callbackOf(rec.kind) != path:
 		// A code is redeemed only under the redirect_uri it was sent to.
-		return accessapi.ExternalAssertion{}, errPath
+		return accessapi.ExternalAssertion{}, "", errPath
 	case q.Has("error"):
-		return accessapi.ExternalAssertion{}, errDenied
+		return accessapi.ExternalAssertion{}, "", errDenied
 	case q.Get("code") == "":
-		return accessapi.ExternalAssertion{}, errNoCode
+		return accessapi.ExternalAssertion{}, "", errNoCode
 	}
 	snap, err := s.cfg.Settings.Snapshot(ctx)
 	if err != nil {
-		return accessapi.ExternalAssertion{}, errSettings
+		return accessapi.ExternalAssertion{}, "", errSettings
 	}
 	p, ok := snap.Provider(rec.provider)
 	if !ok || p.Type != rec.kind || revisionOf(snap.General, p) != rec.revision ||
 		!oauth.SignsIn(snap.General.OAuthGeneral, p.OAuthProvider, s.cfg.SignIn) {
-		return accessapi.ExternalAssertion{}, errChanged
+		return accessapi.ExternalAssertion{}, "", errChanged
 	}
 	ctx = oidc.ClientContext(context.WithValue(ctx, oauth2.HTTPClient, s.cfg.Client), s.cfg.Client)
 	tok, err := s.config(p).Exchange(ctx, q.Get("code"), oauth2.VerifierOption(rec.verifier))
 	if err != nil {
-		return accessapi.ExternalAssertion{}, tokenRefusal(err)
+		return accessapi.ExternalAssertion{}, "", tokenRefusal(err)
 	}
 	id, err := s.identify(ctx, p, rec, tok)
 	if err != nil {
-		return accessapi.ExternalAssertion{}, err
+		return accessapi.ExternalAssertion{}, "", err
 	}
 	return accessapi.ExternalAssertion{
 		Provider: accessapi.ExternalProvider{Kind: accessapi.ExternalOAuth, Name: p.Name},
 		Username: id.username, Subject: id.subject, Email: id.email,
 		Revision: rec.revision,
-	}, nil
+	}, id.state, nil
 }

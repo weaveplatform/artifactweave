@@ -1061,6 +1061,9 @@ var envelopeExempt = map[envelopeKey]string{
 	// 44, XR-10), not an API envelope.
 	{"GET /artifactory/api/oauth2/loginResponse", 401}:      "the browser's sign-in failure page (XR-10)",
 	{"GET /artifactory/api/auth/oauth2/loginResponse", 401}: "the browser's sign-in failure page (XR-10)",
+	// A refused back-channel logout token answers the provider the error
+	// OpenID Connect Back-Channel Logout 1.0 section 2.8 gives.
+	{"POST /ui/native-login/oauth/{provider}/backchannel-logout", 400}: `Back-Channel Logout {"error":"invalid_request"}`,
 }
 
 // implementedHandwritten lists the hand-written routes with real handlers,
