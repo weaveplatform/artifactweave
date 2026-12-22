@@ -325,6 +325,7 @@ func TestUnitCheckProviders(t *testing.T) {
 		{"none", nil, true},
 		{"ui_callback", []Adapter{adapter(Route{"POST", "/ui/api/v1/auth/saml/loginResponse/{name}"})}, true},
 		{"oauth_paths", []Adapter{adapter(Route{"GET", oauthCallback}, Route{"GET", oauthCallbackLegacy})}, true},
+		{"saml_legacy_acs", []Adapter{adapter(Route{"POST", samlACSLegacy})}, true},
 		{"outside_ui", []Adapter{adapter(Route{"GET", "/artifactory/api/saml/loginResponse"})}, false},
 		{"root", []Adapter{adapter(Route{"GET", "/"})}, false},
 		{"prefix_trick", []Adapter{adapter(Route{"GET", "/uix/callback"})}, false},
@@ -488,5 +489,70 @@ func TestUnitRunTimeProviders(t *testing.T) {
 		if count != 1 || mounted != 1 {
 			t.Fatal("callback registrations", count, mounted)
 		}
+	}
+}
+
+// autoRedirecting is a provider whose AutoRedirect a test sets.
+type autoRedirecting struct {
+	*fakeProvider
+	auto bool
+}
+
+func (p *autoRedirecting) AutoRedirect(context.Context) bool { return p.auto }
+
+// TestUnitNativeLoginSSOAutoRedirect: a sign-in page whose only usable
+// provider asks to auto-redirect sends the browser straight to it, with the
+// browser and state cookies a chosen sign-in sets. With the flag off, a
+// second usable provider, a provider that cannot ask, a signed-in or an
+// approved page, or a redirect outside the provider's origins, the page is
+// what it was.
+func TestUnitNativeLoginSSOAutoRedirect(t *testing.T) {
+	f := &fakeLogin{page: accessapi.NativePage{Session: "cookie", CSRF: "csrf", Client: "npm", Browser: "b"}}
+	corp := &autoRedirecting{fakeProvider: saml("corp"), auto: true}
+	h, src, _ := ssoHandler(f, corp)
+	w := request(t, h, "GET", pagePath+"?request=b", "", "")
+	if w.Code != 303 || w.Header().Get("Location") != idpOrigin+"/authorize?state=state" {
+		t.Fatal("auto-redirect", w.Code, w.Header(), w.Body)
+	}
+	if c := cookieNamed(w, stateCookieName); c == nil || c.Value != "state-cookie" || c.SameSite != http.SameSiteLaxMode {
+		t.Fatal("state cookie", c)
+	}
+	if c := cookieNamed(w, cookieName); c == nil || c.Value != "cookie" {
+		t.Fatal("browser cookie", c)
+	}
+	if len(f.begun) != 1 || f.begun[0] != "saml:corp" {
+		t.Fatal("begun", f.begun)
+	}
+
+	listed := func(t *testing.T, what string) {
+		t.Helper()
+		w := request(t, h, "GET", pagePath+"?request=b", "", "")
+		if w.Code != 200 || w.Header().Get("Location") != "" {
+			t.Fatal(what, w.Code, w.Header())
+		}
+	}
+	corp.auto = false
+	listed(t, "flag off")
+	corp.auto = true
+	other := &autoRedirecting{fakeProvider: &fakeProvider{
+		ref: accessapi.ExternalProvider{Kind: accessapi.ExternalOAuth, Name: "gh"}, label: "GitHub", origins: []string{"https://github.example"},
+	}, auto: true}
+	src.set(corp, other)
+	listed(t, "two providers")
+	other.off = true
+	if w := request(t, h, "GET", pagePath+"?request=b", "", ""); w.Code != 303 {
+		t.Fatal("an unavailable second provider stopped the redirect", w.Code)
+	}
+	src.set(saml("plain"))
+	listed(t, "a provider without AutoRedirect")
+	src.set(corp)
+	f.page.User = "alice"
+	listed(t, "signed in")
+	f.page.User, f.page.Approved = "", true
+	listed(t, "approved")
+	f.page.Approved = false
+	corp.redirect = "https://evil.example/authorize"
+	if w := request(t, h, "GET", pagePath+"?request=b", "", ""); w.Code != 400 || cookieNamed(w, stateCookieName) != nil {
+		t.Fatal("redirect outside origins", w.Code, w.Header())
 	}
 }

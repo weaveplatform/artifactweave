@@ -636,6 +636,7 @@ func apiReviewPolicy(e *apiReviewOperation) {
 	apiReviewArchiveDiscovery(e)
 	apiReviewArchiveRestore(e)
 	apiReviewNativeLogin(e)
+	apiReviewSAMLLogin(e)
 	apiReviewLoggers(e)
 	apiReviewLDAPTest(e)
 	if served && e.OperationID == "reorderLdapSettings" {

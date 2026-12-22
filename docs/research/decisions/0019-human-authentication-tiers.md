@@ -32,7 +32,7 @@ Implementation sequence, governed by the
   permission and token consequences. SCIM is an identity lifecycle API, independent of
   the full web console.
 
-**Not delivered (owner: P21).** This phase owns SAML sign-in, OAuth sign-in, Crowd and HTTP-SSO; OAuth settings are stored ([OAUTH-01](https://github.com/weaveplatform/artifactweave/issues/2625)) and sign-in arrives with OAUTH-02 ([#2633](https://github.com/weaveplatform/artifactweave/issues/2633)).
+**Not delivered (owner: P21).** This phase owns OAuth sign-in, Crowd and HTTP-SSO; OAuth settings are stored ([OAUTH-01](https://github.com/weaveplatform/artifactweave/issues/2625)) and sign-in arrives with OAUTH-02 ([#2633](https://github.com/weaveplatform/artifactweave/issues/2633)).
 **Not delivered (owner: P22).** This phase owns SCIM.
 The Crowd settings are managed since CRWD-01
 ([#2626](https://github.com/weaveplatform/artifactweave/issues/2626)) at
@@ -42,9 +42,9 @@ password sealed and never returned; they are stored and inert, so Crowd login is
 internal password switch is untouched until it lands, which keeps the local-administrator
 fallback. The SAML settings are managed since SAML-01
 ([#2624](https://github.com/weaveplatform/artifactweave/issues/2624)), administrators only,
-and stored inert: no route signs anyone in and the internal password switch is never
-written; sign-in arrives with SAML-02
-([#2632](https://github.com/weaveplatform/artifactweave/issues/2632)). OAuth sign-in and SCIM currently answer `501`. HTTP SSO signs in the user a trusted
+and sign in through native login's approval page since SAML-02
+([#2632](https://github.com/weaveplatform/artifactweave/issues/2632)); see Implementation
+status. OAuth sign-in and SCIM currently answer `501`. HTTP SSO signs in the user a trusted
 reverse proxy names since HSSO-02
 ([#2635](https://github.com/weaveplatform/artifactweave/issues/2635),
 [research 05](../05-platform-identity-and-security-apis.md#http-sso-login)). LDAP
@@ -256,7 +256,19 @@ From [research 44](../44-external-identity-sessions-mfa.md#multi-factor-authenti
 - **SAML:** `github.com/crewjam/saml` `x/samlsp`, with `github.com/russellhaering/goxmldsig`
   at v1.6.1 or later, for its maintained SP flow and signature verification. The latest
   tag, v0.6.3, has no `x/` tree, so ruling R7 pins the commit infraweave uses,
-  `v0.6.4-0.20261113124236-7dcc89e61df7`, until a tag contains `x/`.
+  `v0.6.4-0.20261113124236-7dcc89e61df7`, until a tag contains `x/`. SAML-02
+  ([#2632](https://github.com/weaveplatform/artifactweave/issues/2632)) confirms that pin
+  with goxmldsig v1.6.1, beevik/etree v1.8.1, `code.dny.dev/ssrf` v0.3.0 and clockwork
+  v0.5.0. The 83 commits from v0.6.3 to it (to 2026-11-13) add `x/samlsp` and
+  `x/samlidp`, protocol-only SP and IdP APIs, and harden what SAML-02 relies on: per-provider
+  clock skew, a replay record that shares the Config's clock, SHA-1 refused in signatures
+  and signed metadata, AES-CBC and SHA-1 key transport refused by default, CBC padding
+  checked in constant time, the Response issuer required when signed or encrypted, the
+  Destination checked against the ACS host, a refusal of a Response from an IdP other than
+  the one asked (`WithExpectedIssuer`), `Assertion.SubjectKey`, AuthnRequests signed
+  whenever the metadata says so, internal errors logged instead of sent to the client, and
+  default HTTP clients that reach only public addresses. `x/samlsp`'s API may still change;
+  the exact pin is what makes depending on it acceptable.
 - **Human OIDC and OAuth:** `github.com/coreos/go-oidc/v3` v3.22.0 with
   `golang.org/x/oauth2`, for ID-token verification and back-channel logout; GitHub through
   x/oauth2's `endpoints.GitHub` plus its `/user` API.
@@ -316,6 +328,12 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   Access LDAP API and the descriptor), so disabling the last LDAP connection keeps the
   switch off while an external provider is enabled. Until a sign-in ticket registers its
   kind's source, none is registered and nothing changes.
+- SAML sign-in (SAML-02, [#2632](https://github.com/weaveplatform/artifactweave/issues/2632))
+  is implemented: the ACS and SP metadata routes exist only while native login is enabled,
+  no metadata transaction is open while a Response is verified or while ID-03's completion
+  runs, the replay record and the sign-in records are process-local (P35 shares them across
+  nodes), and an enabled setting counts toward the internal password default only while it
+  can sign users in ([research 05](../05-platform-identity-and-security-apis.md#saml-sign-in)).
 - Administrators set LDAP precedence with `POST /access/api/v1/ldap/settings/reorder`.
   The complete list of connection keys commits as one preference. Login and group
   synchronization try enabled directories in that order. Recent password logins
