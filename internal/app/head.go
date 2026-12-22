@@ -121,6 +121,7 @@ var handwrittenHeads = map[string]headAnswer{
 // that HeadAsGet leaves to what chi finds, each with what answers the HEAD.
 var headUnserved = map[string]string{
 	"/ui/native-login":                         "405 when enabled: no HEAD browser session mutation",
+	"/ui/native-login/sso/complete":            "405 when enabled: no HEAD consumption of an SSO completion",
 	"/ui/terraform/oauth2/authorize":           "405 when enabled: no HEAD approval admission",
 	"/artifactory/api/npm/{repoKey}/-/v1/done": "404 when authenticated: npm wildcard refuses HEAD without invoking poll",
 	// The JFrog Router is a Go service built on Traefik (the router's

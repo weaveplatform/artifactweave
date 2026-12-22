@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	artifactshttp "github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit"
@@ -87,6 +88,10 @@ func serve(
 	ready chan<- string,
 ) error {
 	log := rt.Logging.Logger("artifactweave")
+	adapters := signInAdapters()
+	if err := nativeloginhttp.CheckAdapters(adapters); err != nil {
+		return fmt.Errorf("native login sign-in adapters: %w", err)
+	}
 	limits, err := apilimit.New(rt.Store, cfg.API, nil)
 	if err != nil {
 		return fmt.Errorf("configure API limits: %w", err)
@@ -167,6 +172,8 @@ func serve(
 			CranArchiveMoverEnabled:        artifactsSettings.CranArchiveMoverEnabled,
 			HuggingFaceXetEnabled:          artifactsSettings.HuggingFaceXetEnabled,
 			GlobalEnvironmentLimit:         accessAPI.Settings.GlobalEnvironmentLimit,
+			SignInProviders:                signInProviders(rt.Store),
+			SignInAdapters:                 adapters,
 			Work:                           rt.Work,
 			RemoteHTTP:                     art.RemoteHTTP(),
 			RemoteSources:                  art.RemoteSources(),

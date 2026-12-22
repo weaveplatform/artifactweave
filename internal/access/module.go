@@ -59,6 +59,11 @@ type Deps struct {
 	// authenticator); nil leaves API().External nil. The LDAP bindings count
 	// its providers when a write leaves no connection enabled.
 	External accessapi.ExternalIdentities
+	// SSOProviders revalidates and signs out browser SSO sessions with their
+	// providers (the login HTTP adapter's Registered, which app wires over
+	// the same provider source the approval page lists); nil keeps sessions
+	// unchanged and logs nothing out.
+	SSOProviders accessapi.SSOProviders
 	// Tokens issues and revokes access tokens; nil leaves API().Tokens nil,
 	// which the token endpoints answer 501.
 	Tokens *token.Service
@@ -134,32 +139,73 @@ func New(d Deps) (*Module, error) {
 		m.api.External = d.External
 	}
 	if m.api.Authenticator != nil && m.api.Tokens != nil {
-		expiry := d.Settings.NativeLoginTokenExpiry
-		if expiry <= 0 {
-			expiry = 30 * 24 * time.Hour
-		}
-		m.api.NativeLogin = session.New(session.Deps{
-			Authenticate: func(ctx context.Context, name, password string) (kernel.Principal, error) {
-				return d.Authenticator.Basic(authn.WithUIRequest(ctx), name, password)
-			},
-			Store: d.Store, Auth: m.api.Authenticator, Authorizer: m.api.Authorizer, Tokens: m.api.Tokens,
-			Guard: m.api.Projects.Guard, Repository: d.NativeRepository, Now: d.Now,
-			Eligible: func(ctx context.Context, p kernel.Principal) error {
-				u, err := d.Store.Users().Get(ctx, model.FoldUsername(p.Name))
-				if err != nil {
-					return fmt.Errorf("browser account: %w", err)
-				}
-				// This flow implements local password approval, not an external
-				// identity or MFA challenge. Never turn recorded MFA into bypass.
-				if u.DisableUIAccess || u.MFA == model.MFAEnabled || u.Realm != "" && u.Realm != model.RealmInternal {
-					return accessapi.ErrNativeLogin
-				}
-				return nil
-			},
-			TokenExpiry: expiry,
-		})
+		m.api.NativeLogin = nativeLogin(d, m.api)
+		// Published normalised, so the HTTP adapter's session cookie lasts as
+		// long as the session it carries.
+		m.api.Settings.NativeLoginSessionIdle, m.api.Settings.NativeLoginSessionLifetime = sessionLifetimes(d.Settings)
 	}
 	return m, nil
+}
+
+// sessionLifetimes are the browser SSO session's idle and absolute
+// lifetimes, with 30m and 8h for a zero value, which only a module built
+// without config.Load sees. The numbers must match
+// config.DefaultNativeLoginSessionIdle and DefaultNativeLoginSessionLifetime.
+func sessionLifetimes(s accessapi.Settings) (idle, lifetime time.Duration) {
+	idle, lifetime = s.NativeLoginSessionIdle, s.NativeLoginSessionLifetime
+	if idle <= 0 {
+		idle = 30 * time.Minute
+	}
+	if lifetime <= 0 {
+		lifetime = 8 * time.Hour
+	}
+	return idle, lifetime
+}
+
+// approvalRealms are the realms whose stored users may approve a native
+// client login (research 44, XR-16): internal, LDAP and Crowd users through
+// the password form, SAML and OAuth users through an SSO session. HTTP SSO
+// has no session to approve from. "" is a user stored before realms were.
+var approvalRealms = map[string]bool{
+	"": true, model.RealmInternal: true, model.RealmLDAP: true, model.RealmCrowd: true,
+	model.RealmSAML: true, model.RealmOAuth: true,
+}
+
+// passwordRealms are the realms whose sign-in MFA covers (XR-23, decision
+// 21); a SAML or OAuth user relies on the IdP's MFA.
+var passwordRealms = map[string]bool{"": true, model.RealmInternal: true, model.RealmLDAP: true, model.RealmCrowd: true}
+
+// nativeLogin builds the browser approval service over api's bindings.
+func nativeLogin(d Deps, api accessapi.API) *session.Service {
+	expiry := d.Settings.NativeLoginTokenExpiry
+	if expiry <= 0 {
+		expiry = 30 * 24 * time.Hour
+	}
+	idle, lifetime := sessionLifetimes(d.Settings)
+	deps := session.Deps{
+		Authenticate: func(ctx context.Context, name, password string) (kernel.Principal, error) {
+			return d.Authenticator.Basic(authn.WithUIRequest(ctx), name, password)
+		},
+		Store: d.Store, Auth: api.Authenticator, Authorizer: api.Authorizer, Tokens: api.Tokens,
+		Guard: api.Projects.Guard, Repository: d.NativeRepository, Now: d.Now,
+		Eligible: func(ctx context.Context, p kernel.Principal) error {
+			u, err := d.Store.Users().Get(ctx, model.FoldUsername(p.Name))
+			if err != nil {
+				return fmt.Errorf("browser account: %w", err)
+			}
+			// ID-04 replaces the MFA refusal with a challenge on the password
+			// form. Until then recorded MFA is never turned into a bypass.
+			if u.DisableUIAccess || !approvalRealms[u.Realm] || u.MFA == model.MFAEnabled && passwordRealms[u.Realm] {
+				return accessapi.ErrNativeLogin
+			}
+			return nil
+		},
+		TokenExpiry: expiry, SSO: d.SSOProviders, SessionIdle: idle, SessionLifetime: lifetime,
+	}
+	if api.External != nil {
+		deps.PublishExternal = api.External.Publish
+	}
+	return session.New(deps)
 }
 
 // API returns the module's published surface: one binding of each access/api

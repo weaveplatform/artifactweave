@@ -31,9 +31,11 @@ func (*testStore) AfterCommit(_ context.Context, fn func()) { fn() }
 
 type testAuth struct {
 	accessapi.Authenticator
-	err        error
-	currentErr error
-	basicHook  func()
+	err         error
+	currentErr  error
+	basicHook   func()
+	currentHook func()
+	currents    atomic.Int64
 }
 
 func (a *testAuth) Basic(_ context.Context, name, password string) (kernel.Principal, error) {
@@ -52,6 +54,10 @@ func (a *testAuth) Basic(_ context.Context, name, password string) (kernel.Princ
 func (a *testAuth) Current(ctx context.Context, p kernel.Principal) (kernel.Principal, error) {
 	if ctx.Value(transactionKey{}) != true {
 		panic("identity outside transaction")
+	}
+	a.currents.Add(1)
+	if a.currentHook != nil {
+		a.currentHook()
 	}
 	if a.currentErr != nil {
 		return kernel.Principal{}, a.currentErr
@@ -105,6 +111,7 @@ type fixture struct {
 	authorizer                     *testAuthorizer
 	binding                        accessapi.NativeRepository
 	repoErr, guardErr, eligibleErr error
+	deps                           Deps
 }
 
 func setup(t *testing.T) *fixture {
@@ -117,24 +124,23 @@ func setup(t *testing.T) *fixture {
 		authorizer: &testAuthorizer{visible: true},
 		binding:    accessapi.NativeRepository{Key: "npm", Class: "local", Incarnation: "one", Project: "alpha"},
 	}
-	f.s = New(
-		Deps{
-			Store:       f.store,
-			Auth:        f.auth,
-			Tokens:      f.tokens,
-			Authorizer:  f.authorizer,
-			TokenExpiry: time.Hour,
-			Now:         func() time.Time { return f.now },
-			Guard: func(ctx context.Context) error {
-				if ctx.Value(transactionKey{}) != true {
-					t.Error("guard outside transaction")
-				}
-				return f.guardErr
-			},
-			Eligible:   func(context.Context, kernel.Principal) error { return f.eligibleErr },
-			Repository: func(context.Context, string) (accessapi.NativeRepository, error) { return f.binding, f.repoErr },
+	f.deps = Deps{
+		Store:       f.store,
+		Auth:        f.auth,
+		Tokens:      f.tokens,
+		Authorizer:  f.authorizer,
+		TokenExpiry: time.Hour,
+		Now:         func() time.Time { return f.now },
+		Guard: func(ctx context.Context) error {
+			if ctx.Value(transactionKey{}) != true {
+				t.Error("guard outside transaction")
+			}
+			return f.guardErr
 		},
-	)
+		Eligible:   func(context.Context, kernel.Principal) error { return f.eligibleErr },
+		Repository: func(context.Context, string) (accessapi.NativeRepository, error) { return f.binding, f.repoErr },
+	}
+	f.s = New(f.deps)
 	return f
 }
 
@@ -149,7 +155,7 @@ func start(t *testing.T, f *fixture, r accessapi.NativeRequest) accessapi.Native
 
 func login(t *testing.T, f *fixture, b string) accessapi.NativePage {
 	t.Helper()
-	p, e := f.s.Open(b, "")
+	p, e := f.s.Open(t.Context(), b, "", "")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -238,7 +244,7 @@ func TestUnitNativeLoginOneWinner(t *testing.T) {
 func TestUnitNativeLoginBindings(t *testing.T) {
 	f := setup(t)
 	st := start(t, f, npmRequest())
-	p, e := f.s.Open(st.Browser, "")
+	p, e := f.s.Open(t.Context(), st.Browser, "", "")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -254,7 +260,7 @@ func TestUnitNativeLoginBindings(t *testing.T) {
 		t.Fatal("unauthenticated consent")
 	}
 	p = login(t, f, st.Browser)
-	if _, err := f.s.Open(st.Browser, "copied-url-foreign-browser"); !errors.Is(err, accessapi.ErrNativeLogin) {
+	if _, err := f.s.Open(t.Context(), st.Browser, "copied-url-foreign-browser", ""); !errors.Is(err, accessapi.ErrNativeLogin) {
 		t.Fatal("foreign GET adopted authenticated session", err)
 	}
 	if _, e := f.s.Poll(t.Context(), st.Poll, "another-repository"); !errors.Is(e, accessapi.ErrNativeLogin) {
@@ -297,7 +303,7 @@ func TestUnitNativeLoginExpiryAndCapacity(t *testing.T) {
 	f = setup(t)
 	st = start(t, f, npmRequest())
 	f.now = f.now.Add(approvalLifetime)
-	if _, e := f.s.Open(st.Browser, ""); !errors.Is(e, accessapi.ErrNativeLogin) {
+	if _, e := f.s.Open(t.Context(), st.Browser, "", ""); !errors.Is(e, accessapi.ErrNativeLogin) {
 		t.Fatal(e)
 	}
 	if _, e := f.s.Poll(t.Context(), st.Poll, "npm"); !errors.Is(e, accessapi.ErrNativeLogin) {
@@ -363,7 +369,7 @@ func TestUnitNativeLoginRejectsNonPasswordIdentity(t *testing.T) {
 	for _, p := range []kernel.Principal{{Name: "alice", Anonymous: true, Password: true}, {Name: "alice", Identity: kernel.IdentityStored}, {Name: "alice", Password: true, Identity: kernel.IdentityTransient}} {
 		f := setup(t)
 		st := start(t, f, npmRequest())
-		page, err := f.s.Open(st.Browser, "")
+		page, err := f.s.Open(t.Context(), st.Browser, "", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -380,7 +386,7 @@ func TestUnitNativeLoginCurrentPolicy(t *testing.T) {
 			t.Run(stage+"/"+change, func(t *testing.T) {
 				f := setup(t)
 				st := start(t, f, npmRequest())
-				p, e := f.s.Open(st.Browser, "")
+				p, e := f.s.Open(t.Context(), st.Browser, "", "")
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -517,7 +523,7 @@ func TestUnitNativeLoginPollDuringBrowserWork(t *testing.T) {
 		t.Run(stage, func(t *testing.T) {
 			f := setup(t)
 			st := start(t, f, npmRequest())
-			p, err := f.s.Open(st.Browser, "")
+			p, err := f.s.Open(t.Context(), st.Browser, "", "")
 			if err != nil {
 				t.Fatal(err)
 			}

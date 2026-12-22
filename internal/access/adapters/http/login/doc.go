@@ -8,11 +8,15 @@
 //
 // Exact-origin form submissions, session-bound CSRF, npm start/poll requests,
 // Terraform authorization/code exchange and the access/api NativeLogin port.
+// The browser sign-in providers a Source lists per request, and the Adapters
+// that serve their IdP callbacks (provider.go: the port SAML-02, OAUTH-02 and
+// CRWD-02 implement).
 //
 // # Outputs
 //
 // Escaped server-rendered HTML without JavaScript, protected cookies,
 // no-store JSON and a code-only localhost redirect. No general console.
+// Registered, the accessapi.SSOProviders the access module injects.
 //
 // # References
 //
@@ -33,8 +37,10 @@
 //
 // # Status
 //
-// Implemented for #262: optional server-rendered npm/Terraform approval.
-// External identity providers and the full console remain separate work.
+// Implemented for #262: optional server-rendered npm/Terraform approval, and
+// for ID-03 (#2630): sign-in through external providers with a browser SSO
+// session. The providers' protocols (SAML-02, OAUTH-02, CRWD-02) and the full
+// console remain separate work.
 //
 // The npm JSON and browser/OAuth form limits are covered at their exact byte boundaries (#2363).
 package login

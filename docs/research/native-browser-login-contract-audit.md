@@ -302,6 +302,9 @@ Crowd, HTTP-SSO, MFA, SCIM, shared HA sessions or the P39 console.
   of this wave, not evidence that later P21 provider tasks are complete. Multi-node
   session consistency/failover remains P35 work unless this implementation explicitly
   undertakes and qualifies it; a bounded single-node claim must say so.
+- **External realms:** sign-in through SAML, OAuth and Crowd providers, the browser SSO
+  session and the realms that may approve are decided in
+  [research 44](44-external-identity-sessions-mfa.md#native-approval-through-an-external-identity).
 
 The original November 19 audit added only research and PKCE primitives. The #262
 implementation now follows [decision 0019](decisions/0019-human-authentication-tiers.md#native-approval-contract-262). Required client proof lives in

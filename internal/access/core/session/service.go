@@ -43,6 +43,20 @@ type Deps struct {
 	Repository   Repository
 	Now          func() time.Time
 	TokenExpiry  time.Duration
+	// PublishExternal publishes an external provider's verified assertion
+	// (accessapi.ExternalIdentities.Publish). It is called outside any
+	// transaction and with the service's mutex released. Nil refuses every
+	// external sign-in.
+	PublishExternal func(context.Context, accessapi.ExternalAssertion) (kernel.Principal, error)
+	// SSO revalidates and signs out browser SSO sessions with their provider;
+	// nil means providers that keep sessions unchanged, log nothing out and
+	// have no logout URL.
+	SSO accessapi.SSOProviders
+	// SessionIdle and SessionLifetime bound a browser SSO session: it ends
+	// once unused for SessionIdle or SessionLifetime after its sign-in
+	// (research 44, XR-11). The access module fills both; zero ends a
+	// session at once.
+	SessionIdle, SessionLifetime time.Duration
 }
 
 type approval struct {
@@ -52,6 +66,9 @@ type approval struct {
 	principal                         kernel.Principal
 	expires, codeExpires              time.Time
 	approved, busy                    bool
+	// sso is the key (cookie digest) of the browser SSO session that signed
+	// this approval in, or "" for a password sign-in or none.
+	sso string
 }
 
 // Service owns bounded approvals. It starts no goroutines. Short map operations
@@ -62,6 +79,13 @@ type Service struct {
 	d       Deps
 	mu      sync.Mutex
 	entries map[string]*approval
+	// pending and completions are external sign-ins in flight, keyed by the
+	// digest of their state and completion handles; sessions are browser
+	// SSO sessions keyed by the digest of their cookie. No map holds a usable
+	// capability, so a dump of them signs nobody in.
+	pending     map[string]*pendingSSO
+	completions map[string]*completedSSO
+	sessions    map[string]*browserSession
 }
 
 // New creates an empty process-local service. Dependencies must be fully bound
@@ -73,7 +97,13 @@ func New(d Deps) *Service {
 	if d.Authenticate == nil {
 		d.Authenticate = d.Auth.Basic
 	}
-	return &Service{d: d, entries: make(map[string]*approval)}
+	if d.SSO == nil {
+		d.SSO = noProviders{}
+	}
+	return &Service{
+		d: d, entries: make(map[string]*approval),
+		pending: make(map[string]*pendingSSO), completions: make(map[string]*completedSSO), sessions: make(map[string]*browserSession),
+	}
 }
 
 func secret() string         { return base64.RawURLEncoding.EncodeToString(randBytes()) }
@@ -107,12 +137,8 @@ func (s *Service) Start(ctx context.Context, r accessapi.NativeRequest) (accessa
 	b, p := secret(), secret()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for k, a := range s.entries {
-		if !a.busy && !s.d.Now().Before(a.expires) {
-			delete(s.entries, k)
-		}
-	}
-	if len(s.entries) >= maxApprovals {
+	s.purge()
+	if s.outstanding() >= maxApprovals {
 		return accessapi.NativeStart{}, accessapi.ErrNativeCapacity
 	}
 	s.entries[digest(b)] = &approval{request: r, binding: binding, browser: b, poll: p, expires: s.d.Now().Add(approvalLifetime)}
@@ -142,30 +168,15 @@ func (s *Service) current(browser string) (*approval, error) {
 	return a, nil
 }
 
-func page(a *approval) accessapi.NativePage {
-	return accessapi.NativePage{Session: a.cookie, CSRF: a.csrf, User: a.principal.Name, Client: a.request.Kind, Repository: a.request.Repository, Approved: a.approved}
-}
-
-// Open binds a form to an unpredictable cookie. A foreign cookie cannot adopt
-// an authenticated session, even when the browser capability is known.
-func (s *Service) Open(browser, cookie string) (accessapi.NativePage, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	a, err := s.current(browser)
-	if err != nil {
-		return accessapi.NativePage{}, err
+func (s *Service) page(a *approval) accessapi.NativePage {
+	p := accessapi.NativePage{
+		Session: a.cookie, CSRF: a.csrf, User: a.principal.Name, Client: a.request.Kind, Repository: a.request.Repository,
+		Approved: a.approved, Browser: a.browser,
 	}
-	if !same(cookie, a.cookie) {
-		// A copied browser URL is not the authenticated browser session. A GET
-		// with a foreign cookie must not sign that browser out or revoke its
-		// approved poll capability while the client is redeeming it.
-		if a.principal.Name != "" || a.approved {
-			return accessapi.NativePage{}, accessapi.ErrNativeLogin
-		}
-		a.cookie, a.csrf = secret(), secret()
-		a.principal = kernel.Principal{}
+	if bs := s.sessions[a.sso]; a.sso != "" && bs != nil {
+		p.Provider = bs.sso.Provider
 	}
-	return page(a), nil
+	return p
 }
 
 func (s *Service) claim(browser, cookie, csrf string) (*approval, error) {
@@ -193,8 +204,14 @@ func (s *Service) check(ctx context.Context, a *approval) (kernel.Principal, err
 	if err != nil {
 		return kernel.Principal{}, fmt.Errorf("native login current identity: %w", err)
 	}
-	if p.Anonymous || !p.Password || p.Identity != kernel.IdentityStored {
+	if p.Anonymous || !p.Password {
 		return kernel.Principal{}, accessapi.ErrNativeLogin
+	}
+	// An external provider's sign-in publishes a password principal with
+	// its revision proof, so it passes above. A transient user, which a
+	// provider without auto-creation signs in, is refused (decision 13).
+	if p.Identity != kernel.IdentityStored {
+		return kernel.Principal{}, accessapi.ErrNativeTransient
 	}
 	if err := s.d.Eligible(ctx, p); err != nil {
 		return kernel.Principal{}, fmt.Errorf("native login browser eligibility: %w", err)
@@ -241,9 +258,15 @@ func (s *Service) Login(ctx context.Context, browser, cookie, csrf, name, passwo
 	if !s.d.Now().Before(a.expires) {
 		return accessapi.NativePage{}, accessapi.ErrNativeLogin
 	}
+	if s.entries[digest(browser)] != a {
+		return accessapi.NativePage{}, accessapi.ErrNativeLogin
+	}
+	// A password sign-in replaces an SSO one: the approval no longer rests on
+	// that session, so the session's end must not unbind it.
+	s.unbind(a)
 	a.principal = p
 	a.cookie, a.csrf = secret(), secret()
-	return page(a), nil
+	return s.page(a), nil
 }
 
 // Consent grants only this client approval. Terraform receives a code, never a
@@ -254,15 +277,18 @@ func (s *Service) Consent(ctx context.Context, browser, cookie, csrf string, all
 		return "", err
 	}
 	defer func() { s.mu.Lock(); a.busy = false; s.mu.Unlock() }()
-	err = s.d.Store.Tx(ctx, func(ctx context.Context) error { _, e := s.check(ctx, a); return e })
+	use, err := s.recheckBound(ctx, a)
 	if err != nil {
 		return "", fmt.Errorf("native login consent: %w", err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.d.Now().Before(a.expires) {
+	// The approval may have been cancelled or unbound (a sign-out or a
+	// refusal on another approval of its session) while it was checked.
+	if !s.d.Now().Before(a.expires) || s.entries[digest(browser)] != a || a.sso != use.key || (use.key != "" && s.sessions[use.key] != use.bs) {
 		return "", accessapi.ErrNativeLogin
 	}
+	use.commit(s)
 	if !allow {
 		delete(s.entries, digest(browser))
 		if a.request.Kind == "terraform" {

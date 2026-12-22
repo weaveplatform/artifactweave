@@ -9,6 +9,7 @@ import (
 	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
@@ -60,7 +61,13 @@ func TestAccRuntimeAccessModule(t *testing.T) {
 	if snapshot.PackageOptions.Store == nil {
 		t.Error("the Debian snapshot work was given no store for a virtual repository's walk")
 	}
-	want := accessapi.Settings{AllowBasicAuthTokens: true, GlobalEnvironmentLimit: 7, NativeLoginTokenExpiry: 12 * time.Hour}
+	// testConfig leaves the SSO session lifetimes unset; the module publishes
+	// the lifetimes it applies, so the cookie's Max-Age matches the session.
+	want := accessapi.Settings{
+		AllowBasicAuthTokens: true, GlobalEnvironmentLimit: 7, NativeLoginTokenExpiry: 12 * time.Hour,
+		NativeLoginSessionIdle:     config.DefaultNativeLoginSessionIdle,
+		NativeLoginSessionLifetime: config.DefaultNativeLoginSessionLifetime,
+	}
 	if api.Settings != want {
 		t.Errorf("Access.Settings = %+v, want %+v from the configuration", api.Settings, want)
 	}

@@ -36,7 +36,12 @@ Decisions 18 to 21 were given on 2026-12-21 in answer to this page's review ques
 the REST route only, superseding decision 14), 19 (sign-in assertions only add groups
 unless 7.x has an explicit replace control; other removal is SCIM's, superseding the
 replace reading of decision 12), 20 (no linking to a stored administrator of any other
-realm) and 21 (MFA covers internal, LDAP and Crowd password sign-ins).
+realm) and 21 (MFA covers internal, LDAP and Crowd password sign-ins). Decisions 22 and 23
+were given on 2026-12-22 in review of ID-03
+([#2648](https://github.com/weaveplatform/artifactweave/pull/2648)): 22 (the flow binding
+is a Lax `aw_sso_state` cookie checked on the completion page, not a SameSite=None cookie
+checked at the callback; XR-14) and 23 (an approval already approved before a provider
+change fails at redemption, with no eager drop; XR-13).
 
 ## Scope and starting point
 
@@ -422,11 +427,14 @@ Then:
 
 **Provider changes (XR-13).** The LDAP rule is "a connection's change ends its logins,
 tokens and downloads at once" (ADR 0019, Constraints). For SSO **[I]**: a change, disable
-or delete of a provider's settings ends every SSO session it created and cancels every
-approval those sessions hold, pending or approved, at once, since the authority they rest
-on changed (unlike logout, which the person chose). Tokens already issued survive: they
-belong to stored users and are rechecked at each use against the user, not the provider.
-A transient user holds no token (XR-16).
+or delete of a provider's settings ends every SSO session it created and signs out every
+pending approval those sessions hold, at the next use of either, since the authority they
+rest on changed (unlike logout, which the person chose). An approval already approved is
+not dropped eagerly (owner decision 23): it stays until redemption, which rechecks the
+user against the provider's current settings revision (ID-02's proof), fails, and issues
+nothing, so no credential results either way. Tokens already issued survive: they belong
+to stored users and are rechecked at each use against the user, not the provider. A
+transient user holds no token (XR-16).
 
 ## Redirects, CSRF and the trusted origin
 
@@ -438,29 +446,35 @@ OAUTH-02 and ID-03:
   that origin, never another host; any other target is refused.
 - Starting a sign-in is a POST from the approval page with its CSRF value. It stores a
   single-use flow record (provider, the approval it resumes, the SHA-256 of a 32-byte
-  browser secret, the SAML request ID or the OAuth `state`'s SHA-256, the OIDC nonce, the
-  sealed PKCE verifier, the return path) that expires after 300 seconds, the lifetime of
-  Access's `security.saml.request.cache` (**Vendor**), and sets the browser secret in
-  `__Host-aw_sso_flow` (HttpOnly, Secure, `Path=/`, `Max-Age=300`, SameSite=None).
-  On the loopback HTTP origin #262 allows, browsers treat `localhost` as secure, so the
-  prefix and `Secure` still apply. SameSite=None is required because the SAML HTTP-POST binding returns by a cross-site
-  POST, which carries neither a Strict nor a Lax cookie; the secret alone is worth nothing
-  without its server record, and the record is consumed once.
+  browser secret, the SHA-256 of the `state` handle) that expires after 300 seconds, the
+  lifetime of Access's `security.saml.request.cache` (**Vendor**), and sets the browser
+  secret in `aw_sso_state` (HttpOnly, SameSite=Lax, `Path=/ui/`, `Max-Age=300`, Secure on
+  HTTPS). Provider adapters key the SAML request ID, OIDC nonce and PKCE verifier by the
+  state's digest.
 - OAuth `state` and SAML RelayState carry only the flow handle. The callback accepts the
-  answer only when the handle's record exists, is unexpired and unconsumed, the cookie's
-  hash matches it, and (SAML) `InResponseTo` equals its request ID and the issuer is the
-  provider's, or (OIDC) the nonce matches. The record is consumed before the provider's
-  answer is verified, so a replay fails. This binds the answer to the browser that started
-  it, which prevents login CSRF and session swapping.
+  answer only when the handle's record exists, is unexpired and unconsumed, and (SAML)
+  `InResponseTo` equals its request ID and the issuer is the provider's, or (OIDC) the
+  nonce matches. The record is consumed before the provider's answer is verified, so a
+  replay fails. The callback reads no cookie: it publishes the identity and answers 303 to
+  `/ui/native-login/sso/complete` with a single-use, one-minute completion handle.
+- The browser binding is checked on that completion page (owner decision 22): it consumes
+  the completion only when the request's `aw_sso_state` hashes to the flow record's
+  secret. The completion is a top-level GET, so a Lax cookie rides on it even after a
+  cross-site return, including the SAML HTTP-POST binding's cross-site POST to the
+  callback, which carries no Lax cookie and needs none. No SameSite=None cookie exists.
+  This is safe against login CSRF and session swapping: an attacker who completes a
+  sign-in and feeds the callback or completion URL to a victim's browser has published
+  only the attacker's own identity, and the victim's browser holds no matching
+  `aw_sso_state`, so the completion is refused and no session or consent results; a
+  victim's own flow cannot be finished in another browser for the same reason.
 - An unsolicited, IdP-initiated SAML response is refused with `303` to the SP-initiated
   sign-in, as ruling R8 and the infraweave reference rule. **Vendor:** JFrog documents
   only SP-initiated sign-in ("The Platform generates a SAML authentication request"), so
   no 7.x flow is lost. The `auto_redirect` setting has no effect on the approval page,
   which always shows its choices.
-- The callback answers 200 with a small HTML page carrying a same-origin link and a
-  `<meta http-equiv="refresh">` to the approval page, not a 303: a Strict `aw_sso_session`
-  set on a cross-site navigation is not sent on the redirect that follows it, but is on a
-  navigation the same-origin page starts.
+- The completion page renders consent itself and sets the Strict `aw_sso_session` there;
+  the consent form's POST is same-site, so it carries the cookie. No refresh page is
+  needed.
 - The approval page's `Content-Security-Policy` `form-action` widens from `'self'` to
   `'self'` plus each enabled provider's declared origins (SAML `login_url`, OAuth Auth
   URL), since browsers apply `form-action` to the redirect that follows the sign-in POST.
@@ -621,8 +635,8 @@ at its own `NONE` or `ENROLL`, and the secret never leaves the instance that hol
 | XR-10 | Identity-provider failure | Unreachable IdP, invalid or unsigned response, skew beyond 60 s, provider changed mid-flow: nothing published, no lock or suspension count, one 401 HTML page with no detail; a Crowd password refusal counts as a wrong password | Choice | [I] LDAP rule in research 05; ruling R8 skew | ID-02, ID-03, SAML-02, OAUTH-02, CRWD-02, HSSO-02 |
 | XR-11 | Browser SSO session lifetime, cookie and restart | 30 min idle and 8 h absolute, keys `native_login.session_idle` and `native_login.session_lifetime`; cookie `aw_sso_session`, 32-byte secret stored as SHA-256, HttpOnly, SameSite=Strict, Path=/ui/native-login, Secure on HTTPS, no __Host- prefix; restart ends sessions (R2); exists only while native_login is enabled (decision 16, 2026-12-21) | Choice | [I] 7.x documents none; frontend.session.timeMinutes is token refresh; decision 16 (#2616, 2026-12-21) | ID-03 |
 | XR-12 | Logout, issued tokens and provider logout | Ends the session and cancels its pending approvals; an approval already approved stays redeemable; issued tokens not revoked; SAML redirects to `logout_url`, no SLO messages; OIDC redirects to `end_session_endpoint` and accepts back-channel logout (VerifyLogout, each jti once); front-channel refused | Choice | [I] #262 kept; signed logout unsupported per https://docs.jfrog.com/administration/docs/saml-sso | ID-03, SAML-02, OAUTH-02 |
-| XR-13 | Effect of a provider change, disable or delete | Ends that provider's SSO sessions and cancels their pending and approved approvals at once; issued tokens survive and are rechecked against the user at use | Choice | [I] compared with the LDAP rule in ADR 0019 | ID-02, ID-03 |
-| XR-14 | Redirect, CSRF, flow binding and IdP-initiated SAML | URLs only from `native_login.origin`, return targets are paths on it; a CSRF-checked POST stores a single-use 300 s flow record bound to the SHA-256 of `__Host-aw_sso_flow` (SameSite=None); state and RelayState carry only its handle; InResponseTo, issuer and nonce checked; IdP-initiated answers 303 to SP-initiated sign-in; callback returns a same-origin refresh page; form-action widens to provider origins | Choice | [I] ruling R8; 300 s from security.saml.request.cache per https://docs.jfrog.com/installation/docs/supported-access-configurations | ID-03, SAML-02, OAUTH-02 |
+| XR-13 | Effect of a provider change, disable or delete | Ends that provider's SSO sessions and signs out their pending approvals at next use; an already-approved approval is not dropped but fails at redemption on the revision recheck (owner decision 23); issued tokens survive and are rechecked against the user at use | Choice | [I] compared with the LDAP rule in ADR 0019 | ID-02, ID-03 |
+| XR-14 | Redirect, CSRF, flow binding and IdP-initiated SAML | URLs only from `native_login.origin`, return targets are paths on it; a CSRF-checked POST stores a single-use 300 s flow record bound to the SHA-256 of `aw_sso_state` (SameSite=Lax); state and RelayState carry only its handle; InResponseTo, issuer and nonce checked; IdP-initiated answers 303 to SP-initiated sign-in; the callback reads no cookie and answers 303 to a completion page that requires the matching `aw_sso_state` and renders consent (owner decision 22); form-action widens to provider origins | Choice | [I] ruling R8; 300 s from security.saml.request.cache per https://docs.jfrog.com/installation/docs/supported-access-configurations | ID-03, SAML-02, OAUTH-02 |
 | XR-15 | Service-provider endpoints for configuring an IdP | SAML ACS `/ui/api/v1/auth/saml/loginResponse/<setting_name>` (legacy `/artifactory/ui/saml/loginResponse` answers 307 to it); SP entity ID the base URL, served as `native_login.origin`; OAuth redirect `/artifactory/api/oauth2/loginResponse` for every type; metadata at an artifactweave path | Vendor | https://docs.jfrog.com/administration/docs/saml-sso, https://docs.jfrog.com/administration/docs/oauth-sso, org.artifactory.ui.rest.resource.admin.security.saml.SamlLoginLogoutResource.loginResponse | ID-03, SAML-02, OAUTH-02 |
 | XR-16 | Which realms may approve npm and Terraform logins | Stored internal, LDAP and Crowd users through the password form, and stored users with a SAML or OAuth SSO session; transient users refused with a page message; HTTP SSO not offered (decision 13, 2026-12-21) | Choice | Decision 13 and decision 4 (#2616, 2026-12-21) | ID-03, ID-04 |
 | XR-17 | `mfaStatus` values and transitions | `NONE`, `ENROLL`, `VERIFY` as the source has them, not the documented `NONE, ENABLED, DISABLED`; on writes ENROLL, confirmed enrolment VERIFY, reset ENROLL, off NONE | Source | org.artifactory.security.UserMFAStatus, org.artifactory.security.SecurityServiceImpl.isMfaEnabled | ID-04 |
@@ -641,7 +655,7 @@ These are cases each ticket must prove, not runs this page performed.
 | Ticket | Negative and boundary cases |
 |---|---|
 | ID-02 | Each provider creates its realm (XR-01); auto-creation off leaves nothing stored and auto-join groups only (XR-02); a SAML transient NameID, a missing claim, an unverified Google email and a changed subject for a known username are refused (XR-03); a matching email never links, a stored internal or LDAP administrator's name is refused, a non-administrator's name links with its realm unchanged (XR-04); email refresh by realm and profile from the current setting (XR-05); unknown groups ignored, case differences not matched, a sent group added, a group the IdP stopped sending kept (XR-06); disabled, locked, invited and mid-flow-deleted users publish nothing (XR-07); an inert provider setting never writes the switch off, the last provider disabled writes it on (XR-08); the admin token and the switch recover with every IdP down (XR-09); IdP failures count toward no lock (XR-10); a provider change ends its sessions (XR-13). |
-| ID-03 | Session idle and absolute expiry at the boundary, restart ends sessions, cookie attributes and path (XR-11); logout cancels pending approvals, leaves an approved one redeemable and revokes no token (XR-12); a provider disable cancels pending and approved approvals (XR-13); a forged, replayed, expired or other-browser flow record, wrong RelayState or state, other-host return target and an IdP-initiated response (303) are refused, and Host or forwarded headers never change a URL (XR-14); SSO sign-in absent while native_login is off (XR-11); a transient user sees the refusal message, a disable_ui_access user is refused, LDAP and Crowd users approve through the form (XR-16). |
+| ID-03 | Session idle and absolute expiry at the boundary, restart ends sessions, cookie attributes and path (XR-11); logout cancels pending approvals, leaves an approved one redeemable and revokes no token (XR-12); a provider change signs out pending approvals and an approved one fails at redemption (XR-13); a forged, replayed, expired or other-browser flow record, wrong RelayState or state, other-host return target and an IdP-initiated response (303) are refused, and Host or forwarded headers never change a URL (XR-14); SSO sign-in absent while native_login is off (XR-11); a transient user sees the refusal message, a disable_ui_access user is refused, LDAP and Crowd users approve through the form (XR-16). |
 | ID-04 | Status transitions on, enrol, reset and off (XR-17); enrolment required at next sign-in, SSO users never challenged (XR-18, XR-23); Key URI exact, secret never returned twice or logged, unconfirmed secret not VERIFY, disable_ui_access cannot enrol (XR-19); codes one step either side accepted and two refused, a reused step refused, wrong codes lock (XR-20); reset by a non-administrator refused, by an unenrolled administrator accepted (XR-21); Basic, encrypted password and password token creation answer 403 for ENROLL and VERIFY users, wrong password 401, tokens unaffected (XR-22); the approval form asks for a code (XR-23); a federated peer's status and secret never overwrite the receiver's (XR-24). |
 | SAML-02 | ACS at the documented path and the 307 from the legacy one (XR-15); InResponseTo and issuer mismatches, replayed assertion, SHA-1, skew beyond 60 s refused (XR-10, XR-14); NameID rules (XR-03); groups exact and added only (XR-06); logout redirect to `logout_url` with no SLO message processed (XR-12). |
 | OAUTH-02 | One redirect path for every type (XR-15); state, nonce and PKCE bound to the flow record (XR-14); claims per type and verified email (XR-03); no groups mapped (XR-06); end-session redirect, back-channel logout with a reused jti refused, front-channel absent (XR-12). |

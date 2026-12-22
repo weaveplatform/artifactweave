@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"net"
 	"net/url"
@@ -77,6 +78,11 @@ const (
 	// DefaultNPMLoginTokenExpiry is the 30 days a token from npm login lasts
 	// on 7.x (KB 000006713: 2592000 s). An hourly login would be unusable.
 	DefaultNPMLoginTokenExpiry = 30 * 24 * time.Hour
+	// DefaultNativeLoginSessionIdle and DefaultNativeLoginSessionLifetime
+	// bound a browser SSO session [I] (research 44, XR-11): 7.x documents
+	// none. access.New falls back to the same numbers.
+	DefaultNativeLoginSessionIdle     = 30 * time.Minute
+	DefaultNativeLoginSessionLifetime = 8 * time.Hour
 )
 
 // Config is the application configuration. YAML tags are the file keys; the
@@ -426,6 +432,7 @@ func Default() Config {
 			MaxPublishSize: DefaultNPMMaxPublishSize,
 			NPMLogin:       NPMLogin{LoginTokenExpiry: DefaultNPMLoginTokenExpiry},
 		},
+		NativeLogin:  NativeLogin{SessionIdle: DefaultNativeLoginSessionIdle, SessionLifetime: DefaultNativeLoginSessionLifetime},
 		Environments: Environments{GlobalLimit: DefaultGlobalEnvironmentLimit},
 		AQLTimeout: AQLTimeout{
 			Query: DefaultAQLQueryTimeout, Streamed: DefaultAQLStreamedTimeout,
@@ -500,7 +507,9 @@ func loadFile(cfg *Config, path string) error {
 	// Strict decoding: the whole point of a typed file is that a typo is an
 	// error, not a default silently taking effect.
 	dec.KnownFields(true)
-	if err := dec.Decode(cfg); err != nil {
+	// An empty file, or one holding only comments, is a document with no
+	// keys: every default stands. The decoder reports it as io.EOF.
+	if err := dec.Decode(cfg); err != nil && !errors.Is(err, io.EOF) {
 		return fmt.Errorf("%w: %s: %w", ErrUnknownKey, path, err)
 	}
 	return nil
@@ -510,6 +519,8 @@ func loadFile(cfg *Config, path string) error {
 var keys = append(append(append(append(append([]string{
 	"native_login.enabled",
 	"native_login.origin",
+	"native_login.session_idle",
+	"native_login.session_lifetime",
 	"listen",
 	"base_url",
 	"data_dir",

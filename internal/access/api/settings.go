@@ -14,6 +14,9 @@ type Settings struct {
 	NativeLoginOrigin string
 	// NativeLoginTokenExpiry uses npm.login_token_expiry for shared approval tokens.
 	NativeLoginTokenExpiry time.Duration
+	// NativeLoginSessionIdle and NativeLoginSessionLifetime bound a browser
+	// SSO session (native_login.session_idle and native_login.session_lifetime).
+	NativeLoginSessionIdle, NativeLoginSessionLifetime time.Duration
 	// AllowBasicAuthTokens lets a password sent with Basic create tokens
 	// through POST /access/api/v1/tokens (token.allow_basic_auth); false
 	// refuses it, as Artifactory 7.x does by default.

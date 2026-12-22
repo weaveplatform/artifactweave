@@ -185,6 +185,22 @@ type RouterConfig struct {
 	// NativeLoginEnabled and NativeLoginOrigin configure optional browser approval.
 	NativeLoginEnabled bool
 	NativeLoginOrigin  string
+	// NativeLoginSessionIdle and NativeLoginSessionLifetime bound the browser
+	// SSO session of the test-built access module; zero means the defaults.
+	NativeLoginSessionIdle, NativeLoginSessionLifetime time.Duration
+	// NativeLoginNow is the test-built access module's approval clock; nil
+	// means time.Now.
+	NativeLoginNow func() time.Time
+	// External publishes external providers' sign-ins for the test-built
+	// access module; nil leaves its API().External nil. Production passes the
+	// runtime's through Access.
+	External accessapi.ExternalIdentities
+	// SignInProviders lists the approval page's external sign-in providers per
+	// request (ruling R15), and SignInAdapters serve their callbacks; both are
+	// used only while native login is enabled (owner decision 16). SAML-02,
+	// OAUTH-02 and CRWD-02 add theirs.
+	SignInProviders func(ctx context.Context) []nativeloginhttp.Provider
+	SignInAdapters  []nativeloginhttp.Adapter
 	// RequestLimits owns shared request rates and this process's concurrency
 	// permits. Nil disables limits for embedders; the application wires them.
 	RequestLimits *apilimit.Service
@@ -433,12 +449,15 @@ func withAccess(cfg RouterConfig) RouterConfig {
 	// New refuses only a nil store, which the check above excludes, so
 	// there is no error for New's callers to see.
 	if m, err := accessmodule.New(accessmodule.Deps{
-		Store: cfg.Store, Authenticator: cfg.Auth, Tokens: cfg.Tokens,
+		Store: cfg.Store, Authenticator: cfg.Auth, Tokens: cfg.Tokens, External: cfg.External,
 		NativeRepository:    nativeRepository(cfg.Store),
 		ProjectRepositories: repos.NewProjectRepositoryReader(cfg.Store),
+		SSOProviders:        nativeloginhttp.Registered{Source: cfg.SignInProviders, Log: cfg.Logger},
+		Now:                 cfg.NativeLoginNow,
 		Settings: accessapi.Settings{
 			NativeLoginEnabled: cfg.NativeLoginEnabled, NativeLoginOrigin: cfg.NativeLoginOrigin,
 			NativeLoginTokenExpiry: cfg.NPMLoginTokenExpiry,
+			NativeLoginSessionIdle: cfg.NativeLoginSessionIdle, NativeLoginSessionLifetime: cfg.NativeLoginSessionLifetime,
 			AllowBasicAuthTokens:   cfg.AllowBasicAuthTokens,
 			GlobalEnvironmentLimit: cfg.GlobalEnvironmentLimit,
 		},
@@ -948,7 +967,10 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	}
 	nativeLogin := nativeloginhttp.Handler{}
 	if cfg.Access.Settings.NativeLoginEnabled {
-		nativeLogin = nativeloginhttp.Handler{Service: cfg.Access.NativeLogin, Origin: cfg.Access.Settings.NativeLoginOrigin}
+		nativeLogin = nativeloginhttp.Handler{
+			Service: cfg.Access.NativeLogin, Origin: cfg.Access.Settings.NativeLoginOrigin,
+			Providers: cfg.SignInProviders, Adapters: cfg.SignInAdapters, SessionLifetime: cfg.Access.Settings.NativeLoginSessionLifetime,
+		}
 	}
 	mounted := append(artifactshttp.Protocols(artifactsDeps(cfg)), cfg.Protocols...)
 	if cfg.Auth != nil {
