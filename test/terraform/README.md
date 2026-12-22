@@ -176,6 +176,23 @@ search, which clears it with the manager DN; `tools/configurationproof` checks t
 `terraform destroy` the checkers require both settings, the connection and its sealed
 password to be gone.
 
+The required `enterprise-authentication` reference manages `platform_saml_settings`,
+`artifactory_oauth_settings` with one `github` provider, `platform_crowd_settings` and
+`platform_http_sso_settings`, all disabled: it proves each settings lifecycle, not sign-in.
+The driver applies, then applies again with `update` set, and after each
+`check-enterprise-authentication.py --check` reads every setting back from its own endpoint
+(`/access/api/v1/saml/Default`, `/artifactory/api/oauth`, `/access/api/v1/crowd` and
+`/access/api/v1/httpsso`) and requires that no answer carries the Crowd password or the
+OAuth client secret. After an empty plan it imports all four resources into a separate
+state (`-state`, so the default state stays for the shared plan and destroy) by `Default`,
+`oauth`, the Crowd `server_url` and the HTTP SSO `remote_user_request_variable`. That plan
+exits 0, or exits 2 when its only changes are the Crowd `password` and the OAuth
+`client_secret`, which the server never returns and the providers keep from state;
+`--import-plan` reads `terraform show -json` of it and fails on any other difference. After
+the destroy, `--deleted` requires SAML to answer 404, OAuth to read disabled with no
+provider, and Crowd and HTTP SSO, whose deletes send nothing, to read back as updated, and
+`--secrets` scans the driver's log, the server log and the data directory for either secret.
+
 The required `trashcan` reference applies pinned `artifactory_trashcan_config` in two
 revisions (off with 3 days, on with 0 days), and after each requires an empty refreshed plan
 and runs `check-trashcan.py`. That script reads the XML descriptor back and checks what a
