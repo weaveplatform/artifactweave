@@ -72,6 +72,9 @@
 // Every test runs against the Crowd model (accesstest.StartCrowd), never
 // live Crowd (owner decision 3): client_test.go's TestUnitCrowdClientFaults,
 // TestUnitCrowdClientProxy and TestUnitCrowdClientPolicy, and
-// revocation_test.go's TestUnitCrowdClientRevocation. The sign-in runs end
-// to end in test/server/access's crowd_sso_test.go.
+// revocation_test.go's TestUnitCrowdClientRevocation; login_test.go's
+// TestUnitCrowdLogin tests of core/crowd's Logins through this client; and
+// signin_test.go's TestUnitCrowdLoginCookieSignIn for the callback's,
+// revalidation's and sign-out's error branches. The sign-in runs end to
+// end in test/server/access's crowd_sso_test.go.
 package crowd
