@@ -17,7 +17,7 @@ import (
 )
 
 // The Access SAML settings (/access/api/v1/saml, SAML-01, research 05 "SAML
-// settings"). They are stored; sign-in arrives with SAML-02.
+// settings"), which SAML sign-in (SAML-02) reads.
 
 // samlTx runs fn for an administrator in one transaction under the
 // administration guard, rechecking inside it that the caller is still an
@@ -36,7 +36,7 @@ func (s AccessService) samlTx(ctx context.Context, fn func(context.Context, saml
 		return fmt.Errorf("saml: incomplete authority bindings: %w", kernel.ErrStore)
 	}
 	svc := saml.Service{
-		Configs: st.Configs(),
+		Configs: st.Configs(), Settings: st.Settings(),
 		// Read in the SAML write's own transaction, as bind_saml.go does.
 		LDAPGroups: func(ctx context.Context, name string) (bool, error) {
 			groups, err := ldap.Service{Configs: st.Configs()}.GroupSettings(ctx)
@@ -51,6 +51,9 @@ func (s AccessService) samlTx(ctx context.Context, fn func(context.Context, saml
 			return false, nil
 		},
 	}
+	// An enabled setting may write the internal password switch off
+	// (saml.Service), which this instance's logins then apply at once.
+	defer s.forgetPolicies()
 	return st.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // fn's errors are mapped by samlError
 		if err := st.Projects().Guard(ctx); err != nil {
 			return fmt.Errorf("saml: guard administration: %w", err)

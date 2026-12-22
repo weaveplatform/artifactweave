@@ -60,7 +60,15 @@ func App(t *testing.T, mutate func(*config.Config)) *app.Runtime {
 // chains to. The caller closes it.
 func OpenApp(t *testing.T, cfg config.Config, opts app.RuntimeOptions) *app.Runtime {
 	t.Helper()
-	rt, err := app.OpenRuntime(t.Context(), cfg, slog.New(slog.DiscardHandler), opts)
+	return OpenAppLogged(t, cfg, opts, slog.New(slog.DiscardHandler))
+}
+
+// OpenAppLogged is OpenApp with the runtime logging to logger, for a test
+// that searches the server log, such as for a secret that must never be in
+// it. The caller closes it.
+func OpenAppLogged(t *testing.T, cfg config.Config, opts app.RuntimeOptions, logger *slog.Logger) *app.Runtime {
+	t.Helper()
+	rt, err := app.OpenRuntime(t.Context(), cfg, logger, opts)
 	if err != nil {
 		t.Fatal(err)
 	}

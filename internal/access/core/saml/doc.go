@@ -1,11 +1,8 @@
 // Package saml holds the access module's SAML identity-provider settings:
 // the named settings that the Access SAML API and the descriptor's
 // security.samlSettings block share, the instance-wide SAML switch, their
-// validation, and the revisioned snapshot that SAML sign-in will read.
-//
-// Stored; sign-in arrives with SAML-02. Nothing in this package, or outside
-// it, reads a setting's enable_integration or the general enable switch, and
-// nothing signs anyone in or writes the internal password switch.
+// validation, the revisioned snapshot that SAML sign-in reads, and the
+// service provider's sealed signing key (SPKey).
 //
 // # Role
 //
@@ -13,14 +10,15 @@
 // /access/api/v1/saml through Service, and the module root binds access/api's
 // SAMLSettings, which the configuration descriptor applies through, over the
 // same Service, so both surfaces store one document per setting. The package
-// imports the standard library, the kernel, access/api, platform/configdoc and
-// platform/tx. The protocol adapter of SAML-02 is access/adapters/saml, which
+// imports the standard library, the kernel, access/api, platform/configdoc,
+// platform/settings and platform/tx. The protocol adapter of SAML-02 is access/adapters/saml, which
 // a core package never imports (decision 0044, dependency rules).
 //
 // # Inputs
 //
 //   - Service: the configuration document port, a lookup of LDAP group
-//     setting names, and for Snapshot the transaction runner and the
+//     setting names, the settings store for the internal-password default,
+//     and for Snapshot and SPKey the transaction runner and the
 //     administration guard; optionally the clock and the source of random
 //     revisions.
 //   - accessapi.SAMLChange: the fields a request or descriptor entry sets.
@@ -36,44 +34,52 @@
 //   - accessapi.SAMLGeneral: the instance switch; enabled until written.
 //   - accessapi.SAMLResult: each descriptor change's outcome.
 //   - Snapshot and Source: every setting with its revision, the general
-//     switch, and a revision for the set.
+//     switch and its revision, and a revision for the set; Current reads the
+//     same in its context's transaction.
+//   - SPKey: the service provider's RSA key and the certificate derived
+//     from it.
 //   - Refusals as *accessapi.SAMLInvalid (matching kernel.ErrInvalid),
 //     ErrExists (also kernel.ErrInvalid) and ErrNotFound; store failures
 //     wrapped, and kernel.ErrStore for a corrupt document.
 //
 // # Invariants
 //
-//   - No secret is stored: the certificate is public. SAML-02 adds the
-//     service-provider private key to the general document as a sealed secret.
+//   - The one secret is the service provider's key, sealed in the general
+//     document as sp_private_key, generated once in a guarded transaction
+//     that keeps a key already stored, and never returned. Storing it draws
+//     no revision, so the sign-in that needed it is not ended by it. The
+//     identity provider's certificate is public.
 //   - Every write of a setting draws a new random revision, so a client keyed
 //     by revision never reuses a setting after an update, or a delete and
 //     create of the same name. Applying the same descriptor again writes
 //     nothing and keeps the revision.
-//   - Settings stay inert: the service never writes the internal password
-//     switch, which JFrog disables by default when SSO is enabled. SAML-02
-//     owns that default together with the sign-in it replaces the passwords
-//     with.
-//   - Every method but Snapshot joins the transaction of its context; its
-//     callers hold the administration guard across their authority check and
-//     the write. Snapshot opens its own guarded transaction.
+//   - A write that leaves an enabled setting under the enabled general
+//     switch writes the internal password switch false, only if it was never
+//     written, as JFrog does when SSO is enabled; an administrator's value is
+//     kept.
+//   - Every method but Snapshot and SPKey joins the transaction of its
+//     context; its callers hold the administration guard across their
+//     authority check and the write. Snapshot and SPKey open their own
+//     guarded transactions.
 //   - Validation is complete before anything is stored, so a refused
 //     setting, or a descriptor with one, writes nothing.
 //
 // # References
 //
 //   - Research 05: docs/research/05-platform-identity-and-security-apis.md,
-//     "SAML settings".
+//     "SAML settings" and "SAML sign-in".
 //   - Research 06: docs/research/06-system-configuration-and-descriptor.md,
 //     the security section.
 //   - Decision 0019: docs/research/decisions/0019-human-authentication-tiers.md.
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md.
 //   - https://github.com/weaveplatform/artifactweave/issues/2624
+//   - https://github.com/weaveplatform/artifactweave/issues/2632
 //
 // # Status
 //
 // Implemented P21: SAML settings, the general switch, validation and the
-// revisioned Source (SAML-01, #2624); stored, sign-in arrives with SAML-02
-// (#2632).
+// revisioned Source (SAML-01, #2624); the SP key and the internal-password
+// default (SAML-02, #2632).
 //
 // # Testing
 //
@@ -81,6 +87,8 @@
 // TestUnitSAMLDefaults, TestUnitSAMLValidate (one bad value per rule, and
 // the accepted certificate forms), TestUnitSAMLLifecycle, TestUnitSAMLGeneral,
 // TestUnitSAMLPlanAndApply, TestUnitSAMLSnapshot and
-// TestUnitSAMLCorruptDocuments. The HTTP and descriptor surfaces are proved
+// TestUnitSAMLCorruptDocuments; spkey_test.go TestUnitSAMLSPKey,
+// TestUnitSAMLSPKeyCorrupt and TestUnitSAMLInternalPasswordDefault. The HTTP
+// and descriptor surfaces are proved
 // in test/server/access and internal/configuration/core/descriptor.
 package saml

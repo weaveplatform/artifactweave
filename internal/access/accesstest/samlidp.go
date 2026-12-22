@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"html"
@@ -78,6 +79,11 @@ type SAMLIdentity struct {
 	Format     saml.NameIDFormat
 	Attributes map[string][]string
 	Faults     []SAMLFault
+	// ACS, when set, is the assertion consumer service the Response is
+	// addressed to (its Destination and the assertion's Recipient) in place
+	// of the one the request named: a misdirected Response, signed and
+	// otherwise valid, which the service provider's metadata must list.
+	ACS string
 }
 
 // SAMLFault is a way the provider misbehaves for one sign-in, which a
@@ -241,6 +247,15 @@ func (p *SAMLProvider) serviceProvider(_ context.Context, entityID string) (*sam
 // EntityID is the provider's entity ID, its metadata URL.
 func (p *SAMLProvider) EntityID() string { return p.cfg.EntityID() }
 
+// Certificate is the provider's signing certificate as a PEM block, as an
+// administrator pastes it into a service provider's settings.
+func (p *SAMLProvider) Certificate() string {
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: p.cert.Raw}))
+}
+
+// SSOURL is the provider's single sign-on service, for both bindings.
+func (p *SAMLProvider) SSOURL() string { return p.URL() + "/sso" }
+
 // MetadataURL is where the provider serves its metadata.
 func (p *SAMLProvider) MetadataURL() string { return p.URL() + "/metadata" }
 
@@ -364,6 +379,11 @@ func (p *SAMLProvider) answer(ctx context.Context, req *samlidp.AuthnRequest, id
 	if has(FaultSAMLWrongInResponseTo) {
 		other := *req
 		other.ID = "id-" + randomToken()
+		req = &other
+	}
+	if id.ACS != "" {
+		other := *req
+		other.ACSURL = id.ACS
 		req = &other
 	}
 	subject := samlidp.Subject{

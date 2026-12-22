@@ -117,8 +117,8 @@
 //     manager passwords.
 //   - SAMLSettings, with SAMLSetting, SAMLChange, SAMLResult, SAMLGeneral and
 //     the refusal SAMLInvalid (saml.go): the SAML identity-provider settings
-//     the configuration descriptor plans and applies. They are stored; sign-in
-//     arrives with SAML-02.
+//     the configuration descriptor plans and applies, and which SAML-02's
+//     adapter (internal/access/adapters/saml) signs users in through.
 //   - OAuthSettings, with OAuthGeneral, OAuthProvider, OAuthChange,
 //     OAuthProviderChange, OAuthResult and its OAuthOutcome, and the refusal
 //     OAuthInvalid: the OAuth SSO settings the descriptor plans and applies
