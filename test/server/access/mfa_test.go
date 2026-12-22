@@ -460,6 +460,10 @@ func TestAccNativeLoginMFASQL(t *testing.T) {
 			// below can use the current step's without waiting 30 seconds.
 			enrolled := time.Now().Add(-30 * time.Second)
 			secret := s.enrol("browser-user", enrolled)
+			// The npm approval's step, which terraform replays. Recomputing
+			// time.Now there would cross a 30-second boundary now and then
+			// and hand terraform a fresh, valid step.
+			var approved time.Time
 
 			t.Run("npm", func(t *testing.T) {
 				b := newNativeBrowser(t, s.h)
@@ -484,7 +488,8 @@ func TestAccNativeLoginMFASQL(t *testing.T) {
 				if w := code("000000"); w.Code != 400 {
 					t.Fatal("wrong code", w.Code, w.Body)
 				}
-				w := code(totpCode(t, secret, time.Now()))
+				approved = time.Now()
+				w := code(totpCode(t, secret, approved))
 				if w.Code != 200 || !strings.Contains(w.Body.String(), "browser-user") {
 					t.Fatal("right code", w.Code, w.Body)
 				}
@@ -541,8 +546,11 @@ func TestAccNativeLoginMFASQL(t *testing.T) {
 				b.page = w.Header().Get("Location")
 				b.open()
 				b.login()
-				// The npm approval used the current step: it is refused.
-				w = b.request(http.MethodPost, b.page, url.Values{"csrf": {b.csrf}, "action": {"mfa"}, "code": {totpCode(t, secret, time.Now())}}.Encode(),
+				// The npm approval's step is refused, even inside the window.
+				if approved.IsZero() {
+					t.Fatal("npm did not approve")
+				}
+				w = b.request(http.MethodPost, b.page, url.Values{"csrf": {b.csrf}, "action": {"mfa"}, "code": {totpCode(t, secret, approved)}}.Encode(),
 					map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Origin": nativeOrigin})
 				if w.Code != 400 {
 					t.Fatal("a used step's code was accepted", w.Code, w.Body)
