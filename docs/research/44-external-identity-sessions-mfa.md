@@ -550,7 +550,8 @@ authentication applies to all users who sign in to the JFrog Platform with a use
 password, including internal, LDAP, and Crowd users. It does not apply to users who sign in
 through SSO (SAML, OAuth, or HTTP SSO)." ID-04 adds an artifactweave configuration key that
 mirrors `authenticators`, named in ID-04 with its own rationale; no vendor name is invented
-here.
+here. ID-04 named it `mfa.enabled` (a boolean, off by default): artifactweave has one
+authenticator, so a list would carry no choice.
 
 **Enrolment (XR-19).** **Vendor:** the user scans a QR code with Google Authenticator and
 completes enrolment with a code. JFrog documents no algorithm, digits, period or recovery
@@ -687,4 +688,6 @@ dated in the register. No row is left to the maintainer.
 `model.MFAStatus` name `ENABLED` and `DISABLED`, which 7.161.26 never writes (XR-17). The
 wire is unaffected today, since artifactweave always answers `NONE`;
 [#2638](https://github.com/weaveplatform/artifactweave/issues/2638) tracks the change for
-ID-04.
+ID-04, which made it: the spec and `model.MFAStatus` now name `NONE`, `ENROLL` and
+`VERIFY`. Until a capture records it, the reset answers 204 with no body, as the other
+admin actions on a user (`POST /access/api/v2/users/{username}/unlock`) do.

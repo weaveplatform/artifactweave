@@ -63,8 +63,9 @@ func TestUnitWithAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// MFA on, so the enrolment page, bound only then, is set too.
 	a, err := authn.NewAuthenticator(st.Users(), st.Settings(), authn.Options{
-		Hash: testHash, Tokens: tokens,
+		Hash: testHash, Tokens: tokens, MFA: true,
 	})
 	if err != nil {
 		t.Fatal(err)

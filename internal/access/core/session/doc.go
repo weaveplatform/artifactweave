@@ -60,6 +60,9 @@
 //
 // Implemented for #262, and for external identity providers by ID-03
 // (#2630). A browser login's token asks no BEFORE_CREATE_TOKEN worker
-// (HOOK-08, #2263). MFA challenges remain with ID-04 (#2631), and shared HA
-// sessions with P35.
+// (HOOK-08, #2263). ID-04 (#2631) added the MFA code step: a password
+// sign-in waits as pending until Deps.VerifyMFA accepts a code for the same
+// user (mfaUser), check's gate applies Deps.MFARequired on every recheck and
+// refuses on any error, and SSO sign-ins are exempt (XR-23); MFAPages is the
+// /ui/mfa enrolment page's state. Shared HA sessions remain with P35.
 package session

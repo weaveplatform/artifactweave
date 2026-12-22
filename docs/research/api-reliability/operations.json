@@ -323,6 +323,35 @@
     ]
   },
   {
+    "route": "DELETE /access/api/v1/auth/mfa/{username}/status",
+    "spec": "access.openapi.yaml",
+    "operation_id": "resetUserMFA",
+    "state": "implemented",
+    "contract": "Resets the user's multi-factor authentication. The user's TOTP secret is deleted and, while multi-factor authentication is enabled, the user must enrol again at the next browser sign-in; their mfaStatus reads ENROLL. Resetting a user who has not enrolled succeeds. Admin only; an administrator need not be enrolled to reset another user. Answers 204 with no body.",
+    "handler": "internal/access/adapters/http/access_identity.go: AccessService.ResetUserMFA",
+    "direct_calls": [
+      "httpkit.AdminOnly",
+      "s.deps.API.MFA.Reset",
+      "s.identityErr",
+      "s.internalError"
+    ],
+    "review_family": "identity",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:username: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "not a collection",
+    "evidence": [
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
+    ]
+  },
+  {
     "route": "DELETE /access/api/v1/aws/iam_role/{username}",
     "spec": "access.openapi.yaml",
     "operation_id": "deleteAwsIamRole",
@@ -3149,7 +3178,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "getCrowdConfiguration",
     "state": "implemented",
-    "contract": "Returns the Crowd settings, or the defaults before any write. Administrators only. The application password is never returned.",
+    "contract": "Returns the Crowd settings, or the defaults before any write. Administrators only. The application password is never returned. enable_integration is stored but inert until Crowd login lands.",
     "handler": "internal/access/adapters/http/crowd.go: AccessService.GetCrowdConfiguration",
     "direct_calls": [
       "accessgen.GetCrowdConfiguration200JSONResponse",
@@ -3901,7 +3930,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "getAllSamlSettings",
     "state": "implemented",
-    "contract": "Returns every SAML identity provider setting, by name, or an empty array. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.",
+    "contract": "Returns every SAML identity provider setting, by name, or an empty array. The settings are stored; sign-in arrives with SAML-02. Requires a platform admin.",
     "handler": "internal/access/adapters/http/saml.go: AccessService.GetAllSamlSettings",
     "direct_calls": [
       "s.samlError",
@@ -10548,6 +10577,7 @@
     "direct_calls": [
       "model.UserToLegacy",
       "s.adminStore",
+      "s.deps.API.MFA.Status",
       "s.identity",
       "s.identity().User",
       "s.identityErr",
@@ -14364,24 +14394,21 @@
     ]
   },
   {
-    "route": "GET /ui/api/v1/auth/saml/metadata/{name}",
-    "state": "implemented when native_login.enabled, the SAML general switch and the setting's enable_integration are on; 404 otherwise, read per request",
-    "handler": "internal/app/router.go: internal/access/adapters/saml.(*Service).metadata-fm",
-    "review_family": "saml-sign-in",
-    "effects": "reads the setting and the SP key, generating and storing the key once; the same document on every read until the setting or key changes",
-    "retry": "safe to repeat; HEAD answers the GET's headers",
-    "admission": "unauthenticated: the document is what the identity provider's administrator imports, and holds only public keys",
-    "pagination_execution": "not a collection; at most 1024 outstanding sign-in records of 5 minutes, and a process-local assertion replay record kept until each assertion expires",
+    "route": "GET /ui/mfa",
+    "state": "implemented when native_login.enabled and mfa.enabled; absent by default",
+    "handler": "internal/app/router.go: internal/access/adapters/http/login.Handler.mfaPage-fm",
+    "review_family": "native-client-approval",
+    "effects": "GET renders the sign-in form only; POST login writes an unconfirmed sealed TOTP secret shown once, confirm marks it confirmed and records the used step, five wrong codes end the session and each counts toward the lock policy",
+    "retry": "no Idempotency-Key; a lost answer to login is recovered by signing in again, which replaces the unconfirmed secret; a confirmed enrolment is reset by an administrator",
+    "admission": "explicit trusted canonical origin; exact Origin on every POST; password sign-in with the approval page's lock and eligibility (disable_ui_access refused, research 44 XR-19); Strict aw_mfa_session cookie plus CSRF for confirm and logout",
+    "pagination_execution": "not a collection; at most 1024 enrolment sessions of five minutes, lazy expiry, no transaction across password authentication or directory I/O",
     "evidence": [
-      "internal/access/adapters/saml/http.go",
-      "internal/access/adapters/saml/sp.go",
-      "internal/access/adapters/saml/identity.go",
-      "internal/access/core/saml/spkey.go",
-      "internal/app/saml_login_status_test.go",
-      "internal/access/adapters/saml/saml_test.go",
-      "internal/access/adapters/saml/login_test.go",
-      "test/server/access/saml_login_test.go",
-      "test/acceptance/features/native_login.feature",
+      "internal/access/core/session/mfa_page.go",
+      "internal/access/core/federated/mfa.go",
+      "internal/access/core/federated/totp.go",
+      "internal/access/adapters/http/login/mfa.go",
+      "internal/access/module.go",
+      "test/server/access/mfa_test.go",
       "docs/research/decisions/0019-human-authentication-tiers.md"
     ]
   },
@@ -16142,28 +16169,6 @@
       "internal/artifacts/adapters/sql/content_items.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
-    ]
-  },
-  {
-    "route": "HEAD /artifactory/ui/saml/loginResponse",
-    "state": "implemented when native_login.enabled, the SAML general switch and the setting's enable_integration are on; 404 otherwise, read per request",
-    "handler": "internal/access/adapters/saml/http.go: internal/access/adapters/saml.(*Service).Mount.func2",
-    "review_family": "saml-sign-in",
-    "effects": "answers 307 to that setting's ACS, which the browser posts the same form to; the record is left for that ACS; a state with no record answers 303 to the approval page",
-    "retry": "as the ACS: do not resubmit a Response; start a new sign-in",
-    "admission": "unauthenticated browser callback, 7.x's legacy ACS: only the RelayState's sign-in record, which this process made, chooses the setting; nothing in the unverified Response does",
-    "pagination_execution": "not a collection; at most 1024 outstanding sign-in records of 5 minutes, and a process-local assertion replay record kept until each assertion expires",
-    "evidence": [
-      "internal/access/adapters/saml/http.go",
-      "internal/access/adapters/saml/sp.go",
-      "internal/access/adapters/saml/identity.go",
-      "internal/access/core/saml/spkey.go",
-      "internal/app/saml_login_status_test.go",
-      "internal/access/adapters/saml/saml_test.go",
-      "internal/access/adapters/saml/login_test.go",
-      "test/server/access/saml_login_test.go",
-      "test/acceptance/features/native_login.feature",
-      "docs/research/decisions/0019-human-authentication-tiers.md"
     ]
   },
   {
@@ -17956,7 +17961,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "createSamlSetting",
     "state": "implemented",
-    "contract": "Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. An enabled setting signs users in through native login's approval page (SAML-02). Requires a platform admin.",
+    "contract": "Adds a SAML identity provider setting; a field left out takes its default. Answers 201 with the stored setting, and 400 when the name is taken or a field is invalid. The setting is stored; sign-in arrives with SAML-02. Requires a platform admin.",
     "handler": "internal/access/adapters/http/saml.go: AccessService.CreateSamlSetting",
     "direct_calls": [
       "accessgen.CreateSamlSetting201JSONResponse",
@@ -23752,28 +23757,6 @@
     ]
   },
   {
-    "route": "POST /artifactory/ui/saml/loginResponse",
-    "state": "implemented when native_login.enabled, the SAML general switch and the setting's enable_integration are on; 404 otherwise, read per request",
-    "handler": "internal/app/router.go: internal/access/adapters/saml.(*Service).legacyACS-fm",
-    "review_family": "saml-sign-in",
-    "effects": "answers 307 to that setting's ACS, which the browser posts the same form to; the record is left for that ACS; a state with no record answers 303 to the approval page",
-    "retry": "as the ACS: do not resubmit a Response; start a new sign-in",
-    "admission": "unauthenticated browser callback, 7.x's legacy ACS: only the RelayState's sign-in record, which this process made, chooses the setting; nothing in the unverified Response does",
-    "pagination_execution": "not a collection; at most 1024 outstanding sign-in records of 5 minutes, and a process-local assertion replay record kept until each assertion expires",
-    "evidence": [
-      "internal/access/adapters/saml/http.go",
-      "internal/access/adapters/saml/sp.go",
-      "internal/access/adapters/saml/identity.go",
-      "internal/access/core/saml/spkey.go",
-      "internal/app/saml_login_status_test.go",
-      "internal/access/adapters/saml/saml_test.go",
-      "internal/access/adapters/saml/login_test.go",
-      "test/server/access/saml_login_test.go",
-      "test/acceptance/features/native_login.feature",
-      "docs/research/decisions/0019-human-authentication-tiers.md"
-    ]
-  },
-  {
     "route": "POST /artifactweave/peer/v1/pair",
     "spec": "peer.openapi.yaml",
     "operation_id": "redeemPairing",
@@ -24726,24 +24709,21 @@
     ]
   },
   {
-    "route": "POST /ui/api/v1/auth/saml/loginResponse/{name}",
-    "state": "implemented when native_login.enabled, the SAML general switch and the setting's enable_integration are on; 404 otherwise, read per request",
-    "handler": "internal/access/adapters/saml/http.go: internal/access/adapters/saml.(*Service).Mount.func1",
-    "review_family": "saml-sign-in",
-    "effects": "consumes the sign-in record and hands the verified identity to the native login completion, which publishes it (ID-02) and approves the pending login; no transaction is open while the Response is verified",
-    "retry": "do not resubmit a Response: a consumed or unknown record answers 303 to the approval page, a replayed assertion is refused; start a new sign-in",
-    "admission": "unauthenticated browser callback; the ACS accepts only a Response to an AuthnRequest this process issued for that setting and revision (RelayState record, InResponseTo), signed by the setting's certificate with RSA-SHA256 or stronger, for this SP's entity ID and ACS, inside its conditions with 60 s of clock skew",
-    "pagination_execution": "not a collection; at most 1024 outstanding sign-in records of 5 minutes, and a process-local assertion replay record kept until each assertion expires",
+    "route": "POST /ui/mfa",
+    "state": "implemented when native_login.enabled and mfa.enabled; absent by default",
+    "handler": "internal/app/router.go: internal/access/adapters/http/login.Handler.mfaForm-fm",
+    "review_family": "native-client-approval",
+    "effects": "GET renders the sign-in form only; POST login writes an unconfirmed sealed TOTP secret shown once, confirm marks it confirmed and records the used step, five wrong codes end the session and each counts toward the lock policy",
+    "retry": "no Idempotency-Key; a lost answer to login is recovered by signing in again, which replaces the unconfirmed secret; a confirmed enrolment is reset by an administrator",
+    "admission": "explicit trusted canonical origin; exact Origin on every POST; password sign-in with the approval page's lock and eligibility (disable_ui_access refused, research 44 XR-19); Strict aw_mfa_session cookie plus CSRF for confirm and logout",
+    "pagination_execution": "not a collection; at most 1024 enrolment sessions of five minutes, lazy expiry, no transaction across password authentication or directory I/O",
     "evidence": [
-      "internal/access/adapters/saml/http.go",
-      "internal/access/adapters/saml/sp.go",
-      "internal/access/adapters/saml/identity.go",
-      "internal/access/core/saml/spkey.go",
-      "internal/app/saml_login_status_test.go",
-      "internal/access/adapters/saml/saml_test.go",
-      "internal/access/adapters/saml/login_test.go",
-      "test/server/access/saml_login_test.go",
-      "test/acceptance/features/native_login.feature",
+      "internal/access/core/session/mfa_page.go",
+      "internal/access/core/federated/mfa.go",
+      "internal/access/core/federated/totp.go",
+      "internal/access/adapters/http/login/mfa.go",
+      "internal/access/module.go",
+      "test/server/access/mfa_test.go",
       "docs/research/decisions/0019-human-authentication-tiers.md"
     ]
   },
@@ -25270,7 +25250,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "upsertCrowdConfiguration",
     "state": "implemented",
-    "contract": "Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. A write that enables the integration while the internal password switch has never been written turns internal passwords off, as 7.x does; a settings change ends every remembered Crowd login.",
+    "contract": "Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.",
     "handler": "internal/access/adapters/http/crowd.go: AccessService.UpsertCrowdConfiguration",
     "direct_calls": [
       "accessgen.UpsertCrowdConfiguration200JSONResponse",
@@ -25711,7 +25691,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "updateSamlGeneralSettings",
     "state": "implemented",
-    "contract": "Sets the instance-wide SAML switch and answers 204. Turning it off ends every SAML sign-in at the next request. Requires a platform admin.",
+    "contract": "Sets the instance-wide SAML switch and answers 204. The switch is stored; sign-in arrives with SAML-02. Requires a platform admin.",
     "handler": "internal/access/adapters/http/saml.go: AccessService.UpdateSamlGeneralSettings",
     "direct_calls": [
       "httpkit.BadRequestf",

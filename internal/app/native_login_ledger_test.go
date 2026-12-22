@@ -4,6 +4,10 @@ import "strings"
 
 func apiReviewNativeLogin(e *apiReviewOperation) {
 	_, path, _ := strings.Cut(e.Route, " ")
+	if path == "/ui/mfa" {
+		apiReviewMFAPage(e)
+		return
+	}
 	if path != "/ui/native-login" && path != "/ui/native-login/sso/complete" && path != "/ui/terraform/oauth2/authorize" && path != "/artifactory/api/oauth2/token" &&
 		path != "/artifactory/api/npm/{repoKey}/-/v1/login" &&
 		path != "/artifactory/api/npm/{repoKey}/-/v1/done" {
@@ -29,6 +33,25 @@ func apiReviewNativeLogin(e *apiReviewOperation) {
 		"test/server/access/native_login_test.go",
 		"test/server/access/native_login_sso_test.go",
 		"test/acceptance/features/native_login.feature",
+		"docs/research/decisions/0019-human-authentication-tiers.md",
+	}
+}
+
+// apiReviewMFAPage records the TOTP enrolment page (P21 ID-04).
+func apiReviewMFAPage(e *apiReviewOperation) {
+	e.Family = "native-client-approval"
+	e.State = "implemented when native_login.enabled and mfa.enabled; absent by default"
+	e.Admission = "explicit trusted canonical origin; exact Origin on every POST; password sign-in with the approval page's lock and eligibility (disable_ui_access refused, research 44 XR-19); Strict aw_mfa_session cookie plus CSRF for confirm and logout"
+	e.Pagination = "not a collection; at most 1024 enrolment sessions of five minutes, lazy expiry, no transaction across password authentication or directory I/O"
+	e.Effects = "GET renders the sign-in form only; POST login writes an unconfirmed sealed TOTP secret shown once, confirm marks it confirmed and records the used step, five wrong codes end the session and each counts toward the lock policy"
+	e.Retry = "no Idempotency-Key; a lost answer to login is recovered by signing in again, which replaces the unconfirmed secret; a confirmed enrolment is reset by an administrator"
+	e.Evidence = []string{
+		"internal/access/core/session/mfa_page.go",
+		"internal/access/core/federated/mfa.go",
+		"internal/access/core/federated/totp.go",
+		"internal/access/adapters/http/login/mfa.go",
+		"internal/access/module.go",
+		"test/server/access/mfa_test.go",
 		"docs/research/decisions/0019-human-authentication-tiers.md",
 	}
 }

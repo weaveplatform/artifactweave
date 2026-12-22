@@ -51,7 +51,7 @@ type ssoWorld struct {
 	corp   *accesstest.SignInProvider
 }
 
-func nativeSSOWorld(t *testing.T, db *appsql.Store) *ssoWorld {
+func nativeSSOWorld(t *testing.T, db *appsql.Store, tune ...func(*authn.Options)) *ssoWorld {
 	t.Helper()
 	ctx := t.Context()
 	support.Seed(t, db)
@@ -76,10 +76,14 @@ func nativeSSOWorld(t *testing.T, db *appsql.Store) *ssoWorld {
 		t.Fatal(err)
 	}
 	fed := accesstest.NewSignInProviders(t, db)
-	a, err := authn.NewAuthenticator(db.Users(), db.Settings(), authn.Options{
+	opts := authn.Options{
 		Hash: testHash, Tokens: tokens, APIRestrictions: db.APIRestrictions(),
 		External: fed.External(), Tx: db, Guard: db.Projects().Guard, Groups: db.Groups(),
-	})
+	}
+	for _, f := range tune {
+		f(&opts)
+	}
+	a, err := authn.NewAuthenticator(db.Users(), db.Settings(), opts)
 	if err != nil {
 		t.Fatal(err)
 	}

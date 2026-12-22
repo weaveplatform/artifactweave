@@ -85,5 +85,9 @@ var Module = dialect.Module{
 			Table: "tokens", Column: "secret", Purpose: purposeTokenSecret,
 			Keys: []string{"id"}, RowID: dialect.FirstKey,
 		},
+		{
+			Table: "user_mfa", Column: "secret", Purpose: purposeMFASecret,
+			Keys: []string{"user_name"}, RowID: dialect.FirstKey,
+		},
 	},
 }
