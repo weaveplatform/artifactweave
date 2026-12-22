@@ -257,7 +257,7 @@ func TestUnitNativeLoginCanonicalOriginBoundary(t *testing.T) {
 }
 
 func TestUnitNativeLoginBodyLimits(t *testing.T) {
-	h := Handler{Service: &fakeLogin{}, Origin: "https://login.example"}
+	h := Handler{Service: &fakeLogin{}, Origin: "https://login.example", MFA: &fakeMFAPage{}}
 	for _, tc := range []struct {
 		path, start, pad string
 		limit            int
@@ -265,6 +265,7 @@ func TestUnitNativeLoginBodyLimits(t *testing.T) {
 		{"/artifactory/api/npm/npm/-/v1/login", "{}", " ", npmLoginBodyLimit},
 		{pagePath + "?request=b", "action=login&csrf=c&padding=", "x", loginFormBodyLimit},
 		{tokenPath, "grant_type=authorization_code&padding=", "x", loginFormBodyLimit},
+		{mfaPath, "action=logout&csrf=c&padding=", "x", loginFormBodyLimit},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			body := tc.start + strings.Repeat(tc.pad, tc.limit-len(tc.start))
