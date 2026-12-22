@@ -315,6 +315,11 @@ func operationBodyRoutes() map[string]bodyRoute {
 			"internal/access/adapters/saml",
 			"TestUnitSAMLLoginAdapterRefusals",
 		),
+		"POST /artifactory/ui/saml/loginResponse": boundedBody(
+			"saml.MaxResponse",
+			"internal/access/adapters/saml",
+			"TestUnitSAMLLoginLegacyACS",
+		),
 		"POST /artifactory/api/npm/{repoKey}/-/v1/login": boundedBody(
 			"npmLoginBodyLimit",
 			"internal/access/adapters/http/login",

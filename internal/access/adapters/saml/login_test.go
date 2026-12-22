@@ -19,6 +19,7 @@ import (
 	dsig "github.com/russellhaering/goxmldsig"
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
+	"github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	samlsettings "github.com/weaveplatform/artifactweave/internal/access/core/saml"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx"
@@ -357,19 +358,29 @@ func (o *openTx) Tx(ctx context.Context, fn func(context.Context) error) error {
 
 // TestUnitSAMLLoginNoTransactionDuringIO: the snapshot and the SP key are
 // read in their own transactions, and none is open while package saml
-// verifies the Response (it reads the adapter's clock) or while Complete
-// runs.
+// verifies the Response (it reads the adapter's clock), while the
+// ldap_group_settings search asks the directory, or while Complete runs.
 func TestUnitSAMLLoginNoTransactionDuringIO(t *testing.T) {
 	var runner *openTx
 	clock := newSettableClock(time.Time{})
 	var reads, inTx atomic.Int32
+	dir := &fakeDirectory{}
 	w := newWorld(t, func(d *Deps, w *world) {
 		runner = &openTx{Runner: w.runner}
 		w.svc.Tx = runner
+		w.svc.LDAPGroups = func(context.Context, string) (bool, error) { return true, nil }
 		d.Settings = w.svc
 		d.Clock = dsig.NewFakeClock(clock)
+		d.LDAP = dir.groups()
 	})
-	w.create(w.setting("corp"))
+	dir.during = func() {
+		if runner.open.Load() != 0 {
+			t.Error("the LDAP group search ran inside a transaction")
+		}
+	}
+	ch := w.setting("corp")
+	ch.LDAPGroupSettings = &[]string{"teams"}
+	w.create(ch)
 	w.trust("corp", false)
 	a, state := w.signIn("corp", user())
 	clock.onNow = func() {
@@ -384,6 +395,9 @@ func TestUnitSAMLLoginNoTransactionDuringIO(t *testing.T) {
 		}
 	}
 	signedIn(t, w, w.post("corp", a).Code, state)
+	if len(dir.searched) != 1 {
+		t.Fatalf("searched %v", dir.searched)
+	}
 	if reads.Load() == 0 || inTx.Load() != 0 {
 		t.Fatalf("clock read %d times, %d inside a transaction", reads.Load(), inTx.Load())
 	}
@@ -623,11 +637,74 @@ func TestUnitSAMLLoginNameIDAttribute(t *testing.T) {
 	if p := w.provider("corp"); p.Label() != "corp" {
 		t.Fatal(p.Label())
 	}
-	if got := w.ad.Callbacks(); len(got) != 2 || got[0].Path != ACSPattern || got[1].Path != MetadataPattern ||
-		got[0].Method != http.MethodPost || got[1].Method != http.MethodGet {
+	want := []login.Route{
+		{Method: http.MethodPost, Path: ACSPattern},
+		{Method: http.MethodPost, Path: LegacyACSPattern},
+		{Method: http.MethodGet, Path: MetadataPattern},
+	}
+	if got := w.ad.Callbacks(); !slices.Equal(got, want) {
 		t.Fatal(got)
 	}
 	if New(Deps{}).log() == nil {
 		t.Fatal("no default logger")
+	}
+}
+
+// TestUnitSAMLLoginLegacyACS: 7.x's legacy ACS answers 307 to the ACS of
+// the setting the RelayState's sign-in went through, leaving the request
+// record for it, so the browser's repeated POST signs in. A state with no
+// record goes to the SP-initiated sign-in; a body that is not a Response,
+// or is too large, is refused as at the ACS.
+func TestUnitSAMLLoginLegacyACS(t *testing.T) {
+	w := newWorld(t)
+	w.create(w.setting("corp"))
+	w.create(w.setting("other"))
+	w.trust("corp", false)
+	a, state := w.signIn("corp", user())
+	form := a.Form().Encode()
+	rec := w.serve(http.MethodPost, LegacyACSPattern, "application/x-www-form-urlencoded", form)
+	if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != testOrigin+acsPrefix+"corp" {
+		t.Fatal("legacy ACS", rec.Code, rec.Header())
+	}
+	if _, n := w.last(); n != 0 {
+		t.Fatal("the legacy ACS completed a sign-in itself")
+	}
+	if rec := w.serve(http.MethodHead, LegacyACSPattern, "", ""); rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != http.MethodPost {
+		t.Fatal("HEAD", rec.Code, rec.Header())
+	}
+	signedIn(t, w, w.post("corp", a).Code, state)
+
+	unknown := url.Values{"SAMLResponse": {a.Form().Get("SAMLResponse")}, "RelayState": {"never-issued"}}
+	if rec := w.serve(http.MethodPost, LegacyACSPattern, "application/x-www-form-urlencoded", unknown.Encode()); rec.Code != http.StatusSeeOther ||
+		rec.Header().Get("Location") != testOrigin+nativePage {
+		t.Fatal("unsolicited", rec.Code, rec.Header())
+	}
+	for _, tc := range []struct {
+		name, body string
+		want       int
+	}{
+		{"no Response", "RelayState=" + state, http.StatusBadRequest},
+		{"not a form", "%zz", http.StatusBadRequest},
+		{"too large", "SAMLResponse=" + strings.Repeat("a", MaxResponse+1), http.StatusRequestEntityTooLarge},
+	} {
+		if rec := w.serve(http.MethodPost, LegacyACSPattern, "application/x-www-form-urlencoded", tc.body); rec.Code != tc.want {
+			t.Errorf("%s: %d, want %d", tc.name, rec.Code, tc.want)
+		}
+	}
+}
+
+// TestUnitSAMLLoginAutoRedirect: each provider asks the approval page to
+// auto-redirect exactly when its setting's auto_redirect is on.
+func TestUnitSAMLLoginAutoRedirect(t *testing.T) {
+	w := newWorld(t)
+	on := w.setting("on")
+	on.AutoRedirect = ptr(true)
+	w.create(on)
+	w.create(w.setting("off"))
+	for name, want := range map[string]bool{"on": true, "off": false} {
+		a, ok := w.provider(name).(login.AutoRedirector)
+		if !ok || a.AutoRedirect(t.Context()) != want {
+			t.Errorf("%s: auto-redirect %v, want %v", name, ok && a.AutoRedirect(t.Context()), want)
+		}
 	}
 }

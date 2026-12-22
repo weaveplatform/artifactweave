@@ -6,10 +6,10 @@ import (
 	samlsignin "github.com/weaveplatform/artifactweave/internal/access/adapters/saml"
 )
 
-// apiReviewSAMLLogin describes SAML-02's two browser callbacks (#2632).
+// apiReviewSAMLLogin describes SAML-02's three browser callbacks (#2632).
 func apiReviewSAMLLogin(e *apiReviewOperation) {
 	method, path, _ := strings.Cut(e.Route, " ")
-	if path != samlsignin.ACSPattern && path != samlsignin.MetadataPattern {
+	if path != samlsignin.ACSPattern && path != samlsignin.MetadataPattern && path != samlsignin.LegacyACSPattern {
 		return
 	}
 	e.Family = "saml-sign-in"
@@ -18,6 +18,11 @@ func apiReviewSAMLLogin(e *apiReviewOperation) {
 	e.Pagination = "not a collection; at most 1024 outstanding sign-in records of 5 minutes, and a process-local assertion replay record kept until each assertion expires"
 	e.Effects = "consumes the sign-in record and hands the verified identity to the native login completion, which publishes it (ID-02) and approves the pending login; no transaction is open while the Response is verified"
 	e.Retry = "do not resubmit a Response: a consumed or unknown record answers 303 to the approval page, a replayed assertion is refused; start a new sign-in"
+	if path == samlsignin.LegacyACSPattern {
+		e.Admission = "unauthenticated browser callback, 7.x's legacy ACS: only the RelayState's sign-in record, which this process made, chooses the setting; nothing in the unverified Response does"
+		e.Effects = "answers 307 to that setting's ACS, which the browser posts the same form to; the record is left for that ACS; a state with no record answers 303 to the approval page"
+		e.Retry = "as the ACS: do not resubmit a Response; start a new sign-in"
+	}
 	if method == "GET" {
 		e.Effects = "reads the setting and the SP key, generating and storing the key once; the same document on every read until the setting or key changes"
 		e.Retry = "safe to repeat; HEAD answers the GET's headers"

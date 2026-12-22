@@ -108,12 +108,32 @@ type signIn struct {
 }
 
 // newSignIn builds the adapters over st; SAML-02, OAUTH-02 and CRWD-02 each
-// add theirs here.
-func newSignIn(st *appsql.Store, native accessapi.Settings, log *slog.Logger) signIn {
+// add theirs here. directory serves SAML's ldap_group_settings lookup.
+func newSignIn(st *appsql.Store, native accessapi.Settings, directory ldap.Directory, log *slog.Logger) signIn {
 	return signIn{saml: samlsignin.New(samlsignin.Deps{
 		Settings: access.SAMLServiceOf(st), Origin: native.NativeLoginOrigin,
-		NativeLogin: native.NativeLoginEnabled, Log: log,
+		NativeLogin: native.NativeLoginEnabled, Log: log, LDAP: samlLDAPGroups(st, directory),
 	})}
+}
+
+// samlLDAPGroups is ldap_group_settings' lookup over st and d. Each read of
+// the LDAP settings is its own guarded transaction, as HTTP SSO's
+// httpSSOGroups reads them: a sign-in has no administrator whose authority
+// a transaction could recheck.
+func samlLDAPGroups(st *appsql.Store, d ldap.Directory) samlsignin.LDAPGroups {
+	svc := ldap.Service{Configs: st.Configs(), Tx: st, Guard: st.Projects().Guard}
+	sync := ldap.Sync{
+		Settings: svc, Directory: d, Users: st.Users(), Groups: st.Groups(),
+		Tx: func(ctx context.Context, fn func(context.Context) error) error {
+			return st.Tx(ctx, func(ctx context.Context) error {
+				if err := st.Projects().Guard(ctx); err != nil {
+					return err //nolint:wrapcheck // the guard names its refusal
+				}
+				return fn(ctx)
+			})
+		},
+	}
+	return samlsignin.LDAPGroups{Snapshot: svc.Snapshot, Search: sync.Search}
 }
 
 // providers lists the approval page's browser sign-in providers, read per

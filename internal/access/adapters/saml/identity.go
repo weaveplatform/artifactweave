@@ -23,9 +23,8 @@ import (
 //   - Groups: every value of group_attribute while sync_groups is on; off,
 //     the assertion reads no groups and memberships stay as they are.
 //
-// ldap_group_settings has no effect: 7.x applies it only under Access's
-// security.saml.synchronize-ldap-groups, default false, which artifactweave
-// has no key for (research 44, XR-06).
+// The groups ldap_group_settings finds are added after this, by the ACS
+// (ldapGroups), since that lookup asks a directory.
 func identity(st samlsettings.Setting, a *samlsp.Assertion, revision string) (accessapi.ExternalAssertion, error) {
 	out := accessapi.ExternalAssertion{
 		Provider: accessapi.ExternalProvider{Kind: accessapi.ExternalSAML, Name: st.Name},
@@ -111,7 +110,10 @@ func (p federatedProvider) Settings(ctx context.Context) (federated.Settings, er
 		Revision:         revisionOf(st, snap),
 		AutoCreate:       st.AutoUserCreation,
 		ProfileUpdatable: st.AllowUserToAccessProfile,
-		SyncGroups:       st.SyncGroups,
-		InternalEmail:    st.EmailAttribute != "",
+		// ldap_group_settings adds groups without sync_groups: in 7.x the
+		// LDAP lookup is its own switch, and group_attribute's values are
+		// read only under sync_groups (identity).
+		SyncGroups:    st.SyncGroups || len(st.LDAPGroupSettings) > 0,
+		InternalEmail: st.EmailAttribute != "",
 	}, nil
 }

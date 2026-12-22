@@ -25,9 +25,10 @@ import (
 const baseURLPlaceholder = "{baseUrl}"
 
 var (
-	_ login.Source   = (*Service)(nil).Providers
-	_ login.Adapter  = (*Service)(nil)
-	_ login.Provider = provider{}
+	_ login.Source         = (*Service)(nil).Providers
+	_ login.Adapter        = (*Service)(nil)
+	_ login.Provider       = provider{}
+	_ login.AutoRedirector = provider{}
 )
 
 // Providers is the login.Source of every SAML setting in a fresh snapshot,
@@ -64,6 +65,10 @@ func (p provider) Ref() accessapi.ExternalProvider {
 func (p provider) Label() string { return p.st.Name }
 
 func (p provider) Available(context.Context) bool { return enabled(p.st, p.snap, p.native) }
+
+// AutoRedirect is auto_redirect: the approval page goes straight to this
+// setting's IdP when it is the only provider offered (owner decision 31).
+func (p provider) AutoRedirect(context.Context) bool { return p.st.AutoRedirect }
 
 // Origins are login_url's origin and an absolute logout_url's. A {baseUrl}
 // logout URL is on this server's own origin, which form-action's 'self'
@@ -147,11 +152,15 @@ func logoutURL(raw, origin string) string {
 	return raw
 }
 
-// Callbacks are the ACS and the metadata route, both public: the IdP's
-// cross-site POST carries no credential, and an IdP administrator fetches
-// the metadata without one.
+// Callbacks are the ACS, 7.x's legacy ACS and the metadata route, all
+// public: the IdP's cross-site POST carries no credential, and an IdP
+// administrator fetches the metadata without one.
 func (s *Service) Callbacks() []login.Route {
-	return []login.Route{{Method: http.MethodPost, Path: ACSPattern}, {Method: http.MethodGet, Path: MetadataPattern}}
+	return []login.Route{
+		{Method: http.MethodPost, Path: ACSPattern},
+		{Method: http.MethodPost, Path: LegacyACSPattern},
+		{Method: http.MethodGet, Path: MetadataPattern},
+	}
 }
 
 // Mount registers the callbacks once per router; tests build many routers
@@ -164,6 +173,15 @@ func (s *Service) Mount(r chi.Router, complete login.Complete) {
 	}
 	s.mounted[r] = true
 	r.Post(ACSPattern, func(w http.ResponseWriter, r *http.Request) { s.acs(w, r, complete) })
+	r.Post(LegacyACSPattern, s.legacyACS)
+	// Under /artifactory, a method chi finds no route for falls through to
+	// the repository handlers, which answer 404; 7.x's @POST resource
+	// answers a HEAD 405, so this one does too. HEAD is no declared
+	// callback, so authentication still runs first.
+	r.Head(LegacyACSPattern, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Allow", http.MethodPost)
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	})
 	r.Get(MetadataPattern, s.metadata)
 }
 
@@ -307,7 +325,39 @@ func (s *Service) acs(w http.ResponseWriter, r *http.Request, complete login.Com
 		fail(err)
 		return
 	}
+	s.ldapGroups(ctx, st, &asserted)
 	complete(w, r, login.Completion{State: relay, Assertion: asserted}, nil)
+}
+
+// legacyACS answers 7.x's legacy ACS with 307 to the ACS of the setting
+// whose sign-in the RelayState names, as 7.x's
+// SamlLoginLogoutResource.loginResponse redirects (XR-15); a 307 has the
+// browser post the same form again. Only the request record, which this
+// process made at Redirect, chooses the setting: nothing in the unverified
+// Response does. A state with no record is the unsolicited case, sent to
+// the SP-initiated sign-in as the ACS sends it.
+func (s *Service) legacyACS(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxResponse)
+	if err := r.ParseForm(); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			refuse(w, http.StatusRequestEntityTooLarge, "the SAML Response is too large")
+			return
+		}
+		refuse(w, http.StatusBadRequest, "the request is not a SAML Response")
+		return
+	}
+	if r.PostForm.Get("SAMLResponse") == "" {
+		refuse(w, http.StatusBadRequest, "the request is not a SAML Response")
+		return
+	}
+	rec, ok := s.peek(r.PostForm.Get("RelayState"))
+	if !ok {
+		s.log().InfoContext(r.Context(), "saml: unsolicited Response at the legacy ACS sent to SP-initiated sign-in")
+		http.Redirect(w, r, s.d.Origin+nativePage, http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, s.d.Origin+acsPrefix+url.PathEscape(rec.name), http.StatusTemporaryRedirect)
 }
 
 // refusePlaintext refuses a Response with an Assertion child, which a

@@ -16105,6 +16105,28 @@
     ]
   },
   {
+    "route": "HEAD /artifactory/ui/saml/loginResponse",
+    "state": "implemented when native_login.enabled, the SAML general switch and the setting's enable_integration are on; 404 otherwise, read per request",
+    "handler": "internal/access/adapters/saml/http.go: internal/access/adapters/saml.(*Service).Mount.func2",
+    "review_family": "saml-sign-in",
+    "effects": "answers 307 to that setting's ACS, which the browser posts the same form to; the record is left for that ACS; a state with no record answers 303 to the approval page",
+    "retry": "as the ACS: do not resubmit a Response; start a new sign-in",
+    "admission": "unauthenticated browser callback, 7.x's legacy ACS: only the RelayState's sign-in record, which this process made, chooses the setting; nothing in the unverified Response does",
+    "pagination_execution": "not a collection; at most 1024 outstanding sign-in records of 5 minutes, and a process-local assertion replay record kept until each assertion expires",
+    "evidence": [
+      "internal/access/adapters/saml/http.go",
+      "internal/access/adapters/saml/sp.go",
+      "internal/access/adapters/saml/identity.go",
+      "internal/access/core/saml/spkey.go",
+      "internal/app/saml_login_status_test.go",
+      "internal/access/adapters/saml/saml_test.go",
+      "internal/access/adapters/saml/login_test.go",
+      "test/server/access/saml_login_test.go",
+      "test/acceptance/features/native_login.feature",
+      "docs/research/decisions/0019-human-authentication-tiers.md"
+    ]
+  },
+  {
     "route": "HEAD /artifactory/{repoKey:(?:[^a/][^/]*|a(?:[^p/][^/]*)?|ap(?:[^i/][^/]*)?|api[^/]+)}/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
     "handler": "internal/app/router.go: internal/artifacts/adapters/http/itemkit.(*Kit).GetItem-fm",
@@ -23687,6 +23709,28 @@
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "POST /artifactory/ui/saml/loginResponse",
+    "state": "implemented when native_login.enabled, the SAML general switch and the setting's enable_integration are on; 404 otherwise, read per request",
+    "handler": "internal/app/router.go: internal/access/adapters/saml.(*Service).legacyACS-fm",
+    "review_family": "saml-sign-in",
+    "effects": "answers 307 to that setting's ACS, which the browser posts the same form to; the record is left for that ACS; a state with no record answers 303 to the approval page",
+    "retry": "as the ACS: do not resubmit a Response; start a new sign-in",
+    "admission": "unauthenticated browser callback, 7.x's legacy ACS: only the RelayState's sign-in record, which this process made, chooses the setting; nothing in the unverified Response does",
+    "pagination_execution": "not a collection; at most 1024 outstanding sign-in records of 5 minutes, and a process-local assertion replay record kept until each assertion expires",
+    "evidence": [
+      "internal/access/adapters/saml/http.go",
+      "internal/access/adapters/saml/sp.go",
+      "internal/access/adapters/saml/identity.go",
+      "internal/access/core/saml/spkey.go",
+      "internal/app/saml_login_status_test.go",
+      "internal/access/adapters/saml/saml_test.go",
+      "internal/access/adapters/saml/login_test.go",
+      "test/server/access/saml_login_test.go",
+      "test/acceptance/features/native_login.feature",
+      "docs/research/decisions/0019-human-authentication-tiers.md"
     ]
   },
   {

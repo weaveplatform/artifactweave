@@ -32,12 +32,16 @@ const MaxResponse = 1 << 20
 // XR-15). ACSPattern is the 7.x ACS path; MetadataPattern is artifactweave's
 // own [I]. {name} selects the setting at request time, so a setting created
 // after start needs no new route.
+//
+// LegacyACSPattern is 7.x's older ACS, which names no setting: an IdP
+// configured with it is answered 307 to the setting's ACS (XR-15).
 const (
-	ACSPattern      = "/ui/api/v1/auth/saml/loginResponse/{name}"
-	MetadataPattern = "/ui/api/v1/auth/saml/metadata/{name}"
-	acsPrefix       = "/ui/api/v1/auth/saml/loginResponse/"
-	metadataPrefix  = "/ui/api/v1/auth/saml/metadata/"
-	nativePage      = "/ui/native-login"
+	ACSPattern       = "/ui/api/v1/auth/saml/loginResponse/{name}"
+	MetadataPattern  = "/ui/api/v1/auth/saml/metadata/{name}"
+	LegacyACSPattern = "/artifactory/ui/saml/loginResponse"
+	acsPrefix        = "/ui/api/v1/auth/saml/loginResponse/"
+	metadataPrefix   = "/ui/api/v1/auth/saml/metadata/"
+	nativePage       = "/ui/native-login"
 )
 
 // clockSkew is ruling R8's 60 s, set with WithClockSkew and never through
@@ -83,6 +87,10 @@ type Deps struct {
 	// Log receives refusals, by setting name and error class only; nil means
 	// slog.Default().
 	Log *slog.Logger
+	// LDAP finds a signed-in user's groups through a setting's
+	// ldap_group_settings. Its zero value finds none, and each named group
+	// setting is then skipped with a warning.
+	LDAP LDAPGroups
 }
 
 // Service is the SAML sign-in adapter of one process: the login.Source of
@@ -265,6 +273,18 @@ func (s *Service) remember(state string, rec record) {
 // take removes and returns the record of state; false when there is none
 // or it has expired. It is consumed before the Response is verified, so a
 // resubmitted Response finds no record (research 44, XR-14).
+// peek is the record kept under state, left in place for the ACS the
+// legacy route sends the browser on to.
+func (s *Service) peek(state string) (record, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rec, ok := s.records[sha256.Sum256([]byte(state))]
+	if !ok || !s.now().Before(rec.expires) {
+		return record{}, false
+	}
+	return rec, true
+}
+
 func (s *Service) take(state string) (record, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

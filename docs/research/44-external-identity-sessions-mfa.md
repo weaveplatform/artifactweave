@@ -471,7 +471,9 @@ OAUTH-02 and ID-03:
   sign-in, as ruling R8 and the infraweave reference rule. **Vendor:** JFrog documents
   only SP-initiated sign-in ("The Platform generates a SAML authentication request"), so
   no 7.x flow is lost. The `auto_redirect` setting has no effect on the approval page,
-  which always shows its choices.
+  which always shows its choices. Owner decision 31 later gave it one: with a single
+  provider offered, a SAML setting's `auto_redirect` sends the page straight to its IdP
+  (research 05, "SAML sign-in").
 - The completion page renders consent itself and sets the Strict `aw_sso_session` there;
   the consent form's POST is same-site, so it carries the cookie. No refresh page is
   needed.

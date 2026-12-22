@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -15,8 +17,9 @@ import (
 )
 
 const (
-	samlLoginACS      = "POST " + samlsignin.ACSPattern
-	samlLoginMetadata = "GET " + samlsignin.MetadataPattern
+	samlLoginACS       = "POST " + samlsignin.ACSPattern
+	samlLoginLegacyACS = "POST " + samlsignin.LegacyACSPattern
+	samlLoginMetadata  = "GET " + samlsignin.MetadataPattern
 )
 
 // samlLoginStatusRows cover the SAML sign-in callbacks (#2632, SAML-02), as
@@ -46,6 +49,11 @@ func samlLoginStatusRows() []statusCase {
 		{samlLoginACS, acs + "status", "", "form:SAMLResponse=bm90LXhtbA", 400},
 		{samlLoginACS, acs + "status", "", "form:" + unsolicited, 303},
 		{samlLoginACS, acs + "status", "", "form:SAMLResponse=" + strings.Repeat("A", samlsignin.MaxResponse), 413},
+		// The legacy ACS's 307 needs a sign-in this process started, which
+		// TestUnitSAMLLoginLegacyACS and TestAccSAMLLoginLegacyACS make.
+		{samlLoginLegacyACS, samlsignin.LegacyACSPattern, "", "form:RelayState=x", 400},
+		{samlLoginLegacyACS, samlsignin.LegacyACSPattern, "", "form:" + unsolicited, 303},
+		{samlLoginLegacyACS, samlsignin.LegacyACSPattern, "", "form:SAMLResponse=" + strings.Repeat("A", samlsignin.MaxResponse), 413},
 	}
 }
 
@@ -80,22 +88,51 @@ func tuneSAMLLogin(c *RouterConfig) {
 }
 
 var samlLoginStatusPart = statusPart{
-	handwritten: map[string]bool{samlLoginACS: true, samlLoginMetadata: true},
+	handwritten: map[string]bool{samlLoginACS: true, samlLoginLegacyACS: true, samlLoginMetadata: true},
 	rows:        samlLoginStatusRows, seed: seedSAMLLogin, tune: tuneSAMLLogin,
 }
 
-// samlLoginMatrixPart holds the callbacks to every principal: both are
+// samlLoginMatrixPart holds the callbacks to every principal: all are
 // public, so whatever credentials a caller sends, the answer is the one a
 // browser without them gets.
 var samlLoginMatrixPart = matrixPart{
 	rows: func() []matrixRow {
 		var out []matrixRow
 		for _, c := range samlLoginStatusRows() {
-			if c.expected == 200 || c.expected == 400 {
+			if c.expected == 200 || c.expected == 400 || c.expected == 303 {
 				out = append(out, matrixRow{route: c.route, path: c.path, body: c.body, who: noCredentials, ok: c.expected, open: true})
 			}
 		}
 		return out
 	},
 	seed: func(t *testing.T, f *matrixFixture) { seedSAMLLogin(t, f.db, nil) }, tune: tuneSAMLLogin,
+}
+
+// TestAccSAMLLoginLegacyACSHead: the legacy ACS is POST-only, as 7.x's
+// @POST resource is. Its POST is public; a HEAD is not a callback, so
+// authentication answers it first, and an authenticated HEAD gets 405
+// rather than the repository handlers' 404. It has no GET whose HEAD
+// handwrittenHeads could decide.
+func TestAccSAMLLoginLegacyACSHead(t *testing.T) {
+	h := statusFixture(t, false)
+	for _, tc := range []struct {
+		method, body string
+		creds        map[string]string
+		want         int
+	}{
+		{http.MethodHead, "", nil, http.StatusUnauthorized},
+		{http.MethodHead, "", basic("admin", "pw"), http.StatusMethodNotAllowed},
+		{http.MethodPost, "RelayState=x", nil, http.StatusBadRequest},
+	} {
+		r := httptest.NewRequestWithContext(t.Context(), tc.method, samlsignin.LegacyACSPattern, strings.NewReader(tc.body))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		for k, v := range tc.creds {
+			r.Header.Set(k, v)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		if rec.Code != tc.want || (rec.Code == http.StatusMethodNotAllowed && rec.Header().Get("Allow") != http.MethodPost) {
+			t.Errorf("%s %s as %v: %d %v, want %d", tc.method, samlsignin.LegacyACSPattern, tc.creds != nil, rec.Code, rec.Header(), tc.want)
+		}
+	}
 }

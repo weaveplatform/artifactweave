@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -25,12 +26,15 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	platformsettings "github.com/weaveplatform/artifactweave/internal/platform/settings"
+	"github.com/weaveplatform/artifactweave/pkg/containertest"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
 
 const (
 	samlACS      = "/ui/api/v1/auth/saml/loginResponse/"
 	samlMetadata = "/ui/api/v1/auth/saml/metadata/"
+	// samlLegacyACS is 7.x's older ACS, which names no setting.
+	samlLegacyACS = "/artifactory/ui/saml/loginResponse"
 )
 
 // lockedBuffer is a log sink the server's goroutines write concurrently.
@@ -63,13 +67,18 @@ type samlWorld struct {
 	open  bool
 	// wrap, when set, replaces the router's provider source.
 	wrap func(nativeloginhttp.Source) nativeloginhttp.Source
+	// ldapCA, when set, is the roots the LDAP client trusts.
+	ldapCA *x509.CertPool
 }
 
-func newSAMLWorld(t *testing.T, backend string) *samlWorld {
+func newSAMLWorld(t *testing.T, backend string, tune ...func(*samlWorld)) *samlWorld {
 	t.Helper()
 	cfg := ldapWorldConfig(t, backend)
 	cfg.NativeLogin.Enabled, cfg.NativeLogin.Origin = true, nativeOrigin
 	w := &samlWorld{t: t, cfg: cfg, idp: accesstest.StartSAMLIdP(t), log: &lockedBuffer{}, admin: basic("admin", "pw")}
+	for _, f := range tune {
+		f(w)
+	}
 	tr := http.DefaultTransport.(*http.Transport).Clone() //nolint:forcetypeassert // the standard library's
 	tr.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: w.idp.Primary.CertPool()}
 	w.client = &http.Client{Transport: tr}
@@ -117,7 +126,9 @@ func newSAMLWorld(t *testing.T, backend string) *samlWorld {
 // router over it.
 func (w *samlWorld) start() {
 	w.t.Helper()
-	w.rt = harness.OpenAppLogged(w.t, w.cfg, harness.AppOptions(), slog.New(slog.NewJSONHandler(w.log, nil)))
+	opts := harness.AppOptions()
+	opts.LDAPRootCAs = w.ldapCA
+	w.rt = harness.OpenAppLogged(w.t, w.cfg, opts, slog.New(slog.NewJSONHandler(w.log, nil)))
 	w.open = true
 	s := w.cfg.Access()
 	providers := w.rt.SignIn
@@ -792,24 +803,59 @@ func TestAccSAMLLoginSignOut(t *testing.T) {
 	})
 }
 
-// TestAccSAMLLoginAutoRedirect: research 44 XR-14 records that auto_redirect
-// has no effect on the approval page, so it is stored, read back, and the
-// page still offers the choice without redirecting.
+// TestAccSAMLLoginAutoRedirect: with one enabled SAML setting whose
+// auto_redirect is true, the approval page sends the browser straight to
+// its IdP, and the sign-in completes there (owner decision 31). Once a
+// second setting is enabled the page lists both; with the flag off it
+// lists the one.
 func TestAccSAMLLoginAutoRedirect(t *testing.T) {
 	eachBackend(t, func(t *testing.T, backend string) {
 		w := newSAMLWorld(t, backend)
 		p := w.plan("corp")
 		p.AutoRedirect = true
 		w.create(p)
+		w.trust("corp")
 		var got providerSAML
 		if err := json.Unmarshal([]byte(ldapCall(t, w.h, http.MethodGet, samlPath+"/corp", w.admin, "", http.StatusOK)), &got); err != nil || !got.AutoRedirect {
 			t.Fatal("auto_redirect not stored", got, err)
 		}
 		b := w.browser()
 		page := b.do(http.MethodGet, b.page, "", nil)
-		if page.Code != http.StatusOK || page.Header().Get("Location") != "" || !strings.Contains(page.Body.String(), "Sign in with corp") {
-			t.Fatal("auto_redirect redirected", page.Code, page.Header())
+		target := page.Header().Get("Location")
+		if page.Code != http.StatusSeeOther || !strings.HasPrefix(target, w.idp.Primary.SSOURL()+"?") {
+			t.Fatal("auto_redirect did not redirect", page.Code, page.Header(), page.Body)
 		}
+		w.idp.Primary.Queue(alice())
+		a, err := w.idp.Primary.SignIn(t.Context(), w.client, target)
+		if err != nil {
+			t.Fatal("IdP", err)
+		}
+		if rec := w.acs(b, "corp", a); rec.Code != http.StatusSeeOther {
+			t.Fatal("ACS", rec.Code, rec.Body)
+		}
+		if done := b.finish(); done.Code != http.StatusOK || !strings.Contains(done.Body.String(), "Signed in as alice via corp") {
+			t.Fatal("completion", done.Code, done.Body)
+		}
+
+		lists := func(what string, names ...string) {
+			t.Helper()
+			nb := w.browser()
+			page := nb.do(http.MethodGet, nb.page, "", nil)
+			if page.Code != http.StatusOK || page.Header().Get("Location") != "" {
+				t.Fatal(what, "redirected", page.Code, page.Header())
+			}
+			for _, n := range names {
+				if !strings.Contains(page.Body.String(), "Sign in with "+n) {
+					t.Fatal(what, "does not list", n, page.Body)
+				}
+			}
+		}
+		w.create(w.plan("second"))
+		lists("two settings", "corp", "second")
+		ldapCall(t, w.h, http.MethodDelete, samlPath+"/second", w.admin, "", http.StatusNoContent)
+		p.AutoRedirect = false
+		w.put(p)
+		lists("flag off", "corp")
 	})
 }
 
@@ -859,6 +905,78 @@ func TestAccSAMLLoginOriginsEnforced(t *testing.T) {
 		}
 		if len(w.idp.Primary.Requests()) != before {
 			t.Fatal("the IdP was asked")
+		}
+	})
+}
+
+// TestAccSAMLLoginLDAPGroups: a setting's ldap_group_settings adds the
+// groups the directory finds for the signed-in user, beside the asserted
+// ones. A second group setting, over a connection to a closed loopback
+// port, is skipped with a warning and the sign-in still succeeds, so no
+// container has to stop mid-test.
+func TestAccSAMLLoginLDAPGroups(t *testing.T) {
+	ep := containertest.OpenLDAP(t)
+	accesstest.SeedDirectory(t, ep)
+	accesstest.SeedDirectoryGroups(t, ep)
+	eachBackend(t, func(t *testing.T, backend string) {
+		w := newSAMLWorld(t, backend, func(w *samlWorld) { w.ldapCA = ep.CA })
+		ctx := t.Context()
+		ldapCall(t, w.h, http.MethodPost, "/access/api/v1/ldap/settings", w.admin,
+			ldapBody(ep, "corp", ep.TLSURL(ep.BaseDN), nil), http.StatusCreated)
+		ldapCall(t, w.h, http.MethodPost, "/access/api/v1/ldap/settings", w.admin,
+			ldapBody(ep, "closed", "ldaps://127.0.0.1:1/"+ep.BaseDN, nil), http.StatusCreated)
+		ldapCall(t, w.h, http.MethodPost, ldapGroups, w.admin, staticGroups, http.StatusCreated)
+		down := strings.Replace(strings.Replace(staticGroups, `"corp-groups"`, `"closed-groups"`, 1), `"enabled_ldap":"corp"`, `"enabled_ldap":"closed"`, 1)
+		ldapCall(t, w.h, http.MethodPost, ldapGroups, w.admin, down, http.StatusCreated)
+		if err := w.rt.Store.Groups().Create(ctx, accesstest.Group{Name: "developers", Realm: realmLDAP}); err != nil {
+			t.Fatal(err)
+		}
+		p := w.plan("corp")
+		p.LDAPGroupSettings = []string{"closed-groups", "corp-groups"}
+		w.create(p)
+		w.trust("corp")
+		w.samlSignIn(w.browser(), "corp", "alice", alice())
+		u, err := w.rt.Store.Users().Get(ctx, "alice")
+		if err != nil || !slices.Contains(u.Groups, "developers") || !slices.Contains(u.Groups, "Ops") {
+			t.Fatalf("published %+v %v", u, err)
+		}
+		owned, err := w.rt.Store.ExternalMemberships().Owned(ctx, "saml:corp", "alice")
+		if err != nil || !slices.Equal(owned, []string{"Ops", "developers"}) {
+			t.Fatal("provider-owned memberships", owned, err)
+		}
+		for _, want := range []string{`"msg":"saml: LDAP group search failed; skipped"`, `"ldap_group_setting":"closed-groups"`} {
+			if !strings.Contains(w.log.String(), want) {
+				t.Fatalf("log lacks %s:\n%s", want, w.log.String())
+			}
+		}
+	})
+}
+
+// TestAccSAMLLoginLegacyACS: an IdP configured with 7.x's legacy ACS,
+// /artifactory/ui/saml/loginResponse, is answered 307 to the setting's ACS,
+// where the browser's repeated POST signs alice in; with no sign-in
+// started, the legacy ACS sends the browser to the approval page.
+func TestAccSAMLLoginLegacyACS(t *testing.T) {
+	eachBackend(t, func(t *testing.T, backend string) {
+		w := newSAMLWorld(t, backend)
+		w.create(w.plan("corp"))
+		w.trust("corp")
+		b := w.browser()
+		a := w.samlChoose(b, "corp", alice())
+		form := map[string]string{"Content-Type": "application/x-www-form-urlencoded"}
+		rec := b.do(http.MethodPost, samlLegacyACS, a.Form().Encode(), form)
+		if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != nativeOrigin+samlACS+"corp" {
+			t.Fatal("legacy ACS", rec.Code, rec.Header(), rec.Body)
+		}
+		if rec := w.acs(b, "corp", a); rec.Code != http.StatusSeeOther || !strings.HasPrefix(b.complete, nativeOrigin+"/ui/native-login/sso/complete?c=") {
+			t.Fatal("ACS after the 307", rec.Code, rec.Header(), rec.Body)
+		}
+		if page := b.finish(); page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Signed in as alice via corp") {
+			t.Fatal("completion", page.Code, page.Body)
+		}
+		if rec := w.browser().do(http.MethodPost, samlLegacyACS, a.Form().Encode(), form); rec.Code != http.StatusSeeOther ||
+			rec.Header().Get("Location") != nativeOrigin+"/ui/native-login" {
+			t.Fatal("legacy ACS without a sign-in", rec.Code, rec.Header())
 		}
 	})
 }

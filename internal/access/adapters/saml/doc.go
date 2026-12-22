@@ -16,20 +16,24 @@
 //
 //   - Deps: the settings (Settings: the revisioned snapshot, in its own
 //     guarded transaction or the caller's, and the sealed SP key),
-//     native_login.enabled and native_login.origin, an optional clock and a
-//     logger.
-//   - The IdP's Response, posted to ACSPattern, and requests for the SP
-//     metadata at MetadataPattern.
+//     native_login.enabled and native_login.origin, the LDAP lookup behind
+//     ldap_group_settings (LDAPGroups), an optional clock and a logger.
+//   - The IdP's Response, posted to ACSPattern or 7.x's LegacyACSPattern,
+//     and requests for the SP metadata at MetadataPattern.
 //
 // # Outputs
 //
-//   - Service.Providers, the login.Source of one provider per setting, and
-//     Service itself, the login.Adapter of both routes.
+//   - Service.Providers, the login.Source of one provider per setting, each
+//     a login.AutoRedirector answering auto_redirect, and Service itself,
+//     the login.Adapter of the three routes.
 //   - FederatedSource, one federated.Provider per setting, read per call.
 //   - An accessapi.ExternalAssertion per verified Response, through
 //     login.Complete; a 303 to the approval page for an unsolicited one;
 //     404 for a missing or disabled setting, 400 for a body that is no SAML
-//     message and 413 above MaxResponse.
+//     message and 413 above MaxResponse; at the legacy ACS, 307 to the ACS
+//     of the setting the RelayState's request record names.
+//   - With ldap_group_settings, the groups each named LDAP group setting
+//     finds for the user, added to the assertion's.
 //
 // # Invariants
 //
@@ -44,9 +48,11 @@
 //   - A setting with use_encrypted_assertion refuses a plaintext assertion
 //     before parsing, and only such a setting's metadata publishes an
 //     encryption key.
-//   - No transaction is open while a Response is verified or complete runs:
-//     the snapshot and the SP key are read in their own short transactions
-//     first.
+//   - No transaction is open while a Response is verified, while the LDAP
+//     directory is searched or while complete runs: the snapshots and the SP
+//     key are read in their own short transactions first.
+//   - A group setting that is missing or a directory that cannot answer is
+//     skipped with a warning; the sign-in goes on.
 //   - Every URL is built from native_login.origin, the SP entity ID; the IdP
 //     URLs come only from login_url and logout_url, whose origins Origins
 //     lists.

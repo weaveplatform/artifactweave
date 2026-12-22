@@ -572,13 +572,13 @@ uses `github.com/crewjam/saml`'s `x/samlsp` at the pinned pseudo-version ADR 001
 | Method | Path | Status | Notes |
 |---|---|---|---|
 | POST | `/ui/api/v1/auth/saml/loginResponse/{name}` | 303 / 400 / 401 / 404 / 413 | the ACS **[J]** (the path JFrog's SAML SSO page gives); 404 for a missing or disabled setting; 413 over 1 MiB **[I]**; 303 to `/ui/native-login` for an unsolicited Response **[I]** |
+| POST | `/artifactory/ui/saml/loginResponse` | 307 / 303 / 400 / 413 | 7.x's legacy ACS (research 44 XR-15, owner decision 30): 307 to `/ui/api/v1/auth/saml/loginResponse/<name>` of the setting whose sign-in the RelayState names, so the browser posts the same form there; 303 to `/ui/native-login` when no sign-in this process started has that RelayState; HEAD answers 405, as 7.x's `@POST` resource does |
 | GET | `/ui/api/v1/auth/saml/metadata/{name}` | 200 / 404 | the SP metadata **[I]**: 7.x documents no SP metadata URL; HEAD answers as the GET |
 
-Both routes exist only while native login is enabled with a valid origin (owner decision
+The routes exist only while native login is enabled with a valid origin (owner decision
 16); then an anonymous caller meets authentication's 401 first, as on any unknown path.
-The legacy `/artifactory/ui/saml/loginResponse`, which 7.x answers with 307 to the ACS
-(research 44 XR-15), is not served: ID-03's adapters may mount only `/ui/` paths, and 7.x's
-target names no setting.
+7.x's legacy ACS redirects to an ACS that names no setting; here only the request record
+the sign-in left, never the unverified Response, chooses the setting **[I]**.
 
 - **Entity IDs.** The IdP is `service_provider_name` (JFrog's 7.161.13+ documentation): its
   metadata EntityID and the issuer every Response must name. The SP entity ID is
@@ -613,9 +613,16 @@ target names no setting.
   `group_attribute`. Publication, linking and groups are ID-02's (research 44 XR-01 to
   XR-06): the SAML realm, existing groups of exactly the asserted names, added only (owner
   decision 19), and a stored administrator's name refused (owner decision 20).
-  `ldap_group_settings` is stored with no effect (XR-06; 7.x needs
-  `security.saml.synchronize-ldap-groups`, default false, which artifactweave has no key
-  for).
+- **LDAP groups.** Each name in `ldap_group_settings` (owner decision 29) is resolved in one
+  snapshot of the LDAP settings, read in its own guarded transaction, and searched for the
+  signed-in username through LDAP-03's `Sync.Search` before completion, with no transaction
+  open while the directory answers. The groups found are added, under their lower-case
+  local names, beside the asserted ones and only added (owner decision 19); this works
+  without `sync_groups`, which governs `group_attribute` alone. A group setting the
+  snapshot lacks, or a directory that cannot answer, is skipped with a warning naming the
+  SAML and LDAP group settings, and the sign-in goes on. 7.x applies the lookup only under
+  `security.saml.synchronize-ldap-groups` (XR-06), which artifactweave has no key for; the
+  setting itself is the switch here.
 - **Transient users.** With `auto_user_creation` off, an unstored user signs in but cannot
   approve: ID-03's page says why (XR-16).
 - **Sessions.** The provider revision is the setting's revision and the general one's, so
@@ -625,8 +632,13 @@ target names no setting.
 - **Logout.** Sign-out redirects to `logout_url`, a leading `{baseUrl}` replaced by the
   origin, whose origin the provider lists so ID-03 may redirect there. No LogoutRequest is
   sent, unlike 7.x: the port carries no NameID or SessionIndex.
-- **Auto-redirect.** `auto_redirect` is stored with no effect: the approval page always
-  offers the choice (research 44 XR-14).
+- **Auto-redirect.** When exactly one provider is offered on the approval page and it is a
+  SAML setting whose `auto_redirect` is true, the page's GET starts that sign-in and answers
+  303 to the IdP, as choosing it would (owner decision 31, which replaces research 44 XR-14's
+  "no effect"). With a second enabled provider of any kind, or the flag off, the page lists
+  the providers. A page already signed in or approved is never redirected. While it
+  redirects, the page's password form is not reached **[I]**; turning `auto_redirect` off
+  restores it.
 - **Internal-password default.** A write that leaves an enabled setting under the enabled
   general switch writes `basic_authentication_enabled` false if it was never written, as
   7.104.5 ("Enabling single sign-on authentication now disables internal password

@@ -282,7 +282,7 @@ func openRuntime(
 	}
 	// One set of sign-in adapters per process: SAML's request and replay
 	// records must be the ones every router and the access module share.
-	signIns := newSignIn(st, cfg.Access(), logs.Logger("artifactweave.access"))
+	signIns := newSignIn(st, cfg.Access(), directory, logs.Logger("artifactweave.access"))
 	hotTier, coldTier := tiers(cfg, st)
 	hot, err := hotTier.open(ctx, st, log)
 	if err != nil {
