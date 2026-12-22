@@ -33,3 +33,23 @@ Feature: Native clients share optional browser approval
     And terraform is available
     When Terraform completes browser approval and initializes a protected backend
     Then the native approval token preserves permissions and is revocable
+
+  @npm @saml
+  Scenario: npm web login approves through SAML sign-in
+    Given the registry supports native browser approval through SAML
+    And the npm client can reach the registry
+    When npm completes browser approval and uses its stored credential
+    Then the native approval token preserves permissions and is revocable
+
+  @terraform @saml
+  Scenario: Terraform login.v1 approves through SAML sign-in
+    Given the registry supports native browser approval through SAML
+    And the npm client can reach the registry
+    And terraform is available
+    When Terraform completes browser approval and initializes a protected backend
+    Then the native approval token preserves permissions and is revocable
+
+  @saml
+  Scenario: A transient SAML user is refused native approval with a message
+    Given the registry supports native browser approval through SAML without user creation
+    Then a transient SAML user is refused native approval with a message

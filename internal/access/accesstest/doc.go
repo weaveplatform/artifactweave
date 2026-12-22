@@ -69,11 +69,14 @@
 //   - The permission, user and group wire converters for bundled-schema
 //     contract tests, forwarded to the access model.
 //   - StartSAMLIdP: a pair, Primary and Other, of SAMLProvider, which serves
-//     signed metadata (Metadata, MetadataURL), answers AuthnRequests by
-//     HTTP-Redirect or HTTP-POST (SignIn), records them (Requests), answers
-//     IdP-initiated Responses (Unsolicited), and injects SAMLFaults:
-//     wrong-signature, wrapped-assertion, wrong-issuer, wrong-audience,
-//     expired, replayed-assertion, wrong-in-response-to, unsigned and sha1.
+//     signed metadata (Metadata, MetadataURL), names what a service
+//     provider's settings need (EntityID, SSOURL, Certificate), answers
+//     AuthnRequests by HTTP-Redirect or HTTP-POST (SignIn), records them
+//     (Requests), answers IdP-initiated Responses (Unsolicited), addresses a
+//     Response to another listed ACS (SAMLIdentity.ACS), and injects
+//     SAMLFaults: wrong-signature, wrapped-assertion, wrong-issuer,
+//     wrong-audience, expired, replayed-assertion, wrong-in-response-to,
+//     unsigned and sha1.
 //   - StartIssuer: a pair, Primary and Other, of OIDCProvider, with
 //     discovery, a JWKS with x5c and x5t#S256, the code flow with PKCE,
 //     userinfo, Rotate, Requests and SignIn, and the Faults wrong-nonce,
