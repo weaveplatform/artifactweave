@@ -167,13 +167,17 @@ sign-in tickets (SAML-02, OAUTH-02, CRWD-02) add the protocols.
   already approved redeemable and revokes no issued token. SAML redirects to `logout_url`
   without Single Logout messages; OIDC redirects to `end_session_endpoint` and accepts
   back-channel logout; front-channel logout is refused.
-- **Provider changes** (XR-13): end that provider's sessions and cancel their pending and
-  approved approvals at once; issued tokens survive.
+- **Provider changes** (XR-13): end that provider's sessions and sign out their pending
+  approvals; an approval already approved is not dropped but fails at redemption, whose
+  recheck sees the changed settings revision, so nothing is issued (owner decision 23);
+  issued tokens survive.
 - **Redirects and CSRF** ([XR-14](../44-external-identity-sessions-mfa.md#redirects-csrf-and-the-trusted-origin)): every URL
   from `native_login.origin`; a single-use, 300-second flow record bound to the
-  `__Host-aw_sso_flow` cookie (SameSite=None, so the SAML HTTP-POST binding returns with
-  it); `state` and RelayState carry only its handle; IdP-initiated SAML answers 303 to the
-  SP-initiated flow.
+  `aw_sso_state` cookie (SameSite=Lax); `state` and RelayState carry only its handle;
+  IdP-initiated SAML answers 303 to the SP-initiated flow. The binding is checked on the
+  completion page, not at the callback (owner decision 22): a forged or fed callback
+  publishes only the attacker's own identity, and the victim's browser, holding no
+  matching `aw_sso_state`, has its completion refused.
 - **Endpoints** (XR-15): the SAML ACS at `/ui/api/v1/auth/saml/loginResponse/<setting_name>`
   and the OAuth redirect at `/artifactory/api/oauth2/loginResponse`, as 7.x documents them.
 - **Approval eligibility** ([XR-16](../44-external-identity-sessions-mfa.md#native-approval-through-an-external-identity)):
@@ -196,9 +200,8 @@ Implemented by ID-03 (#2630):
   (five minutes), publishes the assertion and answers 303 to the completion page with a
   single-use, one-minute completion handle. That page consumes the handle only with the
   matching `aw_sso_state`, which a Lax cookie still rides on after a cross-site return, so
-  a completion fed to another browser (login CSRF) is refused. This differs from XR-14's
-  `__Host-aw_sso_flow` (SameSite=None) checked at the callback: the check moves to the
-  completion page, where no cross-site POST is involved.
+  a completion fed to another browser (login CSRF) is refused. No SameSite=None cookie
+  is used (owner decision 22).
 - **Bounds.** Approvals, pending sign-ins and completions share 1,024 entries; sessions have
   their own 1,024; one session signs in at most 64 approvals at a time.
 - **Rechecks.** Every `Open` and `Consent` of an SSO-signed approval asks the provider's

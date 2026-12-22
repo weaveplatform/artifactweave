@@ -385,6 +385,25 @@ func TestAccNativeLoginSSOSQL(t *testing.T) {
 				}
 				w.noTokens()
 			})
+			// XR-13 (owner decision 23): an approval already approved is not
+			// dropped when its provider's settings change; redemption rechecks
+			// the user against the provider's current revision and fails.
+			t.Run("approved_then_provider_changed", func(t *testing.T) {
+				w := nativeSSOWorld(t, newStore(t))
+				b := w.npm()
+				b.signIn(w.corp)
+				if rec := b.approve(); rec.Code != 200 {
+					t.Fatal("consent", rec.Code, rec.Body)
+				}
+				w.corp.SetRevision("2")
+				if code, raw := b.redeem(); code == 200 || raw != "" {
+					t.Fatal("redeemed after a provider change", code)
+				}
+				if code, raw := b.redeem(); code == 200 || raw != "" {
+					t.Fatal("redeemed on retry after a provider change", code)
+				}
+				w.noTokens()
+			})
 			t.Run("logout", func(t *testing.T) {
 				w := nativeSSOWorld(t, newStore(t))
 				w.corp.SetSignOuter(true)
