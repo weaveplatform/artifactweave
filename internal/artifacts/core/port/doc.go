@@ -108,10 +108,10 @@
 //     ("Persistence" and "Names the migration introduces", which lists
 //     Store).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 189 to 192 (the artifacts module's core/port/store.go), lines
-//     577 and 578 (each module owns its store ports), line 601 (the
-//     artifacts port) and line 1055 (the metadata store split into each
-//     module's core/port/store.go).
+//     "Full package tree" (the artifacts module's core/port/store.go),
+//     "Storage and persistence" (each module owns its store ports), "Storage
+//     and persistence" (the artifacts port) and "Package mapping" (the
+//     metadata store split into each module's core/port/store.go).
 //   - Plan: docs/implementation/plan.md#p2-stores,
 //     #p5-full-aql-searches-build-info, #p9-remote-repositories,
 //     #p9b-newly-identified-artifactory-formats and

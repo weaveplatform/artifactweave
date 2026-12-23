@@ -46,8 +46,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", lines 142-143, and "Webhooks and events (P11, P13)", lines
-//     717-744.
+//     tree", and "Webhooks and events (P11, P13)".
 //   - Plan:
 //     docs/implementation/plan.md#p11-projects-webhooks-retention-replication.
 //   - Context map: platform has no row; the consumers are the notifications,

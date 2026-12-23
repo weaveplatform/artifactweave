@@ -73,7 +73,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 337.
+//     tree".
 //   - Plan:
 //     docs/implementation/plan.md#p13-peer-trust-and-federated-repositories.
 //   - Context map: the federation row, restated in the module root's doc.go;

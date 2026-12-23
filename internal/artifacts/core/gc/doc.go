@@ -89,8 +89,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 204 (core/gc), line 1027 (the mapping row) and rule 1 at lines 30
-//     to 34.
+//     "Full package tree" (core/gc), "Package mapping" (the mapping row) and
+//     rule 1 in "Summary".
 //   - Plan: docs/implementation/plan.md#p3-repositories-generic-artifacts-cli-aql-shape
 //     (trash can and garbage collection, #48) and
 //     #p9d-modular-monolith-migration, epic ART

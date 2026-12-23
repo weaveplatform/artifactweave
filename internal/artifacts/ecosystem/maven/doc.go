@@ -122,11 +122,12 @@
 //   - The Maven repository metadata model:
 //     https://maven.apache.org/ref/3-LATEST/maven-repository-metadata/repository-metadata.html.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 228 (ecosystem/maven, also gradle, ivy and sbt), line 381 (one
-//     format, four layouts), line 401 (the protocol's home,
-//     ecosystem/maven/http), line 655 (the upstream rules, which keep the
-//     names remote_backend.go and remote_eager.go here because remote.go
-//     was taken), line 664 (virtual.go) and lines 997 and 1014
+//     "Full package tree" (ecosystem/maven, also gradle, ivy and sbt), "Full
+//     package tree" (one format, four layouts), "Full package tree" (the
+//     protocol's home, ecosystem/maven/http), "Remote and virtual
+//     repositories" (the upstream rules, which keep the names
+//     remote_backend.go and remote_eager.go here because remote.go was taken),
+//     "Remote and virtual repositories" (virtual.go) and "Package mapping"
 //     (the mapping rows).
 //   - Plan: docs/implementation/plan.md#p7-npm-go-maven-locals,
 //     #p9-remote-repositories and #p9d-modular-monolith-migration, epic ECO

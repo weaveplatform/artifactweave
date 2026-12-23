@@ -18,7 +18,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 357.
+//     tree".
 //   - Plan: docs/implementation/plan.md#p25-apptrust-and-policy-governance.
 //   - Context map: the governance row, restated in the module root's doc.go;
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the

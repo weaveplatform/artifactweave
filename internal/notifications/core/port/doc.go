@@ -46,10 +46,10 @@
 //   - Research 15: docs/research/15-data-model.md, lines 684 to 686 (the
 //     webhook tables).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 100 to 103 (a storage skeleton holds core/port/store.go and its
-//     store adapters), line 322 (WebhookStore), lines 577 and 578 (each
-//     module owns its store ports) and line 1055 (the metadata store split
-//     into each module's core/port/store.go).
+//     "Full package tree" (a storage skeleton holds core/port/store.go and its
+//     store adapters), "Full package tree" (WebhookStore), "Storage and
+//     persistence" (each module owns its store ports) and "Package mapping"
+//     (the metadata store split into each module's core/port/store.go).
 //   - Plan: docs/implementation/plan.md#p2-stores, task 1,
 //     #p11-projects-webhooks-retention-replication and
 //     #p9d-modular-monolith-migration, epic STO

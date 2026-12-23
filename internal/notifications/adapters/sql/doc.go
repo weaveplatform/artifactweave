@@ -51,8 +51,9 @@
 //     ("Persistence": one dialect.Module per module in the canonical order;
 //     "Names the migration introduces", which lists Store, New and Module).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 323 (the notifications adapters), line 617 (the notifications
-//     SQL adapter) and lines 631 to 633 (RunModule).
+//     "Full package tree" (the notifications adapters), "Storage and
+//     persistence" (the notifications SQL adapter) and "Storage and
+//     persistence" (RunModule).
 //   - Plan: docs/implementation/plan.md#p2-stores,
 //     #p11-projects-webhooks-retention-replication and
 //     #p9d-modular-monolith-migration, epic STO

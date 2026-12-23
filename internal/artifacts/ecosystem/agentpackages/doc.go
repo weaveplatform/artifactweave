@@ -73,8 +73,8 @@
 //   - JFrog Agent Packages repositories:
 //     https://docs.jfrog.com/artifactory/docs/agent-packages-repositories.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 232 (ecosystem/agentpackages), line 379 (the slice row) and line
-//     997 (the mapping row).
+//     "Full package tree" (ecosystem/agentpackages), "Full package tree" (the
+//     slice row) and "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p9b-newly-identified-artifactory-formats
 //     and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

@@ -78,7 +78,8 @@
 //     docs/research/decisions/0044-modular-monolith-migration.md
 //     ("Composition and HTTP").
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 816 (the peer row of the generated code table).
+//     "Generated code and API specifications" (the peer row of the generated
+//     code table).
 //   - Plan:
 //     docs/implementation/plan.md#p13-peer-trust-and-federated-repositories,
 //     PEER-01.

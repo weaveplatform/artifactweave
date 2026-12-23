@@ -43,7 +43,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 286, and "Access and identity", line 548.
+//     tree", and "Access and identity".
 //   - Plan:
 //     docs/implementation/plan.md#p21-browser-and-enterprise-authentication.
 //   - Context map: the access row, restated in the module root's doc.go;

@@ -112,10 +112,11 @@
 //     layout fencing as a config watch; "Names the migration introduces",
 //     which lists Store, New, LayoutWatch and Module).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 601 to 609 (the artifacts port, SQL adapter and stream), lines
-//     586 and 587 (the header and remote cache suites, which the module's
-//     tests and the metadata store's split by owner), lines 631 to 633
-//     (RunModule) and line 1055 (the metadata store split per owner).
+//     "Storage and persistence" (the artifacts port, SQL adapter and stream),
+//     "Storage and persistence" (the header and remote cache suites, which the
+//     module's tests and the metadata store's split by owner), "Storage and
+//     persistence" (RunModule) and "Package mapping" (the metadata store split
+//     per owner).
 //   - Plan: docs/implementation/plan.md#p2-stores,
 //     #p5-full-aql-searches-build-info, #p9-remote-repositories and
 //     #p9d-modular-monolith-migration, epic STO

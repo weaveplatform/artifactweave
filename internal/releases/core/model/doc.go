@@ -54,10 +54,10 @@
 //     714 (the bundle and distribution tables) and line 760 (bundle
 //     retention as built).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 100 to 103 (a storage skeleton ahead of its phase), lines 348 to
-//     353 (the releases module), lines 577 and 578 (each module owns its
-//     store ports) and line 1058 (the shared types split into each module's
-//     core/model).
+//     "Full package tree" (a storage skeleton ahead of its phase), "Full
+//     package tree" (the releases module), "Storage and persistence" (each
+//     module owns its store ports) and "Package mapping" (the shared types
+//     split into each module's core/model).
 //   - Plan: docs/implementation/plan.md#p2-stores, task 0,
 //     #p15-release-bundles-v1-and-distribution and
 //     #p9d-modular-monolith-migration, epic STO

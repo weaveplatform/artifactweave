@@ -70,7 +70,7 @@
 //     "Package placement and names" (a package the target layout does not
 //     name) and "Dependency rules" (the platform imports no module).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 156 (platform/archive, which this package sits beside).
+//     "Full package tree" (platform/archive, which this package sits beside).
 //   - Plan: docs/implementation/plan.md#p9d-modular-monolith-migration, epic
 //     PLT (https://github.com/weaveplatform/artifactweave/issues/938).
 //   - https://github.com/weaveplatform/artifactweave/issues/771 (CocoaPods),

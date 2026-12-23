@@ -50,8 +50,8 @@
 //     ("Persistence": one dialect.Module per module in the canonical order;
 //     "Names the migration introduces", which lists Store, New and Module).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 353 (the releases adapters), line 620 (the releases SQL adapter)
-//     and lines 631 to 633 (RunModule).
+//     "Full package tree" (the releases adapters), "Storage and persistence"
+//     (the releases SQL adapter) and "Storage and persistence" (RunModule).
 //   - Plan: docs/implementation/plan.md#p2-stores,
 //     #p15-release-bundles-v1-and-distribution and
 //     #p9d-modular-monolith-migration, epic STO

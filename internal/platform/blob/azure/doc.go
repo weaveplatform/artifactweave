@@ -157,7 +157,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules": the platform imports no module.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 147 (platform/blob/azure) and line 1049 (the mapping row).
+//     "Full package tree" (platform/blob/azure) and "Package mapping" (the
+//     mapping row).
 //   - Plan: docs/implementation/plan.md#p2b-cloud-blob-storage-and-mirroring,
 //     #p4b-reference-deployments-and-cdn-delivery and
 //     #p9d-modular-monolith-migration, epic PLT

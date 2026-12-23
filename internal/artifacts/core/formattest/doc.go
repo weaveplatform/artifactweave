@@ -103,8 +103,8 @@
 //     "Persistence" (Run takes its backends as a parameter) and
 //     "Dependency rules" (rule 1).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 198 (core/formattest, the contract suite every slice runs), line
-//     999 (the mapping row) and "Tests and enforcement" at lines 842 to 901.
+//     "Full package tree" (core/formattest, the contract suite every slice
+//     runs), "Package mapping" (the mapping row) and "Tests and enforcement".
 //   - Plan: docs/implementation/plan.md#p7-npm-go-maven-locals,
 //     #p8-pypi-nuget-helm-terraform-locals and
 //     #p9d-modular-monolith-migration, epic ART

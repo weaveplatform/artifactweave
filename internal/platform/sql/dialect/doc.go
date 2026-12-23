@@ -136,12 +136,13 @@
 //   - Research 15: docs/research/15-data-model.md, section 4 (the derived
 //     storage model and its column conventions).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 130 and 131 (platform/sql/dialect), line 483 and line 583 (its
-//     files), line 579 (the platform owns the dialect layer, the unit of work
-//     and the migrator), lines 624 to 633 (one migration stream per module,
-//     recorded by module), line 917 (Tx opens the unit of work through it),
-//     line 1042 (the mapping row) and lines 1091 to 1094 (the unit of work
-//     is platform-level and context-carried).
+//     "Full package tree" (platform/sql/dialect), "Deploy write path" and
+//     "Storage and persistence" (its files), "Storage and persistence" (the
+//     platform owns the dialect layer, the unit of work and the migrator),
+//     "Storage and persistence" (one migration stream per module, recorded by
+//     module), "An npm publish request" (Tx opens the unit of work through
+//     it), "Package mapping" (the mapping row) and "Placement choices and
+//     friction" (the unit of work is platform-level and context-carried).
 //   - Plan: docs/implementation/plan.md#p2-stores, task 2, and
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).

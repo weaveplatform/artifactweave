@@ -62,8 +62,8 @@
 //     2: pkg/client may import this package and artifacts/api/repo, and
 //     platform/gen/** may import the same two as a named exception).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 118 to 125 (kernel/wire, the JFrog JSON structs) and line 1059
-//     (the mapping row).
+//     "Full package tree" (kernel/wire, the JFrog JSON structs) and "Package
+//     mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p2-stores (task 0),
 //     #p4-identity-and-authorization and #p9d-modular-monolith-migration,
 //     epic PLT (https://github.com/weaveplatform/artifactweave/issues/938).

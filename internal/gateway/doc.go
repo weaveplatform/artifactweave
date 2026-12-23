@@ -5,7 +5,7 @@
 //
 // gateway layer. A gateway package imports only module api packages, kernel
 // and platform/httpkit (decision 0044, dependency rules), and declares no
-// migrations (target layout, lines 37-39).
+// migrations (target layout, "Summary").
 //
 // # Inputs
 //
@@ -20,10 +20,10 @@
 // # References
 //
 //   - Context map: the gateway is not one of its thirteen rows; the target
-//     layout's module status table gives its phases (line 99).
+//     layout's module status table gives its phases.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", lines 99 and 364-366.
+//     tree".
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Placeholders".

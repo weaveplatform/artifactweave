@@ -67,7 +67,8 @@
 //     ("Persistence": contract suites; "Names the migration introduces",
 //     which lists Store, Factory, Run and RunWithoutWatches).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 847 (store contract suites per module, run by its adapters).
+//     "Tests and enforcement" (store contract suites per module, run by its
+//     adapters).
 //   - Plan: docs/implementation/plan.md#p2-stores and
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).

@@ -40,8 +40,9 @@
 //     ("Persistence": one in-memory database for every module store;
 //     "Names the migration introduces", which lists Store and New).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 694 (the workers adapters) and line 1056 (the metadata store's
-//     in-memory store split per owner).
+//     "Workers (P17), a roadmap domain end to end" (the workers adapters) and
+//     "Package mapping" (the metadata store's in-memory store split per
+//     owner).
 //   - Plan: docs/implementation/plan.md#p2-stores, #p17-workers and
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).

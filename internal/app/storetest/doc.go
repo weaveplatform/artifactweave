@@ -78,7 +78,7 @@
 //     ("Persistence"; "Dependency rules", rule 1; "Names the migration
 //     introduces").
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 847 (each module's store contract suite in its
+//     "Tests and enforcement" (each module's store contract suite in its
 //     adapters/storetest).
 //   - Plan: docs/implementation/plan.md#p2-stores and
 //     #p9d-modular-monolith-migration, epic STO

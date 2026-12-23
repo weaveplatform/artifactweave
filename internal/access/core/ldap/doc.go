@@ -132,7 +132,7 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Access and
-//     identity", line 547.
+//     identity".
 //   - Plan:
 //     docs/implementation/plan.md#p12-descriptor-export-system-configuration-ldap.
 //   - https://github.com/weaveplatform/artifactweave/issues/1832,

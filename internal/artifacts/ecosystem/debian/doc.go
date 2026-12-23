@@ -163,9 +163,9 @@
 //     and the snapshot API:
 //     https://docs.jfrog.com/artifactory/reference/createdebiansnapshot.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 233 (ecosystem/debian), line 379 (the slice row), line 407 (the
-//     protocol's home, ecosystem/debian/http) and line 997 (the mapping
-//     row).
+//     "Full package tree" (ecosystem/debian), "Full package tree" (the slice
+//     row), "Full package tree" (the protocol's home, ecosystem/debian/http)
+//     and "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p29-linux-package-repositories
 //     and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

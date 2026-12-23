@@ -89,9 +89,9 @@
 //     ("Package placement and names": platform/idempotency is one of the new
 //     packages the target layout does not name).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 40 and 41 (the platform imports no module and no gateway) and
-//     line 727 (platform/events' idempotency.go, consumer-side event dedupe,
-//     a different concern from this package).
+//     "Summary" (the platform imports no module and no gateway) and "Webhooks
+//     and events (P11, P13)" (platform/events' idempotency.go, consumer-side
+//     event dedupe, a different concern from this package).
 //   - Plan: docs/implementation/plan.md#p9d-modular-monolith-migration, epic
 //     PLT (https://github.com/weaveplatform/artifactweave/issues/938).
 //   - https://github.com/weaveplatform/artifactweave/issues/890

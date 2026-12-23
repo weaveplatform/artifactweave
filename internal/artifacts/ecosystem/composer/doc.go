@@ -69,8 +69,8 @@
 //     the Composer repository specification:
 //     https://getcomposer.org/doc/05-repositories.md.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 233 (ecosystem/composer), line 379 (the slice row) and line 997
-//     (the mapping row).
+//     "Full package tree" (ecosystem/composer), "Full package tree" (the slice
+//     row) and "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p30-language-package-repositories
 //     and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

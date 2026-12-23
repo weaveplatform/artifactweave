@@ -116,9 +116,10 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
 //     (app is the composition root and may import any package).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 746 to 805 (the composition root, router.go at lines 748 to
-//     762), 389 to 409 (where the server root's files went) and 819 to 834
-//     (the router's strict servers composed by embedding).
+//     "Composition root" (the composition root, router.go in "Composition
+//     root"), "Full package tree" (where the server root's files went) and
+//     "Generated code and API specifications" (the router's strict servers
+//     composed by embedding).
 //   - https://github.com/weaveplatform/artifactweave/issues/1092,
 //     https://github.com/weaveplatform/artifactweave/issues/1094,
 //     https://github.com/weaveplatform/artifactweave/issues/1096 and

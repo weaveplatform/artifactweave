@@ -20,7 +20,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 362.
+//     tree".
 //   - Plan:
 //     docs/implementation/plan.md#p40-estate-and-hosted-service-integrations.
 //   - Context map: the estate row, restated in the module root's doc.go;

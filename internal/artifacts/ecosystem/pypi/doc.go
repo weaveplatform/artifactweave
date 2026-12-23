@@ -69,8 +69,8 @@
 //   - JFrog PyPI repositories, as decision 0037 cites it:
 //     https://docs.jfrog.com/artifactory/docs/pypi-repositories.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 231 (ecosystem/pypi), line 664 (virtual.go) and line 997 (the
-//     mapping row).
+//     "Full package tree" (ecosystem/pypi), "Remote and virtual repositories"
+//     (virtual.go) and "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p8-pypi-nuget-helm-terraform-locals,
 //     #p9-remote-repositories and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

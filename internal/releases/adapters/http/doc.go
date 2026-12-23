@@ -11,7 +11,8 @@
 // Requests through the generated strict servers: the distribution
 // specification's operations (DistributionAPI) and the releasebundles
 // operations of the Artifactory specification (ReleaseBundlesAPI). Planned:
-// the lifecycle specification in P24 (target layout, lines 810, 813 and 817).
+// the lifecycle specification in P24 (target layout, "Generated code and API
+// specifications").
 //
 // # Outputs
 //
@@ -92,8 +93,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 353, and "Generated code and API specifications", lines
-//     810, 813 and 817.
+//     tree", and "Generated code and API specifications".
 //   - Plan:
 //     docs/implementation/plan.md#p15-release-bundles-v1-and-distribution,
 //     #p24-lifecycle-and-release-bundles-v2.

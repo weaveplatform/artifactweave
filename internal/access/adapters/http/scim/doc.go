@@ -12,14 +12,14 @@
 //
 // # Outputs
 //
-// None yet. Planned (target layout, line 294): SCIM responses over
+// None yet. Planned (target layout, "Full package tree"): SCIM responses over
 // access/core/scim.
 //
 // # References
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 294.
+//     tree".
 //   - Plan: docs/implementation/plan.md#p22-scim-and-identity-lifecycle.
 //   - Context map: the access row, restated in the module root's doc.go;
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the

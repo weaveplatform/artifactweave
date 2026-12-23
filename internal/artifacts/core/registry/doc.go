@@ -66,8 +66,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 206 to 207 (core/registry), line 1034 (the mapping row) and rule
-//     2 at lines 35 to 36.
+//     "Full package tree" (core/registry), "Package mapping" (the mapping row)
+//     and rule 2 in "Summary".
 //   - Plan: docs/implementation/plan.md#p6-dockeroci,
 //     #p8-pypi-nuget-helm-terraform-locals and
 //     #p9d-modular-monolith-migration, epic ART

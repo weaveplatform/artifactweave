@@ -54,8 +54,8 @@
 //     ("Persistence": the in-memory adapters over memtx; "Dependency
 //     rules", rule 1; "Names the migration introduces").
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     "Tests and enforcement" at lines 842 to 850 (module tests build their
-//     module with in-memory stores).
+//     "Tests and enforcement" (module tests build their module with in-memory
+//     stores).
 //   - Plan: docs/implementation/plan.md#p2-stores and
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).

@@ -9,19 +9,19 @@
 // # Inputs
 //
 // None yet. Planned callers: the governance module and the OneModel gateway
-// (target layout, line 962).
+// (target layout, "Adding a new business domain: Evidence (P23)").
 //
 // # Outputs
 //
-// None yet. Planned (target layout, line 962): evidence.go with Evidence
-// (Attach, List, Verify), and events.go with EvidenceAttached.
+// None yet. Planned (target layout, "Adding a new business domain: Evidence
+// (P23)"): evidence.go with Evidence (Attach, List, Verify), and events.go
+// with EvidenceAttached.
 //
 // # References
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 356, and "Adding a new business domain: Evidence (P23)",
-//     line 962.
+//     tree", and "Adding a new business domain: Evidence (P23)".
 //   - Plan: docs/implementation/plan.md#p23-evidence-and-provenance.
 //   - Context map: the evidence row, restated in the module root's doc.go;
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the

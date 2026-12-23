@@ -17,7 +17,7 @@
 //
 // # Outputs
 //
-// None yet. Planned, in this directory (target layout, line 362):
+// None yet. Planned, in this directory (target layout, "Full package tree"):
 // missioncontrol.go, myjfrog.go, jfconnect.go and bridges.go, with the
 // module's constructor.
 //
@@ -28,7 +28,7 @@
 //     owns Mission Control, MyJFrog, JFConnect and bridges; phases P40.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", lines 85-104 and 362.
+//     tree".
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Placeholders" and "Composition and HTTP".

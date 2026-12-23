@@ -2040,21 +2040,31 @@ one callback path, the flow record naming the provider (research 44, XR-15; #267
   a documented bound. Replay and concurrent reconciliation do not duplicate identities.
 - SCIM works through its API independently of whether the general web console is deployed.
 
-**Planning (2026-12-23).** No SCIM code exists: the fifteen operations under
+**Planning (2026-12-23).** No SCIM code exists: the sixteen operations under
 `/access/api/v1/scim/v2` answer 501, and `access/core/scim` and `access/adapters/http/scim`
 are placeholders. The phase builds on P21's `external_subjects` and `external_memberships`
 tables and on `identity.Service`. P21's owner decision 19 already gives SCIM every removal
-of a membership that a sign-in does not own, and deprovisioning. Three decisions are taken:
+of a membership that a sign-in does not own, and deprovisioning. Five decisions are taken:
 
 - **Module.** The filter and PATCH-path grammar of RFC 7644 is parsed by
   `github.com/scim2/filter-parser/v2`. Resources, filter evaluation, PATCH and discovery are
   the project's own code over the generated strict server; no SCIM framework is imported.
-- **Propagation.** A deactivation, a deletion or a membership change revokes the user's
-  tokens and ends their browser sessions and pending approvals inside the write's
-  transaction, as `DeleteUser` already revokes tokens, so the documented bound is "at once".
-  Access Federation keeps receiving identity changes through `access/core/identitysync`.
-  `UserDeactivated` and `GroupChanged` are also published from `access/api`, for webhooks
-  and later consumers.
+- **Propagation.** A deactivation or a deletion deletes the user's tokens and ends their
+  browser sessions and pending approvals as part of the write, as `DeleteUser` already
+  deletes tokens, so the documented bound is "at once": from the next request on the
+  instance that took the write, and when a federated peer applies the change. A membership
+  removal deletes nothing and takes effect at the user's next request. Access Federation
+  keeps receiving identity changes through `access/core/identitysync`, and a peer that
+  applies a disable or a delete deletes its own token records for that user. Internal
+  events are published for a user's deactivation, reactivation and deletion and for every
+  group or membership write, whatever wrote it; they are not webhook event types.
+- **First sign-in.** A provisioned user has no password. The application key
+  `scim.sign_in_provider` names the one provider (`ldap` or an external provider) that may
+  link a provisioned user who has never signed in; while it is unset no provider may. 7.x
+  has no such setting, so it is recorded as a deviation.
+- **Administrators.** SCIM reads every user and writes any non-administrator. It refuses a
+  write to an administrator, to a built-in user and to a group with administrator
+  privileges, and it cannot grant that privilege.
 - **Clients.** Okta and Microsoft Entra ID, the two providers JFrog documents, are hosted
   services, so acceptance replays the request sequences each documents, kept as fixtures in
   `access/accesstest`. The JFrog Terraform provider's `platform_scim_user` and
@@ -2062,23 +2072,22 @@ of a membership that a sign-in does not own, and deprovisioning. Three decisions
 
 | Task | Outcome | After |
 |---|---|---|
-| SCIM-01 | The 7.x SCIM contract as a research page: the fifteen operations, user and group names as resource ids, the `system:identities` scopes, and each inferred answer on #216; typed schemas replace the untyped `ScimResource` in the spec | |
+| SCIM-01 | The 7.x SCIM contract as a research page: the sixteen operations, user and group names as resource ids, the `system:identities` scopes, and each inferred answer on #216; typed schemas replace the untyped `ScimResource` in the spec | |
 | SCIM-02 | Discovery (`ServiceProviderConfig`, `ResourceTypes`, `Schemas`), `application/scim+json`, the SCIM error body and scope authorization | SCIM-01 |
 | SCIM-03 | The filter and PATCH-path engine in `access/core/scim`, fuzzed | SCIM-01 |
 | SCIM-04 | Users: list with `filter`, `startIndex`, `count` and `excludedAttributes`; create, read, replace, patch and delete | SCIM-02, SCIM-03 |
 | SCIM-05 | Groups: the same, with member add, remove and replace as the authoritative membership source | SCIM-02, SCIM-03 |
-| LIFE-01 | A provisioned identity is linked to its local or external subject, with no password copied and no takeover of an existing or administrator account | SCIM-04 |
-| LIFE-02 | Deactivation and deletion remove effective access at once: tokens, browser sessions and pending approvals | SCIM-04, LIFE-01 |
-| LIFE-03 | `UserDeactivated` and `GroupChanged` events, and Access Federation propagation proven | LIFE-02, SCIM-05 |
-| LIFE-04 | Idempotent reconciliation: a replay or a concurrent create never duplicates an identity; the conflict rules | SCIM-04, SCIM-05 |
-| QUA-01 | The scripted Okta and Entra sequences against the assembled server | SCIM-04, SCIM-05, LIFE-02 |
+| LIFE-01a | Only the designated provider links a provisioned user's first sign-in | SCIM-04 |
+| LIFE-01b | A provisioned identity is linked to its external subject, with no password copied and no takeover of an existing or administrator account | LIFE-01a, SCIM-05 |
+| LIFE-02 | Deactivation and deletion remove effective access at once: tokens, browser sessions and pending approvals; a membership removal holds from the next request | SCIM-04, LIFE-01b |
+| LIFE-03a | User lifecycle events on every path, Access Federation propagation proven, and a peer's tokens deleted for a removed user | LIFE-02 |
+| LIFE-03b | `group.changed` for every group and membership write, whatever its source | LIFE-03a, SCIM-05 |
+| LIFE-04 | Idempotent reconciliation: a replay or a concurrent create never duplicates an identity; the conflict rules | SCIM-04, SCIM-05, LIFE-01a, LIFE-02 |
+| QUA-01 | The scripted Okta and Entra sequences against the assembled server | SCIM-04, SCIM-05, LIFE-01a, LIFE-02 |
 | QUA-02 | The Terraform scenario applies, imports and destroys both SCIM resources | SCIM-04, SCIM-05 |
 | QUA-03 | The qualification record, the operator guide and the merged-main gate | every other task |
 
-The backlog's decision round settles what the 7.x documentation leaves open: the realm of a
-provisioned user and whether it may sign in with a password, a create that names an existing
-user, what deleting a group does to its permissions, the page default and maximum, the
-`ServiceProviderConfig` values, and whether a SCIM membership overrides one a sign-in added.
+The backlog's baseline issue records the owner decisions and rulings in full.
 
 ## P23: Evidence and provenance
 

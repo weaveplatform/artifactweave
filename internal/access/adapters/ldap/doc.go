@@ -57,7 +57,7 @@
 //     docs/research/decisions/0044-modular-monolith-migration.md.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 298, and "Access and identity", line 557.
+//     tree", and "Access and identity".
 //   - Plan:
 //     docs/implementation/plan.md#p12-descriptor-export-system-configuration-ldap.
 //   - https://github.com/weaveplatform/artifactweave/issues/1833 and

@@ -25,7 +25,7 @@
 //     administration; phases P18 and P38.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", lines 85-104 and 360-361.
+//     tree".
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Placeholders" and "Composition and HTTP".

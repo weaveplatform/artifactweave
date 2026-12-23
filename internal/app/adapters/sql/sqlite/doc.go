@@ -37,7 +37,7 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
 //     ("Persistence"; "Engine drivers").
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 751 (app's platform.go opens and migrates the SQL store).
+//     "Composition root" (app's platform.go opens and migrates the SQL store).
 //   - Plan: docs/implementation/plan.md#p2-stores and
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).

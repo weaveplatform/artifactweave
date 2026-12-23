@@ -79,8 +79,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 212 (core/layout), line 1053 (published through api.Layouts,
-//     which Checker implements) and rule 2 at lines 35 to 36.
+//     "Full package tree" (core/layout), "Package mapping" (published through
+//     api.Layouts, which Checker implements) and rule 2 in "Summary".
 //   - Plan: docs/implementation/plan.md#p0-foundations (task 3),
 //     #p5-full-aql-searches-build-info, #p7-npm-go-maven-locals,
 //     #p9-remote-repositories and #p9d-modular-monolith-migration, epic ART

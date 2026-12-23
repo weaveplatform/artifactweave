@@ -68,8 +68,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules" (rule 1).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 214 (core/aql/aqltest), the mapping row at line 1048, and line
-//     848 (the port contract suites).
+//     "Full package tree" (core/aql/aqltest), the mapping row in "Package
+//     mapping", and "Tests and enforcement" (the port contract suites).
 //   - Plan: docs/implementation/plan.md#p3-repositories-generic-artifacts-cli-aql-shape
 //     (task 5), #p5-full-aql-searches-build-info (exit criteria) and
 //     #p9d-modular-monolith-migration, epic ART

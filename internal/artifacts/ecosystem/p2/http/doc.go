@@ -145,8 +145,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 45 (the ecosystem http rule) and line 408 (the root's p2.go and
-//     p2_external.go).
+//     "Summary" (the ecosystem http rule) and "Full package tree" (the root's
+//     p2.go and p2_external.go).
 //   - Plan: docs/implementation/plan.md#p31-native-build-and-plugin-repositories
 //     and #p9d-modular-monolith-migration, epic WEB
 //     (https://github.com/weaveplatform/artifactweave/issues/944).

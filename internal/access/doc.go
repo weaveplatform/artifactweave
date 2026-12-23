@@ -71,8 +71,7 @@
 //     LDAP, SAML, OIDC, sessions and SCIM; phases P4, P11, P12, P21 and P22.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", lines 258-300, "Access and identity", lines 529-573, and
-//     "Composition root", lines 746-804.
+//     tree", "Access and identity", and "Composition root".
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Placeholders", "Composition and HTTP" and "Names the migration
@@ -105,31 +104,30 @@
 // Implemented P9d: New, Module and the store-only bindings, binding every
 // access/api contract over access core's authenticator, evaluator and token
 // service and the store. The module's routes and background work (target
-// layout, line 533) stay in the server and app for now. P12 (LDAP-01): the
-// LDAP binding over access/core/ldap, through which the descriptor writes
-// the connections the Access LDAP API serves. CFG-04: the security policy
-// binding, through which the descriptor writes the lock, expiration and
-// password encryption policies the REST APIs write, with their rules. P21
-// (HSSO-01, HSSO-02): the HTTP SSO settings binding over access/core/httpsso,
-// which HTTP SSO login reads.
-// P14 AFED-01 (#2003): IdentityApplierOf, the IdentityApplier binding over
-// access/core/identitysync (bind_identity_federation.go); the IdentityFeed
-// is bound on the composite store.
-// P15 KEY-01 (#2080): TrustedKeysOf, the TrustedKeys binding over
-// access/core/trusted (bind_trusted_keys.go), which builds the service on
-// each call so that New still calls no store method.
-// P15 KEY-02 (#2085): BundleSigningKeysOf, the BundleSigningKeys binding
-// over port.BundleKeyStore (bind_bundle_keys.go), which checks the key
-// material with platform/keymaterial, derives the fingerprint and makes
-// the first key the default in one transaction.
-// P15 RB-09 (#2091): the DestinationPermissions binding over
-// access/core/permission (bind_destinations.go), which serves Distribution's
-// permissions as the destination sections of the stored permissions and
-// answers Covers; the Tokens binding's Refresh, List, RevokeID and
-// RevokeRefresh, with Refresh's refusals as the contract's sentinels.
-// P17 HOOK-08 (#2263): RegisterTokenGate, and the token expiry sweep's
-// schedule (EnsureSchedules, ScheduleHandlers: access:token-expiry,
-// hourly), which internal/app runs on the platform scheduler.
+// layout, "Access and identity") stay in the server and app for now. P12
+// (LDAP-01): the LDAP binding over access/core/ldap, through which the
+// descriptor writes the connections the Access LDAP API serves. CFG-04: the
+// security policy binding, through which the descriptor writes the lock,
+// expiration and password encryption policies the REST APIs write, with their
+// rules. P21 (HSSO-01, HSSO-02): the HTTP SSO settings binding over
+// access/core/httpsso, which HTTP SSO login reads. P14 AFED-01 (#2003):
+// IdentityApplierOf, the IdentityApplier binding over
+// access/core/identitysync (bind_identity_federation.go); the IdentityFeed is
+// bound on the composite store. P15 KEY-01 (#2080): TrustedKeysOf, the
+// TrustedKeys binding over access/core/trusted (bind_trusted_keys.go), which
+// builds the service on each call so that New still calls no store method.
+// P15 KEY-02 (#2085): BundleSigningKeysOf, the BundleSigningKeys binding over
+// port.BundleKeyStore (bind_bundle_keys.go), which checks the key material
+// with platform/keymaterial, derives the fingerprint and makes the first key
+// the default in one transaction. P15 RB-09 (#2091): the
+// DestinationPermissions binding over access/core/permission
+// (bind_destinations.go), which serves Distribution's permissions as the
+// destination sections of the stored permissions and answers Covers; the
+// Tokens binding's Refresh, List, RevokeID and RevokeRefresh, with Refresh's
+// refusals as the contract's sentinels. P17 HOOK-08 (#2263):
+// RegisterTokenGate, and the token expiry sweep's schedule (EnsureSchedules,
+// ScheduleHandlers: access:token-expiry, hourly), which internal/app runs on
+// the platform scheduler.
 //
 // # Testing
 //

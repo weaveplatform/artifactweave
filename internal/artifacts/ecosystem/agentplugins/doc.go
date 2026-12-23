@@ -111,9 +111,9 @@
 //     https://github.com/agentplugins/agent-plugins-spec (spec/1.0.0.md and
 //     schemas/1.0.0/plugin.schema.json).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 232 (ecosystem/agentplugins), line 379 (the slice row), line 405
-//     (the root agentplugins.go, now in ecosystem/agentplugins/http) and
-//     line 997 (the mapping row).
+//     "Full package tree" (ecosystem/agentplugins), "Full package tree" (the
+//     slice row), "Full package tree" (the root agentplugins.go, now in
+//     ecosystem/agentplugins/http) and "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p9b-newly-identified-artifactory-formats
 //     and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

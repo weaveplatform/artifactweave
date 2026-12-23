@@ -74,9 +74,9 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 384 (remote only, paired with a Docker remote), lines 894 to 897
-//     (thin http slices as a coverage risk) and line 1025 (the mapping
-//     row).
+//     "Full package tree" (remote only, paired with a Docker remote), "Tests
+//     and enforcement" (thin http slices as a coverage risk) and "Package
+//     mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p9b-newly-identified-artifactory-formats
 //     and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

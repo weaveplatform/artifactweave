@@ -37,7 +37,8 @@
 //
 //   - Decision 0033: docs/research/decisions/0033-persistent-work-queue.md.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 223 (core/reindexauth) and line 1010 (the mapping row).
+//     "Full package tree" (core/reindexauth) and "Package mapping" (the
+//     mapping row).
 //   - Plan: docs/implementation/plan.md#p9-remote-repositories and
 //     #p9d-modular-monolith-migration, epic ART
 //     (https://github.com/weaveplatform/artifactweave/issues/941).

@@ -66,7 +66,7 @@
 //     "Composition and HTTP" (per-module settings are accessor methods on
 //     Config).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 746 to 805 (config/ under the composition root).
+//     "Composition root" (config/ under the composition root).
 //   - https://github.com/weaveplatform/artifactweave/issues/1092 and
 //     https://github.com/weaveplatform/artifactweave/issues/1093
 //

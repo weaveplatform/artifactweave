@@ -22,7 +22,7 @@ members and, for some package types, caches the merged result for
 
 `internal/artifacts/core/virtual` holds the shared engine, as decision
 [0044](0044-modular-monolith-migration.md) and the target layout
-([5-modular-monolith](../architecture-options/5-modular-monolith.md), lines 659-665)
+([5-modular-monolith](../architecture-options/5-modular-monolith.md#remote-and-virtual-repositories))
 place it. `resolve.go` handles member order and final download answers. `deploy.go`
 resolves the `defaultDeploymentRepo`. `merge.go` defines the `Merger` contract and
 `cache.go` applies `virtualRetrievalCachePeriodSecs`. Each format's merge lives in

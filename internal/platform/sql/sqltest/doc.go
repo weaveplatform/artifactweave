@@ -94,9 +94,10 @@
 //     composite runs stay in the composite's packages in app; "Names the
 //     migration introduces"; "Dependency rules").
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 586 (platform/sql/sqltest: RunModule on each dialect), lines 631
-//     to 633 (RunModule runs any module's store suite against every dialect,
-//     so a module adds one test file) and line 1044 (the mapping row).
+//     "Storage and persistence" (platform/sql/sqltest: RunModule on each
+//     dialect), "Storage and persistence" (RunModule runs any module's store
+//     suite against every dialect, so a module adds one test file) and
+//     "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p2-stores and
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).

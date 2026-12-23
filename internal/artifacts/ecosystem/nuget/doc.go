@@ -126,9 +126,10 @@
 //     https://docs.jfrog.com/artifactory/docs/nuget-repositories and
 //     https://docs.jfrog.com/artifactory/docs/migration-tool.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 231 (ecosystem/nuget), line 379 (one slice per package type),
-//     line 658 (remote_empty_feed.go), line 664 (virtual.go) and
-//     lines 997 and 1014 (the mapping rows).
+//     "Full package tree" (ecosystem/nuget), "Full package tree" (one slice
+//     per package type), "Remote and virtual repositories"
+//     (remote_empty_feed.go), "Remote and virtual repositories" (virtual.go)
+//     and "Package mapping" (the mapping rows).
 //   - Plan: docs/implementation/plan.md#p8-pypi-nuget-helm-terraform-locals,
 //     #p9-remote-repositories and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

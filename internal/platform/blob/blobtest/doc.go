@@ -48,8 +48,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules" (rule 1).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 151 (platform/blob/blobtest), line 848 (the port contract suites)
-//     and line 1049 (the mapping row).
+//     "Full package tree" (platform/blob/blobtest), "Tests and enforcement"
+//     (the port contract suites) and "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p2-stores, task 5 and the exit
 //     criteria, #p2b-cloud-blob-storage-and-mirroring (exit criteria) and
 //     #p9d-modular-monolith-migration, epic PLT

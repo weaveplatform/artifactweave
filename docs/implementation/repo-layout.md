@@ -226,7 +226,7 @@ in three places. Each is tracked, and new code must not add to them.
 |---|---|---|---|
 | Health probes | `configuration/adapters/http/system.go` serves readiness and liveness | the `operations` module, which owns health | DRIFT-01, with P38 |
 | Metric collectors | `internal/app/metrics_db.go` and `metrics_runtime*.go` define and register collectors in the composition root | `platform/observe` | DRIFT-02 |
-| Rules in module roots | the `federation`, `retention`, `artifacts` and `releases` roots hold more than constructors and bindings | `<module>/core`, with a layout guard | DRIFT-03 |
+| Rules in module roots | the `federation`, `retention`, `artifacts`, `releases`, `access`, `configuration` and `notifications` roots hold rules beside their constructors and bindings (in `access`, inside some `bind_*.go` files and `module.go`) | `<module>/core`, with a layout guard | DRIFT-03 |
 
 ## Package documentation
 
@@ -240,6 +240,9 @@ Every package has one `doc.go`, which holds the only package comment.
   kernel, app, devtools, gateway, layout, test support or module root);
 - Status gives the implemented phases, or reads `Placeholder: implemented by Pnn.` for a
   placeholder, whose directory holds `doc.go` alone.
+
+References cite a document by its heading, never by line number, so a cited document
+can be edited in place without making package documentation point at the wrong text.
 
 Generated packages get a hand-written `doc.go`; package comments in `*.gen.go` files are
 ignored. Every exported identifier has a doc comment that starts with its name and states

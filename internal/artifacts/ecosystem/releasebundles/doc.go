@@ -55,7 +55,7 @@
 //     (a federated repository's changes, which bundle writes are).
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", lines 237-238 and 387.
+//     tree".
 //   - Plan: docs/implementation/plan.md#p15-release-bundles-v1-and-distribution;
 //     https://github.com/weaveplatform/artifactweave/issues/2083 (RB-04).
 //
