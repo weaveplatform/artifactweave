@@ -57,6 +57,8 @@ internal/
                                # oidcidp, crowd, httpsso
       http/scim/               # the SCIM endpoints over core/scim (P22)
     bind_*.go                  # the root binds each api contract to its core service; no rules here
+                               # the other root files: module.go (the constructor), module_*.go
+                               # (further wiring), metrics*.go (instrument registration), doc.go
   configuration/               # module: the configuration descriptor and the system operations
     api/ core/ adapters/
   notifications/ retention/ federation/ releases/ workers/
@@ -196,6 +198,13 @@ import. There is no depguard configuration.
   and mounts the router. No other package imports a module root. A module root holds the
   constructor and the files that bind an `api` contract to a `core` service (the access
   root's `bind_*.go`); a business rule belongs in `core`, not in the root.
+  `TestUnitModuleRootsHoldNoRules` enforces what can be checked mechanically, with four rules:
+  `name` (a root file is `doc.go`, `module.go`, `module_*.go`, `bind_*.go` or `metrics*.go`),
+  `authority` (no call to `kernel.RequireAuthenticated` or `kernel.RequireAdmin`), `http` (no
+  import of `platform/httpkit/apierror`) and `tx` (no call of a method named `Tx`). The guard
+  is a proxy: it cannot tell what a business rule is, so a root that passes it can still hold
+  one. A finding that is not a rule on inspection is exempted by a named entry with a reason,
+  in `moduleRootExemptions` of `internal/layout/module_roots_test.go`.
 - **A provider or protocol of the access module** splits in two: its stored settings,
   validation and rules in `access/core/<name>`, its wire protocol in
   `access/adapters/<name>`. SCIM (P22) follows this: `access/core/scim` and
@@ -226,7 +235,7 @@ in three places. Each is tracked, and new code must not add to them.
 |---|---|---|---|
 | Health probes | `configuration/adapters/http/system.go` serves readiness and liveness | the `operations` module, which owns health | DRIFT-01, with P38 |
 | Metric collectors | `internal/app/metrics_db.go` and `metrics_runtime*.go` define and register collectors in the composition root | `platform/observe` | DRIFT-02 |
-| Rules in module roots | the `federation`, `retention`, `artifacts`, `releases`, `access`, `configuration` and `notifications` roots hold rules beside their constructors and bindings (in `access`, inside some `bind_*.go` files and `module.go`) | `<module>/core`, with a layout guard | DRIFT-03 |
+| Rules in module roots | the `federation`, `retention`, `artifacts`, `releases`, `access`, `configuration` and `notifications` roots hold rules beside their constructors and bindings (in `access`, inside some `bind_*.go` files and `module.go`) | `<module>/core`, with a layout guard | DRIFT-03b, DRIFT-03c, DRIFT-03d, DRIFT-03e, DRIFT-03f, DRIFT-03g; guarded by `TestUnitModuleRootsHoldNoRules` |
 
 ## Package documentation
 
