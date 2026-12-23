@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -1809,31 +1810,59 @@ type SamlSettingCreate struct {
 	VerifyAudienceRestriction *bool `json:"verify_audience_restriction,omitempty"`
 }
 
+// ScimError A SCIM 2.0 error response (RFC 7644 section 3.12).
+type ScimError struct {
+	// Detail Optional within this object. Human-readable explanation of the error.
+	Detail *string `json:"detail,omitempty"`
+
+	// Schemas Optional within this object. SCIM schema URNs of the message, always `urn:ietf:params:scim:api:messages:2.0:Error`.
+	Schemas *[]string `json:"schemas,omitempty"`
+
+	// ScimType Optional within this object. SCIM detail error keyword, present only when the error has one. One of `invalidFilter`, `invalidPath`, `noTarget`, `invalidValue`, `invalidSyntax`, `mutability`, `tooMany` and `uniqueness`.
+	ScimType *string `json:"scimType,omitempty"`
+
+	// Status Optional within this object. HTTP status code of the response, as a string.
+	Status *string `json:"status,omitempty"`
+}
+
+// ScimGroup A SCIM 2.0 group resource (RFC 7643 section 4.2). A request may carry other attributes, which are ignored.
+type ScimGroup struct {
+	// Description Optional within this object. Description of the group.
+	Description *string `json:"description,omitempty"`
+
+	// DisplayName Optional within this object. Name of the group. Required when creating a group, and it cannot be changed afterwards.
+	DisplayName *string `json:"displayName,omitempty"`
+
+	// ExternalId Optional within this object. Identifier the provisioning client gives the group. Stored and returned as sent.
+	ExternalId *string `json:"externalId,omitempty"`
+
+	// Id Optional within this object. SCIM identifier of the group, equal to its name. Ignored in a request.
+	Id *string `json:"id,omitempty"`
+
+	// Members Optional within this object. Members of the group.
+	Members *[]struct {
+		// Display Optional within this object. Display name of the member, equal to the username in a response. Ignored in a request.
+		Display *string `json:"display,omitempty"`
+
+		// Value Optional within this object. Username of the member, matched without regard to case.
+		Value *string `json:"value,omitempty"`
+	} `json:"members,omitempty"`
+
+	// Meta Optional within this object. SCIM resource metadata. Ignored in a request.
+	Meta *struct {
+		// ResourceType Optional within this object. SCIM resource type name, `Group`.
+		ResourceType *string `json:"resourceType,omitempty"`
+	} `json:"meta,omitempty"`
+
+	// Schemas Optional within this object. SCIM schema URNs of the resource.
+	Schemas              *[]string      `json:"schemas,omitempty"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
 // ScimGroupListResponse A SCIM 2.0 list response of groups (RFC 7644). Not supported.
 type ScimGroupListResponse struct {
 	// Resources Optional within this object. Groups on this page.
-	Resources *[]struct {
-		// Description Optional within this object. Description of the group.
-		Description *string `json:"description,omitempty"`
-
-		// DisplayName Optional within this object. Name of the group.
-		DisplayName *string `json:"displayName,omitempty"`
-
-		// Id Optional within this object. SCIM identifier of the group, equal to its name.
-		Id *string `json:"id,omitempty"`
-
-		// Members Optional within this object. Members of the group as SCIM member references.
-		Members *[]map[string]any `json:"members,omitempty"`
-
-		// Meta Optional within this object. SCIM resource metadata.
-		Meta *struct {
-			// ResourceType Optional within this object. SCIM resource type name.
-			ResourceType *string `json:"resourceType,omitempty"`
-		} `json:"meta,omitempty"`
-
-		// Schemas Optional within this object. SCIM schema URNs of the resource.
-		Schemas *[]string `json:"schemas,omitempty"`
-	} `json:"Resources,omitempty"`
+	Resources *[]ScimGroup `json:"Resources,omitempty"`
 
 	// ItemsPerPage Optional within this object. Number of groups on this page.
 	ItemsPerPage *int `json:"itemsPerPage,omitempty"`
@@ -1848,13 +1877,55 @@ type ScimGroupListResponse struct {
 	TotalResults *int `json:"totalResults,omitempty"`
 }
 
-// ScimResource A SCIM 2.0 resource or patch document (RFC 7643, RFC 7644), free-form. Not supported.
-type ScimResource map[string]any
+// ScimPatchRequest A SCIM 2.0 PATCH request (RFC 7644 section 3.5.2).
+type ScimPatchRequest struct {
+	// Operations Optional within this object. The changes to apply, in order. Either all are applied or none.
+	Operations *[]struct {
+		// Op Optional within this object. The operation, one of `add`, `remove` and `replace`, in any letter case.
+		Op *string `json:"op,omitempty"`
+
+		// Path Optional within this object. SCIM attribute path the operation applies to. An `add` or a `replace` without a path takes an object of attributes as its value.
+		Path *string `json:"path,omitempty"`
+
+		// Value Optional within this object. The value to add or to set, of the type of the attribute the path names.
+		Value any `json:"value,omitempty"`
+	} `json:"Operations,omitempty"`
+
+	// Schemas Optional within this object. SCIM schema URNs of the message, `urn:ietf:params:scim:api:messages:2.0:PatchOp`.
+	Schemas *[]string `json:"schemas,omitempty"`
+}
+
+// ScimResourceType A SCIM 2.0 resource type (RFC 7643 section 6).
+type ScimResourceType struct {
+	// Description Optional within this object. Description of the resource type.
+	Description *string `json:"description,omitempty"`
+
+	// Endpoint Optional within this object. Path of the resource type's endpoint, relative to the SCIM base path.
+	Endpoint *string `json:"endpoint,omitempty"`
+
+	// Id Optional within this object. Identifier of the resource type, equal to its name.
+	Id *string `json:"id,omitempty"`
+
+	// Meta Optional within this object. SCIM resource metadata.
+	Meta *struct {
+		// ResourceType Optional within this object. SCIM resource type name, `ResourceType`.
+		ResourceType *string `json:"resourceType,omitempty"`
+	} `json:"meta,omitempty"`
+
+	// Name Optional within this object. Name of the resource type, `User` or `Group`.
+	Name *string `json:"name,omitempty"`
+
+	// Schema Optional within this object. URN of the resource type's core schema.
+	Schema *string `json:"schema,omitempty"`
+
+	// Schemas Optional within this object. SCIM schema URNs of the resource.
+	Schemas *[]string `json:"schemas,omitempty"`
+}
 
 // ScimResourceTypeListResponse A SCIM 2.0 list response of resource types. Not supported.
 type ScimResourceTypeListResponse struct {
 	// Resources Optional within this object. The resource types the endpoint supports, User and Group.
-	Resources *[]map[string]any `json:"Resources,omitempty"`
+	Resources *[]ScimResourceType `json:"Resources,omitempty"`
 
 	// ItemsPerPage Optional within this object. Number of resource types on this page.
 	ItemsPerPage *int `json:"itemsPerPage,omitempty"`
@@ -1869,43 +1940,197 @@ type ScimResourceTypeListResponse struct {
 	TotalResults *int `json:"totalResults,omitempty"`
 }
 
+// ScimSchema A SCIM 2.0 schema definition (RFC 7643 section 7).
+type ScimSchema struct {
+	// Attributes Optional within this object. The attributes the schema defines.
+	Attributes *[]ScimSchemaAttribute `json:"attributes,omitempty"`
+
+	// Description Optional within this object. Description of the schema.
+	Description *string `json:"description,omitempty"`
+
+	// Id Optional within this object. URN of the schema.
+	Id *string `json:"id,omitempty"`
+
+	// Meta Optional within this object. SCIM resource metadata.
+	Meta *struct {
+		// ResourceType Optional within this object. SCIM resource type name, `Schema`.
+		ResourceType *string `json:"resourceType,omitempty"`
+	} `json:"meta,omitempty"`
+
+	// Name Optional within this object. Name of the schema, `User` or `Group`.
+	Name *string `json:"name,omitempty"`
+
+	// Schemas Optional within this object. SCIM schema URNs of the resource.
+	Schemas *[]string `json:"schemas,omitempty"`
+}
+
+// ScimSchemaAttribute One attribute of a SCIM 2.0 schema definition (RFC 7643 section 7).
+type ScimSchemaAttribute struct {
+	// CaseExact Optional within this object. Whether string values are compared with regard to case.
+	CaseExact *bool `json:"caseExact,omitempty"`
+
+	// Description Optional within this object. Description of the attribute.
+	Description *string `json:"description,omitempty"`
+
+	// MultiValued Optional within this object. Whether the attribute holds a list of values.
+	MultiValued *bool `json:"multiValued,omitempty"`
+
+	// Mutability Optional within this object. When the attribute may be written, one of `readOnly`, `readWrite`, `immutable` and `writeOnly`.
+	Mutability *string `json:"mutability,omitempty"`
+
+	// Name Optional within this object. Name of the attribute.
+	Name *string `json:"name,omitempty"`
+
+	// Required Optional within this object. Whether a resource must carry the attribute.
+	Required *bool `json:"required,omitempty"`
+
+	// Returned Optional within this object. When the attribute is returned, one of `always`, `never`, `default` and `request`.
+	Returned *string `json:"returned,omitempty"`
+
+	// SubAttributes Optional within this object. The sub-attributes of a complex attribute.
+	SubAttributes *[]ScimSchemaAttribute `json:"subAttributes,omitempty"`
+
+	// Type Optional within this object. Data type of the attribute, one of `string`, `boolean`, `integer`, `dateTime`, `reference` and `complex`.
+	Type *string `json:"type,omitempty"`
+
+	// Uniqueness Optional within this object. How the value is kept unique, one of `none`, `server` and `global`.
+	Uniqueness *string `json:"uniqueness,omitempty"`
+}
+
+// ScimSchemaListResponse A SCIM 2.0 list response of schema definitions.
+type ScimSchemaListResponse struct {
+	// Resources Optional within this object. The schema definitions the endpoint supports, User and Group.
+	Resources *[]ScimSchema `json:"Resources,omitempty"`
+
+	// ItemsPerPage Optional within this object. Number of schema definitions on this page.
+	ItemsPerPage *int `json:"itemsPerPage,omitempty"`
+
+	// Schemas Optional within this object. SCIM schema URNs of the list response.
+	Schemas *[]string `json:"schemas,omitempty"`
+
+	// StartIndex Optional within this object. One-based index of the first schema definition on this page.
+	StartIndex *int `json:"startIndex,omitempty"`
+
+	// TotalResults Optional within this object. Number of schema definitions.
+	TotalResults *int `json:"totalResults,omitempty"`
+}
+
+// ScimServiceProviderConfig The SCIM 2.0 service provider configuration (RFC 7643 section 5).
+type ScimServiceProviderConfig struct {
+	// AuthenticationSchemes Optional within this object. The authentication schemes the endpoint accepts.
+	AuthenticationSchemes *[]struct {
+		// Description Optional within this object. Description of the scheme.
+		Description *string `json:"description,omitempty"`
+
+		// Name Optional within this object. Name of the scheme.
+		Name *string `json:"name,omitempty"`
+
+		// Primary Optional within this object. Whether this is the preferred scheme.
+		Primary *bool `json:"primary,omitempty"`
+
+		// SpecUri Optional within this object. Address of the scheme's specification.
+		SpecUri *string `json:"specUri,omitempty"`
+
+		// Type Optional within this object. The scheme, `oauthbearertoken`.
+		Type *string `json:"type,omitempty"`
+	} `json:"authenticationSchemes,omitempty"`
+
+	// Bulk Optional within this object. Bulk operations.
+	Bulk *struct {
+		// MaxOperations Optional within this object. Largest number of operations in one bulk request.
+		MaxOperations *int `json:"maxOperations,omitempty"`
+
+		// MaxPayloadSize Optional within this object. Largest bulk request body, in bytes.
+		MaxPayloadSize *int `json:"maxPayloadSize,omitempty"`
+
+		// Supported Optional within this object. Whether bulk operations are supported.
+		Supported *bool `json:"supported,omitempty"`
+	} `json:"bulk,omitempty"`
+
+	// ChangePassword Optional within this object. Changing a password through SCIM.
+	ChangePassword *struct {
+		// Supported Optional within this object. Whether a password can be changed.
+		Supported *bool `json:"supported,omitempty"`
+	} `json:"changePassword,omitempty"`
+
+	// Etag Optional within this object. Resource versions.
+	Etag *struct {
+		// Supported Optional within this object. Whether resource versions are supported.
+		Supported *bool `json:"supported,omitempty"`
+	} `json:"etag,omitempty"`
+
+	// Filter Optional within this object. Filtering of list requests.
+	Filter *struct {
+		// MaxResults Optional within this object. Largest number of resources one list response holds.
+		MaxResults *int `json:"maxResults,omitempty"`
+
+		// Supported Optional within this object. Whether filters are supported.
+		Supported *bool `json:"supported,omitempty"`
+	} `json:"filter,omitempty"`
+
+	// Meta Optional within this object. SCIM resource metadata.
+	Meta *struct {
+		// ResourceType Optional within this object. SCIM resource type name, `ServiceProviderConfig`.
+		ResourceType *string `json:"resourceType,omitempty"`
+	} `json:"meta,omitempty"`
+
+	// Patch Optional within this object. PATCH requests.
+	Patch *struct {
+		// Supported Optional within this object. Whether PATCH is supported.
+		Supported *bool `json:"supported,omitempty"`
+	} `json:"patch,omitempty"`
+
+	// Schemas Optional within this object. SCIM schema URNs of the resource.
+	Schemas *[]string `json:"schemas,omitempty"`
+
+	// Sort Optional within this object. Sorting of list responses.
+	Sort *struct {
+		// Supported Optional within this object. Whether sorting is supported.
+		Supported *bool `json:"supported,omitempty"`
+	} `json:"sort,omitempty"`
+}
+
+// ScimUser A SCIM 2.0 user resource (RFC 7643 section 4.1). A request may carry other attributes, which are ignored; a password is never stored.
+type ScimUser struct {
+	// Active Optional within this object. Whether the user is enabled. False only for a disabled user.
+	Active *bool `json:"active,omitempty"`
+
+	// Emails Optional within this object. Email addresses of the user. A response holds one, the stored address.
+	Emails *[]struct {
+		// Primary Optional within this object. Whether this is the primary address.
+		Primary *bool `json:"primary,omitempty"`
+
+		// Value Optional within this object. The email address.
+		Value *string `json:"value,omitempty"`
+	} `json:"emails,omitempty"`
+
+	// Groups Optional within this object. Groups the user belongs to. Ignored in a request.
+	Groups *[]struct {
+		// Value Optional within this object. Name of the group.
+		Value *string `json:"value,omitempty"`
+	} `json:"groups,omitempty"`
+
+	// Id Optional within this object. SCIM identifier of the user, equal to the username. Ignored in a request.
+	Id *string `json:"id,omitempty"`
+
+	// Meta Optional within this object. SCIM resource metadata. Ignored in a request.
+	Meta *struct {
+		// ResourceType Optional within this object. SCIM resource type name, `User`.
+		ResourceType *string `json:"resourceType,omitempty"`
+	} `json:"meta,omitempty"`
+
+	// Schemas Optional within this object. SCIM schema URNs of the resource.
+	Schemas *[]string `json:"schemas,omitempty"`
+
+	// UserName Optional within this object. Username, in lower case in a response. Required when creating a user, and it cannot be changed afterwards.
+	UserName             *string        `json:"userName,omitempty"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
 // ScimUserListResponse A SCIM 2.0 list response of users. Not supported.
 type ScimUserListResponse struct {
 	// Resources Optional within this object. Users on this page.
-	Resources *[]struct {
-		// Active Optional within this object. Whether the user is enabled.
-		Active *bool `json:"active,omitempty"`
-
-		// Emails Optional within this object. Email addresses of the user.
-		Emails *[]struct {
-			// Primary Optional within this object. Whether this is the primary address.
-			Primary *bool `json:"primary,omitempty"`
-
-			// Value Optional within this object. The email address.
-			Value *string `json:"value,omitempty"`
-		} `json:"emails,omitempty"`
-
-		// Groups Optional within this object. Groups the user belongs to.
-		Groups *[]struct {
-			// Value Optional within this object. Name of the group.
-			Value *string `json:"value,omitempty"`
-		} `json:"groups,omitempty"`
-
-		// Id Optional within this object. SCIM identifier of the user, equal to the username.
-		Id *string `json:"id,omitempty"`
-
-		// Meta Optional within this object. SCIM resource metadata.
-		Meta *struct {
-			// ResourceType Optional within this object. SCIM resource type name.
-			ResourceType *string `json:"resourceType,omitempty"`
-		} `json:"meta,omitempty"`
-
-		// Schemas Optional within this object. SCIM schema URNs of the resource.
-		Schemas *[]string `json:"schemas,omitempty"`
-
-		// UserName Optional within this object. Username.
-		UserName *string `json:"userName,omitempty"`
-	} `json:"Resources,omitempty"`
+	Resources *[]ScimUser `json:"Resources,omitempty"`
 
 	// ItemsPerPage Optional within this object. Number of users on this page.
 	ItemsPerPage *int `json:"itemsPerPage,omitempty"`
@@ -2714,22 +2939,22 @@ type UpdateSamlGeneralSettingsJSONRequestBody UpdateSamlGeneralSettingsJSONBody
 type UpdateSamlSettingJSONRequestBody = SamlSetting
 
 // CreateScimGroupApplicationScimPlusJSONRequestBody defines body for CreateScimGroup for application/scim+json ContentType.
-type CreateScimGroupApplicationScimPlusJSONRequestBody = ScimResource
+type CreateScimGroupApplicationScimPlusJSONRequestBody = ScimGroup
 
 // PatchScimGroupApplicationScimPlusJSONRequestBody defines body for PatchScimGroup for application/scim+json ContentType.
-type PatchScimGroupApplicationScimPlusJSONRequestBody = ScimResource
+type PatchScimGroupApplicationScimPlusJSONRequestBody = ScimPatchRequest
 
 // UpdateScimGroupApplicationScimPlusJSONRequestBody defines body for UpdateScimGroup for application/scim+json ContentType.
-type UpdateScimGroupApplicationScimPlusJSONRequestBody = ScimResource
+type UpdateScimGroupApplicationScimPlusJSONRequestBody = ScimGroup
 
 // CreateScimUserApplicationScimPlusJSONRequestBody defines body for CreateScimUser for application/scim+json ContentType.
-type CreateScimUserApplicationScimPlusJSONRequestBody = ScimResource
+type CreateScimUserApplicationScimPlusJSONRequestBody = ScimUser
 
 // PatchScimUserApplicationScimPlusJSONRequestBody defines body for PatchScimUser for application/scim+json ContentType.
-type PatchScimUserApplicationScimPlusJSONRequestBody = ScimResource
+type PatchScimUserApplicationScimPlusJSONRequestBody = ScimPatchRequest
 
 // UpdateScimUserApplicationScimPlusJSONRequestBody defines body for UpdateScimUser for application/scim+json ContentType.
-type UpdateScimUserApplicationScimPlusJSONRequestBody = ScimResource
+type UpdateScimUserApplicationScimPlusJSONRequestBody = ScimUser
 
 // RegisterAccessFederationJSONRequestBody defines body for RegisterAccessFederation for application/json ContentType.
 type RegisterAccessFederationJSONRequestBody = FederationTargetCreate
@@ -2790,6 +3015,322 @@ type UpdateUserGroupsJSONRequestBody UpdateUserGroupsJSONBody
 
 // ChangeUserPasswordJSONRequestBody defines body for ChangeUserPassword for application/json ContentType.
 type ChangeUserPasswordJSONRequestBody ChangeUserPasswordJSONBody
+
+// Getter for additional properties for ScimGroup. Returns the specified
+// element and whether it was found
+func (a ScimGroup) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ScimGroup
+func (a *ScimGroup) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ScimGroup to handle AdditionalProperties
+func (a *ScimGroup) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["description"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Description)
+		if err != nil {
+			return fmt.Errorf("error reading 'description': %w", err)
+		}
+		delete(object, "description")
+	}
+
+	if raw, found := object["displayName"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DisplayName)
+		if err != nil {
+			return fmt.Errorf("error reading 'displayName': %w", err)
+		}
+		delete(object, "displayName")
+	}
+
+	if raw, found := object["externalId"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.ExternalId)
+		if err != nil {
+			return fmt.Errorf("error reading 'externalId': %w", err)
+		}
+		delete(object, "externalId")
+	}
+
+	if raw, found := object["id"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Id)
+		if err != nil {
+			return fmt.Errorf("error reading 'id': %w", err)
+		}
+		delete(object, "id")
+	}
+
+	if raw, found := object["members"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Members)
+		if err != nil {
+			return fmt.Errorf("error reading 'members': %w", err)
+		}
+		delete(object, "members")
+	}
+
+	if raw, found := object["meta"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Meta)
+		if err != nil {
+			return fmt.Errorf("error reading 'meta': %w", err)
+		}
+		delete(object, "meta")
+	}
+
+	if raw, found := object["schemas"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Schemas)
+		if err != nil {
+			return fmt.Errorf("error reading 'schemas': %w", err)
+		}
+		delete(object, "schemas")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ScimGroup to handle AdditionalProperties
+func (a ScimGroup) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Description != nil {
+		object["description"], err = runtime.JSONMarshal(a.Description)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'description': %w", err)
+		}
+	}
+
+	if a.DisplayName != nil {
+		object["displayName"], err = runtime.JSONMarshal(a.DisplayName)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'displayName': %w", err)
+		}
+	}
+
+	if a.ExternalId != nil {
+		object["externalId"], err = runtime.JSONMarshal(a.ExternalId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'externalId': %w", err)
+		}
+	}
+
+	if a.Id != nil {
+		object["id"], err = runtime.JSONMarshal(a.Id)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'id': %w", err)
+		}
+	}
+
+	if a.Members != nil {
+		object["members"], err = runtime.JSONMarshal(a.Members)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'members': %w", err)
+		}
+	}
+
+	if a.Meta != nil {
+		object["meta"], err = runtime.JSONMarshal(a.Meta)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'meta': %w", err)
+		}
+	}
+
+	if a.Schemas != nil {
+		object["schemas"], err = runtime.JSONMarshal(a.Schemas)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'schemas': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for ScimUser. Returns the specified
+// element and whether it was found
+func (a ScimUser) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ScimUser
+func (a *ScimUser) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ScimUser to handle AdditionalProperties
+func (a *ScimUser) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["active"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Active)
+		if err != nil {
+			return fmt.Errorf("error reading 'active': %w", err)
+		}
+		delete(object, "active")
+	}
+
+	if raw, found := object["emails"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Emails)
+		if err != nil {
+			return fmt.Errorf("error reading 'emails': %w", err)
+		}
+		delete(object, "emails")
+	}
+
+	if raw, found := object["groups"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Groups)
+		if err != nil {
+			return fmt.Errorf("error reading 'groups': %w", err)
+		}
+		delete(object, "groups")
+	}
+
+	if raw, found := object["id"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Id)
+		if err != nil {
+			return fmt.Errorf("error reading 'id': %w", err)
+		}
+		delete(object, "id")
+	}
+
+	if raw, found := object["meta"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Meta)
+		if err != nil {
+			return fmt.Errorf("error reading 'meta': %w", err)
+		}
+		delete(object, "meta")
+	}
+
+	if raw, found := object["schemas"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Schemas)
+		if err != nil {
+			return fmt.Errorf("error reading 'schemas': %w", err)
+		}
+		delete(object, "schemas")
+	}
+
+	if raw, found := object["userName"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.UserName)
+		if err != nil {
+			return fmt.Errorf("error reading 'userName': %w", err)
+		}
+		delete(object, "userName")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ScimUser to handle AdditionalProperties
+func (a ScimUser) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Active != nil {
+		object["active"], err = runtime.JSONMarshal(a.Active)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'active': %w", err)
+		}
+	}
+
+	if a.Emails != nil {
+		object["emails"], err = runtime.JSONMarshal(a.Emails)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'emails': %w", err)
+		}
+	}
+
+	if a.Groups != nil {
+		object["groups"], err = runtime.JSONMarshal(a.Groups)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'groups': %w", err)
+		}
+	}
+
+	if a.Id != nil {
+		object["id"], err = runtime.JSONMarshal(a.Id)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'id': %w", err)
+		}
+	}
+
+	if a.Meta != nil {
+		object["meta"], err = runtime.JSONMarshal(a.Meta)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'meta': %w", err)
+		}
+	}
+
+	if a.Schemas != nil {
+		object["schemas"], err = runtime.JSONMarshal(a.Schemas)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'schemas': %w", err)
+		}
+	}
+
+	if a.UserName != nil {
+		object["userName"], err = runtime.JSONMarshal(a.UserName)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'userName': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
 
 // AsHashicorpVaultAppRoleAuth returns the union data inside the HashicorpVaultConfig_Auth as a HashicorpVaultAppRoleAuth
 func (t HashicorpVaultConfig_Auth) AsHashicorpVaultAppRoleAuth() (HashicorpVaultAppRoleAuth, error) {
@@ -25732,6 +26273,8 @@ type GetScimGroupsResponse struct {
 	ApplicationscimJSON200 *ScimGroupListResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON501 the response for an HTTP 501 `application/json` response
@@ -25752,6 +26295,11 @@ func (r GetScimGroupsResponse) GetApplicationscimJSON200() *ScimGroupListRespons
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetScimGroupsResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetScimGroupsResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -25816,11 +26364,13 @@ type CreateScimGroupResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// ApplicationscimJSON201 the response for an HTTP 201 `application/scim+json` response
-	ApplicationscimJSON201 *ScimResource
+	ApplicationscimJSON201 *ScimGroup
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -25836,7 +26386,7 @@ type CreateScimGroupResponse struct {
 }
 
 // GetApplicationscimJSON201 returns the response for an HTTP 201 `application/scim+json` response
-func (r CreateScimGroupResponse) GetApplicationscimJSON201() *ScimResource {
+func (r CreateScimGroupResponse) GetApplicationscimJSON201() *ScimGroup {
 	return r.ApplicationscimJSON201
 }
 
@@ -25848,6 +26398,11 @@ func (r CreateScimGroupResponse) GetJSON400() *ErrorResponse {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r CreateScimGroupResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateScimGroupResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
@@ -25918,6 +26473,8 @@ type DeleteScimGroupResponse struct {
 	HTTPResponse *http.Response
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -25935,6 +26492,11 @@ type DeleteScimGroupResponse struct {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r DeleteScimGroupResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteScimGroupResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -26004,9 +26566,11 @@ type GetScimGroupByNameResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
-	ApplicationscimJSON200 *ScimResource
+	ApplicationscimJSON200 *ScimGroup
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -26022,13 +26586,18 @@ type GetScimGroupByNameResponse struct {
 }
 
 // GetApplicationscimJSON200 returns the response for an HTTP 200 `application/scim+json` response
-func (r GetScimGroupByNameResponse) GetApplicationscimJSON200() *ScimResource {
+func (r GetScimGroupByNameResponse) GetApplicationscimJSON200() *ScimGroup {
 	return r.ApplicationscimJSON200
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetScimGroupByNameResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetScimGroupByNameResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -26098,11 +26667,13 @@ type PatchScimGroupResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
-	ApplicationscimJSON200 *ScimResource
+	ApplicationscimJSON200 *ScimGroup
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -26118,7 +26689,7 @@ type PatchScimGroupResponse struct {
 }
 
 // GetApplicationscimJSON200 returns the response for an HTTP 200 `application/scim+json` response
-func (r PatchScimGroupResponse) GetApplicationscimJSON200() *ScimResource {
+func (r PatchScimGroupResponse) GetApplicationscimJSON200() *ScimGroup {
 	return r.ApplicationscimJSON200
 }
 
@@ -26130,6 +26701,11 @@ func (r PatchScimGroupResponse) GetJSON400() *ErrorResponse {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r PatchScimGroupResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PatchScimGroupResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -26199,11 +26775,13 @@ type UpdateScimGroupResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
-	ApplicationscimJSON200 *ScimResource
+	ApplicationscimJSON200 *ScimGroup
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -26219,7 +26797,7 @@ type UpdateScimGroupResponse struct {
 }
 
 // GetApplicationscimJSON200 returns the response for an HTTP 200 `application/scim+json` response
-func (r UpdateScimGroupResponse) GetApplicationscimJSON200() *ScimResource {
+func (r UpdateScimGroupResponse) GetApplicationscimJSON200() *ScimGroup {
 	return r.ApplicationscimJSON200
 }
 
@@ -26231,6 +26809,11 @@ func (r UpdateScimGroupResponse) GetJSON400() *ErrorResponse {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r UpdateScimGroupResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateScimGroupResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -26303,6 +26886,8 @@ type GetScimResourceTypesResponse struct {
 	ApplicationscimJSON200 *ScimResourceTypeListResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON501 the response for an HTTP 501 `application/json` response
@@ -26323,6 +26908,11 @@ func (r GetScimResourceTypesResponse) GetApplicationscimJSON200() *ScimResourceT
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetScimResourceTypesResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetScimResourceTypesResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -26387,9 +26977,11 @@ type GetScimSchemasResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *ScimResource
+	JSON200 *ScimSchemaListResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON501 the response for an HTTP 501 `application/json` response
@@ -26403,13 +26995,18 @@ type GetScimSchemasResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetScimSchemasResponse) GetJSON200() *ScimResource {
+func (r GetScimSchemasResponse) GetJSON200() *ScimSchemaListResponse {
 	return r.JSON200
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetScimSchemasResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetScimSchemasResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -26474,9 +27071,11 @@ type GetScimSchemaByIdResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *ScimResource
+	JSON200 *ScimSchema
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -26492,13 +27091,18 @@ type GetScimSchemaByIdResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetScimSchemaByIdResponse) GetJSON200() *ScimResource {
+func (r GetScimSchemaByIdResponse) GetJSON200() *ScimSchema {
 	return r.JSON200
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetScimSchemaByIdResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetScimSchemaByIdResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -26568,9 +27172,11 @@ type GetScimServiceProviderConfigResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
-	ApplicationscimJSON200 *ScimResource
+	ApplicationscimJSON200 *ScimServiceProviderConfig
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON501 the response for an HTTP 501 `application/json` response
@@ -26584,13 +27190,18 @@ type GetScimServiceProviderConfigResponse struct {
 }
 
 // GetApplicationscimJSON200 returns the response for an HTTP 200 `application/scim+json` response
-func (r GetScimServiceProviderConfigResponse) GetApplicationscimJSON200() *ScimResource {
+func (r GetScimServiceProviderConfigResponse) GetApplicationscimJSON200() *ScimServiceProviderConfig {
 	return r.ApplicationscimJSON200
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetScimServiceProviderConfigResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetScimServiceProviderConfigResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -26658,6 +27269,8 @@ type GetScimUsersResponse struct {
 	ApplicationscimJSON200 *ScimUserListResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON501 the response for an HTTP 501 `application/json` response
@@ -26678,6 +27291,11 @@ func (r GetScimUsersResponse) GetApplicationscimJSON200() *ScimUserListResponse 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetScimUsersResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetScimUsersResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -26742,11 +27360,13 @@ type CreateScimUserResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// ApplicationscimJSON201 the response for an HTTP 201 `application/scim+json` response
-	ApplicationscimJSON201 *ScimResource
+	ApplicationscimJSON201 *ScimUser
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -26762,7 +27382,7 @@ type CreateScimUserResponse struct {
 }
 
 // GetApplicationscimJSON201 returns the response for an HTTP 201 `application/scim+json` response
-func (r CreateScimUserResponse) GetApplicationscimJSON201() *ScimResource {
+func (r CreateScimUserResponse) GetApplicationscimJSON201() *ScimUser {
 	return r.ApplicationscimJSON201
 }
 
@@ -26774,6 +27394,11 @@ func (r CreateScimUserResponse) GetJSON400() *ErrorResponse {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r CreateScimUserResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateScimUserResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
@@ -26844,6 +27469,8 @@ type DeleteScimUserResponse struct {
 	HTTPResponse *http.Response
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -26861,6 +27488,11 @@ type DeleteScimUserResponse struct {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r DeleteScimUserResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteScimUserResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -26930,9 +27562,11 @@ type GetScimUserByUsernameResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
-	ApplicationscimJSON200 *ScimResource
+	ApplicationscimJSON200 *ScimUser
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -26948,13 +27582,18 @@ type GetScimUserByUsernameResponse struct {
 }
 
 // GetApplicationscimJSON200 returns the response for an HTTP 200 `application/scim+json` response
-func (r GetScimUserByUsernameResponse) GetApplicationscimJSON200() *ScimResource {
+func (r GetScimUserByUsernameResponse) GetApplicationscimJSON200() *ScimUser {
 	return r.ApplicationscimJSON200
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetScimUserByUsernameResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetScimUserByUsernameResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -27024,11 +27663,13 @@ type PatchScimUserResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
-	ApplicationscimJSON200 *ScimResource
+	ApplicationscimJSON200 *ScimUser
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -27044,7 +27685,7 @@ type PatchScimUserResponse struct {
 }
 
 // GetApplicationscimJSON200 returns the response for an HTTP 200 `application/scim+json` response
-func (r PatchScimUserResponse) GetApplicationscimJSON200() *ScimResource {
+func (r PatchScimUserResponse) GetApplicationscimJSON200() *ScimUser {
 	return r.ApplicationscimJSON200
 }
 
@@ -27056,6 +27697,11 @@ func (r PatchScimUserResponse) GetJSON400() *ErrorResponse {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r PatchScimUserResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PatchScimUserResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -27125,11 +27771,13 @@ type UpdateScimUserResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
-	ApplicationscimJSON200 *ScimResource
+	ApplicationscimJSON200 *ScimUser
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -27145,7 +27793,7 @@ type UpdateScimUserResponse struct {
 }
 
 // GetApplicationscimJSON200 returns the response for an HTTP 200 `application/scim+json` response
-func (r UpdateScimUserResponse) GetApplicationscimJSON200() *ScimResource {
+func (r UpdateScimUserResponse) GetApplicationscimJSON200() *ScimUser {
 	return r.ApplicationscimJSON200
 }
 
@@ -27157,6 +27805,11 @@ func (r UpdateScimUserResponse) GetJSON400() *ErrorResponse {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r UpdateScimUserResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateScimUserResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -45039,6 +45692,13 @@ func ParseGetScimGroupsResponse(rsp *http.Response) (*GetScimGroupsResponse, err
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -45131,7 +45791,7 @@ func ParseCreateScimGroupResponse(rsp *http.Response) (*CreateScimGroupResponse,
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest ScimResource
+		var dest ScimGroup
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45150,6 +45810,13 @@ func ParseCreateScimGroupResponse(rsp *http.Response) (*CreateScimGroupResponse,
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
 		var dest ErrorResponse
@@ -45259,6 +45926,13 @@ func ParseDeleteScimGroupResponse(rsp *http.Response) (*DeleteScimGroupResponse,
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorResponse
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -45358,7 +46032,7 @@ func ParseGetScimGroupByNameResponse(rsp *http.Response) (*GetScimGroupByNameRes
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ScimResource
+		var dest ScimGroup
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45370,6 +46044,13 @@ func ParseGetScimGroupByNameResponse(rsp *http.Response) (*GetScimGroupByNameRes
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorResponse
@@ -45470,7 +46151,7 @@ func ParsePatchScimGroupResponse(rsp *http.Response) (*PatchScimGroupResponse, e
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ScimResource
+		var dest ScimGroup
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45492,6 +46173,13 @@ func ParsePatchScimGroupResponse(rsp *http.Response) (*PatchScimGroupResponse, e
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorResponse
@@ -45592,7 +46280,7 @@ func ParseUpdateScimGroupResponse(rsp *http.Response) (*UpdateScimGroupResponse,
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ScimResource
+		var dest ScimGroup
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45611,6 +46299,13 @@ func ParseUpdateScimGroupResponse(rsp *http.Response) (*UpdateScimGroupResponse,
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorResponse
@@ -45724,6 +46419,13 @@ func ParseGetScimResourceTypesResponse(rsp *http.Response) (*GetScimResourceType
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -45816,7 +46518,7 @@ func ParseGetScimSchemasResponse(rsp *http.Response) (*GetScimSchemasResponse, e
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ScimResource
+		var dest ScimSchemaListResponse
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45828,6 +46530,13 @@ func ParseGetScimSchemasResponse(rsp *http.Response) (*GetScimSchemasResponse, e
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -45921,7 +46630,7 @@ func ParseGetScimSchemaByIdResponse(rsp *http.Response) (*GetScimSchemaByIdRespo
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ScimResource
+		var dest ScimSchema
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45933,6 +46642,13 @@ func ParseGetScimSchemaByIdResponse(rsp *http.Response) (*GetScimSchemaByIdRespo
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorResponse
@@ -46033,7 +46749,7 @@ func ParseGetScimServiceProviderConfigResponse(rsp *http.Response) (*GetScimServ
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ScimResource
+		var dest ScimServiceProviderConfig
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46045,6 +46761,13 @@ func ParseGetScimServiceProviderConfigResponse(rsp *http.Response) (*GetScimServ
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -46151,6 +46874,13 @@ func ParseGetScimUsersResponse(rsp *http.Response) (*GetScimUsersResponse, error
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -46243,7 +46973,7 @@ func ParseCreateScimUserResponse(rsp *http.Response) (*CreateScimUserResponse, e
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest ScimResource
+		var dest ScimUser
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46262,6 +46992,13 @@ func ParseCreateScimUserResponse(rsp *http.Response) (*CreateScimUserResponse, e
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
 		var dest ErrorResponse
@@ -46371,6 +47108,13 @@ func ParseDeleteScimUserResponse(rsp *http.Response) (*DeleteScimUserResponse, e
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorResponse
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -46470,7 +47214,7 @@ func ParseGetScimUserByUsernameResponse(rsp *http.Response) (*GetScimUserByUsern
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ScimResource
+		var dest ScimUser
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46482,6 +47226,13 @@ func ParseGetScimUserByUsernameResponse(rsp *http.Response) (*GetScimUserByUsern
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorResponse
@@ -46582,7 +47333,7 @@ func ParsePatchScimUserResponse(rsp *http.Response) (*PatchScimUserResponse, err
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ScimResource
+		var dest ScimUser
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46601,6 +47352,13 @@ func ParsePatchScimUserResponse(rsp *http.Response) (*PatchScimUserResponse, err
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorResponse
@@ -46701,7 +47459,7 @@ func ParseUpdateScimUserResponse(rsp *http.Response) (*UpdateScimUserResponse, e
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ScimResource
+		var dest ScimUser
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46720,6 +47478,13 @@ func ParseUpdateScimUserResponse(rsp *http.Response) (*UpdateScimUserResponse, e
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorResponse

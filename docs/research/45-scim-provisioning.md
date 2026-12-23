@@ -1,0 +1,771 @@
+# 45: SCIM 2.0 provisioning (P22)
+
+Audit date: **2026-12-23**. Local baseline: **7e990a1b6fcc9dc86c72b95db07969727b7d2043**
+(the backlog was drafted at 580c14ca; the SCIM operations, their four schemas and the two
+placeholder packages did not change between the two). Checked against: the JFrog
+documentation pages, the pinned Terraform provider source, RFC 7643, RFC 7644 and the
+Okta and Microsoft pages listed in [Sources](#sources), as served on the audit date.
+
+This is contract research. It types the SCIM schemas of the Access specification and
+changes no handler: the sixteen operations still answer 501. Every fact carries one of
+these labels:
+
+- **Vendor**: JFrog documentation, release notes or an identified Jira.
+- **Client**: the pinned Terraform provider's source, or Okta's or Microsoft's published
+  SCIM request documentation.
+- **RFC**: RFC 7643 or RFC 7644, by section. An RFC fact says what the standard requires,
+  not what 7.x does.
+- **Captured**: a request and response recorded from a running Artifactory. This page
+  holds none; see [Open facts versus decisions](#open-facts-versus-decisions).
+- **Choice**: an artifactweave decision, written **[I]** in prose: 7.x does not settle it.
+  Each cites an owner decision or a P22 ruling of the
+  [P22 baseline](https://github.com/weaveplatform/artifactweave/issues/2679).
+- **Owner**: a question only the maintainer can settle. No row is left in this class.
+
+Settled questions are numbered SR-01 to SR-25 and collected in the
+[decision register](#decision-register). The implementing tickets are
+[SCIM-02](https://github.com/weaveplatform/artifactweave/issues/2685) (discovery,
+authorization, media type and error body),
+[SCIM-03](https://github.com/weaveplatform/artifactweave/issues/2686) (the filter and
+PATCH engine), [SCIM-04](https://github.com/weaveplatform/artifactweave/issues/2687)
+(users) and [SCIM-05](https://github.com/weaveplatform/artifactweave/issues/2688)
+(groups). A rule of P22 is cited as "P22 ruling R16", because
+[research 05](05-platform-identity-and-security-apis.md) already cites P21's rulings R16
+and R18 on other subjects.
+
+## Scope and starting point
+
+At the baseline the Access specification (`api/src/access/paths-platform-config.yaml`)
+declares sixteen operations under `/api/v1/scim/v2`, which the server URL prefixes with
+`/access`: six for Users, six for Groups and four for discovery
+(`ServiceProviderConfig`, `ResourceTypes`, `Schemas`, `Schemas/{schemaId}`). All are
+tagged `scim` and `stub`, tiered `x-tier: stub`, and answer 501 from the generated
+stubs. The specification held four SCIM component schemas. Three list responses named a
+few fields; the fourth, `ScimResource`, was a free-form object that served as the
+request body or the success answer of eleven operations through seventeen references.
+No operation declared a 403, and every 400, 401, 404, 409 and 501 referenced the Access
+`ErrorResponse`. Success answers are `application/scim+json`, except the two Schemas
+reads, which declare `application/json`. Reads are classed `safe` and `ordinary`, writes
+`natural` (named by the path's user or group name, or by the body's `userName` or
+`displayName`) and `expensive`; the two resource lists declare `offset` paging by
+`startIndex` and `count` with a `link` next pointer, and `ResourceTypes` and `Schemas`
+declare `complete`.
+
+The identity model the operations will read and write is
+`internal/access/core/model/principal.go`. A `User` has a folded `Name`, one `Email`, a
+`Realm`, a `Status` of `invited`, `enabled`, `disabled` or `locked`, its `Groups`, and
+`InternalPasswordDisabled`; it has no field for an external identifier. A `Group` has a
+`Name`, a `Description`, an `ExternalID`, `Members`, `AutoJoin` and `AdminPrivileges`.
+`internal/kernel/page.go` holds the page values every list uses: a default of 100 and a
+maximum of 1000. `internal/access/core/scim` and `internal/access/adapters/http/scim`
+are placeholders.
+
+Before this page the repository's account of SCIM was three rows of
+[research 05](05-platform-identity-and-security-apis.md#roles-environments-oidc-scim-external-auth-config),
+one row each in [research 08](08-terraform-providers.md) and
+[research 15](15-data-model.md), the sixteen generated rows of
+[research 14](14-data-model-inventory.md), and the user-name case rule. P21's
+[research 44](44-external-identity-sessions-mfa.md) settled three things this page
+builds on: an external sign-in links to a stored user by folded user name only, never by
+email (XR-04); every removal of a user other than a failed sign-in is SCIM's (XR-06);
+and a disabled user is refused after the provider answers (XR-07).
+
+This ticket replaces `ScimResource` with typed schemas (`ScimUser`, `ScimGroup`,
+`ScimPatchRequest`, `ScimServiceProviderConfig`, `ScimResourceType`, `ScimSchema`,
+`ScimSchemaListResponse`, `ScimError`, and the helper `ScimSchemaAttribute` that
+`ScimSchema` nests) and declares a 403 on each operation. It changes no class: SR-13 and
+SR-19 confirm the declared ones.
+
+## Sources
+
+Every page was read on 2026-12-23. JFrog's descriptions are proprietary
+([decision 0001](decisions/0001-mirror-the-jfrog-api-surface.md)): they are quoted by the
+phrase a row depends on and never copied.
+
+| Label | Source | Used for |
+|---|---|---|
+| Vendor | <https://docs.jfrog.com/administration/docs/scim> | First version, verified providers, user-name case, the rename limits, the token scope, the base path |
+| Vendor | <https://docs.jfrog.com/administration/reference/getscimusers.md>, <https://docs.jfrog.com/administration/reference/createscimuser.md>, <https://docs.jfrog.com/administration/reference/getscimuserbyusername.md>, <https://docs.jfrog.com/administration/reference/updatescimuser.md>, <https://docs.jfrog.com/administration/reference/patchscimuser.md>, <https://docs.jfrog.com/administration/reference/deletescimuser.md> | The six user operations: scope, parameters, status codes, the list example |
+| Vendor | <https://docs.jfrog.com/administration/reference/getscimgroups.md>, <https://docs.jfrog.com/administration/reference/createscimgroup.md>, <https://docs.jfrog.com/administration/reference/getscimgroupbyname.md>, <https://docs.jfrog.com/administration/reference/updatescimgroup.md>, <https://docs.jfrog.com/administration/reference/patchscimgroup.md>, <https://docs.jfrog.com/administration/reference/deletescimgroup.md> | The six group operations |
+| Vendor | <https://docs.jfrog.com/administration/reference/getscimserviceproviderconfig.md>, <https://docs.jfrog.com/administration/reference/getscimresourcetypes.md>, <https://docs.jfrog.com/administration/reference/getscimschemas.md>, <https://docs.jfrog.com/administration/reference/getscimschemabyid.md> | The four discovery operations: scope, availability, media types |
+| Client | <https://github.com/jfrog/terraform-provider-platform/blob/1dd3a35263a3c7e42fde86c0f14c55acc6b4b7f3/pkg/platform/resource_scim_user.go> (v2.2.11, commit 1dd3a352) | `platform_scim_user`: its calls, bodies and decoded fields, and the error body it decodes |
+| Client | <https://github.com/jfrog/terraform-provider-platform/blob/1dd3a35263a3c7e42fde86c0f14c55acc6b4b7f3/pkg/platform/resource_scim_group.go> (v2.2.11, commit 1dd3a352) | `platform_scim_group` |
+| Client | <https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/> (Okta, "SCIM 2.0 protocol reference"; the older address <https://developer.okta.com/docs/reference/scim/scim-20/> now points to it) | Every Okta request |
+| Client | <https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups> (Microsoft, "Develop and plan provisioning for a SCIM endpoint in Microsoft Entra ID") | Every Entra request, and Entra's requirements of an endpoint |
+| Client | <https://learn.microsoft.com/en-us/entra/identity/app-provisioning/application-provisioning-config-problem-scim-compatibility> (Microsoft, known issues and the `aadOptscim062020` flag) | The forms Entra sends without the compliance flag |
+| RFC | <https://www.rfc-editor.org/rfc/rfc7643.txt>: §2.1, §2.2, §3.1, §4.1, §4.2, §5, §6, §7 | Attribute names, common attributes, User, Group, discovery schemas |
+| RFC | <https://www.rfc-editor.org/rfc/rfc7644.txt>: §3.1, §3.3, §3.4.2, §3.5.1, §3.5.2, §3.6, §3.7.4, §3.12, §4 | Media type, create, list and filter, PUT, PATCH, DELETE, the error body, discovery |
+
+Repository files read: `api/src/access/paths-platform-config.yaml`,
+`internal/access/core/model/principal.go`, `internal/access/core/identity/identity.go`,
+`internal/access/core/identity/access.go`, `internal/kernel/page.go`,
+`internal/platform/httpkit/middleware/middleware.go` and
+[decision 0043](decisions/0043-api-reliability.md).
+
+## Authentication, scopes and media types
+
+**Versions and providers (SR-01).** SCIM needs "JFrog Platform 7.17.0 (and above)", and
+JFrog "used Okta and Azure Active Directory (AD) to verify this capability" **(Vendor,
+SCIM page)**. The twelve user and group reference pages name no version; each of the
+four discovery pages reads "Availability: Artifactory 7.127.0+" **(Vendor)**. Both
+provider recipes on the SCIM page give the base address
+`https://<Artifactory_URL>/access/api/v1/scim/v2` **(Vendor)**.
+
+**Authorization (SR-02).** Each reference page states its rule in one sentence:
+"Requires admin privileges or a scoped token with the `system:identities:r` scope", with
+`:w` or `:d` in place of `:r` **(Vendor)**.
+
+| Operation | Method and path | Scope, or an administrator |
+|---|---|---|
+| `getScimUsers` | GET `/Users` | `system:identities:r` |
+| `createScimUser` | POST `/Users` | `system:identities:w` |
+| `getScimUserByUsername` | GET `/Users/{username}` | `system:identities:r` |
+| `updateScimUser` | PUT `/Users/{username}` | `system:identities:w` |
+| `patchScimUser` | PATCH `/Users/{username}` | `system:identities:w` |
+| `deleteScimUser` | DELETE `/Users/{username}` | `system:identities:d` |
+| `getScimGroups` | GET `/Groups` | `system:identities:r` |
+| `createScimGroup` | POST `/Groups` | `system:identities:w` |
+| `getScimGroupByName` | GET `/Groups/{groupName}` | `system:identities:r` |
+| `updateScimGroup` | PUT `/Groups/{groupName}` | `system:identities:w` |
+| `patchScimGroup` | PATCH `/Groups/{groupName}` | `system:identities:w` |
+| `deleteScimGroup` | DELETE `/Groups/{groupName}` | `system:identities:d` |
+| `getScimServiceProviderConfig` | GET `/ServiceProviderConfig` | `system:identities:r` |
+| `getScimResourceTypes` | GET `/ResourceTypes` | `system:identities:r` |
+| `getScimSchemas` | GET `/Schemas` | `system:identities:r` |
+| `getScimSchemaById` | GET `/Schemas/{schemaId}` | `system:identities:r` |
+
+The four discovery pages state `system:identities:r` themselves, so P22 ruling R16 is a
+documented 7.x fact and not a choice **(Vendor)**. RFC 7644 §4 lets a server serve
+discovery without authentication **(RFC)**; 7.x does not, and neither does this server.
+The SCIM page gives the provisioning token the scope `system:identities:r,w,d`
+**(Vendor)**, which settles the `:d` research 05's scope table did not list. No page
+documents a switch that turns the SCIM routes on or off: access is by scope alone, which
+is P22 ruling R1 **(Vendor, by the absence of any such setting on the pages read)**. The
+one SCIM configuration key, `scim.sign_in_provider`, is
+[LIFE-01a](https://github.com/weaveplatform/artifactweave/issues/2689)'s and gates
+sign-in, not these routes. The check is planned (SCIM-02).
+
+**Media types (SR-03).** A SCIM client sends `application/scim+json` and a server
+should also accept `application/json` **(RFC 7644 §3.1)**. Both are accepted:
+`middleware.NormalizeContentType`
+(`internal/platform/httpkit/middleware/middleware.go`) rewrites any `+json` request type
+to `application/json` before the generated binder runs, so this needs no code. Every
+success answer with a body is `application/scim+json`, except the two Schemas reads,
+whose reference pages declare `application/json` **(Vendor)**. Microsoft asks for
+`application/scim+json` on every response **(Client)**, but states that schema
+discovery "isn't currently supported on custom non-gallery SCIM application", so Entra
+does not read the two exceptions against this server. The documented 7.x types stand;
+what a live 7.x sends on the two Schemas reads is an open fact. Serving them is planned
+(SCIM-02).
+
+## Resource identity
+
+**Identifiers (SR-05).** A user is addressed as `Users/{username}` and a group as
+`Groups/{groupName}` **(Vendor, reference pages)**. The list examples show an `id` equal
+to `userName` and to `displayName` **(Vendor)**, and the Terraform provider reads a user
+at `Users/{id}` with its user name and a group at `Groups/{name}` with its `id`
+**(Client, `resource_scim_user.go` § `Read`, `resource_scim_group.go` § `Read`)**. So
+`id` is the name. "User names are case-insensitive" **(Vendor, SCIM page)**, and this
+server stores them folded to lower case (research 05). A create answers the folded name
+as both `id` and `userName`, whatever casing the request used, and a read, replace,
+patch or delete by any casing of the name addresses the same user **[I]**. Entra stores
+the `id` a create returns and addresses the resource by it afterwards **(Client)**, so
+the folded name is the casing it keeps. A group's `id` is its name exactly as stored,
+and a group name is matched exactly.
+
+**`externalId`.** No 7.x page shows `externalId` on a user or a group: the user list
+example carries `id`, `userName`, `active`, `emails`, `groups`, `schemas` and
+`meta.resourceType` **(Vendor)**, and the provider decodes no such field **(Client)**.
+So nothing contradicts P22 ruling R13: a user's `externalId` is accepted, ignored and
+not returned **[I]**, and no column is added. A group's `externalId` is stored in
+`model.Group.ExternalID` and returned when it is not empty **[I]**; the field predates
+SCIM, and Entra reads back the value it sent **(Client)**.
+
+**`meta`.** A resource's `meta` holds `resourceType` only (`User` or `Group`), as the
+user example shows **(Vendor)**. `location`, `created`, `lastModified` and `version` are
+not returned **[I]**: no 7.x page shows them, a group has no stored timestamps, and the
+provider decodes `meta` as a map of strings, which one string member satisfies
+**(Client)**. The group list example shows `"meta": null` beside a top-level
+`resourceType` **(Vendor)**; that shape is not copied, since it contradicts the user
+example and RFC 7643 §3.1, and what a live 7.x answers is an open fact.
+
+**Renaming.** "Currently, you cannot rename a user" and "you cannot rename a group"
+**(Vendor, SCIM page)**. A PUT or a PATCH whose `userName` folds to another name than
+the path's, whose `displayName` differs from the path's group name, or whose `id`
+differs likewise, answers 400 with `scimType` `mutability` **(RFC 7644 §3.5.2 names that
+keyword for a change the attribute's mutability forbids; the status of 7.x is an open
+fact)**. A PUT or a PATCH that names the same value changes nothing in the name and is
+accepted, because Okta sends the group's `displayName` with every membership update
+**(Client)**. The user rules are planned (SCIM-04) and the group rules planned (SCIM-05).
+
+## Users
+
+**Attributes (SR-06).** The typed schema is `ScimUser`.
+
+| Attribute | In a request | In a response | `model.User` field |
+|---|---|---|---|
+| `schemas` | accepted, not checked | `urn:ietf:params:scim:schemas:core:2.0:User` | none |
+| `id` | accepted; compared with the path on PUT and PATCH (SR-05) | the folded name | `Name` |
+| `userName` | required on create; compared with the path on PUT and PATCH | the folded name | `Name` |
+| `active` | stored (SR-07) | false only for `disabled` | `Status` |
+| `emails` | one address stored | one element, `value` and `primary: true` | `Email` |
+| `groups` | ignored: read-only (RFC 7643 §4.1.2) | one `value` per group name | `Groups` |
+| `meta` | ignored | `resourceType: User` | none |
+| `password` | ignored and never stored (owner decision 40) | never returned | none |
+| `externalId` | ignored (P22 ruling R13) | not returned | none |
+| `name`, `displayName`, `nickName`, `profileUrl`, `title`, `userType`, `preferredLanguage`, `locale`, `timezone`, `phoneNumbers`, `ims`, `photos`, `addresses`, `entitlements`, `roles`, `x509Certificates` | ignored | not returned | none |
+| any attribute under `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User` | ignored | not returned | none |
+
+The stored and returned attributes are the ones the 7.x list example shows **(Vendor)**
+and the provider sends and decodes **(Client)**. Every other attribute of RFC 7643 §4.1,
+and the enterprise extension Entra sends, is accepted and ignored **[I]**: Okta sends
+`name`, `displayName`, `locale`, `externalId`, `groups` and `password` on every create
+**(Client)**, and the model holds none of them. Okta states that the password it sends
+"acts as a placeholder" **(Client)**; it is dropped before anything is stored or logged
+(owner decision 40). In a POST or PUT body an attribute this table does not name is
+ignored as well. In a PATCH path or a filter, a name that is neither in this table nor
+`meta` or `schemas` is refused (SR-13, SR-17).
+
+`emails` holds one stored address. From a request the stored address is the `value` of
+the element whose `type` is `work`, else of the element marked `primary`, else of the
+first element **[I]**: both verified providers write the work address **(Client)**, and
+Entra's default mapping patches `emails[type eq "work"].value`. A create without
+`emails`, with an empty list, or with an empty chosen `value` answers 400 with
+`scimType` `invalidValue` **[I]**, because `identity.Service.CreateUser` refuses a user
+without an email; the provider requires at least one **(Client)**. A stored user whose
+email is empty is returned without `emails`. This is planned (SCIM-04).
+
+**`active` and the four statuses (SR-07).** Owner decision 50 **[I]**; 7.x documents
+`active` as a boolean and nothing about locked or invited users.
+
+| Stored status | `active` reads | `active: true` | `active: false` |
+|---|---|---|---|
+| `enabled` | true | no change | becomes `disabled` |
+| `invited` | true | no change | becomes `disabled` |
+| `locked` | true | no change; the lock stays | becomes `disabled` |
+| `disabled` | false | becomes `enabled` | no change |
+
+`active: false` disables any user who is not protected (SR-12), whatever the status.
+`active: true` re-enables a disabled user and never unlocks a locked one. A deactivation
+that finds the user already disabled, and an activation that finds it not disabled,
+succeed and change nothing. This is planned (SCIM-04); the token and session
+consequences are [LIFE-02](https://github.com/weaveplatform/artifactweave/issues/2691)'s.
+
+**Create (SR-08).** POST answers 201 with the user resource **(Vendor)**. The user is
+stored in the `internal` realm (P22 ruling R10 **[I]**; it is what
+`identity.Service.CreateUser` gives every new user), with no password and
+`internal_password_disabled` on (owner decision 40), not an administrator, and enabled
+unless the body says `active: false`. It joins the auto-join groups, as every new user
+does (`internal/access/core/identity/identity.go` § `newUser`) **[I]**; `groups` in the
+body adds none. A name that exists, in any letter case and in any realm, answers 409
+with `scimType` `uniqueness` (owner decision 41; **RFC 7644 §3.3**; the reference page
+documents the 409 **(Vendor)**). Nothing of the existing user changes. The created
+user's first sign-in is gated by owner decision 47, whose rules
+[LIFE-01a](https://github.com/weaveplatform/artifactweave/issues/2689) records in rows
+SR-30 to SR-34. This is planned (SCIM-04).
+
+**Replace (SR-09).** PUT answers 200 with the user resource, and 404 for a name that
+does not exist: it never creates **(Vendor: the reference page documents 404 and no
+201)**. A PUT changes the email (from `emails`, by SR-06's rule) and the status (from
+`active`, by SR-07). An attribute the body leaves out keeps its stored value **[I]**;
+RFC 7644 §3.5.1 lets a server keep or clear an omitted attribute, and an email cannot be
+cleared. A PUT never changes the administrator flag, a role flag, `profile_updatable`,
+`internal_password_disabled`, the realm, the groups or the password: none is a SCIM
+attribute the server stores, and `groups` is read-only **(RFC 7643 §4.1.2)**. A PUT that
+equals the stored state answers 200 and changes nothing. This is planned (SCIM-04).
+
+**Delete (SR-11).** DELETE answers 204 without a body, and 404 for a name that does not
+exist **(Vendor)**. The stored effect is `identity.Service.DeleteUser`: the user, its
+group and project memberships and its tokens go in one transaction. This is planned
+(SCIM-04); sessions and approvals are
+[LIFE-02](https://github.com/weaveplatform/artifactweave/issues/2691)'s.
+
+**Protected principals (SR-12).** SCIM reads every user. It writes none of these (owner
+decision 41 **[I]**): a user with the administrator flag, a user who is an effective
+administrator through a group with administrator privileges, and the built-in `admin`
+and `anonymous`. A PUT, a PATCH or a DELETE on one answers 403 without a `scimType` and
+changes nothing; the body does not say which rule refused. A GET of each answers 200.
+The refusal is decided inside the write's transaction, so a user who becomes an
+administrator between admission and the write is still refused. This is planned
+(SCIM-04).
+
+## Groups
+
+**Attributes (SR-14).** The typed schema is `ScimGroup`.
+
+| Attribute | In a request | In a response | `model.Group` field |
+|---|---|---|---|
+| `schemas` | accepted, not checked | `urn:ietf:params:scim:schemas:core:2.0:Group` | none |
+| `id` | accepted; compared with the path on PUT and PATCH (SR-05) | the group name | `Name` |
+| `displayName` | required on create; compared with the path on PUT and PATCH | the group name | `Name` |
+| `members[].value` | a user name, matched folded | the folded user name | `Members` |
+| `members[].display` | ignored | the folded user name | none |
+| `members[].$ref`, `members[].type` | ignored | not returned | none |
+| `description` | stored | returned when not empty | `Description` |
+| `externalId` | stored | returned when not empty | `ExternalID` |
+| `meta` | ignored | `resourceType: Group` | none |
+
+`id`, `displayName`, `description`, `members`, `schemas` and `meta` are the properties
+of the 7.x list example **(Vendor)**; RFC 7643 §4.2 does not define `description`, and
+it stays because 7.x documents it. The provider sends and decodes `id`, `displayName`
+and `members` with `value` and `display` **(Client)**. A member is a user: `value` is a
+user name, folded before it is matched, and a group cannot hold another group **[I]**.
+A member that names no stored user refuses the whole request with 400 and `scimType`
+`invalidValue`, and nothing is stored **[I]**; no source shows what 7.x answers. Another
+schema URN Entra sends in `schemas` on a group create is accepted and ignored. This is
+planned (SCIM-05).
+
+**Writes (SR-15).** POST answers 201 with the group resource, and 409 with `scimType`
+`uniqueness` for a name that exists **(Vendor; RFC 7644 §3.3)**. The group is created
+with `auto_join` and `admin_privileges` off and with the body's members.
+
+SCIM is authoritative for a group it writes (owner decision 42 **[I]**). A PUT sets the
+member list to exactly the body's `members`, removing every other member whatever added
+them; a body without `members`, or with an empty list, empties the group. A PUT sets
+`description` and `externalId` when the body carries them and leaves each unchanged when
+it does not **[I]**. It never changes `auto_join`, `admin_privileges`, a role flag, the
+realm or the realm attributes. A PUT answers 200 with the group resource, and 404 for a
+name that does not exist.
+
+A PATCH `add` adds the listed members, a `remove` removes them, and a `replace` of
+`members` sets the list exactly. The reference page documents both 200 and 204 for a
+group PATCH **(Vendor)** and does not say when each is sent. Every successful group
+PATCH answers 204 without a body **[I]**: Microsoft states that a group PATCH "should
+yield an HTTP 204 No Content" and that returning every member "isn't advisable", and
+Okta accepts a 204 on a PATCH **(Client)**. A membership change deletes no token; a
+removal takes effect at the user's next request (owner decision 45).
+
+DELETE answers 204, and 404 for a name that does not exist **(Vendor)**. It does what
+`identity.Service.DeleteGroup` does (P22 ruling R3): the group, its group and project
+memberships and its grants in every permission go in one transaction. This is planned
+(SCIM-05).
+
+**Administrator groups (SR-12).** Every SCIM write to a group with administrator
+privileges is refused with 403 and no `scimType`: a member change, a change of
+`description` alone, any other PUT or PATCH, and a DELETE (owner decision 46, P22 ruling
+R27 **[I]**). No SCIM body sets that privilege: `ScimGroup` has no attribute for it, and
+a create always stores it off. So no SCIM write makes a user an effective administrator.
+A write to an ordinary group may add or remove an administrator as a member (owner
+decision 49 **[I]**): that is a write to the group, not to the administrator. This is
+planned (SCIM-05).
+
+## Lists, filters and paging
+
+**Filters (SR-13).** 7.x documents one filter for each list: `filter=userName eq
+"username"` and `filter=displayName eq "groupName"` **(Vendor)**. Both verified
+providers send exactly those lookups **(Client)**, and Microsoft states that Entra uses
+only the operators `eq` and `and` **(Client)**. This server honours the grammar of RFC
+7644 §3.4.2.2 over the attributes it stores **[I]**:
+
+- Users: `id`, `userName`, `active`, `emails.value`, `emails.primary` and
+  `groups.value`.
+- Groups: `id`, `displayName`, `description`, `externalId`, `members.value` and
+  `members.display`.
+- Operators: `eq`, `ne`, `co`, `sw`, `ew`, `pr`, `gt`, `ge`, `lt` and `le`, joined by
+  `and`, `or` and `not`, with parentheses and value paths (`emails[value eq "x"]`). A
+  boolean admits `eq`, `ne` and `pr` only.
+- Attribute names and operators are matched without regard to case **(RFC 7643 §2.1,
+  RFC 7644 §3.4.2.2)**. A user name, an email and a member compare folded; a group's
+  `id` and `displayName` compare exactly, as group names do.
+- An attribute SR-06 or SR-14 marks ignored, `meta` and `schemas` included, is accepted
+  and matches no resource: the answer is 200 with an empty list. Entra can be configured
+  to look a user up by `externalId`, and reads zero results as "create it" **(Client)**.
+- Any other attribute, an operator the attribute's type does not admit, a value of the
+  wrong type, a malformed filter and a filter over SR-20's bounds answer 400 with
+  `scimType` `invalidFilter` **(RFC 7644 §3.4.2.2, §3.12)**.
+
+The `userName eq` and `displayName eq` lookups are answered by one read of the named
+user or group. Any other filter is answered by reading every user or group and matching
+each (P22 ruling R18 **[I]**). The engine is planned (SCIM-03).
+
+**Paging (SR-13).** `startIndex` is one-based; a value below 1, or none, is read as 1
+**(RFC 7644 §3.4.2.4)**. `count` absent gives 100 resources and a `count` above 1000 is
+answered with 1000, the values of `kernel.DefaultLimit` and `kernel.MaxLimit` (P22
+ruling R4 **[I]**); 1000 is also `filter.maxResults` in SR-16. A `count` of 0 answers no
+resources and the true `totalResults`, and a negative `count` is read as 0 **(RFC 7644
+§3.4.2.4)**. A `startIndex` beyond the last match answers no resources. Results are in
+ascending order of name (the folded user name, the group name), so a client that pages
+sees every resource once **[I]**; Okta requires "the same ordering of results" across
+pages **(Client)**. The answer carries `totalResults` (every match, not the page),
+`startIndex` (the one used) and `itemsPerPage` (the number of resources in this answer),
+all as JSON numbers, which Okta requires **(Client)**.
+
+`excludedAttributes` is a comma-separated list, matched without regard to case. `groups`
+leaves `groups` out of each user and `members` leaves `members` out of each group, on
+the list and on the single read **[I]**; 7.x documents the parameter without its values
+**(Vendor)**, and Entra sends `excludedAttributes=members` on every group read
+**(Client)**. Any other name is ignored.
+
+The declared paging class stands: `offset`, with `position: startIndex`, `size: count`
+and `x-pagination-next: link`. RFC 7644 defines no `Link` header for a list, and a SCIM
+client pages by `startIndex` and `totalResults`. [Decision 0043](decisions/0043-api-reliability.md)
+§ "Paging classes and the next pointer" gives every `offset` list a `Link` header with `rel="next"` while more
+results remain, and names SCIM's `startIndex` and `count` in that row, so the SCIM lists
+send it as well **[I]**. `ResourceTypes` and `Schemas` stay `complete`. The user list is
+planned (SCIM-04) and the group list planned (SCIM-05).
+
+**Limits (SR-20).** All four are **[I]**; owner decision 36 holds the parsed grammar to
+a stated contract, and the parser bounds nothing itself.
+
+| Bound | Value | Reason | When exceeded |
+|---|---|---|---|
+| Filter or PATCH path length | 1024 bytes | The longest documented lookup is a name inside `userName eq "…"`; 1024 bytes leaves room for a compound filter and keeps the parser's recursion shallow | 400, `invalidFilter` for a filter, `invalidPath` for a path |
+| Filter nesting | 16 levels of `not`, parentheses, value paths and logical operators | The documented clients send one comparison, or two joined by `and` | 400, `invalidFilter` |
+| Operations in one PATCH | 1000 | Okta sends two in its membership example and Entra one member change per request; 1000 lets a client batch without letting one request hold a transaction open for long | 413, no `scimType` |
+| Members in one request, and elements of any multi-valued attribute after a PATCH | 10000 | Each member is one membership row written in the request's transaction; 10000 names stay far below the 64 MiB management body limit | 413, no `scimType` |
+
+RFC 7644 §3.7.4 answers 413 when a bulk request exceeds the server's operation or size
+limit **(RFC)**; the two request-size bounds follow it by analogy. `tooMany` is not
+used for them: RFC 7644 §3.12 defines it for a filter that yields too many results,
+and no list answers it, because `count` is capped instead.
+
+## PATCH
+
+**User PATCH (SR-10).** 7.x titles the operation "DISABLE User" and describes it as one
+that "can be used to disable" **(Vendor)**. The forms accepted are the ones the two
+providers send **(Client)**:
+
+- `replace` or `add` with `path: "active"` and a boolean value, or the string `"True"`
+  or `"False"` in any letter case (Entra without its compliance flag).
+- `replace` or `add` without a path, whose value is an object: `{"active": false}`
+  (Okta), or an object whose keys are attribute names or paths (Entra with its flag).
+- `replace` or `add` of the email: `emails[type eq "work"].value` with a string,
+  `emails` with a list, or a pathless object holding either.
+- `replace` of `userName` or `id` with the user's own name in any letter case, which
+  changes nothing; another name is the rename refusal of SR-05.
+- Any operation on an attribute SR-06 marks ignored (`name.familyName`, `displayName`,
+  `externalId`, an enterprise extension attribute), which succeeds and changes nothing.
+
+These answer 400: a path that names an attribute SR-06 does not list (`invalidPath`); a
+target that is read-only, which is `groups` (`mutability`); a `remove` of `userName`,
+`active` or `emails`, each of which the stored user must have (`mutability`, RFC 7644
+§3.5.2.2); a `remove` without a path (`noTarget`); a value of the wrong type
+(`invalidValue`); an `op` that is not `add`, `remove` or `replace` (`invalidSyntax`).
+A PATCH is applied whole or not at all. It answers 200 with the user resource, the one
+status the reference page documents **(Vendor)**. The engine is planned (SCIM-03); the
+operation is planned (SCIM-04).
+
+**Request forms (SR-17).** Each form below comes from the page named and is accepted
+unless it says refused. The operation tables of SR-21 to SR-25 hold the whole requests.
+
+| Form | Page | Answer |
+|---|---|---|
+| Operation names in capitals: `Add`, `Replace`, `Remove` | Microsoft tutorial ("Microsoft Entra ID emits the values of op as Add, Replace, and Remove") | accepted; `op` is matched without regard to case |
+| Pathless `replace` or `add` with a value object: `{"active": false}`, `{"id": "…", "displayName": "…"}` | Okta reference | accepted; each key is an attribute name matched without regard to case |
+| Pathless `replace` whose keys are paths: `{"name.givenName": "…", "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber": "…"}` | Microsoft known issues (with the flag) | accepted; each key is parsed as a path |
+| Value path with a sub-attribute: `emails[type eq "work"].value` | Microsoft tutorial | accepted; sets the sub-attribute of each matching element. When no element matches, `add` and `replace` both create the element with the filter's attribute set **[I]**: RFC 7644 §3.5.2.3 answers `noTarget` for the `replace`, and this server returns emails without a `type`, so Entra's default mapping would otherwise always fail |
+| Value path that selects members: `members[value eq "x"]` on a `remove` | Okta reference; Microsoft known issues (with the flag) | accepted; every matching member goes, and no match is not an error (SR-19) |
+| `remove` of `members` with the members in `value` instead of the path | Microsoft tutorial and known issues (without the flag) | accepted; each listed `value` is removed |
+| `add` to `members` with a list of `{"value", "display"}` or `{"$ref": null, "value"}` | Okta reference; Microsoft tutorial | accepted; a member already present is not added twice |
+| `replace` of `members` with a list | Okta reference | accepted; the list becomes the whole membership (owner decision 42) |
+| Booleans as the strings `"True"` and `"False"` | Microsoft known issues (without the flag) | accepted in any letter case for a boolean attribute; any other string is 400 `invalidValue` |
+| `excludedAttributes=members` | Microsoft tutorial | accepted (SR-13) |
+| `filter=userName eq "x"`, `filter=displayName eq "x"` | JFrog reference pages; Okta reference; Microsoft tutorial | accepted (SR-13) |
+| `replace` of `displayName`, `userName` or `id` with another value | Okta reference (group name update); Microsoft tutorial ("Update Group [Non-member attributes]", "Update User [Single-valued properties]") | refused: 400 `mutability` (SR-05). The same value is accepted |
+| `remove` without a path and without a value | RFC 7644 §3.5.2.2 | refused: 400 `noTarget` |
+
+The engine and its proofs are planned (SCIM-03).
+
+**Repeats (SR-19).** A repeated create answers 409 (SR-08, SR-15). A repeated PUT or
+PATCH answers what the first did and changes nothing more. A repeated DELETE answers
+404 **(RFC 7644 §3.6)**. No `ETag` is sent and no `If-Match` or `If-None-Match` is
+honoured (P22 ruling R2); such a header is ignored. A PATCH `remove` whose value path
+matches no member, or whose listed member is not in the group, changes nothing and is
+not an error: it answers what any member PATCH answers (SR-15), never `noTarget`
+**[I]**. RFC 7644 §3.5.2.2 defines no error for a `remove` filter that matches nothing,
+and a provisioning client repeats a removal after a timeout: neither the Okta reference
+nor the Microsoft tutorial shows a provider that needs an error there **(Client)**.
+`noTarget` stays the answer for a `remove` with no path and no value, which names
+nothing. The declared `x-idempotency` classes are right: the reads are `safe`, and each
+write is `natural`, named by the user or group it addresses, so a retry of one meets the
+state the first attempt left and cannot create a second resource.
+
+## Discovery
+
+**Documents (SR-16).** 7.x documents the four reads from 7.127.0 and publishes none of
+their values **(Vendor)**, so the values are P22 ruling R2 **[I]**, written in the
+shapes of RFC 7643 §5, §6 and §7 **(RFC)**.
+
+`GET /ServiceProviderConfig` answers exactly:
+
+```json
+{
+  "schemas": ["urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig"],
+  "patch": {"supported": true},
+  "bulk": {"supported": false, "maxOperations": 0, "maxPayloadSize": 0},
+  "filter": {"supported": true, "maxResults": 1000},
+  "changePassword": {"supported": false},
+  "sort": {"supported": false},
+  "etag": {"supported": false},
+  "authenticationSchemes": [
+    {
+      "type": "oauthbearertoken",
+      "name": "OAuth Bearer Token",
+      "description": "Authentication scheme using the OAuth Bearer Token Standard",
+      "specUri": "https://www.rfc-editor.org/info/rfc6750",
+      "primary": true
+    }
+  ],
+  "meta": {"resourceType": "ServiceProviderConfig"}
+}
+```
+
+`GET /ResourceTypes` answers a list response (`totalResults` 2, `startIndex` 1,
+`itemsPerPage` 2) of two resources, each with `schemas`
+`["urn:ietf:params:scim:schemas:core:2.0:ResourceType"]` and `meta.resourceType`
+`ResourceType`:
+
+| `id` and `name` | `endpoint` | `description` | `schema` |
+|---|---|---|---|
+| `User` | `/Users` | `User Account` | `urn:ietf:params:scim:schemas:core:2.0:User` |
+| `Group` | `/Groups` | `Group` | `urn:ietf:params:scim:schemas:core:2.0:Group` |
+
+Neither lists a schema extension: the enterprise user extension is accepted and ignored
+(SR-06), not supported.
+
+`GET /Schemas` answers a list response of the two schema definitions,
+`urn:ietf:params:scim:schemas:core:2.0:User` and
+`urn:ietf:params:scim:schemas:core:2.0:Group`, and `GET /Schemas/{schemaId}` answers
+one of them by that id, matched exactly. Any other id answers 404 **(Vendor: the
+reference page documents the 404)**. Each definition has `id`, `name` (`User`, `Group`),
+`description`, `meta.resourceType` `Schema`, and these attributes, which are the stored
+ones of SR-06 and SR-14:
+
+| Schema | Attribute | Type | Multi-valued | Required | Case exact | Mutability | Returned | Uniqueness |
+|---|---|---|---|---|---|---|---|---|
+| User | `userName` | string | no | yes | no | immutable | always | server |
+| User | `active` | boolean | no | no | no | readWrite | default | none |
+| User | `emails` | complex | yes | yes | no | readWrite | default | none |
+| User | `emails.value` | string | no | yes | no | readWrite | default | none |
+| User | `emails.primary` | boolean | no | no | no | readWrite | default | none |
+| User | `groups` | complex | yes | no | no | readOnly | default | none |
+| User | `groups.value` | string | no | no | yes | readOnly | default | none |
+| Group | `displayName` | string | no | yes | yes | immutable | always | server |
+| Group | `description` | string | no | no | yes | readWrite | default | none |
+| Group | `externalId` | string | no | no | yes | readWrite | default | none |
+| Group | `members` | complex | yes | no | no | readWrite | default | none |
+| Group | `members.value` | string | no | yes | no | immutable | default | none |
+| Group | `members.display` | string | no | no | no | readOnly | default | none |
+
+`id`, `meta` and `schemas` are the common attributes of RFC 7643 §3.1 and are not listed
+in a schema definition, as in the RFC's own definitions (§8.7.1). `externalId` is listed
+for a group because this server stores it there and does not store it for a user. The
+documents and their golden copies are planned (SCIM-02).
+
+## Errors
+
+**The error body (SR-04).** No 7.x page shows an error body: each reference page lists
+status codes with a phrase and no schema **(Vendor)**. The Terraform provider decodes
+every SCIM error into `SCIMErrorAPIModel`, whose fields are `status`, `detail` and
+`schemas`, and reports `detail` **(Client, `resource_scim_user.go` § `SCIMErrorAPIModel`
+and § `Create`)**. That is the body of RFC 7644 §3.12 and not the Access envelope, whose
+members are `errors[].code` and `errors[].message`. Okta and Microsoft both show the RFC
+body in their examples **(Client)**. No source shows the Access envelope on any status,
+so P22 ruling R17 stands: **SCIM error body on every status (R17)**, under
+`/access/api/v1/scim/v2/`, for 400, 401, 403, 404, 409, 413, 429, 501 and 503 alike.
+
+The body is `{"schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"], "status":
+"<status>", "detail": "<text>"}`, with `scimType` added only when the error has one,
+sent as `application/scim+json`. `status` is the HTTP status as a JSON string **(RFC
+7644 §3.12)**, as Okta's and Microsoft's examples show it **(Client)**. The provider
+declares that member as an integer; Go's decoder fills `detail` all the same and the
+provider reads only `detail`, so the provider's messages do not depend on it. Whether
+7.x sends a number is an open fact. The 401 keeps its `WWW-Authenticate` challenge and
+the 429 and 503 their `Retry-After`.
+
+| `scimType` | Status | Answered for |
+|---|---|---|
+| `invalidFilter` | 400 | a filter that is malformed, names an unknown attribute, misuses an operator, or exceeds SR-20's length or nesting |
+| `invalidPath` | 400 | a PATCH path that is malformed, names an unknown attribute, or exceeds SR-20's length |
+| `noTarget` | 400 | a `remove` with no path and no value |
+| `invalidValue` | 400 | a missing `userName`, `displayName` or email, a value of the wrong type, a member that names no stored user |
+| `invalidSyntax` | 400 | a body that is not the JSON the operation takes, or an `op` that is not `add`, `remove` or `replace` |
+| `mutability` | 400 | a rename (SR-05), a write to a read-only attribute, a `remove` of a required attribute |
+| `uniqueness` | 409 | a create for a name that exists |
+| `tooMany` | 400 | defined by RFC 7644 §3.12 and listed for completeness; no operation answers it (SR-20) |
+
+A 401, a 403 (the scope check of SR-02 and the protected principals of SR-12), a 404, a
+413, a 429, a 501 and a 503 carry no `scimType`. The body is planned (SCIM-02); the
+constants are planned (SCIM-03).
+
+## Provisioning clients
+
+Owner decision 38: the clients are proven with scripted Okta and Entra sequences and
+the real Terraform provider. The table below is written from the two providers'
+published documentation, not from a live tenant.
+[QUA-01](https://github.com/weaveplatform/artifactweave/issues/2695) replays it under
+these step names. `Path` is relative to `/access/api/v1/scim/v2`. A resource is
+addressed by the `id` its create returned, which is its name (SR-05). Values are
+replaced by `{{user}}`, `{{group}}`, `{{email}}`, `{{member}}` and `{{member2}}`; a
+value the server ignores keeps the sample the page shows, and the password Okta sends
+is shown as the word `placeholder`. `—` marks an empty cell.
+
+| Provider | Sequence | Step | Method | Path | Query | Headers | Body | Source | Read |
+|---|---|---|---|---|---|---|---|---|---|
+| Okta | user | lookup | GET | `/Users` | `filter=userName eq "{{user}}"&startIndex=1&count=100` | `Authorization` as configured (the JFrog recipe sets the token as an HTTP header), `User-Agent: Okta SCIM Client 1.0.0` | — | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | 2026-12-23 |
+| Okta | user | create | POST | `/Users` | — | as lookup | `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"{{user}}","name":{"givenName":"Test","familyName":"User"},"emails":[{"primary":true,"value":"{{email}}","type":"work"}],"displayName":"Test User","locale":"en-US","externalId":"00ujl29u0le5T6Aj10h7","groups":[],"password":"placeholder","active":true}` | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | 2026-12-23 |
+| Okta | user | read | GET | `/Users/{{user}}` | — | as lookup | — | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | 2026-12-23 |
+| Okta | user | update | PUT | `/Users/{{user}}` | — | as lookup | `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"id":"{{user}}","userName":"{{user}}","name":{"givenName":"Another","middleName":"Excited","familyName":"User"},"emails":[{"primary":true,"value":"{{email}}","type":"work","display":"{{email}}"}],"active":true,"groups":[],"meta":{"resourceType":"User"}}` | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | 2026-12-23 |
+| Okta | user | deactivate | PATCH | `/Users/{{user}}` | — | as lookup | `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","value":{"active":false}}]}` | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | 2026-12-23 |
+| Okta | user | reactivate | PATCH | `/Users/{{user}}` | — | as lookup | `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","value":{"active":true}}]}` (the page names activation as a PATCH and shows the body for deactivation only) | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | 2026-12-23 |
+| Okta | user | delete | not documented | — | — | — | — (the page states that Okta sends no DELETE for a user and sets `active` to false instead) | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | 2026-12-23 |
+| Okta | group | lookup | GET | `/Groups` | `filter=displayName eq "{{group}}"&startIndex=1&count=100` | as the user lookup | — | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | 2026-12-23 |
+| Okta | group | create | POST | `/Groups` | — | as the user lookup | `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:Group"],"displayName":"{{group}}","members":[]}` | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | 2026-12-23 |
+| Okta | group | add-member | PATCH | `/Groups/{{group}}` | — | as the user lookup | `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"add","path":"members","value":[{"value":"{{member}}","display":"{{member}}"}]}]}` | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | 2026-12-23 |
+| Okta | group | remove-member | PATCH | `/Groups/{{group}}` | — | as the user lookup | `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"remove","path":"members[value eq \"{{member}}\"]"}]}` | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | 2026-12-23 |
+| Okta | group | replace-members | PATCH | `/Groups/{{group}}` | — | as the user lookup | `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"members","value":[{"value":"{{member}}","display":"{{member}}"},{"value":"{{member2}}","display":"{{member2}}"}]}]}` | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | 2026-12-23 |
+| Okta | group | rename | PATCH | `/Groups/{{group}}` | — | as the user lookup | `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","value":{"id":"{{group}}","displayName":"{{group}}-renamed"}}]}` | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | 2026-12-23 |
+| Okta | group | delete | DELETE | `/Groups/{{group}}` | — | as the user lookup | — | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | 2026-12-23 |
+| Entra | user | lookup | GET | `/Users` | `filter=userName eq "{{user}}"` | `Authorization: Bearer` with the secret token | — | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | 2026-12-23 |
+| Entra | user | create | POST | `/Users` | — | `Authorization: Bearer`, `Content-Type: application/scim+json` | `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User","urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"],"externalId":"0a21f0f2-8d2a-4f8e-bf98-7363c4aed4ef","userName":"{{user}}","active":true,"emails":[{"primary":true,"type":"work","value":"{{email}}"}],"meta":{"resourceType":"User"},"name":{"formatted":"givenName familyName","familyName":"familyName","givenName":"givenName"},"roles":[]}` | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | 2026-12-23 |
+| Entra | user | read | GET | `/Users/{{user}}` | — | `Authorization: Bearer` | — | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | 2026-12-23 |
+| Entra | user | update | PATCH | `/Users/{{user}}` | — | `Authorization: Bearer`, `Content-Type: application/scim+json` | `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"Replace","path":"emails[type eq \"work\"].value","value":"{{email}}"},{"op":"Replace","path":"name.familyName","value":"updatedFamilyName"}]}` | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | 2026-12-23 |
+| Entra | user | deactivate | PATCH | `/Users/{{user}}` | — | `Authorization: Bearer`, `Content-Type: application/scim+json` | `{"Operations":[{"op":"Replace","path":"active","value":false}],"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"]}` (the known-issues page shows the value as the string `"False"` when the compliance flag is off) | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | 2026-12-23 |
+| Entra | user | reactivate | PATCH | `/Users/{{user}}` | — | `Authorization: Bearer`, `Content-Type: application/scim+json` | `{"Operations":[{"op":"Replace","path":"active","value":true}],"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"]}` (the page requires "restoring the user active=true" and shows the body for disabling only) | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | 2026-12-23 |
+| Entra | user | delete | DELETE | `/Users/{{user}}` | — | `Authorization: Bearer` | — | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | 2026-12-23 |
+| Entra | group | lookup | GET | `/Groups` | `excludedAttributes=members&filter=displayName eq "{{group}}"` | `Authorization: Bearer` | — | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | 2026-12-23 |
+| Entra | group | create | POST | `/Groups` | — | `Authorization: Bearer`, `Content-Type: application/scim+json` | `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:Group","http://schemas.microsoft.com/2006/11/ResourceManagement/ADSCIM/2.0/Group"],"externalId":"8aa1a0c0-c4c3-4bc0-b4a5-2ef676900159","displayName":"{{group}}","meta":{"resourceType":"Group"}}` | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | 2026-12-23 |
+| Entra | group | add-member | PATCH | `/Groups/{{group}}` | — | `Authorization: Bearer`, `Content-Type: application/scim+json` | `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"Add","path":"members","value":[{"$ref":null,"value":"{{member}}"}]}]}` | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | 2026-12-23 |
+| Entra | group | remove-member | PATCH | `/Groups/{{group}}` | — | `Authorization: Bearer`, `Content-Type: application/scim+json` | `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"Remove","path":"members","value":[{"$ref":null,"value":"{{member}}"}]}]}` | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | 2026-12-23 |
+| Entra | group | replace-members | not documented | — | — | — | — (the page shows one `Add` or `Remove` per member change and no replacement of the list) | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | 2026-12-23 |
+| Entra | group | rename | PATCH | `/Groups/{{group}}` | — | `Authorization: Bearer`, `Content-Type: application/scim+json` | `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"Replace","path":"displayName","value":"{{group}}-renamed"}]}` | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | 2026-12-23 |
+| Entra | group | delete | DELETE | `/Groups/{{group}}` | — | `Authorization: Bearer` | — | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | 2026-12-23 |
+
+**Okta's user sequence (SR-21).** Okta looks the user up by `userName`, creates it when
+the list is empty, and reads it by `id` before an update. For an integration made with
+the App Integration Wizard, which is what the JFrog recipe configures, every update is a
+PUT of the whole user, deactivation and reactivation included; for an OIN integration
+the attribute update is a PUT and the deactivation, the reactivation and a password
+sync are PATCH requests **(Client)**. Both forms are accepted. Okta sends no DELETE for
+a user.
+
+**Okta's group push sequence (SR-22).** Okta looks a group up with `filter=displayName
+eq` when it does not know the group's `id`, creates it with an empty member list, and
+then sends member changes as a PATCH with `remove` and `add` operations (OIN) or as a
+PUT of the whole group (App Integration Wizard). A full push is a PATCH `replace` of
+`members`. A change of the group's name in Okta arrives as a pathless PATCH `replace`
+whose value holds `id` and `displayName`, and Okta states that this operation
+"triggers each time there's a group membership update operation" **(Client)**: so the
+same request with the unchanged name must succeed, and it does (SR-05).
+
+**Entra's user sequence (SR-23).** Entra looks the user up with `filter=userName eq`
+(or the matching attribute its mapping names), creates it, and reads it by the returned
+`id`. Updates are PATCH requests with one `Replace` per attribute, the email among them
+as `emails[type eq "work"].value`. A soft delete is a PATCH that sets `active` to false,
+as a boolean or, without the compliance flag, as the string `"False"`; restoring sets
+it to true. A hard delete is a DELETE **(Client)**.
+
+**Entra's group sequence (SR-24).** Entra looks a group up with
+`excludedAttributes=members&filter=displayName eq`, reads it with
+`excludedAttributes=members`, creates it without members, and then sends one PATCH per
+member change: `Add` with the member in `value`, and `Remove` with the member in
+`value` (without the flag) or in a value path (with it). It documents no replacement of
+the whole list. A change of name is a PATCH `Replace` of `displayName` **(Client)**.
+
+**Headers and refused steps (SR-25).** Okta sends its credential in `Authorization` as
+the integration configures it and `User-Agent: Okta SCIM Client 1.0.0`; its examples
+show no `Content-Type` or `Accept` on a request. Entra sends `Authorization: Bearer`
+with the configured secret token, and `Content-Type: application/scim+json` on a
+request with a body; the pages read show no `Accept` and no user agent **(Client)**.
+The server needs none of the optional ones: it reads the bearer token, accepts either
+JSON media type (SR-03) and does not negotiate on `Accept`. The two `rename` steps name
+an operation SR-05 refuses: each answers 400 with `scimType` `mutability` and changes
+nothing, and the same request carrying the current name succeeds. Okta's missing user
+`delete` and Entra's missing `replace-members` have no request to answer.
+
+**The Terraform provider (SR-18).** Both resources are in `pkg/platform` at v2.2.11
+(commit 1dd3a352) **(Client)**.
+
+| Resource | Call | Method and path | Body or decoded fields | Function |
+|---|---|---|---|---|
+| `platform_scim_user` | create | POST `access/api/v1/scim/v2/Users` | `schemas`, `userName`, `active`, `emails[value, primary]` | `resource_scim_user.go` § `Create` |
+| `platform_scim_user` | read | GET `…/Users/{id}`, `id` the user name | decodes `userName`, `active`, `emails[value, primary]`, `groups[value]`, `meta` as a map of strings | § `Read`, § `fromAPIModel` |
+| `platform_scim_user` | update | PUT `…/Users/{id}` | as create | § `Update` |
+| `platform_scim_user` | delete | DELETE `…/Users/{id}` | none | § `Delete` |
+| `platform_scim_user` | import | none; the import id is the user name, then a read | as read | § `ImportState` |
+| `platform_scim_group` | create | POST `access/api/v1/scim/v2/Groups` | `schemas`, `id`, `displayName`, `members[value, display]` | `resource_scim_group.go` § `Create` |
+| `platform_scim_group` | read | GET `…/Groups/{name}`, `name` the group `id` | decodes `id`, `displayName`, `members[value, display]`, `meta` as a map of strings | § `Read`, § `fromAPIModel` |
+| `platform_scim_group` | update | PUT `…/Groups/{name}` | as create | § `Update` |
+| `platform_scim_group` | delete | DELETE `…/Groups/{name}` | none | § `Delete` |
+| `platform_scim_group` | import | none; the import id is the group `id`, then a read | as read | § `ImportState` |
+
+The provider sends no PATCH and no list request. `username` and `emails` force a
+replacement of the user when they change, and `id` and `display_name` of the group
+likewise, so its PUT changes `active` and the group's `members` only. It writes what
+the answer returns into its state, so a create or an update must answer the user name
+and emails, and the members with `display`, as it sent them: user names in lower case
+round-trip, and `display` must equal what the configuration holds, which is why a
+response sets `display` to the member's name. Every error is decoded as
+`SCIMErrorAPIModel` and reported by `detail` (SR-04).
+[QUA-02](https://github.com/weaveplatform/artifactweave/issues/2696) runs the real
+provider against these routes.
+
+## Decision register
+
+| ID | Question | Answer | Class | Source | Consumer |
+|---|---|---|---|---|---|
+| SR-01 | Versions, providers and base path | SCIM from 7.17.0; the four discovery reads, `ServiceProviderConfig` among them, from 7.127.0; the twelve user and group pages name no version; verified providers Okta and Azure AD (Entra); base path `/access/api/v1/scim/v2` | Vendor | https://docs.jfrog.com/administration/docs/scim, https://docs.jfrog.com/administration/reference/getscimserviceproviderconfig.md | SCIM-02, QUA-01 |
+| SR-02 | Authorization of the 16 operations | An administrator, or a token scoped `system:identities:r` for every GET (the four discovery reads included, which confirms P22 ruling R16 as documented), `:w` for POST, PUT and PATCH, `:d` for DELETE; research 05's scope row gains `d`; no enable switch exists (P22 ruling R1) | Vendor | https://docs.jfrog.com/administration/reference/getscimusers.md, https://docs.jfrog.com/administration/reference/deletescimuser.md, https://docs.jfrog.com/administration/reference/getscimschemas.md, https://docs.jfrog.com/administration/docs/scim | SCIM-02 |
+| SR-03 | Media types | Requests: `application/scim+json` and `application/json` accepted. Success answers: `application/scim+json`, except `Schemas` and `Schemas/{schemaId}`, which answer `application/json` as their pages declare | Vendor | https://docs.jfrog.com/administration/reference/getscimschemas.md, https://docs.jfrog.com/administration/reference/getscimschemabyid.md, RFC 7644 §3.1, internal/platform/httpkit/middleware/middleware.go | SCIM-02 |
+| SR-04 | The error body | SCIM error body on every status (R17): 400, 401, 403, 404, 409, 413, 429, 501 and 503 carry `schemas`, `status` as a string and `detail`, as `application/scim+json`; no 7.x source shows the Access envelope and the provider decodes the SCIM body. `scimType`: `invalidFilter`, `invalidPath`, `noTarget`, `invalidValue`, `invalidSyntax`, `mutability` and `tooMany` on 400, `uniqueness` on 409; none on any other status | Choice | P22 ruling R17 (https://github.com/weaveplatform/artifactweave/issues/2679); RFC 7644 §3.12; https://github.com/jfrog/terraform-provider-platform/blob/1dd3a35263a3c7e42fde86c0f14c55acc6b4b7f3/pkg/platform/resource_scim_user.go | SCIM-02, SCIM-03 |
+| SR-05 | Resource identity, `externalId`, `meta` and renaming | `id` is the folded user name or the exact group name; a create returns the folded name and any casing addresses the same user. A user's `externalId` is accepted, ignored and not returned (no 7.x source returns one); a group's is stored in `model.Group.ExternalID` and returned. `meta` holds `resourceType` only. A PUT or PATCH naming another `userName`, `displayName` or `id` than the path answers 400 `mutability`; the same value is accepted | Choice | P22 ruling R13 (https://github.com/weaveplatform/artifactweave/issues/2679); https://docs.jfrog.com/administration/docs/scim; https://docs.jfrog.com/administration/reference/getscimusers.md; RFC 7644 §3.5.2 | SCIM-04, SCIM-05, LIFE-01b |
+| SR-06 | User attributes | Stored and returned: `userName` and `id` (`Name`), `active` (`Status`), one `emails` element (`Email`; the `work` element, else the primary, else the first), `groups` (`Groups`, read-only), `meta.resourceType`. Ignored: `password` (never stored), `externalId`, every other RFC 7643 §4.1 attribute and the enterprise extension. A create without an email answers 400 `invalidValue` | Choice | owner decision 40 (https://github.com/weaveplatform/artifactweave/issues/2679); https://docs.jfrog.com/administration/reference/getscimusers.md; internal/access/core/identity/identity.go | SCIM-04, QUA-02 |
+| SR-07 | `active` and the four statuses | `active` reads false only for `disabled`; `invited`, `enabled` and `locked` read true. `true` re-enables a disabled user, never unlocks a locked one and changes no other status. `false` disables any user who is not protected, whatever the status | Choice | owner decision 50 (https://github.com/weaveplatform/artifactweave/issues/2679) | SCIM-04, LIFE-02 |
+| SR-08 | User create | 201 with the user resource; realm `internal`; no password and `internal_password_disabled` on; not an administrator; joins the auto-join groups; 409 `uniqueness` for an existing name in any letter case and any realm; the first sign-in is gated by owner decision 47, recorded in rows SR-30 to SR-34 | Choice | owner decision 40, owner decision 41, owner decision 47, P22 ruling R10 (https://github.com/weaveplatform/artifactweave/issues/2679); https://docs.jfrog.com/administration/reference/createscimuser.md; RFC 7644 §3.3 | SCIM-04, LIFE-01a, LIFE-01b, LIFE-04 |
+| SR-09 | User replace (PUT) | 200 with the user resource; 404 for an unknown name, never an upsert. Changes the email and the status only, each only when the body carries it; never the administrator flag, a role flag, `profile_updatable`, `internal_password_disabled`, the realm, the groups or the password | RFC | RFC 7644 §3.5.1, RFC 7643 §4.1.2, https://docs.jfrog.com/administration/reference/updatescimuser.md | SCIM-04, QUA-02 |
+| SR-10 | User PATCH | Accepted: `add` or `replace` of `active` with a path or pathless with a value object; of the email by `emails`, by `emails[type eq "work"].value` or pathless; of `userName` or `id` with the same name; of any ignored attribute (no change). Refused with 400: an unknown path (`invalidPath`), `groups` (`mutability`), a `remove` of `userName`, `active` or `emails` (`mutability`), a pathless `remove` (`noTarget`), a wrong-typed value (`invalidValue`). Answers 200 with the user resource | Client | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/, https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups, https://docs.jfrog.com/administration/reference/patchscimuser.md, RFC 7644 §3.5.2 | SCIM-03, SCIM-04 |
+| SR-11 | User delete | 204 without a body; 404 for an unknown name; the stored effect is `identity.Service.DeleteUser`: the user, its memberships and its tokens, in one transaction | Vendor | https://docs.jfrog.com/administration/reference/deletescimuser.md, internal/access/core/identity/identity.go | SCIM-04, LIFE-02 |
+| SR-12 | Protected principals and administrator groups | A PUT, PATCH or DELETE on an administrator, on an effective administrator through a group, or on the built-in `admin` or `anonymous` answers 403 without a `scimType` and changes nothing; a GET of each answers 200. Every SCIM write to a group with administrator privileges (a member change, a `description` change alone, any other PUT or PATCH, a DELETE) answers 403 without a `scimType`, and no SCIM body sets that privilege. A write to an ordinary group may add or remove an administrator as a member | Choice | owner decision 41, owner decision 46, owner decision 49, P22 ruling R27 (https://github.com/weaveplatform/artifactweave/issues/2679) | SCIM-04, SCIM-05, LIFE-01b |
+| SR-13 | Lists, filters and paging | Filters: the RFC 7644 grammar over the stored attributes (users: `id`, `userName`, `active`, `emails.value`, `emails.primary`, `groups.value`; groups: `id`, `displayName`, `description`, `externalId`, `members.value`, `members.display`); an ignored attribute matches nothing; anything else answers 400 `invalidFilter`. A filter other than the `userName eq` or `displayName eq` lookup reads every user or group. `startIndex` below 1 is 1; `count` absent is 100, 0 or negative answers no resources, above 1000 answers 1000; ascending order of name; `totalResults` counts every match, `itemsPerPage` the resources returned. `excludedAttributes` accepts `groups` and `members`. The class stays `offset` with `x-pagination-next: link` | Choice | P22 ruling R4, P22 ruling R18 (https://github.com/weaveplatform/artifactweave/issues/2679); RFC 7644 §3.4.2; internal/kernel/page.go; docs/research/decisions/0043-api-reliability.md | SCIM-03, SCIM-04, SCIM-05 |
+| SR-14 | Group attributes | `id` and `displayName` (`Name`, exact), `members[value, display]` (`Members`; `value` a user name matched folded, `display` returned equal to it), `description` (`Description`), `externalId` (`ExternalID`), `meta.resourceType`. A member that names no stored user answers 400 `invalidValue` and nothing is stored | Vendor | https://docs.jfrog.com/administration/reference/getscimgroups.md, https://github.com/jfrog/terraform-provider-platform/blob/1dd3a35263a3c7e42fde86c0f14c55acc6b4b7f3/pkg/platform/resource_scim_group.go, internal/access/core/model/principal.go | SCIM-05, QUA-02 |
+| SR-15 | Group writes | Create: 201 with the resource, 409 `uniqueness` for an existing name. PUT: 200 with the resource; the member list is set exactly; `description` and `externalId` change only when sent; `auto_join`, `admin_privileges`, role flags and the realm never change. PATCH: 204 without a body on every success, never 200. A membership change deletes no token. DELETE: 204; the effect of `identity.Service.DeleteGroup`, grants included | Choice | owner decision 42, owner decision 45, P22 ruling R3 (https://github.com/weaveplatform/artifactweave/issues/2679); https://docs.jfrog.com/administration/reference/patchscimgroup.md; https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | SCIM-05, LIFE-04 |
+| SR-16 | Discovery documents | `ServiceProviderConfig`: `patch.supported` true; `bulk.supported` false with `maxOperations` and `maxPayloadSize` 0; `filter.supported` true with `maxResults` 1000; `changePassword`, `sort` and `etag` false; one `authenticationSchemes` entry of type `oauthbearertoken`. `ResourceTypes`: `User` at `/Users` and `Group` at `/Groups`, no extension. `Schemas`: the core User and Group schema ids; `Schemas/{schemaId}` answers either and 404 for any other id | Choice | P22 ruling R2 (https://github.com/weaveplatform/artifactweave/issues/2679); RFC 7643 §5, §6, §7; https://docs.jfrog.com/administration/reference/getscimschemabyid.md | SCIM-02 |
+| SR-17 | Request forms accepted or refused | Accepted: `op` in any letter case; pathless `add` and `replace` with a value object, and with keys that are paths; value paths (`members[value eq "x"]`, `emails[type eq "work"].value`, creating the element when none matches); a `remove` with its members in `value`; booleans as the strings `"True"` and `"False"`; `excludedAttributes=members`; the two lookup filters. Refused: a `replace` of `displayName`, `userName` or `id` with another value (400 `mutability`); a `remove` with no path and no value (400 `noTarget`) | Client | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/, https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups, https://learn.microsoft.com/en-us/entra/identity/app-provisioning/application-provisioning-config-problem-scim-compatibility, RFC 7644 §3.5.2 | SCIM-03, SCIM-04, SCIM-05 |
+| SR-18 | The Terraform provider's calls | `platform_scim_user`: POST `Users`, GET, PUT and DELETE `Users/{userName}`, import by user name; sends `schemas`, `userName`, `active`, `emails[value, primary]`; decodes those, `groups[value]` and `meta`. `platform_scim_group`: POST `Groups`, GET, PUT and DELETE `Groups/{id}`, import by `id`; sends and decodes `id`, `displayName`, `members[value, display]`, and decodes `meta`. No PATCH and no list. Errors are decoded as `status`, `detail` and `schemas` | Client | https://github.com/jfrog/terraform-provider-platform/blob/1dd3a35263a3c7e42fde86c0f14c55acc6b4b7f3/pkg/platform/resource_scim_user.go, https://github.com/jfrog/terraform-provider-platform/blob/1dd3a35263a3c7e42fde86c0f14c55acc6b4b7f3/pkg/platform/resource_scim_group.go | QUA-02 |
+| SR-19 | Idempotency and concurrency | A repeated create answers 409; a repeated PUT or PATCH answers as the first did; a repeated DELETE answers 404; no `ETag` is sent and no `If-Match` is honoured. A PATCH `remove` that matches no member changes nothing and answers as any member PATCH does, never `noTarget`; `noTarget` is the answer only for a `remove` with no path and no value. The declared `x-idempotency` classes (`safe` reads, `natural` writes) are right | Choice | owner decision 41, owner decision 42 (https://github.com/weaveplatform/artifactweave/issues/2679); RFC 7644 §3.5.2.2, §3.6; https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/; https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | SCIM-03, SCIM-04, SCIM-05, LIFE-04 |
+| SR-20 | Limits | Filter or PATCH path: 1024 bytes (400 `invalidFilter` or `invalidPath`). Filter nesting: 16 levels (400 `invalidFilter`). Operations in one PATCH: 1000 (413, no `scimType`). Members in one request, and elements of a multi-valued attribute after a PATCH: 10000 (413, no `scimType`) | Choice | owner decision 36 (https://github.com/weaveplatform/artifactweave/issues/2679); RFC 7644 §3.7.4, §3.12 | SCIM-03, SCIM-05 |
+| SR-21 | Okta's user sequence | lookup (GET with `filter=userName eq`), create (POST), read (GET by `id`), update (PUT of the whole user), deactivate and reactivate (PUT for an App Integration Wizard integration, PATCH pathless `replace` of `active` for an OIN one); Okta sends no DELETE for a user | Client | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | SCIM-04, QUA-01 |
+| SR-22 | Okta's group push sequence | lookup (GET with `filter=displayName eq`), create (POST with empty `members`), add-member and remove-member (PATCH `add` and `remove` with a value path, or a PUT), replace-members (PATCH `replace` of `members`), rename (pathless PATCH `replace` holding `id` and `displayName`, also sent with every membership update), delete (DELETE) | Client | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/ | SCIM-05, QUA-01 |
+| SR-23 | Entra's user sequence | lookup (GET with `filter=userName eq`), create (POST with the enterprise extension URN), read (GET by `id`), update (PATCH `Replace` per attribute, the email by `emails[type eq "work"].value`), deactivate and reactivate (PATCH `Replace` of `active`, the value a boolean or the string `"False"` or `"True"`), delete (DELETE) | Client | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups, https://learn.microsoft.com/en-us/entra/identity/app-provisioning/application-provisioning-config-problem-scim-compatibility | SCIM-04, QUA-01 |
+| SR-24 | Entra's group sequence | lookup (GET with `excludedAttributes=members&filter=displayName eq`), create (POST without members), add-member (PATCH `Add` of `members`), remove-member (PATCH `Remove` with the member in `value` or in a value path), one PATCH per member change; replace-members is not documented; rename (PATCH `Replace` of `displayName`), delete (DELETE) | Client | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups, https://learn.microsoft.com/en-us/entra/identity/app-provisioning/application-provisioning-config-problem-scim-compatibility | SCIM-05, QUA-01 |
+| SR-25 | Headers, and the answer to a refused step | Okta: `Authorization` as configured and `User-Agent: Okta SCIM Client 1.0.0`. Entra: `Authorization: Bearer` and `Content-Type: application/scim+json` on a request with a body. Neither documents `Accept`. A rename step answers 400 `mutability` and changes nothing; the same request with the current name succeeds | Client | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/, https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | SCIM-02, QUA-01 |
+
+**Reserved rows.** SR-01 to SR-29 SCIM-01; SR-30 to SR-34 LIFE-01a; SR-35 to SR-39 LIFE-01b; SR-40 to SR-44 LIFE-02; SR-45 to SR-49 LIFE-03a; SR-50 to SR-54 LIFE-03b; SR-55 to SR-59 LIFE-04; SR-60 to SR-64 QUA-01; SR-65 to SR-69 QUA-02; SR-70 to SR-74 QUA-03. A ticket adds rows only in its own range, in number order, and a new `##` section of its own before `## Decision register` (LIFE-03b extends LIFE-03a's section instead). Rows are never renumbered.
+
+SR-26 to SR-29 are unused. The ticket names are those of the
+[P22 baseline](https://github.com/weaveplatform/artifactweave/issues/2679), whose
+"Execution conventions" hold the same ranges.
+
+## Acceptance matrix for the implementing tickets
+
+These are cases, not runs: each consumer proves its own with named tests.
+
+| Ticket | Negative and boundary cases it must prove | Rows |
+|---|---|---|
+| SCIM-02 | Each discovery read as an administrator and with `system:identities:r`; refused with 403 for a token of `:w` only, of `:d` only, a user without the scope and a project-bound token; 401 without credentials; 404 for an unknown schema id; the SCIM error body and media type on 401, 403, 404 and on the 501 of a stubbed operation; a token revoked after admission refused by the in-transaction recheck; a non-administrator cannot mint a `system:identities` token | SR-02, SR-03, SR-04, SR-16 |
+| SCIM-03 | Each accepted filter and PATCH form of SR-13 and SR-17; each refusal with its status and `scimType`; the four bounds at the bound and one over; a refused operation anywhere in a PATCH leaves the resource unchanged; an ignored attribute in a filter matches nothing and in a PATCH changes nothing; a `remove` that matches nothing is not an error | SR-04, SR-10, SR-13, SR-17, SR-19, SR-20 |
+| SCIM-04 | The lookup in another letter case; a create in another letter case of an existing name, and of a name in another realm (409); a create without an email (400); a password in a body never stored; `active` for each of the four statuses, read and written both ways; a locked user not unlocked; a PUT that leaves every non-SCIM field unchanged; a PUT for an unknown name (404, nothing created); a rename by PUT and by PATCH (400); every write to each protected principal (403, nothing changed) and a GET of each (200); `startIndex` 0, 1 and beyond the end; `count` absent, 0, 1 and above the maximum; `excludedAttributes=groups`; a repeated DELETE (404); a body over the management limit (413) | SR-05 to SR-13, SR-17, SR-19 |
+| SCIM-05 | A create with an unknown member (400, nothing stored) and for an existing name (409); a PUT that removes members another path added; a PUT without `members` empties the group; each member PATCH form of SR-17; an `add` of an existing member and a `remove` of a non-member (204, nothing changed); one member over the bound (413); a rename by PUT and by PATCH (400) and the same name (accepted); every write to a group with administrator privileges (403, group unchanged); an administrator added to and removed from an ordinary group; `excludedAttributes=members`; a repeated DELETE (404); grants dropped by a DELETE | SR-05, SR-12 to SR-15, SR-17, SR-19, SR-20 |
+
+## Open facts versus decisions
+
+Nothing on this page was captured from a running Artifactory, Okta or Entra (owner
+decision 38). Each fact below would need a live capture before parity with 7.x can be
+claimed on that point; until then the decision named stands. They are listed in
+[research 12](12-open-questions.md#captures-still-needed-against-a-live-artifactory).
+
+| Open fact | Decision in force | Rows |
+|---|---|---|
+| The error body 7.x sends on each status, and whether its `status` member is a JSON number (the provider declares an integer) or a string | The RFC 7644 §3.12 body with `status` as a string | SR-04 |
+| The media type 7.x sends on `Schemas` and `Schemas/{schemaId}` | `application/json`, as the reference pages declare | SR-03 |
+| The values of 7.x's `ServiceProviderConfig`, `ResourceTypes` and `Schemas` | The documents of SR-16 | SR-16 |
+| Whether 7.x returns `externalId` or `meta` members beyond `resourceType`, and whether a group really carries `"meta": null` with a top-level `resourceType` | `meta.resourceType` only; no user `externalId` | SR-05 |
+| What `active` reads on 7.x for a locked or an invited user | Owner decision 50 | SR-07 |
+| When 7.x answers 200 and when 204 to a group PATCH | 204 always | SR-15 |
+| 7.x's default and maximum `count` (its list examples show `itemsPerPage` 20) and its result order | 100 and 1000, ascending by name | SR-13 |
+| The status and `scimType` 7.x answers to a rename, to a member that names no user, and to an unsupported filter | 400 `mutability`, 400 `invalidValue`, 400 `invalidFilter` | SR-05, SR-13, SR-14 |
+| Which email 7.x stores when a request carries several, and what it answers to `emails[type eq "work"].value` | The `work` element, else the primary, else the first | SR-06, SR-17 |
+| Whether a 7.x create joins the auto-join groups, and the realm it records | It joins them; realm `internal` | SR-08 |
+
+No source read for this page contradicts an owner decision or a P22 ruling, and none
+contradicts an implemented behaviour, so no linked issue is filed.

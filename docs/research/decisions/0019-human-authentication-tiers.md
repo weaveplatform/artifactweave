@@ -267,6 +267,49 @@ From [research 44](../44-external-identity-sessions-mfa.md#multi-factor-authenti
   two pages' own password checks carry the approval marker, so no API request can, and
   the `Request-Agent: artifactoryUI` header lifts nothing.
 
+### SCIM provisioning (P22)
+
+[Research 45](../45-scim-provisioning.md) holds the contract; each decision below names
+its row of the [decision register](../45-scim-provisioning.md#decision-register). The
+operations answer 501 until their tickets land.
+
+- **Surface and access (SR-01 to SR-03):** sixteen operations under
+  `/access/api/v1/scim/v2`, as 7.x documents them from 7.17.0 (discovery from 7.127.0)
+  for Okta and Entra. There is no enable switch: an administrator, or a token scoped
+  `system:identities:r` for a read (discovery included), `:w` for POST, PUT and PATCH and
+  `:d` for DELETE. Requests are `application/scim+json` or `application/json`; answers are
+  `application/scim+json`, except the two Schemas reads.
+- **Errors (SR-04):** every status under the SCIM prefix carries the RFC 7644 error body,
+  with a `scimType` where the RFC defines one.
+- **Identity (SR-05):** a resource's `id` is its name, the folded user name or the exact
+  group name. Neither can be renamed: a PUT or PATCH naming another answers 400
+  `mutability`. A user has no `externalId`; a group's is stored.
+- **Users (SR-06 to SR-11):** SCIM stores the user name, one email and `active`, and
+  ignores every other attribute; a password is never stored. `active` is false only for a
+  disabled user, and setting it true never unlocks a locked one. A created user is
+  `internal`, has no password and `internal_password_disabled` on, and joins the auto-join
+  groups; an existing name in any letter case answers 409. A PUT changes the email and the
+  status only and never creates. A PATCH takes the forms Okta and Entra send. A DELETE
+  does what `identity.Service.DeleteUser` does.
+- **Protected principals (SR-12):** SCIM reads every user and writes no administrator,
+  direct or through a group, nor the built-in `admin` and `anonymous`; it refuses every
+  write to a group with administrator privileges and cannot set that privilege. It may
+  add or remove an administrator as a member of an ordinary group.
+- **Lists and limits (SR-13, SR-20):** the RFC 7644 filter grammar over the stored
+  attributes, with the `userName eq` and `displayName eq` lookups served by one read; a
+  default page of 100 and a maximum of 1000; bounded filter length and nesting, operations
+  per PATCH and members per request.
+- **Groups (SR-14, SR-15):** members are user names. SCIM is authoritative for a group it
+  writes: a PUT or a PATCH `replace` sets the member list exactly. A group PATCH answers
+  204. A membership change deletes no token. A DELETE drops the group's grants with it.
+- **Discovery (SR-16):** PATCH and filter supported; bulk, sort, ETag and password change
+  not; one OAuth bearer token scheme; the User and Group resource types and schemas.
+- **Clients (SR-17, SR-18, SR-21 to SR-25):** the request forms and sequences of Okta and
+  Entra and the calls of the Terraform provider's two SCIM resources, from their
+  published documentation and source.
+- **Repeats (SR-19):** a repeated create answers 409 and a repeated delete 404; a removal
+  of a member who is not in the group is not an error; no `ETag` is honoured.
+
 ### Libraries (owner decisions, 2026-12-21)
 
 - **SAML:** `github.com/crewjam/saml` `x/samlsp`, with `github.com/russellhaering/goxmldsig`
@@ -362,8 +405,14 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
 - P21's session expiry, logout, provider changes and redirect validation are settled by
   [XR-11 to XR-14](../44-external-identity-sessions-mfa.md#decision-register), and its MFA behaviour by XR-17 to XR-23;
   trusted proxy headers are below and in
-  [HSSO-02](https://github.com/weaveplatform/artifactweave/issues/2635). P22 must define
-  ownership conflicts and deprovisioning effects before either phase claims compatibility.
+  [HSSO-02](https://github.com/weaveplatform/artifactweave/issues/2635). P22's ownership
+  conflicts and deprovisioning effects are settled by SR-08, SR-12 and SR-15 of the
+  [SCIM decision register](../45-scim-provisioning.md#decision-register); their linking,
+  membership-ownership and revocation consequences are
+  [LIFE-01a](https://github.com/weaveplatform/artifactweave/issues/2689)'s,
+  [LIFE-01b](https://github.com/weaveplatform/artifactweave/issues/2690)'s and
+  [LIFE-02](https://github.com/weaveplatform/artifactweave/issues/2691)'s, and neither
+  phase claims compatibility before those land.
   - Trusted proxy headers (HSSO-01, [#2627](https://github.com/weaveplatform/artifactweave/issues/2627)):
     the proxies trusted to assert the HTTP SSO user are the application setting
     `http_sso.trusted_proxies`, CIDR prefixes in the strict YAML configuration with flag,
@@ -434,6 +483,20 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   reads disabled with no provider, and Crowd and HTTP SSO keep their values, as their
   providers send nothing on delete; no response, log or data file holds either secret.
   This proves the settings, not sign-in, which the tickets above prove.
+- SCIM-02: planned. The four discovery documents, the `system:identities` check for each
+  of read, write and delete with its in-transaction recheck, and the SCIM error body on
+  every status under the SCIM prefix
+  ([SCIM-02](https://github.com/weaveplatform/artifactweave/issues/2685)).
+- SCIM-03: planned. The filter and PATCH engine: every accepted form of SR-13 and SR-17,
+  every refusal with its `scimType`, the four bounds of SR-20, and two fuzz targets
+  ([SCIM-03](https://github.com/weaveplatform/artifactweave/issues/2686)).
+- SCIM-04: planned. The six user operations on SQLite and PostgreSQL: lookup, create,
+  replace, PATCH, `active` for each status, delete, and the refusal of every write to a
+  protected principal ([SCIM-04](https://github.com/weaveplatform/artifactweave/issues/2687)).
+- SCIM-05: planned. The six group operations on SQLite and PostgreSQL: authoritative
+  membership, each member PATCH form, and the refusal of every write to a group with
+  administrator privileges
+  ([SCIM-05](https://github.com/weaveplatform/artifactweave/issues/2688)).
 - P22: real SCIM provider create/update/group-sync/deactivate flows and resulting access
   and token revocation checks.
 

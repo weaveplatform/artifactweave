@@ -4048,6 +4048,10 @@
     "effects": "no operation effect; middleware still authenticates/admit-limits",
     "retry": "501 is not transient; do not retry until support changes; intended safe",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/scim+json.members[]",
+      "200 application/scim+json.schemas[]"
+    ],
     "pagination_execution": "schema-only; no collection query executes",
     "evidence": [
       "internal/platform/gen/access/unimplemented.gen.go",
@@ -4086,6 +4090,10 @@
     "effects": "no operation effect; middleware still authenticates/admit-limits",
     "retry": "501 is not transient; do not retry until support changes; intended safe",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.Resources[]",
+      "200 application/json.schemas[]"
+    ],
     "pagination_execution": "schema-only; no collection query executes; declared complete",
     "evidence": [
       "internal/platform/gen/access/unimplemented.gen.go",
@@ -4103,6 +4111,10 @@
     "effects": "no operation effect; middleware still authenticates/admit-limits",
     "retry": "501 is not transient; do not retry until support changes; intended safe",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.attributes[]",
+      "200 application/json.schemas[]"
+    ],
     "pagination_execution": "schema-only; no collection query executes",
     "evidence": [
       "internal/platform/gen/access/unimplemented.gen.go",
@@ -4120,6 +4132,10 @@
     "effects": "no operation effect; middleware still authenticates/admit-limits",
     "retry": "501 is not transient; do not retry until support changes; intended safe",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/scim+json.authenticationSchemes[]",
+      "200 application/scim+json.schemas[]"
+    ],
     "pagination_execution": "schema-only; no collection query executes",
     "evidence": [
       "internal/platform/gen/access/unimplemented.gen.go",
@@ -4158,6 +4174,11 @@
     "effects": "no operation effect; middleware still authenticates/admit-limits",
     "retry": "501 is not transient; do not retry until support changes; intended safe",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/scim+json.emails[]",
+      "200 application/scim+json.groups[]",
+      "200 application/scim+json.schemas[]"
+    ],
     "pagination_execution": "schema-only; no collection query executes",
     "evidence": [
       "internal/platform/gen/access/unimplemented.gen.go",
@@ -16776,6 +16797,10 @@
     "effects": "no operation effect; middleware still authenticates/admit-limits",
     "retry": "501 is not transient; do not retry until support changes; intended natural on path:groupName",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "200 application/scim+json.members[]",
+      "200 application/scim+json.schemas[]"
+    ],
     "pagination_execution": "schema-only; no collection query executes",
     "evidence": [
       "internal/platform/gen/access/unimplemented.gen.go",
@@ -16793,6 +16818,11 @@
     "effects": "no operation effect; middleware still authenticates/admit-limits",
     "retry": "501 is not transient; do not retry until support changes; intended natural on path:username",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "200 application/scim+json.emails[]",
+      "200 application/scim+json.groups[]",
+      "200 application/scim+json.schemas[]"
+    ],
     "pagination_execution": "schema-only; no collection query executes",
     "evidence": [
       "internal/platform/gen/access/unimplemented.gen.go",
@@ -18024,6 +18054,10 @@
     "effects": "no operation effect; middleware still authenticates/admit-limits",
     "retry": "501 is not transient; do not retry until support changes; intended natural on body:/displayName",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "201 application/scim+json.members[]",
+      "201 application/scim+json.schemas[]"
+    ],
     "pagination_execution": "schema-only; no collection query executes",
     "evidence": [
       "internal/platform/gen/access/unimplemented.gen.go",
@@ -18041,6 +18075,11 @@
     "effects": "no operation effect; middleware still authenticates/admit-limits",
     "retry": "501 is not transient; do not retry until support changes; intended natural on body:/userName",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "201 application/scim+json.emails[]",
+      "201 application/scim+json.groups[]",
+      "201 application/scim+json.schemas[]"
+    ],
     "pagination_execution": "schema-only; no collection query executes",
     "evidence": [
       "internal/platform/gen/access/unimplemented.gen.go",
@@ -25829,6 +25868,10 @@
     "effects": "no operation effect; middleware still authenticates/admit-limits",
     "retry": "501 is not transient; do not retry until support changes; intended natural on path:groupName",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "200 application/scim+json.members[]",
+      "200 application/scim+json.schemas[]"
+    ],
     "pagination_execution": "schema-only; no collection query executes",
     "evidence": [
       "internal/platform/gen/access/unimplemented.gen.go",
@@ -25846,6 +25889,11 @@
     "effects": "no operation effect; middleware still authenticates/admit-limits",
     "retry": "501 is not transient; do not retry until support changes; intended natural on path:username",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "200 application/scim+json.emails[]",
+      "200 application/scim+json.groups[]",
+      "200 application/scim+json.schemas[]"
+    ],
     "pagination_execution": "schema-only; no collection query executes",
     "evidence": [
       "internal/platform/gen/access/unimplemented.gen.go",

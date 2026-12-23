@@ -4562,6 +4562,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '501':
@@ -4592,7 +4598,7 @@ paths:
         content:
           application/scim+json:
             schema:
-              $ref: '#/components/schemas/ScimResource'
+              $ref: '#/components/schemas/ScimGroup'
         description: The SCIM group resource.
         required: true
       responses:
@@ -4600,7 +4606,7 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
+                $ref: '#/components/schemas/ScimGroup'
           description: Not returned.
         '400':
           content:
@@ -4614,6 +4620,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`.
         '409':
           content:
             application/json:
@@ -4660,6 +4672,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:d`.
         '404':
           content:
             application/json:
@@ -4706,7 +4724,7 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
+                $ref: '#/components/schemas/ScimGroup'
           description: Not returned.
         '401':
           content:
@@ -4714,6 +4732,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '404':
           content:
             application/json:
@@ -4752,7 +4776,7 @@ paths:
         content:
           application/scim+json:
             schema:
-              $ref: '#/components/schemas/ScimResource'
+              $ref: '#/components/schemas/ScimPatchRequest'
         description: The SCIM patch document.
         required: true
       responses:
@@ -4760,7 +4784,7 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
+                $ref: '#/components/schemas/ScimGroup'
           description: Not returned.
         '204':
           description: Not returned.
@@ -4776,6 +4800,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`.
         '404':
           content:
             application/json:
@@ -4816,7 +4846,7 @@ paths:
         content:
           application/scim+json:
             schema:
-              $ref: '#/components/schemas/ScimResource'
+              $ref: '#/components/schemas/ScimGroup'
         description: The SCIM group resource.
         required: true
       responses:
@@ -4824,7 +4854,7 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
+                $ref: '#/components/schemas/ScimGroup'
           description: Not returned.
         '400':
           content:
@@ -4838,6 +4868,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`.
         '404':
           content:
             application/json:
@@ -4881,6 +4917,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '501':
@@ -4910,7 +4952,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
+                $ref: '#/components/schemas/ScimSchemaListResponse'
           description: Not returned.
         '401':
           content:
@@ -4918,6 +4960,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '501':
@@ -4954,7 +5002,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
+                $ref: '#/components/schemas/ScimSchema'
           description: Not returned.
         '401':
           content:
@@ -4962,6 +5010,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '404':
           content:
             application/json:
@@ -4995,7 +5049,7 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
+                $ref: '#/components/schemas/ScimServiceProviderConfig'
           description: Not returned.
         '401':
           content:
@@ -5003,6 +5057,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '501':
@@ -5059,6 +5119,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '501':
@@ -5089,7 +5155,7 @@ paths:
         content:
           application/scim+json:
             schema:
-              $ref: '#/components/schemas/ScimResource'
+              $ref: '#/components/schemas/ScimUser'
         description: The SCIM user resource.
         required: true
       responses:
@@ -5097,7 +5163,7 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
+                $ref: '#/components/schemas/ScimUser'
           description: Not returned.
         '400':
           content:
@@ -5111,6 +5177,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`.
         '409':
           content:
             application/json:
@@ -5157,6 +5229,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:d`.
         '404':
           content:
             application/json:
@@ -5203,7 +5281,7 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
+                $ref: '#/components/schemas/ScimUser'
           description: Not returned.
         '401':
           content:
@@ -5211,6 +5289,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '404':
           content:
             application/json:
@@ -5249,7 +5333,7 @@ paths:
         content:
           application/scim+json:
             schema:
-              $ref: '#/components/schemas/ScimResource'
+              $ref: '#/components/schemas/ScimPatchRequest'
         description: The SCIM patch document.
         required: true
       responses:
@@ -5257,7 +5341,7 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
+                $ref: '#/components/schemas/ScimUser'
           description: Not returned.
         '400':
           content:
@@ -5271,6 +5355,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`.
         '404':
           content:
             application/json:
@@ -5311,7 +5401,7 @@ paths:
         content:
           application/scim+json:
             schema:
-              $ref: '#/components/schemas/ScimResource'
+              $ref: '#/components/schemas/ScimUser'
         description: The SCIM user resource.
         required: true
       responses:
@@ -5319,7 +5409,7 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
+                $ref: '#/components/schemas/ScimUser'
           description: Not returned.
         '400':
           content:
@@ -5333,6 +5423,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No valid credentials.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`.
         '404':
           content:
             application/json:
@@ -9759,41 +9855,73 @@ components:
         - certificate
         - service_provider_name
       type: object
+    ScimError:
+      description: A SCIM 2.0 error response (RFC 7644 section 3.12).
+      properties:
+        detail:
+          description: Optional within this object. Human-readable explanation of the error.
+          type: string
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the message, always `urn:ietf:params:scim:api:messages:2.0:Error`.
+          items:
+            type: string
+          type: array
+        scimType:
+          description: Optional within this object. SCIM detail error keyword, present only when the error has one. One of `invalidFilter`, `invalidPath`, `noTarget`, `invalidValue`, `invalidSyntax`, `mutability`, `tooMany` and `uniqueness`.
+          type: string
+        status:
+          description: Optional within this object. HTTP status code of the response, as a string.
+          type: string
+      type: object
+    ScimGroup:
+      additionalProperties: true
+      description: A SCIM 2.0 group resource (RFC 7643 section 4.2). A request may carry other attributes, which are ignored.
+      properties:
+        description:
+          description: Optional within this object. Description of the group.
+          type: string
+        displayName:
+          description: Optional within this object. Name of the group. Required when creating a group, and it cannot be changed afterwards.
+          type: string
+        externalId:
+          description: Optional within this object. Identifier the provisioning client gives the group. Stored and returned as sent.
+          type: string
+        id:
+          description: Optional within this object. SCIM identifier of the group, equal to its name. Ignored in a request.
+          type: string
+        members:
+          description: Optional within this object. Members of the group.
+          items:
+            properties:
+              display:
+                description: Optional within this object. Display name of the member, equal to the username in a response. Ignored in a request.
+                type: string
+              value:
+                description: Optional within this object. Username of the member, matched without regard to case.
+                type: string
+            type: object
+          type: array
+        meta:
+          description: Optional within this object. SCIM resource metadata. Ignored in a request.
+          properties:
+            resourceType:
+              description: Optional within this object. SCIM resource type name, `Group`.
+              type: string
+          type: [object, "null"]
+          x-omitempty: true
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the resource.
+          items:
+            type: string
+          type: array
+      type: object
     ScimGroupListResponse:
       description: A SCIM 2.0 list response of groups (RFC 7644). Not supported.
       properties:
         Resources:
           description: Optional within this object. Groups on this page.
           items:
-            properties:
-              description:
-                description: Optional within this object. Description of the group.
-                type: string
-              displayName:
-                description: Optional within this object. Name of the group.
-                type: string
-              id:
-                description: Optional within this object. SCIM identifier of the group, equal to its name.
-                type: string
-              members:
-                description: Optional within this object. Members of the group as SCIM member references.
-                items:
-                  type: object
-                type: array
-              meta:
-                description: Optional within this object. SCIM resource metadata.
-                properties:
-                  resourceType:
-                    description: Optional within this object. SCIM resource type name.
-                    type: string
-                type: [object, "null"]
-                x-omitempty: true
-              schemas:
-                description: Optional within this object. SCIM schema URNs of the resource.
-                items:
-                  type: string
-                type: array
-            type: object
+            $ref: '#/components/schemas/ScimGroup'
           type: array
         itemsPerPage:
           description: Optional within this object. Number of groups on this page.
@@ -9810,9 +9938,59 @@ components:
           description: Optional within this object. Number of groups that match the filter.
           type: integer
       type: object
-    ScimResource:
-      additionalProperties: true
-      description: A SCIM 2.0 resource or patch document (RFC 7643, RFC 7644), free-form. Not supported.
+    ScimPatchRequest:
+      description: A SCIM 2.0 PATCH request (RFC 7644 section 3.5.2).
+      properties:
+        Operations:
+          description: Optional within this object. The changes to apply, in order. Either all are applied or none.
+          items:
+            properties:
+              op:
+                description: Optional within this object. The operation, one of `add`, `remove` and `replace`, in any letter case.
+                type: string
+              path:
+                description: Optional within this object. SCIM attribute path the operation applies to. An `add` or a `replace` without a path takes an object of attributes as its value.
+                type: string
+              value:
+                description: Optional within this object. The value to add or to set, of the type of the attribute the path names.
+            type: object
+          type: array
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the message, `urn:ietf:params:scim:api:messages:2.0:PatchOp`.
+          items:
+            type: string
+          type: array
+      type: object
+    ScimResourceType:
+      description: A SCIM 2.0 resource type (RFC 7643 section 6).
+      properties:
+        description:
+          description: Optional within this object. Description of the resource type.
+          type: string
+        endpoint:
+          description: Optional within this object. Path of the resource type's endpoint, relative to the SCIM base path.
+          type: string
+        id:
+          description: Optional within this object. Identifier of the resource type, equal to its name.
+          type: string
+        meta:
+          description: Optional within this object. SCIM resource metadata.
+          properties:
+            resourceType:
+              description: Optional within this object. SCIM resource type name, `ResourceType`.
+              type: string
+          type: object
+        name:
+          description: Optional within this object. Name of the resource type, `User` or `Group`.
+          type: string
+        schema:
+          description: Optional within this object. URN of the resource type's core schema.
+          type: string
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the resource.
+          items:
+            type: string
+          type: array
       type: object
     ScimResourceTypeListResponse:
       description: A SCIM 2.0 list response of resource types. Not supported.
@@ -9820,7 +9998,7 @@ components:
         Resources:
           description: Optional within this object. The resource types the endpoint supports, User and Group.
           items:
-            type: object
+            $ref: '#/components/schemas/ScimResourceType'
           type: array
         itemsPerPage:
           description: Optional within this object. Number of resource types on this page.
@@ -9837,56 +10015,237 @@ components:
           description: Optional within this object. Number of resource types.
           type: integer
       type: object
+    ScimSchema:
+      description: A SCIM 2.0 schema definition (RFC 7643 section 7).
+      properties:
+        attributes:
+          description: Optional within this object. The attributes the schema defines.
+          items:
+            $ref: '#/components/schemas/ScimSchemaAttribute'
+          type: array
+        description:
+          description: Optional within this object. Description of the schema.
+          type: string
+        id:
+          description: Optional within this object. URN of the schema.
+          type: string
+        meta:
+          description: Optional within this object. SCIM resource metadata.
+          properties:
+            resourceType:
+              description: Optional within this object. SCIM resource type name, `Schema`.
+              type: string
+          type: object
+        name:
+          description: Optional within this object. Name of the schema, `User` or `Group`.
+          type: string
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the resource.
+          items:
+            type: string
+          type: array
+      type: object
+    ScimSchemaAttribute:
+      description: One attribute of a SCIM 2.0 schema definition (RFC 7643 section 7).
+      properties:
+        caseExact:
+          description: Optional within this object. Whether string values are compared with regard to case.
+          type: boolean
+        description:
+          description: Optional within this object. Description of the attribute.
+          type: string
+        multiValued:
+          description: Optional within this object. Whether the attribute holds a list of values.
+          type: boolean
+        mutability:
+          description: Optional within this object. When the attribute may be written, one of `readOnly`, `readWrite`, `immutable` and `writeOnly`.
+          type: string
+        name:
+          description: Optional within this object. Name of the attribute.
+          type: string
+        required:
+          description: Optional within this object. Whether a resource must carry the attribute.
+          type: boolean
+        returned:
+          description: Optional within this object. When the attribute is returned, one of `always`, `never`, `default` and `request`.
+          type: string
+        subAttributes:
+          description: Optional within this object. The sub-attributes of a complex attribute.
+          items:
+            $ref: '#/components/schemas/ScimSchemaAttribute'
+          type: array
+        type:
+          description: Optional within this object. Data type of the attribute, one of `string`, `boolean`, `integer`, `dateTime`, `reference` and `complex`.
+          type: string
+        uniqueness:
+          description: Optional within this object. How the value is kept unique, one of `none`, `server` and `global`.
+          type: string
+      type: object
+    ScimSchemaListResponse:
+      description: A SCIM 2.0 list response of schema definitions.
+      properties:
+        Resources:
+          description: Optional within this object. The schema definitions the endpoint supports, User and Group.
+          items:
+            $ref: '#/components/schemas/ScimSchema'
+          type: array
+        itemsPerPage:
+          description: Optional within this object. Number of schema definitions on this page.
+          type: integer
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the list response.
+          items:
+            type: string
+          type: array
+        startIndex:
+          description: Optional within this object. One-based index of the first schema definition on this page.
+          type: integer
+        totalResults:
+          description: Optional within this object. Number of schema definitions.
+          type: integer
+      type: object
+    ScimServiceProviderConfig:
+      description: The SCIM 2.0 service provider configuration (RFC 7643 section 5).
+      properties:
+        authenticationSchemes:
+          description: Optional within this object. The authentication schemes the endpoint accepts.
+          items:
+            properties:
+              description:
+                description: Optional within this object. Description of the scheme.
+                type: string
+              name:
+                description: Optional within this object. Name of the scheme.
+                type: string
+              primary:
+                description: Optional within this object. Whether this is the preferred scheme.
+                type: boolean
+              specUri:
+                description: Optional within this object. Address of the scheme's specification.
+                type: string
+              type:
+                description: Optional within this object. The scheme, `oauthbearertoken`.
+                type: string
+            type: object
+          type: array
+        bulk:
+          description: Optional within this object. Bulk operations.
+          properties:
+            maxOperations:
+              description: Optional within this object. Largest number of operations in one bulk request.
+              type: integer
+            maxPayloadSize:
+              description: Optional within this object. Largest bulk request body, in bytes.
+              type: integer
+            supported:
+              description: Optional within this object. Whether bulk operations are supported.
+              type: boolean
+          type: object
+        changePassword:
+          description: Optional within this object. Changing a password through SCIM.
+          properties:
+            supported:
+              description: Optional within this object. Whether a password can be changed.
+              type: boolean
+          type: object
+        etag:
+          description: Optional within this object. Resource versions.
+          properties:
+            supported:
+              description: Optional within this object. Whether resource versions are supported.
+              type: boolean
+          type: object
+        filter:
+          description: Optional within this object. Filtering of list requests.
+          properties:
+            maxResults:
+              description: Optional within this object. Largest number of resources one list response holds.
+              type: integer
+            supported:
+              description: Optional within this object. Whether filters are supported.
+              type: boolean
+          type: object
+        meta:
+          description: Optional within this object. SCIM resource metadata.
+          properties:
+            resourceType:
+              description: Optional within this object. SCIM resource type name, `ServiceProviderConfig`.
+              type: string
+          type: object
+        patch:
+          description: Optional within this object. PATCH requests.
+          properties:
+            supported:
+              description: Optional within this object. Whether PATCH is supported.
+              type: boolean
+          type: object
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the resource.
+          items:
+            type: string
+          type: array
+        sort:
+          description: Optional within this object. Sorting of list responses.
+          properties:
+            supported:
+              description: Optional within this object. Whether sorting is supported.
+              type: boolean
+          type: object
+      type: object
+    ScimUser:
+      additionalProperties: true
+      description: A SCIM 2.0 user resource (RFC 7643 section 4.1). A request may carry other attributes, which are ignored; a password is never stored.
+      properties:
+        active:
+          description: Optional within this object. Whether the user is enabled. False only for a disabled user.
+          type: boolean
+        emails:
+          description: Optional within this object. Email addresses of the user. A response holds one, the stored address.
+          items:
+            properties:
+              primary:
+                description: Optional within this object. Whether this is the primary address.
+                type: boolean
+              value:
+                description: Optional within this object. The email address.
+                type: string
+            type: object
+          type: array
+        groups:
+          description: Optional within this object. Groups the user belongs to. Ignored in a request.
+          items:
+            properties:
+              value:
+                description: Optional within this object. Name of the group.
+                type: string
+            type: object
+          type: array
+        id:
+          description: Optional within this object. SCIM identifier of the user, equal to the username. Ignored in a request.
+          type: string
+        meta:
+          description: Optional within this object. SCIM resource metadata. Ignored in a request.
+          properties:
+            resourceType:
+              description: Optional within this object. SCIM resource type name, `User`.
+              type: string
+          type: object
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the resource.
+          items:
+            type: string
+          type: array
+        userName:
+          description: Optional within this object. Username, in lower case in a response. Required when creating a user, and it cannot be changed afterwards.
+          type: string
+      type: object
     ScimUserListResponse:
       description: A SCIM 2.0 list response of users. Not supported.
       properties:
         Resources:
           description: Optional within this object. Users on this page.
           items:
-            properties:
-              active:
-                description: Optional within this object. Whether the user is enabled.
-                type: boolean
-              emails:
-                description: Optional within this object. Email addresses of the user.
-                items:
-                  properties:
-                    primary:
-                      description: Optional within this object. Whether this is the primary address.
-                      type: boolean
-                    value:
-                      description: Optional within this object. The email address.
-                      type: string
-                  type: object
-                type: array
-              groups:
-                description: Optional within this object. Groups the user belongs to.
-                items:
-                  properties:
-                    value:
-                      description: Optional within this object. Name of the group.
-                      type: string
-                  type: object
-                type: array
-              id:
-                description: Optional within this object. SCIM identifier of the user, equal to the username.
-                type: string
-              meta:
-                description: Optional within this object. SCIM resource metadata.
-                properties:
-                  resourceType:
-                    description: Optional within this object. SCIM resource type name.
-                    type: string
-                type: object
-              schemas:
-                description: Optional within this object. SCIM schema URNs of the resource.
-                items:
-                  type: string
-                type: array
-              userName:
-                description: Optional within this object. Username.
-                type: string
-            type: object
+            $ref: '#/components/schemas/ScimUser'
           type: array
         itemsPerPage:
           description: Optional within this object. Number of users on this page.
