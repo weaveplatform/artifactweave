@@ -11,7 +11,6 @@ import (
 	configapi "github.com/weaveplatform/artifactweave/internal/configuration/api"
 	"github.com/weaveplatform/artifactweave/internal/configuration/core/descriptor"
 	"github.com/weaveplatform/artifactweave/internal/configuration/core/system"
-	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	"github.com/weaveplatform/artifactweave/internal/platform/logging"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx"
@@ -201,36 +200,12 @@ func (m *Module) Close() {
 	}
 }
 
+// loggerAdministrator binds core/system's LoggerAuthority over the store and
+// the access contracts. The nil contracts of a Deps without Access stay nil
+// interfaces here, which the authority refuses.
 func (d Deps) loggerAdministrator(ctx context.Context) error {
-	if _, err := kernel.RequireAdmin(ctx); err != nil {
-		return fmt.Errorf("logger administrator: %w", err)
-	}
-	if d.Access.Projects == nil || d.Access.Authenticator == nil || d.Access.Authorizer == nil {
-		return fmt.Errorf("logger authority unavailable: %w", kernel.ErrStore)
-	}
-	err := d.Store.Tx(ctx, func(ctx context.Context) error {
-		if err := d.Access.Projects.Guard(ctx); err != nil {
-			return fmt.Errorf("guard logger administration: %w", err)
-		}
-		p, _ := kernel.FromContext(ctx)
-		p, err := d.Access.Authenticator.Current(ctx, p)
-		if errors.Is(err, kernel.ErrNotFound) {
-			return kernel.ErrBadCredentials
-		}
-		if err != nil {
-			return fmt.Errorf("current logger credential: %w", err)
-		}
-		decider, err := d.Access.Authorizer.For(ctx, p)
-		if err != nil {
-			return fmt.Errorf("current logger permissions: %w", err)
-		}
-		if decider == nil || !decider.IsAdmin() {
-			return kernel.ErrForbidden
-		}
-		return nil
-	})
-	if err != nil {
-		return fmt.Errorf("authorize logger administration: %w", err)
-	}
-	return nil
+	//nolint:wrapcheck // preserve the configuration service's error classification
+	return system.LoggerAuthority{
+		Tx: d.Store, Projects: d.Access.Projects, Authenticator: d.Access.Authenticator, Authorizer: d.Access.Authorizer,
+	}.Administrator(ctx)
 }

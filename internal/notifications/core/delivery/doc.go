@@ -9,12 +9,15 @@
 // object of its webhook domain; Matches applies a subscription's criteria;
 // Origin.Build renders the request, predefined or custom; Transport sends
 // it through platform/outbound; Service ties them to the store and queue.
+// Identity decides which Origin a delivery reports.
 //
 // # Inputs
 //
 // The artifacts, access and releases modules' event payloads, by topic;
 // subscriptions and their secrets from core/port; the webhooks.* settings
-// (retry count, retry wait, timeout, private targets) the module passes in.
+// (retry count, retry wait, timeout, private targets) the module passes in;
+// the configured platform URL and the instance id or the instance store it
+// is read from, which Identity holds.
 //
 // # Outputs
 //
@@ -22,6 +25,9 @@
 // secret or the hex HMAC-SHA256 of the body; one troubleshooting record per
 // event handling that failed, or every handling of a debug subscription,
 // in the documented record format; test deliveries with no record.
+// Identity.Origin answers the configured platform URL as jpd_origin and the
+// instance id, ensured in the instance store when none was configured; no
+// store to read it from is kernel.ErrStore.
 //
 // # Invariants
 //
@@ -48,5 +54,6 @@
 //
 // P21 OBS-02 (#1767) delivers every domain that has a producer; the
 // release_bundle_v2, artifact_lifecycle, xray, AppTrust and Curation
-// domains have none yet and deliver nothing.
+// domains have none yet and deliver nothing. Identity moved here from the
+// module root (DRIFT-03g).
 package delivery

@@ -1,4 +1,4 @@
-package configuration
+package system_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	configapi "github.com/weaveplatform/artifactweave/internal/configuration/api"
+	"github.com/weaveplatform/artifactweave/internal/configuration/core/system"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
@@ -27,26 +28,26 @@ func putBase(t *testing.T, configs configdoc.ConfigStore, kind configdoc.ConfigK
 func TestAccPrepareCloneBaseURLs(t *testing.T) {
 	ctx := t.Context()
 	configs := inmem.New().Configs()
-	if stored, err := StoredBaseURLs(ctx, configs); err != nil || len(stored) != 0 {
+	if stored, err := system.StoredBaseURLs(ctx, configs); err != nil || len(stored) != 0 {
 		t.Fatalf("nothing stored: %q %v", stored, err)
 	}
 	var r instance.CloneReport
-	if err := PrepareClone(ctx, configs, nil, instance.Clone{}, &r); err != nil {
+	if err := system.PrepareClone(ctx, configs, nil, instance.Clone{}, &r); err != nil {
 		t.Fatalf("no base URL stored and none given: %v", err)
 	}
 	putBase(t, configs, configdoc.ConfigURLBase, configdoc.URLBaseField, "https://original.example")
-	stored, err := StoredBaseURLs(ctx, configs)
+	stored, err := system.StoredBaseURLs(ctx, configs)
 	if err != nil || !slices.Equal(stored, []string{"urlBase"}) {
 		t.Fatalf("stored %q %v", stored, err)
 	}
 	for _, refused := range []struct{ base string }{{""}, {"ftp://clone.example"}, {"https://cdn.example"}} {
-		err := PrepareClone(ctx, configs, []string{"cdn.example"}, instance.Clone{BaseURL: refused.base}, &r)
+		err := system.PrepareClone(ctx, configs, []string{"cdn.example"}, instance.Clone{BaseURL: refused.base}, &r)
 		if !errors.Is(err, kernel.ErrInvalid) && !errors.Is(err, configapi.ErrInvalid) {
 			t.Fatalf("--base-url %q: %v", refused.base, err)
 		}
 	}
 	r = instance.CloneReport{}
-	if err := PrepareClone(ctx, configs, nil, instance.Clone{BaseURL: " https://clone.example "}, &r); err != nil {
+	if err := system.PrepareClone(ctx, configs, nil, instance.Clone{BaseURL: " https://clone.example "}, &r); err != nil {
 		t.Fatal(err)
 	}
 	if got, ok, err := configdoc.StoredScalar(ctx, configs, configdoc.ConfigURLBase, configdoc.URLBaseField); err != nil || !ok || got != "https://clone.example" {
@@ -90,11 +91,11 @@ func TestAccPrepareCloneBaseURLFails(t *testing.T) {
 		"get": brokenConfigs{ConfigStore: configs, get: boom},
 		"put": brokenConfigs{ConfigStore: configs, put: boom},
 	} {
-		if err := PrepareClone(ctx, store, nil, clone, &r); !errors.Is(err, boom) {
+		if err := system.PrepareClone(ctx, store, nil, clone, &r); !errors.Is(err, boom) {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}
-	if _, err := StoredBaseURLs(ctx, brokenConfigs{ConfigStore: configs, get: boom}); !errors.Is(err, boom) {
+	if _, err := system.StoredBaseURLs(ctx, brokenConfigs{ConfigStore: configs, get: boom}); !errors.Is(err, boom) {
 		t.Fatalf("StoredBaseURLs: %v", err)
 	}
 	if err := configs.Put(ctx, configdoc.ConfigDocument{
@@ -102,7 +103,7 @@ func TestAccPrepareCloneBaseURLFails(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := PrepareClone(ctx, configs, nil, clone, &r); err == nil {
+	if err := system.PrepareClone(ctx, configs, nil, clone, &r); err == nil {
 		t.Fatal("an unreadable stored urlBase was overwritten")
 	}
 }

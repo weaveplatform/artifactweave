@@ -41,7 +41,9 @@ type rootExemption struct{ file, rule, reason string }
 // moduleRootExemptions is permanent, unlike the pending lists. An entry
 // needs a reason a reviewer can check against the file, and an entry no
 // finding uses fails TestUnitModuleRootsHoldNoRules.
-var moduleRootExemptions = []rootExemption{}
+var moduleRootExemptions = []rootExemption{
+	{"internal/notifications/module.go", "http", "currentPolicy converts core/webhook's missing-contracts refusal to apierror.ErrNotImplemented; core decides it and its place"},
+}
 
 // rootPending is a finding the roots hold today; removedBy is the ticket
 // whose work removes it.
@@ -118,13 +120,7 @@ var pendingAccess = []rootPending{
 }
 
 // Configuration and notifications roots: what their ticket still has to move.
-var pendingConfigurationNotifications = []rootPending{
-	{"internal/configuration/clone.go", "name", "DRIFT-03g"},
-	{"internal/configuration/module.go", "authority", "DRIFT-03g"},
-	{"internal/configuration/module.go", "tx", "DRIFT-03g"},
-	{"internal/notifications/module.go", "authority", "DRIFT-03g"},
-	{"internal/notifications/module.go", "http", "DRIFT-03g"},
-}
+var pendingConfigurationNotifications = []rootPending{}
 
 var moduleRootPending = slices.Concat(pendingFederation, pendingRetention, pendingArtifacts, pendingReleases, pendingAccess, pendingConfigurationNotifications)
 

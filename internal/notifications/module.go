@@ -132,18 +132,10 @@ const deliveryWorkers = 4
 // a receiver's failures never park a subscription (work.ErrUnsettled).
 const deliveryAttempts = 20
 
+// origin binds core/delivery's Identity over the module's settings.
 func (d Deps) origin(ctx context.Context) (delivery.Origin, error) {
-	id := d.InstanceID
-	if id == "" {
-		if d.Instance == nil {
-			return delivery.Origin{}, fmt.Errorf("webhook origin: %w", kernel.ErrStore)
-		}
-		var err error
-		if id, err = instance.EnsureID(ctx, d.Instance); err != nil {
-			return delivery.Origin{}, err //nolint:wrapcheck // EnsureID's errors name the identity
-		}
-	}
-	return delivery.Origin{JPDOrigin: d.ServiceURL, InstanceID: id}, nil
+	//nolint:wrapcheck // the core rule's errors already name the origin
+	return delivery.Identity{ServiceURL: d.ServiceURL, InstanceID: d.InstanceID, Instance: d.Instance}.Origin(ctx)
 }
 
 // Subscribe subscribes delivery to every module event a webhook domain is
@@ -193,44 +185,18 @@ func (m *Module) WaitIdle(ctx context.Context) error {
 // the composition root. Delivery consumers use their private service contract.
 func (m *Module) Subscriptions() webhook.Administration { return m.subscriptions }
 
-type webhookPolicy struct {
-	decider    accessapi.Decider
-	serviceURL string
-	action     kernel.ScopeActions
-}
-
-func (p webhookPolicy) Any() bool { return p.decider.HasWebhookAccess(p.serviceURL, p.action) }
-func (p webhookPolicy) Allows(projectKey, domain string) bool {
-	return p.decider.ManagesWebhook(projectKey, domain, p.serviceURL, p.action)
-}
-
+// currentPolicy binds core/webhook's Authority over the access contracts.
+// Core decides the refusal and where it falls in the sequence; only its
+// missing-contracts sentinel is converted here, to the same unwrapped
+// apierror value this hook has always answered, because core may not shape
+// an HTTP error and callers compare the answer with errors.Is.
 func (d Deps) currentPolicy(ctx context.Context, action kernel.ScopeActions) (webhook.Policy, error) {
-	p, err := kernel.RequireAuthenticated(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("webhook caller: %w", err)
-	}
-	if d.Access.Projects == nil || d.Access.Authenticator == nil || d.Access.Authorizer == nil {
+	policy, err := webhook.Authority{
+		Projects: d.Access.Projects, Authenticator: d.Access.Authenticator, Authorizer: d.Access.Authorizer,
+		ServiceURL: d.ServiceURL,
+	}.Current(ctx, action)
+	if errors.Is(err, webhook.ErrAuthorityUnavailable) {
 		return nil, apierror.ErrNotImplemented
 	}
-	// Administration enters the store transaction before calling this hook.
-	// This guard precedes identity and subscription/secret locks and remains
-	// held through the owner's mutation and commit.
-	if err := d.Access.Projects.Guard(ctx); err != nil {
-		return nil, fmt.Errorf("guard webhook administration: %w", err)
-	}
-	p, err = d.Access.Authenticator.Current(ctx, p)
-	if errors.Is(err, kernel.ErrNotFound) {
-		return nil, kernel.ErrBadCredentials
-	}
-	if err != nil {
-		return nil, fmt.Errorf("current webhook credential: %w", err)
-	}
-	decider, err := d.Access.Authorizer.For(ctx, p)
-	if err != nil {
-		return nil, fmt.Errorf("current webhook permissions: %w", err)
-	}
-	if decider == nil {
-		return nil, kernel.ErrForbidden
-	}
-	return webhookPolicy{decider: decider, serviceURL: d.ServiceURL, action: action}, nil
+	return policy, err //nolint:wrapcheck // preserve core's error classification
 }

@@ -155,3 +155,42 @@ func TestUnitNotificationsDefaultsTheRetryWait(t *testing.T) {
 		t.Error("troubleshooting is on by default")
 	}
 }
+
+// A run that fails before any receiver is tried, here on a payload identity
+// that cannot be built, is retried after webhooks.retry_wait as configured:
+// the wait is fixed, not the queue's growing default.
+func TestUnitNotificationsRetriesAFailedRunAfterTheConfiguredWait(t *testing.T) {
+	const wait = 7 * time.Minute
+	st := inmem.New()
+	m, err := notifications.New(notifications.Deps{
+		Store: st, Work: st, Revocation: revocation.Off(), Delivery: notifications.Delivery{RetryWait: wait},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := time.Now()
+	if err := st.WorkQueue().Enqueue(t.Context(), delivery.Kind, "hook", nil, before); err != nil {
+		t.Fatal(err)
+	}
+	m.Start(t.Context())
+	defer m.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	for {
+		item, err := st.WorkQueue().Get(ctx, delivery.Kind, "hook")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if item.Attempts > 0 && item.LastError != "" {
+			if until := item.NotBefore.Sub(before); until < wait || until > wait+time.Minute {
+				t.Fatalf("retry in %v after %q; want the configured %v", until, item.LastError, wait)
+			}
+			return
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("the failed run was never recorded: %+v", item)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+}
