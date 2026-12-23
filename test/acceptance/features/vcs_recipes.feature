@@ -1,4 +1,4 @@
-@recipes @vcs @maven
+@recipes @vcs @maven @client_images
 Feature: The VCS archive recipe runs the pinned HTTP client
   curl starts without a user curlrc and writes to a fresh destination.
 
