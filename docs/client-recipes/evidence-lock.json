@@ -48,7 +48,7 @@
   "test/acceptance/clients/maven-tools.lock.json": "97637f15b797215cf7268e3663292691b98bc9d5b6c4c3395c17f4ca9a8f5490",
   "test/acceptance/clients/maven.Dockerfile": "f6976462cf9fd441560088ef09a53041f8f74ee9c6b70cae779737c6856ed55e",
   "test/acceptance/clients/nix.Dockerfile": "14a2d75951053287a9a8cf2248ef43be61632870cbde7c39a787420e41d97057",
-  "test/acceptance/clients/node-npm12/Dockerfile": "ed6edcaa2b712494f18f6f64fc43f3e7e80054d5d98416c11f2f579eeeb5dd34",
+  "test/acceptance/clients/node-npm12/Dockerfile": "c05e04af8782fa585c4237c1bb9e5e8403f0f26f45f1e68b0ed34d9ada186532",
   "test/acceptance/clients/node.Dockerfile": "dda32ddac64805b90633143824abefb64cceffe6540ba738c30f26d642727d81",
   "test/acceptance/clients/opkg.Dockerfile": "37448ab1a9bf04aa012fb29090fe7e79337b09c161f80b0f15f798027cfd6d8b",
   "test/acceptance/clients/p2.Dockerfile": "d877d82e0e1fc489c44ca02bcd59e532029a0f1db3a54a6680bc8e09ba90f166",
