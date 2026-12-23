@@ -374,8 +374,7 @@
       "export_test.go",
       "loggers_test.go",
       "reverseproxy_test.go",
-      "service_id_test.go",
-      "system_health_test.go"
+      "service_id_test.go"
     ],
     "internal/federation/adapters/http": [
       "access_federation_test.go",
@@ -400,6 +399,7 @@
       "subscriptions_test.go"
     ],
     "internal/operations/adapters/http": [
+      "health_test.go",
       "metrics_test.go"
     ],
     "internal/releases/adapters/http": [

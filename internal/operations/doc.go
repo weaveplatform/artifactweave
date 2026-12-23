@@ -1,5 +1,5 @@
-// Package operations wires instance metrics and the operations HTTP adapter. Planned work covers health, support
-// bundles, external integrations and queue administration.
+// Package operations wires instance metrics, the health probes and the operations HTTP adapter. Planned work covers
+// support bundles, external integrations and queue administration.
 //
 // # Role
 //
@@ -15,7 +15,8 @@
 //
 // # Outputs
 //
-// The metrics partial that app embeds in the Artifactory strict server.
+// The metrics partial and the health partial that app embeds in the Artifactory strict server, built by the router
+// over its own draining flag and stores, and the probe routes and predicates app mounts (operationshttp).
 //
 // # References
 //
@@ -36,5 +37,5 @@
 //
 // # Status
 //
-// Implemented in P18: metrics. Placeholder: support bundles and queue administration, implemented by P38.
+// Implemented in P18: metrics. Health probes served here since DRIFT-01. Placeholder: support bundles and queue administration, implemented by P38.
 package operations

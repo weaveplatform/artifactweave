@@ -69,7 +69,7 @@ The import rules follow from where the router lives:
 | Package | What it tests |
 | --- | --- |
 | `test/server/access` | The access module: authentication and the public routes, access tokens, users, groups and account policies, permissions in the v1, v2 and Access APIs, global roles and environments, key pairs and certificates, the OIDC token exchange and API restrictions |
-| `test/server/configuration` | The configuration module: the base URL behind a chain of proxies and when the operator configures it, the health probes, the service id and the YAML descriptor PATCH |
+| `test/server/configuration` | The configuration module: the base URL behind a chain of proxies and when the operator configures it, the service id and the YAML descriptor PATCH, and the operations module's health probes, which the router serves and this suite exercises through it |
 | `test/server/artifacts` | The artifacts module's management APIs: items with their checksums, properties and sidecars, the storage views and summary, the trash can, copy and move, build-info and promotion, the GET searches and AQL, reindex, repository configuration, remote sources and upstream searches, download redirects, multipart uploads and idempotent build appends |
 | `test/server/artifacts/agentpackages` | The Agent Packages routes: the APM protocol and the package lifecycle |
 | `test/server/artifacts/agentplugins` | The Agent Plugins routes: the marketplace files that track the repository tree, and their permissions |

@@ -22,7 +22,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	accesshttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http"
-	configurationhttp "github.com/weaveplatform/artifactweave/internal/configuration/adapters/http"
+	operationshttp "github.com/weaveplatform/artifactweave/internal/operations/adapters/http"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
 )
 
@@ -343,6 +343,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"RPMAPI":               "artifactory",
 		"SecurityAPI":          "artifactory",
 		"SystemAPI":            "artifactory",
+		"HealthAPI":            "artifactory",
 		"AccessService":        "access",
 		"SubscriptionsAPI":     "event",
 		"ReplicationAPI":       "artifactory",
@@ -489,7 +490,7 @@ func apiReviewPolicy(e *apiReviewOperation) {
 	if strings.Contains(path, "/api/storage/") {
 		e.Admission += "; ?list additionally selects expensive policy"
 	}
-	if configurationhttp.HealthRequest(r) {
+	if operationshttp.HealthRequest(r) {
 		e.Admission = "health exemption"
 	}
 	if accesshttp.APIRecoveryRequest(r) {
