@@ -32,7 +32,7 @@ Implementation sequence, governed by the
   permission and token consequences. SCIM is an identity lifecycle API, independent of
   the full web console.
 
-**Not delivered (owner: P21).** This phase owns OAuth sign-in, Crowd and HTTP-SSO; OAuth settings are stored ([OAUTH-01](https://github.com/weaveplatform/artifactweave/issues/2625)) and sign-in arrives with OAUTH-02 ([#2633](https://github.com/weaveplatform/artifactweave/issues/2633)).
+**Not delivered (owner: P21).** This phase owns OAuth sign-in, Crowd and HTTP-SSO; OAuth sign-in is implemented ([OAUTH-01](https://github.com/weaveplatform/artifactweave/issues/2625) settings, [OAUTH-02](https://github.com/weaveplatform/artifactweave/issues/2633) sign-in, through native-login approval only, in `access/adapters/oidcidp` over coreos/go-oidc and x/oauth2, with no google or go-github client library, including OIDC end-session redirect and back-channel logout).
 **Not delivered (owner: P22).** This phase owns SCIM.
 The Crowd settings are managed since CRWD-01
 ([#2626](https://github.com/weaveplatform/artifactweave/issues/2626)) at

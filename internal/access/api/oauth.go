@@ -8,8 +8,8 @@ import (
 
 // OAuthGeneral is the switches of the OAuth SSO settings as other modules see
 // them: the descriptor's security.oauthSettings block and GET
-// /artifactory/api/oauth read and write the same values. They are stored and
-// read by nothing until sign-in lands (OAUTH-02).
+// /artifactory/api/oauth read and write the same values, and sign-in
+// (access/adapters/oidcidp) reads them on every flow.
 type OAuthGeneral struct {
 	EnableIntegration        bool
 	PersistUsers             bool

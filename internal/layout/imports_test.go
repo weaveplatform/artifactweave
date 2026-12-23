@@ -230,10 +230,14 @@ var rows = []rule{
 		},
 	},
 	{
-		text: "a module's core never imports its own adapters",
+		// Extended in place for ADR 0019's separation: human OAuth sign-in
+		// and workload OIDC each verify tokens for a different purpose, and
+		// an import either way would let one stand in for the other.
+		text: "a module's core never imports its own adapters; human OAuth and workload OIDC stay separate " +
+			"(access/adapters/oidcidp never imports access/core/oidc or access/core/idtoken; ADR 0019)",
 		decide: func(from, to string, _ bool) (bool, bool) {
 			m := moduleOf(from)
-			return m != "" && under(from, m+"/core") && under(to, m+"/adapters"), false
+			return m != "" && under(from, m+"/core") && under(to, m+"/adapters") || oauthMeetsWorkloadOIDC(from, to), false
 		},
 	},
 	{
@@ -319,6 +323,14 @@ func ecosystemHTTP(p string) string {
 		return strings.Join(e[:4], "/")
 	}
 	return ""
+}
+
+// oauthMeetsWorkloadOIDC reports an import between human OAuth sign-in and
+// workload OIDC, in either direction.
+func oauthMeetsWorkloadOIDC(from, to string) bool {
+	human := func(p string) bool { return under(p, "access/adapters/oidcidp") }
+	workload := func(p string) bool { return underAny(p, "access/core/oidc", "access/core/idtoken") }
+	return human(from) && workload(to) || workload(from) && human(to)
 }
 
 // under reports whether p is dir or lies below it.
@@ -428,6 +440,10 @@ func TestUnitImportRulesDetectViolations(t *testing.T) {
 		{12, "artifacts/core/item", "artifacts/adapters/sql", test, 12, violation},
 		{12, "artifacts/adapters/http", "artifacts/adapters/sql", code, 14, allow},
 		{12, "artifacts/core/item", "artifacts/core/port", code, 14, allow},
+		{12, "access/adapters/oidcidp", "access/core/oidc", code, 12, violation},
+		{12, "access/adapters/oidcidp", "access/core/idtoken", test, 12, violation},
+		{12, "access/core/idtoken", "access/adapters/oidcidp", code, 12, violation},
+		{12, "access/adapters/oidcidp", "access/core/oauth", code, 14, allow},
 
 		{13, "artifacts/adapters/http", "artifacts/ecosystem/npm/http", code, 13, allow},
 		{13, "artifacts/ecosystem/npm/http/sub", "artifacts/ecosystem/npm/http", code, 13, allow},

@@ -20,6 +20,7 @@ const tlsClientRule = "pass the runtime's revocation set and cover the client in
 var tlsClientSites = map[string]string{
 	"internal/access/adapters/crowd/client.go":            "Crowd REST calls",
 	"internal/access/adapters/ldap/client.go":             "one verified TLS connection per directory session",
+	"internal/access/adapters/oidcidp/client.go":          "OAuth sign-in token, userinfo, discovery and key transports",
 	"internal/access/core/idtoken/idtoken.go":             "OIDC discovery and key transports",
 	"internal/artifacts/adapters/upstream/client.go":      "clones the resolver's configuration",
 	"internal/artifacts/adapters/upstream/credentials.go": "builds the resolver's base configuration",
@@ -43,6 +44,7 @@ var revocationOptions = map[string]string{
 	modulePath + "/internal/access/adapters/crowd":        "Client",
 	modulePath + "/internal/platform/mail":                "Sender",
 	modulePath + "/internal/access/core/idtoken":          "Options",
+	modulePath + "/internal/access/adapters/oidcidp":      "Options",
 	modulePath + "/internal/artifacts/adapters/upstream":  "ResolverOptions",
 	modulePath + "/internal/federation/adapters/peer":     "ClientOptions",
 	modulePath + "/internal/federation/adapters/pushhttp": "Options",

@@ -55,6 +55,9 @@ type nativeLoginFixture struct {
 	// saml, when set, signs the browser in through a SAML setting in place
 	// of the password form.
 	saml *nativeSAML
+	// oauth, when set, approves through an OpenID Connect sign-in rather
+	// than native-user's password.
+	oauth *nativeOAuth
 	// user and password sign in on the approval page's password form;
 	// empty is the fixture's own native-user (crowd.feature sets a Crowd
 	// user's).
@@ -77,6 +80,7 @@ func (w *world) registerNativeLogin(sc *godog.ScenarioContext) {
 	sc.Step(`^(npm|npm 12) is refused browser credentials while approval is disabled$`, w.nativeNPMDisabled)
 	sc.Step(`^the registry supports native browser approval through SAML( without user creation)?$`, w.startNativeSAML)
 	sc.Step(`^a transient SAML user is refused native approval with a message$`, w.nativeSAMLTransient)
+	w.registerNativeLoginOAuth(sc)
 }
 
 // The TLS origin exists before the application starts, so canonical login URLs
@@ -232,6 +236,9 @@ func (w *world) startNativeLoginMode(enabled bool) error {
 var approvalCSRF = regexp.MustCompile(`name="csrf" value="([^"]+)"`)
 
 func (f *nativeLoginFixture) approve(ctx context.Context, loginURL string) error {
+	if f.oauth != nil {
+		return f.approveOAuth(ctx, loginURL)
+	}
 	csrf := func(resp *http.Response) (string, error) {
 		defer resp.Body.Close()
 		body, err := io.ReadAll(io.LimitReader(resp.Body, 16384))

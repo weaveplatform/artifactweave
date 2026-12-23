@@ -2,6 +2,7 @@ package accesstest
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -363,5 +364,28 @@ func TestUnitIssuerEndpoints(t *testing.T) {
 	}
 	if iss.Other.URL() == p.URL() {
 		t.Error("the pair shares a URL")
+	}
+}
+
+func TestUnitIssuerLogoutToken(t *testing.T) {
+	p := StartIssuer(t).Primary
+	raw, err := p.LogoutToken("client", map[string]any{"sub": "s", "jti": nil})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := strings.Split(raw, ".")
+	if len(parts) != 3 {
+		t.Fatal(raw)
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var claims map[string]any
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		t.Fatal(err)
+	}
+	if claims["sub"] != "s" || claims["aud"] != "client" || claims["iss"] != p.URL() || claims["jti"] != nil || claims["events"] == nil {
+		t.Fatalf("%v", claims)
 	}
 }

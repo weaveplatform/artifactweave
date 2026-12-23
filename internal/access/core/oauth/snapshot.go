@@ -90,10 +90,11 @@ var _ Source = Service{}
 // consistent snapshot needs; no production binding does that.
 var errNoSnapshot = errors.New("oauth: Snapshot needs Tx and Guard")
 
-// Snapshot reads the settings in its own transaction under the
-// administration guard, which every write of them also holds, and so never
-// pairs one write's settings with another's secret. It does not join a
-// transaction ctx carries: Settings is the call that does.
+// Snapshot reads the settings in one transaction under the administration
+// guard, which every write of them also holds, and so never pairs one
+// write's settings with another's secret. The transaction joins one ctx
+// carries, as every tx.Runner here does, so the internal password force-on,
+// which counts the providers inside its own write, opens no second one.
 func (s Service) Snapshot(ctx context.Context) (Snapshot, error) {
 	if s.Tx == nil || s.Guard == nil {
 		return Snapshot{}, fmt.Errorf("%w: %w", errNoSnapshot, kernel.ErrStore)
