@@ -51,7 +51,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P19 Live Artifactory comparison and tidy-up | Not started | After P18. Observes Artifactory 7.x on a closed list of questions that affect security, stored data or a client, and changes artifactweave where it differs (#216) |
 | P19a Observation-dependent compatibility | Implemented; qualification #1771 pending | Project-scoped remotes #487, webhook delivery, test and troubleshooting #1766-#1769, cleanup path criteria and default ages #1770, the bundle v1 archive flag #2146 and Smart Archive search and restore #2230/#2231, built from the 7.161.26 source and docs with the remaining live items [I] on #216; #1771 qualifies them on merged main |
 | P20 Contract coverage | Skipped (2026-12-21) | No further work is planned. Merged before the skip: OpenAPI 3.1.0 specs with oapi-codegen v2.9.0 clients, every flat operation driven through its generated client, and five product fixes; the capability inventory was built and then removed (#2607) |
-| P21 Browser and enterprise authentication | Implemented; qualification #2637 pending | Every ID, SAML, OAUTH, CRWD, HSSO and QUA-01/02 task is merged. [Qualification record](p21-qualification.md): the full dispatched workflow and `make gate` on merged main are the open exit criterion |
+| P21 Browser and enterprise authentication | Qualified on merged main | Every ID, SAML, OAUTH, CRWD, HSSO and QUA task is merged. [Qualification record](p21-qualification.md) · [run 51380579662](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662) on `main` at `06899ba6f`, accepted by the maintainer in place of the local `make gate` |
 | P22 SCIM and identity lifecycle | Not started | Provisioning, group reconciliation, deactivation and revocation. Planned on 2026-12-23: the [task breakdown](#p22-scim-and-identity-lifecycle) is agreed and its backlog is not yet published |
 | P23 Evidence and provenance | Not started | Attestations, verification, signing-key APIs and subject lifecycle |
 | P24 Lifecycle and release bundles v2 | Not started | Stages, immutable releases, promotion, v2 distribution and cleanup |
@@ -2015,9 +2015,9 @@ CI guards over it. The maintainer removed the inventory and its guards on 2026-1
   as satisfied by persisting its settings or returning 501.
 
 **Status (2026-12-23).** Every task is merged (ID-01 to ID-04, SAML, OAUTH, CRWD and HSSO 01 and 02, QUA-01
-and QUA-02). The [qualification record](p21-qualification.md) maps each exit criterion to its tests. All pass
-except the last, which stays open: the full `quality-gate.yml` run dispatched on merged main, and the literal
-`make gate`. P21 is qualified when the maintainer's dispatched run and that gate are recorded. Where the merged
+and QUA-02). The [qualification record](p21-qualification.md) maps each exit criterion to its tests. All pass.
+P21 is qualified: the full `quality-gate.yml` run dispatched on merged main passed as run 51380579662 at `06899ba6f`,
+and the maintainer accepted that hosted run in place of the literal `make gate`. Where the merged
 code differs from the backlog, the record lists the difference. Notably, group mapping is add-only (owner decision 19),
 OAuth access is permissions on the signed-in user with no group mapping (R9), and every OAuth provider type shares
 one callback path, the flow record naming the provider (research 44, XR-15; #2671).

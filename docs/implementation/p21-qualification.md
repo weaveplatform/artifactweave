@@ -2,10 +2,9 @@
 
 Qualification record for [#2637](https://github.com/weaveplatform/artifactweave/issues/2637) (QUA-03), baseline [#2616](https://github.com/weaveplatform/artifactweave/issues/2616).
 The evidence tree is `main` at `be6c16870`, which holds every P21 pull request.
-**P21 is implemented, and its sign-in, MFA and settings evidence passes. It is not yet qualified.**
-The full `quality-gate.yml` workflow has not been dispatched on merged `main`, and the literal
-`make gate` has not been run on it, so the last exit criterion is open. See
-[Merged-main gate](#merged-main-gate). No release is cut in P21.
+**P21 is qualified on merged main.** The full `quality-gate.yml` workflow, dispatched on `main` at
+`06899ba6f`, passed as [run 51380579662](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662) on 2026-12-23. The maintainer accepted that hosted run in
+place of the literal `make gate`. See [Merged-main gate](#merged-main-gate). No release is cut in P21.
 
 Where merged code differs from the backlog text, this record follows the code and lists the
 difference under [Differences from the issue text](#differences-from-the-issue-text).
@@ -88,7 +87,7 @@ Reading the CI column:
 | Workload OIDC exchange stays distinct from human OAuth | `TestAccOAuthLoginWorkloadSeparation`, `TestAccOIDCExchange` | `test/server/access/oauth_login_test.go`, `test/server/access/oidc_test.go` | [Go acceptance (Linux packages), job 158333187838](https://github.com/weaveplatform/artifactweave/actions/runs/51257251261/job/158333187838) |
 | No mode is satisfied by stored settings or a 501: the P21 keys of `implemented` in `internal/app/stub_test.go`, each beside the sign-in test whose run reaches its settings with the provider enabled | `GET /artifactory/api/oauth` → `TestAccOAuthLoginSignIn`; `GET`, `PUT /access/api/v1/crowd` → `TestAccCrowdLogin`; `GET`, `POST /access/api/v1/saml`, `GET`, `PUT /access/api/v1/saml/general_settings`, `GET`, `PUT`, `DELETE /access/api/v1/saml/{name}` → `TestAccSAMLLoginSignIn`; `GET`, `PUT /access/api/v1/httpsso` → `TestAccHTTPSSOLogin`; `DELETE /access/api/v1/auth/mfa/{username}/status` → `TestAccMFAEnrolmentSQL` subtest `admin_reset`. `TestAccStatusTableCoversImplemented` and `TestAccUnimplementedOperationsAnswer501` pass on the same tree | `internal/app/stub_test.go`, `internal/app/status_test.go`, and the sign-in files above | [Go acceptance (Linux packages), job 158333187838](https://github.com/weaveplatform/artifactweave/actions/runs/51257251261/job/158333187838) (`internal/app` package) |
 | The four Terraform settings resources apply, plan empty and destroy | Conformance scenario `deploy/artifactweave/terraform/enterprise-authentication` (not a Go test); guard `TestUnitEnterpriseAuthenticationProviderScenarioIsRequired` | `test/terraform/run.sh`, `test/terraform/check-enterprise-authentication.py`, `tools/citestselection/enterprise_authentication_test.go` | [Terraform provider conformance, job 158333188064](https://github.com/weaveplatform/artifactweave/actions/runs/51257251261/job/158333188064): `enterprise-authentication --check created: PASS`, `--check updated: PASS`, `--import-plan: PASS`, `--deleted: PASS`, `--secrets: PASS (20 files)` |
-| The full workflow and the literal `make gate` pass on merged main | Not run. See [Merged-main gate](#merged-main-gate) | `.github/workflows/quality-gate.yml`, `Makefile` | None on current main. The nearest run is [the #2653 pull-request run](https://github.com/weaveplatform/artifactweave/actions/runs/51257251261), which does not satisfy the criterion |
+| The full workflow and the literal `make gate` pass on merged main | The dispatched full workflow. The literal `make gate` is replaced by the maintainer's acceptance of the hosted run; see [Merged-main gate](#merged-main-gate) | `.github/workflows/quality-gate.yml`, `Makefile` | [Run 51380579662](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662) on `main` at `06899ba6f`: 25 jobs succeeded, 2 skipped; [Quality gate](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158795316361) and [Coverage gate](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158794383586) succeeded |
 
 ### Local test run
 
@@ -122,7 +121,7 @@ builds on Linux.
 | The four Terraform settings resources apply, plan empty and destroy | Met by the #2653 hosted run. Not run locally |
 | No mode satisfied by stored settings or a 501 | Met |
 | Login does not need the future console | Met: server-rendered pages, no JavaScript |
-| The full workflow and the literal `make gate` pass on merged main | **Not met.** It awaits the maintainer's dispatch |
+| The full workflow and the literal `make gate` pass on merged main | Met by [run 51380579662](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662), with the maintainer's acceptance of the hosted run in place of the local `make gate` |
 
 ## Epic acceptance
 
@@ -133,24 +132,55 @@ builds on Linux.
 | [OAUTH](https://github.com/weaveplatform/artifactweave/issues/2619) | Settings managed. Sign-in per provider type. End-session and back-channel logout | OAUTH-01 and OAUTH-02 rows. `TestAccOAuthLoginSignIn`, `TestAccOAuthLoginLogout` |
 | [CRWD](https://github.com/weaveplatform/artifactweave/issues/2620) | Settings managed. Password and SSO-cookie sign-in. Groups | CRWD-01 and CRWD-02 rows. `TestAccCrowdLogin`, `TestAccCrowdSSONativeSignIn` |
 | [HSSO](https://github.com/weaveplatform/artifactweave/issues/2621) | Settings and trusted-proxy policy. Spoofed headers refused | HSSO-01 and HSSO-02 rows. `TestAccHTTPSSOLoginSpoofing` |
-| [QUA](https://github.com/weaveplatform/artifactweave/issues/2622) | Controlled providers, Terraform resources, this record | QUA-01 and QUA-02 rows. QUA-03 is this record and stays open until the gate row closes |
+| [QUA](https://github.com/weaveplatform/artifactweave/issues/2622) | Controlled providers, Terraform resources, this record | QUA-01 and QUA-02 rows. QUA-03 is this record; the gate row is closed |
 
-The epics and the baseline are for the maintainer to close once the gate row closes.
+The gate row is closed. The epics and the baseline are for the maintainer to close.
 
 ## Merged-main gate
 
-**Not run on `main`.** The `quality-gate.yml` workflow runs the full suite only on `workflow_dispatch`, which the
-maintainer reserves (shared rule 7). The latest dispatched run on `main` is
-[49773316389](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389), at the P18 commit `b9371b27e`, before any P21 code. The
-literal `make gate` was not run locally, by direction: CI's Quality gate is the required check.
+**Passed on `main`.** The maintainer's direction on 2026-12-23 was to dispatch the full workflow and, later, to
+accept the hosted run in place of the literal `make gate`. [Run 51380579662](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662) is a
+`workflow_dispatch` run of `quality-gate.yml` on `main` at `06899ba6f` (the 0.8.0 release commit, which holds every
+P21 pull request and the fixes listed under [Earlier attempts](#earlier-attempts)). 25 jobs succeeded and 2 were skipped.
+Coverage on the merged profile: total 95.1% (148831 of 156523 statements), every package at or above 90%.
 
-Two items stay open:
-1. The maintainer dispatches `gh workflow run quality-gate.yml --ref main` and posts the run URL on
-   [#2637](https://github.com/weaveplatform/artifactweave/issues/2637). This record then gains that run's job table, its coverage totals and its commit.
-2. The literal `make gate` on that same commit, or the maintainer's recorded acceptance of the hosted run alone.
+| Job ID | Job | Conclusion |
+|---|---|---|
+| [158749307713](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158749307713) | Select CI tests | success |
+| [158750874691](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750874691) | Go unit tests (macos-latest) | success |
+| [158750875012](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875012) | Go acceptance (Linux, multi-instance peers) | success |
+| [158750875067](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875067) | Lint (blocking) | success |
+| [158750875071](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875071) | Go acceptance (Linux, peer protocol and distribution) | success |
+| [158750875086](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875086) | Go acceptance (Windows, SQLite paths) | success |
+| [158750875104](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875104) | Go unit tests (windows-latest) | success |
+| [158750875181](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875181) | Go acceptance (Linux, peer restores) | success |
+| [158750875190](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875190) | Spec parity (JFrog oracle) | success |
+| [158750875203](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875203) | Go acceptance (Linux, NuGet native clients) | success |
+| [158750875228](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875228) | Terraform provider conformance (pinned JFrog apply, plan, destroy) | success |
+| [158750875237](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875237) | Go unit tests (ubuntu-latest) | success |
+| [158750875274](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875274) | Go acceptance tests (Linux packages) | success |
+| [158750875324](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875324) | Go acceptance (Linux, native clients without images) | success |
+| [158750875340](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875340) | Go acceptance (Linux, JVM client recipes) | success |
+| [158750875358](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875358) | govulncheck | success |
+| [158750875382](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875382) | Cross-compile | success |
+| [158750875405](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875405) | Go acceptance (Linux, Conan 1 and 2 clients) | success |
+| [158750875460](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875460) | Go acceptance (Linux, Gradle informational) | success |
+| [158750875531](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875531) | Terraform deployment checks (fmt, validate, tflint, trivy, mocked tests, docs) | success |
+| [158750875641](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875641) | Go acceptance (Linux, native clients) | success |
+| [158750875681](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750875681) | OCI conformance | success |
+| [158750876121](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750876121) | Release image proof / Release image (smoke list, Terraform scenarios) | success |
+| [158750878444](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158750878444) | Documentation checks | skipped |
+| [158794383586](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158794383586) | Coverage gate (≥95% total, ≥90% per package) | success |
+| [158794387729](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158794387729) | Affected-package coverage (≥90% changed packages) | skipped |
+| [158795316361](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662/job/158795316361) | Quality gate | success |
+
+The literal `make gate` did not pass locally and is not part of this evidence. Two runs on macOS arm64 (at
+`580c14ca` and `d6aea6d2`) ended in `accept-go` with no failed assertion: `internal/app`, `test/server/access` and
+`test/server/artifacts` reached the target's 15-minute package timeout in both, and
+`internal/artifacts/adapters/sql` in the second. The first ran beside other test suites; the second ran alone.
 
 The table below is the [#2653 pull-request run](https://github.com/weaveplatform/artifactweave/actions/runs/51257251261) on head `1299bfe96`, kept for reference. It is a
-`pull_request` run with the selected-test profile, so it is not the evidence the criterion asks for.
+`pull_request` run with the selected-test profile; the dispatched run above is the evidence the criterion asks for.
 
 | Job ID | Job | Conclusion |
 |---|---|---|
@@ -186,7 +216,20 @@ The table below is the [#2653 pull-request run](https://github.com/weaveplatform
 - [Run 51254947684](https://github.com/weaveplatform/artifactweave/actions/runs/51254947684), the #2651 head: `Go acceptance tests (Linux packages)` was cancelled, so the
   coverage gate and the Quality gate failed. The cause is the pull request merging while the run was in progress.
   It was not rerun. The #2653 run above covers the same code.
-- Local `make gate`: not attempted, by direction.
+- [Run 51289327542](https://github.com/weaveplatform/artifactweave/actions/runs/51289327542), dispatched on `main` at `361dd7c2`: failed. A fixture port
+  race failed `TestAccImageFixtureCleansUpPeerContainers` ([#2677](https://github.com/weaveplatform/artifactweave/pull/2677)), and the native-clients job without
+  images waited for an image it never builds ([#2674](https://github.com/weaveplatform/artifactweave/pull/2674)).
+- [Run 51330664883](https://github.com/weaveplatform/artifactweave/actions/runs/51330664883), at `580c14ca`: the coverage gate found no `cover-accept` artifact, because
+  both native-client jobs uploaded under one name ([#2712](https://github.com/weaveplatform/artifactweave/pull/2712)).
+- [Run 51344477931](https://github.com/weaveplatform/artifactweave/actions/runs/51344477931), at `c96fb1b0`: test selection stopped on a stale client-recipe evidence
+  lock, left by #2712 ([#2714](https://github.com/weaveplatform/artifactweave/pull/2714)).
+- The release pull request's [run 51347094535](https://github.com/weaveplatform/artifactweave/actions/runs/51347094535): `test/terraform/imagefixture` at 89.9%, below the
+  per-package floor ([#2718](https://github.com/weaveplatform/artifactweave/pull/2718)). One earlier run of that pull request failed
+  `TestAccFederatedMonitoringSQLite` on a federation race ([#2710](https://github.com/weaveplatform/artifactweave/pull/2710); the part not fixed is [#2711](https://github.com/weaveplatform/artifactweave/issues/2711)).
+- [Run 51365221074](https://github.com/weaveplatform/artifactweave/actions/runs/51365221074), at `b4b28bdb`: `Go acceptance tests (Linux packages)` reached its
+  60-minute job limit with no failed test. The same job took 34 minutes on the release pull request and 59 minutes
+  in the passing run above.
+- Local `make gate`: two runs, neither passed; see above.
 
 ## Inferred answers
 
@@ -239,8 +282,8 @@ comments on [#2616](https://github.com/weaveplatform/artifactweave/issues/2616):
 - **SAML's SP entity ID is `native_login.origin`** ([#2652](https://github.com/weaveplatform/artifactweave/pull/2652)), as research 44 XR-15 records.
 - **Flow binding** is the Lax `aw_sso_state` cookie checked on the completion page (decision 22).
 - **Crowd with an unknown token** answers a 401 page (decision 33).
-- **Hosted evidence is a pull-request run**, not a dispatched run on `main`, and its Go logs carry no `--- PASS` lines.
-- **The status line** reads "Implemented; qualification pending", not "Qualified", until the gate row closes.
+- **The per-test evidence in the tables above is a pull-request run**, whose Go logs carry no `--- PASS` lines. The gate evidence is the dispatched run on `main`.
+- **The status line** reads "Qualified on merged main" now that the gate row is closed.
 - **ADR 0019** carried four stale P21 statements. See the next section.
 
 ## ADR 0019 decision
