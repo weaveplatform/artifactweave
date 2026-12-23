@@ -54,7 +54,7 @@
   "test/acceptance/clients/p2.Dockerfile": "d877d82e0e1fc489c44ca02bcd59e532029a0f1db3a54a6680bc8e09ba90f166",
   "test/acceptance/clients/puppet/Dockerfile": "53eaca2c9619508167ecce03f8484f4fe7319d5d6cef9f11f5acbfd981496da3",
   "test/acceptance/clients/python.Dockerfile": "ebf9311a4dbe3ce1ea20c76edf4e25e4ba70b98d25626b9db3ddc5cfcf37661b",
-  "test/acceptance/clients/r.Dockerfile": "25a5ec1c80d0ae206d6d9bcaeffb23c54ad921ebd97e12cc91043fa6df1b0c17",
+  "test/acceptance/clients/r.Dockerfile": "49018cce8c8b9b336780fd3e035d74dca8c3a44a43f9c6330b0873d8b2117eb3",
   "test/acceptance/clients/ruby.Dockerfile": "d721da1be70993a992129d7496930382481718ff3cb44ac13f9c6dfdb6e2cf06",
   "test/acceptance/clients/sbt-bootstrap.sh": "b6ea02b9a70dfc263a54b0d3baf4bfbf2a73228069cb44be86de09482a3860b4",
   "test/acceptance/clients/sbt.Dockerfile": "ec1d37dd5a21e743947dbef700516681cf4fa57ff26426ca0029ead72f2c6b0e",
