@@ -35,7 +35,6 @@ remove_fixture_container() {
 federated_prepare() {
 	unset TERRAFORM_PEER_CERT
 	if printf '%s\n' "${scenarios[@]}" | grep -qx deploy/artifactweave/terraform/federated-repositories; then
-		read -r peer_port_one peer_port_two < <(python3 -I "$here/check-p13.py" --ports "$port")
 		if [ ! -x "$work/imagefixture" ]; then
 			if [ -n "${GOCOVERDIR:-}" ]; then
 				mkdir -p "$GOCOVERDIR"
@@ -45,7 +44,10 @@ federated_prepare() {
 			fi
 		fi
 		"$work/imagefixture" certificate "$work"
-		read -r tls_port_primary tls_port_one tls_port_two < <("$work/imagefixture" ports "$port" "$peer_port_one" "$peer_port_two")
+		# Assigned before the read so a failed selection stops the driver
+		# here; a process substitution would hide its exit status.
+		fixture_ports=$("$work/imagefixture" ports 5 "$port")
+		read -r peer_port_one peer_port_two tls_port_primary tls_port_one tls_port_two <<<"$fixture_ports"
 		TERRAFORM_FIXTURE_ORIGINS=$("$work/imagefixture" origins "$tls_port_primary" "$tls_port_one" "$tls_port_two")
 		export TERRAFORM_FIXTURE_ORIGINS TERRAFORM_PEER_CERT="$work/peer.pem"
 	fi

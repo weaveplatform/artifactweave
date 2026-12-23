@@ -15,6 +15,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 SCENARIO = "deploy/artifactweave/terraform/oidc"
 FIXTURE = None
+PORTS = None
 CURL = r'''#!/usr/bin/env python3
 import os, pathlib, signal, socket, subprocess, sys, time
 from urllib.parse import urlsplit
@@ -137,6 +138,17 @@ def spy(work):
         yield value
 
 
+def free_port():
+    """A port for the driver's forwarder to bind after this returns.
+
+    A listener bound to port 0 and closed hands its port back to the pool the
+    kernel assigns from, where any other socket can take it first (issue 2675).
+    """
+    result = subprocess.run([str(PORTS), "ports", "1"], capture_output=True, text=True, timeout=5)
+    assert result.returncode == 0, "fixture port selection failed: " + result.stderr
+    return int(result.stdout)
+
+
 def alive(pid):
     try:
         os.kill(pid, 0)
@@ -154,19 +166,23 @@ def replacement_spy(work, port):
 class DriverTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        global FIXTURE
+        global FIXTURE, PORTS
+        cls.fixture_work = tempfile.TemporaryDirectory(prefix="provider-driver-chi-")
+        cls.addClassCleanup(cls.fixture_work.cleanup)
+        PORTS = Path(cls.fixture_work.name) / "imagefixture"
+        builds = [(PORTS, "./test/terraform/imagefixture")]
         if os.environ.get("DRIVER_TEST_FIXTURE_BIN"):
             FIXTURE = Path(os.environ["DRIVER_TEST_FIXTURE_BIN"])
             assert FIXTURE.is_file(), "prebuilt chi fixture missing"
-            return
-        cls.fixture_work = tempfile.TemporaryDirectory(prefix="provider-driver-chi-")
-        cls.addClassCleanup(cls.fixture_work.cleanup)
-        FIXTURE = Path(cls.fixture_work.name) / "server"
+        else:
+            FIXTURE = Path(cls.fixture_work.name) / "server"
+            builds.append((FIXTURE, "./test/terraform/testdata/server"))
         env = dict(os.environ, GOWORK="off")
-        result = subprocess.run(["go", "build", "-o", str(FIXTURE), "./test/terraform/testdata/server"],
-                                cwd=ROOT, env=env, capture_output=True, text=True, timeout=90)
-        if result.returncode:
-            raise AssertionError("chi fixture build failed: " + result.stderr)
+        for output, package in builds:
+            result = subprocess.run(["go", "build", "-o", str(output), package],
+                                    cwd=ROOT, env=env, capture_output=True, text=True, timeout=90)
+            if result.returncode:
+                raise AssertionError(f"{package} build failed: " + result.stderr)
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="provider-driver-test-")
@@ -218,9 +234,7 @@ class DriverTest(unittest.TestCase):
             self.assertEqual(requests, [])
 
     def test_draining_child_does_not_authorize_replacement_listener(self):
-        with socket.socket() as reservation:
-            reservation.bind(("127.0.0.1", 0))
-            port = reservation.getsockname()[1]
+        port = free_port()
         with replacement_spy(self.work, port) as requests:
             result = self.run_driver("draining", port)
             self.assertTrue((self.work / "held-request").exists())
@@ -235,9 +249,7 @@ class DriverTest(unittest.TestCase):
             self.assert_no_effects(result, requests)
 
     def test_provider_reconnect_does_not_reach_draining_child_replacement(self):
-        with socket.socket() as reservation:
-            reservation.bind(("127.0.0.1", 0))
-            port = reservation.getsockname()[1]
+        port = free_port()
         with replacement_spy(self.work, port) as requests:
             result = self.run_driver("draining-provider", port)
             self.assertTrue((self.work / "held-request").exists())
@@ -246,18 +258,14 @@ class DriverTest(unittest.TestCase):
             self.assertEqual(requests, [])
 
     def test_connected_socket_requires_child_ownership_evidence(self):
-        with socket.socket() as reservation:
-            reservation.bind(("127.0.0.1", 0))
-            front = reservation.getsockname()[1]
+        front = free_port()
         with spy(self.work) as (foreign, requests):
             result = self.run_driver("foreign-event", front, {"DRIVER_TEST_FOREIGN_PORT": str(foreign)})
             self.assert_no_effects(result, requests)
             self.assertEqual(requests, [])
 
     def test_failed_forwarder_reserves_frontend_until_provider_finishes(self):
-        with socket.socket() as reservation:
-            reservation.bind(("127.0.0.1", 0))
-            port = reservation.getsockname()[1]
+        port = free_port()
         with replacement_spy(self.work, port) as backend, owned_spy(self.work, port, replacement="front") as (_, frontend):
             result = self.run_driver("draining-frontend", port)
             if os.environ.get("DRIVER_TEST_FRONTEND_EVIDENCE"):
@@ -280,9 +288,7 @@ class DriverTest(unittest.TestCase):
                 released.bind(("127.0.0.1", port))
 
     def test_normal_client_reset_closes_only_its_verified_connection(self):
-        with socket.socket() as reservation:
-            reservation.bind(("127.0.0.1", 0))
-            port = reservation.getsockname()[1]
+        port = free_port()
         result = self.run_driver("client-reset", port)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         log = next(self.retained.glob("run.*/forwarder.log")).read_text()
@@ -308,22 +314,18 @@ class DriverTest(unittest.TestCase):
             self.assertEqual(requests, [])
 
     def test_child_exit_during_readiness_fails_before_authentication(self):
-        with socket.socket() as reservation:
-            reservation.bind(("127.0.0.1", 0))
-            port = reservation.getsockname()[1]
+        port = free_port()
         self.assert_no_effects(self.run_driver("exit-on-readiness", port), [])
         self.assertTrue((self.work / "readiness-started").exists())
 
     def test_owned_listener_readiness_timeout_fails_before_authentication(self):
-        with spy(self.work) as (port, _):
-            pass  # Release only this test's port before its child binds it.
+        port = free_port()
         result = self.run_driver("timeout", port)
         requests = [json.loads(line) for line in (self.work / "requests.jsonl").read_text().splitlines()]
         self.assert_no_effects(result, requests)
 
     def test_success_keeps_configuration_private_and_retains_caller_evidence(self):
-        with spy(self.work) as (port, _):
-            pass
+        port = free_port()
         poison = self.work / "ambient"
         poison.mkdir()
         (poison / "artifactweave.yaml").write_text("unknown: must-not-be-loaded")
@@ -351,8 +353,7 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(list(poison.iterdir()), [poison / "artifactweave.yaml"])
 
     def test_caller_token_and_automatic_workspace_cleanup_are_preserved(self):
-        with spy(self.work) as (port, _):
-            pass
+        port = free_port()
         result = self.run_driver("success", port,
                                  {"TERRAFORM_ACCESS_TOKEN": "owned-caller-fixture-token", "TERRAFORM_WORK": ""})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -363,8 +364,7 @@ class DriverTest(unittest.TestCase):
         self.assertFalse(run.exists(), "successful automatic workspace was retained")
 
     def test_all_fixture_clients_bypass_an_ambient_proxy(self):
-        with spy(self.work) as (port, _):
-            pass
+        port = free_port()
         with spy(self.work) as (proxy_port, requests):
             proxy = f"http://127.0.0.1:{proxy_port}"
             result = self.run_driver("success", port,

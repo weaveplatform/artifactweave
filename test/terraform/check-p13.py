@@ -6,7 +6,6 @@ import json
 import os
 from pathlib import Path
 import re
-import socket
 import sys
 import time
 from urllib.error import HTTPError
@@ -217,14 +216,7 @@ def complete(root, mirror, work, coverage, scenarios):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if args[0] == "--ports":
-        held = []
-        for _ in range(2):
-            sock = socket.socket(); sock.bind(("127.0.0.1", 0)); held.append(sock)
-        ports = [sock.getsockname()[1] for sock in held]
-        assert len(set(ports + [int(args[1])])) == 3
-        print(*ports)
-    elif args[0] == "--origins":
+    if args[0] == "--origins":
         print(json.dumps(["http://127.0.0.1:" + port for port in args[1:]]))
     elif args[0] == "--setup": setup(Path(args[1]))
     elif args[0] == "--step": record(args[1])

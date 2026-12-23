@@ -224,7 +224,10 @@ ownership forwarders, pairs all members, and keeps each child's coverage separat
 has exited. Cleanup merges those counters and propagates child or collection failures.
 The Go fixture gives each member an HTTPS ingress. It proves ownership of the connected
 backend socket before forwarding each request and quarantines the listener on a failed proof.
-Only fixture processes receive the temporary loopback server certificate. The member checks
+Only fixture processes receive the temporary loopback server certificate. The members' base
+URLs and private origins are fixed at launch, so `imagefixture ports` selects every published
+port first, from outside the kernel's ephemeral range: a port taken from a closed port-0
+listener can be assigned to any other socket before its frontend binds it. The member checks
 and `check-p13.py` ledger require both revisions' apply, empty refreshed plan and three-member readback,
 all provider `configSync` responses to be 200, remote deletion and the native unpaired-member
 400 control. Its complete ledger writes sanitized `p13-provider-evidence.json` beside the
