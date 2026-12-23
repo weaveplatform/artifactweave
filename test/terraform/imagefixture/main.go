@@ -34,7 +34,7 @@ func run(args []string, out io.Writer, replace func(string, []string, []string) 
 			}
 		case "ports":
 			if len(args) >= 2 {
-				return fixturePorts(out, args[1], args[2:])
+				return fixturePorts(out, args[1], args[2:], ephemeralRange)
 			}
 		case "origins":
 			if len(args) == 4 {
