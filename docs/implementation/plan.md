@@ -2082,7 +2082,7 @@ of a membership that a sign-in does not own, and deprovisioning. Five decisions 
 | LIFE-02 | Deactivation and deletion remove effective access at once: tokens, browser sessions and pending approvals; a membership removal holds from the next request | SCIM-04, LIFE-01b |
 | LIFE-03a | User lifecycle events on every path, Access Federation propagation proven, and a peer's tokens deleted for a removed user | LIFE-02 |
 | LIFE-03b | `group.changed` for every group and membership write, whatever its source | LIFE-03a, SCIM-05 |
-| LIFE-04 | Idempotent reconciliation: a replay or a concurrent create never duplicates an identity; the conflict rules | SCIM-04, SCIM-05, LIFE-02 |
+| LIFE-04 | Idempotent reconciliation: a replay or a concurrent create never duplicates an identity; the conflict rules | SCIM-04, SCIM-05, LIFE-01a, LIFE-02 |
 | QUA-01 | The scripted Okta and Entra sequences against the assembled server | SCIM-04, SCIM-05, LIFE-01a, LIFE-02 |
 | QUA-02 | The Terraform scenario applies, imports and destroys both SCIM resources | SCIM-04, SCIM-05 |
 | QUA-03 | The qualification record, the operator guide and the merged-main gate | every other task |
