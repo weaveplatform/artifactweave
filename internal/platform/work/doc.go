@@ -107,7 +107,8 @@
 //   - Research 15: docs/research/15-data-model.md, lines 697 and 698 (the
 //     leases and work_items tables).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 144 (platform/work) and line 1039 (the mapping row).
+//     "Full package tree" (platform/work) and "Package mapping" (the mapping
+//     row).
 //   - Plan: docs/implementation/plan.md#p2-stores, #p7-npm-go-maven-locals
 //     and #p9d-modular-monolith-migration, epic PLT
 //     (https://github.com/weaveplatform/artifactweave/issues/938).

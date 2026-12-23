@@ -19,7 +19,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 359.
+//     tree".
 //   - Plan:
 //     docs/implementation/plan.md#p26-security-scanning-and-intelligence.
 //   - Context map: the security row, restated in the module root's doc.go;

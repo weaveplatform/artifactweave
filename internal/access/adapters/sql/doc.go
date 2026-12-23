@@ -78,8 +78,8 @@
 //     backfills as AfterMigrate hooks; "Names the migration introduces",
 //     which lists Store, New and Module).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 296 and 297 (the access adapters), lines 614 and 615 (the access
-//     migrations) and lines 631 to 633 (RunModule).
+//     "Full package tree" (the access adapters), "Storage and persistence"
+//     (the access migrations) and "Storage and persistence" (RunModule).
 //   - Plan: docs/implementation/plan.md#p2-stores,
 //     #p4-identity-and-authorization,
 //     #p11-projects-webhooks-retention-replication and

@@ -14,15 +14,15 @@
 //
 // # Outputs
 //
-// None yet. Planned (target layout, line 155): the master key for the keyring
-// in platform/crypt, fetched through the reference, with provider-specific
-// recovery tests (plan P38, task 4).
+// None yet. Planned (target layout, "Full package tree"): the master key for
+// the keyring in platform/crypt, fetched through the reference, with
+// provider-specific recovery tests (plan P38, task 4).
 //
 // # References
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 155.
+//     tree".
 //   - Plan:
 //     docs/implementation/plan.md#p38-operations-and-external-integrations.
 //   - Context map: platform has no row; the operations row owns external

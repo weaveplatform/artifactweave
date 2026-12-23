@@ -65,9 +65,10 @@
 //     artifacts/api, and formattest may import the registry) and "Package
 //     placement and names" (formats merges into artifacts/ecosystem).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 225 (ecosystem/registry.go, package type to format.Handler), line
-//     998 (one file, no longer a package), line 949 (a new format registers
-//     here) and line 185 (the artifacts/api settings, which decision 0044
+//     "Full package tree" (ecosystem/registry.go, package type to
+//     format.Handler), "Package mapping" (one file, no longer a package),
+//     "Adding a new package type" (a new format registers here) and "Full
+//     package tree" (the artifacts/api settings, which decision 0044
 //     overrides).
 //   - Research 24: docs/research/24-package-format-handlers.md.
 //   - Plan: docs/implementation/plan.md#p3-repositories-generic-artifacts-cli-aql-shape,

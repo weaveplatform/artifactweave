@@ -44,8 +44,7 @@
 //     ("Persistence": formattest.Run takes its backends as a parameter;
 //     "Dependency rules", rule 1).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 198 (core/formattest) and "Tests and enforcement" at lines 842 to
-//     901.
+//     "Full package tree" (core/formattest) and "Tests and enforcement".
 //   - Plan: docs/implementation/plan.md#p9d-modular-monolith-migration, epic
 //     STO (https://github.com/weaveplatform/artifactweave/issues/939).
 //   - https://github.com/weaveplatform/artifactweave/issues/1098

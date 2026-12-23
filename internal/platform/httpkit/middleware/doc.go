@@ -69,7 +69,7 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
 //     ("Dependency rules": the platform imports no module).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 158 to 163 (platform/httpkit/middleware) and lines 40 and 41
+//     "Full package tree" (platform/httpkit/middleware) and "Summary"
 //     (dependency rule 4).
 //   - https://github.com/weaveplatform/artifactweave/issues/1069
 //

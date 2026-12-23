@@ -53,8 +53,8 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Workers
-//     (P17), a roadmap domain end to end", lines 687 and 696, and "Generated
-//     code and API specifications", line 815.
+//     (P17), a roadmap domain end to end", and "Generated code and API
+//     specifications".
 //   - Spec: api/src/worker/paths-workers.yaml.
 //   - Plan: docs/implementation/plan.md#p17-workers.
 //   - Context map: the workers row, restated in the module root's doc.go;

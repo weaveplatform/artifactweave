@@ -116,8 +116,7 @@
 //     HTTP" (the per-request decider bound through PrincipalBinding) and
 //     "Names the migration introduces".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     "Full package tree", lines 118 to 125, and "Summary", dependency rule
-//     4 (lines 40 to 41).
+//     "Full package tree", and "Summary", dependency rule 4 ("Summary").
 //   - Decision 0004: docs/research/decisions/0004-storage-sql-metadata-and-blobs.md.
 //   - Decision 0005: docs/research/decisions/0005-authentication-and-tokens.md:
 //     scopes only narrow, the transient and synthetic token identities, the

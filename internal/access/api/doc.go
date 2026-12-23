@@ -176,9 +176,8 @@
 //     per-request decider bound through kernel.PrincipalBinding) and "Names
 //     the migration introduces".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     "Full package tree", lines 258 to 272, and "Access and identity",
-//     lines 529 to 574 ("Authorizer.For ... once per operation" at line
-//     568).
+//     "Full package tree", and "Access and identity" ("Authorizer.For ... once
+//     per operation" in "Access and identity").
 //   - Decision 0005: docs/research/decisions/0005-authentication-and-tokens.md
 //     (reference tokens, tokens sent as a Basic password, revocable tokens,
 //     registry tokens, and the 401 and 403 split).

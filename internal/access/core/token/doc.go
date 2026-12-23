@@ -75,8 +75,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
 //     ("Names the migration introduces", which lists Store).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 278 (core/token), line 539 (its files) and line 989 (the package
-//     mapping row).
+//     "Full package tree" (core/token), "Access and identity" (its files) and
+//     "Package mapping" (the package mapping row).
 //   - Plan: docs/implementation/plan.md#p4-identity-and-authorization and
 //     #p9d-modular-monolith-migration, epic ACC
 //     (https://github.com/weaveplatform/artifactweave/issues/940).

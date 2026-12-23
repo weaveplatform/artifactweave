@@ -45,9 +45,9 @@
 //     ("Persistence": contract suites; "Names the migration introduces",
 //     which lists Factory and Run).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 353 (the releases adapters), line 847 (store contract suites per
-//     module, run by its adapters) and line 1057 (the metadata store's
-//     contract split per owner).
+//     "Full package tree" (the releases adapters), "Tests and enforcement"
+//     (store contract suites per module, run by its adapters) and "Package
+//     mapping" (the metadata store's contract split per owner).
 //   - Plan: docs/implementation/plan.md#p2-stores and
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).

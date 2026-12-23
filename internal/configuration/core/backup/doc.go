@@ -11,14 +11,14 @@
 //
 // # Outputs
 //
-// None yet. Planned (target layout, line 310): scheduled backups with
-// recoverable run and report state (plan P36, task 1).
+// None yet. Planned (target layout, "Full package tree"): scheduled backups
+// with recoverable run and report state (plan P36, task 1).
 //
 // # References
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 310.
+//     tree".
 //   - Plan:
 //     docs/implementation/plan.md#p12-descriptor-export-system-configuration-ldap,
 //     #p36-migration-backup-and-recovery.

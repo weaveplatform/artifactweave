@@ -90,7 +90,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
 //     ("Narrowing").
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 149 (platform/blob/session) and line 1049 (the mapping row).
+//     "Full package tree" (platform/blob/session) and "Package mapping" (the
+//     mapping row).
 //   - Plan: docs/implementation/plan.md#p2-stores,
 //     #p2b-cloud-blob-storage-and-mirroring and
 //     #p9d-modular-monolith-migration, epic PLT

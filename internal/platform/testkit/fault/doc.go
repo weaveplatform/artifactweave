@@ -56,8 +56,8 @@
 //     package name fault) and "Dependency rules" (rule 1: test files may
 //     import any test-support package across modules).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 169 and 170 (platform/testkit/fault: failing blob store,
-//     vanishing client) and line 1046 (the mapping row).
+//     "Full package tree" (platform/testkit/fault: failing blob store,
+//     vanishing client) and "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p8-pypi-nuget-helm-terraform-locals
 //     (groundwork 1, the router kit) and #p9d-modular-monolith-migration,
 //     epic PLT (https://github.com/weaveplatform/artifactweave/issues/938).

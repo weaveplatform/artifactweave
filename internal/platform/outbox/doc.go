@@ -91,10 +91,10 @@
 //     outbox, peer cursor, applied marker and failed fetch tables) and line
 //     763 (the clock's two columns).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 140 and 141 (platform/outbox, from the store's OutboxStore,
-//     generalised in P11), lines 720 to 724 (P11's Event, Append and
-//     per-consumer cursors) and lines 341 and 342 (the federation module's
-//     core/port, where the target layout keeps the peer types).
+//     "Full package tree" (platform/outbox, from the store's OutboxStore,
+//     generalised in P11), "Webhooks and events (P11, P13)" (P11's Event,
+//     Append and per-consumer cursors) and "Full package tree" (the federation
+//     module's core/port, where the target layout keeps the peer types).
 //   - Plan: docs/implementation/plan.md#p2-stores,
 //     #p13-peer-trust-and-federated-repositories and
 //     #p9d-modular-monolith-migration, epic PLT

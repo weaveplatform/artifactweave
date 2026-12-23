@@ -16,24 +16,23 @@
 //
 // # Outputs
 //
-// Cleanup exposes bounded observations and local publication fences.
-// Topology reads the JPDs, this instance and its paired peers, with their
-// identity, status and location (decision 0025), for P26 OneModel and P40's
-// estate module, and the Grid topologies with each site's status
-// (SiteStatusOf maps a JPD status to a site status), for Grid monitoring
-// and topology-linked repositories; the module binds it in its
-// constructor. DistributionPeers lists the edges and TrustedKeyPush sends
-// them PublicKey values, alias and public half only, its failures
-// matching ErrPeerUnreachable, ErrPeerRefused or ErrPeerConflict, which
-// key propagation reports (KEY-04). Other planned
-// contracts (target layout, line 333) are federation.go with the Peers,
-// FederatedRepos and Replications contracts, and events.go.
+// Cleanup exposes bounded observations and local publication fences. Topology
+// reads the JPDs, this instance and its paired peers, with their identity,
+// status and location (decision 0025), for P26 OneModel and P40's estate
+// module, and the Grid topologies with each site's status (SiteStatusOf maps
+// a JPD status to a site status), for Grid monitoring and topology-linked
+// repositories; the module binds it in its constructor. DistributionPeers
+// lists the edges and TrustedKeyPush sends them PublicKey values, alias and
+// public half only, its failures matching ErrPeerUnreachable, ErrPeerRefused
+// or ErrPeerConflict, which key propagation reports (KEY-04). Other planned
+// contracts (target layout, "Full package tree") are federation.go with the
+// Peers, FederatedRepos and Replications contracts, and events.go.
 //
 // # References
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 333.
+//     tree".
 //   - Plan:
 //     docs/implementation/plan.md#p11-projects-webhooks-retention-replication,
 //     #p13-peer-trust-and-federated-repositories,

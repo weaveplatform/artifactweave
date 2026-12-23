@@ -100,8 +100,8 @@
 //   - Research 18: docs/research/18-cloud-blob-storage.md, section 3
 //     (Artifactory's sharding).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 148 (platform/blob/mirror), line 595 (the mirror's files) and
-//     line 1049 (the mapping row).
+//     "Full package tree" (platform/blob/mirror), "Storage and persistence"
+//     (the mirror's files) and "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p2b-cloud-blob-storage-and-mirroring
 //     and #p9d-modular-monolith-migration, epic PLT
 //     (https://github.com/weaveplatform/artifactweave/issues/938).

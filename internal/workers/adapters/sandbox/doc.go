@@ -95,7 +95,7 @@
 //     "Authoring workers".
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Workers
-//     (P17), a roadmap domain end to end", lines 688-693.
+//     (P17), a roadmap domain end to end".
 //   - Plan: docs/implementation/plan.md#p17-workers.
 //   - Context map: the workers row, restated in the module root's doc.go;
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the

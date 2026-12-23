@@ -81,9 +81,9 @@
 //     ("Persistence": layout fencing as a config watch that the composition
 //     registers; "Names the migration introduces", which lists Stores).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 601 to 613 (the artifacts adapters, which do not name this
-//     package) and line 1055 (the metadata store split into module ports
-//     and adapters).
+//     "Storage and persistence" (the artifacts adapters, which do not name
+//     this package) and "Package mapping" (the metadata store split into
+//     module ports and adapters).
 //   - Plan: docs/implementation/plan.md#p9-remote-repositories and
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).

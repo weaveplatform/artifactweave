@@ -84,9 +84,10 @@
 //     ("Composition and HTTP"; "Dependency rules", rule 2).
 //   - Research 02: docs/research/02-artifactory-core-api-inventory.md.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 164 and 165 (platform/gen), line 810 (the artifactory row of
-//     the generated code table), lines 819 to 835 (composition by
-//     embedding) and line 1020 (the mapping row).
+//     "Full package tree" (platform/gen), "Generated code and API
+//     specifications" (the artifactory row of the generated code table),
+//     "Generated code and API specifications" (composition by embedding) and
+//     "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p1-data-model-and-api-schemas,
 //     tasks 3 to 5; #p9d-modular-monolith-migration, epic WEB
 //     (https://github.com/weaveplatform/artifactweave/issues/944).

@@ -10,6 +10,11 @@ Conventions in the trees:
 - `← internal/service/item` names where the code lives today.
 - `(P17)` marks something a later phase creates.
 - A line with neither is new structure for today's code.
+- `(as built)` marks a placement the code took that this document did not first name,
+  accepted in the layout review of 2026-12-23
+  ([decision 0044](../decisions/0044-modular-monolith-migration.md#placements-accepted-after-the-migration)).
+
+Cite this document by heading, never by line number: the trees are edited in place.
 
 ## Summary
 
@@ -60,7 +65,8 @@ artifactweave/
 │   ├── acceptance/             unchanged
 │   ├── server/                 regrouped: server/<module>/ and server/artifacts/<type>/
 │   ├── platform/ oci/ terraform/   unchanged
-│   └── peers/                  (P13) multi-instance scenarios for the acceptance-peers job
+│   ├── peers/                  (P13) multi-instance scenarios for the acceptance-peers job
+│   └── clienttest/ peertls/    (as built) Go support for the suites under test/ only
 ├── tools/                      unchanged; citestselection ownership keys follow the new paths
 ├── docs/ deploy/               unchanged; docs/implementation/repo-layout.md rewritten per module
 ├── Makefile                    generate target writes to internal/platform/gen; build unchanged
@@ -115,7 +121,9 @@ internal/
 │   ├── stubgen/                                                        ← internal/stubgen
 │   └── specoracle/                                                     ← internal/specoracle
 │
-├── kernel/                                value types every module uses; no behaviour beyond parsing
+├── kernel/                                value types every module uses; no behaviour beyond parsing and the
+│   │                                      checks on those values (as built: RequireAuthenticated, RequireAdmin
+│   │                                      and credential references on Principal)
 │   ├── kernel.go                          RepoKey, RepoPath, PackageType, ProjectKey
 │   ├── principal.go                       Principal (who is calling)   ← pkg/types/principal.go, internal/auth/principal.go
 │   ├── checksum.go                        Checksums, Algorithm
@@ -148,6 +156,7 @@ internal/
 │   │   ├── mirror/                                                     ← pkg/blob/mirror
 │   │   ├── session/                       upload sessions               ← pkg/blob/session
 │   │   ├── cold/                          cold-tier wrapper and restore staging (P16)
+│   │   ├── metered/                       (as built) operation counts per storage tier
 │   │   └── blobtest/                      contract suite                ← pkg/blob/blobtest
 │   ├── cdn/                               signed URL providers          ← pkg/cdn
 │   │   └── cdntest/                                                    ← pkg/cdn/cdntest
@@ -158,14 +167,21 @@ internal/
 │   ├── httpkit/                           chi router kit, middleware, errors, base URL
 │   │   ├── apierror/                                                   ← internal/server/apierror
 │   │   ├── baseurl/                                                    ← internal/server/baseurl
-│   │   ├── middleware/                    recovery, request ID, trace, body limits
-│   │   │                                                               ← internal/server/{middleware.go,trace.go,context.go}
-│   │   └── strict/                        helpers to compose partial strict-server implementations
+│   │   └── middleware/                    recovery, request ID, trace, body limits
+│   │                                                                   ← internal/server/{middleware.go,trace.go,context.go}
+│   │                                      (a strict/ helper package was planned here and never needed:
+│   │                                      app composes the partial strict servers)
 │   ├── gen/                               generated strict servers, one package per spec
 │   │   ├── access/ artifactory/ distribution/ event/ grid/ pfed/ worker/   ← internal/server/gen/*
 │   │   ├── peer/                          (P13)
 │   │   └── evidence/ lifecycle/ apptrust/ xray/ catalog/ curation/ ...    (P23 to P27)
 │   ├── observe/                           metrics, health registry, OTel  (P18)
+│   ├── mail/                              (as built) bounded SMTP submission, no business policy
+│   ├── revocation/                        (as built) certificate revocation lists for outbound TLS
+│   ├── schedule/                          (as built) bounded Quartz expressions, logical work occurrences
+│   ├── xzfile/                            (as built) whole-file .xz reader (decision 0045)
+│   ├── store/ settings/ configdoc/ logging/ outbound/ idempotency/ apilimit/ archivecheck/ keymaterial/
+│   │                                      (as built) placed by decision 0044
 │   └── testkit/
 │       └── fault/                         failing blob store, vanishing client ← internal/testfault
 │
@@ -220,7 +236,10 @@ internal/
 │   │   │   ├── smart/                     Smart Remote sync, statistics, discovery ← internal/remote/smart_*.go
 │   │   │   └── source/                    authorized read boundary shared by adapters ← internal/source
 │   │   ├── virtual/                       ordered resolution, default deployment repo, merge cache (P10)
-│   │   └── reindexauth/                   credential recheck for queued reindex ← internal/reindexauth
+│   │   ├── reindexauth/                   credential recheck for queued reindex ← internal/reindexauth
+│   │   └── events/ removal/ transfer/ pull/ downloadadmission/
+│   │                                      (as built) the services behind api contracts that notifications,
+│   │                                      retention and federation reach through artifacts/api
 │   ├── ecosystem/                         one slice per package type; format at the top, protocol in http/
 │   │   ├── registry.go                    Formats(): package type → format.Handler ← internal/format/formats
 │   │   ├── generic/                       deploy policy every format embeds ← internal/format/generic
@@ -251,12 +270,14 @@ internal/
 │       │   └── migrations/{sqlite,postgres,mysql}/   artifacts schema stream
 │       ├── inmem/                         reference store for this module's ports ← pkg/store/inmem (artifact files)
 │       ├── storetest/                     contract suite for this module's ports ← pkg/store/storetest (artifact files)
-│       └── upstream/                      outbound HTTP: client, pool, TLS, credentials, headers, Docker Hub auth
-│           │                              ← internal/remote (client,pool,credentials,security,url,protocol,listing*)
-│           └── fakeupstream/              controlled upstream for tests  ← internal/fakeupstream
+│       ├── upstream/                      outbound HTTP: client, pool, TLS, credentials, headers, Docker Hub auth
+│       │   │                              ← internal/remote (client,pool,credentials,security,url,protocol,listing*)
+│       │   └── fakeupstream/              controlled upstream for tests  ← internal/fakeupstream
+│       └── peerstorage/                   (as built) reads a peer's Storage API
 │
 ├── access/                                users, tokens, permissions, roles, projects, external identity
-│   ├── module.go
+│   ├── module.go                          and bind_*.go (as built): each binds one api contract to its core
+│   │                                      service; a module root holds no business rule
 │   ├── api/
 │   │   ├── authn.go                       Authenticator: Basic, Bearer, APIKey, Anonymous → kernel.Principal
 │   │   ├── authz.go                       Authorizer: For(ctx, kernel.Principal) (Decider, error)
@@ -268,6 +289,10 @@ internal/
 │   │   ├── hooks.go                       TokenGate: BeforeCreateToken (P17)
 │   │   ├── events.go                      UserCreated, UserDeactivated, GroupChanged, PermissionChanged,
 │   │   │                                  TokenRevoked (P11, P22 consumers: federation, sessions)
+│   │   │                                  (as built: UserLocked since P11. P22 adds UserDeactivated and
+│   │   │                                  GroupChanged; tokens and sessions are revoked in the write's
+│   │   │                                  transaction and federation reads core/identitysync, so neither
+│   │   │                                  depends on these events)
 │   │   └── settings.go
 │   ├── core/
 │   │   ├── model/                         User, Group, Permission, Role, Token, Key, Project
@@ -285,6 +310,10 @@ internal/
 │   │   ├── project/                       (P11)
 │   │   ├── session/                       browser sessions, CSRF, approvals, PKCE (P21)
 │   │   ├── federated/                     external identity linking, group mapping, MFA policy (P21)
+│   │   ├── saml/ oauth/ crowd/ httpsso/   (as built, P21) each provider's stored settings, validation and
+│   │   │                                  sealed secrets, as ldap/ holds LDAP's; the protocol stays in adapters/
+│   │   ├── login/ trusted/ identitysync/  (as built) login-failure transitions; trusted release-bundle keys;
+│   │   │                                  the access half of Access Federation (decision 0025)
 │   │   └── scim/                          reconciliation, conflict rules, deprovisioning (P22)
 │   └── adapters/
 │       ├── http/                          access spec and artifactory-spec security operations
@@ -314,12 +343,11 @@ internal/
 │       ├── http/                          descriptor.go system.go reverseproxy.go ← internal/server
 │       └── sql/ inmem/ storetest/
 │
-├── notifications/                         (P11; storage skeleton at P9c) small, flat inside
+├── notifications/                         (P11; storage skeleton at P9c)
 │   ├── module.go
-│   ├── api/notifications.go               Webhooks admin; events.go: DeliveryFailed
-│   ├── catalogue.go                       JFrog event names ↔ module events
-│   ├── criteria.go delivery.go signing.go retry.go troubleshoot.go
-│   ├── store.go                           WebhookStore                   ← pkg/store/operations.go (WebhookStore)
+│   ├── api/                               empty until another module needs a contract
+│   ├── core/{webhook,delivery,model,port}/   (as built) the hexagon of every other module, in place of the
+│   │                                      flat root first planned here   ← pkg/store/operations.go (WebhookStore)
 │   └── adapters/{http,sql,inmem,storetest}/
 │
 ├── retention/                             (P11, P16; storage skeleton at P9c)
@@ -1132,30 +1160,3 @@ Where this layout rubs against the system:
   credentials (npm login, Docker token, Terraform `login.v1`) live in
   artifacts slices but call `access/api.Tokens`. This is legitimate but makes
   every such slice depend on access.
-
-## As built: placements this document did not name
-
-Added on 2026-12-23, at the end so that the line numbers package documentation cites
-above stay valid. The owner reviewed the code against the trees above and
-[decision 0044](../decisions/0044-modular-monolith-migration.md#placements-accepted-after-the-migration)
-records each ruling. Where this section and a tree disagree, this section holds.
-
-| Tree above | As built, and accepted |
-| --- | --- |
-| `test/` has acceptance, server, platform, oci, terraform and peers | `test/clienttest` and `test/peertls` are Go support for the suites under `test/` only |
-| `kernel/`: "no behaviour beyond parsing" | kernel also holds the checks on its own values: `RequireAuthenticated`, `RequireAdmin` and credential references on `Principal` |
-| `platform/blob/` | adds `metered/`, operation counts per storage tier |
-| `platform/httpkit/strict/` | never needed; `app` composes the partial strict servers |
-| `platform/` | adds `mail/` (bounded SMTP submission), `revocation/` (certificate revocation lists for outbound TLS) and `schedule/` (bounded Quartz expressions and logical work occurrences); `xzfile/` is decision 0045's; `store/`, `settings/`, `configdoc/`, `logging/` and `outbound/` are decision 0044's |
-| `artifacts/core/` | adds `events/`, `removal/`, `transfer/`, `pull/` and `downloadadmission/`, the services behind the `artifacts/api` contracts that notifications, retention and federation use |
-| `artifacts/adapters/` | adds `peerstorage/`, which reads a peer's Storage API |
-| `access/api/events.go` lists UserCreated, UserDeactivated, GroupChanged, PermissionChanged, TokenRevoked | `UserLocked` since P11. P22 adds `UserDeactivated` and `GroupChanged`; tokens and sessions are revoked in the write's transaction and federation reads `core/identitysync` (decision 0025), so neither depends on these events |
-| `access/core/` names `session/` and `federated/` for P21 | adds `saml/`, `oauth/`, `crowd/` and `httpsso/` (each provider's stored settings, validation and sealed secrets, as `ldap/` holds LDAP's; the protocol stays in `adapters/`), and `login/`, `trusted/` and `identitysync/` |
-| `notifications/` "small, flat inside" | takes the hexagon of the other modules: `core/{webhook,delivery,model,port}/`; its `api/` is empty until another module needs a contract |
-| module roots show `module.go` only | a root also holds the files that bind an `api` contract to a `core` service; a business rule in a root is drift |
-
-Three differences are drift in the code and are not accepted: the health probes that
-`configuration` serves where `operations` owns health, the metric collectors defined in
-`internal/app` where `platform/observe` owns metrics, and business rules in the
-`federation`, `retention`, `artifacts` and `releases` module roots. The
-[repository layout](../../implementation/repo-layout.md#known-drift) tracks them.

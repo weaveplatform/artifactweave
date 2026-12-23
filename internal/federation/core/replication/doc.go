@@ -46,7 +46,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 338.
+//     tree".
 //   - Plan:
 //     docs/implementation/plan.md#p11-projects-webhooks-retention-replication,
 //     #p37-advanced-replication-and-interoperability.

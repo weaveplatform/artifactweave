@@ -114,8 +114,9 @@
 //     feed layout R reads is in R Installation and Administration:
 //     https://cran.r-project.org/doc/manuals/r-release/R-admin.html.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 233 (ecosystem/cran), line 379 (the slice row), line 406 (the
-//     protocol's home, ecosystem/cran/http) and line 997 (the mapping row).
+//     "Full package tree" (ecosystem/cran), "Full package tree" (the slice
+//     row), "Full package tree" (the protocol's home, ecosystem/cran/http) and
+//     "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p32-data-and-model-repositories
 //     and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

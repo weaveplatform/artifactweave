@@ -4,7 +4,8 @@
 // # Role
 //
 // platform layer: a driver package under platform/sql, which serves one
-// database that holds every module's schema (target layout, line 129).
+// database that holds every module's schema (target layout, "Full package
+// tree").
 //
 // # Inputs
 //
@@ -13,15 +14,15 @@
 // # Outputs
 //
 // None yet. Planned: the MySQL counterpart of the sqlite and postgres
-// packages (target layout, lines 129-134). Plan P34 adds the MySQL dialect,
-// migrations, transactions, query compilation and locking, and runs every
-// store contract against a real MySQL.
+// packages (target layout, "Full package tree"). Plan P34 adds the MySQL
+// dialect, migrations, transactions, query compilation and locking, and runs
+// every store contract against a real MySQL.
 //
 // # References
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", lines 129-137.
+//     tree".
 //   - Plan: docs/implementation/plan.md#p34-database-portability.
 //   - Context map: platform has no row
 //     (https://github.com/weaveplatform/artifactweave/issues/958).

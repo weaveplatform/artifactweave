@@ -13,14 +13,15 @@
 //
 // # Outputs
 //
-// None yet. Planned (target layout, line 319): notifications.go, the Webhooks
-// administration contract, and events.go, with the DeliveryFailed event.
+// None yet. Planned (target layout, "Full package tree"): notifications.go,
+// the Webhooks administration contract, and events.go, with the
+// DeliveryFailed event.
 //
 // # References
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 319.
+//     tree".
 //   - Plan:
 //     docs/implementation/plan.md#p11-projects-webhooks-retention-replication.
 //   - Context map: the notifications row, restated in the module root's

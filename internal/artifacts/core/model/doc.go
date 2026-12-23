@@ -81,8 +81,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
 //     ("Persistence").
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 187 and 188 (the artifacts module's core/model) and line 1058
-//     (the shared types split into each module's core/model).
+//     "Full package tree" (the artifacts module's core/model) and "Package
+//     mapping" (the shared types split into each module's core/model).
 //   - Plan: docs/implementation/plan.md#p2-stores,
 //     #p5-full-aql-searches-build-info, #p9-remote-repositories,
 //     #p9b-newly-identified-artifactory-formats and

@@ -75,8 +75,9 @@
 //     "Dependency rules" (rule 1: test files may import any test-support
 //     package across modules).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 256 (adapters/upstream/fakeupstream, the controlled upstream for
-//     tests), line 652 (the remote section) and line 995 (the mapping row).
+//     "Full package tree" (adapters/upstream/fakeupstream, the controlled
+//     upstream for tests), "Remote and virtual repositories" (the remote
+//     section) and "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p9-remote-repositories, task 4, and
 //     #p9d-modular-monolith-migration, epic ART
 //     (https://github.com/weaveplatform/artifactweave/issues/941).

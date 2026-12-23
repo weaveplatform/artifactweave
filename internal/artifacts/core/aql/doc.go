@@ -124,8 +124,8 @@
 //     "Artifacts and remote" (no aqlsql), "Names the migration introduces"
 //     (BuildRuns and ItemSearch) and "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 213 (core/aql) and the mapping row at line 1047, whose aqlsql
-//     half decision 0044 overrides.
+//     "Full package tree" (core/aql) and the mapping row in "Package mapping",
+//     whose aqlsql half decision 0044 overrides.
 //   - Plan: docs/implementation/plan.md#p3-repositories-generic-artifacts-cli-aql-shape
 //     (task 5), #p5-full-aql-searches-build-info, #p9-remote-repositories
 //     (transitive AQL) and #p9d-modular-monolith-migration, epic ART

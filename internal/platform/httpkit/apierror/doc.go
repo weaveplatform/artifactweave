@@ -108,8 +108,8 @@
 //     platform/httpkit/apierror; "Dependency rules"; "Constraints": the lint
 //     exceptions match package names).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 158 to 160 (platform/httpkit), line 1018 (the mapping row) and
-//     lines 40 and 41 (the platform imports no module).
+//     "Full package tree" (platform/httpkit), "Package mapping" (the mapping
+//     row) and "Summary" (the platform imports no module).
 //   - Plan: docs/implementation/plan.md#p0-foundations, task 5;
 //     #p1-data-model-and-api-schemas, task 3;
 //     #p1b-enterprise-products-specs-and-model, task 1; and

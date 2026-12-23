@@ -97,8 +97,8 @@
 //     ("Persistence": one in-memory database with platform/tx/memtx; "Names
 //     the migration introduces").
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 138 and 139 (platform/tx) and lines 1091 to 1094 (the unit of
-//     work is platform-level and context-carried).
+//     "Full package tree" (platform/tx) and "Placement choices and friction"
+//     (the unit of work is platform-level and context-carried).
 //   - Plan: docs/implementation/plan.md#p2-stores, task 1, and
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).

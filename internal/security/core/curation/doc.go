@@ -14,14 +14,14 @@
 //
 // None yet. Planned: admission decisions, enforced through the Curation gate
 // that app registers on artifacts, on cache misses and cached retrievals
-// alike (target layout, line 714; plan P27, exit criteria).
+// alike (target layout, "Workers (P17), a roadmap domain end to end"; plan
+// P27, exit criteria).
 //
 // # References
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 358, and "Workers (P17), a roadmap domain end to end", line
-//     714.
+//     tree", and "Workers (P17), a roadmap domain end to end".
 //   - Plan: docs/implementation/plan.md#p27-advanced-security-and-curation.
 //   - Context map: the security row, restated in the module root's doc.go;
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the

@@ -59,7 +59,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules": the platform imports no module.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 128 (platform/buildinfo) and line 991 (the mapping row).
+//     "Full package tree" (platform/buildinfo) and "Package mapping" (the
+//     mapping row).
 //   - The linker's -X flag: https://pkg.go.dev/cmd/link.
 //   - Plan: docs/implementation/plan.md#p0-foundations and
 //     #p9d-modular-monolith-migration, epic PLT

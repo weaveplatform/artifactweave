@@ -76,8 +76,8 @@
 //     fencing as a config watch; "Names the migration introduces", which
 //     lists Store, New and LayoutWatch).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 610 and 611 (the artifacts in-memory adapter) and line 1056 (the
-//     metadata store's in-memory store split per owner).
+//     "Storage and persistence" (the artifacts in-memory adapter) and "Package
+//     mapping" (the metadata store's in-memory store split per owner).
 //   - Plan: docs/implementation/plan.md#p2-stores,
 //     #p5-full-aql-searches-build-info, #p9-remote-repositories and
 //     #p9d-modular-monolith-migration, epic STO

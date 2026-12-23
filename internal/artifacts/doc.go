@@ -72,10 +72,9 @@
 //     resolution, build info, AQL and searches; phases P3 to P10 and P28.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", lines 172-256 (line 173: module.go), "Remote and virtual
-//     repositories", lines 635-666, and "Composition root", lines 746-804
-//     (app's gc.go becomes Start, app's remote.go the module's wiring of
-//     remote sources).
+//     tree" ("Full package tree": module.go), "Remote and virtual
+//     repositories", and "Composition root" (app's gc.go becomes Start, app's
+//     remote.go the module's wiring of remote sources).
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md, "Public
 //     types and published api surface" (artifacts/api has no Settings),

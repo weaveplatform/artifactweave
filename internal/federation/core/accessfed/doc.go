@@ -56,7 +56,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 339.
+//     tree".
 //   - Plan: docs/implementation/plan.md#p14-platform-federation-and-topology.
 //   - Context map: the federation row, restated in the module root's doc.go;
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the

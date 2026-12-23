@@ -17,7 +17,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 361.
+//     tree".
 //   - Plan: docs/implementation/plan.md#p18-hardening-and-release,
 //     #p38-operations-and-external-integrations.
 //   - Context map: the operations row, restated in the module root's doc.go;

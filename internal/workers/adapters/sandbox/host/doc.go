@@ -5,8 +5,8 @@
 //
 // workers module, adapter layer. The hidden worker-host subcommand of
 // cmd/artifactweave calls its Main, so a script runs in a helper process and
-// never in the server (target layout, lines 692 and 695). The parent side of
-// the pipe, the pool, is RT-03's.
+// never in the server (target layout, "Workers (P17), a roadmap domain end to
+// end"). The parent side of the pipe, the pool, is RT-03's.
 //
 // # Inputs
 //
@@ -83,7 +83,7 @@
 //     Execution hosts and Limits.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Workers
-//     (P17), a roadmap domain end to end", lines 692 and 695.
+//     (P17), a roadmap domain end to end".
 //   - Plan: docs/implementation/plan.md#p17-workers.
 //   - Context map: the workers row, restated in the module root's doc.go;
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the

@@ -46,8 +46,8 @@
 //     ("Persistence": one in-memory database for every module store;
 //     "Names the migration introduces", which lists Store and New).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 353 (the releases adapters) and line 1056 (the metadata store's
-//     in-memory store split per owner).
+//     "Full package tree" (the releases adapters) and "Package mapping" (the
+//     metadata store's in-memory store split per owner).
 //   - Plan: docs/implementation/plan.md#p2-stores,
 //     #p15-release-bundles-v1-and-distribution and
 //     #p9d-modular-monolith-migration, epic STO

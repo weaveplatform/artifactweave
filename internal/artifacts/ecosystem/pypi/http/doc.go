@@ -81,8 +81,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 231 (ecosystem/pypi), line 403 (the root pypi_routes.go, now
-//     routes.go) and line 1017 (the mapping row).
+//     "Full package tree" (ecosystem/pypi), "Full package tree" (the root
+//     pypi_routes.go, now routes.go) and "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p8-pypi-nuget-helm-terraform-locals,
 //     #p9-remote-repositories and #p9d-modular-monolith-migration, epics ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943) and WEB

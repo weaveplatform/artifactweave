@@ -115,7 +115,7 @@
 //     ("Dependency rules").
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 335.
+//     tree".
 //   - Plan:
 //     docs/implementation/plan.md#p13-peer-trust-and-federated-repositories.
 //   - https://github.com/weaveplatform/artifactweave/issues/1926

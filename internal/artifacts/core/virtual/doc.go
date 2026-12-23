@@ -108,7 +108,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 222, and "Remote and virtual repositories", lines 659-665.
+//     tree", and "Remote and virtual repositories".
 //   - Plan: docs/implementation/plan.md#p10-virtual-repositories.
 //   - Context map: the artifacts row, restated in the module root's doc.go;
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the

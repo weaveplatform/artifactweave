@@ -19,7 +19,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 358.
+//     tree".
 //   - Plan:
 //     docs/implementation/plan.md#p26-security-scanning-and-intelligence,
 //     #p27-advanced-security-and-curation.

@@ -59,8 +59,9 @@
 //     ("Persistence": one dialect.Module per module in the canonical order;
 //     "Names the migration introduces", which lists Store, New and Module).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 694 (the workers adapters), line 621 (the workers SQL adapter)
-//     and lines 631 to 633 (RunModule).
+//     "Workers (P17), a roadmap domain end to end" (the workers adapters),
+//     "Storage and persistence" (the workers SQL adapter) and "Storage and
+//     persistence" (RunModule).
 //   - Plan: docs/implementation/plan.md#p2-stores, #p17-workers and
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).

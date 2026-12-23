@@ -63,8 +63,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 45 (the ecosystem http rule), line 228 (ecosystem/maven) and
-//     line 401 (the root's maven.go).
+//     "Summary" (the ecosystem http rule), "Full package tree"
+//     (ecosystem/maven) and "Full package tree" (the root's maven.go).
 //   - Plan: docs/implementation/plan.md#p7-npm-go-maven-locals and
 //     #p9d-modular-monolith-migration, epic WEB
 //     (https://github.com/weaveplatform/artifactweave/issues/944).

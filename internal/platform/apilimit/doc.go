@@ -84,8 +84,8 @@
 //     ("Narrowing"; platform/apilimit is one of the new packages the target
 //     layout does not name).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 127 (the platform tree, which does not list this package) and
-//     lines 40 and 41 (the platform imports no module and no gateway).
+//     "Full package tree" (the platform tree, which does not list this
+//     package) and "Summary" (the platform imports no module and no gateway).
 //   - Plan: docs/implementation/plan.md#p9d-modular-monolith-migration, epic
 //     PLT (https://github.com/weaveplatform/artifactweave/issues/938).
 //   - https://github.com/weaveplatform/artifactweave/issues/890

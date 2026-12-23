@@ -121,9 +121,9 @@
 //   - Research 06: docs/research/06-system-configuration-and-descriptor.md,
 //     "What artifactweave serves".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 308 (core/descriptor), line 994 (calls artifacts and access
-//     through api/) and lines 1111 to 1116 (descriptor apply as the one
-//     sanctioned transaction across modules).
+//     "Full package tree" (core/descriptor), "Package mapping" (calls
+//     artifacts and access through api/) and "Placement choices and friction"
+//     (descriptor apply as the one sanctioned transaction across modules).
 //   - Plan: docs/implementation/plan.md#p3-repositories-generic-artifacts-cli-aql-shape,
 //     task 7, and #p9d-modular-monolith-migration.
 //   - https://github.com/weaveplatform/artifactweave/issues/1077

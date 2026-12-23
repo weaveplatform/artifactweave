@@ -36,14 +36,14 @@
 //     EventMetadata, EventBundle and EventSite), which P19a's delivery
 //     (#1767) consumes as module topics (DIST-08).
 //
-// Planned (target layout, line 350): releases.go with the Bundles,
+// Planned (target layout, "Full package tree"): releases.go with the Bundles,
 // Lifecycle and Distribution contracts, and P24's Lifecycle events.
 //
 // # References
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 350.
+//     tree".
 //   - Plan:
 //     docs/implementation/plan.md#p15-release-bundles-v1-and-distribution,
 //     #p24-lifecycle-and-release-bundles-v2.

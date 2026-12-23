@@ -8,7 +8,8 @@
 // # Inputs
 //
 // None yet. Planned: requests through the generated strict servers of the
-// xray, catalog and curation specifications (target layout, line 817).
+// xray, catalog and curation specifications (target layout, "Generated code
+// and API specifications").
 //
 // # Outputs
 //
@@ -19,7 +20,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 359, and "Generated code and API specifications", line 817.
+//     tree", and "Generated code and API specifications".
 //   - Plan:
 //     docs/implementation/plan.md#p26-security-scanning-and-intelligence,
 //     #p27-advanced-security-and-curation.

@@ -22,7 +22,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 328.
+//     tree".
 //   - Plan:
 //     docs/implementation/plan.md#p16-cold-storage-archive-and-retention.
 //   - Context map: the retention row, restated in the module root's doc.go;

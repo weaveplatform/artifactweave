@@ -104,8 +104,8 @@
 //     "Public types and published api surface" and "Dependency rules".
 //   - Research 24: docs/research/24-package-format-handlers.md.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 199 to 200 (core/item), the deploy write path at lines 459 to
-//     500, line 1029 (the mapping row) and rule 2 at lines 35 to 36.
+//     "Full package tree" (core/item), the deploy write path in "Deploy write
+//     path", "Package mapping" (the mapping row) and rule 2 in "Summary".
 //   - Plan: docs/implementation/plan.md#p3-repositories-generic-artifacts-cli-aql-shape
 //     to #p9-remote-repositories, and #p9d-modular-monolith-migration, epic
 //     ART (https://github.com/weaveplatform/artifactweave/issues/941).

@@ -80,12 +80,13 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
 //     ("Persistence": one unit of work for every module store).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 138 and 139 (platform/tx, from the metadata store's Tx and
-//     AfterCommit), lines 482 and 590 (tx.go and Runner), line 917 (a deploy
-//     opens its unit of work through tx.go), line 1113 (descriptor apply
-//     wraps several modules in one Tx) and lines 1091 to 1094 (the unit of
-//     work is platform-level and context-carried). Its Inspect(ctx) has no
-//     consumer yet and is not declared.
+//     "Full package tree" (platform/tx, from the metadata store's Tx and
+//     AfterCommit), "Deploy write path" and "Storage and persistence" (tx.go
+//     and Runner), "An npm publish request" (a deploy opens its unit of work
+//     through tx.go), "Placement choices and friction" (descriptor apply wraps
+//     several modules in one Tx) and "Placement choices and friction" (the
+//     unit of work is platform-level and context-carried). Its Inspect(ctx)
+//     has no consumer yet and is not declared.
 //   - Plan: docs/implementation/plan.md#p2-stores, task 1, and
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).

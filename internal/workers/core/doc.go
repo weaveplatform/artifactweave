@@ -5,25 +5,27 @@
 //
 // workers module, core layer. It offers the artifacts and access hooks by
 // implementing the Gate interfaces of their api packages, so neither module
-// imports workers (target layout, lines 700-715).
+// imports workers (target layout, "Workers (P17), a roadmap domain end to
+// end").
 //
 // # Inputs
 //
 // Gate calls from artifacts before downloads: core/gate (HOOK-01, #2256).
-// Token gate calls from access before token creation and revocation, and
-// the token expiry sweep's batches: core/gate (HOOK-08, #2263).
-// Artifacts events for the AFTER_* actions: artifact.deployed and
-// artifact.cached so far (core/afteraction, HOOK-02, #2257). Download
-// outcomes from artifacts for AFTER_DOWNLOAD and AFTER_DOWNLOAD_ERROR:
-// core/afteraction's Downloads, artifacts/api.AfterHook (HOOK-09, #2264).
-// Remote retrieval calls from artifacts around upstream requests:
-// core/gate's Remote, artifacts/api.RemoteHooks (HOOK-10, #2265).
-// Planned: gate calls before uploads, and the other events (target
-// layout, lines 680-681).
+// Token gate calls from access before token creation and revocation, and the
+// token expiry sweep's batches: core/gate (HOOK-08, #2263). Artifacts events
+// for the AFTER_* actions: artifact.deployed and artifact.cached so far
+// (core/afteraction, HOOK-02, #2257). Download outcomes from artifacts for
+// AFTER_DOWNLOAD and AFTER_DOWNLOAD_ERROR: core/afteraction's Downloads,
+// artifacts/api.AfterHook (HOOK-09, #2264). Remote retrieval calls from
+// artifacts around upstream requests: core/gate's Remote,
+// artifacts/api.RemoteHooks (HOOK-10, #2265). Planned: gate calls before
+// uploads, and the other events (target layout, "Workers (P17), a roadmap
+// domain end to end").
 //
 // # Outputs
 //
-// None yet. Planned (target layout, lines 677-685):
+// None yet. Planned (target layout, "Workers (P17), a roadmap domain end to
+// end"):
 //
 //   - The action catalogue, such as BEFORE_DOWNLOAD, AFTER_CREATE and
 //     BEFORE_CREATE_TOKEN: implemented as core/catalogue (API-02, #2247).
@@ -53,8 +55,8 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Workers
-//     (P17), a roadmap domain end to end", lines 676-685 and 700-715, and "A
-//     BEFORE_DOWNLOAD worker blocks a download (P17)", lines 926-937.
+//     (P17), a roadmap domain end to end", and "A BEFORE_DOWNLOAD worker
+//     blocks a download (P17)".
 //   - Plan: docs/implementation/plan.md#p17-workers.
 //   - Context map: the workers row, restated in the module root's doc.go;
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the

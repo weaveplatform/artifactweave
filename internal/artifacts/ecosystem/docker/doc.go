@@ -133,9 +133,10 @@
 //     https://docs.jfrog.com/artifactory/docs/additional-docker-information
 //     and https://docs.jfrog.com/integrations/reference/promotedockerimage.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 229 (ecosystem/docker, also oci and helmoci), line 382 (one
-//     registry protocol for the three types), lines 656 and 657 (the
-//     registry remote rules, remote_*.go) and line 1001 (the mapping row).
+//     "Full package tree" (ecosystem/docker, also oci and helmoci), "Full
+//     package tree" (one registry protocol for the three types), "Remote and
+//     virtual repositories" (the registry remote rules, remote_*.go) and
+//     "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p6-dockeroci,
 //     #p8-pypi-nuget-helm-terraform-locals, #p9-remote-repositories and
 //     #p9d-modular-monolith-migration, epic ECO

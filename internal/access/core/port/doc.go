@@ -66,10 +66,10 @@
 //     ("Persistence" and "Names the migration introduces", which lists
 //     Store).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 272 to 276 (the access module's core/port/store.go), lines 296
-//     and 297 (its sql, inmem and storetest adapters), lines 577 and 578
-//     (each module owns its store ports) and line 1055 (the metadata store
-//     split into each module's core/port/store.go).
+//     "Full package tree" (the access module's core/port/store.go), "Full
+//     package tree" (its sql, inmem and storetest adapters), "Storage and
+//     persistence" (each module owns its store ports) and "Package mapping"
+//     (the metadata store split into each module's core/port/store.go).
 //   - Plan: docs/implementation/plan.md#p2-stores, task 1,
 //     #p4-identity-and-authorization and #p9d-modular-monolith-migration,
 //     epic STO (https://github.com/weaveplatform/artifactweave/issues/939).

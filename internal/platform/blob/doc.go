@@ -119,8 +119,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules": the platform imports no module.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 146 to 151 (platform/blob and its subpackages) and line 1049
-//     (the mapping row).
+//     "Full package tree" (platform/blob and its subpackages) and "Package
+//     mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p2-stores, task 3,
 //     #p2b-cloud-blob-storage-and-mirroring,
 //     #p4b-reference-deployments-and-cdn-delivery, #p7-npm-go-maven-locals

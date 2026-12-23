@@ -118,7 +118,7 @@
 //   - Decision 0033: docs/research/decisions/0033-persistent-work-queue.md.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 336, and "Webhooks and events (P11, P13)", lines 736-739.
+//     tree", and "Webhooks and events (P11, P13)".
 //   - Plan:
 //     docs/implementation/plan.md#p13-peer-trust-and-federated-repositories.
 //   - https://github.com/weaveplatform/artifactweave/issues/1928 (PEER-04)

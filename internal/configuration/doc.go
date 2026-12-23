@@ -63,7 +63,7 @@
 //     phases P12 and P36.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", lines 302-315, and "Composition root", lines 746-804.
+//     tree", and "Composition root".
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Placeholders", "Composition and HTTP" and "Names the migration

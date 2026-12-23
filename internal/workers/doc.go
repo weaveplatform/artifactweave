@@ -15,11 +15,12 @@
 // (config.WorkerLimits; the defaults when zero; their HTTPAllowList is the
 // axios allow-list), the Sandbox that runs programs (app passes the
 // adapters/sandbox worker-host pool built from the limits), base_url and a
-// logger. New refuses a nil store or compiler, a base URL or allow-list
-// entry it cannot use, and does no I/O. Deps.Work and Deps.Repositories
+// logger. New refuses a nil store or compiler, a base URL or allow-list entry
+// it cannot use, and does no I/O. Deps.Work and Deps.Repositories
 // (artifacts/api) serve the after-actions; Subscribe takes the event bus
-// before it freezes. SetPlatformHandler takes the router once app has
-// built it. Planned: the artifacts/api Items (target layout, line 672).
+// before it freezes. SetPlatformHandler takes the router once app has built
+// it. Planned: the artifacts/api Items (target layout, "Workers (P17), a
+// roadmap domain end to end").
 //
 // # Outputs
 //
@@ -42,10 +43,11 @@
 //     schedules (core/schedule); Deps.Now is their clock.
 //
 // Planned: the module's gates, which app registers on artifacts and access
-// (target layout, lines 713-714 and 801-802). The module's layers are its
-// subpackages: api, core/catalogue, core/definitions, core/model, core/port,
-// core/runctx, core/schedule, core/afteraction,
-// adapters/http, adapters/sandbox and the store adapters.
+// (target layout, "Workers (P17), a roadmap domain end to end" and
+// "Composition root"). The module's layers are its subpackages: api,
+// core/catalogue, core/definitions, core/model, core/port, core/runctx,
+// core/schedule, core/afteraction, adapters/http, adapters/sandbox and the
+// store adapters.
 //
 // # References
 //
@@ -55,8 +57,8 @@
 //     bindings; phases P17.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Workers
-//     (P17), a roadmap domain end to end", lines 668-715, and "A
-//     BEFORE_DOWNLOAD worker blocks a download (P17)", lines 926-937.
+//     (P17), a roadmap domain end to end", and "A BEFORE_DOWNLOAD worker
+//     blocks a download (P17)".
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Placeholders" and "Composition and HTTP".

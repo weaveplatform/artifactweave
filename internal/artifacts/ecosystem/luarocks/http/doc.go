@@ -127,7 +127,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 234 (ecosystem/luarocks) and line 1017 (the mapping row).
+//     "Full package tree" (ecosystem/luarocks) and "Package mapping" (the
+//     mapping row).
 //   - Plan: docs/implementation/plan.md#p9b-newly-identified-artifactory-formats
 //     and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

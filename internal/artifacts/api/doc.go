@@ -115,9 +115,9 @@
 //     repo, Repositories and Layouts, and no Settings), "Dependency rules"
 //     and "Names the migration introduces".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 174 to 185 (artifacts/api), line 1015
+//     "Full package tree" (artifacts/api), "Package mapping"
 //     (internal/artifacts/core/repos published as api.Repositories) and
-//     line 1053 (the layout engine published through api.Layouts).
+//     "Package mapping" (the layout engine published through api.Layouts).
 //   - Decision 0003: docs/research/decisions/0003-repository-model.md
 //     (validation, defaults and protected keys stay in the module; the api
 //     only exposes them).

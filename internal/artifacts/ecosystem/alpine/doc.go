@@ -95,9 +95,9 @@
 //     https://docs.jfrog.com/artifactory/docs/alpine-linux-repositories.
 //   - The APK v2 package format: https://wiki.alpinelinux.org/wiki/Apk_spec.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 232 (ecosystem/alpine), line 379 (the slice row), line 405 (the
-//     protocol's home, ecosystem/alpine/http) and line 997 (the mapping
-//     row).
+//     "Full package tree" (ecosystem/alpine), "Full package tree" (the slice
+//     row), "Full package tree" (the protocol's home, ecosystem/alpine/http)
+//     and "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p29-linux-package-repositories
 //     and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

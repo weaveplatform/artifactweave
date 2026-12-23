@@ -16,9 +16,10 @@
 // # Outputs
 //
 // None yet. Planned: module.go with New(Deps), and the module's gate, which
-// app registers on artifacts (target layout, lines 713-714 and 801-802). The
-// module's layers are its subpackages: api and core/application, core/policy,
-// core/controlpoint, core/approval and core/audit.
+// app registers on artifacts (target layout, "Workers (P17), a roadmap domain
+// end to end" and "Composition root"). The module's layers are its
+// subpackages: api and core/application, core/policy, core/controlpoint,
+// core/approval and core/audit.
 //
 // # References
 //
@@ -28,7 +29,7 @@
 //     history; phases P25.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", lines 85-104 and 357.
+//     tree".
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Placeholders" and "Composition and HTTP".

@@ -45,7 +45,8 @@
 //   - Plan: docs/implementation/plan.md#p1-data-model-and-api-schemas, task
 //     3.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 113 to 116 (the devtools tree) and line 1045 (the mapping row).
+//     "Full package tree" (the devtools tree) and "Package mapping" (the
+//     mapping row).
 //   - https://github.com/weaveplatform/artifactweave/issues/990
 //
 // # Status

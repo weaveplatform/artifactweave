@@ -64,10 +64,11 @@
 //     docs/research/15-data-model.md, lines 722 to 725 (the workers tables)
 //     and line 768 (the executions table as built).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 100 to 103 (a storage skeleton ahead of its phase), line 355 and
-//     lines 668 to 690 (the workers module), lines 577 and 578 (each module
-//     owns its store ports) and line 1058 (the shared types split into each
-//     module's core/model).
+//     "Full package tree" (a storage skeleton ahead of its phase), "Full
+//     package tree" and "Workers (P17), a roadmap domain end to end" (the
+//     workers module), "Storage and persistence" (each module owns its store
+//     ports) and "Package mapping" (the shared types split into each module's
+//     core/model).
 //   - Plan: docs/implementation/plan.md#p2-stores, task 0, #p17-workers and
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).

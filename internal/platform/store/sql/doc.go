@@ -96,8 +96,8 @@
 //     ("Persistence": the platform's adapters in platform/store; "Names the
 //     migration introduces", which lists Module).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 582 to 591 (platform/sql with the platform stream, which holds
-//     the outbox, and platform/work).
+//     "Storage and persistence" (platform/sql with the platform stream, which
+//     holds the outbox, and platform/work).
 //   - Plan: docs/implementation/plan.md#p2-stores, #p7-npm-go-maven-locals
 //     and #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).

@@ -190,8 +190,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 45 (the ecosystem http rule) and line 407 (the root's Debian
-//     files).
+//     "Summary" (the ecosystem http rule) and "Full package tree" (the root's
+//     Debian files).
 //   - Plan: docs/implementation/plan.md#p29-linux-package-repositories
 //     and #p9d-modular-monolith-migration, epic WEB
 //     (https://github.com/weaveplatform/artifactweave/issues/944).

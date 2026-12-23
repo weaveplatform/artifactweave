@@ -59,7 +59,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 285, and "Access and identity", lines 546 and 571-573.
+//     tree", and "Access and identity".
 //   - Plan:
 //     docs/implementation/plan.md#p11-projects-webhooks-retention-replication.
 //   - Context map: the access row, restated in the module root's doc.go;

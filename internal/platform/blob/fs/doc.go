@@ -62,7 +62,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules": the platform imports no module.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 147 (platform/blob/fs) and line 1049 (the mapping row).
+//     "Full package tree" (platform/blob/fs) and "Package mapping" (the
+//     mapping row).
 //   - Plan: docs/implementation/plan.md#p2-stores, task 3, and
 //     #p9d-modular-monolith-migration, epic PLT
 //     (https://github.com/weaveplatform/artifactweave/issues/938).

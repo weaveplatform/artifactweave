@@ -32,8 +32,9 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
 //     ("Package placement and names": idtokentest stays below idtoken).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 300 and 988, which put it under adapters/oidc/oidctest; core
-//     tests would then import an adapter, so decision 0044 keeps it here.
+//     "Full package tree" and "Package mapping", which put it under
+//     adapters/oidc/oidctest; core tests would then import an adapter, so
+//     decision 0044 keeps it here.
 //   - https://github.com/weaveplatform/artifactweave/issues/1073
 //
 // # Status

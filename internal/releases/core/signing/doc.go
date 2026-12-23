@@ -61,7 +61,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 351.
+//     tree".
 //   - Plan:
 //     docs/implementation/plan.md#p15-release-bundles-v1-and-distribution.
 //   - Context map: the releases row, restated in the module root's doc.go;

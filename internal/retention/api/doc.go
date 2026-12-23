@@ -20,8 +20,8 @@
 //   - RunStatus with its ten Run* statuses and Terminal. The retention
 //     model's CleanupRun and the federation model's FullSyncRun report it.
 //
-// Planned (target layout, line 327): retention.go with the CleanupPolicies,
-// ArchivePolicies and Restores contracts.
+// Planned (target layout, "Full package tree"): retention.go with the
+// CleanupPolicies, ArchivePolicies and Restores contracts.
 //
 // # Invariants
 //
@@ -33,7 +33,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 327.
+//     tree".
 //   - Plan:
 //     docs/implementation/plan.md#p2-stores, task 0,
 //     #p11-projects-webhooks-retention-replication,

@@ -215,8 +215,9 @@ both consumers validate the descriptor list with one implementation.
 ### Placements accepted after the migration
 
 The owner reviewed the code against this decision and the target document on 2026-12-23
-and ruled on each difference. These placements stand, and the target document lists them
-in its ["As built"](../architecture-options/5-modular-monolith.md#as-built-placements-this-document-did-not-name) section:
+and ruled on each difference. These placements stand, and the target document's trees mark
+them "(as built)". Package documentation cites that document by heading, never by line
+number, so its trees can be edited in place:
 
 - **Platform:** `platform/mail`, `platform/revocation`, `platform/schedule` and
   `platform/blob/metered`, each a technical service that several modules use and that

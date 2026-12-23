@@ -110,8 +110,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     "npm ecosystem" (lines 413 to 445), line 402 (the root npm_auth.go
-//     and npm_operations.go, now login.go and operations.go) and line 1017
+//     "npm ecosystem", "Full package tree" (the root npm_auth.go and
+//     npm_operations.go, now login.go and operations.go) and "Package mapping"
 //     (the mapping row).
 //   - Plan: docs/implementation/plan.md#p7-npm-go-maven-locals,
 //     #p9-remote-repositories and #p9d-modular-monolith-migration, epics ECO

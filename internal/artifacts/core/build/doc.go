@@ -72,8 +72,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 208 (core/build), line 1026 (the mapping row) and rule 2 at lines
-//     35 to 36.
+//     "Full package tree" (core/build), "Package mapping" (the mapping row)
+//     and rule 2 in "Summary".
 //   - Plan: docs/implementation/plan.md#p5-full-aql-searches-build-info and
 //     #p9d-modular-monolith-migration, epic ART
 //     (https://github.com/weaveplatform/artifactweave/issues/941).

@@ -66,8 +66,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 205 (core/multipart), line 1030 (the mapping row) and rule 1 at
-//     lines 30 to 34.
+//     "Full package tree" (core/multipart), "Package mapping" (the mapping
+//     row) and rule 1 in "Summary".
 //   - Plan: docs/implementation/plan.md#p3-repositories-generic-artifacts-cli-aql-shape
 //     (the JFrog CLI multipart protocol, #91) and
 //     #p9d-modular-monolith-migration, epic ART

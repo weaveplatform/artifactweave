@@ -132,8 +132,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 45 (the ecosystem http rule) and line 406 (the root's cran.go and
-//     cran_upload.go, which cran_archive.go joins).
+//     "Summary" (the ecosystem http rule) and "Full package tree" (the root's
+//     cran.go and cran_upload.go, which cran_archive.go joins).
 //   - Plan: docs/implementation/plan.md#p32-data-and-model-repositories
 //     and #p9d-modular-monolith-migration, epic WEB
 //     (https://github.com/weaveplatform/artifactweave/issues/944).

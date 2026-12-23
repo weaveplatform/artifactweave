@@ -106,7 +106,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules": the platform imports no module.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 156 (platform/archive) and line 985 (the mapping row).
+//     "Full package tree" (platform/archive) and "Package mapping" (the
+//     mapping row).
 //   - Plan: docs/implementation/plan.md#p3-repositories-generic-artifacts-cli-aql-shape,
 //     task 2 and tracking item 6, #p7-npm-go-maven-locals,
 //     #p8-pypi-nuget-helm-terraform-locals and

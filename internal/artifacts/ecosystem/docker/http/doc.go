@@ -193,8 +193,9 @@
 //     "Streaming complete lists" (a listing's store failure after its first
 //     byte), and issue 1402 (the paged tags lists and catalogs).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 229 (ecosystem/docker; http/ holds /v2), line 404 (the root's
-//     docker_rest.go, now rest.go) and line 1022 (the mapping row).
+//     "Full package tree" (ecosystem/docker; http/ holds /v2), "Full package
+//     tree" (the root's docker_rest.go, now rest.go) and "Package mapping"
+//     (the mapping row).
 //   - Plan: docs/implementation/plan.md#p6-dockeroci,
 //     #p9-remote-repositories and #p9d-modular-monolith-migration, epics ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943) and WEB

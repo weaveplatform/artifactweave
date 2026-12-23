@@ -19,7 +19,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 351.
+//     tree".
 //   - Plan: docs/implementation/plan.md#p24-lifecycle-and-release-bundles-v2.
 //   - Context map: the releases row, restated in the module root's doc.go;
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the

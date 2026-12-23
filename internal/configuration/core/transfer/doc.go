@@ -13,15 +13,15 @@
 //
 // # Outputs
 //
-// None yet. Planned (target layout, line 311): imports through the owning
-// modules' api packages and exports in Artifactory's formats, with dry-run,
-// validation and resume (plan P36, task 2).
+// None yet. Planned (target layout, "Full package tree"): imports through the
+// owning modules' api packages and exports in Artifactory's formats, with
+// dry-run, validation and resume (plan P36, task 2).
 //
 // # References
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", lines 302 and 311.
+//     tree".
 //   - Plan: docs/implementation/plan.md#p36-migration-backup-and-recovery.
 //   - Context map: the configuration row, restated in the module root's
 //     doc.go; https://github.com/weaveplatform/artifactweave/issues/958 holds
