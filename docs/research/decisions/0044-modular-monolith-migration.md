@@ -242,7 +242,8 @@ Three differences are drift in the code, not accepted placements; the
 [repository layout](../../implementation/repo-layout.md#known-drift) tracks them: health
 probes served by `configuration` and not `operations`, metric collectors defined in
 `internal/app` and not `platform/observe`, and business rules in the `federation`,
-`retention`, `artifacts` and `releases` module roots.
+`retention`, `artifacts`, `releases`, `access`, `configuration` and `notifications`
+module roots.
 
 ### Names the migration introduces
 
