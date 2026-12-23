@@ -1,4 +1,4 @@
-@npm @npm_remote
+@npm @npm_remote @client_images
 Feature: npm remote metadata and immutable tarballs
   Raw upstream metadata is retained separately from request-specific URLs.
   This fixture proves our implementation; vendor parity awaits P19 captures.
