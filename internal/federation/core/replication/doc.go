@@ -42,6 +42,15 @@
 // configurations with no retained author stay unscheduled until an authenticated
 // configuration/enablement write establishes that authority.
 //
+// Authority decides who may act, from current access state under the
+// project guard: CurrentPolicy is Service's Authorize, CurrentStatusReader is
+// StatusReader's Authorize, and RestoreTransferCaller is the Restore of Push,
+// Pull, Coordinator and Worker, which reads the retained credential's current
+// authority in one transaction and returns a context outside it. ProxyExists
+// is Service's proxy check over the configuration store. PushPolicyKey
+// creates once, and then reads, the private key that binds a push
+// connection's policy revision.
+//
 // # References
 //
 //   - Target layout:
@@ -84,6 +93,9 @@
 // skipped with ReasonWorkerRefused and the run goes on; a gate that cannot
 // decide lets the item through. Pull asks no worker, and
 // BEFORE_STATISTICS_REPLICATION's call site is P37's, with statistics.
+//
+// Authority, ProxyExists and PushPolicyKey moved here from the module root
+// (DRIFT-03b).
 //
 // # Testing
 //

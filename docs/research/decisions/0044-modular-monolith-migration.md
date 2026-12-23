@@ -240,8 +240,8 @@ number, so its trees can be edited in place:
 
 Two differences are drift in the code, not accepted placements; the [repository
 layout](../../implementation/repo-layout.md#known-drift) tracks them: health probes served
-by `configuration` and not `operations`, and business rules in the `federation`, `artifacts`
-and `access` module roots.
+by `configuration` and not `operations`, and business rules in the `artifacts` and `access`
+module roots.
 
 ### Names the migration introduces
 

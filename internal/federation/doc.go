@@ -69,6 +69,15 @@
 // over the outbox and current pending item stamps (FED-06). The HTTP adapter
 // keeps wire types outside core; repoState uses current repository Read.
 //
+// The root decides none of this. Its files are module.go and module_*.go,
+// which construct, open transports, register work kinds and schedule, and
+// bind_*.go, which adapt an api contract or a core port to a core service.
+// Who may act (core/pairing Administrator, core/replication Authority), a
+// repository's lifecycle (core/federated RepositoryLifecycle), what follows a
+// topology (core/topology Linking) and the stream dispatch order (core/sync
+// ComposePriority) are core's. bind_membership.go converts core/federated's
+// RefusalError into the repositories API's 400 and decides nothing else.
+//
 // # References
 //
 //   - Context map, federation row, as
@@ -120,4 +129,7 @@
 // before-actions, P17 (HOOK-12, #2267): OpenPush takes the workers' gate and
 // a logger in PushOptions, since the workers module is built after this one,
 // and hands them to Push.
+//
+// DRIFT-03b moved the root's rules into core and renamed its files to the
+// names a module root may hold.
 package federation
