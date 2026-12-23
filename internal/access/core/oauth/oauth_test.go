@@ -14,6 +14,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
+	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	platformmem "github.com/weaveplatform/artifactweave/internal/platform/store/inmem"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 )
@@ -258,4 +259,81 @@ func (failingConfigs) Get(context.Context, configdoc.ConfigKind, string) (config
 
 func (failingConfigs) List(context.Context, configdoc.ConfigKind) ([]configdoc.ConfigDocument, error) {
 	return nil, errors.New("disk on fire")
+}
+
+// TestUnitOAuthLoginInternalPasswordDefault holds the write that leaves a
+// provider signing in to JFrog's "Enabling OAuth disables internal password
+// authentication by default": a never-written switch goes off, an
+// administrator's value stays, and with no native login (SignIn false) or
+// nothing enabled nothing is written.
+func TestUnitOAuthLoginInternalPasswordDefault(t *testing.T) {
+	enabled := func() accessapi.OAuthChange {
+		ch := set(map[string]*accessapi.OAuthProviderChange{"corp": openID("id")})
+		ch.EnableIntegration = ptr(true)
+		return ch
+	}
+	newSwitched := func(t *testing.T, signIn bool) (Service, settings.SettingsStore) {
+		t.Helper()
+		db := memtx.New()
+		mem := platformmem.New(db)
+		return Service{
+			Configs: mem.Configs(), Tx: db, Guard: func(context.Context) error { return nil },
+			InternalPasswords: mem.Settings(), SignIn: signIn,
+		}, mem.Settings()
+	}
+	read := func(t *testing.T, st settings.SettingsStore) (bool, error) {
+		t.Helper()
+		var on bool
+		err := st.Get(t.Context(), settings.SettingBasicAuthEnabled, &on)
+		return on, err
+	}
+	t.Run("never-written-goes-off", func(t *testing.T) {
+		s, st := newSwitched(t, true)
+		apply(t, s, enabled())
+		if on, err := read(t, st); err != nil || on {
+			t.Fatalf("switch %v, %v", on, err)
+		}
+	})
+	t.Run("administrator-value-kept", func(t *testing.T) {
+		s, st := newSwitched(t, true)
+		if err := st.Put(t.Context(), settings.SettingBasicAuthEnabled, true); err != nil {
+			t.Fatal(err)
+		}
+		apply(t, s, enabled())
+		if on, err := read(t, st); err != nil || !on {
+			t.Fatalf("switch %v, %v", on, err)
+		}
+	})
+	for name, c := range map[string]struct {
+		signIn bool
+		ch     func() accessapi.OAuthChange
+	}{
+		"no-native-login": {false, enabled},
+		"integration-off": {true, func() accessapi.OAuthChange {
+			return set(map[string]*accessapi.OAuthProviderChange{"corp": openID("id")})
+		}},
+		"provider-disabled":  {true, func() accessapi.OAuthChange { ch := enabled(); (*ch.Providers)["corp"].Enabled = ptr(false); return ch }},
+		"switches-only-none": {true, func() accessapi.OAuthChange { return accessapi.OAuthChange{EnableIntegration: ptr(true)} }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, st := newSwitched(t, c.signIn)
+			apply(t, s, c.ch())
+			if on, err := read(t, st); !errors.Is(err, kernel.ErrNotFound) {
+				t.Fatalf("switch written: %v %v", on, err)
+			}
+		})
+	}
+	t.Run("unchanged-writes-nothing", func(t *testing.T) {
+		s, st := newSwitched(t, false)
+		apply(t, s, enabled())
+		s.SignIn = true
+		// Nothing changes, so no write runs and nothing is defaulted.
+		apply(t, s, enabled())
+		if _, err := read(t, st); !errors.Is(err, kernel.ErrNotFound) {
+			t.Fatalf("an unchanged apply wrote the switch: %v", err)
+		}
+	})
+	if SignsIn(accessapi.OAuthGeneral{EnableIntegration: true}, accessapi.OAuthProvider{Enabled: true}, false) {
+		t.Fatal("signs in without native login")
+	}
 }

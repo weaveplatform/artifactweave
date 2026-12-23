@@ -122,8 +122,8 @@
 //   - OAuthSettings, with OAuthGeneral, OAuthProvider, OAuthChange,
 //     OAuthProviderChange, OAuthResult and its OAuthOutcome, and the refusal
 //     OAuthInvalid: the OAuth SSO settings the descriptor plans and applies
-//     and GET /artifactory/api/oauth reads, never a client secret. They are
-//     stored; sign-in arrives with OAUTH-02.
+//     and GET /artifactory/api/oauth reads, never a client secret. Sign-in
+//     through them is access/adapters/oidcidp's.
 //   - HTTPSSOSettings, with HTTPSSOConfig, HTTPSSOChange, HTTPSSOOutcome and the
 //     refusal HTTPSSOInvalid: the HTTP SSO settings the descriptor plans and
 //     applies, and HTTP SSO login reads.

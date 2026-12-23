@@ -71,14 +71,20 @@ var nativeLoginMatrixPart = matrixPart{
 // Route walks never call this embedded service. Keeping the enabled variant in
 // inventory prevents default-off routes silently disappearing from HEAD/ledger
 // qualification. Runtime status/authority tests bind the real access module.
+//
+// It mounts the OAuth callbacks too (oauthStatusTune), so the HEAD
+// inventory and the ledger see every route serve mounts.
 func nativeRouteInventoryConfig() RouterConfig {
-	return RouterConfig{
+	c := RouterConfig{
 		Access: accessapi.API{NativeLogin: struct{ accessapi.NativeLogin }{}, Settings: accessapi.Settings{NativeLoginEnabled: true, NativeLoginOrigin: "https://login.example"}},
 		// Each provider kind's callbacks, so the route inventories reach
 		// them; the routes are mounted whatever the settings hold, and an
 		// empty store holds none, so they answer 404.
 		SignInAdapters: []nativeloginhttp.Adapter{samlsignin.New(samlsignin.Deps{Settings: access.SAMLServiceOf(inmem.New())})},
 	}
+	c.NativeLoginOrigin = c.Access.Settings.NativeLoginOrigin
+	oauthStatusTune(&c)
+	return c
 }
 
 func TestUnitNativeLoginDiscoveryRequiresService(t *testing.T) {
