@@ -2,9 +2,10 @@
 // layout: every package documents itself to the standard, packages keep the
 // dependency rules, tests read fixtures by root-relative paths, only access
 // and the kernel touch the credential fields of the request principal, tests
-// outside access stay off its internals, and production code stores a
-// principal without its permission decider only where that is the point. It
-// has no production code. The tests are the enforcement, so a violation
+// outside access stay off its internals, production code stores a principal
+// without its permission decider only where that is the point, and a module
+// root holds its constructor and bindings without the constructs of a
+// business rule. It has no production code. The tests are the enforcement, so a violation
 // fails the gate instead of waiting for review.
 //
 // # Role
@@ -18,8 +19,9 @@
 //     platform/testkit/repopath and walked with its SkipDir rule.
 //   - The Go source files of every package (package clauses, doc comments,
 //     imports, fixture reads, the selectors and composite literal keys that
-//     name a field of the principal, and the identifiers that name
-//     WithPrincipal) and .golangci.yml.
+//     name a field of the principal, the identifiers that name
+//     WithPrincipal, and the names and calls of the files in a module root)
+//     and .golangci.yml.
 //
 // # Outputs
 //
@@ -70,4 +72,13 @@
 //     may import the authenticator, the token service and the roles and OIDC
 //     services. An allowlist entry that no file uses fails; the second
 //     proves each rule can fail.
+//   - TestUnitModuleRootsHoldNoRules,
+//     TestUnitModuleRootRuleDetectsViolations: in a module with a core
+//     directory, a root file is doc.go, module.go, module_*.go, bind_*.go
+//     or metrics*.go, and none calls kernel.RequireAuthenticated or
+//     kernel.RequireAdmin, imports apierror or calls a method named Tx.
+//     What the roots hold today is a pending list that names the ticket
+//     removing each finding; a permanent exemption carries a reason. An
+//     entry of either that no finding uses fails; the second proves each
+//     rule can fail.
 package layout
