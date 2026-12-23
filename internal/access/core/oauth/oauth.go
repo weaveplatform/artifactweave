@@ -16,6 +16,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
+	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx"
 )
 
@@ -77,8 +78,8 @@ func Merge(p accessapi.OAuthProvider, ch accessapi.OAuthProviderChange) accessap
 // as its sealed secret) and configdoc.ConfigOAuthGeneral. Every method but
 // Snapshot joins the transaction ctx carries; its caller holds the
 // administration guard across its authority check and the write, as the HTTP
-// adapter and the descriptor do. Nothing here writes the internal password
-// switch: the settings are inert until sign-in lands (OAUTH-02).
+// adapter and the descriptor do. A write that leaves a provider signing in
+// writes a never-written internal password switch off (Apply).
 type Service struct {
 	// Configs holds the documents.
 	Configs configdoc.ConfigStore
@@ -89,6 +90,22 @@ type Service struct {
 	Now func() time.Time
 	// Random draws revisions; nil means crypto/rand.
 	Random io.Reader
+	// InternalPasswords holds the internal password switch, which a write
+	// leaving a provider signing in turns off when it was never written;
+	// nil writes nothing.
+	InternalPasswords settings.SettingsStore
+	// SignIn is whether browser sign-in can exist (accessapi.Settings.
+	// SignInAvailable): without it no provider signs anyone in, so none
+	// turns internal passwords off.
+	SignIn bool
+}
+
+// SignsIn reports whether p signs anyone in under g when browser sign-in
+// can exist (signIn). It is the one predicate both the internal password
+// default (Apply) and sign-in's federated provider read, so the switch a
+// write turns off is never turned back on by the next login (OAUTH-02).
+func SignsIn(g accessapi.OAuthGeneral, p accessapi.OAuthProvider, signIn bool) bool {
+	return signIn && g.EnableIntegration && p.Enabled
 }
 
 type storedGeneral struct {
@@ -341,7 +358,44 @@ func (s Service) Apply(ctx context.Context, ch accessapi.OAuthChange) (accessapi
 			return accessapi.OAuthResult{}, fmt.Errorf("oauth: delete provider %s: %w", name, err)
 		}
 	}
+	if p.writeGen || len(p.puts) > 0 {
+		if err := s.defaultInternalPasswordsOff(ctx); err != nil {
+			return accessapi.OAuthResult{}, err
+		}
+	}
 	return p.result, nil
+}
+
+// defaultInternalPasswordsOff writes the internal password switch off when
+// the settings now written leave a provider signing in and the switch was
+// never written: "Enabling OAuth disables internal password authentication
+// by default" (JFrog's OAuth SSO page), as ldap.Service does for LDAP. An
+// administrator's own value, on or off, is kept. Turning it back on once no
+// provider signs in is the authenticator's and LDAP's force-on (ID-02),
+// which count the same providers through SignsIn. It joins the write's
+// transaction, so both commit or roll back together.
+func (s Service) defaultInternalPasswordsOff(ctx context.Context) error {
+	if s.InternalPasswords == nil {
+		return nil
+	}
+	gen, all, err := s.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(all, func(p accessapi.OAuthProvider) bool { return SignsIn(gen, p, s.SignIn) }) {
+		return nil
+	}
+	var on bool
+	switch err := s.InternalPasswords.Get(ctx, settings.SettingBasicAuthEnabled, &on); {
+	case err == nil:
+		return nil
+	case !errors.Is(err, kernel.ErrNotFound):
+		return fmt.Errorf("oauth: read the internal password switch: %w", err)
+	}
+	if err := s.InternalPasswords.Put(ctx, settings.SettingBasicAuthEnabled, false); err != nil {
+		return fmt.Errorf("oauth: turn internal password login off: %w", err)
+	}
+	return nil
 }
 
 func (s Service) putGeneral(ctx context.Context, g accessapi.OAuthGeneral) error {

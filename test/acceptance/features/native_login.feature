@@ -53,3 +53,23 @@ Feature: Native clients share optional browser approval
   Scenario: A transient SAML user is refused native approval with a message
     Given the registry supports native browser approval through SAML without user creation
     Then a transient SAML user is refused native approval with a message
+
+  @npm @oauth
+  Scenario: npm web login approves through OpenID Connect sign-in
+    Given the registry supports native browser approval through OpenID Connect sign-in
+    And the npm client can reach the registry
+    When npm completes browser approval and uses its stored credential
+    Then the native approval token preserves permissions and is revocable
+
+  @terraform @oauth
+  Scenario: Terraform login.v1 approves through OpenID Connect sign-in
+    Given the registry supports native browser approval through OpenID Connect sign-in
+    And the npm client can reach the registry
+    And terraform is available
+    When Terraform completes browser approval and initializes a protected backend
+    Then the native approval token preserves permissions and is revocable
+
+  @oauth
+  Scenario: A transient OAuth user is refused native approval with a message
+    Given the registry supports native browser approval through OpenID Connect sign-in without stored users
+    When an OpenID Connect sign-in is refused native approval with a message
