@@ -4,6 +4,7 @@ package operations
 
 // Table lists every operation of the bundled specs, sorted by pattern and method.
 var Table = []Operation{
+	{Service: "access", Method: "DELETE", Pattern: "/access/api/v1/auth/mfa/{username}/status", OperationID: "resetUserMFA", Cost: "expensive", Idempotency: "natural"},
 	{Service: "access", Method: "PUT", Pattern: "/access/api/v1/aws/iam_role", OperationID: "putAwsIamRole", Cost: "expensive", Idempotency: "natural"},
 	{Service: "access", Method: "DELETE", Pattern: "/access/api/v1/aws/iam_role/{username}", OperationID: "deleteAwsIamRole", Cost: "expensive", Idempotency: "natural"},
 	{Service: "access", Method: "GET", Pattern: "/access/api/v1/aws/iam_role/{username}", OperationID: "getAwsIamRole", Cost: "ordinary", Idempotency: "safe"},

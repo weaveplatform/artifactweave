@@ -43,6 +43,14 @@ var ErrBasicAuthDisabled = apierror.New(http.StatusUnauthorized,
 var ErrClearTextPassword = apierror.New(http.StatusUnauthorized,
 	"Only encrypted passwords are accepted; send the encrypted password instead of the clear-text password")
 
+// ErrMFARequired answers a password, or an encrypted password, that verified
+// for a user while MFA is on: only tokens authenticate API requests then.
+// The status and message are 7.161.26's
+// (SecurityServiceImpl.assertUserAllowedToLoginWithMfaEnabled; research 44,
+// XR-22).
+var ErrMFARequired = apierror.New(http.StatusForbidden,
+	"When multi-factor authentication is enabled only bearer token is accepted")
+
 // BasicAuthEnabled reports whether internal passwords log in over HTTP
 // Basic: Access's security.authentication.basic-authentication-enabled,
 // whose UI checkbox is "Disable Internal Password Login". It governs
@@ -102,6 +110,23 @@ func WithUIRequest(ctx context.Context) context.Context {
 
 func uiRequest(ctx context.Context) bool {
 	on, _ := ctx.Value(uiRequestKey{}).(bool)
+	return on
+}
+
+type approvalLoginKey struct{}
+
+// WithApprovalLogin marks ctx as the sign-in of a page that runs its own MFA
+// code step after the password: the native approval page and the enrolment
+// page. Basic then returns the principal while MFA is on, and the page's
+// session decides. Only the access module's own Authenticate closures call
+// it. It is not WithUIRequest: a client sets that with a header or a path,
+// and no request the HTTP middleware authenticates may ever carry this.
+func WithApprovalLogin(ctx context.Context) context.Context {
+	return context.WithValue(ctx, approvalLoginKey{}, true)
+}
+
+func approvalLogin(ctx context.Context) bool {
+	on, _ := ctx.Value(approvalLoginKey{}).(bool)
 	return on
 }
 
@@ -324,6 +349,17 @@ func (a *Authenticator) recordFailure(ctx context.Context, name string) {
 		return
 	}
 	_, _ = a.users.RecordFailedLogin(ctx, name, lock.LoginAttempts)
+}
+
+// RecordFailedCode counts a wrong MFA code as a wrong password counts, toward
+// the lock policy and the name's login suspension (research 44, XR-20): six
+// digits are guessable without that limit. Best effort, as recordFailure.
+func (a *Authenticator) RecordFailedCode(ctx context.Context, name string) {
+	name = model.FoldUsername(name)
+	a.recordFailure(ctx, name)
+	if set, ok := a.suspension(ctx); ok {
+		a.suspended.fail(name, a.now(), set)
+	}
 }
 
 // accept finishes a login whose password verified: it applies the

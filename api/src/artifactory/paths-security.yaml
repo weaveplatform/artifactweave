@@ -680,11 +680,13 @@ components:
           format: date-time
           type: string
         mfaStatus:
-          description: Optional within this object. Server-owned multi-factor state. Always NONE.
+          description: Optional within this object. Server-owned multi-factor state, as 7.161.26's UserMFAStatus
+            spells it. NONE while mfa.enabled is off or for a user of an SSO realm; ENROLL while the user has
+            no confirmed authenticator; VERIFY once enrolled. Ignored on write.
           enum:
           - NONE
-          - ENABLED
-          - DISABLED
+          - ENROLL
+          - VERIFY
           type: string
         name:
           description: Optional within this object. User name, the identifier. Must equal the path parameter on

@@ -205,6 +205,7 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 			Enabled: true, Origin: "https://login.example.com", SessionIdle: 45 * time.Minute, SessionLifetime: 12 * time.Hour,
 		},
 		Token:        Token{AllowBasicAuth: true},
+		MFA:          MFA{Enabled: true},
 		Deploy:       Deploy{EnforceIdenticalChecksumDeploy: true},
 		Environments: Environments{GlobalLimit: 30},
 		AQLTimeout:   AQLTimeout{Query: 10 * time.Minute, Streamed: time.Hour},
