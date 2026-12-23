@@ -602,3 +602,37 @@ func TestAccNativeLoginMFASSOExemptSQL(t *testing.T) {
 		sqltest.WithKeyring(keys),
 	)
 }
+
+// TestAccCrowdLoginMFA runs against the Crowd model, through the runtime as
+// serve opens it with mfa.enabled on: a correct Crowd password over Basic
+// publishes the user and answers 403 with XR-22's message, since the Crowd password check passes
+// the same authn policy point as internal and LDAP passwords (decision 21);
+// a wrong one still answers 401 and counts toward the lock policy; and an
+// access token is unaffected.
+func TestAccCrowdLoginMFA(t *testing.T) {
+	forBackends(t, func(t *testing.T, backend string) {
+		cfg := ldapWorldConfig(t, backend)
+		cfg.MFA.Enabled = true
+		w := openCrowdLoginConfig(t, cfg, backend, false)
+		w.crowdSettings(nil)
+		body := w.call(http.MethodGet, crowdFile, w.crowdUser("alice"), "", http.StatusForbidden)
+		if !strings.Contains(body, "only bearer token is accepted") {
+			t.Fatalf("Crowd Basic refusal: %s", body)
+		}
+		if w.model.Calls("authentication") == 0 {
+			t.Fatal("Crowd was never asked: the 403 proves nothing about its path")
+		}
+		// The verified sign-in is published before the refusal, as an LDAP
+		// one is, so the user exists to enrol.
+		if u := w.user("alice"); u.Realm != "crowd" {
+			t.Fatalf("alice: %+v", u)
+		}
+		w.call(http.MethodGet, crowdFile, w.crowdUser("bob"), "", http.StatusForbidden)
+		w.call(http.MethodGet, crowdFile, basic("bob", "wrong"), "", http.StatusUnauthorized)
+		if n := w.user("bob").FailedLogins; n != 1 {
+			t.Fatalf("a refused Crowd password counted %d failures, want 1", n)
+		}
+		w.call(http.MethodGet, crowdFile, w.token, "", http.StatusOK)
+		w.noSecrets()
+	})
+}
