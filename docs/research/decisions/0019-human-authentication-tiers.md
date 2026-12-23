@@ -409,6 +409,17 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
     mock-oauth2-server in a container as an independent OpenID Provider. A vendor IdP
     container was rejected as heavy and needing its login form scraped
     ([infraweave research 36 § 4.1](https://github.com/weaveplatform/infraweave/blob/294748e808148690af4cd7d2be3db68a32c07b1f/docs/research/reference/36-identity-provider-integration.md)).
+- P21 settings lifecycle, proven with the real Terraform CLI and the pinned providers
+  ([QUA-02](https://github.com/weaveplatform/artifactweave/issues/2636)): the
+  `enterprise-authentication` scenario applies `platform_saml_settings`,
+  `artifactory_oauth_settings`, `platform_crowd_settings` and `platform_http_sso_settings`,
+  all disabled, updates one field of each, plans empty, imports each by its documented ID
+  and destroys them, in the Terraform provider conformance job. The import's plan may
+  differ only in the Crowd password and the OAuth client secret, which the server never
+  returns and the providers keep from state. After the destroy SAML answers 404, OAuth
+  reads disabled with no provider, and Crowd and HTTP SSO keep their values, as their
+  providers send nothing on delete; no response, log or data file holds either secret.
+  This proves the settings, not sign-in, which the tickets above prove.
 - P22: real SCIM provider create/update/group-sync/deactivate flows and resulting access
   and token revocation checks.
 
