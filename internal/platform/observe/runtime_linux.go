@@ -1,4 +1,4 @@
-package app
+package observe
 
 import (
 	"context"
@@ -10,10 +10,10 @@ import (
 )
 
 // OBS-04: Linux resident memory and file descriptors.
-func registerLinuxProcessMetrics(m metric.Meter) {
-	memory := appMetric(m.Int64ObservableGauge("artifactweave_process_resident_memory_bytes"))
-	fds := appMetric(m.Int64ObservableGauge("artifactweave_process_open_fds"))
-	appMetric(m.RegisterCallback(func(_ context.Context, observer metric.Observer) error {
+func registerLinuxProcess(m metric.Meter) {
+	memory := must(m.Int64ObservableGauge("artifactweave_process_resident_memory_bytes"))
+	fds := must(m.Int64ObservableGauge("artifactweave_process_open_fds"))
+	must(m.RegisterCallback(func(_ context.Context, observer metric.Observer) error {
 		if resident, ok := residentBytes(); ok {
 			observer.ObserveInt64(memory, resident)
 		}

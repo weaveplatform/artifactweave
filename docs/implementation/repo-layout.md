@@ -229,12 +229,11 @@ their main packages, outside the gate until it is extracted or the exclusions na
 
 The code departs from the architecture of [decision 0044](../research/decisions/0044-modular-monolith-migration.md)
 and its [target tree](../research/architecture-options/5-modular-monolith.md#full-package-tree)
-in three places. Each is tracked, and new code must not add to them.
+in two places. Each is tracked, and new code must not add to them.
 
 | Drift | Where the code is | Where the architecture puts it | Tracked by |
 |---|---|---|---|
 | Health probes | `configuration/adapters/http/system.go` serves readiness and liveness | the `operations` module, which owns health | DRIFT-01, with P38 |
-| Metric collectors | `internal/app/metrics_db.go` and `metrics_runtime*.go` define and register collectors in the composition root | `platform/observe` | DRIFT-02 |
 | Rules in module roots | the `federation`, `retention`, `artifacts`, `releases`, `access`, `configuration` and `notifications` roots hold rules beside their constructors and bindings (in `access`, inside some `bind_*.go` files and `module.go`) | `<module>/core`, with a layout guard | DRIFT-03b, DRIFT-03c, DRIFT-03d, DRIFT-03e, DRIFT-03f, DRIFT-03g; guarded by `TestUnitModuleRootsHoldNoRules` |
 
 ## Package documentation

@@ -1,6 +1,6 @@
 //go:build !unix
 
-package app
+package observe
 
 import "go.opentelemetry.io/otel/metric"
 

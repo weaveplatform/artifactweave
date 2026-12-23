@@ -1,7 +1,7 @@
 //go:build !linux
 
-package app
+package observe
 
 import "go.opentelemetry.io/otel/metric"
 
-func registerLinuxProcessMetrics(metric.Meter) {}
+func registerLinuxProcess(metric.Meter) {}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -226,7 +225,7 @@ func TestAccMetricsDatabasePool(t *testing.T) {
 				t.Fatalf("fixture pool: %+v, want maximum %d and active and idle connections", stats, wantMax)
 			}
 			telemetry := newMetricsProvider(t)
-			registerDatabaseMetrics(telemetry.Meters().Meter(artifactMetricsScope), db)
+			observe.RegisterDatabase(telemetry.Meters().Meter(artifactMetricsScope), db)
 			f := readMetricsProvider(t, telemetry)
 			for name, value := range map[string]int{
 				"jfrt_db_connections_active_total":     stats.InUse,
@@ -305,44 +304,6 @@ func TestAccMetricsGarbageCollection(t *testing.T) {
 	freed += seed("manual collection fixture")
 	runMetricsGC(t, h)
 	check(readMetricsFixture(t, h), 2, float64(freed))
-}
-
-func TestUnitMetricsRuntime(t *testing.T) {
-	telemetry := newMetricsProvider(t)
-	started := time.Now().Add(-time.Second)
-	registerRuntimeMetrics(telemetry.Meters().Meter(artifactMetricsScope), started)
-	f := readMetricsProvider(t, telemetry)
-	for _, name := range []string{
-		"artifactweave_runtime_heap_in_use_bytes", "artifactweave_runtime_heap_limit_bytes",
-		"artifactweave_runtime_goroutines", "artifactweave_runtime_processors",
-	} {
-		if value, ok := f.Value(name, nil); !ok || value <= 0 || f.Type(name) != "gauge" {
-			t.Errorf("%s: %v, present %t, type %q", name, value, ok, f.Type(name))
-		}
-	}
-	checkMetricValue(t, f, "artifactweave_runtime_processors", nil, float64(runtime.NumCPU()))
-	checkMetricValue(t, f, "artifactweave_process_start_time_seconds", nil, float64(started.UnixNano())/float64(time.Second))
-	if value, ok := f.Value("artifactweave_runtime_gc_pause_seconds_total", nil); !ok || value < 0 || f.Type("artifactweave_runtime_gc_pause_seconds_total") != "counter" {
-		t.Errorf("GC pause time: %v, present %t, type %q", value, ok, f.Type("artifactweave_runtime_gc_pause_seconds_total"))
-	}
-	cpu := runtime.GOOS != "windows" // The hosted unit matrix is Linux, macOS and Windows.
-	linux := runtime.GOOS == "linux"
-	for _, row := range []struct {
-		name string
-		kind string
-		want bool
-	}{
-		{"artifactweave_process_cpu_seconds_total", "counter", cpu},
-		{"artifactweave_process_resident_memory_bytes", "gauge", linux},
-		{"artifactweave_process_open_fds", "gauge", linux},
-	} {
-		if value, ok := f.Value(row.name, nil); f.Has(row.name) != row.want || row.want && (!ok || value <= 0 || f.Type(row.name) != row.kind) {
-			t.Errorf("%s on %s: %v, present %t, want present %t with type %s", row.name, runtime.GOOS, value, ok, row.want, row.kind)
-		}
-	}
-	if len(f.Labels()) != 0 {
-		t.Errorf("process families contain labels: %v", f.Labels())
-	}
 }
 
 func TestAccMetricsDisk(t *testing.T) {

@@ -1,6 +1,6 @@
 //go:build unix
 
-package app
+package observe
 
 import (
 	"context"
@@ -12,8 +12,8 @@ import (
 
 // OBS-04: Unix process CPU time.
 func registerProcessCPU(m metric.Meter) {
-	cpu := appMetric(m.Float64ObservableCounter("artifactweave_process_cpu_seconds_total"))
-	appMetric(m.RegisterCallback(func(_ context.Context, observer metric.Observer) error {
+	cpu := must(m.Float64ObservableCounter("artifactweave_process_cpu_seconds_total"))
+	must(m.RegisterCallback(func(_ context.Context, observer metric.Observer) error {
 		var stats syscall.Rusage
 		if err := syscall.Getrusage(syscall.RUSAGE_SELF, &stats); err == nil {
 			total := stats.Utime.Nano() + stats.Stime.Nano()
