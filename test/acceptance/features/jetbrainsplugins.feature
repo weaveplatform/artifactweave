@@ -1,4 +1,4 @@
-@jetbrainsplugins
+@jetbrainsplugins @client_images
 Feature: JetBrains IDE installs from a native remote Marketplace repository
   The pinned IntelliJ IDEA client uses the documented Marketplace host setting and
   installs a compatible plugin without credentials, through an explicit

@@ -1,4 +1,4 @@
-@chef
+@chef @client_images
 Feature: Knife publishes and installs Chef cookbooks through native Supermarket metadata
 
   Scenario Outline: Knife publishes, installs dependencies and unshares a cookbook

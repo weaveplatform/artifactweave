@@ -1,4 +1,4 @@
-@hex
+@hex @client_images
 Feature: Signed Hex registry with Mix
   A Hex client verifies registry metadata and fetches an unchanged upstream
   decimal tarball through the native endpoint.

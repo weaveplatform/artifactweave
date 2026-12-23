@@ -1191,3 +1191,62 @@ func TestUnitInterruptedForcedResetRequiresNewApproval(t *testing.T) {
 		})
 	}
 }
+
+// A backup can capture the origin while a member's ordinary full sync has
+// applied its snapshot but not yet pulled what follows. After the restore,
+// that catch-up pull answers DIVERGED. Only an operator reset recovers the
+// member, so the run must fail with the receiver's message, as a refused
+// snapshot does. Retried instead, it held the stream flagged and swallowed
+// every later automatic request from the origin (#2647).
+func TestUnitCatchUpDivergenceFailsTheRun(t *testing.T) {
+	w, a, b := pushed(t)
+	a.put("base", "at backup")
+	a.run(streamsync.SendKind)
+	var run model.FullSyncRun
+	a = restorePoint(t, w, a, func(ctx context.Context) error {
+		for i := range 3 {
+			if _, err := a.kind.Commit(ctx, a.engine, stream, streamtest.Change{Type: streamtest.Put, Key: fmt.Sprint("late-", i), Value: "after backup"}, nil); err != nil {
+				return err
+			}
+		}
+		if err := a.engine.Dispatch(ctx, b.id, stream); err != nil {
+			return err
+		}
+		var err error
+		if run, err = b.engine.FullSync(ctx, a.id, stream, false); err != nil {
+			return err
+		}
+		// The snapshot is served; the origin is cut off before the pull
+		// that follows it.
+		w.onSnapshot = func(string) {
+			w.onSnapshot = nil
+			w.faults.down[a.id] = true
+		}
+		if err := b.engine.Resync(ctx, a.id, stream); err == nil {
+			return errors.New("the catch-up pull reached the cut-off origin")
+		}
+		return nil
+	})
+	delete(w.faults.down, a.id)
+	ctx := t.Context()
+	if r := must(b.store.Federation().FullSync(ctx, run.ID)); r.Status.Terminal() || r.Phase != model.FullSyncStream {
+		t.Fatalf("run before the restored origin answers %+v, want one catching up", r)
+	}
+	before := b.state(a)
+	b.run(streamsync.FullSyncKind)
+	failed := must(b.store.Federation().FullSync(ctx, run.ID))
+	m := must(b.store.Outbox().Applied(ctx, a.id, stream))
+	if failed.Status != retentionapi.RunFailed || failed.Finished.IsZero() || m.DivergedAt.IsZero() ||
+		!strings.Contains(m.DivergedMessage, "which the peer does not hold") || failed.Message != m.DivergedMessage {
+		t.Fatalf("catch-up divergence: run %+v, marker %+v", failed, m)
+	}
+	if len(b.resyncs()) != 0 || !equalItems(b.state(a).Items, before.Items) {
+		t.Fatalf("failed run left flags %+v or changed items %v", b.resyncs(), b.state(a).Items)
+	}
+	// The origin's next automatic request starts a run of its own, which
+	// is refused at the snapshot with the same message.
+	next := resyncPeer(t, a, b, false)
+	if next.ID == run.ID || next.Status != retentionapi.RunFailed || next.Message != m.DivergedMessage {
+		t.Fatalf("automatic request after the failed run: %+v", next)
+	}
+}

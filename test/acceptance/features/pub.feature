@@ -1,4 +1,4 @@
-@pub
+@pub @client_images
 Feature: Dart pub uses native repositories
   The pinned Dart 3.10.0 client publishes and resolves controlled packages
   through the documented hosted v2 protocol.

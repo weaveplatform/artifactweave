@@ -1,3 +1,4 @@
+@client_images
 Feature: npm search, login and logout, and the JFrog CLI's npm configuration
   npm search reads the package index each deploy keeps current, so a package
   is found once its publish commits, filtered by what the caller may read.

@@ -1,4 +1,4 @@
-@cocoapods
+@cocoapods @client_images
 Feature: Native CocoaPods CDN repositories
   A pinned pod client resolves a package and its archive through ArtifactWeave.
 

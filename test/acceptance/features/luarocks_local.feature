@@ -1,4 +1,4 @@
-@luarocks
+@luarocks @client_images
 Feature: Native LuaRocks upload and install on a local repository
   A rockspec and source rock uploaded by LuaRocks appear in the manifest and
   can be installed by the same client at a pinned or latest version. The client

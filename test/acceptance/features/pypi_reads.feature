@@ -1,4 +1,4 @@
-@pypi
+@pypi @client_images
 Feature: PyPI clients install the exact published distributions
   Wheels and source distributions install into fresh virtual environments
   through both negotiated forms of the simple index.
