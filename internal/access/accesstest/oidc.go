@@ -226,6 +226,9 @@ func (p *OIDCProvider) discovery(w http.ResponseWriter, _ *http.Request) {
 		"token_endpoint":                        u + "/token",
 		"userinfo_endpoint":                     u + "/userinfo",
 		"jwks_uri":                              u + "/jwks",
+		"end_session_endpoint":                  u + "/logout",
+		"backchannel_logout_supported":          true,
+		"backchannel_logout_session_supported":  true,
 		"id_token_signing_alg_values_supported": []string{"RS256"},
 		"response_types_supported":              []string{"code"},
 		"subject_types_supported":               []string{"public"},
@@ -437,6 +440,30 @@ func (p *OIDCProvider) idToken(g *grant) (string, error) {
 		}
 	}
 	return sign(alg, signer, claims)
+}
+
+// LogoutToken is a back-channel logout token (OpenID Connect Back-Channel
+// Logout 1.0, section 2.4) for the client aud, signed with the current
+// key: iss, aud, iat, a two-minute exp, a fresh jti and the logout event,
+// then claims, where a nil value removes the claim. A test sets sub and
+// sid, or reuses a jti.
+func (p *OIDCProvider) LogoutToken(aud string, claims map[string]any) (string, error) {
+	now := time.Now()
+	all := map[string]any{
+		"iss": p.URL(), "aud": aud, "iat": now.Unix(), "exp": now.Add(2 * time.Minute).Unix(), "jti": randomToken(),
+		"events": map[string]any{"http://schemas.openid.net/event/backchannel-logout": map[string]any{}},
+	}
+	for k, v := range claims {
+		if v == nil {
+			delete(all, k)
+			continue
+		}
+		all[k] = v
+	}
+	p.mu.Lock()
+	signer := p.keys[len(p.keys)-1]
+	p.mu.Unlock()
+	return sign("RS256", signer, all)
 }
 
 // sign serializes claims as a compact JWS: RS256 with go-jose under the

@@ -20,6 +20,7 @@ type fakeLogin struct {
 	ssoErr                error
 	logout                string
 	ended                 bool
+	providerEnded         []accessapi.ExternalProvider
 	begun, cancelled      []string
 	completed, ssoSession string
 }
@@ -60,6 +61,13 @@ func (f *fakeLogin) FinishSSO(context.Context, string, string) (accessapi.Native
 func (f *fakeLogin) EndSession(_ context.Context, _, _, _, ssoSession string) (string, bool, error) {
 	f.ssoSession = ssoSession
 	return f.logout, f.ended, f.err
+}
+
+func (f *fakeLogin) EndProviderSessions(p accessapi.ExternalProvider, match func(accessapi.SSOSession) bool) int {
+	if match(accessapi.SSOSession{Provider: p}) {
+		f.providerEnded = append(f.providerEnded, p)
+	}
+	return len(f.providerEnded)
 }
 
 func (f *fakeLogin) Poll(context.Context, string, string) (accessapi.IssuedToken, error) {
