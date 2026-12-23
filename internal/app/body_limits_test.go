@@ -325,6 +325,7 @@ func operationBodyRoutes() map[string]bodyRoute {
 			"internal/access/adapters/oidcidp",
 			"TestUnitOAuthLoginBackchannelLogout",
 		),
+		"POST /ui/mfa": loginForm,
 		"POST /artifactory/api/npm/{repoKey}/-/v1/login": boundedBody(
 			"npmLoginBodyLimit",
 			"internal/access/adapters/http/login",

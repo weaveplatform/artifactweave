@@ -117,8 +117,8 @@ func TestUnitNew(t *testing.T) {
 		t.Fatal(err)
 	}
 	api := m.API()
-	if unset := contracts(api); !reflect.DeepEqual(unset, []string{"Authenticator", "Tokens", "TokenKeys", "NativeLogin", "External"}) {
-		t.Errorf("without services, nil contracts = %v; want [Authenticator Tokens TokenKeys NativeLogin External]", unset)
+	if unset := contracts(api); !reflect.DeepEqual(unset, []string{"Authenticator", "Tokens", "TokenKeys", "NativeLogin", "External", "MFA", "MFAPage"}) {
+		t.Errorf("without services, nil contracts = %v; want [Authenticator Tokens TokenKeys NativeLogin External MFA MFAPage]", unset)
 	}
 	if api.Authenticator != nil || api.Tokens != nil {
 		t.Error("an absent service is a non-nil interface")
@@ -128,9 +128,10 @@ func TestUnitNew(t *testing.T) {
 	}
 
 	// External is bound only when app registers providers
-	// (TestUnitModuleExternalBinding).
-	if unset := contracts(newWorld(t).api); !reflect.DeepEqual(unset, []string{"External"}) {
-		t.Errorf("with services, nil contracts = %v; want [External]", unset)
+	// (TestUnitModuleExternalBinding), MFAPage only while mfa.enabled is on
+	// (TestUnitModuleMFABinding).
+	if unset := contracts(newWorld(t).api); !reflect.DeepEqual(unset, []string{"External", "MFAPage"}) {
+		t.Errorf("with services, nil contracts = %v; want [External MFAPage]", unset)
 	}
 }
 

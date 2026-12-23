@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/url"
 	"sync"
@@ -20,7 +21,45 @@ const (
 	approvalLifetime = 2 * time.Minute
 	codeLifetime     = time.Minute
 	maxApprovals     = 1024
+	// maxWrongCodes is the wrong MFA codes one approval or enrolment
+	// session takes before it is cancelled [I]: the lock policy counts each
+	// too (research 44, XR-20), but a lock may be off.
+	maxWrongCodes = 5
 )
+
+// MFAState is what a password sign-in needs before it signs anybody in
+// (research 44, XR-23).
+type MFAState int
+
+const (
+	// MFAOff is no code: the password suffices.
+	MFAOff MFAState = iota
+	// MFAEnrol is a user who must enrol first; the page refuses with
+	// accessapi.ErrNativeMFAEnroll.
+	MFAEnrol
+	// MFACode is a code from the user's authenticator, which must verify.
+	MFACode
+)
+
+// mfaGate is how check applies MFA to the principal it checks.
+type mfaGate int
+
+const (
+	// mfaEnforced refuses a principal whose code is required unless the
+	// approval's verified MFA user is that principal: consent, redemption
+	// and the final check of a code step.
+	mfaEnforced mfaGate = iota
+	// mfaPending reports that a code is required instead of refusing: the
+	// password step, and the recheck before a code is used.
+	mfaPending
+	// mfaSSO applies no code: a SAML or OAuth sign-in relies on its IdP's
+	// MFA (research 44, XR-23; decisions 2 and 21).
+	mfaSSO
+)
+
+// errMFAUnbound refuses every password sign-in of a service built without
+// Deps.MFARequired: a missing policy must never read as "no code needed".
+var errMFAUnbound = errors.New("native login: no MFA policy is bound")
 
 // Repository describes an npm repository in the caller's guarded transaction.
 // Its binding includes the immutable incarnation and current owner; the service
@@ -57,6 +96,14 @@ type Deps struct {
 	// (research 44, XR-11). The access module fills both; zero ends a
 	// session at once.
 	SessionIdle, SessionLifetime time.Duration
+	// MFARequired is what a password sign-in by the principal needs
+	// (federated.MFA.Required), in the transaction ctx carries. An error
+	// refuses the sign-in. Nil refuses every password sign-in.
+	MFARequired func(context.Context, kernel.Principal) (MFAState, error)
+	// VerifyMFA verifies and uses a code for user (federated.MFA.Verify),
+	// in its own guarded transaction; it is called outside any transaction
+	// and with the mutex released. Nil verifies nothing.
+	VerifyMFA func(ctx context.Context, user, code string) (bool, error)
 }
 
 type approval struct {
@@ -69,6 +116,13 @@ type approval struct {
 	// sso is the key (cookie digest) of the browser SSO session that signed
 	// this approval in, or "" for a password sign-in or none.
 	sso string
+	// pending is a password sign-in waiting for its MFA code; principal
+	// stays empty until the code verifies. mfaUser is the folded name of the
+	// user whose code verified: a code verified for one account never
+	// passes the gate for another. wrongCodes counts toward maxWrongCodes.
+	pending    kernel.Principal
+	mfaUser    string
+	wrongCodes int
 }
 
 // Service owns bounded approvals. It starts no goroutines. Short map operations
@@ -99,6 +153,12 @@ func New(d Deps) *Service {
 	}
 	if d.SSO == nil {
 		d.SSO = noProviders{}
+	}
+	if d.MFARequired == nil {
+		d.MFARequired = func(context.Context, kernel.Principal) (MFAState, error) { return MFAOff, errMFAUnbound }
+	}
+	if d.VerifyMFA == nil {
+		d.VerifyMFA = func(context.Context, string, string) (bool, error) { return false, nil }
 	}
 	return &Service{
 		d: d, entries: make(map[string]*approval),
@@ -171,7 +231,7 @@ func (s *Service) current(browser string) (*approval, error) {
 func (s *Service) page(a *approval) accessapi.NativePage {
 	p := accessapi.NativePage{
 		Session: a.cookie, CSRF: a.csrf, User: a.principal.Name, Client: a.request.Kind, Repository: a.request.Repository,
-		Approved: a.approved, Browser: a.browser,
+		Approved: a.approved, Browser: a.browser, MFARequired: a.pending.Name != "" && a.principal.Name == "",
 	}
 	if bs := s.sessions[a.sso]; a.sso != "" && bs != nil {
 		p.Provider = bs.sso.Provider
@@ -193,46 +253,93 @@ func (s *Service) claim(browser, cookie, csrf string) (*approval, error) {
 	return a, nil
 }
 
-func (s *Service) check(ctx context.Context, a *approval) (kernel.Principal, error) {
+// check rechecks a's principal under the guard: identity, eligibility, MFA
+// as gate says, and the npm repository's binding and visibility. code
+// reports, for mfaPending, that a code is required before the principal may
+// be signed in.
+func (s *Service) check(ctx context.Context, a *approval, gate mfaGate) (p kernel.Principal, code bool, err error) {
 	if err := s.d.Guard(ctx); err != nil {
-		return kernel.Principal{}, fmt.Errorf("native login authority: %w", err)
+		return kernel.Principal{}, false, fmt.Errorf("native login authority: %w", err)
 	}
 	if !s.d.Now().Before(a.expires) {
-		return kernel.Principal{}, accessapi.ErrNativeLogin
+		return kernel.Principal{}, false, accessapi.ErrNativeLogin
 	}
-	p, err := s.d.Auth.Current(ctx, a.principal)
+	p, err = s.d.Auth.Current(ctx, a.principal)
 	if err != nil {
-		return kernel.Principal{}, fmt.Errorf("native login current identity: %w", err)
+		return kernel.Principal{}, false, fmt.Errorf("native login current identity: %w", err)
 	}
 	if p.Anonymous || !p.Password {
-		return kernel.Principal{}, accessapi.ErrNativeLogin
+		return kernel.Principal{}, false, accessapi.ErrNativeLogin
 	}
 	// An external provider's sign-in publishes a password principal with
 	// its revision proof, so it passes above. A transient user, which a
 	// provider without auto-creation signs in, is refused (decision 13).
 	if p.Identity != kernel.IdentityStored {
-		return kernel.Principal{}, accessapi.ErrNativeTransient
+		return kernel.Principal{}, false, accessapi.ErrNativeTransient
 	}
 	if err := s.d.Eligible(ctx, p); err != nil {
-		return kernel.Principal{}, fmt.Errorf("native login browser eligibility: %w", err)
+		return kernel.Principal{}, false, fmt.Errorf("native login browser eligibility: %w", err)
+	}
+	if code, err = s.mfa(ctx, a, p, gate); err != nil {
+		return kernel.Principal{}, false, err
 	}
 	if a.request.Kind == "npm" {
 		binding, err := s.d.Repository(ctx, a.request.Repository)
 		if err != nil {
-			return kernel.Principal{}, fmt.Errorf("native login current repository: %w", err)
+			return kernel.Principal{}, false, fmt.Errorf("native login current repository: %w", err)
 		}
 		if binding != a.binding {
-			return kernel.Principal{}, accessapi.ErrNativeLogin
+			return kernel.Principal{}, false, accessapi.ErrNativeLogin
 		}
 		decider, err := s.d.Authorizer.For(ctx, p)
 		if err != nil {
-			return kernel.Principal{}, fmt.Errorf("native login permissions: %w", err)
+			return kernel.Principal{}, false, fmt.Errorf("native login permissions: %w", err)
 		}
 		if !decider.IsRepoVisible(accessapi.Repo{Key: binding.Key, Class: binding.Class}) {
-			return kernel.Principal{}, accessapi.ErrNativeLogin
+			return kernel.Principal{}, false, accessapi.ErrNativeLogin
 		}
 	}
-	return p, nil
+	return p, code, nil
+}
+
+// mfa is check's MFA gate. Never turn recorded MFA into a bypass: a password
+// principal MFA covers reaches consent only with a code verified for that
+// same user, every unknown answer refuses, and so does any error from the
+// policy, so a store fault cannot read as "no code needed". It runs on
+// every recheck, so a reset or an enrolment between sign-in and consent is
+// seen there.
+func (s *Service) mfa(ctx context.Context, a *approval, p kernel.Principal, gate mfaGate) (bool, error) {
+	if gate == mfaSSO {
+		return false, nil
+	}
+	state, err := s.d.MFARequired(ctx, p)
+	if err != nil {
+		return false, fmt.Errorf("native login MFA: %w", err)
+	}
+	switch state {
+	case MFAOff:
+		return false, nil
+	case MFACode:
+		if gate == mfaPending {
+			return true, nil
+		}
+		if a.mfaUser == "" || a.mfaUser != accessapi.FoldUsername(p.Name) {
+			return false, accessapi.ErrNativeLogin
+		}
+		return false, nil
+	case MFAEnrol:
+		return false, accessapi.ErrNativeMFAEnroll
+	}
+	return false, accessapi.ErrNativeLogin
+}
+
+// gateOf is the MFA gate consent and redemption apply to a: none for an
+// approval an SSO session signed in, the code for a password sign-in.
+func gateOf(a *approval) mfaGate {
+	if a.sso != "" {
+		return mfaSSO
+	}
+	return mfaEnforced
 }
 
 // Login authenticates only the submitted password and rotates session and CSRF
@@ -243,13 +350,23 @@ func (s *Service) Login(ctx context.Context, browser, cookie, csrf, name, passwo
 		return accessapi.NativePage{}, err
 	}
 	defer func() { s.mu.Lock(); a.busy = false; s.mu.Unlock() }()
+	// Every sign-in starts with no MFA pass: a code verified for an earlier
+	// sign-in on this approval never carries over to this one.
+	s.mu.Lock()
+	a.pending, a.mfaUser, a.wrongCodes = kernel.Principal{}, "", 0
+	candidate := *a
+	s.mu.Unlock()
 	p, err := s.d.Authenticate(ctx, name, password)
 	if err != nil {
 		return accessapi.NativePage{}, fmt.Errorf("native login credentials: %w", err)
 	}
-	candidate := *a
 	candidate.principal = p
-	err = s.d.Store.Tx(ctx, func(ctx context.Context) error { _, e := s.check(ctx, &candidate); return e })
+	var code bool
+	err = s.d.Store.Tx(ctx, func(ctx context.Context) error {
+		var e error
+		_, code, e = s.check(ctx, &candidate, mfaPending)
+		return e
+	})
 	if err != nil {
 		return accessapi.NativePage{}, fmt.Errorf("native login publication: %w", err)
 	}
@@ -265,6 +382,67 @@ func (s *Service) Login(ctx context.Context, browser, cookie, csrf, name, passwo
 	// that session, so the session's end must not unbind it.
 	s.unbind(a)
 	a.principal = p
+	if code {
+		// Nobody is signed in until the code verifies.
+		a.principal, a.pending = kernel.Principal{}, p
+	}
+	a.cookie, a.csrf = secret(), secret()
+	return s.page(a), nil
+}
+
+// VerifyMFA completes the pending password sign-in with a code. The pending
+// account is checked under the guard before any code is used, so a refusal
+// there uses no code and counts nothing; the code is verified once outside
+// any transaction and the mutex; and the account is checked again, with the
+// verified user as the gate's, before it is signed in. A refusal at that
+// second check cancels the approval but counts no wrong code: the code was
+// right.
+func (s *Service) VerifyMFA(ctx context.Context, browser, cookie, csrf, code string) (accessapi.NativePage, error) {
+	a, err := s.claim(browser, cookie, csrf)
+	if err != nil {
+		return accessapi.NativePage{}, err
+	}
+	defer func() { s.mu.Lock(); a.busy = false; s.mu.Unlock() }()
+	s.mu.Lock()
+	candidate := *a
+	s.mu.Unlock()
+	pending := candidate.pending
+	if pending.Name == "" || candidate.principal.Name != "" {
+		return accessapi.NativePage{}, accessapi.ErrNativeLogin
+	}
+	candidate.principal = pending
+	err = s.d.Store.Tx(ctx, func(ctx context.Context) error { _, _, e := s.check(ctx, &candidate, mfaPending); return e })
+	if err != nil {
+		return accessapi.NativePage{}, fmt.Errorf("native login MFA recheck: %w", err)
+	}
+	ok, err := s.d.VerifyMFA(ctx, pending.Name, code)
+	if err != nil {
+		return accessapi.NativePage{}, fmt.Errorf("native login MFA code: %w", err)
+	}
+	if !ok {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		a.wrongCodes++
+		if a.wrongCodes >= maxWrongCodes && s.entries[digest(browser)] == a {
+			delete(s.entries, digest(browser))
+		}
+		return accessapi.NativePage{}, accessapi.ErrNativeLogin
+	}
+	candidate.mfaUser = accessapi.FoldUsername(pending.Name)
+	err = s.d.Store.Tx(ctx, func(ctx context.Context) error { _, _, e := s.check(ctx, &candidate, mfaEnforced); return e })
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err != nil {
+		if s.entries[digest(browser)] == a {
+			delete(s.entries, digest(browser))
+		}
+		return accessapi.NativePage{}, fmt.Errorf("native login MFA publication: %w", err)
+	}
+	if s.entries[digest(browser)] != a || !s.d.Now().Before(a.expires) || a.principal.Name != "" ||
+		a.pending.Name != pending.Name || a.pending.PasswordRevision != pending.PasswordRevision {
+		return accessapi.NativePage{}, accessapi.ErrNativeLogin
+	}
+	a.mfaUser, a.principal, a.pending = candidate.mfaUser, pending, kernel.Principal{}
 	a.cookie, a.csrf = secret(), secret()
 	return s.page(a), nil
 }
@@ -369,7 +547,7 @@ func (s *Service) redeem(ctx context.Context, match func(*approval) bool, code b
 	}
 	var out accessapi.IssuedToken
 	err := s.d.Store.Tx(ctx, func(ctx context.Context) error {
-		p, err := s.check(ctx, selected)
+		p, _, err := s.check(ctx, selected, gateOf(selected))
 		if err != nil {
 			return err
 		}
