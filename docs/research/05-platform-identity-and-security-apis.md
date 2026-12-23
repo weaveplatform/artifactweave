@@ -487,7 +487,7 @@ padding (`cliSafe`, `internal/auth/token/jwt.go`; decision 0005, "As implemented
 | GET / POST / PUT / DELETE | `/access/api/v1/saml[/{name}]` | 200 / **201** / 204 | plus `/saml/general_settings` `{enable,certificateIsPresent}`; see [SAML settings](#saml-settings) and [SAML sign-in](#saml-sign-in) |
 | GET / POST / PUT | `/access/api/v1/ldap/settings` | 200 / **201** | plus `GET` and `DELETE /settings/{key}` (204); see [LDAP connections](#ldap-connections). `POST /settings/test` (LDAP-02) 204 or 400, see [LDAP login](#ldap-login); the group settings `/ldap/groups[/{name}]`, `strategy`, `search`, `import` and `{name}/refresh` (LDAP-03), see [LDAP groups](#ldap-groups) |
 | GET / PUT | `/access/api/v1/httpsso` | 200 | the five HTTP SSO settings, read by [HTTP SSO login](#http-sso-login) (HSSO-02); see [HTTP SSO settings](#http-sso-settings) |
-| GET / PUT | `/access/api/v1/crowd` | 200 | the Crowd settings, stored and inert until Crowd login lands (CRWD-01, P21); see [Crowd settings](#crowd-settings) |
+| GET / PUT | `/access/api/v1/crowd` | 200 | the Crowd settings (CRWD-01); enabling them signs Crowd users in (CRWD-02); see [Crowd settings](#crowd-settings) and [Crowd login](#crowd-login) |
 | GET / PUT | `/access/api/v1/config/security/authentication/basic_authentication_enabled` | 200 | `{"enabled":true}`; internal passwords only, see [internal password login](#internal-password-login) |
 | PUT / PATCH | `/access/api/v1/config/security/password_policy` | **204** | `{uppercase,lowercase,digit,special_char,length,not_match_old}`; PUT overwrites all, PATCH is partial; no body |
 | GET | `/access/api/v1/cert/root`, `/access/api/v1/cert/ca` | 200 | `text/plain`; currently 501, P38 |
@@ -1033,17 +1033,79 @@ Local rules, each **[I]** and listed on [#216](https://github.com/weaveplatform/
   settings that accepted it.
 - Both operations need an administrator, an administrator's token included, checked again
   inside the transaction that reads or writes the document.
-- **Stored and inert.** `enable_integration: true` is accepted and stored, and nothing reads
-  it: no login path asks Crowd, no provider is registered, and the internal password switch is
-  never written. JFrog's Crowd page says "Enabling Crowd disables internal password
-  authentication by default"; with Crowd inert that default would lock password users out, so
-  it waits for Crowd login (CRWD-02, [#2634](https://github.com/weaveplatform/artifactweave/issues/2634)).
+- **Enabling.** `enable_integration: true` signs Crowd users in ([Crowd login](#crowd-login),
+  CRWD-02, [#2634](https://github.com/weaveplatform/artifactweave/issues/2634)). JFrog's Crowd
+  page says "Enabling Crowd disables internal password authentication by default": a write that
+  enables Crowd while the internal password switch has never been written turns it off in the
+  same transaction, as an LDAP connection does, and the next request sees the new value without
+  a restart. A switch written beforehand is never changed. A document stored enabled under
+  CRWD-01 is not rewritten; the default applies at the next enabling write **[I]**.
 - The XML export carries no `crowdSettings`. No `artifactory.xsd` is in the repository and
   7.x is closed source; this follows the same absence for `ldapSettings` and
   `ldapGroupSettings` ([research 06](06-system-configuration-and-descriptor.md#security)).
   Read the settings through `GET /access/api/v1/crowd`.
 
 The descriptor's `security.crowdSettings` writes the same document.
+
+### Crowd login
+
+Checked against: Artifactory 7.161.32 (the research README's target release).
+
+Sources: the [Crowd and JIRA integration](https://docs.jfrog.com/administration/docs/atlassian-crowd-and-jira-integration)
+page, Atlassian's [crowd.properties reference](https://confluence.atlassian.com/crowd/the-crowd-properties-file-98665664.html)
+and the Crowd REST usermanagement API. Implemented by CRWD-02
+([#2634](https://github.com/weaveplatform/artifactweave/issues/2634)) and tested against
+QUA-01's Crowd REST model (`accesstest.StartCrowd`); there is no live Crowd evidence (owner
+decision 3). 7.x is closed source and the 7.161.26 OSS archive does not cover these points,
+so each local rule below is **[I]**.
+
+- **Calls per path** **[I]**. A password check (Basic, or the approval page's password form)
+  sends `POST /rest/usermanagement/1/authentication`, then `GET /user/group/nested`. The
+  cookie sign-in sends `POST /session/{token}`, then `GET /session/{token}` (the session's
+  user), `GET /user` and `GET /user/group/nested`. Revalidation sends `POST /session/{token}`
+  alone. Every request carries the application name and password as Basic credentials and
+  `Accept: application/json`; bodies are read up to 1 MiB, groups 1,000 a page up to
+  `crowd.MaxGroups` (10,000), past which the read fails rather than returning part of a list.
+- **Answer mapping** **[I]**. A 200 with `active: true` accepts. A 400 with any `reason`, or
+  `active: false`, refuses, and the refusal counts as a wrong password, as an LDAP refusal
+  does. A 401 from Crowd (wrong application name or password), any 5xx, a timeout, a
+  connection failure, a redirect or a malformed answer mean Crowd is unavailable: nothing is
+  published, nothing is counted toward the lock policy or the login suspension, and a 401 logs
+  one warning naming `server_url`'s host. No password, token or application password appears
+  in an error, a log line or a metric label.
+- **Chain position** **[I]**. Crowd comes after the internal password and after every enabled
+  LDAP connection (ID-02's order). A refusal by any of them wins over Crowd being unavailable.
+- **Transport** **[I]**. One outbound client per settings revision, family `crowd`, with the
+  runtime's revocation set; `server_url`'s origin is granted even when private or loopback (the
+  trust LDAP gives its configured URL), as is the environment proxy's when `use_default_proxy`
+  is on; no other private address is granted and a redirect is never followed. The timeout is
+  10 s.
+- **Cookie name.** The default is `crowd.token_key` (Atlassian's crowd.properties reference,
+  `cookie.tokenkey`). `custom_cookie_token_key` replaces it, and otherwise `GET /config/cookie`'s
+  `name` is used.
+- **Validation factors** **[I]**. Only `remote_address` is sent, set to the raw TCP peer of the
+  callback, and revalidation sends the same value. Behind a reverse proxy that peer is the
+  proxy, so cross-application SSO then depends on Crowd's own trusted-proxy setting.
+- **`session_validation_interval`.** For a cookie sign-in it is in minutes (JFrog's page);
+  the approval page's session is revalidated with Crowd once the interval has passed since the
+  last check, and any error ends it. 0 means no revalidation within the session's lifetime
+  **[I]**. An accepted Basic password is remembered, salted and bounded, for the interval when
+  it is above 0 and for `crowd.DefaultLoginTTL` (5 minutes, the LDAP value) when it is 0
+  **[I]**; any settings change ends every remembered login.
+- **`direct_authentication`** **[I]**. Off, the approval page offers "Sign in with Crowd"
+  (callback `GET /ui/native-login/sso/crowd`, served only while it is offered). On, it does
+  not, and the password form alone serves Crowd users. Signing out of the approval page ends
+  the Crowd session (`DELETE /session/{token}`).
+- **`override_all_groups_upon_login`** **[I]**, owner decisions 12 and 19. Off, each sign-in
+  joins the local groups Crowd names (exact match) and drops none. On, each sign-in makes the
+  Crowd-owned memberships equal Crowd's list. Memberships Crowd does not own are never touched,
+  and a sign-in whose group read failed changes none.
+- **Users.** `auto_user_creation` stores a `crowd`-realm user with Crowd's email; off, the
+  user acts for the request in the auto-join groups only and cannot approve a client login.
+  A Crowd name equal to an internal administrator's is refused (owner decision 11), and the
+  refusal is not counted against the administrator. A Crowd password sign-in is a password
+  principal of the `crowd` realm, so the second factor owner decision 21 requires for it is
+  ID-04's, after the password step, as for LDAP.
 
 ### OAuth SSO settings
 

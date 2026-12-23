@@ -88,7 +88,8 @@
 //     error-answer, wrong-state and missing-email.
 //   - StartCrowd: a Crowd model of authentication, sessions with validation
 //     factors, users, paged nested groups and the cookie configuration,
-//     with AddUser, IssueToken, ExpireToken, Fault (down, 5xx, slow) and
+//     with AddUser, IssueToken, ExpireToken, Fault (down, 5xx, slow,
+//     redirect, malformed, and a 5xx of the group endpoint alone) and
 //     Calls.
 //   - StartTrustedProxy: a Proxy asserting a remote-user header over plain
 //     HTTP, optionally passing the client's header, forging forwarded

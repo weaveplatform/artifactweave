@@ -4,28 +4,22 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
-	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
-	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 )
 
 const (
 	crowdPath   = "/access/api/v1/crowd"
 	crowdSecret = "crowd-application-private-fixture"
-	crowdSwitch = "/access/api/v1/config/security/authentication/basic_authentication_enabled"
 )
 
 // crowdWorld is an identity world with a reader and a logger whose output the
@@ -261,48 +255,6 @@ func TestAccCrowdSettingsRefusals(t *testing.T) {
 				t.Fatal("a refused write changed the settings")
 			}
 		})
-	}
-}
-
-// TestAccCrowdSettingsEnabledStaysInert: enable_integration is stored and
-// read back, yet no login path asks Crowd and the internal password switch is
-// untouched (ruling R10). CRWD-02 deletes this test. The switch is read with
-// an access token, never Basic, because an internal Basic login at the base
-// writes the switch back on (authn.forceInternalPasswords).
-func TestAccCrowdSettingsEnabledStaysInert(t *testing.T) {
-	var requests atomic.Int32
-	crowd := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests.Add(1) }))
-	t.Cleanup(crowd.Close)
-	w := crowdWorld(t)
-	tok := w.bearer(t, "admin", "")
-	enabled := func() bool {
-		t.Helper()
-		var st struct{ Enabled *bool }
-		w.call(t, http.MethodGet, crowdSwitch, tok, "", http.StatusOK, &st)
-		return st.Enabled != nil && *st.Enabled
-	}
-	if !enabled() {
-		t.Fatal("the internal password switch is not on at the start")
-	}
-	plan := crowdPlan()
-	plan.EnableIntegration, plan.ServerURL = true, crowd.URL
-	var got providerCrowd
-	w.call(t, http.MethodPut, crowdPath, tok, plan.body(t), http.StatusOK, &got)
-	w.call(t, http.MethodGet, crowdPath, tok, "", http.StatusOK, &got)
-	if !got.EnableIntegration || got.ServerURL != crowd.URL {
-		t.Fatalf("the enabled settings did not read back: %+v", got)
-	}
-	rec := do(t, w.h, http.MethodGet, crowdSwitch, basic("nobody", "pw"), "")
-	mustStatus(t, rec, http.StatusUnauthorized, "a Basic login for an unknown name")
-	if n := requests.Load(); n != 0 {
-		t.Fatalf("an enabled Crowd made %d requests to the server", n)
-	}
-	if !enabled() {
-		t.Fatal("storing the settings changed the internal password switch")
-	}
-	var written bool
-	if err := w.db.Settings().Get(t.Context(), settings.SettingBasicAuthEnabled, &written); !errors.Is(err, kernel.ErrNotFound) {
-		t.Fatal("the internal password switch was written", written, err)
 	}
 }
 

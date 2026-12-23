@@ -25,6 +25,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/idtoken/idtokentest"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
@@ -203,6 +204,26 @@ func TestAccRevocationConfigured(t *testing.T) {
 	}
 	t.Run("ldap router default", func(t *testing.T) {
 		assert(t, "ldap", func() error { return ldapTest(t, fallback.URL) })
+	})
+	t.Run("crowd", func(t *testing.T) {
+		assert(t, "crowd", func() error {
+			// Stored disabled, so the internal password switch is left
+			// alone for the later rows; the client dials whatever the
+			// snapshot names.
+			off, url, app, pw := false, server.URL+"/crowd", "artifactweave", "fixture-only"
+			storekit.Must(t, rt.Store.Tx(t.Context(), func(ctx context.Context) error {
+				_, err := rt.crowd.Settings.Put(ctx, accessapi.CrowdChange{
+					EnableIntegration: &off, ServerURL: &url, ApplicationName: &app, Password: &pw,
+				})
+				return err
+			}))
+			snap, err := rt.crowd.Settings.Snapshot(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = rt.crowd.Server.Authenticate(t.Context(), snap, "alice", "fixture-only")
+			return err
+		})
 	})
 	t.Run("upstream", func(t *testing.T) {
 		assert(t, "upstream", func() error {
