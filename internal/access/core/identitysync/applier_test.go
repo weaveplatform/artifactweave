@@ -566,3 +566,43 @@ func TestUnitApplierTakesEqualSeededPermissionsQuietly(t *testing.T) {
 		t.Fatalf("permissions recorded as the source's: %v", keys)
 	}
 }
+
+// TestUnitApplierKeepsLocalMFA: MFA is instance-local (research 44, XR-24):
+// a peer's status never overwrites the receiver's, a user the receiver
+// creates starts at NONE, and no enrolment travels.
+func TestUnitApplierKeepsLocalMFA(t *testing.T) {
+	ctx := context.Background()
+	dst := inmem.New()
+	target := identitysync.Applier{Store: dst}
+	theirs := func(mfa string) api.IdentityChange {
+		return api.IdentityChange{
+			Entity: api.IdentityUsers, Key: "alice", Operation: api.IdentityUpsert,
+			Payload: api.IdentityPayload{User: &api.FederatedUser{
+				Name: "alice", Email: "alice@example.com", Status: string(model.UserEnabled), MFA: mfa, Realm: model.RealmInternal,
+			}},
+		}
+	}
+	t.Run("new_user_none", func(t *testing.T) {
+		must(t, target.Apply(ctx, api.IdentityApply{Origin: peer, Change: theirs(string(model.MFAVerify))}))
+		u, err := dst.Users().Get(ctx, "alice")
+		must(t, err)
+		if u.MFA != model.MFANone {
+			t.Fatalf("created with %q, want NONE", u.MFA)
+		}
+		if _, err := dst.MFA().Get(ctx, "alice"); !errors.Is(err, kernel.ErrNotFound) {
+			t.Fatalf("an enrolment arrived: %v", err)
+		}
+	})
+	must(t, dst.MFA().Put(ctx, model.MFAEnrolment{User: "alice", Secret: []byte("local"), Confirmed: true, LastStep: 7}))
+	u, err := dst.Users().Get(ctx, "alice")
+	must(t, err)
+	u.MFA = model.MFAVerify
+	must(t, dst.Users().Update(ctx, u))
+	must(t, target.Apply(ctx, api.IdentityApply{Origin: peer, Change: theirs(string(model.MFANone)), Override: true}))
+	if u, err = dst.Users().Get(ctx, "alice"); err != nil || u.MFA != model.MFAVerify {
+		t.Fatalf("status after a peer's update = %q, %v", u.MFA, err)
+	}
+	if e, err := dst.MFA().Get(ctx, "alice"); err != nil || string(e.Secret) != "local" || e.LastStep != 7 {
+		t.Fatalf("enrolment after a peer's update = %+v, %v", e, err)
+	}
+}

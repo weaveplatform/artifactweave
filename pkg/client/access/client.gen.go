@@ -3064,6 +3064,13 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// ResetUserMFA Reset a user's multi-factor authentication
+	//
+	// Resets the user's multi-factor authentication. The user's TOTP secret is deleted and, while multi-factor authentication is enabled, the user must enrol again at the next browser sign-in; their mfaStatus reads ENROLL. Resetting a user who has not enrolled succeeds. Admin only; an administrator need not be enrolled to reset another user. Answers 204 with no body.
+	//
+	// Corresponds with DELETE /api/v1/auth/mfa/{username}/status (the `ResetUserMFA` operationId).
+	ResetUserMFA(ctx context.Context, username Username, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PutAwsIamRoleWithBody Assign an AWS IAM role (not supported)
 	//
 	// Not implemented; answers 501 in the Access error envelope.
@@ -4816,6 +4823,23 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v2/users/{username}/unlock (the `UnlockUser` operationId).
 	UnlockUser(ctx context.Context, username Username, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// ResetUserMFA Reset a user's multi-factor authentication
+//
+// Resets the user's multi-factor authentication. The user's TOTP secret is deleted and, while multi-factor authentication is enabled, the user must enrol again at the next browser sign-in; their mfaStatus reads ENROLL. Resetting a user who has not enrolled succeeds. Admin only; an administrator need not be enrolled to reset another user. Answers 204 with no body.
+//
+// Corresponds with DELETE /api/v1/auth/mfa/{username}/status (the `ResetUserMFA` operationId).
+func (c *Client) ResetUserMFA(ctx context.Context, username Username, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResetUserMFARequest(c.Server, username)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // PutAwsIamRoleWithBody Assign an AWS IAM role (not supported)
@@ -8719,6 +8743,40 @@ func (c *Client) UnlockUser(ctx context.Context, username Username, reqEditors .
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewResetUserMFARequest constructs an http.Request for the ResetUserMFA method
+func NewResetUserMFARequest(server string, username Username) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "username", username, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/auth/mfa/" + pathParam0 + "/status"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewPutAwsIamRoleRequest calls the generic PutAwsIamRole builder with application/json body
@@ -15277,6 +15335,15 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// ResetUserMFAWithResponse Reset a user's multi-factor authentication
+	//
+	// Resets the user's multi-factor authentication. The user's TOTP secret is deleted and, while multi-factor authentication is enabled, the user must enrol again at the next browser sign-in; their mfaStatus reads ENROLL. Resetting a user who has not enrolled succeeds. Admin only; an administrator need not be enrolled to reset another user. Answers 204 with no body.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/auth/mfa/{username}/status (the `ResetUserMFA` operationId).
+	ResetUserMFAWithResponse(ctx context.Context, username Username, reqEditors ...RequestEditorFn) (*ResetUserMFAResponse, error)
+
 	// PutAwsIamRoleWithBodyWithResponse Assign an AWS IAM role (not supported)
 	//
 	// Not implemented; answers 501 in the Access error envelope.
@@ -17211,6 +17278,93 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v2/users/{username}/unlock (the `UnlockUser` operationId).
 	UnlockUserWithResponse(ctx context.Context, username Username, reqEditors ...RequestEditorFn) (*UnlockUserResponse, error)
+}
+
+// ResetUserMFAResponse429Headers the declared response headers of an HTTP 429 response for ResetUserMFA
+type ResetUserMFAResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// ResetUserMFAResponse503Headers the declared response headers of an HTTP 503 response for ResetUserMFA
+type ResetUserMFAResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type ResetUserMFAResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ResetUserMFAResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ResetUserMFAResponse503Headers
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ResetUserMFAResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ResetUserMFAResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ResetUserMFAResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ResetUserMFAResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ResetUserMFAResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ResetUserMFAResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResetUserMFAResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResetUserMFAResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResetUserMFAResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // PutAwsIamRoleResponse429Headers the declared response headers of an HTTP 429 response for PutAwsIamRole
@@ -31476,6 +31630,21 @@ func (r UnlockUserResponse) ContentType() string {
 	return ""
 }
 
+// ResetUserMFAWithResponse Reset a user's multi-factor authentication
+//
+// Resets the user's multi-factor authentication. The user's TOTP secret is deleted and, while multi-factor authentication is enabled, the user must enrol again at the next browser sign-in; their mfaStatus reads ENROLL. Resetting a user who has not enrolled succeeds. Admin only; an administrator need not be enrolled to reset another user. Answers 204 with no body.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/auth/mfa/{username}/status (the `ResetUserMFA` operationId).
+func (c *ClientWithResponses) ResetUserMFAWithResponse(ctx context.Context, username Username, reqEditors ...RequestEditorFn) (*ResetUserMFAResponse, error) {
+	rsp, err := c.ResetUserMFA(ctx, username, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResetUserMFAResponse(rsp)
+}
+
 // PutAwsIamRoleWithBodyWithResponse Assign an AWS IAM role (not supported)
 //
 // Not implemented; answers 501 in the Access error envelope.
@@ -34699,6 +34868,114 @@ func (c *ClientWithResponses) UnlockUserWithResponse(ctx context.Context, userna
 		return nil, err
 	}
 	return ParseUnlockUserResponse(rsp)
+}
+
+// ParseResetUserMFAResponse parses an HTTP response from a ResetUserMFAWithResponse call
+func ParseResetUserMFAResponse(rsp *http.Response) (*ResetUserMFAResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResetUserMFAResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ResetUserMFAResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers ResetUserMFAResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
 }
 
 // ParsePutAwsIamRoleResponse parses an HTTP response from a PutAwsIamRoleWithResponse call

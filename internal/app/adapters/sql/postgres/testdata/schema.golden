@@ -1577,6 +1577,15 @@ constraint user_groups.user_groups_pkey PRIMARY KEY (name)
 index user_groups.groups_search_backfill CREATE INDEX groups_search_backfill ON user_groups USING btree (name) WHERE (search_name IS NULL)
 index user_groups.user_groups_auto_join CREATE INDEX user_groups_auto_join ON user_groups USING btree (auto_join, name)
 index user_groups.user_groups_pkey CREATE UNIQUE INDEX user_groups_pkey ON user_groups USING btree (name)
+table user_mfa
+column user_mfa.user_name text COLLATE "C" NOT NULL
+column user_mfa.secret bytea NOT NULL
+column user_mfa.confirmed boolean NOT NULL DEFAULT false
+column user_mfa.last_step bigint NOT NULL DEFAULT 0
+column user_mfa.created_at bigint NOT NULL
+constraint user_mfa.user_mfa_pkey PRIMARY KEY (user_name)
+constraint user_mfa.user_mfa_user_name_fkey FOREIGN KEY (user_name) REFERENCES users(name) ON DELETE CASCADE
+index user_mfa.user_mfa_pkey CREATE UNIQUE INDEX user_mfa_pkey ON user_mfa USING btree (user_name)
 table users
 column users.name text COLLATE "C" NOT NULL
 column users.email text NOT NULL DEFAULT ''::text

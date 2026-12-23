@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 )
@@ -30,7 +31,7 @@ func (s *Store) subjectsT() *memtx.Table[subjectKey, string] {
 	return memtx.TableOf[subjectKey, string](s.Store, "external_subjects")
 }
 
-// pruneExternal drops the external rows whose membership or user is gone,
+// pruneExternal drops the external and MFA rows whose membership or user is gone,
 // which the SQL schema's cascades do; call it under the store's lock after
 // any write that removes a membership or a user.
 func (s *Store) pruneExternal() {
@@ -38,6 +39,9 @@ func (s *Store) pruneExternal() {
 		return !s.membersT().Has(membership{o.Group, o.User})
 	})
 	s.subjectsT().DeleteWhere(func(k subjectKey, _ string) bool { return !s.usersT().Has(k.User) })
+	// The SQL schema cascades user_mfa from users too: without this a user
+	// created again under a deleted user's name would inherit the secret.
+	s.mfaT().DeleteWhere(func(user string, _ model.MFAEnrolment) bool { return !s.usersT().Has(user) })
 }
 
 type externalMemberships struct{ s *Store }

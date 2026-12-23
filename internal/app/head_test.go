@@ -334,6 +334,8 @@ func headWorld(t *testing.T) (*itemWorld, string) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// /ui/mfa is mounted only while mfa.enabled is on.
+		withMFAPage(t)(c)
 	})
 	ctx := t.Context()
 	if err := w.db.Settings().Put(ctx, settings.SettingFolderDownload,
@@ -422,6 +424,7 @@ func TestAccHeadAnswersHandwrittenGets(t *testing.T) {
 		{path: "/ui/api/v1/auth/saml/metadata/absent"},
 		{path: "/artifactory/api/oauth2/loginResponse?state=unknown"},
 		{path: "/artifactory/api/auth/oauth2/loginResponse?state=unknown"},
+		{path: "/ui/mfa"},
 		{path: "/ui/terraform/oauth2/authorize"},
 		{path: "/artifactory/api/npm/npm-local/-/v1/done?sessionId=unknown"},
 		{path: "/access/api/v1/system/ping"},

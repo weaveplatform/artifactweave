@@ -106,6 +106,41 @@ func TestUnitPutUser(t *testing.T) {
 	}
 }
 
+// TestUnitPutUserKeepsMFA: a legacy replace (a Terraform artifactory_user
+// apply) keeps the recorded MFA status and the enrolment; a written status is
+// never taken, and a new user starts at NONE.
+func TestUnitPutUserKeepsMFA(t *testing.T) {
+	ctx := context.Background()
+	s, db := newService(t)
+	in := newUser("ann")
+	in.MFA = model.MFAVerify
+	if _, err := s.PutUser(ctx, in, "Ann-pass1"); err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := s.User(ctx, "ann"); u.MFA != model.MFANone {
+		t.Fatalf("created with %q, want NONE", u.MFA)
+	}
+	u, _ := db.Users().Get(ctx, "ann")
+	u.MFA = model.MFAVerify
+	if err := db.Users().Update(ctx, u); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.MFA().Put(ctx, model.MFAEnrolment{User: "ann", Secret: []byte("k"), Confirmed: true, LastStep: 3}); err != nil {
+		t.Fatal(err)
+	}
+	repl := newUser("ann")
+	repl.MFA = model.MFANone
+	if _, err := s.PutUser(ctx, repl, "Ann-pass2"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.User(ctx, "ann"); got.MFA != model.MFAVerify {
+		t.Fatalf("replaced user MFA = %q, want VERIFY", got.MFA)
+	}
+	if e, err := db.MFA().Get(ctx, "ann"); err != nil || !e.Confirmed || e.LastStep != 3 {
+		t.Fatalf("enrolment after replace = %+v, %v", e, err)
+	}
+}
+
 func TestUnitPatchUser(t *testing.T) {
 	ctx := context.Background()
 	s, _ := newService(t)

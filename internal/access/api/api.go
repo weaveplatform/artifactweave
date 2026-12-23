@@ -32,5 +32,11 @@ type API struct {
 	// External publishes identities that SAML, OAuth, Crowd and HTTP SSO
 	// assert (P21); nil when the composition root registered none.
 	External ExternalIdentities
+	// MFA reads and resets users' MFA status (P21 ID-04); nil without an
+	// authenticator.
+	MFA MFA
+	// MFAPage is the enrolment page; nil while native login is not
+	// enabled, since the page is served beside the approval page.
+	MFAPage  MFAPage
 	Settings Settings
 }

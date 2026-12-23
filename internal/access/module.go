@@ -9,6 +9,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
+	"github.com/weaveplatform/artifactweave/internal/access/core/federated"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/oauth"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
@@ -96,6 +97,8 @@ type Module struct {
 	// work through; nil without a token service.
 	tokens *token.Service
 	log    *slog.Logger
+	// mfa is the MFA policy over the store, nil without an authenticator.
+	mfa *federated.MFA
 }
 
 // New binds every access/api contract over d's store and services. It does
@@ -139,6 +142,13 @@ func New(d Deps) (*Module, error) {
 	// would be a typed nil, which the callers' nil checks would let through.
 	if d.Authenticator != nil {
 		m.api.Authenticator = authenticator{a: d.Authenticator, st: d.Store}
+		// The switch is the authenticator's, so Basic's refusal and the
+		// pages' code step never disagree about whether MFA is on.
+		m.mfa = &federated.MFA{
+			Store: d.Store, Guard: d.Store.Projects().Guard, Now: d.Now,
+			Enabled: d.Authenticator.MFAEnabled(), Failed: d.Authenticator.RecordFailedCode,
+		}
+		m.api.MFA = mfaStatus{m: m.mfa, st: d.Store}
 	}
 	if d.Tokens != nil {
 		m.api.TokenKeys = tokenKeys{svc: d.Tokens}
@@ -147,7 +157,12 @@ func New(d Deps) (*Module, error) {
 		m.api.External = d.External
 	}
 	if m.api.Authenticator != nil && m.api.Tokens != nil {
-		m.api.NativeLogin = nativeLogin(d, m.api)
+		m.api.NativeLogin = nativeLogin(d, m.api, m.mfa)
+		if m.mfa.Enabled {
+			// /ui/mfa is served only while MFA is on: with it off there is
+			// nothing to enrol in.
+			m.api.MFAPage = mfaPage(d, m.api, m.mfa)
+		}
 		// Published normalised, so the HTTP adapter's session cookie lasts as
 		// long as the session it carries.
 		m.api.Settings.NativeLoginSessionIdle, m.api.Settings.NativeLoginSessionLifetime = sessionLifetimes(d.Settings)
@@ -179,41 +194,103 @@ var approvalRealms = map[string]bool{
 	model.RealmSAML: true, model.RealmOAuth: true,
 }
 
-// passwordRealms are the realms whose sign-in MFA covers (XR-23, decision
-// 21); a SAML or OAuth user relies on the IdP's MFA.
-var passwordRealms = map[string]bool{"": true, model.RealmInternal: true, model.RealmLDAP: true, model.RealmCrowd: true}
+// browserEligible refuses a browser sign-in by a disable_ui_access user or a
+// user of a realm that may not approve (XR-07, XR-16). MFA is not decided
+// here: the session's check gate asks for the code (XR-23), so recorded MFA
+// never turns into a bypass.
+func browserEligible(st Store) func(context.Context, kernel.Principal) error {
+	return func(ctx context.Context, p kernel.Principal) error {
+		u, err := st.Users().Get(ctx, model.FoldUsername(p.Name))
+		if err != nil {
+			return fmt.Errorf("browser account: %w", err)
+		}
+		if u.DisableUIAccess || !approvalRealms[u.Realm] {
+			return accessapi.ErrNativeLogin
+		}
+		return nil
+	}
+}
+
+// approvalAuthenticate is the password check of the pages that run their own
+// MFA code step: the approval page and the enrolment page. It is the only
+// place WithApprovalLogin is set; no request the HTTP middleware
+// authenticates carries it.
+func approvalAuthenticate(a *authn.Authenticator) func(context.Context, string, string) (kernel.Principal, error) {
+	return func(ctx context.Context, name, password string) (kernel.Principal, error) {
+		return a.Basic(authn.WithApprovalLogin(authn.WithUIRequest(ctx)), name, password)
+	}
+}
+
+// mfaRequired is the session's MFA policy over m: what a password sign-in
+// needs before it signs anybody in. Every error refuses.
+func mfaRequired(m *federated.MFA) func(context.Context, kernel.Principal) (session.MFAState, error) {
+	return func(ctx context.Context, p kernel.Principal) (session.MFAState, error) {
+		status, err := m.Required(ctx, p)
+		if err != nil {
+			return session.MFAOff, err //nolint:wrapcheck // the session wraps it
+		}
+		switch status {
+		case model.MFANone:
+			return session.MFAOff, nil
+		case model.MFAVerify:
+			return session.MFACode, nil
+		}
+		return session.MFAEnrol, nil
+	}
+}
 
 // nativeLogin builds the browser approval service over api's bindings.
-func nativeLogin(d Deps, api accessapi.API) *session.Service {
+func nativeLogin(d Deps, api accessapi.API, mfa *federated.MFA) *session.Service {
 	expiry := d.Settings.NativeLoginTokenExpiry
 	if expiry <= 0 {
 		expiry = 30 * 24 * time.Hour
 	}
 	idle, lifetime := sessionLifetimes(d.Settings)
 	deps := session.Deps{
-		Authenticate: func(ctx context.Context, name, password string) (kernel.Principal, error) {
-			return d.Authenticator.Basic(authn.WithUIRequest(ctx), name, password)
-		},
-		Store: d.Store, Auth: api.Authenticator, Authorizer: api.Authorizer, Tokens: api.Tokens,
+		Authenticate: approvalAuthenticate(d.Authenticator),
+		Store:        d.Store, Auth: api.Authenticator, Authorizer: api.Authorizer, Tokens: api.Tokens,
 		Guard: api.Projects.Guard, Repository: d.NativeRepository, Now: d.Now,
-		Eligible: func(ctx context.Context, p kernel.Principal) error {
-			u, err := d.Store.Users().Get(ctx, model.FoldUsername(p.Name))
-			if err != nil {
-				return fmt.Errorf("browser account: %w", err)
-			}
-			// ID-04 replaces the MFA refusal with a challenge on the password
-			// form. Until then recorded MFA is never turned into a bypass.
-			if u.DisableUIAccess || !approvalRealms[u.Realm] || u.MFA == model.MFAEnabled && passwordRealms[u.Realm] {
-				return accessapi.ErrNativeLogin
-			}
-			return nil
-		},
+		Eligible:    browserEligible(d.Store),
 		TokenExpiry: expiry, SSO: d.SSOProviders, SessionIdle: idle, SessionLifetime: lifetime,
+		MFARequired: mfaRequired(mfa), VerifyMFA: mfa.Verify,
 	}
 	if api.External != nil {
 		deps.PublishExternal = api.External.Publish
 	}
 	return session.New(deps)
+}
+
+// mfaPage builds the enrolment page over the same bindings as the approval
+// page.
+func mfaPage(d Deps, api accessapi.API, mfa *federated.MFA) *session.MFAPages {
+	return session.NewMFAPages(session.MFAPagesDeps{
+		Authenticate: approvalAuthenticate(d.Authenticator),
+		Store:        d.Store, Guard: api.Projects.Guard, Auth: api.Authenticator,
+		Eligible: browserEligible(d.Store), Required: mfaRequired(mfa), Now: d.Now,
+		Begin: func(ctx context.Context, user string) (string, string, error) {
+			e, err := mfa.Begin(ctx, user)
+			return e.URI, e.Secret, err //nolint:wrapcheck // the page wraps it
+		},
+		Confirm: mfa.Confirm,
+	})
+}
+
+// ClearMFAWhenOff deletes every TOTP enrolment while mfa.enabled is off, as
+// turning MFA off does (research 44, XR-17), and reports how many it
+// deleted, logging a count above zero. app calls it once at start-up;
+// without an authenticator there is no policy and nothing is deleted.
+func (m *Module) ClearMFAWhenOff(ctx context.Context) (int64, error) {
+	if m.mfa == nil {
+		return 0, nil
+	}
+	n, err := m.mfa.ClearWhenOff(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("access: %w", err)
+	}
+	if n > 0 {
+		m.log.InfoContext(ctx, "mfa.enabled is off; deleted TOTP enrolments", "count", n)
+	}
+	return n, nil
 }
 
 // API returns the module's published surface: one binding of each access/api
