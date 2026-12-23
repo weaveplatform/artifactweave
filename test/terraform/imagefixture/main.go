@@ -33,8 +33,8 @@ func run(args []string, out io.Writer, replace func(string, []string, []string) 
 				return httpsForward(args[1], args[2], args[3], args[4], args[5])
 			}
 		case "ports":
-			if len(args) == 4 {
-				return fixturePorts(out, args[1:])
+			if len(args) >= 2 {
+				return fixturePorts(out, args[1], args[2:])
 			}
 		case "origins":
 			if len(args) == 4 {

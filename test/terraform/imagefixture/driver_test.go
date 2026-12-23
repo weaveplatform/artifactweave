@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -32,14 +33,13 @@ type driver struct {
 func setupDriver(t *testing.T) driver {
 	t.Helper()
 	d := driver{root: repopath.Root(t), work: t.TempDir()}
-	l, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
+	// The driver's forwarder binds this port later, so it comes from the same
+	// selection as the peers' ports and not from a released listener.
+	var port bytes.Buffer
+	if err := run([]string{"ports", "1"}, &port, nil); err != nil {
 		t.Fatal(err)
 	}
-	d.port = strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
-	if err := l.Close(); err != nil {
-		t.Fatal(err)
-	}
+	d.port = strings.TrimSpace(port.String())
 
 	bin := filepath.Join(d.work, "bin")
 	if err := os.Mkdir(bin, 0o700); err != nil {
@@ -244,10 +244,10 @@ cp "$DRIVER_IMAGE_HELPER" "$work/imagefixture"
 source "$here/federated-driver.sh"
 require_server() { require_federated_servers; }
 trap federated_cleanup EXIT
-read -r first second < <(python3 -I "$here/check-p13.py" --ports "$TERRAFORM_PORT")
 "$work/imagefixture" certificate "$work"
 export TERRAFORM_PEER_CERT="$work/peer.pem"
-read -r first_tls second_tls unused < <("$work/imagefixture" ports "$first" "$second" "$TERRAFORM_PORT")
+ports=$("$work/imagefixture" ports 4 "$TERRAFORM_PORT")
+read -r first second first_tls second_tls <<<"$ports"
 start_federated_fixture 1 "$first"
 start_federated_fixture 2 "$second"
 start_federated_https "${peer_dirs[0]}" "$first_tls" "${peer_servers[0]}"
@@ -270,6 +270,52 @@ start_federated_https "${peer_dirs[1]}" "$second_tls" "${peer_servers[1]}"
 		}
 	}
 	d.absent(t, "go.calls")
+}
+
+// A published port is chosen before its frontend exists. One the kernel could
+// assign to another socket in between fails that frontend's bind, which the
+// driver reports as "Federated fixture child exited" (issue 2675).
+func TestAccImageFixturePortsAreNeverKernelAssigned(t *testing.T) {
+	first, last, err := ephemeralRange()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The kernel's own assignments check the range the selection avoids.
+	for range 32 {
+		l, err := net.Listen("tcp4", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		port := l.Addr().(*net.TCPAddr).Port
+		if err := l.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if port < first || port > last {
+			t.Fatalf("kernel assigned %d outside its reported range %d-%d", port, first, last)
+		}
+	}
+	const reserved = "18081"
+	for range 8 {
+		var out bytes.Buffer
+		if err := run([]string{"ports", "5", reserved}, &out, nil); err != nil {
+			t.Fatal(err)
+		}
+		ports := strings.Fields(out.String())
+		if len(ports) != 5 {
+			t.Fatalf("ports %q", ports)
+		}
+		seen := map[string]bool{reserved: true}
+		for _, text := range ports {
+			port, err := strconv.Atoi(text)
+			if err != nil || (port >= first && port <= last) {
+				t.Fatalf("published port %q is inside the ephemeral range %d-%d: %v", text, first, last, err)
+			}
+			if seen[text] {
+				t.Fatalf("published a reserved or repeated port: %q", ports)
+			}
+			seen[text] = true
+		}
+	}
 }
 
 func TestAccImageFixtureRefusesMissingLocalImage(t *testing.T) {

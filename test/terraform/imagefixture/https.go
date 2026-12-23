@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
@@ -11,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -193,8 +195,6 @@ func httpsForward(work, owner, backend, port, marker string) error {
 	return failed
 }
 
-// The private-origin policy is fixed when the fixture starts. Reserve the peer
-// ports before launch, then require the selected ports at bind time.
 func fixtureOrigins(ports []string) (string, error) {
 	origins := make([]string, len(ports))
 	for i, port := range ports {
@@ -208,23 +208,123 @@ func fixtureOrigins(ports []string) (string, error) {
 	return string(out), err
 }
 
-func fixturePorts(out io.Writer, reserved []string) error {
+// ephemeralRange reports the inclusive port range the kernel assigns from for
+// bind(0) and for the source port of connect().
+func ephemeralRange() (first, last int, err error) {
+	var text []byte
+	switch runtime.GOOS {
+	case "linux":
+		text, err = os.ReadFile("/proc/sys/net/ipv4/ip_local_port_range")
+	case "darwin":
+		text, err = exec.Command("/usr/sbin/sysctl", "-n", "net.inet.ip.portrange.first", "net.inet.ip.portrange.last").Output()
+	default:
+		err = errors.New("unsupported OS for the ephemeral port range")
+	}
+	if err != nil {
+		return 0, 0, err
+	}
+	return parsePortRange(string(text))
+}
+
+func parsePortRange(text string) (first, last int, err error) {
+	fields := strings.Fields(text)
+	if len(fields) != 2 {
+		return 0, 0, errors.New("ephemeral port range needs two bounds")
+	}
+	first, err = strconv.Atoi(fields[0])
+	if err == nil {
+		last, err = strconv.Atoi(fields[1])
+	}
+	if err != nil || first < 1 || last < first || last > 65535 {
+		return 0, 0, errors.New("invalid ephemeral port range")
+	}
+	return first, last, nil
+}
+
+const (
+	// Below this, registered ports of services a developer machine or runner
+	// image commonly has listening are dense.
+	fixturePortFloor = 10000
+	// A window narrower than this makes two concurrent drivers likely to
+	// draw the same port, so the other side of the range is used instead.
+	fixturePortWindow = 1024
+)
+
+// fixtureWindow returns the inclusive ports the fixture may publish, all of
+// them outside the ephemeral range first..last.
+func fixtureWindow(first, last int) (low, high int, err error) {
+	if first-fixturePortFloor >= fixturePortWindow {
+		return fixturePortFloor, first - 1, nil
+	}
+	if 65535-last >= fixturePortWindow {
+		return last + 1, 65535, nil
+	}
+	return 0, 0, errors.New("no fixture port window outside the ephemeral port range")
+}
+
+// The private-origin policy and each member's base URL are fixed when the
+// fixtures start, so the published ports are chosen before any listener can
+// hold them, and each frontend later requires its port at bind time. A port
+// the kernel assigned (listen on port 0, then close) returns to the pool that
+// every other bind(0) and connect() on the host draws from, and one of those
+// taking it in between makes the frontend's bind fail (issue 2675). Ports
+// outside the ephemeral range are never assigned by the kernel, which leaves
+// only a process that asks for the same port by number.
+func fixturePorts(out io.Writer, count string, reserved []string) error {
+	n, err := strconv.Atoi(count)
+	if err != nil || n < 1 {
+		return errors.New("invalid fixture port count")
+	}
+	first, last, err := ephemeralRange()
+	if err != nil {
+		return err
+	}
+	low, high, err := fixtureWindow(first, last)
+	if err != nil {
+		return err
+	}
 	used := map[string]bool{}
 	for _, p := range reserved {
 		used[p] = true
 	}
-	var ports []string
-	for len(ports) < 3 {
-		l, err := net.Listen("tcp4", "127.0.0.1:0")
-		if err != nil {
-			return err
-		}
-		defer l.Close()
-		p := strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
-		if !used[p] {
-			ports = append(ports, p)
-		}
+	ports, err := pickPorts(low, high, n, used)
+	if err != nil {
+		return err
 	}
-	_, err := fmt.Fprintln(out, strings.Join(ports, " "))
+	_, err = fmt.Fprintln(out, strings.Join(ports, " "))
 	return err
+}
+
+// pickPorts draws n distinct ports from low..high that are not in used and
+// that nothing is bound to now.
+func pickPorts(low, high, n int, used map[string]bool) ([]string, error) {
+	var ports []string
+	// Bounded so a window that is full or wholly reserved ends in an error
+	// instead of a hung driver.
+	for attempt := 0; len(ports) < n; attempt++ {
+		if attempt == 64*n {
+			return nil, errors.New("no free fixture port outside the ephemeral port range")
+		}
+		offset, err := rand.Int(rand.Reader, big.NewInt(int64(high-low+1)))
+		if err != nil {
+			return nil, err
+		}
+		p := strconv.Itoa(low + int(offset.Int64()))
+		if used[p] {
+			continue
+		}
+		l, err := net.Listen("tcp4", "127.0.0.1:"+p)
+		if errors.Is(err, syscall.EADDRINUSE) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if err := l.Close(); err != nil {
+			return nil, err
+		}
+		used[p] = true
+		ports = append(ports, p)
+	}
+	return ports, nil
 }

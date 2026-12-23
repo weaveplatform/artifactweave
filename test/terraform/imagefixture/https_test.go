@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"net"
 	"net/http"
@@ -95,5 +96,54 @@ func TestUnitFederationHTTPSFrontRequiresOwnedInputs(t *testing.T) {
 	saveProofFixture(t, marker, "active frontend")
 	if err := httpsForward(work, owner, "127.0.0.1:1", port, marker); err == nil {
 		t.Fatal("replaced an existing frontend marker")
+	}
+}
+
+func TestUnitFixturePortRange(t *testing.T) {
+	// Linux reports one tab-separated line, macOS one value per line.
+	for _, text := range []string{"32768\t60999\n", "49152\n65535\n"} {
+		if _, _, err := parsePortRange(text); err != nil {
+			t.Fatalf("%q: %v", text, err)
+		}
+	}
+	for _, text := range []string{"", "32768", "1 2 3", "low 60999", "32768 high", "0 60999", "60999 32768", "32768 65536"} {
+		if _, _, err := parsePortRange(text); err == nil {
+			t.Fatalf("accepted range %q", text)
+		}
+	}
+	for _, c := range []struct{ first, last, low, high int }{
+		{32768, 60999, 10000, 32767},
+		{49152, 65535, 10000, 49151},
+		// Too little room below the range: publish above it.
+		{10500, 40000, 40001, 65535},
+		{1024, 65535, 0, 0},
+	} {
+		low, high, err := fixtureWindow(c.first, c.last)
+		if low != c.low || high != c.high || (err != nil) != (c.low == 0) {
+			t.Fatalf("window outside %d-%d = %d-%d, %v", c.first, c.last, low, high, err)
+		}
+	}
+}
+
+func TestUnitFixturePortsRefuseUnusableRequests(t *testing.T) {
+	var out bytes.Buffer
+	for _, count := range []string{"", "0", "-1", "two"} {
+		if err := run([]string{"ports", count}, &out, nil); err == nil || out.Len() != 0 {
+			t.Fatalf("accepted port count %q: %q", count, &out)
+		}
+	}
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	port := l.Addr().(*net.TCPAddr).Port
+	// A window whose only port is bound, or reserved by the caller, must end
+	// in an error and never in that port.
+	if ports, err := pickPorts(port, port, 1, map[string]bool{}); err == nil {
+		t.Fatalf("selected a bound port: %v", ports)
+	}
+	if ports, err := pickPorts(port+1, port+1, 1, map[string]bool{strconv.Itoa(port + 1): true}); err == nil {
+		t.Fatalf("selected a reserved port: %v", ports)
 	}
 }
