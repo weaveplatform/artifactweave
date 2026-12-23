@@ -101,6 +101,10 @@ func (h Handler) Mount(r chi.Router) {
 	r.Post(pagePath, h.form)
 	r.Get(completePath, h.finish)
 	for _, a := range h.Adapters {
+		if e, ok := a.(Ender); ok {
+			e.MountEnding(r, h.complete, h.Service.EndProviderSessions)
+			continue
+		}
 		a.Mount(r, h.complete)
 	}
 	r.Get(authorizePath, h.authorize)

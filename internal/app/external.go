@@ -2,12 +2,14 @@ package app
 
 import (
 	"context"
+	"crypto/x509"
 	"fmt"
 	"log/slog"
 
 	"github.com/weaveplatform/artifactweave/internal/access"
 	accesscrowd "github.com/weaveplatform/artifactweave/internal/access/adapters/crowd"
 	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
+	"github.com/weaveplatform/artifactweave/internal/access/adapters/oidcidp"
 	samlsignin "github.com/weaveplatform/artifactweave/internal/access/adapters/saml"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/crowd"
@@ -17,6 +19,7 @@ import (
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
 // externalSources registers, on reg, the provider source of each external
@@ -42,6 +45,11 @@ func externalSources(reg *federated.Registry, st *appsql.Store, native accessapi
 	// per call.
 	if err := reg.AddSource(accessapi.ExternalCrowd, crowd.Source(crowd.Service{Configs: st.Configs()})); err != nil {
 		return fmt.Errorf("register the Crowd provider: %w", err)
+	}
+	// OAUTH-02: one provider per OAuth setting; without native login none
+	// signs anyone in, so none counts (owner decision 16).
+	if err := reg.AddSource(accessapi.ExternalOAuth, oidcidp.FederatedSource(access.OAuthSourceOf(st), native.SignInAvailable())); err != nil {
+		return fmt.Errorf("register the OAuth providers: %w", err)
 	}
 	return nil
 }
@@ -115,17 +123,29 @@ type signIn struct {
 	// crowd is Crowd's cookie sign-in (CRWD-02); its client is the one
 	// Crowd password logins use.
 	crowd *accesscrowd.SignIn
+	// oauth is OAuth's sign-in (OAUTH-02): its providers and callbacks
+	// share flow records and the back-channel jti set.
+	oauth *oidcidp.SignIn
 }
 
 // newSignIn builds the adapters over st; SAML-02, OAUTH-02 and CRWD-02 each
 // add theirs here. directory serves SAML's ldap_group_settings lookup.
 func newSignIn(
-	st *appsql.Store, native accessapi.Settings, directory ldap.Directory, c *accesscrowd.SignIn, log *slog.Logger,
+	st *appsql.Store, native accessapi.Settings, directory ldap.Directory, c *accesscrowd.SignIn, o *oidcidp.SignIn, log *slog.Logger,
 ) signIn {
 	return signIn{saml: samlsignin.New(samlsignin.Deps{
 		Settings: access.SAMLServiceOf(st), Origin: native.NativeLoginOrigin,
 		NativeLogin: native.NativeLoginEnabled, Log: log, LDAP: samlLDAPGroups(st, directory),
-	}), crowd: c}
+	}), crowd: c, oauth: o}
+}
+
+// oauthSignIn is OAuth's sign-in over st. Its client is the runtime's
+// revocation-checked one; roots are RuntimeOptions.OAuthRootCAs.
+func oauthSignIn(st *appsql.Store, settings accessapi.Settings, set *revocation.Set, roots *x509.CertPool, log *slog.Logger) *oidcidp.SignIn {
+	return oidcidp.New(oidcidp.Config{
+		Settings: access.OAuthSourceOf(st), SignIn: settings.SignInAvailable(), Origin: settings.NativeLoginOrigin,
+		Client: oidcidp.NewClient(oidcidp.Options{Revocation: set, RootCAs: roots}), Log: log,
+	})
 }
 
 // samlLDAPGroups is ldap_group_settings' lookup over st and d. Each read of
@@ -163,6 +183,9 @@ func (s signIn) providers() nativeloginhttp.Source {
 				out = append(out, p)
 			}
 		}
+		if s.oauth != nil {
+			out = append(out, s.oauth.Providers(ctx)...)
+		}
 		return out
 	}
 }
@@ -176,6 +199,9 @@ func (s signIn) adapters() []nativeloginhttp.Adapter {
 	}
 	if s.crowd != nil {
 		out = append(out, s.crowd.Adapter())
+	}
+	if s.oauth != nil {
+		out = append(out, s.oauth)
 	}
 	return out
 }

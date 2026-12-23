@@ -5205,6 +5205,26 @@
     ]
   },
   {
+    "route": "GET /artifactory/api/auth/oauth2/loginResponse",
+    "state": "implemented when native_login.enabled and a provider is enabled",
+    "handler": "internal/access/adapters/oidcidp/logout.go: internal/access/adapters/oidcidp.(*SignIn).MountEnding.func1",
+    "review_family": "oauth-sign-in",
+    "effects": "one completion per state; publication through the federated core outside any caller transaction",
+    "retry": "a reused state or code is refused; start a new sign-in",
+    "admission": "public; single-use state bound to the starting browser by the completion page's aw_sso_state, PKCE, nonce and ID-token checks; the provider is found from the state record, never the request",
+    "pagination_execution": "not a collection; at most 1024 flow records, expiring with their 300 s state",
+    "evidence": [
+      "internal/access/adapters/oidcidp/signin.go",
+      "internal/access/adapters/oidcidp/trust.go",
+      "internal/access/adapters/oidcidp/identity.go",
+      "internal/access/adapters/oidcidp/client.go",
+      "internal/app/oauth_login_status_test.go",
+      "test/server/access/oauth_login_test.go",
+      "test/acceptance/features/native_login.feature",
+      "docs/research/decisions/0019-human-authentication-tiers.md"
+    ]
+  },
+  {
     "route": "GET /artifactory/api/bazelmodules/{repoKey}/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
     "handler": "internal/app/router.go: internal/artifacts/ecosystem/bazelmodules/http.handler.read-fm",
@@ -8450,6 +8470,26 @@
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "GET /artifactory/api/oauth2/loginResponse",
+    "state": "implemented when native_login.enabled and a provider is enabled",
+    "handler": "internal/access/adapters/oidcidp/logout.go: internal/access/adapters/oidcidp.(*SignIn).MountEnding.func1",
+    "review_family": "oauth-sign-in",
+    "effects": "one completion per state; publication through the federated core outside any caller transaction",
+    "retry": "a reused state or code is refused; start a new sign-in",
+    "admission": "public; single-use state bound to the starting browser by the completion page's aw_sso_state, PKCE, nonce and ID-token checks; the provider is found from the state record, never the request",
+    "pagination_execution": "not a collection; at most 1024 flow records, expiring with their 300 s state",
+    "evidence": [
+      "internal/access/adapters/oidcidp/signin.go",
+      "internal/access/adapters/oidcidp/trust.go",
+      "internal/access/adapters/oidcidp/identity.go",
+      "internal/access/adapters/oidcidp/client.go",
+      "internal/app/oauth_login_status_test.go",
+      "test/server/access/oauth_login_test.go",
+      "test/acceptance/features/native_login.feature",
+      "docs/research/decisions/0019-human-authentication-tiers.md"
     ]
   },
   {
@@ -24725,6 +24765,27 @@
       "internal/app/status_native_login_test.go",
       "test/server/access/native_login_test.go",
       "test/server/access/native_login_sso_test.go",
+      "test/acceptance/features/native_login.feature",
+      "docs/research/decisions/0019-human-authentication-tiers.md"
+    ]
+  },
+  {
+    "route": "POST /ui/native-login/oauth/{provider}/backchannel-logout",
+    "state": "implemented when native_login.enabled and the openId provider is enabled",
+    "handler": "internal/access/adapters/oidcidp/logout.go: internal/access/adapters/oidcidp.(*SignIn).MountEnding.func2",
+    "review_family": "oauth-sign-in",
+    "effects": "ends that provider's browser SSO sessions with the token's sid, or its sub without one; approved approvals stay redeemable",
+    "retry": "each jti is accepted once; a resend of an accepted token answers 400",
+    "admission": "public; the logout token must verify against the provider's issuer on authUrl's origin, its JWKS as it is now, aud = clientId and the back-channel event",
+    "pagination_execution": "not a collection; at most 4096 live token IDs remembered, each until its exp plus 60 s",
+    "evidence": [
+      "internal/access/adapters/oidcidp/logout.go",
+      "internal/access/adapters/oidcidp/signin.go",
+      "internal/access/adapters/oidcidp/trust.go",
+      "internal/access/adapters/oidcidp/identity.go",
+      "internal/access/adapters/oidcidp/client.go",
+      "internal/app/oauth_login_status_test.go",
+      "test/server/access/oauth_login_test.go",
       "test/acceptance/features/native_login.feature",
       "docs/research/decisions/0019-human-authentication-tiers.md"
     ]
