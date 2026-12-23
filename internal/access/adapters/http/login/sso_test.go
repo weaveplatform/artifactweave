@@ -376,7 +376,8 @@ func TestUnitCheckProviders(t *testing.T) {
 	}{
 		{"none", nil, true},
 		{"ui_callback", []Adapter{adapter(Route{"POST", "/ui/api/v1/auth/saml/loginResponse/{name}"})}, true},
-		{"oauth_paths", []Adapter{adapter(Route{"GET", oauthCallback}, Route{"GET", oauthCallbackLegacy})}, true},
+		{"oauth_path", []Adapter{adapter(Route{"GET", oauthCallback})}, true},
+		{"google_auth_path", []Adapter{adapter(Route{"GET", "/artifactory/api/auth/oauth2/loginResponse"})}, false},
 		{"saml_legacy_acs", []Adapter{adapter(Route{"POST", samlACSLegacy})}, true},
 		{"outside_ui", []Adapter{adapter(Route{"GET", "/artifactory/api/saml/loginResponse"})}, false},
 		{"root", []Adapter{adapter(Route{"GET", "/"})}, false},

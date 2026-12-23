@@ -429,7 +429,7 @@ func TestUnitOAuthLoginUserDocuments(t *testing.T) {
 			p.Domain = "example.com"
 			w.src.put(p)
 			state, _ := w.begin("corp")
-			got, _ := w.serve(testOrigin + callbackOf(c.kind) + "?state=" + url.QueryEscape(state) + "&code=c")
+			got, _ := w.serve(testOrigin + CallbackPath + "?state=" + url.QueryEscape(state) + "&code=c")
 			if !errors.Is(got.err, c.want) || (c.want == nil) != (got.err == nil) {
 				t.Fatalf("got %v, want %v", got.err, c.want)
 			}

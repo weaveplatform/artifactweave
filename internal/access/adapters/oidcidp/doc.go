@@ -7,12 +7,13 @@
 // # Role
 //
 // access module, adapter layer (OAuth sign-in). SignIn is the approval
-// page's login.Source (Providers) and the login.Adapter that serves the two
-// 7.x callbacks; FederatedSource is the access/core/federated source the
-// composition root adds for kind "oauth". It reads the settings through
-// access/core/oauth's Source. It is not workload OIDC: access/core/oidc
-// and access/core/idtoken exchange workload tokens, and internal/layout
-// refuses an import between them and this package (decision 0019).
+// page's login.Source (Providers) and the login.Adapter that serves the
+// 7.x callback every provider type shares; FederatedSource is the
+// access/core/federated source the composition root adds for kind "oauth".
+// It reads the settings through access/core/oauth's Source. It is not
+// workload OIDC: access/core/oidc and access/core/idtoken exchange workload
+// tokens, and internal/layout refuses an import between them and this
+// package (decision 0019).
 //
 // # Inputs
 //
@@ -21,9 +22,9 @@
 //     NewClient client, a clock and a logger.
 //   - Options: the runtime's revocation set and, in tests, the CAs the
 //     identity providers' certificates chain to.
-//   - The callbacks' state, code or error, at
-//     /artifactory/api/oauth2/loginResponse (openId, github, cloudfoundry)
-//     and /artifactory/api/auth/oauth2/loginResponse (google).
+//   - The callback's state, code or error, at
+//     /artifactory/api/oauth2/loginResponse for every provider type
+//     (research 44, XR-15); the flow record names the provider and type.
 //
 // # Outputs
 //
@@ -43,8 +44,8 @@
 //     followed. No metadata transaction is open during any.
 //   - A flow record is keyed by the SHA-256 of its state, bounded at 1,024,
 //     expires with the state after 300 s, and is removed before the token
-//     exchange, so a state is redeemed at most once and only on its type's
-//     callback path.
+//     exchange, so a state is redeemed at most once, by the provider and type
+//     it names.
 //   - An ID token's issuer must be on authUrl's origin before it is
 //     contacted, openId discovery's endpoints must be the configured ones,
 //     and the signature (RS, ES or PS only, against the JWKS fetched for

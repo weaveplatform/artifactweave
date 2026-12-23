@@ -60,15 +60,18 @@ func TestUnitOAuthLoginTypes(t *testing.T) {
 		}
 	})
 	user := accesstest.OAuthUser{Login: "octo", ID: 42, Email: "octo@example.com", Name: "Octo", Domain: "Example.COM"}
+	// Every type, Google included, is sent and answers at the one 7.x
+	// callback (research 44, XR-15); the Google model also refuses a token
+	// request whose redirect_uri is not the authorization request's.
 	for _, c := range []struct {
-		name, domain, path string
-		start              func(testing.TB) *accesstest.OAuthProvider
-		username, subject  string
+		name, domain      string
+		start             func(testing.TB) *accesstest.OAuthProvider
+		username, subject string
 	}{
-		{"google", "example.com", GoogleCallbackPath, accesstest.StartGoogle, "octo@example.com", "issuer 42"},
-		{"github", "", CallbackPath, accesstest.StartGitHub, "octo", "42"},
-		{"github-enterprise", "", CallbackPath, accesstest.StartGitHub, "octo", "42"},
-		{"cloudfoundry", "", CallbackPath, accesstest.StartUAA, "octo", "42"},
+		{"google", "example.com", accesstest.StartGoogle, "octo@example.com", "issuer 42"},
+		{"github", "", accesstest.StartGitHub, "octo", "42"},
+		{"github-enterprise", "", accesstest.StartGitHub, "octo", "42"},
+		{"cloudfoundry", "", accesstest.StartUAA, "octo", "42"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			m := c.start(t)
@@ -87,14 +90,15 @@ func TestUnitOAuthLoginTypes(t *testing.T) {
 			if a.Username != c.username || a.Email != "octo@example.com" || a.Subject != c.subject || a.Provider.Name != c.name {
 				t.Fatalf("assertion %+v", a)
 			}
-			var redirect string
+			sent := map[string]string{}
 			for _, r := range m.Requests() {
-				if r.Endpoint == "authorize" {
-					redirect = r.RedirectURI
+				if r.Endpoint != "user" {
+					sent[r.Endpoint] = r.RedirectURI
 				}
 			}
-			if redirect != testOrigin+c.path {
-				t.Fatalf("redirect_uri %q, want %q", redirect, testOrigin+c.path)
+			want := testOrigin + CallbackPath
+			if sent["authorize"] != want || sent["token"] != want {
+				t.Fatalf("redirect_uri %v, want %q at authorize and token", sent, want)
 			}
 		})
 	}
@@ -347,8 +351,8 @@ func TestUnitOAuthLoginTrustBinding(t *testing.T) {
 }
 
 // TestUnitOAuthLoginStateRecords holds the flow records to their bound,
-// their expiry and single use, and to their provider type's callback path,
-// and proves PKCE and the nonce are sent on every authorization request
+// their expiry and single use, and to the provider that began them, and
+// proves PKCE and the nonce are sent on every authorization request
 // and the PKCE verifier is the one the token request carries.
 func TestUnitOAuthLoginStateRecords(t *testing.T) {
 	is := accesstest.StartIssuer(t)
@@ -430,24 +434,6 @@ func TestUnitOAuthLoginStateRecords(t *testing.T) {
 		w.clock.set(stateLifetime)
 		if _, err := p.Redirect(t.Context(), "after-expiry"); err != nil {
 			t.Fatal(err)
-		}
-	})
-	t.Run("other-type-path", func(t *testing.T) {
-		is := accesstest.StartIssuer(t)
-		g := accesstest.StartGoogle(t)
-		w := newWorld(t, is.Primary.CAPEM(), g.CAPEM())
-		w.src.put(openIDProvider("corp", is.Primary))
-		w.src.put(modelProvider("google", g, "example.com"))
-		openState, _ := w.begin("corp")
-		googleState, _ := w.begin("google")
-		for _, c := range []struct{ state, path string }{{openState, GoogleCallbackPath}, {googleState, CallbackPath}} {
-			got, _ := w.serve(testOrigin + c.path + "?state=" + url.QueryEscape(c.state) + "&code=x")
-			if !errors.Is(got.err, errPath) {
-				t.Fatalf("%s: %v", c.path, got.err)
-			}
-		}
-		if n := len(is.Primary.Requests()) + len(g.Requests()); n != 0 {
-			t.Fatalf("%d provider requests for a callback on the wrong path", n)
 		}
 	})
 	t.Run("state-of-another-provider", func(t *testing.T) {
@@ -600,7 +586,7 @@ func TestUnitOAuthLoginOrigins(t *testing.T) {
 			t.Fatalf("%s: redirect %s %v", c.name, u, err)
 		}
 		redirect := mustURL(t, u).Query().Get("redirect_uri")
-		if want := testOrigin + callbackOf(c.kind); redirect != want {
+		if want := testOrigin + CallbackPath; redirect != want {
 			t.Fatalf("%s: redirect_uri %s, want %s", c.name, redirect, want)
 		}
 	}
@@ -630,14 +616,113 @@ func TestUnitOAuthLoginMountsPerRouter(t *testing.T) {
 	si.Mount(b, complete)
 	si.Mount(a, complete)
 	for _, r := range []chi.Router{a, b} {
-		for _, path := range []string{CallbackPath, GoogleCallbackPath} {
-			rec := newRecorder(t, r, path+"?state=unknown&code=x")
-			if rec != http.StatusUnauthorized {
-				t.Fatalf("%s: %d", path, rec)
-			}
+		if rec := newRecorder(t, r, CallbackPath+"?state=unknown&code=x"); rec != http.StatusUnauthorized {
+			t.Fatalf("%s: %d", CallbackPath, rec)
+		}
+		// Google's former auth/ path is not served (research 44, XR-15).
+		if rec := newRecorder(t, r, "/artifactory/api/auth/oauth2/loginResponse?state=unknown&code=x"); rec != http.StatusNotFound {
+			t.Fatalf("auth/ path: %d", rec)
 		}
 	}
-	if calls != 4 {
-		t.Fatalf("%d completions, want 4", calls)
+	if calls != 2 {
+		t.Fatalf("%d completions, want 2", calls)
 	}
+	for _, rt := range si.Callbacks() {
+		if rt.Method == http.MethodGet && rt.Path != CallbackPath {
+			t.Fatalf("callback %+v besides %s", rt, CallbackPath)
+		}
+	}
+}
+
+// TestUnitOAuthLoginSharedCallback proves that at the one callback every
+// provider type shares (research 44, XR-15) the flow record, keyed by
+// state, fixes the provider and its type: a Google state is verified as
+// Google's ID token, an openId state as openId's, and a provider whose type
+// is no longer the record's is refused before any provider call.
+func TestUnitOAuthLoginSharedCallback(t *testing.T) {
+	user := accesstest.OAuthUser{Login: "octo", ID: 42, Email: "octo@example.com", Domain: "example.com"}
+	start := func(t *testing.T) (*world, *accesstest.Issuer, *accesstest.OAuthProvider) {
+		t.Helper()
+		is, g := accesstest.StartIssuer(t), accesstest.StartGoogle(t)
+		w := newWorld(t, is.Primary.CAPEM(), g.CAPEM())
+		w.src.put(openIDProvider("corp", is.Primary))
+		w.src.put(modelProvider("google", g, "example.com"))
+		return w, is, g
+	}
+	t.Run("google-state-gets-googles-checks", func(t *testing.T) {
+		w, is, g := start(t)
+		g.Queue(user)
+		got := w.signIn("google", g.SignIn)
+		if got.err != nil || got.c.Assertion.Provider.Name != "google" || got.c.Assertion.Subject != g.URL()+" 42" {
+			t.Fatalf("google sign-in: %+v %v", got.c.Assertion, got.err)
+		}
+		// Refusals only Google's checks give (owner decision 27): an
+		// account outside the domain, and an ID token's faults.
+		for _, c := range []struct {
+			user  accesstest.OAuthUser
+			fault accesstest.OAuthFault
+			want  error
+		}{
+			{accesstest.OAuthUser{Login: "x", ID: 7, Email: "x@other.com", Domain: "other.com"}, "", errDomain},
+			{user, accesstest.FaultGoogleWrongNonce, errNonce},
+			{user, accesstest.FaultGoogleUnknownKey, errIDToken},
+			{user, accesstest.FaultGoogleNoIDToken, errNoIDToken},
+		} {
+			var faults []accesstest.OAuthFault
+			if c.fault != "" {
+				faults = append(faults, c.fault)
+			}
+			g.Queue(c.user, faults...)
+			if got := w.signIn("google", g.SignIn); !errors.Is(got.err, c.want) {
+				t.Fatalf("%s %s: %v, want %v", c.user.Domain, c.fault, got.err, c.want)
+			}
+		}
+		if n := len(is.Primary.Requests()); n != 0 {
+			t.Fatalf("%d openId issuer requests for Google states", n)
+		}
+	})
+	t.Run("openid-state-gets-openids-checks", func(t *testing.T) {
+		w, is, g := start(t)
+		is.Primary.Queue(accesstest.Identity{Subject: "u-1"})
+		got := w.signIn("corp", is.Primary.SignIn)
+		if got.err != nil || got.c.Assertion.Provider.Name != "corp" || got.c.Assertion.Subject != is.Primary.URL()+" u-1" {
+			t.Fatalf("openId sign-in: %+v %v", got.c.Assertion, got.err)
+		}
+		for _, c := range []struct {
+			fault accesstest.Fault
+			want  error
+		}{
+			{accesstest.FaultWrongIssuer, errForeignIssuer},
+			{accesstest.FaultWrongNonce, errNonce},
+			{accesstest.FaultAlgNone, errIDToken},
+		} {
+			is.Primary.Queue(accesstest.Identity{Subject: "u-1", Faults: []accesstest.Fault{c.fault}})
+			if got := w.signIn("corp", is.Primary.SignIn); !errors.Is(got.err, c.want) {
+				t.Fatalf("%s: %v, want %v", c.fault, got.err, c.want)
+			}
+		}
+		if n := len(g.Requests()); n != 0 {
+			t.Fatalf("%d Google requests for openId states", n)
+		}
+	})
+	t.Run("type-fixed-by-record", func(t *testing.T) {
+		// The record's type is compared with the provider's even were the
+		// revision kept: a state begun as one type is never verified as
+		// another, whichever way round.
+		for _, c := range []struct{ name, now string }{
+			{"google", oauth.TypeOpenID},
+			{"corp", oauth.TypeGoogle},
+		} {
+			w, is, g := start(t)
+			state, _ := w.begin(c.name)
+			w.src.retype(c.name, c.now)
+			got, rec := w.serve(testOrigin + CallbackPath + "?state=" + url.QueryEscape(state) + "&code=x")
+			if !errors.Is(got.err, errChanged) || rec.Code != http.StatusUnauthorized {
+				t.Fatalf("%s retyped %s: %v %d", c.name, c.now, got.err, rec.Code)
+			}
+			if n := len(is.Primary.Requests()) + len(g.Requests()); n != 0 {
+				t.Fatalf("%s: %d provider requests for a refused callback", c.name, n)
+			}
+		}
+	})
 }

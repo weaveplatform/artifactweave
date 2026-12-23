@@ -196,7 +196,8 @@ Implemented by ID-03 (#2630):
   (`kind:name`), which answers 303 to the provider's `Redirect` URL only when its origin is
   one the provider declares. `GET /ui/native-login/sso/complete?c=…` finishes a sign-in and
   renders consent directly. Each adapter's callbacks are public only at the patterns it
-  declares; `CheckAdapters` refuses any outside `/ui/` except the two 7.x OAuth redirects.
+  declares; `CheckAdapters` refuses any outside `/ui/` except the 7.x OAuth redirect, which every
+  provider type shares, and the legacy SAML ACS.
 - **Cookies.** `aw_sso_state` (HttpOnly, SameSite=Lax, `Path=/ui/`, `Max-Age=300`, Secure on
   HTTPS) binds a sign-in to its browser; `aw_sso_session` (HttpOnly, SameSite=Strict,
   `Path=/ui/native-login`, `Max-Age` the absolute lifetime, Secure on HTTPS) is the session.

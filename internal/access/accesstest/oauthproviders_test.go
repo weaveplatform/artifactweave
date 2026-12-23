@@ -111,6 +111,19 @@ func TestUnitOAuthProviders(t *testing.T) {
 			if _, err := cfg.Exchange(ctx, "x"); err == nil || !strings.Contains(err.Error(), "invalid_grant") {
 				t.Fatalf("an unknown code: %v", err)
 			}
+			// The Google model redeems a code only under the redirect_uri
+			// it was issued to; the other models take any.
+			elsewhere := cfg
+			elsewhere.RedirectURL = "https://rp.test/artifactory/api/auth/oauth2/loginResponse"
+			p.Queue(alice)
+			back, err := p.SignIn(ctx, client, cfg.AuthCodeURL("st"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = elsewhere.Exchange(ctx, back.Query().Get("code"))
+			if mismatch := err != nil && strings.Contains(err.Error(), "invalid_grant"); mismatch != (tc.kind == OAuthGoogle) {
+				t.Fatalf("a token request under another redirect_uri: %v", err)
+			}
 			resp, err := client.Get(p.APIURL())
 			if err != nil {
 				t.Fatal(err)

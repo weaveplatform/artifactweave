@@ -23,13 +23,13 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/core/oauth"
 )
 
-// The two 7.x redirect paths (ruling R9; research 44, XR-15): Google's
-// self-hosted one, and the one every other type shares. A provider's
-// RedirectURL is native_login.origin followed by its type's path.
-const (
-	CallbackPath       = "/artifactory/api/oauth2/loginResponse"
-	GoogleCallbackPath = "/artifactory/api/auth/oauth2/loginResponse"
-)
+// CallbackPath is the one 7.x OAuth redirect path, which every provider
+// type shares (research 44, XR-15): a provider's RedirectURL is
+// native_login.origin followed by it, and the flow record, not the path,
+// names the provider and its type. JFrog's self-hosted Google example puts
+// auth/ before oauth2, which XR-15 reads as a typing slip, so that path is
+// not served.
+const CallbackPath = "/artifactory/api/oauth2/loginResponse"
 
 // Config is what New needs.
 type Config struct {
@@ -217,14 +217,6 @@ func (p provider) Redirect(ctx context.Context, state string) (string, error) {
 	return p.s.config(p.p).AuthCodeURL(state, opts...), nil
 }
 
-// callbackOf is the redirect path of a provider type.
-func callbackOf(kind string) string {
-	if kind == oauth.TypeGoogle {
-		return GoogleCallbackPath
-	}
-	return CallbackPath
-}
-
 // scopesOf are the scopes each type asks for: what its user document
 // needs [I].
 func scopesOf(kind string) []string {
@@ -244,7 +236,7 @@ func (s *SignIn) config(p oauth.Provider) *oauth2.Config {
 	return &oauth2.Config{
 		ClientID: p.ClientID, ClientSecret: p.Secret.Reveal(),
 		Endpoint:    oauth2.Endpoint{AuthURL: p.AuthURL, TokenURL: p.TokenURL, AuthStyle: oauth2.AuthStyleAutoDetect},
-		RedirectURL: s.cfg.Origin + callbackOf(p.Type),
+		RedirectURL: s.cfg.Origin + CallbackPath,
 		Scopes:      scopesOf(p.Type),
 	}
 }
@@ -258,12 +250,11 @@ func originOf(raw string) string {
 	return u.Scheme + "://" + u.Host
 }
 
-// Callbacks are the two 7.x redirect paths, for every OAuth provider, and
-// each openId provider's back-channel logout (logout.go).
+// Callbacks are the 7.x redirect path, for every OAuth provider, and each
+// openId provider's back-channel logout (logout.go).
 func (s *SignIn) Callbacks() []login.Route {
 	return []login.Route{
 		{Method: http.MethodGet, Path: CallbackPath},
-		{Method: http.MethodGet, Path: GoogleCallbackPath},
 		{Method: http.MethodPost, Path: BackchannelPath},
 	}
 }
@@ -272,25 +263,23 @@ func (s *SignIn) Callbacks() []login.Route {
 // the browser sent.
 var (
 	errState    = errors.New("oauth sign-in: unknown, expired or used state")
-	errPath     = errors.New("oauth sign-in: callback on another provider type's path")
 	errDenied   = errors.New("oauth sign-in: the provider answered an error")
 	errNoCode   = errors.New("oauth sign-in: no authorization code")
 	errChanged  = errors.New("oauth sign-in: provider removed, disabled or changed since the sign-in began")
 	errSettings = errors.New("oauth sign-in: settings unreadable")
 )
 
-// callback verifies the provider's answer at path and returns the
-// assertion to publish. The record goes before any provider call, so a
-// replayed state finds nothing; the settings are read in their own short
-// transaction, and every provider call follows it, outside any.
-func (s *SignIn) callback(ctx context.Context, path string, q url.Values) (accessapi.ExternalAssertion, string, error) {
+// callback verifies the provider's answer and returns the assertion to
+// publish. The record goes before any provider call, so a replayed state
+// finds nothing; the settings are read in their own short transaction, and
+// every provider call follows it, outside any. The record alone names the
+// provider and its type, and a provider whose type no longer matches it is
+// refused, so a state cannot be verified as another type's.
+func (s *SignIn) callback(ctx context.Context, q url.Values) (accessapi.ExternalAssertion, string, error) {
 	rec, ok := s.states.take(s.cfg.Now(), q.Get("state"))
 	switch {
 	case !ok:
 		return accessapi.ExternalAssertion{}, "", errState
-	case callbackOf(rec.kind) != path:
-		// A code is redeemed only under the redirect_uri it was sent to.
-		return accessapi.ExternalAssertion{}, "", errPath
 	case q.Has("error"):
 		return accessapi.ExternalAssertion{}, "", errDenied
 	case q.Get("code") == "":

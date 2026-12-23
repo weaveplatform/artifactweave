@@ -121,6 +121,9 @@ type queuedUser struct {
 	// nonce is the authorization request's, which the Google model's ID
 	// token carries.
 	nonce string
+	// redirect is the authorization request's redirect_uri, which the
+	// Google model's token request must repeat.
+	redirect string
 }
 
 // StartGitHub starts a model of GitHub's OAuth app endpoints and REST user
@@ -279,7 +282,7 @@ func (p *OAuthProvider) authorize(w http.ResponseWriter, r *http.Request) {
 	if known && err == nil && back.IsAbs() && len(p.queue) > 0 {
 		next = &p.queue[0]
 		p.queue = p.queue[1:]
-		next.nonce = q.Get("nonce")
+		next.nonce, next.redirect = q.Get("nonce"), req.RedirectURI
 	}
 	p.mu.Unlock()
 	if next == nil {
@@ -306,7 +309,9 @@ func (p *OAuthProvider) authorize(w http.ResponseWriter, r *http.Request) {
 }
 
 // token exchanges a code once for an access token. GitHub answers a form
-// unless the client accepts JSON; Google and UAA answer JSON.
+// unless the client accepts JSON; Google and UAA answer JSON. The Google
+// model also refuses a redirect_uri other than the authorization
+// request's.
 //
 // ref: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
 func (p *OAuthProvider) token(w http.ResponseWriter, r *http.Request) {
@@ -330,6 +335,17 @@ func (p *OAuthProvider) token(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_client"})
 		return
 	case !ok:
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant"})
+		return
+	case p.kind == OAuthGoogle && r.PostForm.Get("redirect_uri") != u.redirect:
+		// RFC 6749 sections 4.1.3 and 5.2: a token request's redirect_uri
+		// must be the authorization request's, else invalid_grant. Google
+		// documents the parameter as required at its token endpoint, so
+		// the Google model checks it, and a sign-in completes against it
+		// only when the server sends one callback URI to both endpoints.
+		// The error is the RFC's, a model choice: Google documents none
+		// for this case. GitHub's and UAA's models do not check, as GitHub
+		// documents the parameter as optional.
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant"})
 		return
 	}

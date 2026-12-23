@@ -304,7 +304,10 @@ func TestAccOAuthLoginSignIn(t *testing.T) {
 					domain := ""
 					switch kind {
 					case "google":
-						m, domain, redirect = accesstest.StartGoogle(t), "example.com", nativeOrigin+oidcidp.GoogleCallbackPath
+						// Google shares the one 7.x callback (research 44,
+						// XR-15), and its model redeems a code only under the
+						// redirect_uri it was issued to.
+						m, domain = accesstest.StartGoogle(t), "example.com"
 					case "cloudfoundry":
 						m = accesstest.StartUAA(t)
 					default:
@@ -587,27 +590,46 @@ func TestAccOAuthLoginRefusals(t *testing.T) {
 		t.Run("unknown-state/"+backend, func(t *testing.T) {
 			w := newOAuthLoginWorld(t, backend)
 			b := w.browser()
-			for _, path := range []string{oidcidp.CallbackPath, oidcidp.GoogleCallbackPath} {
-				if rec := b.do(http.MethodGet, nativeOrigin+path+"?state=forged&code=x", "", nil); rec.Code != http.StatusUnauthorized {
-					t.Fatalf("%s: %d %s", path, rec.Code, rec.Body)
-				}
+			forged := "?state=forged&code=x"
+			if rec := b.do(http.MethodGet, nativeOrigin+oidcidp.CallbackPath+forged, "", nil); rec.Code != http.StatusUnauthorized {
+				t.Fatalf("%s: %d %s", oidcidp.CallbackPath, rec.Code, rec.Body)
+			}
+			// Google's former auth/ path serves no sign-in failure page.
+			auth := nativeOrigin + "/artifactory/api/auth/oauth2/loginResponse" + forged
+			if rec := b.do(http.MethodGet, auth, "", nil); strings.Contains(rec.Body.String(), "Sign-in failed") {
+				t.Fatalf("auth/ path served: %d %s", rec.Code, rec.Body)
 			}
 		})
-		t.Run("other-type-path/"+backend, func(t *testing.T) {
-			is := accesstest.StartIssuer(t)
-			w := newOAuthLoginWorld(t, backend, is.Primary.CAPEM())
-			w.configure(true, map[string]oauthSpec{"corp": issuerSpec(is.Primary)})
-			is.Primary.Queue(accesstest.Identity{Subject: "s", Claims: map[string]any{"preferred_username": "kim"}})
+		t.Run("shared-callback-keeps-type/"+backend, func(t *testing.T) {
+			// One callback serves both types; each state is verified as
+			// its own record's type: a Google ID token fault is refused by
+			// Google's checks and an openId one by openId's.
+			is, g := accesstest.StartIssuer(t), accesstest.StartGoogle(t)
+			w := newOAuthLoginWorld(t, backend, is.Primary.CAPEM(), g.CAPEM())
+			w.configure(true, map[string]oauthSpec{"corp": issuerSpec(is.Primary), "google": modelSpec(g, "example.com")})
+			g.Queue(accesstest.OAuthUser{Login: "gil", ID: 5, Email: "gil@example.com", Domain: "example.com"}, accesstest.FaultGoogleWrongNonce)
 			b := w.browser()
-			back, err := is.Primary.SignIn(t.Context(), w.idp, w.choose(b, "corp"))
-			if err != nil {
-				t.Fatal(err)
+			if cb := w.callback(b, g.SignIn, w.choose(b, "google")); cb.Code != http.StatusUnauthorized {
+				t.Fatalf("Google state with a wrong nonce: %d %s", cb.Code, cb.Body)
 			}
-			back.Path = oidcidp.GoogleCallbackPath
-			if rec := b.do(http.MethodGet, back.String(), "", nil); rec.Code != http.StatusUnauthorized {
-				t.Fatalf("callback on Google's path: %d %s", rec.Code, rec.Body)
+			is.Primary.Queue(accesstest.Identity{Subject: "s", Claims: map[string]any{"preferred_username": "kim"}, Faults: []accesstest.Fault{accesstest.FaultWrongNonce}})
+			b = w.browser()
+			if cb := w.callback(b, is.Primary.SignIn, w.choose(b, "corp")); cb.Code != http.StatusUnauthorized {
+				t.Fatalf("openId state with a wrong nonce: %d %s", cb.Code, cb.Body)
 			}
+			w.noUser("gil@example.com")
 			w.noUser("kim")
+			want := nativeOrigin + oidcidp.CallbackPath
+			for _, r := range g.Requests() {
+				if r.Endpoint == "authorize" && r.RedirectURI != want {
+					t.Fatalf("Google redirect_uri %q", r.RedirectURI)
+				}
+			}
+			for _, r := range is.Primary.Requests() {
+				if r.RedirectURI != want {
+					t.Fatalf("openId redirect_uri %q", r.RedirectURI)
+				}
+			}
 		})
 		t.Run("google-hd/"+backend, func(t *testing.T) {
 			g := accesstest.StartGoogle(t)
@@ -738,10 +760,8 @@ func TestAccOAuthLoginSessionFollowsSettings(t *testing.T) {
 				Logger: slog.New(slog.DiscardHandler), External: rt.External,
 				SignInProviders: rt.SignIn, SignInAdapters: rt.SignInAdapters,
 			})
-			for _, path := range []string{oidcidp.CallbackPath, oidcidp.GoogleCallbackPath} {
-				if rec := do(t, h, http.MethodGet, path+"?state=x&code=y", nil, ""); strings.Contains(rec.Body.String(), "Sign-in failed") {
-					t.Fatalf("%s served with native login off: %d %s", path, rec.Code, rec.Body)
-				}
+			if rec := do(t, h, http.MethodGet, oidcidp.CallbackPath+"?state=x&code=y", nil, ""); strings.Contains(rec.Body.String(), "Sign-in failed") {
+				t.Fatalf("%s served with native login off: %d %s", oidcidp.CallbackPath, rec.Code, rec.Body)
 			}
 		})
 	}
