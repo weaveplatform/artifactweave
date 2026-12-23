@@ -529,7 +529,7 @@ type AwsIamRoleAssignment struct {
 	Username string `json:"username"`
 }
 
-// CrowdConfiguration Atlassian Crowd integration settings. The application password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
+// CrowdConfiguration Atlassian Crowd integration settings. The application password is sealed and never returned. With enable_integration on, Crowd users sign in with their Crowd password and, unless direct_authentication is on, through the Crowd SSO cookie on the approval page.
 type CrowdConfiguration struct {
 	// AllowUserToAccessProfile Optional within this object. Whether users created through Crowd may open their own profile.
 	AllowUserToAccessProfile *bool `json:"allow_user_to_access_profile,omitempty"`
@@ -3223,14 +3223,14 @@ type ClientInterface interface {
 
 	// GetCrowdConfiguration Get the Crowd configuration
 	//
-	// Returns the Crowd settings, or the defaults before any write. Administrators only. The application password is never returned. enable_integration is stored but inert until Crowd login lands.
+	// Returns the Crowd settings, or the defaults before any write. Administrators only. The application password is never returned.
 	//
 	// Corresponds with GET /api/v1/crowd (the `GetCrowdConfiguration` operationId).
 	GetCrowdConfiguration(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpsertCrowdConfigurationWithBody Set the Crowd configuration
 	//
-	// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
+	// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. A write that enables the integration while the internal password switch has never been written turns internal passwords off, as 7.x does; a settings change ends every remembered Crowd login.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -3239,7 +3239,7 @@ type ClientInterface interface {
 
 	// UpsertCrowdConfiguration Set the Crowd configuration
 	//
-	// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
+	// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. A write that enables the integration while the internal password switch has never been written turns internal passwords off, as 7.x does; a settings change ends every remembered Crowd login.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5167,7 +5167,7 @@ func (c *Client) SetTokenDefaultExpiry(ctx context.Context, body SetTokenDefault
 
 // GetCrowdConfiguration Get the Crowd configuration
 //
-// Returns the Crowd settings, or the defaults before any write. Administrators only. The application password is never returned. enable_integration is stored but inert until Crowd login lands.
+// Returns the Crowd settings, or the defaults before any write. Administrators only. The application password is never returned.
 //
 // Corresponds with GET /api/v1/crowd (the `GetCrowdConfiguration` operationId).
 func (c *Client) GetCrowdConfiguration(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5184,7 +5184,7 @@ func (c *Client) GetCrowdConfiguration(ctx context.Context, reqEditors ...Reques
 
 // UpsertCrowdConfigurationWithBody Set the Crowd configuration
 //
-// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
+// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. A write that enables the integration while the internal password switch has never been written turns internal passwords off, as 7.x does; a settings change ends every remembered Crowd login.
 //
 // Takes any type of body and a specified content type.
 //
@@ -5203,7 +5203,7 @@ func (c *Client) UpsertCrowdConfigurationWithBody(ctx context.Context, contentTy
 
 // UpsertCrowdConfiguration Set the Crowd configuration
 //
-// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
+// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. A write that enables the integration while the internal password switch has never been written turns internal passwords off, as 7.x does; a settings change ends every remembered Crowd login.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15450,7 +15450,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetCrowdConfigurationWithResponse Get the Crowd configuration
 	//
-	// Returns the Crowd settings, or the defaults before any write. Administrators only. The application password is never returned. enable_integration is stored but inert until Crowd login lands.
+	// Returns the Crowd settings, or the defaults before any write. Administrators only. The application password is never returned.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -15459,7 +15459,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpsertCrowdConfigurationWithBodyWithResponse Set the Crowd configuration
 	//
-	// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
+	// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. A write that enables the integration while the internal password switch has never been written turns internal passwords off, as 7.x does; a settings change ends every remembered Crowd login.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15468,7 +15468,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpsertCrowdConfigurationWithResponse Set the Crowd configuration
 	//
-	// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
+	// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. A write that enables the integration while the internal password switch has never been written turns internal passwords off, as 7.x does; a settings change ends every remembered Crowd login.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -31763,7 +31763,7 @@ func (c *ClientWithResponses) SetTokenDefaultExpiryWithResponse(ctx context.Cont
 
 // GetCrowdConfigurationWithResponse Get the Crowd configuration
 //
-// Returns the Crowd settings, or the defaults before any write. Administrators only. The application password is never returned. enable_integration is stored but inert until Crowd login lands.
+// Returns the Crowd settings, or the defaults before any write. Administrators only. The application password is never returned.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -31778,7 +31778,7 @@ func (c *ClientWithResponses) GetCrowdConfigurationWithResponse(ctx context.Cont
 
 // UpsertCrowdConfigurationWithBodyWithResponse Set the Crowd configuration
 //
-// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
+// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. A write that enables the integration while the internal password switch has never been written turns internal passwords off, as 7.x does; a settings change ends every remembered Crowd login.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -31793,7 +31793,7 @@ func (c *ClientWithResponses) UpsertCrowdConfigurationWithBodyWithResponse(ctx c
 
 // UpsertCrowdConfigurationWithResponse Set the Crowd configuration
 //
-// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
+// Replaces the Crowd settings; a field the body omits takes its default, except the application password, which is kept. Administrators only. The password is sealed and never returned. A write that enables the integration while the internal password switch has never been written turns internal passwords off, as 7.x does; a settings change ends every remembered Crowd login.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

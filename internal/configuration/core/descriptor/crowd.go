@@ -16,7 +16,7 @@ import (
 // crowdSection is security.crowdSettings, the singleton Access also serves at
 // /access/api/v1/crowd. It is written through access's CrowdSettings, so the
 // descriptor and the Access API store one document (CRWD-01, research 06
-// "security"). The settings are stored and inert until Crowd login lands.
+// "security"). Enabling it signs Crowd users in (CRWD-02).
 const crowdSection = "crowdSettings"
 
 // crowdStrings and crowdFlags map the descriptor's camelCase keys, as JFrog's
