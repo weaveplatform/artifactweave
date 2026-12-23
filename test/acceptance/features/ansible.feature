@@ -1,4 +1,4 @@
-@ansible
+@ansible @client_images
 Feature: Native Ansible Galaxy collections
   The pinned ansible-core client builds and publishes controlled collections, and a fresh
   client resolves their dependency through each approved repository class.

@@ -1,4 +1,4 @@
-@debian
+@debian @client_images
 Feature: Debian repositories deliver signed apt metadata and real packages
   A fresh apt client verifies the InRelease signature and package checksums
   before it installs a dpkg-built package from a local or federated repository.

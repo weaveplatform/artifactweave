@@ -1,4 +1,4 @@
-@projects @project_scoped_remotes
+@projects @project_scoped_remotes @client_images
 Feature: Project-scoped remote repositories read a repository another project shares
   Project alpha shares a repository with project beta in a proxied mode, and
   beta's project-scoped remote repository reads it through this server,

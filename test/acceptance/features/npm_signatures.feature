@@ -1,3 +1,4 @@
+@client_images
 Feature: npm audit signatures verifies what an npm local repository signs
   7.x signs an npm local repository's packages with the ECDSA key pair its
   configuration names, and saving that key reindexes the repository and

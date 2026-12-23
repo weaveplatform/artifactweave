@@ -714,6 +714,14 @@ jobs:
   # It is Linux-only: the macOS runners have no Docker daemon and the Windows
   # runners only run Windows containers, so the container-backed scenarios
   # cannot run there. The unit jobs still cover those OSes through fakes.
+  #
+  # Full runs split the core scenarios in two by @client_images (#2667): this
+  # job runs the features whose clients run in the images built below, and
+  # acceptance-no-client-images, which shares these steps, runs the rest and
+  # skips the image queue. Each half took about 22 of the single job's 45 Go
+  # minutes. A scoped format run keeps this job alone, with the planner's tags
+  # and clients. tools/acceptancepartition fails when a scenario that needs an
+  # image lacks the tag, or when a scenario runs in no partition or in two.
   acceptance:
     name: 'Go acceptance (Linux, native clients)'
     needs: [impact]
@@ -723,15 +731,21 @@ jobs:
     runs-on: ubuntu-26.04
     # Image readiness has a bounded 45m watchdog and acceptance a 55m one; the
     # latter includes compilation outside Go's 45m timer. Reserve another 10m
-    # for setup, the remaining native checks and coverage upload. The suite
-    # reached 35m on merged main with every scenario passing (#1995).
+    # for setup, the remaining native checks and coverage upload. The single
+    # job's suite reached 45m on main (#2667); each partition now takes about
+    # half, so these bounds hold either job with room.
     timeout-minutes: 110
-    env:
+    env: &native-env
       # Image extraction can exhaust the runner disk. Keep the build result
       # on tmpfs so the acceptance monitor can still report that failure.
       CLIENT_IMAGES_STATUS: /dev/shm/artifactweave-client-images.status
       NATIVE_TERRAFORM_TESTS: '^TestAccTerraformGit(HubSnapshots|CloneDepthControl)$'
-    steps:
+      # This job also runs the harness's other TestAcc entry points, once.
+      NATIVE_ACCEPT_RUN: ${{ github.job == 'acceptance' && '^TestAcc' || '^TestAccFeatures\z' }}
+      # Artifact names stay unique across the two jobs; this one keeps the
+      # names that the coverage gate and earlier evidence use.
+      NATIVE_ARTIFACT_SUFFIX: ${{ github.job == 'acceptance' && '' || '-no-client-images' }}
+    steps: &native-steps
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
@@ -743,6 +757,7 @@ jobs:
           persist-credentials: false
 
       - name: Prepare native image disk space
+        if: github.job == 'acceptance'
         run: |
           df -h / "$RUNNER_TEMP"
           # These hosted-runner SDKs are unused here. Native clients run in
@@ -759,7 +774,8 @@ jobs:
       # The status file reports build failures, with the log printed below.
       - name: Client images (background)
         env:
-          CLIENTS: ${{ needs.impact.outputs.profile == 'full' && 'node,maven,npm12,maven39,python,luarocks,composer,ruby,hex,bower,alpine,cargo,debian,fedora,gitlfs,opkg,swift,dart,cocoapods,p2,jetbrains,conda,vscode,r,vagrant,puppet,ansible,frogml,chef,nix' || needs.impact.outputs.clients }}
+          # acceptance-no-client-images builds none; its scenarios start once compiled.
+          CLIENTS: ${{ github.job == 'acceptance-no-client-images' && 'none' || needs.impact.outputs.profile == 'full' && 'node,maven,npm12,maven39,python,luarocks,composer,ruby,hex,bower,alpine,cargo,debian,fedora,gitlfs,opkg,swift,dart,cocoapods,p2,jetbrains,conda,vscode,r,vagrant,puppet,ansible,frogml,chef,nix' || needs.impact.outputs.clients }}
         run: |
           : "${CLIENT_IMAGES_STATUS:?}"
           rm -f "$CLIENT_IMAGES_STATUS" "$CLIENT_IMAGES_STATUS.tmp"
@@ -948,7 +964,7 @@ jobs:
         env:
           ARTIFACTWEAVE_REQUIRE_DOCKER: '1'
           PROFILE: ${{ needs.impact.outputs.profile }}
-          ARTIFACTWEAVE_NPM_PREFLIGHT_CLIENTS: ${{ needs.impact.outputs.profile == 'full' && 'node,npm12' || needs.impact.outputs.clients }}
+          ARTIFACTWEAVE_NPM_PREFLIGHT_CLIENTS: ${{ github.job == 'acceptance-no-client-images' && 'none' || needs.impact.outputs.profile == 'full' && 'node,npm12' || needs.impact.outputs.clients }}
           ARTIFACTWEAVE_NODE_IMAGE: artifactweave-accept-node
           ARTIFACTWEAVE_NPM12_IMAGE: artifactweave-accept-npm12
           ARTIFACTWEAVE_MAVEN_IMAGE: artifactweave-accept-maven
@@ -981,10 +997,12 @@ jobs:
           ARTIFACTWEAVE_R_IMAGE: artifactweave-accept-r
           ARTIFACTWEAVE_ACCEPT_COVERPKG: ${{ needs.impact.outputs.coverpkg }}
           ARTIFACTWEAVE_REPLICATION_EVIDENCE_DIR: ${{ github.workspace }}/cover/replication-evidence
-          # Full runs split NuGet and JVM recipes into required partitions.
+          # Full runs split NuGet and JVM recipes into required partitions,
+          # and the rest by @client_images between this job and
+          # acceptance-no-client-images.
           # Narrow Maven runs retain the JVM recipes in this job.
           # The JFrog Gradle wrapper remains informational in its own job.
-          ARTIFACTWEAVE_ACCEPT_TAGS: ${{ needs.impact.outputs.profile == 'full' && '~@nuget&&~@gradle&&~@bowerlive&&~@jvmrecipes' || needs.impact.outputs.tags }}&&~@replication_provider
+          ARTIFACTWEAVE_ACCEPT_TAGS: ${{ needs.impact.outputs.profile == 'full' && (github.job == 'acceptance' && '@client_images&&~@nuget&&~@gradle&&~@bowerlive&&~@jvmrecipes' || '~@client_images&&~@nuget&&~@gradle&&~@bowerlive&&~@jvmrecipes') || needs.impact.outputs.tags }}&&~@replication_provider
         run: |
           accept_pid=
           accept_done=0
@@ -1019,7 +1037,7 @@ jobs:
                 # Keep every other harness TestAcc, including future additions.
                 mkdir -p cover/accept
                 ARTIFACTWEAVE_GOCOVERDIR="$PWD/cover/accept" setsid go test -json -count=1 -timeout=45m \
-                  -run '^TestAcc' -skip "$NATIVE_TERRAFORM_TESTS" ./test/acceptance/... > "$RUNNER_TEMP/native-features.jsonl" &
+                  -run "$NATIVE_ACCEPT_RUN" -skip "$NATIVE_TERRAFORM_TESTS" ./test/acceptance/... > "$RUNNER_TEMP/native-features.jsonl" &
               else
                 setsid make accept ACCEPT_RUN='^TestAccFeatures\z' &
               fi
@@ -1063,7 +1081,7 @@ jobs:
       # and the JFrog extractor starts only on the Maven lines it supports
       # (#523), so the runner's release is printed too.
       - name: Maven client versions
-        if: ${{ !cancelled() && (needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',maven,') || contains(format(',{0},', needs.impact.outputs.clients), ',jf,')) }}
+        if: ${{ !cancelled() && github.job == 'acceptance' && (needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',maven,') || contains(format(',{0},', needs.impact.outputs.clients), ',jf,')) }}
         run: |
           echo "runner:"
           mvn --version || echo "no mvn on PATH"
@@ -1076,8 +1094,9 @@ jobs:
             fi
           done
 
+      # The remaining native checks run once, in this job.
       - name: SwiftPM native client acceptance
-        if: needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',swift,')
+        if: github.job == 'acceptance' && (needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',swift,'))
         env:
           ARTIFACTWEAVE_SWIFT_IMAGE: artifactweave-accept-swift
         run: |
@@ -1085,7 +1104,7 @@ jobs:
           go test ./internal/artifacts/ecosystem/swift/http -run '^TestAccSwiftPM' -count=1 -v
 
       - name: Hugging Face Hub, Xet and legacy migration native acceptance
-        if: needs.impact.outputs.profile == 'full' || needs.impact.outputs.owner == 'huggingface'
+        if: github.job == 'acceptance' && (needs.impact.outputs.profile == 'full' || needs.impact.outputs.owner == 'huggingface')
         run: |
           HF_CLIENT_PYTHON="$RUNNER_TEMP/huggingface-hub/bin/python" \
             go test ./internal/artifacts/ecosystem/huggingface/http -run '^TestAccPinnedClient' -count=1 -timeout=5m -v
@@ -1093,7 +1112,7 @@ jobs:
             go test ./test/server/artifacts/huggingface -run '^TestAccHuggingFaceNativeXet$' -count=1 -timeout=5m -v
 
       - name: VCS REST curl client acceptance
-        if: needs.impact.outputs.profile == 'full' || needs.impact.outputs.owner == 'vcs'
+        if: github.job == 'acceptance' && (needs.impact.outputs.profile == 'full' || needs.impact.outputs.owner == 'vcs')
         env:
           ARTIFACTWEAVE_REQUIRE_CURL: '1'
         run: |
@@ -1101,7 +1120,7 @@ jobs:
           go test ./test/server/artifacts/vcs -run '^TestAccVCSRemoteRESTAndSubgroup$' -count=1 -v
 
       - name: Bazel Bzlmod acceptance (L/R/V/F)
-        if: needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',bazel,')
+        if: github.job == 'acceptance' && (needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',bazel,'))
         env:
           ARTIFACTWEAVE_BAZEL_CLIENT: '1'
         run: go test ./internal/artifacts/ecosystem/bazelmodules/http -run '^TestAccBazelClient$' -count=1 -timeout=7m -v
@@ -1109,7 +1128,7 @@ jobs:
       # The package lane has no installed Terraform. Run this signed-download
       # regression here too, where the pinned client is required (#1840).
       - name: Terraform module init and signed download native acceptance
-        if: needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',terraform,')
+        if: github.job == 'acceptance' && (needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',terraform,'))
         env:
           TERRAFORM_COVERPKG: ${{ needs.impact.outputs.coverpkg }}
         run: |
@@ -1122,7 +1141,7 @@ jobs:
             -count=1 -timeout=3m -v -args -test.gocoverdir="$PWD/cover/accept"
 
       - name: Terraform and OpenTofu GitHub snapshot native acceptance
-        if: &native-terraform-selected needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',terraform,')
+        if: &native-terraform-selected github.job == 'acceptance' && (needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',terraform,'))
         env:
           SNAPSHOT_COVERPKG: ${{ needs.impact.outputs.coverpkg }}
           ARTIFACTWEAVE_GOCOVERDIR: ''
@@ -1162,7 +1181,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: native-client-identities-core
+          name: native-client-identities-core${{ env.NATIVE_ARTIFACT_SUFFIX }}
           path: |
             ${{ runner.temp }}/native-client-images.jsonl
             ${{ runner.temp }}/client-images.log
@@ -1182,7 +1201,7 @@ jobs:
       - name: Upload acceptance coverage
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: cover-accept
+          name: cover-accept${{ env.NATIVE_ARTIFACT_SUFFIX }}
           path: cover/accept
           if-no-files-found: error
           include-hidden-files: true
@@ -1192,10 +1211,23 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: replication-evidence
+          name: replication-evidence${{ env.NATIVE_ARTIFACT_SUFFIX }}
           path: cover/replication-evidence
           if-no-files-found: ignore
           retention-days: 7
+
+  # The full-run half of the core scenarios that runs no built client image,
+  # with acceptance's steps and environment; see the comment there.
+  acceptance-no-client-images:
+    name: 'Go acceptance (Linux, native clients without images)'
+    needs: [impact]
+    if: needs.impact.outputs.profile == 'full'
+    # It builds no client image, so the containerd image-store proof that
+    # pins acceptance to ubuntu-26.04 does not apply here.
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    env: *native-env
+    steps: *native-steps
 
   acceptance-conan:
     name: 'Go acceptance (Linux, Conan 1 and 2 clients)'
@@ -1697,10 +1729,11 @@ jobs:
   coverage:
     name: 'Coverage gate (≥95% total, ≥90% per package)'
     # The download pattern cover-* picks up the unit directories from every OS,
-    # package TestAcc, all four required native partitions, optional Gradle,
+    # package TestAcc, all five required native partitions (the two core
+    # acceptance halves, Conan, NuGet and JVM), optional Gradle,
     # the Terraform run, OCI conformance and the multi-instance scenarios,
     # all from this workflow revision.
-    needs: [impact, unit-linux, unit-macos, unit-windows, acceptance-go, acceptance, acceptance-conan, acceptance-nuget, acceptance-jvm, acceptance-gradle, terraform, oci-conformance, acceptance-peers, acceptance-peers-distribution, acceptance-peers-restore]
+    needs: [impact, unit-linux, unit-macos, unit-windows, acceptance-go, acceptance, acceptance-no-client-images, acceptance-conan, acceptance-nuget, acceptance-jvm, acceptance-gradle, terraform, oci-conformance, acceptance-peers, acceptance-peers-distribution, acceptance-peers-restore]
     # Gradle is informational, so a failure there must not prevent the
     # required sources from being checked or the merged gate from running.
     if: always() && needs.impact.result == 'success' && needs.impact.outputs.profile == 'full'
@@ -1718,6 +1751,7 @@ jobs:
           UNIT_WINDOWS_RESULT: ${{ needs['unit-windows'].result }}
           GO_ACCEPTANCE_RESULT: ${{ needs['acceptance-go'].result }}
           ACCEPTANCE_RESULT: ${{ needs.acceptance.result }}
+          NO_CLIENT_IMAGES_RESULT: ${{ needs['acceptance-no-client-images'].result }}
           CONAN_RESULT: ${{ needs['acceptance-conan'].result }}
           NUGET_RESULT: ${{ needs['acceptance-nuget'].result }}
           JVM_RESULT: ${{ needs['acceptance-jvm'].result }}
@@ -1728,8 +1762,8 @@ jobs:
           PEERS_RESTORE_RESULT: ${{ needs['acceptance-peers-restore'].result }}
         run: |
           for result in "$UNIT_LINUX_RESULT" "$UNIT_MACOS_RESULT" "$UNIT_WINDOWS_RESULT" "$GO_ACCEPTANCE_RESULT" \
-            "$ACCEPTANCE_RESULT" "$CONAN_RESULT" "$NUGET_RESULT" "$JVM_RESULT" "$TERRAFORM_RESULT" "$OCI_RESULT" \
-            "$PEERS_RESULT" "$PEERS_DISTRIBUTION_RESULT" "$PEERS_RESTORE_RESULT"; do
+            "$ACCEPTANCE_RESULT" "$NO_CLIENT_IMAGES_RESULT" "$CONAN_RESULT" "$NUGET_RESULT" "$JVM_RESULT" "$TERRAFORM_RESULT" \
+            "$OCI_RESULT" "$PEERS_RESULT" "$PEERS_DISTRIBUTION_RESULT" "$PEERS_RESTORE_RESULT"; do
             [ "$result" = success ] || { echo "required coverage source: $result"; exit 1; }
           done
 
@@ -1762,7 +1796,7 @@ jobs:
 
       - name: Merge and enforce the gate
         run: |
-          for source in cover/cover-accept cover/cover-native-terraform; do
+          for source in cover/cover-accept cover/cover-accept-no-client-images cover/cover-native-terraform; do
             compgen -G "$source/covmeta.*" >/dev/null && compgen -G "$source/covcounters.*" >/dev/null || {
               echo "missing native coverage in $source"; exit 1;
             }
@@ -1868,7 +1902,7 @@ jobs:
   gate:
     name: 'Quality gate'
     if: always()
-    needs: [impact, docs, unit-linux, unit-macos, unit-windows, sqlite-windows, acceptance-go, lint, vuln, build, acceptance, acceptance-conan, acceptance-nuget, acceptance-jvm, coverage, affected-coverage, parity, terraform, oci-conformance, deploy-terraform, acceptance-peers, acceptance-peers-distribution, acceptance-peers-restore, release-image]
+    needs: [impact, docs, unit-linux, unit-macos, unit-windows, sqlite-windows, acceptance-go, lint, vuln, build, acceptance, acceptance-no-client-images, acceptance-conan, acceptance-nuget, acceptance-jvm, coverage, affected-coverage, parity, terraform, oci-conformance, deploy-terraform, acceptance-peers, acceptance-peers-distribution, acceptance-peers-restore, release-image]
     runs-on: ubuntu-latest
     steps:
       - name: Required jobs match the selected profile
@@ -1887,6 +1921,7 @@ jobs:
           VULN: ${{ needs.vuln.result }}
           BUILD: ${{ needs.build.result }}
           ACCEPTANCE: ${{ needs.acceptance.result }}
+          NO_CLIENT_IMAGES: ${{ needs['acceptance-no-client-images'].result }}
           CONAN: ${{ needs['acceptance-conan'].result }}
           NUGET: ${{ needs['acceptance-nuget'].result }}
           JVM: ${{ needs['acceptance-jvm'].result }}
@@ -1923,13 +1958,14 @@ jobs:
               require peers-selected "$PEERS_SELECTED" true
               require affected-coverage "$AFFECTED_COVERAGE" skipped
               for result in "$UNIT_LINUX" "$UNIT_MACOS" "$UNIT_WINDOWS" "$SQLITE_WINDOWS" "$GO_ACCEPTANCE" "$LINT" "$VULN" "$BUILD" \
-                "$ACCEPTANCE" "$CONAN" "$NUGET" "$JVM" "$COVERAGE" "$PARITY" "$TERRAFORM" "$OCI" "$DEPLOY" "$RELEASE_IMAGE"; do
+                "$ACCEPTANCE" "$NO_CLIENT_IMAGES" "$CONAN" "$NUGET" "$JVM" "$COVERAGE" "$PARITY" "$TERRAFORM" "$OCI" "$DEPLOY" "$RELEASE_IMAGE"; do
                 require full-job "$result" success
               done
               ;;
             format)
               require docs "$DOCS" skipped
               require acceptance-jvm "$JVM" skipped
+              require acceptance-no-client-images "$NO_CLIENT_IMAGES" skipped
               unit=skipped
               if [ "$HAS_UNIT" = true ]; then unit=success; fi
               require unit-linux "$UNIT_LINUX" "$unit"
@@ -1977,7 +2013,7 @@ jobs:
                 require terraform-deployment "$DEPLOY" skipped
               fi
               for result in "$SQLITE_WINDOWS" "$GO_ACCEPTANCE" "$VULN" "$BUILD" \
-                "$ACCEPTANCE" "$CONAN" "$NUGET" "$JVM" "$COVERAGE" "$AFFECTED_COVERAGE" "$PARITY" "$OCI" "$RELEASE_IMAGE"; do
+                "$ACCEPTANCE" "$NO_CLIENT_IMAGES" "$CONAN" "$NUGET" "$JVM" "$COVERAGE" "$AFFECTED_COVERAGE" "$PARITY" "$OCI" "$RELEASE_IMAGE"; do
                 require unselected "$result" skipped
               done
               ;;
@@ -1985,7 +2021,7 @@ jobs:
           esac
           if [ "$PROFILE" = docs ]; then
             for result in "$UNIT_LINUX" "$UNIT_MACOS" "$UNIT_WINDOWS" "$SQLITE_WINDOWS" "$GO_ACCEPTANCE" "$LINT" "$VULN" "$BUILD" \
-              "$ACCEPTANCE" "$CONAN" "$NUGET" "$JVM" "$COVERAGE" "$AFFECTED_COVERAGE" "$PARITY" "$TERRAFORM" "$OCI" "$DEPLOY" "$RELEASE_IMAGE"; do
+              "$ACCEPTANCE" "$NO_CLIENT_IMAGES" "$CONAN" "$NUGET" "$JVM" "$COVERAGE" "$AFFECTED_COVERAGE" "$PARITY" "$TERRAFORM" "$OCI" "$DEPLOY" "$RELEASE_IMAGE"; do
               require unselected "$result" skipped
             done
           fi
