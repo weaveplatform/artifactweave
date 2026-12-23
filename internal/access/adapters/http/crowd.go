@@ -14,8 +14,9 @@ import (
 )
 
 // The Access Crowd settings (/access/api/v1/crowd, CRWD-01, research 05
-// "Crowd settings"). They are stored and inert until Crowd login lands: no
-// code here reads enable_integration or writes the internal password switch.
+// "Crowd settings"). Enabling Crowd signs its users in (CRWD-02), and an
+// enabling write turns the internal password switch off while it was never
+// written (crowd.Service).
 
 // crowdTx runs fn for an administrator in one transaction under the
 // administration guard, rechecking inside it that the caller is still an
@@ -33,7 +34,10 @@ func (s AccessService) crowdTx(ctx context.Context, fn func(context.Context, cro
 	if (az == nil) != (an == nil) {
 		return fmt.Errorf("crowd: incomplete authority bindings: %w", kernel.ErrStore)
 	}
-	svc := crowd.Service{Configs: st.Configs()}
+	svc := crowd.Service{Configs: st.Configs(), Settings: st.Settings()}
+	// Enabling Crowd may write the internal password switch off, which this
+	// instance's logins then apply at once (ruling R16).
+	defer s.forgetPolicies()
 	return st.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // fn's errors are mapped by crowdError
 		if err := st.Projects().Guard(ctx); err != nil {
 			return fmt.Errorf("crowd: guard administration: %w", err)

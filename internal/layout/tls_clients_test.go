@@ -18,6 +18,7 @@ import (
 const tlsClientRule = "pass the runtime's revocation set and cover the client in TestAccRevocationConfigured"
 
 var tlsClientSites = map[string]string{
+	"internal/access/adapters/crowd/client.go":            "Crowd REST calls",
 	"internal/access/adapters/ldap/client.go":             "one verified TLS connection per directory session",
 	"internal/access/core/idtoken/idtoken.go":             "OIDC discovery and key transports",
 	"internal/artifacts/adapters/upstream/client.go":      "clones the resolver's configuration",
@@ -39,6 +40,7 @@ var tlsServerFixtures = map[string]string{
 var revocationOptions = map[string]string{
 	modulePath + "/internal/platform/outbound":            "ClientOptions",
 	modulePath + "/internal/access/adapters/ldap":         "Client",
+	modulePath + "/internal/access/adapters/crowd":        "Client",
 	modulePath + "/internal/platform/mail":                "Sender",
 	modulePath + "/internal/access/core/idtoken":          "Options",
 	modulePath + "/internal/artifacts/adapters/upstream":  "ResolverOptions",

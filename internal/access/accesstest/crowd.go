@@ -1,8 +1,10 @@
 package accesstest
 
 import (
+	"bytes"
 	"crypto/subtle"
 	"encoding/json"
+	"io"
 	"net/http"
 	"slices"
 	"strconv"
@@ -55,6 +57,15 @@ const (
 	// CrowdSlow withholds every answer for CrowdSlowDelay, or until the
 	// client goes away.
 	CrowdSlow CrowdFault = "slow"
+	// CrowdRedirect answers every request 302 to another path of the
+	// model, which a Crowd client must not follow.
+	CrowdRedirect CrowdFault = "redirect"
+	// CrowdMalformed answers every request 200 with a body that is not
+	// JSON.
+	CrowdMalformed CrowdFault = "malformed"
+	// CrowdGroupsError answers 500 to the nested group endpoint alone, so a
+	// password check succeeds while the user's groups cannot be read.
+	CrowdGroupsError CrowdFault = "groups-5xx"
 )
 
 // CrowdSlowDelay is how long CrowdSlow withholds an answer: longer than
@@ -161,7 +172,29 @@ func (c *Crowd) faults(next http.Handler) http.Handler {
 		case CrowdServerError:
 			http.Error(w, "Crowd failed", http.StatusInternalServerError)
 			return
+		case CrowdRedirect:
+			// To a model endpoint, so a client that followed it would be counted there.
+			http.Redirect(w, r, "/crowd"+crowdBase+"config/cookie", http.StatusFound)
+			return
+		case CrowdMalformed:
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte("{"))
+			return
+		case CrowdGroupsError:
+			if r.URL.Path == "/crowd"+crowdBase+"user/group/nested" {
+				http.Error(w, "Crowd failed", http.StatusInternalServerError)
+				return
+			}
 		case CrowdSlow:
+			// net/http notices a client that went away only once the
+			// request body is read; without this, a POST's handler would
+			// hold its connection, and the test server's Close, for the
+			// whole delay.
+			body, err := io.ReadAll(r.Body)
+			if err != nil {
+				return
+			}
+			r.Body = io.NopCloser(bytes.NewReader(body))
 			select {
 			case <-r.Context().Done():
 				return
