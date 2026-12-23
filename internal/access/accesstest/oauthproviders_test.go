@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"golang.org/x/oauth2"
+
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 )
 
 // TestUnitOAuthProviders signs in through each model with x/oauth2, reads
@@ -189,4 +191,12 @@ func TestUnitOAuthProvidersGitHub(t *testing.T) {
 
 func oauth2Ctx(t *testing.T, client *http.Client) context.Context {
 	return context.WithValue(t.Context(), oauth2.HTTPClient, client)
+}
+
+func TestUnitStaticOAuthSettings(t *testing.T) {
+	snap, err := StaticOAuthSettings(accessapi.OAuthProvider{Name: "corp", Enabled: true}, "s").Snapshot(t.Context())
+	if err != nil || !snap.General.EnableIntegration || len(snap.Providers) != 1 ||
+		snap.Providers[0].Name != "corp" || snap.Providers[0].Revision == "" {
+		t.Fatalf("%+v %v", snap, err)
+	}
 }

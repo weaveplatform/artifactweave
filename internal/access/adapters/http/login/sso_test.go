@@ -128,6 +128,58 @@ func (a *fakeAdapter) Mount(r chi.Router, complete Complete) {
 	}
 }
 
+// ending is an Adapter that is also an Ender: Handler.Mount gives it the
+// router's session service.
+type ending struct {
+	*fakeAdapter
+	plain int
+}
+
+func (e *ending) Mount(chi.Router, Complete) { e.plain++ }
+
+func (e *ending) MountEnding(r chi.Router, _ Complete, end EndSessions) {
+	r.Post(testCallback, func(w http.ResponseWriter, req *http.Request) {
+		end(accessapi.ExternalProvider{Kind: accessapi.ExternalOAuth, Name: chi.URLParam(req, "name")},
+			func(accessapi.SSOSession) bool { return true })
+		w.WriteHeader(http.StatusOK)
+	})
+}
+
+// sessionLogout is a provider whose logout URL names the session.
+type sessionLogout struct{ *fakeProvider }
+
+func (p sessionLogout) SessionLogoutURL(_ context.Context, s accessapi.SSOSession) string {
+	return idpOrigin + "/end?hint=" + s.ProviderState
+}
+
+func TestUnitNativeLoginProviderEndsSessions(t *testing.T) {
+	f := &fakeLogin{}
+	e := &ending{fakeAdapter: &fakeAdapter{routes: []Route{{http.MethodPost, testCallback}}, src: &source{}}}
+	h := Handler{Service: f, Origin: testOrigin, Adapters: []Adapter{e}}
+	w := request(t, h, http.MethodPost, "/ui/native-login/sso/test/corp", "", "")
+	if w.Code != http.StatusOK || e.plain != 0 || len(f.providerEnded) != 1 || f.providerEnded[0].Name != "corp" {
+		t.Fatal(w.Code, e.plain, f.providerEnded)
+	}
+	if !h.Public(httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/ui/native-login/sso/test/corp", nil)) {
+		t.Fatal("the provider's callback is not public")
+	}
+}
+
+func TestUnitRegisteredSessionLogout(t *testing.T) {
+	p := sessionLogout{saml("corp")}
+	far := sessionLogout{saml("far")}
+	far.origins = []string{"https://elsewhere.example"}
+	src := &source{}
+	src.set(p, far)
+	g := Registered{Source: src.list}
+	if got := g.LogoutURL(t.Context(), accessapi.SSOSession{Provider: p.ref, ProviderState: "tok"}); got != idpOrigin+"/end?hint=tok" {
+		t.Fatal(got)
+	}
+	if got := g.LogoutURL(t.Context(), accessapi.SSOSession{Provider: far.ref, ProviderState: "tok"}); got != "" {
+		t.Fatal("outside Origins", got)
+	}
+}
+
 const testCallback = "/ui/native-login/sso/test/{name}"
 
 func ssoHandler(f *fakeLogin, ps ...Provider) (Handler, *source, *fakeAdapter) {
@@ -379,18 +431,18 @@ func TestUnitRegisteredProviders(t *testing.T) {
 	src.set(corp, out, plain)
 	g := Registered{Source: src.list}
 	ctx := t.Context()
-	if got := g.LogoutURL(ctx, corp.ref); got != idpOrigin+"/logout" {
+	if got := g.LogoutURL(ctx, accessapi.SSOSession{Provider: corp.ref}); got != idpOrigin+"/logout" {
 		t.Fatal("logout", got)
 	}
-	if got := g.LogoutURL(ctx, plain.ref); got != "" {
+	if got := g.LogoutURL(ctx, accessapi.SSOSession{Provider: plain.ref}); got != "" {
 		t.Fatal("logout outside Origins", got)
 	}
 	unknown := accessapi.ExternalProvider{Kind: accessapi.ExternalSAML, Name: "gone"}
-	if got := g.LogoutURL(ctx, unknown); got != "" {
+	if got := g.LogoutURL(ctx, accessapi.SSOSession{Provider: unknown}); got != "" {
 		t.Fatal(got)
 	}
 	plain.logout = ""
-	if got := g.LogoutURL(ctx, plain.ref); got != "" {
+	if got := g.LogoutURL(ctx, accessapi.SSOSession{Provider: plain.ref}); got != "" {
 		t.Fatal(got)
 	}
 	s := accessapi.SSOSession{Provider: corp.ref, User: "alice", ProviderState: "first"}

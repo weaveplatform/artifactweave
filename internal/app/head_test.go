@@ -325,6 +325,7 @@ func headWorld(t *testing.T) (*itemWorld, string) {
 		nativeStatusTune(c)
 		seedSAMLLogin(t, c.Store.(*inmem.Store), nil)
 		tuneSAMLLogin(c)
+		oauthStatusTune(c)
 		// The item fixture normally has no token service. Bind the real service
 		// so the optional browser routes exist in this complete HEAD inventory.
 		seedFixtureIdentity(t, c.Store)
@@ -419,6 +420,8 @@ func TestAccHeadAnswersHandwrittenGets(t *testing.T) {
 		{path: "/ui/native-login/sso/complete?c=unknown"},
 		{path: "/ui/api/v1/auth/saml/metadata/status"},
 		{path: "/ui/api/v1/auth/saml/metadata/absent"},
+		{path: "/artifactory/api/oauth2/loginResponse?state=unknown"},
+		{path: "/artifactory/api/auth/oauth2/loginResponse?state=unknown"},
 		{path: "/ui/terraform/oauth2/authorize"},
 		{path: "/artifactory/api/npm/npm-local/-/v1/done?sessionId=unknown"},
 		{path: "/access/api/v1/system/ping"},

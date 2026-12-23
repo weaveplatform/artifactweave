@@ -199,8 +199,8 @@ type RouterConfig struct {
 	External accessapi.ExternalIdentities
 	// SignInProviders lists the approval page's external sign-in providers per
 	// request (ruling R15), and SignInAdapters serve their callbacks; both are
-	// used only while native login is enabled (owner decision 16). SAML-02,
-	// OAUTH-02 and CRWD-02 add theirs.
+	// used only while native login is enabled (owner decision 16). OAuth's
+	// (OAUTH-02) are mounted; SAML-02 and CRWD-02 add theirs.
 	SignInProviders func(ctx context.Context) []nativeloginhttp.Provider
 	SignInAdapters  []nativeloginhttp.Adapter
 	// RequestLimits owns shared request rates and this process's concurrency
