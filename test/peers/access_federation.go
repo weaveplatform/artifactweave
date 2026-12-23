@@ -34,6 +34,24 @@ func (in *Instance) Queued(t testing.TB, kind, key string) bool {
 	return it.State != work.WorkParked
 }
 
+// BetweenRuns reports that no run of the work of kind and key is in flight
+// and that, if the work is still there, one has already ended: whatever a
+// run began with before the scenario's last step has been sent or given up,
+// and the next run reads the store afresh. A scenario that lifts a cut
+// waits for this first, or a request still retrying against the cut could
+// deliver what its run read before that step.
+func (in *Instance) BetweenRuns(t testing.TB, kind, key string) bool {
+	t.Helper()
+	it, err := in.openStore(t).WorkQueue().Get(t.Context(), kind, key)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return true
+	case err != nil:
+		t.Fatal(err)
+	}
+	return it.State == work.WorkPending && it.Attempts > 0
+}
+
 // AccessStreamHead is the last sequence the instance appended to its access
 // stream, 0 before its first: an applied change that was echoed would
 // raise it.

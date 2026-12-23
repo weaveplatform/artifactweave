@@ -48,7 +48,10 @@ type Remote interface {
 // Sender runs ConfigSyncKind: it sends a repository's current configuration
 // to one member. It reads what it sends when it runs, so a run that
 // follows several changes sends the latest once, and a repository or
-// member gone by then completes with nothing sent.
+// member gone by then completes with nothing sent. So does an item whose
+// repository has taken a member's configuration since it was queued
+// (Membership.supersede): what it would send is no longer this instance's
+// change.
 type Sender struct {
 	Membership   Membership
 	Repositories interface {
@@ -87,6 +90,19 @@ func (s Sender) Send(ctx context.Context, item work.WorkItem) error {
 		return fmt.Errorf("configSync %s: %w", key, err)
 	}
 	if c.Class != repo.Federated {
+		return nil
+	}
+	// Read after the configuration, never before: Receiver.Apply stores a
+	// member's configuration and the mark in one transaction, so a run that
+	// read the adopted configuration above is certain to find the mark
+	// here. The other order would let an adoption land between the two
+	// reads and send the member's configuration back to it. item.Payload is
+	// the payload at lease time and misses a mark set during this run.
+	queued, err := s.Membership.Store.WorkQueue().Get(ctx, item.Kind, item.Key)
+	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
+		return fmt.Errorf("configSync %s: %w", key, err)
+	}
+	if err == nil && adopted(queued.Payload) {
 		return nil
 	}
 	selfBase, err := s.Membership.SelfBase(ctx)

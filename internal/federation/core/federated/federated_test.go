@@ -451,7 +451,9 @@ func TestUnitSenderSend(t *testing.T) {
 	if err := send.Send(t.Context(), item("nokey")); !errors.Is(err, work.ErrPermanent) {
 		t.Fatalf("bad key: %v", err)
 	}
-	if err := ms.Reconcile(t.Context(), c, false); err != nil {
+	// Restoring the members as this instance's own change keeps b/fed
+	// sendable; restored as a member's (sync false) it would be superseded.
+	if err := ms.Reconcile(t.Context(), c, true); err != nil {
 		t.Fatal(err)
 	}
 	rem.err = &federated.RemoteRefusal{Status: http.StatusConflict, Message: "taken"}
