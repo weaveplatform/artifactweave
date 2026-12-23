@@ -113,6 +113,7 @@ type Config struct {
 	NPM               NPM              `yaml:"npm"`
 	NativeLogin       NativeLogin      `yaml:"native_login"`
 	Token             Token            `yaml:"token"`
+	MFA               MFA              `yaml:"mfa"`
 	Deploy            Deploy           `yaml:"deploy"`
 	Environments      Environments     `yaml:"environments"`
 	AQLTimeout        AQLTimeout       `yaml:"aql_timeout"`
@@ -244,6 +245,16 @@ type Token struct {
 	// via API"): a token outlives a change of the password that minted it,
 	// so a leaked password would otherwise leave credentials behind.
 	AllowBasicAuth bool `yaml:"allow_basic_auth"`
+}
+
+// MFA holds the multi-factor authentication switch (research 44, XR-18).
+type MFA struct {
+	// Enabled requires a TOTP code at every browser sign-in by a password
+	// user (internal, LDAP, Crowd) and refuses those users' passwords on
+	// the API, as 7.x's security.multi-factor-authentication does. Off by
+	// default. Turning it off deletes every enrolment at the next start, as
+	// 7.x deletes them when MFA is turned off (XR-17).
+	Enabled bool `yaml:"enabled"`
 }
 
 // Build holds the build-info settings (decision 0014).
@@ -569,6 +580,7 @@ var keys = append(append(append(append(append([]string{
 	"build.block_duplicate_entries",
 	"npm.max_publish_size",
 	"token.allow_basic_auth",
+	"mfa.enabled",
 	"deploy.enforce_permission_check_on_identical_checksum_deploy",
 	"environments.global_limit",
 	"aql_timeout.query",
@@ -703,6 +715,7 @@ func boolKeys(cfg *Config) map[string]*bool {
 		"debian.metadata_validation":                                   &cfg.Debian.MetadataValidation,
 		"pypi.core_metadata":                                           &cfg.PyPI.CoreMetadata,
 		"distribution.edge_role":                                       &cfg.Distribution.EdgeRole,
+		"mfa.enabled":                                                  &cfg.MFA.Enabled,
 	}
 }
 

@@ -139,7 +139,7 @@ func (s *Service) PutUser(ctx context.Context, u model.User, password string) (b
 		}
 		now := s.now()
 		next := u
-		next.Realm, next.MFA = model.RealmInternal, model.MFANone
+		next.Realm = model.RealmInternal
 		if created {
 			if next, err = s.newUser(ctx, u, now); err != nil {
 				return err
@@ -147,6 +147,9 @@ func (s *Service) PutUser(ctx context.Context, u model.User, password string) (b
 		} else {
 			// Server-owned state survives a replacement.
 			next.Status, next.Created, next.LastLoggedIn = old.Status, old.Created, old.LastLoggedIn
+			// A Terraform artifactory_user apply replaces the user; resetting
+			// the recorded MFA status here would quietly change it.
+			next.MFA = old.MFA
 			next.FailedLogins = old.FailedLogins
 			next.PasswordHash, next.PasswordChanged = old.PasswordHash, old.PasswordChanged
 			next.PasswordExpired = old.PasswordExpired

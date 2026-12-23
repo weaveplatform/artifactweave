@@ -82,8 +82,12 @@
 // https://github.com/weaveplatform/artifactweave/issues/2629): the
 // registry, linking, group mapping, recovery counting and the publisher.
 // No provider kind has a source until its sign-in ticket registers one
-// (SAML-02, OAUTH-02, CRWD-02, HSSO-02). The MFA policy (planned mfa.go) is
-// ID-04's.
+// (SAML-02, OAUTH-02, CRWD-02, HSSO-02). The MFA policy is ID-04's
+// (https://github.com/weaveplatform/artifactweave/issues/2631): mfa.go's MFA
+// derives the status (XR-17), and begins, confirms, verifies and resets TOTP
+// enrolments over port.MFAStore in guarded transactions, failing closed;
+// totp.go is RFC 6238/4226 on crypto/hmac with a constant-time window check
+// (XR-19, XR-20).
 //
 // # Testing
 //
