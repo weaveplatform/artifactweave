@@ -8,7 +8,8 @@
 // reach access through access/api (decision 0044, dependency rules). The
 // bindings wrap access core: the evaluator in access/core/authz, the
 // authenticator in access/core/authn and the token service in
-// access/core/token.
+// access/core/token. A binding decides nothing: each rule it answers with
+// lives in the core package its file names.
 //
 // # Inputs
 //
@@ -117,9 +118,10 @@
 // TrustedKeys binding over access/core/trusted (bind_trusted_keys.go), which
 // builds the service on each call so that New still calls no store method.
 // P15 KEY-02 (#2085): BundleSigningKeysOf, the BundleSigningKeys binding over
-// port.BundleKeyStore (bind_bundle_keys.go), which checks the key material
-// with platform/keymaterial, derives the fingerprint and makes the first key
-// the default in one transaction. P15 RB-09 (#2091): the
+// port.BundleKeyStore (bind_bundle_keys.go), whose Add and Rename are
+// access/core/trusted's, which checks the key material with
+// platform/keymaterial, derives the fingerprint and makes the first key the
+// default in one transaction. P15 RB-09 (#2091): the
 // DestinationPermissions binding over access/core/permission
 // (bind_destinations.go), which serves Distribution's permissions as the
 // destination sections of the stored permissions and answers Covers; the
@@ -127,7 +129,15 @@
 // refusals as the contract's sentinels. P17 HOOK-08 (#2263):
 // RegisterTokenGate, and the token expiry sweep's schedule (EnsureSchedules,
 // ScheduleHandlers: access:token-expiry, hourly), which internal/app runs on
-// the platform scheduler.
+// the platform scheduler. DRIFT-03f moved the rules the root held into
+// core: the identity refresh and snapshot to core/authz, bundle key
+// admission to core/trusted, AccessChange to core/permission, the repository
+// binding, removal and share to core/project, the security policy check and
+// write to core/identity, the session lifetimes, approval realms, browser
+// eligibility and MFA policy adapter to core/session, the anonymous access
+// write to core/authn and the MFA status read to core/federated. What
+// remains in the root constructs and binds; EnsureSchedules is start-up
+// wiring on the platform scheduler's backend.
 //
 // # Testing
 //

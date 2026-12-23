@@ -6,3 +6,7 @@ func SetListPage(n int) func() {
 	listPage = n
 	return func() { listPage = old }
 }
+
+// Admits is admits, for the test that holds it to the evaluator's matcher:
+// that test imports core/authz, which an in-package test cannot.
+var Admits = admits

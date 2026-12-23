@@ -10,7 +10,6 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/access/core/federated"
-	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/oauth"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/access/core/saml"
@@ -148,7 +147,7 @@ func New(d Deps) (*Module, error) {
 			Store: d.Store, Guard: d.Store.Projects().Guard, Now: d.Now,
 			Enabled: d.Authenticator.MFAEnabled(), Failed: d.Authenticator.RecordFailedCode,
 		}
-		m.api.MFA = mfaStatus{m: m.mfa, st: d.Store}
+		m.api.MFA = mfaStatus{m: m.mfa}
 	}
 	if d.Tokens != nil {
 		m.api.TokenKeys = tokenKeys{svc: d.Tokens}
@@ -165,50 +164,9 @@ func New(d Deps) (*Module, error) {
 		}
 		// Published normalised, so the HTTP adapter's session cookie lasts as
 		// long as the session it carries.
-		m.api.Settings.NativeLoginSessionIdle, m.api.Settings.NativeLoginSessionLifetime = sessionLifetimes(d.Settings)
+		m.api.Settings.NativeLoginSessionIdle, m.api.Settings.NativeLoginSessionLifetime = session.Lifetimes(d.Settings)
 	}
 	return m, nil
-}
-
-// sessionLifetimes are the browser SSO session's idle and absolute
-// lifetimes, with 30m and 8h for a zero value, which only a module built
-// without config.Load sees. The numbers must match
-// config.DefaultNativeLoginSessionIdle and DefaultNativeLoginSessionLifetime.
-func sessionLifetimes(s accessapi.Settings) (idle, lifetime time.Duration) {
-	idle, lifetime = s.NativeLoginSessionIdle, s.NativeLoginSessionLifetime
-	if idle <= 0 {
-		idle = 30 * time.Minute
-	}
-	if lifetime <= 0 {
-		lifetime = 8 * time.Hour
-	}
-	return idle, lifetime
-}
-
-// approvalRealms are the realms whose stored users may approve a native
-// client login (research 44, XR-16): internal, LDAP and Crowd users through
-// the password form, SAML and OAuth users through an SSO session. HTTP SSO
-// has no session to approve from. "" is a user stored before realms were.
-var approvalRealms = map[string]bool{
-	"": true, model.RealmInternal: true, model.RealmLDAP: true, model.RealmCrowd: true,
-	model.RealmSAML: true, model.RealmOAuth: true,
-}
-
-// browserEligible refuses a browser sign-in by a disable_ui_access user or a
-// user of a realm that may not approve (XR-07, XR-16). MFA is not decided
-// here: the session's check gate asks for the code (XR-23), so recorded MFA
-// never turns into a bypass.
-func browserEligible(st Store) func(context.Context, kernel.Principal) error {
-	return func(ctx context.Context, p kernel.Principal) error {
-		u, err := st.Users().Get(ctx, model.FoldUsername(p.Name))
-		if err != nil {
-			return fmt.Errorf("browser account: %w", err)
-		}
-		if u.DisableUIAccess || !approvalRealms[u.Realm] {
-			return accessapi.ErrNativeLogin
-		}
-		return nil
-	}
 }
 
 // approvalAuthenticate is the password check of the pages that run their own
@@ -221,38 +179,20 @@ func approvalAuthenticate(a *authn.Authenticator) func(context.Context, string, 
 	}
 }
 
-// mfaRequired is the session's MFA policy over m: what a password sign-in
-// needs before it signs anybody in. Every error refuses.
-func mfaRequired(m *federated.MFA) func(context.Context, kernel.Principal) (session.MFAState, error) {
-	return func(ctx context.Context, p kernel.Principal) (session.MFAState, error) {
-		status, err := m.Required(ctx, p)
-		if err != nil {
-			return session.MFAOff, err //nolint:wrapcheck // the session wraps it
-		}
-		switch status {
-		case model.MFANone:
-			return session.MFAOff, nil
-		case model.MFAVerify:
-			return session.MFACode, nil
-		}
-		return session.MFAEnrol, nil
-	}
-}
-
 // nativeLogin builds the browser approval service over api's bindings.
 func nativeLogin(d Deps, api accessapi.API, mfa *federated.MFA) *session.Service {
 	expiry := d.Settings.NativeLoginTokenExpiry
 	if expiry <= 0 {
 		expiry = 30 * 24 * time.Hour
 	}
-	idle, lifetime := sessionLifetimes(d.Settings)
+	idle, lifetime := session.Lifetimes(d.Settings)
 	deps := session.Deps{
 		Authenticate: approvalAuthenticate(d.Authenticator),
 		Store:        d.Store, Auth: api.Authenticator, Authorizer: api.Authorizer, Tokens: api.Tokens,
 		Guard: api.Projects.Guard, Repository: d.NativeRepository, Now: d.Now,
-		Eligible:    browserEligible(d.Store),
+		Eligible:    session.BrowserEligible(d.Store),
 		TokenExpiry: expiry, SSO: d.SSOProviders, SessionIdle: idle, SessionLifetime: lifetime,
-		MFARequired: mfaRequired(mfa), VerifyMFA: mfa.Verify,
+		MFARequired: session.MFAPolicy(mfa.Required), VerifyMFA: mfa.Verify,
 	}
 	if api.External != nil {
 		deps.PublishExternal = api.External.Publish
@@ -266,7 +206,7 @@ func mfaPage(d Deps, api accessapi.API, mfa *federated.MFA) *session.MFAPages {
 	return session.NewMFAPages(session.MFAPagesDeps{
 		Authenticate: approvalAuthenticate(d.Authenticator),
 		Store:        d.Store, Guard: api.Projects.Guard, Auth: api.Authenticator,
-		Eligible: browserEligible(d.Store), Required: mfaRequired(mfa), Now: d.Now,
+		Eligible: session.BrowserEligible(d.Store), Required: session.MFAPolicy(mfa.Required), Now: d.Now,
 		Begin: func(ctx context.Context, user string) (string, string, error) {
 			e, err := mfa.Begin(ctx, user)
 			return e.URI, e.Secret, err //nolint:wrapcheck // the page wraps it

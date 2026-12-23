@@ -31,6 +31,11 @@
 //     those granting to given users or groups (Granting). Page reads either
 //     list a page at a time from the store, for the principals PrincipalsOf
 //     gathers as Granting does (#1408).
+//   - AccessChange (access_change.go): the first permission, by name,
+//     whose targets covering a repository admit one end of a path pair and
+//     not the other, within a scan limit. The target matcher is a parameter
+//     (authz.TargetAllows): core/authz reaches this package through
+//     core/project, so this package cannot import it.
 //   - ErrInvalid with the message a handler returns after the sentinel,
 //     ErrNotFound, ErrConflict and ErrForbidden; store errors come back
 //     wrapped with "permission: ".
@@ -71,7 +76,8 @@
 // as Distribution's permission: the target encoding (EncodeDestinations,
 // DecodeDestinations), DestinationOf, PutDestination, DropResource and
 // CoversDestination. The section now grants: EXECUTE (distribute) and DELETE
-// on the edges its targets match.
+// on the edges its targets match. AccessChange moved here from the module
+// root (DRIFT-03f).
 //
 // # Testing
 //
@@ -89,8 +95,13 @@
 //     TestUnitPutDestination (an Access-written section echoes unchanged and
 //     a Distribution write keeps the other sections), TestUnitDropResource,
 //     TestUnitCoversDestination and TestUnitDestinationStoreFailures.
+//   - access_change_test.go: TestUnitAccessChange (the limit, name order,
+//     special targets, exclusions and unions, and a store error unwrapped)
+//     and TestUnitMigrationPermissionUnionMatchesFileAndFolderSemantics
+//     (the target union answers as the evaluator's matcher does).
 //
 // The tests run on the metadata store's in-memory store, with a stand-in
 // for the artifacts module's repositories (repositories_test.go);
-// export_test.go lets a test cross a listing page cheaply.
+// export_test.go lets a test cross a listing page cheaply and reach the
+// target union from the external test package, which may import core/authz.
 package permission

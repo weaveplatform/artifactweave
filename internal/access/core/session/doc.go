@@ -21,7 +21,11 @@
 // and single-winner P4 token delivery; no password or issued token retained
 // in approval state and no metadata transaction across authentication I/O.
 // Browser SSO sessions with idle and absolute lifetimes that sign further
-// approvals in without the identity provider.
+// approvals in without the identity provider. Lifetimes, BrowserEligible
+// and MFAPolicy (policy.go) are the policies the module root binds into
+// Deps: the session lifetimes' defaults, the refusal of a disable_ui_access
+// user or a user of a realm that may not approve, and the MFA policy's
+// status as the session's MFAState.
 //
 // # Invariants
 //
@@ -65,4 +69,8 @@
 // user (mfaUser), check's gate applies Deps.MFARequired on every recheck and
 // refuses on any error, and SSO sign-ins are exempt (XR-23); MFAPages is the
 // /ui/mfa enrolment page's state. Shared HA sessions remain with P35.
+// The session lifetimes, the approval realms, the browser eligibility check
+// and the MFA policy adapter (policy.go) moved here from the module root
+// (DRIFT-03f); MFAPolicy takes federated.MFA.Required as a function, so this
+// package does not import core/federated.
 package session

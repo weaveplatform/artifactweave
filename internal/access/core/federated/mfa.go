@@ -20,9 +20,9 @@ import (
 // ENROLL, and turning it off makes everyone NONE, as XR-17's transitions
 // say, without writing every user row.
 //
-// Every method but Status and Required runs one guarded transaction and does
-// no I/O outside the store; Status and Required join the transaction ctx
-// carries.
+// Every method but Status, StatusOf and Required runs one guarded transaction
+// and does no I/O outside the store; Status and Required join the
+// transaction ctx carries, and StatusOf runs its own without the guard.
 type MFA struct {
 	Store port.Store
 	// Guard is the administration guard the identity writes hold.
@@ -89,6 +89,23 @@ func (m *MFA) Status(ctx context.Context, u model.User) (model.MFAStatus, error)
 		return model.MFAEnroll, nil
 	}
 	return model.MFAVerify, nil
+}
+
+// StatusOf is the MFA status of the stored user named user, read with the
+// user in one transaction. It is an administrator's read, so unlike the
+// methods that act for the user it takes no guard and answers for a disabled
+// user and for a user of an SSO realm.
+func (m *MFA) StatusOf(ctx context.Context, user string) (model.MFAStatus, error) {
+	var out model.MFAStatus
+	err := m.Store.Tx(ctx, func(ctx context.Context) error {
+		u, err := m.Store.Users().Get(ctx, model.FoldUsername(user))
+		if err != nil {
+			return fmt.Errorf("mfa status of %s: %w", user, err)
+		}
+		out, err = m.Status(ctx, u)
+		return err
+	})
+	return out, err //nolint:wrapcheck // wrapped above
 }
 
 // Required is what a password sign-in by p needs before it may approve

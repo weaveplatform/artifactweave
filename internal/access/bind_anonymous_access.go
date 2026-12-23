@@ -4,6 +4,7 @@ import (
 	"context"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 )
 
@@ -25,11 +26,5 @@ func (b anonymousAccess) Enabled(ctx context.Context) (bool, error) {
 }
 
 func (b anonymousAccess) SetEnabled(ctx context.Context, on bool) error {
-	//nolint:wrapcheck // the store's errors are the contract's
-	return b.st.Tx(ctx, func(ctx context.Context) error {
-		if err := b.st.Projects().Guard(ctx); err != nil {
-			return err //nolint:wrapcheck // preserve the shared guard failure
-		}
-		return b.st.Settings().Put(ctx, settings.SettingAnonymousAccess, on)
-	})
+	return authn.SetAnonymousAccess(ctx, b.st, on) //nolint:wrapcheck // the store's errors are the contract's
 }
