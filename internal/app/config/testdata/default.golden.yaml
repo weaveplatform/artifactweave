@@ -164,6 +164,8 @@ native_login:
     session_lifetime: 8h0m0s
 token:
     allow_basic_auth: false
+mfa:
+    enabled: false
 deploy:
     enforce_permission_check_on_identical_checksum_deploy: false
 environments:

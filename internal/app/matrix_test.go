@@ -1535,6 +1535,7 @@ func accessIdentityMatrix() []matrixRow {
 			administrators, 204,
 		),
 		row("POST "+users+"/{username}/unlock", users+"/v-{p}/unlock", "", administrators, 204),
+		row("DELETE /access/api/v1/auth/mfa/{username}/status", "/access/api/v1/auth/mfa/v-{p}/status", "", administrators, 204),
 		at("GET "+groups, "", administrators, 200),
 		at("POST "+groups, `{"name":"ng-{p}"}`, administrators, 201),
 		row("GET "+groups+"/{name}", groups+"/team", "", administrators, 200),
