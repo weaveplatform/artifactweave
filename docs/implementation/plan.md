@@ -2040,7 +2040,7 @@ owned by the provider type.
   a documented bound. Replay and concurrent reconciliation do not duplicate identities.
 - SCIM works through its API independently of whether the general web console is deployed.
 
-**Planning (2026-12-23).** No SCIM code exists: the fifteen operations under
+**Planning (2026-12-23).** No SCIM code exists: the sixteen operations under
 `/access/api/v1/scim/v2` answer 501, and `access/core/scim` and `access/adapters/http/scim`
 are placeholders. The phase builds on P21's `external_subjects` and `external_memberships`
 tables and on `identity.Service`. P21's owner decision 19 already gives SCIM every removal
@@ -2062,7 +2062,7 @@ of a membership that a sign-in does not own, and deprovisioning. Three decisions
 
 | Task | Outcome | After |
 |---|---|---|
-| SCIM-01 | The 7.x SCIM contract as a research page: the fifteen operations, user and group names as resource ids, the `system:identities` scopes, and each inferred answer on #216; typed schemas replace the untyped `ScimResource` in the spec | |
+| SCIM-01 | The 7.x SCIM contract as a research page: the sixteen operations, user and group names as resource ids, the `system:identities` scopes, and each inferred answer on #216; typed schemas replace the untyped `ScimResource` in the spec | |
 | SCIM-02 | Discovery (`ServiceProviderConfig`, `ResourceTypes`, `Schemas`), `application/scim+json`, the SCIM error body and scope authorization | SCIM-01 |
 | SCIM-03 | The filter and PATCH-path engine in `access/core/scim`, fuzzed | SCIM-01 |
 | SCIM-04 | Users: list with `filter`, `startIndex`, `count` and `excludedAttributes`; create, read, replace, patch and delete | SCIM-02, SCIM-03 |
