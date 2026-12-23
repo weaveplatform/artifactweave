@@ -93,6 +93,12 @@ stream `repo:<key>`.
 When a federated repository is created or its member list changes, the instance sends the
 configuration to each member over the peer protocol and the member creates or updates its
 copy (`configSync`); a member that cannot be reached is reported as unavailable and retried.
+Configurations carry no order: a member stores the last one to arrive. A member therefore
+sends only its own changes. When it takes another member's configuration, the sends it
+still had queued for that repository end without sending, since what they would carry is
+now that member's configuration as it stood then, and delivering it late would undo a
+change made elsewhere in between. Two members that each change the configuration while
+they cannot reach each other still settle by arrival.
 
 **Receiver members.** A member with `mode: receiver` follows 7.x's receiving-only mode
 ([research 40 §6](../40-federated-repositories-7x.md#6-receiving-only-unidirectional-members)):

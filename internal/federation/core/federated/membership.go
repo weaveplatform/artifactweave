@@ -254,7 +254,8 @@ func pairedPeer(peers []model.Peer, base string, mode repo.MemberMode) (model.Pe
 // travels, not only one to its members. A configuration of another class
 // clears them. A configuration applied from a peer passes sync false: the
 // member that changed it tells the others, and answering it would send the
-// change straight back.
+// change straight back; for the same reason it supersedes the configSync
+// this instance still had queued (supersede).
 func (m Membership) Reconcile(ctx context.Context, c repo.Config, sync bool) error {
 	members, err := m.resolve(ctx, &c)
 	if err != nil {
@@ -292,7 +293,10 @@ func (m Membership) Reconcile(ctx context.Context, c repo.Config, sync bool) err
 	if err != nil {
 		return err
 	}
-	if !sync || selfReceiver(c, self) {
+	if !sync {
+		return m.supersede(ctx, c.Key, append(before, members...))
+	}
+	if selfReceiver(c, self) {
 		return nil
 	}
 	for _, member := range members {
@@ -371,6 +375,52 @@ func (m Membership) Enqueue(ctx context.Context, key string, members []model.Fed
 		}
 	}
 	return nil
+}
+
+// adoptedPayload marks a configSync item whose repository has since taken
+// its configuration from a member. An Enqueue for a change made here
+// replaces it with no payload, so the mark lasts only until this instance
+// has something of its own to send again.
+const adoptedPayload = `{"adopted":true}`
+
+// supersede marks the configSync items still waiting for repository key, in
+// the transaction that stores a configuration a member sent. Such an item
+// was queued for a change made here, which the adopted configuration has
+// just replaced: all it could still send is the member's own configuration
+// as it stood at adoption, whenever its retry comes due. Members carry no
+// order for configurations and store the last to arrive, so that late copy
+// would undo any change another member made and acknowledged in between.
+// The member whose change it is holds its own items for everyone, so
+// nothing is lost by not relaying it.
+//
+// The mark travels as the item's payload rather than a deletion: the queue
+// lets a leased item take a payload and run once more, so a run in flight
+// is covered too (Sender.Send reads the mark after the configuration). A
+// parked item is left parked; it sends nothing until a change here queues
+// it again, and that enqueue clears the mark.
+func (m Membership) supersede(ctx context.Context, key string, members []model.FederationMember) error {
+	queue := m.Store.WorkQueue()
+	for _, mem := range members {
+		item, err := queue.Get(ctx, ConfigSyncKind, syncKey(mem.PeerInstanceID, key))
+		if errors.Is(err, kernel.ErrNotFound) || err == nil && (item.State == work.WorkParked || adopted(item.Payload)) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("read configSync of %s: %w", key, err)
+		}
+		if err := queue.Enqueue(ctx, ConfigSyncKind, item.Key, []byte(adoptedPayload), m.now()); err != nil {
+			return fmt.Errorf("supersede configSync of %s: %w", key, err)
+		}
+	}
+	return nil
+}
+
+// adopted reports a payload supersede wrote.
+func adopted(payload []byte) bool {
+	var mark struct {
+		Adopted bool `json:"adopted"`
+	}
+	return len(payload) > 0 && json.Unmarshal(payload, &mark) == nil && mark.Adopted
 }
 
 func syncKey(peer, key string) string { return peer + "/" + key }
