@@ -2,7 +2,9 @@ package accesstest
 
 import (
 	"context"
+	"crypto/rsa"
 	"crypto/subtle"
+	"math/big"
 	"net/http"
 	"net/url"
 	"slices"
@@ -10,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -25,6 +28,15 @@ import (
 //
 // It models no group or organization claim: 7.x OAuth documents no group
 // mapping (ruling R9).
+//
+// The Google model is also an OpenID Provider, as Google is: its token
+// endpoint returns an RS256 ID token (iss the model's origin, aud the
+// client, sub, email, email_verified, hd for a Workspace account, and the
+// authorization request's nonce), and it serves a discovery document and
+// JWKS shaped like Google's (accounts.google.com/.well-known/
+// openid-configuration, read 2026-12-22). That document's endpoints
+// (/o/oauth2/v2/auth, /token, /v1/userinfo) are not the JFrog-documented
+// paths the model also serves, as with Google itself.
 type OAuthProvider struct {
 	*fixtureServer
 	kind    OAuthProviderKind
@@ -35,6 +47,10 @@ type OAuthProvider struct {
 	codes   map[string]queuedUser
 	tokens  map[string]queuedUser
 	reqs    []OAuthRequest
+	// key signs the Google model's ID tokens; unpublished signs them for
+	// FaultGoogleUnknownKey.
+	key         oidcKey
+	unpublished *rsa.PrivateKey
 }
 
 // OAuthProviderKind is the JFrog providerType a model stands for.
@@ -63,6 +79,9 @@ type OAuthUser struct {
 	ID    int64
 	Email string
 	Name  string
+	// Domain is the Google Workspace domain Google's userinfo answers as
+	// hd, for an account of one; other models ignore it.
+	Domain string
 }
 
 // OAuthFault is a way the provider misbehaves for one sign-in.
@@ -78,6 +97,15 @@ const (
 	// FaultOAuthMissingEmail answers the user with no email anywhere:
 	// GitHub's email is null and /user/emails is empty.
 	FaultOAuthMissingEmail OAuthFault = "missing-email"
+	// The Google model's ID-token faults: a nonce that is not the
+	// request's, another audience, an exp two minutes past, a key the
+	// JWKS does not publish, email_verified false, and no ID token at all.
+	FaultGoogleWrongNonce      OAuthFault = "google-wrong-nonce"
+	FaultGoogleWrongAudience   OAuthFault = "google-wrong-audience"
+	FaultGoogleExpired         OAuthFault = "google-expired"
+	FaultGoogleUnknownKey      OAuthFault = "google-unknown-key"
+	FaultGoogleUnverifiedEmail OAuthFault = "google-unverified-email"
+	FaultGoogleNoIDToken       OAuthFault = "google-no-id-token"
 )
 
 // OAuthRequest is a request a provider received: its endpoint ("authorize",
@@ -90,6 +118,9 @@ type OAuthRequest struct {
 type queuedUser struct {
 	user   OAuthUser
 	faults []OAuthFault
+	// nonce is the authorization request's, which the Google model's ID
+	// token carries.
+	nonce string
 }
 
 // StartGitHub starts a model of GitHub's OAuth app endpoints and REST user
@@ -117,8 +148,78 @@ func startOAuthProvider(t testing.TB, kind OAuthProviderKind) *OAuthProvider {
 		if kind == OAuthGitHub {
 			r.Get("/user/emails", p.emails)
 		}
+		if kind == OAuthGoogle {
+			r.Get("/.well-known/openid-configuration", p.discovery)
+			r.Get("/oauth2/v3/certs", p.jwks)
+		}
 	})
+	if kind == OAuthGoogle {
+		key, cert := signingKey(t)
+		p.key = oidcKey{kid: "google-key", key: key, cert: cert.Raw}
+		p.unpublished, _ = signingKey(t)
+	}
 	return p
+}
+
+// discovery is the Google model's OpenID Provider metadata, in the shape
+// of Google's own document.
+func (p *OAuthProvider) discovery(w http.ResponseWriter, _ *http.Request) {
+	u := p.URL()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"issuer":                                u,
+		"authorization_endpoint":                u + "/o/oauth2/v2/auth",
+		"token_endpoint":                        u + "/token",
+		"userinfo_endpoint":                     u + "/v1/userinfo",
+		"jwks_uri":                              u + "/oauth2/v3/certs",
+		"id_token_signing_alg_values_supported": []string{"RS256"},
+		"response_types_supported":              []string{"code", "token", "id_token"},
+		"subject_types_supported":               []string{"public"},
+		"claims_supported":                      []string{"aud", "email", "email_verified", "exp", "iat", "iss", "name", "sub"},
+	})
+}
+
+func (p *OAuthProvider) jwks(w http.ResponseWriter, _ *http.Request) {
+	k := p.key
+	writeJSON(w, http.StatusOK, map[string]any{"keys": []map[string]any{{
+		"kty": "RSA", "use": "sig", "alg": "RS256", "kid": k.kid,
+		"n": b64(k.key.N.Bytes()), "e": b64(big.NewInt(int64(k.key.E)).Bytes()),
+	}}})
+}
+
+// idToken is the Google model's ID token for u, client id and the request's nonce.
+func (p *OAuthProvider) idToken(q queuedUser, client string) (string, error) {
+	now := time.Now()
+	u := q.user
+	claims := map[string]any{
+		"iss": p.URL(), "azp": client, "aud": client, "sub": strconv.FormatInt(u.ID, 10),
+		"email": u.Email, "email_verified": u.Email != "", "iat": now.Unix(), "exp": now.Add(time.Hour).Unix(),
+	}
+	if q.nonce != "" {
+		claims["nonce"] = q.nonce
+	}
+	if u.Domain != "" {
+		claims["hd"] = u.Domain
+	}
+	if u.Email == "" || slices.Contains(q.faults, FaultOAuthMissingEmail) {
+		delete(claims, "email")
+		claims["email_verified"] = false
+	}
+	signer := p.key
+	for _, f := range q.faults {
+		switch f {
+		case FaultGoogleWrongNonce:
+			claims["nonce"] = "not-" + q.nonce
+		case FaultGoogleWrongAudience:
+			claims["aud"], claims["azp"] = "another-client", "another-client"
+		case FaultGoogleExpired:
+			claims["iat"], claims["exp"] = now.Add(-time.Hour).Unix(), now.Add(-2*time.Minute).Unix()
+		case FaultGoogleUnknownKey:
+			signer = oidcKey{kid: "google-key", key: p.unpublished}
+		case FaultGoogleUnverifiedEmail:
+			claims["email_verified"] = false
+		}
+	}
+	return sign("RS256", signer, claims)
 }
 
 // Kind is the provider type the model stands for.
@@ -178,6 +279,7 @@ func (p *OAuthProvider) authorize(w http.ResponseWriter, r *http.Request) {
 	if known && err == nil && back.IsAbs() && len(p.queue) > 0 {
 		next = &p.queue[0]
 		p.queue = p.queue[1:]
+		next.nonce = q.Get("nonce")
 	}
 	p.mu.Unlock()
 	if next == nil {
@@ -240,7 +342,16 @@ func (p *OAuthProvider) token(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(url.Values{"access_token": {access}, "scope": {"user:email"}, "token_type": {"bearer"}}.Encode()))
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"access_token": access, "token_type": "bearer", "expires_in": 3600})
+	out := map[string]any{"access_token": access, "token_type": "bearer", "expires_in": 3600}
+	if p.kind == OAuthGoogle && !slices.Contains(u.faults, FaultGoogleNoIDToken) {
+		idt, err := p.idToken(u, id)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "server_error"})
+			return
+		}
+		out["id_token"] = idt
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // bearer is the queued user of the request's access token. GitHub takes
@@ -264,7 +375,8 @@ func (p *OAuthProvider) bearer(w http.ResponseWriter, r *http.Request) (queuedUs
 
 // user answers the provider's user document, in the provider's own field
 // names: GitHub's GET /user (login, id, email, name), Google's v1
-// userinfo (id, email, verified_email, name) and UAA's /userinfo
+// userinfo (id, email, verified_email, name, and hd for a Workspace
+// account) and UAA's /userinfo
 // (user_id, user_name, sub, email, name).
 //
 // ref: https://docs.github.com/en/rest/users/users
@@ -284,6 +396,9 @@ func (p *OAuthProvider) user(w http.ResponseWriter, r *http.Request) {
 		doc = map[string]any{"login": u.Login, "id": u.ID, "email": email, "name": u.Name}
 	case OAuthGoogle:
 		doc = map[string]any{"id": strconv.FormatInt(u.ID, 10), "email": email, "verified_email": email != nil, "name": u.Name}
+		if u.Domain != "" {
+			doc["hd"] = u.Domain
+		}
 	default:
 		doc = map[string]any{
 			"user_id": strconv.FormatInt(u.ID, 10), "sub": strconv.FormatInt(u.ID, 10),

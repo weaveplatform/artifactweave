@@ -57,7 +57,7 @@ type browserSession struct {
 // noProviders keeps every session as it is and logs nothing out.
 type noProviders struct{}
 
-func (noProviders) LogoutURL(context.Context, accessapi.ExternalProvider) string { return "" }
+func (noProviders) LogoutURL(context.Context, accessapi.SSOSession) string { return "" }
 func (noProviders) Revalidate(_ context.Context, s accessapi.SSOSession) (accessapi.SSOSession, error) {
 	return s, nil
 }
@@ -508,5 +508,19 @@ func (s *Service) EndSession(ctx context.Context, browser, cookie, csrf, ssoCook
 	// The session has already ended: a provider that cannot be reached keeps
 	// nothing alive here. The adapter logs the failure without provider state.
 	_ = s.d.SSO.SignOut(ctx, snap)
-	return s.d.SSO.LogoutURL(ctx, snap.Provider), true, nil
+	return s.d.SSO.LogoutURL(ctx, snap), true, nil
+}
+
+// EndProviderSessions implements accessapi.NativeLogin.
+func (s *Service) EndProviderSessions(provider accessapi.ExternalProvider, match func(accessapi.SSOSession) bool) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for key, bs := range s.sessions {
+		if bs.sso.Provider == provider && match(bs.sso) {
+			s.end(key, true)
+			n++
+		}
+	}
+	return n
 }

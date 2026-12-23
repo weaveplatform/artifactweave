@@ -1122,12 +1122,11 @@ This is the *human* OAuth SSO configuration. It is not the workload OIDC exchang
 which this page's settings never touch (decision
 [0019](decisions/0019-human-authentication-tiers.md)).
 
-- **Stored; sign-in arrives with OAUTH-02.** The descriptor's `security.oauthSettings` is
-  accepted and stored, and nothing reads `enableIntegration` or a provider's `enabled`:
-  no `federated.Provider` is registered, no login path consults the settings, and the
-  internal password switch is not written, so "Enabling OAuth disables internal password
-  authentication by default" is OAUTH-02's step, not this one [I]. A stored, enabled
-  provider changes nothing a user can do.
+- **Signs in since OAUTH-02.** A provider signs users in while `native_login.enabled`,
+  `enableIntegration` and its `enabled` all hold (see "OAuth sign-in" below). The first
+  write that leaves such a provider writes a never-written internal password switch off:
+  "Enabling OAuth disables internal password authentication by default"
+  (primary-documentation fact); an administrator's written value is kept.
 - **Write.** `artifactory_oauth_settings` creates, updates and deletes through
   `PATCH /artifactory/api/system/configuration`, whose body (client-source fact) has the
   single top-level key `security` holding `oauthSettings`. yaml.v3 writes the untagged
@@ -1165,6 +1164,72 @@ which this page's settings never touch (decision
 - **Storage.** One `oauth` configuration document per provider, keyed by name, with the
   secret sealed as `secret`, and one `oauth_general` document `general`. Every write of a
   provider draws a new random revision, which OAUTH-02's `Source.Snapshot` reads.
+
+### OAuth sign-in
+
+Implemented by OAUTH-02 ([#2633](https://github.com/weaveplatform/artifactweave/issues/2633)),
+in `internal/access/adapters/oidcidp`, only through native-login approval (ID-03); there is
+no web console to sign in to.
+
+- **Callbacks.** 7.x's `GET /artifactory/api/oauth2/loginResponse`, and
+  `GET /artifactory/api/auth/oauth2/loginResponse` for `google` (primary-documentation
+  facts). The redirect URI is `native_login.origin` plus that path. Both are mounted only
+  while native login is enabled, answer a refused sign-in with ID-03's failure page (401),
+  and never take HEAD, which would consume a single-use state.
+- **Flow record [I].** Each choice stores, under the SHA-256 of ID-03's state, the
+  provider, its settings revision, the type, an S256 PKCE verifier and, for `openId` and
+  `google`, a nonce. Records live 5 minutes, at most 1024, and are deleted when read. A callback on
+  the other type's path, a state of another provider, or a provider whose revision,
+  `enabled` or `enableIntegration` changed is refused before any request to the IdP.
+- **Types.** `openId`: the ID token must be signed RS/ES/PS (no HS*, no none), name the
+  client in `aud` (and `azp` when present), carry the record's nonce and be within 60 s of
+  `exp`, `iat` and `nbf`; its `iss` must sit on `authUrl`'s origin, checked before
+  discovery, and discovery's endpoints must equal the configured ones (7.x settings carry
+  no issuer). The JWKS is fetched for each sign-in, so a dropped key is refused at once
+  (owner decision 28: one extra request per human sign-in).
+  The userinfo at `apiUrl` must name the same `sub`. The username is
+  `preferred_username`, else a verified `email`, else `sub`. `github`: `apiUrl` (the
+  `/user` endpoint) and `apiUrl/emails` for the login and the primary verified email.
+  `google` (owner decision 27): the ID token is verified as `openId`'s is (signature
+  against the JWKS, `iss` `https://accounts.google.com` on `authUrl`'s origin, `aud`,
+  60 s skew on `exp`/`iat`/`nbf`, nonce), then `email_verified` must be true and `hd`
+  must equal `domain` without case. The username is the email; the subject is `iss` and
+  `sub`. The userinfo is not read. Google's endpoints are not compared with the
+  configured ones, because they differ: JFrog's OAuth SSO page gives Auth URL
+  `https://accounts.google.com/o/oauth2/auth`, API URL
+  `https://www.googleapis.com/oauth2/v1/userinfo` and Token URL
+  `https://www.googleapis.com/oauth2/v3/token` (docs.jfrog.com/administration/docs/oauth-sso,
+  read 2026-12-21), while Google's discovery document
+  (`https://accounts.google.com/.well-known/openid-configuration`, read 2026-12-22) names
+  issuer `https://accounts.google.com`, `authorization_endpoint`
+  `https://accounts.google.com/o/oauth2/v2/auth`, `token_endpoint`
+  `https://oauth2.googleapis.com/token`, `userinfo_endpoint`
+  `https://openidconnect.googleapis.com/v1/userinfo`, `jwks_uri`
+  `https://www.googleapis.com/oauth2/v3/certs`, RS256 only, and no
+  `end_session_endpoint`. The documented 7.x URLs are kept as settings; the token they
+  return is trusted only through the issuer's keys. `cloudfoundry`: UAA userinfo `user_name`, `user_id`, and an
+  email only when verified.
+- **Users.** Published through the federated core in the `oauth` realm, created when
+  `persistUsers`, profile editable when `allowUserToAccessProfile`; no groups are mapped.
+  A name that is another realm's administrator is refused.
+- **Outbound.** One client: 10 s timeout, proxy from the environment, the outbound CRL
+  set (family `oauth`), no redirects, and every answer capped at 1 MiB; a token-endpoint
+  refusal keeps only its sanitised OAuth error code, never the body or a secret.
+- **Origins.** A provider's CSP `form-action` origin is its `authUrl`'s only (ruling R18).
+- **Logout (research 44, XR-12; owner decision 26).** Signing out of an `openId` session
+  redirects to discovery's `end_session_endpoint`, when it names one inside the
+  provider's Origins, with `id_token_hint`, `client_id` and `post_logout_redirect_uri`
+  set to `native_login.origin` plus `/ui/native-login` (OpenID Connect RP-Initiated
+  Logout 1.0). `POST /ui/native-login/oauth/{provider}/backchannel-logout` takes a
+  `logout_token` (OpenID Connect Back-Channel Logout 1.0; 64 KiB body bound) for an
+  enabled `openId` provider: verified as an ID token's issuer, keys and `aud` are, plus
+  go-oidc's `VerifyLogout` rules (the back-channel event, a `jti`, `sub` or `sid`, no
+  nonce) and 60 s skew. Each `jti` is accepted once (at most 4096 remembered until
+  `exp` plus skew; a full set refuses). It ends that provider's sessions with the token's
+  `sid`, or with its `sub` when it names no `sid`, as sign-out does (approved approvals
+  stay redeemable), and answers 200, or 400 `{"error":"invalid_request"}`. Front-channel
+  logout is not served. `github`, `google` and `cloudfoundry` sign out locally only.
+  Sessions also end through ID-03's revision recheck when the provider's settings change.
 
 ### External sign-in publication
 
