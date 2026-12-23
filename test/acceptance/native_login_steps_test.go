@@ -55,6 +55,17 @@ type nativeLoginFixture struct {
 	// saml, when set, signs the browser in through a SAML setting in place
 	// of the password form.
 	saml *nativeSAML
+	// user and password sign in on the approval page's password form;
+	// empty is the fixture's own native-user (crowd.feature sets a Crowd
+	// user's).
+	user, password string
+}
+
+func (f *nativeLoginFixture) credentials() (string, string) {
+	if f.user == "" {
+		return "native-user", "Native-Password-1"
+	}
+	return f.user, f.password
 }
 
 func (w *world) registerNativeLogin(sc *godog.ScenarioContext) {
@@ -263,7 +274,8 @@ func (f *nativeLoginFixture) approve(ctx context.Context, loginURL string) error
 	if f.saml != nil {
 		resp, err = f.samlSignIn(ctx, page, token)
 	} else {
-		resp, err = post(url.Values{"action": {"login"}, "csrf": {token}, "username": {"native-user"}, "password": {"Native-Password-1"}})
+		user, password := f.credentials()
+		resp, err = post(url.Values{"action": {"login"}, "csrf": {token}, "username": {user}, "password": {password}})
 	}
 	if err != nil {
 		return err
@@ -398,7 +410,7 @@ func (w *world) nativeNPMLogin(client string) error {
 	}
 	check := w.nativeDocker(ctx, name+"-whoami", extra, []string{"whoami", "--registry", registry})
 	result, err := check.CombinedOutput()
-	if err != nil || strings.TrimSpace(string(result)) != "native-user" {
+	if user, _ := f.credentials(); err != nil || strings.TrimSpace(string(result)) != user {
 		return fmt.Errorf("npm stored credential unusable: %w: %s", err, result)
 	}
 	return nil

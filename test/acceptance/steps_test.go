@@ -222,6 +222,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	w.registerNativeLogin(sc)
 	w.registerIdentityFixtures(sc)
 	w.registerHTTPSSO(sc)
+	w.registerCrowd(sc)
 	w.registerDebian(sc)
 	w.registerLuaRocks(sc)
 	w.registerBower(sc)
