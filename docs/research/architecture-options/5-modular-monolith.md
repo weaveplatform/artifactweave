@@ -1132,3 +1132,30 @@ Where this layout rubs against the system:
   credentials (npm login, Docker token, Terraform `login.v1`) live in
   artifacts slices but call `access/api.Tokens`. This is legitimate but makes
   every such slice depend on access.
+
+## As built: placements this document did not name
+
+Added on 2026-12-23, at the end so that the line numbers package documentation cites
+above stay valid. The owner reviewed the code against the trees above and
+[decision 0044](../decisions/0044-modular-monolith-migration.md#placements-accepted-after-the-migration)
+records each ruling. Where this section and a tree disagree, this section holds.
+
+| Tree above | As built, and accepted |
+| --- | --- |
+| `test/` has acceptance, server, platform, oci, terraform and peers | `test/clienttest` and `test/peertls` are Go support for the suites under `test/` only |
+| `kernel/`: "no behaviour beyond parsing" | kernel also holds the checks on its own values: `RequireAuthenticated`, `RequireAdmin` and credential references on `Principal` |
+| `platform/blob/` | adds `metered/`, operation counts per storage tier |
+| `platform/httpkit/strict/` | never needed; `app` composes the partial strict servers |
+| `platform/` | adds `mail/` (bounded SMTP submission), `revocation/` (certificate revocation lists for outbound TLS) and `schedule/` (bounded Quartz expressions and logical work occurrences); `xzfile/` is decision 0045's; `store/`, `settings/`, `configdoc/`, `logging/` and `outbound/` are decision 0044's |
+| `artifacts/core/` | adds `events/`, `removal/`, `transfer/`, `pull/` and `downloadadmission/`, the services behind the `artifacts/api` contracts that notifications, retention and federation use |
+| `artifacts/adapters/` | adds `peerstorage/`, which reads a peer's Storage API |
+| `access/api/events.go` lists UserCreated, UserDeactivated, GroupChanged, PermissionChanged, TokenRevoked | `UserLocked` since P11. P22 adds `UserDeactivated` and `GroupChanged`; tokens and sessions are revoked in the write's transaction and federation reads `core/identitysync` (decision 0025), so neither depends on these events |
+| `access/core/` names `session/` and `federated/` for P21 | adds `saml/`, `oauth/`, `crowd/` and `httpsso/` (each provider's stored settings, validation and sealed secrets, as `ldap/` holds LDAP's; the protocol stays in `adapters/`), and `login/`, `trusted/` and `identitysync/` |
+| `notifications/` "small, flat inside" | takes the hexagon of the other modules: `core/{webhook,delivery,model,port}/`; its `api/` is empty until another module needs a contract |
+| module roots show `module.go` only | a root also holds the files that bind an `api` contract to a `core` service; a business rule in a root is drift |
+
+Three differences are drift in the code and are not accepted: the health probes that
+`configuration` serves where `operations` owns health, the metric collectors defined in
+`internal/app` where `platform/observe` owns metrics, and business rules in the
+`federation`, `retention`, `artifacts` and `releases` module roots. The
+[repository layout](../../implementation/repo-layout.md#known-drift) tracks them.

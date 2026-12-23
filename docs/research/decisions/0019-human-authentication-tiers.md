@@ -33,7 +33,7 @@ Implementation sequence, governed by the
   the full web console.
 
 **Delivered (owner: P21).** SAML, human OIDC/OAuth, Crowd, HTTP SSO, browser approval through them and MFA. OAuth sign-in ([OAUTH-01](https://github.com/weaveplatform/artifactweave/issues/2625) settings, [OAUTH-02](https://github.com/weaveplatform/artifactweave/issues/2633) sign-in) goes through native-login approval only, in `access/adapters/oidcidp` over coreos/go-oidc and x/oauth2, with no google or go-github client library, and includes OIDC end-session redirect and back-channel logout. MFA ([ID-04](https://github.com/weaveplatform/artifactweave/issues/2631)) covers internal, LDAP and Crowd password sign-ins.
-**Not delivered (owner: P22).** This phase owns SCIM.
+**Not delivered (owner: P22).** This phase owns SCIM. Planned on 2026-12-23: the filter and PATCH-path grammar is parsed by `github.com/scim2/filter-parser/v2`, with resources, evaluation, PATCH and discovery in `access/core/scim` over the generated server and no SCIM framework; deactivation revokes tokens and sessions in the write's transaction ([plan](../../implementation/plan.md#p22-scim-and-identity-lifecycle)).
 The Crowd settings are managed since CRWD-01
 ([#2626](https://github.com/weaveplatform/artifactweave/issues/2626)) at
 `/access/api/v1/crowd` and `security.crowdSettings`, administrators only, the application
