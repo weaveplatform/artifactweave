@@ -49,6 +49,11 @@
 //   - The ports and hooks: Upstream, Connection, Options and Request;
 //     Registries, RegistryClient and ErrRegistryDenied; Outbound,
 //     WithOutbound and OutboundFrom; Interceptor, WithSmart and SmartActive.
+//   - Authority, the caller authority and the fences of a remote read,
+//     whose methods the module root binds: Guard, SourceCaller and
+//     ContentCaller, and Identity, Revalidate and CheckCurrent, with
+//     AuthorityStore. PolicyKey, the key the cache identities derive from,
+//     with PolicyKeySetting and PolicyKeyStore.
 //   - The shared vocabulary: the remote: sentinels (ErrURL, ErrRequest,
 //     ErrRedirect, ErrConfiguration, ErrClosed, ErrConnection, ErrSecurity
 //     and ErrBusy), BaseURL, CheckedURL, Origin, Port, RetryAfter, Admission
@@ -76,7 +81,12 @@
 //     HEAD, and nothing is published from an upstream HEAD alone
 //     (https://github.com/weaveplatform/artifactweave/issues/1391).
 //   - The sentinel texts, cache key terms and remote. log names stay
-//     byte-identical.
+//     byte-identical, and so does the persisted setting name
+//     PolicyKeySetting: renamed, the next start would mint a new key and
+//     change every remote cache identity.
+//   - Authority never imports the share rules (artifacts/core/projectsource,
+//     which imports this package) or the transport: the module root hands
+//     it Narrow, CheckShare and StoreFault as functions.
 //   - A failure of the server's own storage while the cache keeps a file
 //     (item.StorageFault: a failed open or read of the copy under check,
 //     the 304 re-admission's read of cached metadata included, or a failed
@@ -130,6 +140,9 @@
 // directOnce admits a 200's body (admitContent). Their STOPs record
 // nothing either. They support no replacement response or content.
 //
+// The caller authority (authority.go) and the remote policy key
+// (policy_key.go) moved here from the module root (DRIFT-03d).
+//
 // # Testing
 //
 //   - Most tests are an external test package (remote_test) over a fake
@@ -153,6 +166,11 @@
 //     actions: the order of all seven, the alternative path and the paths
 //     it refuses, each STOP without a trace, ALT_RESPONSE's statuses and
 //     ALT_REMOTE_CONTENT's.
+//   - authority_test.go holds the guard, the permission path a
+//     revalidation asks and the fence's storage fault, and
+//     policy_key_test.go the key's first-start initialization under
+//     concurrency; the content caller is exercised by artifacts/core/pull's
+//     runtime_test.go and the bound fences by the module root's tests.
 //   - flight_test.go, rules_test.go, rules_nostore_test.go,
 //     listing_parse_test.go, protocol_test.go and smart_peer_test.go are
 //     in-package unit tests of the flight group and the admission, the

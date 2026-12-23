@@ -61,19 +61,7 @@ var pendingFederation = []rootPending{}
 var pendingRetention = []rootPending{}
 
 // Artifacts root: what its ticket still has to move.
-var pendingArtifacts = []rootPending{
-	{"internal/artifacts/build_documents.go", "name", "DRIFT-03d"},
-	{"internal/artifacts/bundle_items.go", "name", "DRIFT-03d"},
-	{"internal/artifacts/bundle_queries.go", "name", "DRIFT-03d"},
-	{"internal/artifacts/federated.go", "name", "DRIFT-03d"},
-	{"internal/artifacts/module.go", "authority", "DRIFT-03d"},
-	{"internal/artifacts/module.go", "tx", "DRIFT-03d"},
-	{"internal/artifacts/project_sources.go", "name", "DRIFT-03d"},
-	{"internal/artifacts/property_reader.go", "name", "DRIFT-03d"},
-	{"internal/artifacts/pull.go", "name", "DRIFT-03d"},
-	{"internal/artifacts/pull.go", "tx", "DRIFT-03d"},
-	{"internal/artifacts/settings.go", "name", "DRIFT-03d"},
-}
+var pendingArtifacts = []rootPending{}
 
 // Releases root: what its ticket still has to move.
 var pendingReleases = []rootPending{}

@@ -1,4 +1,4 @@
-package artifacts
+package projectsource
 
 import (
 	"bytes"
@@ -14,6 +14,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/repos"
@@ -21,21 +22,40 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/baseurl"
 )
 
-// SetProjectSourceHandler binds the router a project-scoped remote reads
-// the repository shared with its project through, in process (owner
-// decision 1, #487). app binds it once the router exists, before the
-// listener serves; until then such a read answers as an unavailable
-// upstream.
-func (m *Module) SetProjectSourceHandler(h http.Handler) { m.projectHandler.Store(&h) }
+// Store is what the share checks and the in-process source read of the
+// metadata store: the shared repository and its remote source identity.
+type Store interface {
+	Repos() port.RepoStore
+	RemoteCache() port.RemoteCacheStore
+}
 
-// projectRead admits q, a project-scoped remote's read, once the caller's
+// Shares checks a project-scoped remote against the share it reads
+// through. Projects is the access module's projects contract; nil, which
+// a server without projects passes, refuses every such read.
+type Shares struct {
+	Projects accessapi.Projects
+	Store    Store
+}
+
+// Source admits a project-scoped remote's reads and serves them in
+// process. Caller resolves the caller's current authority for a remote
+// source check (remote.Authority.SourceCaller). Handler returns the router
+// the reads run through, nil until the application has bound one: the
+// router is built after the module, so the lookup is made per request.
+type Source struct {
+	Shares  Shares
+	Caller  func(context.Context, kernel.Principal, bool) (accessapi.Decider, error)
+	Handler func() *http.Handler
+}
+
+// Read admits q, a project-scoped remote's read, once the caller's
 // own Read on it has been checked: the repository it reads must still be
 // shared with its project in a proxied mode and connectable (decision 5:
 // otherwise 403), and the read must not return to a remote it came through
 // (decision 12). It fixes what the shared repository may do for this
 // caller: fetch from its own upstream only for a READ_WRITE_PROXIED share
 // and a caller with Write on the remote.
-func (m *Module) projectRead(ctx context.Context, q source.Request) (source.ProjectRead, error) {
+func (s Source) Read(ctx context.Context, q source.Request) (source.ProjectRead, error) {
 	c := q.Repo
 	p, ok := kernel.FromContext(ctx)
 	if !ok {
@@ -47,11 +67,11 @@ func (m *Module) projectRead(ctx context.Context, q source.Request) (source.Proj
 		// a file that is not there, as a returning origin does [I].
 		return source.ProjectRead{}, kernel.ErrNotFound
 	}
-	d, err := m.currentSourceCaller(ctx, p, false)
+	d, err := s.Caller(ctx, p, false)
 	if err != nil {
 		return source.ProjectRead{}, err
 	}
-	share, producer, err := m.currentShare(ctx, c)
+	share, producer, err := s.Shares.Current(ctx, c)
 	if err != nil {
 		return source.ProjectRead{}, err
 	}
@@ -68,20 +88,20 @@ func (m *Module) projectRead(ctx context.Context, q source.Request) (source.Proj
 	}, nil
 }
 
-// currentShare is the current share of the repository c reads with c's
+// Current is the current share of the repository c reads with c's
 // project, and that repository; source.ErrDenied when c is disconnected.
-func (m *Module) currentShare(ctx context.Context, c repo.Config) (accessapi.ProjectShare, repo.Config, error) {
-	if m.access.Projects == nil || c.ProjectKey == "" {
+func (s Shares) Current(ctx context.Context, c repo.Config) (accessapi.ProjectShare, repo.Config, error) {
+	if s.Projects == nil || c.ProjectKey == "" {
 		return accessapi.ProjectShare{}, repo.Config{}, source.ErrDenied
 	}
-	share, err := m.access.Projects.ProjectShare(ctx, c.UpstreamRepoKey, c.ProjectKey)
+	share, err := s.Projects.ProjectShare(ctx, c.UpstreamRepoKey, c.ProjectKey)
 	if errors.Is(err, kernel.ErrNotFound) {
 		return accessapi.ProjectShare{}, repo.Config{}, source.ErrDenied
 	}
 	if err != nil {
 		return accessapi.ProjectShare{}, repo.Config{}, fmt.Errorf("project share: %w", err)
 	}
-	producer, err := m.store.Repos().Get(ctx, c.UpstreamRepoKey)
+	producer, err := s.Store.Repos().Get(ctx, c.UpstreamRepoKey)
 	if errors.Is(err, kernel.ErrNotFound) {
 		return accessapi.ProjectShare{}, repo.Config{}, source.ErrDenied
 	}
@@ -94,15 +114,15 @@ func (m *Module) currentShare(ctx context.Context, c repo.Config) (accessapi.Pro
 	return share, producer, nil
 }
 
-// checkProjectShare is the share part of a project-scoped remote's
+// Check is the share part of a project-scoped remote's
 // revalidation: before lookup, before bytes leave and before a fill is
 // kept, a remote whose project lost the share answers 403 (decision 5),
 // and a share made again since the read was admitted supersedes it.
-func (m *Module) checkProjectShare(ctx context.Context, q source.Request, permit source.Permit) error {
+func (s Shares) Check(ctx context.Context, q source.Request, permit source.Permit) error {
 	if !q.Repo.ProjectScoped() {
 		return nil
 	}
-	share, _, err := m.currentShare(ctx, q.Repo)
+	share, _, err := s.Current(ctx, q.Repo)
 	if err != nil {
 		return err
 	}
@@ -112,12 +132,12 @@ func (m *Module) checkProjectShare(ctx context.Context, q source.Request, permit
 	return nil
 }
 
-// narrowIncoming is d, the current decider of the caller of an in-process
+// Narrow is d, the current decider of the caller of an in-process
 // request a project-scoped remote made, narrowed to what the share and the
 // caller's rights on that remote allow (source.ProjectDecider), once the
 // share is still the one the read was admitted under. Outside such a
 // request it is d.
-func (m *Module) narrowIncoming(ctx context.Context, p kernel.Principal, d accessapi.Decider) (accessapi.Decider, error) {
+func (s Shares) Narrow(ctx context.Context, p kernel.Principal, d accessapi.Decider) (accessapi.Decider, error) {
 	in, ok := source.IncomingRead(ctx)
 	if !ok {
 		return d, nil
@@ -125,7 +145,7 @@ func (m *Module) narrowIncoming(ctx context.Context, p kernel.Principal, d acces
 	if in.Subject.Name != p.Name {
 		return nil, source.ErrDenied
 	}
-	share, _, err := m.currentShare(ctx, in.Consumer)
+	share, _, err := s.Current(ctx, in.Consumer)
 	if err != nil {
 		return nil, err
 	}
@@ -135,39 +155,39 @@ func (m *Module) narrowIncoming(ctx context.Context, p kernel.Principal, d acces
 	return source.ProjectDecider(d, in), nil
 }
 
-// projectSource is the resolver's ProjectSource: the in-process transport
+// Transport is the resolver's ProjectSource: the in-process transport
 // and the revision of what a project-scoped remote's cached bytes depend on
 // beyond its configuration. A shared repository or a project deleted and
 // created again under the same key has a new incarnation, so nothing cached
 // from the old one is served (#487).
-func (m *Module) projectSource(ctx context.Context, c repo.Config) (http.RoundTripper, string, error) {
-	producer, err := m.store.Repos().Get(ctx, c.UpstreamRepoKey)
+func (s Source) Transport(ctx context.Context, c repo.Config) (http.RoundTripper, string, error) {
+	producer, err := s.Shares.Store.Repos().Get(ctx, c.UpstreamRepoKey)
 	if err != nil {
 		return nil, "", fmt.Errorf("shared repository: %w", err)
 	}
-	identity, err := m.store.RemoteCache().Source(ctx, producer.Key)
+	identity, err := s.Shares.Store.RemoteCache().Source(ctx, producer.Key)
 	if err != nil {
 		return nil, "", fmt.Errorf("shared repository incarnation: %w", err)
 	}
 	parts := []string{producer.Key, string(identity.Repository), c.ProjectKey, producer.ProjectKey}
 	for _, project := range []string{c.ProjectKey, producer.ProjectKey} {
-		if project == "" || m.access.Projects == nil {
+		if project == "" || s.Shares.Projects == nil {
 			continue
 		}
-		incarnation, err := m.access.Projects.Incarnation(ctx, project)
+		incarnation, err := s.Shares.Projects.Incarnation(ctx, project)
 		if err != nil {
 			return nil, "", fmt.Errorf("project incarnation: %w", err)
 		}
 		parts = append(parts, incarnation)
 	}
-	return projectTransport{m: m}, strings.Join(parts, "\x00"), nil
+	return projectTransport{handler: s.Handler}, strings.Join(parts, "\x00"), nil
 }
 
 // projectTransport hands a project-scoped remote's upstream requests to the
 // shared repository's own routes on this server, as the read's caller with
 // its narrowed decider (owner decision 1): every route, authorization and
 // download check applies, and no token, credential or socket is used.
-type projectTransport struct{ m *Module }
+type projectTransport struct{ handler func() *http.Handler }
 
 // errNoProjectRead refuses a request on the in-process transport that no
 // project-scoped read admitted, or that leaves the shared repository.
@@ -187,7 +207,7 @@ func (t projectTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	hp := t.m.projectHandler.Load()
+	hp := t.handler()
 	if hp == nil {
 		return nil, source.ErrUnavailable
 	}

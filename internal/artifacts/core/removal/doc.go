@@ -14,6 +14,8 @@
 //
 // # Outputs
 //
+// CurrentCaller is the Authorize over the access module's contracts: the
+// original credential as it resolves now, under the projects guard.
 // New binds artifacts/api.ItemRemoval. Remove returns actual removed file
 // identities and counts, including companions, after both callbacks succeed.
 // Any failure rolls back item, trash, index, events and acknowledgement together.
@@ -37,9 +39,11 @@
 //
 // Implemented guarded removal boundary for CLN-04. Retention owns durable run
 // admission, worker traversal, stop and recovery; CLN-05 owns report wire views.
+// CurrentCaller moved here from the module root (DRIFT-03d).
 //
 // # Testing
 //
 // removal_test.go exercises normal trash/restore and bypass, package pruning,
-// events, acknowledgement rollback, stale facts and sidecar native permissions.
+// events, acknowledgement rollback, stale facts and sidecar native permissions,
+// and CurrentCaller's refusals.
 package removal

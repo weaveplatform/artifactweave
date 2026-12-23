@@ -1,7 +1,7 @@
 // Package artifacts is the artifacts module's root: its settings, which app
 // derives from the configuration, and its constructor, New(Deps), with the
 // module's background wiring, the remote sources and the garbage collection
-// loop.
+// loop. It constructs and binds; the module's rules are in artifacts/core.
 //
 // # Role
 //
@@ -33,7 +33,7 @@
 //   - Module, built by New: API, the module's artifacts/api surface
 //     (Repositories, Layouts and StoragePolicies, the gcConfig and
 //     trashcanConfig policy; FederatedItems and BundleItems, bound over the
-//     module's item service in federated.go and bundle_items.go; and
+//     module's item service in bind_federated.go and bind_bundle_items.go; and
 //     BundleQueries, release bundle queries over the AQL settings);
 //     RegisterWork, which registers the item
 //     service's derived work and cache maintenance with the work queue and
@@ -57,11 +57,15 @@
 //     and the scheduler run: a work kind with no handler waits (decision
 //     0033), and the loops must start last so a failed start closes
 //     everything it opened.
-//   - The persisted names stay byte for byte: the setting
-//     remote.internal_policy_key, which holds the remote policy key without
-//     a master key (a new name would mint a new key and change every remote
-//     cache identity), and the work kinds remote.smart and
-//     remote.smart.registry (queued jobs must find their handler).
+//   - The persisted work kinds remote.smart and remote.smart.registry stay
+//     byte for byte: queued jobs must find their handler.
+//   - The root holds no rule (docs/implementation/repo-layout.md, "Where
+//     new code goes"): who may read, remove or transfer, how a project
+//     share narrows a request and when a remote read is superseded or
+//     denied are decided in artifacts/core, and the root binds those
+//     decisions to the contracts and services that ask them. Every file
+//     here is module.go, module_*.go, bind_*.go, metrics*.go or doc.go,
+//     which TestUnitModuleRootsHoldNoRules checks.
 //
 // # References
 //
@@ -121,12 +125,19 @@
 // RB-04 (#2083) binds BundleItems, the release bundle content writes.
 // DIST-02 (#2094) applies the edge role: the repositories binding's
 // refusals, the remote policies' and EnsureEdgeUploads at start. P17
-// HOOK-07 (#2262) binds BuildDocuments (build_documents.go), a run's
+// HOOK-07 (#2262) binds BuildDocuments (bind_build_documents.go), a run's
 // build-info document for the workers module's AFTER_BUILD_INFO_SAVE input;
 // internal/app's TestAccWorkersBuildInfoOverStores reads it.
 //
 // P37 CLONE-01 (#2395): BundleItemsOver gives the clone command the bundle
 // item adapter over a store and item service it opened itself.
+//
+// DRIFT-03d (#2703) moved the root's rules into core: the caller authority,
+// the remote reads' fences and the remote policy key to
+// artifacts/core/remote, the project share rules and the in-process
+// transport to artifacts/core/projectsource, the pull runtime and the
+// native peer's absence rule to artifacts/core/pull, and the removal caller
+// to artifacts/core/removal. The files that bind a contract are bind_*.go.
 //
 // # Testing
 //
@@ -134,10 +145,13 @@
 //     settings' cap.
 //   - TestUnitNew: a store is required, New calls none of its methods, the
 //     API is bound and the keyring reaches the Terraform backend's settings.
-//   - TestAccLogGC, TestAccRemotePolicyKeyInitialization and
-//     TestAccRemoteWiringInstallsFormatHooks: the log of each kind of
-//     garbage collection pass, the policy key's first-start initialization
-//     under concurrency, and the format hooks the remote wiring installs.
+//   - TestAccLogGC and TestAccRemoteWiringInstallsFormatHooks: the log of
+//     each kind of garbage collection pass and the format hooks the remote
+//     wiring installs.
+//   - TestUnitPullRuntimeRefusesInvalidPeerBindings and
+//     TestUnitPullPeerBindingWrapsOnlyARegistryReader: the pull peer binding
+//     refuses a source it cannot open, for both kinds of storage reader,
+//     and wraps only a registry type's reader in the native peer.
 //   - TestUnitRegisterWorkStopsAtTheItemServiceError,
 //     TestUnitOpenRemoteSourcesPolicyKeyFailures,
 //     TestUnitOpenRemoteSourcesRefusesABadPrivateOrigin and the five

@@ -21,6 +21,10 @@
 // Cache candidates pin all path representations and format-owned companions;
 // exact source absence permits local removal/checkpoint work under the final
 // execution fence, without an upstream mutation.
+// Runtime supplies Source's Open and Read over the module's remote read
+// services, read on each call, under the projects guard and the content
+// caller of artifacts/core/remote; NativePeer is a registry repository's
+// storage Peer, for which a storage 404 does not prove a native tag absent.
 // Public supplies the published ErrPull recovery categories while preserving
 // errors.Is causes. Source policy revisions fence retained selections. Fresh
 // pulls can renew warm receipts after policy edits and retire older-generation
@@ -52,4 +56,6 @@
 // native manifests, lists and Helm charts, offline reads and storage aliases.
 // Broader native/provider CI qualification remains open; a selected or cached
 // snapshot alone does not complete a logical run.
+//
+// Runtime and NativePeer moved here from the module root (DRIFT-03d).
 package pull

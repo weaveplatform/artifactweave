@@ -1,4 +1,4 @@
-package artifacts
+package pull_test
 
 import (
 	"context"
@@ -9,12 +9,19 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/projectsource"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/pull"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/docker"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
+
+// current returns a read service as the module's accessors do: the value
+// held when the runtime asks, not when it was built.
+func current(service **source.Service) func() *source.Service {
+	return func() *source.Service { return *service }
+}
 
 func TestUnitPullBindingRefreshesCurrentCallerAndRefusesUnusableRepositories(t *testing.T) {
 	for _, mode := range []string{"remote", "unopened", "alias", "project-revoked", "credential-revoked", "anonymous", "registry caller", "missing access contracts", "authorizer failed", "missing", "denied", "local"} {
@@ -31,7 +38,12 @@ func TestUnitPullBindingRefreshesCurrentCallerAndRefusesUnusableRepositories(t *
 			authorizer := &accessapitest.Authorizer{DecideFunc: func(context.Context, accessapi.Subject, bool) (accessapi.Decider, error) {
 				return &accessapitest.Decider{Admin: mode != "denied"}, nil
 			}}
-			m := &Module{store: db, remoteSources: &source.Service{}, access: accessapi.API{Projects: projects, Authenticator: authn, Authorizer: authorizer}}
+			remoteSources := &source.Service{}
+			authority := &remote.Authority{
+				Access: accessapi.API{Projects: projects, Authenticator: authn, Authorizer: authorizer}, Store: db,
+				Narrow: projectsource.Shares{Projects: projects, Store: db}.Narrow,
+			}
+			m := pull.Runtime{Store: db, Remote: current(&remoteSources), Guard: authority.Guard, Caller: authority.ContentCaller}
 			ctx := accessapi.WithCaller(t.Context(), kernel.Principal{Name: "current-reader", TokenID: "verified-reference"}, nil)
 			key, want := "remote", error(nil)
 			switch mode {
@@ -41,12 +53,12 @@ func TestUnitPullBindingRefreshesCurrentCallerAndRefusesUnusableRepositories(t *
 				ctx = accessapi.WithCaller(t.Context(), kernel.Principal{Name: "registry", TokenID: "verified-reference", Registry: &kernel.RegistryAccess{}}, nil)
 				want = kernel.ErrForbidden
 			case "missing access contracts":
-				m.access.Authenticator, want = nil, kernel.ErrStore
+				authority.Access.Authenticator, want = nil, kernel.ErrStore
 			case "authorizer failed":
 				authorizer.DecideFunc = func(context.Context, accessapi.Subject, bool) (accessapi.Decider, error) { return nil, kernel.ErrStore }
 				want = kernel.ErrStore
 			case "unopened":
-				m.remoteSources, want = nil, source.ErrUnavailable
+				remoteSources, want = nil, source.ErrUnavailable
 			case "alias":
 				key, want = "remote-cache", source.ErrInvalidRequest
 			case "project-revoked":
@@ -63,9 +75,9 @@ func TestUnitPullBindingRefreshesCurrentCallerAndRefusesUnusableRepositories(t *
 			case "local":
 				want = source.ErrInvalidRequest
 			}
-			svc, request, err := m.currentPullSource(ctx, key, "selected")
+			svc, request, err := m.Open(ctx, key, "selected")
 			if want == nil {
-				if err != nil || svc != m.remoteSources || request.Repo.Key != key || request.Subject.Name != "current-reader" || request.Access == nil {
+				if err != nil || svc != remoteSources || request.Repo.Key != key || request.Subject.Name != "current-reader" || request.Access == nil {
 					t.Fatal("current caller/configuration were not bound", err)
 				}
 			} else if !errors.Is(err, want) || svc != nil || request.Repo.Key != "" {
@@ -87,18 +99,18 @@ func TestUnitNativePullCannotInferRegistryAbsenceFromUnavailableStorageOrRuntime
 	for _, mode := range []string{"storage-error", "present", "no-registry-runtime", "wrong-registry-backend", "registry probe refused", "transaction"} {
 		t.Run(mode, func(t *testing.T) {
 			db := inmem.New()
-			m := &Module{store: db}
+			var registrySources *source.Service
 			peer := pullPresencePeer{present: mode == "present"}
 			if mode == "storage-error" {
 				peer.err = kernel.ErrStore
 			}
 			if mode == "wrong-registry-backend" || mode == "transaction" {
-				m.registrySources = &source.Service{}
+				registrySources = &source.Service{}
 			}
 			if mode == "registry probe refused" {
-				m.registrySources = &source.Service{HTTP: &docker.RegistryContent{}}
+				registrySources = &source.Service{HTTP: &docker.RegistryContent{}}
 			}
-			p := nativePullPeer{Peer: peer, module: m}
+			p := pull.NativePeer{Peer: peer, Registry: current(&registrySources), InTx: db.InTx}
 			check := func(ctx context.Context) error {
 				absent, err := p.Absent(ctx, "image/latest/manifest.json")
 				if mode == "present" {
@@ -121,25 +133,19 @@ func TestUnitNativePullCannotInferRegistryAbsenceFromUnavailableStorageOrRuntime
 	}
 }
 
-func TestUnitPullRuntimeRefusesUnsupportedNativeFilesAndInvalidPeerBindings(t *testing.T) {
-	m := &Module{}
-	if _, err := m.readPullContent(t.Context(), source.Request{}); !errors.Is(err, source.ErrUnavailable) {
+func TestUnitPullRuntimeRefusesUnsupportedNativeFiles(t *testing.T) {
+	var unopened *source.Service
+	m := pull.Runtime{Remote: current(&unopened), Registry: current(&unopened)}
+	if _, err := m.Read(t.Context(), source.Request{}); !errors.Is(err, source.ErrUnavailable) {
 		t.Fatal(err)
 	}
 	q := source.Request{Repo: repo.Config{Class: repo.Remote, PackageType: repo.Docker}}
 	q.Resource.Path = "unknown-file"
-	if _, err := m.readPullContent(t.Context(), q); !errors.Is(err, source.ErrUnsupported) {
+	if _, err := m.Read(t.Context(), q); !errors.Is(err, source.ErrUnsupported) {
 		t.Fatal(err)
 	}
 	q.Resource.Path = "image/latest/manifest.json"
-	if _, err := m.readPullContent(t.Context(), q); !errors.Is(err, source.ErrUnavailable) {
+	if _, err := m.Read(t.Context(), q); !errors.Is(err, source.ErrUnavailable) {
 		t.Fatal(err)
-	}
-	for _, kind := range []repo.PackageType{repo.Generic, repo.Docker} {
-		q.Repo.PackageType = kind
-		q.Repo.URL = "https://invalid.example/artifactory/source?foreign=operation"
-		if _, err := m.openPullPeer(t.Context(), &source.Service{}, q, "", remote.DiscoveryScope{}); err == nil {
-			t.Fatal("ambiguous peer was bound")
-		}
 	}
 }

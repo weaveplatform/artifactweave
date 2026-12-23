@@ -2,7 +2,6 @@ package artifacts
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -23,6 +22,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/pkgindex"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/projectsource"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/pull"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/reindexauth"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
@@ -41,12 +41,10 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/maven"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nuget"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/terraformbackend"
-	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/crypt"
 	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
-	platformtx "github.com/weaveplatform/artifactweave/internal/platform/tx"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 )
@@ -185,6 +183,11 @@ type Module struct {
 	// projectHandler is the router project-scoped remotes read through
 	// (SetProjectSourceHandler).
 	projectHandler atomic.Pointer[http.Handler]
+	// authority is the caller authority and the remote reads' fences, whose
+	// methods New and OpenRemoteSources bind.
+	authority *remote.Authority
+	// projects admits and serves project-scoped remotes' reads.
+	projects projectsource.Source
 	// registryPath is the registry path grammar both Smart Remote runtimes
 	// are given. Nil silently turns off property synchronisation for
 	// registry requests and refuses every side effect a registry token
@@ -245,6 +248,18 @@ func New(d Deps) (*Module, error) {
 		virtualCache: cache,
 	}
 	m.registerRemoteMetrics()
+	// The share checks and the caller authority need each other, and
+	// projectsource imports remote, so the root hands remote the share
+	// checks as functions.
+	shares := projectsource.Shares{Projects: d.Access.Projects, Store: d.Store}
+	m.authority = &remote.Authority{
+		Access: d.Access, Store: d.Store,
+		Narrow: shares.Narrow, CheckShare: shares.Check,
+		StoreFault: upstream.StoreFault,
+	}
+	m.projects = projectsource.Source{
+		Shares: shares, Caller: m.authority.SourceCaller, Handler: m.projectHandler.Load,
+	}
 	// The maxUniqueSnapshots cleanups wait for their timers, as 7.x's do.
 	m.items = &item.Service{
 		Store: d.Store, Blobs: d.Blobs, Formats: formats.For,
@@ -255,7 +270,7 @@ func New(d Deps) (*Module, error) {
 			nuget.KindSnapshots: d.Settings.NuGetSnapshotCleanupInterval,
 		},
 	}
-	m.items.GuardAuthority = m.guardAuthority
+	m.items.GuardAuthority = m.authority.Guard
 	if d.Access.Projects != nil {
 		m.items.ProjectIncarnation = d.Access.Projects.Incarnation
 	}
@@ -264,9 +279,9 @@ func New(d Deps) (*Module, error) {
 	}
 	m.api.PackageIndex = pkgindex.NewReader(d.Store, formats.For, m.items)
 	m.api.TransferSource = transfer.Source{
-		Store: d.Store, Blobs: d.Blobs, Guard: m.guardAuthority, Current: m.currentTransferCaller,
+		Store: d.Store, Blobs: d.Blobs, Guard: m.authority.Guard, Current: m.currentTransferCaller,
 	}
-	m.api.ItemRemoval = removal.New(d.Store, m.items, m.currentRemovalCaller)
+	m.api.ItemRemoval = removal.New(d.Store, m.items, removal.CurrentCaller(d.Access))
 	m.api.ArchiveMover = item.NewArchiveMover(d.Store, m.items, d.ColdBlobs, d.Log)
 	// An archive restore writes on a user's request, so its BEFORE_CREATE
 	// workers run (HOOK-03): it has a service of its own that RegisterGate
@@ -281,8 +296,14 @@ func New(d Deps) (*Module, error) {
 	m.api.BundleQueries = newBundleQueries(d.Store, d.Access.Authorizer, d.Settings)
 	m.api.PropertyReader = propertyReader{store: d.Store}
 	m.api.BuildDocuments = buildDocuments{store: d.Store}
+	// The services are read through the accessors on each call:
+	// OpenRemoteSources opens them after this binding is made.
+	pulls := pull.Runtime{
+		Store: d.Store, Remote: m.RemoteSources, Registry: m.RegistrySources,
+		Guard: m.authority.Guard, Caller: m.authority.ContentCaller,
+	}
 	m.api.PullSource = pull.Public{Source: pull.Source{
-		Content: m.items, InTx: m.store.InTx, Open: m.currentPullSource, Peer: m.openPullPeer, Read: m.readPullContent,
+		Content: m.items, InTx: m.store.InTx, Open: pulls.Open, Peer: m.openPullPeer, Read: pulls.Read,
 	}}
 	// Assigned only when present: a nil queue in the interface would be a
 	// typed nil, which the item service would call instead of skipping.
@@ -303,139 +324,9 @@ func StoragePoliciesOf(st gc.PolicyStore) artifactsapi.StoragePolicies {
 // bound by New.
 func (m *Module) API() artifactsapi.API { return m.api }
 
-func (m *Module) currentRemovalCaller(ctx context.Context, reference kernel.CredentialReference) (kernel.Principal, accessapi.Decider, error) {
-	if m.access.Projects == nil || m.access.Authenticator == nil || m.access.Authorizer == nil {
-		return kernel.Principal{}, nil, fmt.Errorf("removal access contracts unavailable: %w", kernel.ErrStore)
-	}
-	if err := m.access.Projects.Guard(ctx); err != nil {
-		return kernel.Principal{}, nil, fmt.Errorf("guard removal authority: %w", err)
-	}
-	p, err := m.access.Authenticator.Current(ctx, reference.Principal())
-	if errors.Is(err, kernel.ErrNotFound) {
-		return kernel.Principal{}, nil, kernel.ErrBadCredentials
-	}
-	if err != nil {
-		return kernel.Principal{}, nil, fmt.Errorf("current removal credential: %w", err)
-	}
-	d, err := m.access.Authorizer.For(ctx, p)
-	if err != nil {
-		return kernel.Principal{}, nil, fmt.Errorf("current removal permissions: %w", err)
-	}
-	return p, d, nil
-}
-
-func (m *Module) guardAuthority(ctx context.Context) error {
-	if m.access.Projects == nil {
-		return nil
-	}
-	// The guard row stays locked until the transaction ends, so a pull
-	// session takes it once per transaction rather than once per check.
-	_, err := platformtx.Remember(ctx, m.store.InTx(ctx), authorityGuardKey{}, func() (struct{}, error) {
-		return struct{}{}, m.access.Projects.Guard(ctx)
-	})
-	if err != nil {
-		return fmt.Errorf("artifact current authority: %w", err)
-	}
-	return nil
-}
-
-type authorityGuardKey struct{}
-
 func (m *Module) currentTransferCaller(ctx context.Context) (accessapi.Decider, error) {
-	_, decider, err := m.currentContentCaller(ctx)
-	return decider, err
-}
-
-// callerKey names one principal's resolved authority within one transaction:
-// the WithPrincipal binding it came from and whether it was resolved as a
-// registry credential.
-type callerKey struct {
-	binding  any
-	registry bool
-	content  bool
-}
-
-// rememberCaller resolves a caller's current credential and permissions once
-// per transaction, and once for the early checks outside one, within a pull
-// replication session (platformtx.WithSession). A pull step checks the same
-// caller in every source, cache and publication check it makes, and each read
-// the user, groups, restrictions and permissions again: about 130 resolutions
-// per fetched file (#1895). Every other read keeps resolving per check.
-func (m *Module) rememberCaller(ctx context.Context, key callerKey, resolve func() (accessapi.Decider, error)) (accessapi.Decider, error) {
-	if key.binding == nil {
-		return resolve()
-	}
-	return platformtx.Remember(ctx, m.store.InTx(ctx), key, resolve) //nolint:wrapcheck // resolve's own refusals
-}
-
-// currentSourceCaller is p's current authority for a remote source check:
-// source.ErrDenied when its credential no longer resolves, and
-// source.ErrUnavailable when its permissions cannot be read.
-func (m *Module) currentSourceCaller(ctx context.Context, p kernel.Principal, registry bool) (accessapi.Decider, error) {
-	return m.rememberCaller(ctx, callerKey{binding: kernel.PrincipalBinding(ctx), registry: registry}, func() (accessapi.Decider, error) {
-		var err error
-		if registry {
-			p, err = m.access.Authenticator.CurrentRegistry(ctx, p)
-		} else {
-			p, err = m.access.Authenticator.Current(ctx, p)
-		}
-		if err != nil {
-			return nil, source.ErrDenied
-		}
-		_, d, err := m.access.Authorizer.Authorize(ctx, p, p.Anonymous)
-		if err != nil {
-			return nil, source.ErrUnavailable
-		}
-		return m.narrowIncoming(ctx, p, d)
-	})
-}
-
-func (m *Module) currentContentCaller(ctx context.Context) (kernel.Principal, accessapi.Decider, error) {
-	p, err := kernel.RequireAuthenticated(ctx)
-	if err != nil {
-		return kernel.Principal{}, nil, fmt.Errorf("content source caller: %w", err)
-	}
-	if m.access.Projects == nil || m.access.Authenticator == nil || m.access.Authorizer == nil {
-		return kernel.Principal{}, nil, fmt.Errorf("content source access contracts unavailable: %w", kernel.ErrStore)
-	}
-	if p.Registry != nil {
-		return kernel.Principal{}, nil, kernel.ErrForbidden
-	}
-	resolve := func() (contentCaller, error) {
-		current, err := m.access.Authenticator.Current(ctx, p)
-		if errors.Is(err, kernel.ErrNotFound) {
-			return contentCaller{}, kernel.ErrBadCredentials
-		}
-		if err != nil {
-			return contentCaller{}, fmt.Errorf("current content source credential: %w", err)
-		}
-		decider, err := m.access.Authorizer.For(ctx, current)
-		if err != nil {
-			return contentCaller{}, fmt.Errorf("current content source permissions: %w", err)
-		}
-		if decider, err = m.narrowIncoming(ctx, current, decider); err != nil {
-			return contentCaller{}, err
-		}
-		return contentCaller{principal: current, decider: decider}, nil
-	}
-	key := callerKey{binding: kernel.PrincipalBinding(ctx), content: true}
-	caller, err := platformtx.Remember(ctx, m.store.InTx(ctx), key, resolve)
-	if err != nil {
-		return kernel.Principal{}, nil, err //nolint:wrapcheck // resolve's own refusals
-	}
-	return caller.principal, caller.decider, nil
-}
-
-// remoteConfigKey and remoteIdentityKey name a remote's configuration and
-// source identity in a pull session's memo.
-type (
-	remoteConfigKey   string
-	remoteIdentityKey string
-)
-
-type contentCaller struct {
-	principal kernel.Principal
-	decider   accessapi.Decider
+	_, decider, err := m.authority.ContentCaller(ctx)
+	return decider, err //nolint:wrapcheck // the content caller names its own refusals
 }
 
 // VirtualCache is shared by protocol reads and member-write invalidation.
@@ -581,22 +472,6 @@ func logGC(log *slog.Logger) func(gc.Report, error) {
 	}
 }
 
-// fenceStoreFault is err, a failed read of the store inside a remote read's
-// authority fence (fence), as a storage fault when a statement the store
-// ran failed (kernel.ErrStore), and nil otherwise or once ctx has ended.
-// The read then answers 500 "internal error" and the router logs the
-// fault, as a failed store call elsewhere in a remote read does (#1470);
-// it answered 503 as a superseded read. No 7.x source has this fence;
-// 7.161.26 answers a failure of its own database as a server fault, never
-// as an upstream's or a changed configuration's [I]
-// (https://github.com/weaveplatform/artifactweave/issues/1489).
-func fenceStoreFault(ctx context.Context, fence bool, err error) error {
-	if !fence || err == nil || ctx.Err() != nil || !errors.Is(err, kernel.ErrStore) {
-		return nil
-	}
-	return item.MarkStorageFault(ctx, err, err) //nolint:wrapcheck // the store's own error, marked
-}
-
 // OpenRemoteSources shares the module's transport pool and ingestion service.
 // Protocol adapters remain opt-in; generic and Maven-family routes install this.
 // It reads the remote policy key, persisting one on the first start without a
@@ -612,120 +487,22 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 	resolver, err := upstream.NewResolver(m.store, m.keys, upstream.ResolverOptions{
 		Revocation:  m.revocation,
 		RevisionKey: key, AllowedPrivateOrigins: m.allowedPrivateOrigins,
-		Certificates: accessAPI.Keys, ProjectSource: m.projectSource,
+		Certificates: accessAPI.Keys, ProjectSource: m.projects.Transport,
 	})
 	if err != nil {
 		return fmt.Errorf("remote resolver: %w", err)
 	}
-	// identity is c's current source identity. In the authority fence a
-	// failed read of the repository is the server's fault when the store
-	// failed (fenceStoreFault); around the backend read the source service
-	// makes, it supersedes the read as it did.
-	identity := func(ctx context.Context, c repo.Config, fence bool) (model.SourceIdentity, error) {
-		// A pull session reads the remote's configuration and source identity
-		// once per transaction and once for its early checks, as
-		// rememberCaller does the caller. Only configuration edits and layout
-		// changes, never a pull's own cache writes, replace the identity.
-		inTx := m.store.InTx(ctx)
-		current, err := platformtx.Remember(ctx, inTx, remoteConfigKey(c.Key), func() (repo.Config, error) {
-			return m.store.Repos().Get(ctx, c.Key)
-		})
-		if err != nil {
-			if fault := fenceStoreFault(ctx, fence, err); fault != nil {
-				return model.SourceIdentity{}, fault
-			}
-			return model.SourceIdentity{}, source.ErrSuperseded
-		}
-		// A request carries a project-scoped remote's derived upstream
-		// settings (remote.SourceConfig), which the saved one never has;
-		// compared raw, every read through the share would be superseded.
-		if port.RemotePolicyChanged(remote.SourceConfig(c), remote.SourceConfig(current)) {
-			return model.SourceIdentity{}, source.ErrSuperseded
-		}
-		id, err := platformtx.Remember(ctx, inTx, remoteIdentityKey(c.Key), func() (model.SourceIdentity, error) {
-			return m.store.RemoteCache().Source(ctx, c.Key)
-		})
-		if err != nil {
-			return model.SourceIdentity{}, fmt.Errorf("remote identity: %w", err)
-		}
-		return id, nil
-	}
 	resolve := func(ctx context.Context, c repo.Config) (model.SourceIdentity, error) {
-		return identity(ctx, c, false)
-	}
-	revalidatePrincipal := func(ctx context.Context, q source.Request, permit source.Permit, registry, fence bool) error {
-		if err := m.guardAuthority(ctx); err != nil {
-			return err
-		}
-		id, err := identity(ctx, q.Repo, fence)
-		if err != nil {
-			return err
-		}
-		if id != permit.Identity {
-			return source.ErrSuperseded
-		}
-		p, ok := kernel.FromContext(ctx)
-		if !ok {
-			return source.ErrDenied
-		}
-		d, err := m.currentSourceCaller(ctx, p, registry && p.Registry != nil)
-		if err != nil {
-			return err
-		}
-		path := q.Resource.Path
-		allows := d.Allows
-		if q.Resource.PermissionRoot {
-			path = ""
-		} else if q.Resource.PermissionFolder {
-			path = q.Resource.PermissionPath
-			allows = d.AllowsFolder
-		}
-		if q.Resource.ChecksumOnly {
-			file, ok := source.ChecksumSubject(path)
-			if !ok {
-				return source.ErrInvalidRequest
-			}
-			path = file
-		}
-		if !allows(
-			accessapi.ResourceArtifact,
-			accessapi.Repo{Key: q.Repo.Key, Class: string(q.Repo.Class)},
-			path,
-			accessapi.ActionRead,
-		) {
-			return source.ErrDenied
-		}
-		if err := m.checkProjectShare(ctx, q, permit); err != nil {
-			return err
-		}
-		return q.Resource.CheckPolicy(q.Repo, path)
+		return m.authority.Identity(ctx, c, false)
 	}
 	revalidate := func(ctx context.Context, q source.Request, permit source.Permit) error {
-		return revalidatePrincipal(ctx, q, permit, false, false)
+		return m.authority.Revalidate(ctx, q, permit, false, false)
 	}
 	registryRevalidate := func(ctx context.Context, q source.Request, permit source.Permit) error {
-		return revalidatePrincipal(ctx, q, permit, true, false)
+		return m.authority.Revalidate(ctx, q, permit, true, false)
 	}
-	// checkCurrent is the authority fence (decision 0032): options that
-	// read but changed supersede the read, 503, and so does a failed read
-	// of them, unless the store failed to run its statement.
 	checkCurrent := func(registry bool) func(context.Context, remote.Store, source.Request, source.Permit, string) error {
-		return func(ctx context.Context, _ remote.Store, q source.Request, permit source.Permit, revision string) error {
-			if err := revalidatePrincipal(ctx, q, permit, registry, true); err != nil {
-				return err
-			}
-			opts, err := resolver.Options(ctx, q.Repo)
-			if err != nil {
-				if fault := fenceStoreFault(ctx, true, upstream.StoreFault(err)); fault != nil {
-					return fault
-				}
-				return source.ErrSuperseded
-			}
-			if opts.Revision != revision {
-				return source.ErrSuperseded
-			}
-			return nil
-		}
+		return m.authority.CheckCurrent(resolver.Options, registry)
 	}
 	policy := &remote.Policy{
 		Recorder:     m.remoteHTTP.Recorder,
@@ -754,8 +531,8 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 		GitFetch: cocoapods.FetchCocoaPodsGit, ProjectResponse: nuget.ProjectEmptyFeed,
 		EdgeRole: m.edgeRole, Hooks: m.remoteHooks, Log: m.log,
 	}
-	policy.GuardAuthority = m.guardAuthority
-	registryPolicy.GuardAuthority = m.guardAuthority
+	policy.GuardAuthority = m.authority.Guard
+	registryPolicy.GuardAuthority = m.authority.Guard
 	content := &docker.RegistryContent{
 		Policy: registryPolicy,
 		Registries: &upstream.RegistryClients{
@@ -768,7 +545,7 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 	m.registrySources = &source.Service{
 		Resolve:    resolve,
 		Revalidate: registryRevalidate,
-		Project:    m.projectRead,
+		Project:    m.projects.Read,
 		HTTP:       content,
 		Cache:      content,
 	}
@@ -786,7 +563,7 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 	service := &source.Service{
 		Resolve:    resolve,
 		Revalidate: revalidate,
-		Project:    m.projectRead,
+		Project:    m.projects.Read,
 		HTTP:       mavenBackend,
 		Cache:      mavenBackend,
 	}
@@ -835,51 +612,10 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 	return nil
 }
 
-// This internal setting has no public settings endpoint or descriptor mapping.
-// Without a master key the database already holds unencrypted authentication
-// signing keys. Keep the same posture while preserving cache identity on restart.
-// The name is persisted: renamed, the next start would mint a new key and
-// change every remote cache identity.
-const remotePolicyKeySetting = "remote.internal_policy_key"
-
+// remotePolicyKey is the key the remote cache identities derive from, read
+// or minted by the remote core over the module's keyring and store.
 func (m *Module) remotePolicyKey(ctx context.Context) ([]byte, error) {
-	if m.keys != nil {
-		return m.keys.Derive("remote-cache-variants"), nil
-	}
-	var key []byte
-	err := m.store.Tx(ctx, func(tx context.Context) error {
-		// Serialize first-start initialization even on PostgreSQL where a missing
-		// settings row cannot be locked. The lease is released in this transaction.
-		holder := rand.Text()
-		now := time.Now().UTC()
-		held, err := m.store.Leases().
-			Acquire(tx, work.Lease{Name: remotePolicyKeySetting, Holder: holder, Acquired: now, Expires: now.Add(time.Minute)}, now)
-		if err != nil {
-			return fmt.Errorf("lock remote key: %w", err)
-		}
-		if !held {
-			return source.ErrUnavailable
-		}
-		err = m.store.Settings().Get(tx, remotePolicyKeySetting, &key)
-		if errors.Is(err, kernel.ErrNotFound) {
-			key = make([]byte, 32)
-			if _, err = rand.Read(key); err != nil {
-				return fmt.Errorf("generate remote key: %w", err)
-			}
-			err = m.store.Settings().Put(tx, remotePolicyKeySetting, key)
-		}
-		if err != nil {
-			return fmt.Errorf("persist remote key: %w", err)
-		}
-		if len(key) != 32 {
-			return source.ErrUnavailable
-		}
-		return m.store.Leases().Release(tx, remotePolicyKeySetting, holder)
-	})
-	if err != nil {
-		return nil, fmt.Errorf("remote policy key: %w", err)
-	}
-	return key, nil
+	return remote.PolicyKey(ctx, m.keys, m.store) //nolint:wrapcheck // the remote core names its own errors
 }
 
 // CleanupExclusions serializes hosted responses and coordinated cleanup through
