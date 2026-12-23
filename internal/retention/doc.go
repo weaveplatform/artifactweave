@@ -4,7 +4,9 @@
 //
 // retention module, module root. Only app imports this constructor; other
 // modules reach public contracts through retention/api. New stores dependencies
-// without I/O; Policies binds configuration over the shared unit of work.
+// without I/O; Policies binds configuration over the shared unit of work. The
+// root holds no rule: who may act is core/caller's, and what a restore may do
+// is core/restore's, each bound here to the module's dependencies.
 //
 // # Inputs
 //
@@ -32,4 +34,6 @@
 //
 // P11 policy administration and metadata selection are supplied (CLN-02/03).
 // Execution/stop and reports retain CLN-04/05; cold archive/restore remain P16.
+// The caller and restore rules moved to core/caller and core/restore
+// (DRIFT-03c).
 package retention

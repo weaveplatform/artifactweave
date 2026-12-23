@@ -8,7 +8,9 @@
 // # Inputs
 //
 // Authenticated restore requests, archived file references and destination
-// plans, and the worker's exclusive queue lease.
+// plans, and the worker's exclusive queue lease. The module root binds the
+// cold tier's presence, the archive namespace, the restore planner, the
+// caller rules of core/caller and the project lifetimes.
 //
 // # Outputs
 //
@@ -17,6 +19,13 @@
 // and each failed unit's reason with its failed count: a refusing worker's
 // message or a fixed code, never error text (#2297). Failures lists them for
 // the restore history with each unit's archived items.
+//
+// The rules that decide before a job exists: where a legacy or a Smart
+// restore may write (LegacyRestore, SmartRestore), which caller may restore
+// and within which project lifetime (RefreshCaller, AuthorizeSmartRestore),
+// the Smart file limit (MaxSmartRestoreFiles), the scoped search of archived
+// packages, the administrator's history and failures, and whether a keyed
+// request may replay (the Guard and Confirm pairs).
 //
 // # References
 //
@@ -36,5 +45,6 @@
 //
 // # Status
 //
-// Implemented in P16.
+// Implemented in P16. The restore rules moved here from the module root
+// (DRIFT-03c).
 package restore

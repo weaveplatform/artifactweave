@@ -12,6 +12,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/caller"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/port"
 )
@@ -40,12 +41,50 @@ type Destination struct {
 	ScopeIncarnation string `json:"scope_incarnation,omitempty"`
 }
 
+// Planner resolves a restore request to its units from archive metadata.
+type Planner interface {
+	PlanArchiveRestore(ctx context.Context, request artapi.ArchiveRestorePlan) ([]artapi.ArchiveRestoreUnit, error)
+}
+
+// ProjectIncarnations reads the lifetime a project-scoped restore is pinned
+// to. The access module's project contract supplies it.
+type ProjectIncarnations interface {
+	Incarnation(ctx context.Context, projectKey string) (string, error)
+}
+
 // Service coordinates admission and queued restore execution.
 type Service struct {
+	// Store is nil when the module's store keeps no restore plans. The rules
+	// that need plans refuse at the point they reach for them, after the
+	// authority and request checks, so a refused caller learns nothing new.
 	Store    Store
 	Restorer artapi.ArchiveRestorer
 	Refresh  func(context.Context, kernel.CredentialReference, model.ArchiveExecution) (context.Context, error)
 	Now      func() time.Time
+
+	// Records is the module's store as every composition supplies it. The
+	// archived-package search and the replay confirmations read through it,
+	// so they answer even where Store is nil.
+	Records port.Store
+	// Planner is nil when the server has no archive restore contract.
+	Planner Planner
+	// ColdAvailable is false when the server has no configured archive tier.
+	ColdAvailable bool
+	// NamespaceID reads the archive namespace established at startup.
+	NamespaceID func(context.Context) (string, error)
+	Callers     caller.Service
+	// Projects is nil when the server is composed without access projects.
+	Projects ProjectIncarnations
+	// ArchivedPackages searches the Smart Archiving manifest records.
+	ArchivedPackages artapi.ArchivedPackageSearch
+}
+
+// Ready reports whether the store keeps restore plans.
+func (s Service) Ready() error {
+	if s.Store == nil {
+		return fmt.Errorf("archive restore persistence is unavailable: %w", kernel.ErrStore)
+	}
+	return nil
 }
 
 // Plan is the metadata-only resolution performed inside admission's
