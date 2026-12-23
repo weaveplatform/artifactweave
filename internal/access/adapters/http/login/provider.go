@@ -69,6 +69,25 @@ type AutoRedirector interface {
 	AutoRedirect(ctx context.Context) bool
 }
 
+// SessionLogout is optional. SessionLogoutURL is LogoutURL for the session
+// EndSession ended, for a provider whose logout URL names the session
+// (OIDC's id_token_hint); Registered asks it instead of LogoutURL.
+type SessionLogout interface {
+	SessionLogoutURL(ctx context.Context, s accessapi.SSOSession) string
+}
+
+// EndSessions is accessapi.NativeLogin.EndProviderSessions of the router's
+// session service.
+type EndSessions func(provider accessapi.ExternalProvider, match func(accessapi.SSOSession) bool) int
+
+// Ender is optional: an Adapter with a callback through which the provider
+// reports sessions ended (OIDC back-channel logout) is mounted through
+// MountEnding, which Handler.Mount calls instead of Mount, with the
+// router's own session service, since each router has its own sessions.
+type Ender interface {
+	MountEnding(r chi.Router, complete Complete, end EndSessions)
+}
+
 // SignOuter is optional. SignOut ends the provider-side session after EndSession
 // has ended artifactweave's own.
 type SignOuter interface {
@@ -264,14 +283,19 @@ type Registered struct {
 
 var _ accessapi.SSOProviders = Registered{}
 
-// LogoutURL is the provider's logout URL when it is inside its Origins, and
-// "" otherwise.
-func (g Registered) LogoutURL(ctx context.Context, ref accessapi.ExternalProvider) string {
-	p, ok := find(ctx, g.Source, ref)
+// LogoutURL is the provider's logout URL for s when it is inside its
+// Origins, and "" otherwise.
+func (g Registered) LogoutURL(ctx context.Context, s accessapi.SSOSession) string {
+	p, ok := find(ctx, g.Source, s.Provider)
 	if !ok {
 		return ""
 	}
-	u := p.LogoutURL(ctx)
+	var u string
+	if l, ok := p.(SessionLogout); ok {
+		u = l.SessionLogoutURL(ctx, s)
+	} else {
+		u = p.LogoutURL(ctx)
+	}
 	if u == "" || !within(u, origins(ctx, p)) {
 		return ""
 	}
