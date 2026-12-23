@@ -50,6 +50,7 @@ python3 -I "$here/check-projects.py" --inventory "$root"
 python3 -I "$here/check-cleanup.py" --inventory "$root"
 python3 -I "$here/check-general-security.py" --inventory "$root"
 python3 -I "$here/check-ldap-groups.py" --inventory "$root"
+python3 -I "$here/check-enterprise-authentication.py" --inventory "$root" >/dev/null
 python3 -I "$here/check-p12.py" --inventory "$root"
 python3 -I "$here/check-p13.py" --inventory "$root"
 python3 -I "$here/check-p15.py" --inventory "$root"
@@ -876,6 +877,47 @@ worker-private-fixture-2"
 	worker_secret_proof gate_salt removed ''
 }
 
+# The four enterprise authentication settings, all disabled: their lifecycle,
+# not sign-in. The apply, the update and the empty plans run on the default
+# state; the import runs on a separate one, so the shared tail's plan and
+# destroy still see the applied resources.
+#
+# An import cannot recover what the server never returns, and the providers
+# keep the Crowd password and the OAuth client secret from state, so the
+# import state's plan may differ in those two attributes. It exits 2 then,
+# and the checker reads the plan's JSON and fails on any other difference.
+apply_enterprise_authentication() {
+	local log="$work/enterprise-authentication.log" state="$work/ea-import.tfstate" plan="$work/ea-import.plan" status=0
+	export TF_VAR_crowd_password=crowd-private-fixture-1 TF_VAR_oauth_client_secret=oauth-private-fixture-1
+	openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=tf-saml \
+		-keyout "$work/saml.key" -out "$work/saml.crt" 2>/dev/null
+	TF_VAR_saml_certificate=$(cat "$work/saml.crt")
+	export TF_VAR_saml_certificate
+	rm -f "$work/saml.key"
+	tf apply -auto-approve 2>&1 | tee "$log"
+	python3 -I "$here/check-enterprise-authentication.py" --check created
+	export TF_VAR_update=true
+	tf apply -auto-approve 2>&1 | tee -a "$log"
+	python3 -I "$here/check-enterprise-authentication.py" --check updated
+	tf plan -detailed-exitcode 2>&1 | tee -a "$log"
+	tf import -state="$state" platform_saml_settings.this Default 2>&1 | tee -a "$log"
+	tf import -state="$state" artifactory_oauth_settings.this oauth 2>&1 | tee -a "$log"
+	tf import -state="$state" platform_crowd_settings.this https://crowd.example.invalid/crowd 2>&1 | tee -a "$log"
+	tf import -state="$state" platform_http_sso_settings.this REMOTE_USER 2>&1 | tee -a "$log"
+	# Not through tee: the plan's own exit status picks the case below.
+	tf plan -state="$state" -detailed-exitcode -out="$plan" >"$work/ea-import-plan.out" 2>&1 || status=$?
+	tee -a "$log" <"$work/ea-import-plan.out"
+	case $status in
+	0) ;;
+	2)
+		tf show -json "$plan" >"$plan.json"
+		python3 -I "$here/check-enterprise-authentication.py" --import-plan "$plan.json"
+		;;
+	*) exit "$status" ;;
+	esac
+	rm -f "$plan" "$plan.json"
+}
+
 for scenario in "${scenarios[@]}"; do
 	dir="$work/scenarios/$scenario"
 	case $scenario in
@@ -898,6 +940,7 @@ for scenario in "${scenarios[@]}"; do
 	deploy/artifactweave/terraform/federated-repositories) apply_federated_repositories ;;
 	deploy/artifactweave/terraform/distribution-keys) apply_distribution_keys ;;
 	deploy/artifactweave/terraform/workers) apply_workers ;;
+	deploy/artifactweave/terraform/enterprise-authentication) apply_enterprise_authentication ;;
 	*)
 		echo "run.sh has no apply steps for $scenario" >&2
 		exit 1
@@ -957,6 +1000,13 @@ for scenario in "${scenarios[@]}"; do
 	if [ "$scenario" = deploy/artifactweave/terraform/ldap-groups ]; then
 		python3 -I "$here/check-ldap-groups.py" --deleted
 		ldap_proof deleted ''
+	fi
+	if [ "$scenario" = deploy/artifactweave/terraform/enterprise-authentication ]; then
+		python3 -I "$here/check-enterprise-authentication.py" --deleted
+		python3 -I "$here/check-enterprise-authentication.py" --secrets "$work/enterprise-authentication.log" "$work/server.log" "$work/data"
+		tf state list >"$work/enterprise-authentication-remaining-resources.txt"
+		test ! -s "$work/enterprise-authentication-remaining-resources.txt"
+		unset TF_VAR_crowd_password TF_VAR_oauth_client_secret TF_VAR_saml_certificate TF_VAR_update
 	fi
 	if [ "$scenario" = deploy/artifactweave/terraform/remote-repositories ]; then
 		python3 -I "$here/check-remotes.py" --remove-proxy

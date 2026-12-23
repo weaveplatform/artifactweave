@@ -11,11 +11,13 @@ import (
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access"
+	accesscrowd "github.com/weaveplatform/artifactweave/internal/access/adapters/crowd"
 	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
 	accesshttpsso "github.com/weaveplatform/artifactweave/internal/access/adapters/httpsso"
 	accessldap "github.com/weaveplatform/artifactweave/internal/access/adapters/ldap"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
+	"github.com/weaveplatform/artifactweave/internal/access/core/crowd"
 	"github.com/weaveplatform/artifactweave/internal/access/core/federated"
 	"github.com/weaveplatform/artifactweave/internal/access/core/ldap"
 	"github.com/weaveplatform/artifactweave/internal/access/core/login"
@@ -99,6 +101,9 @@ type Runtime struct {
 	// router mounts and the access module invalidates after a settings
 	// write (HSSO-02).
 	HTTPSSO *accesshttpsso.Trust
+	// crowd is the approval page's Crowd cookie sign-in, also listed in
+	// SignIn and SignInAdapters; tests reach its settings and client here.
+	crowd *accesscrowd.SignIn
 	// Artifacts is the artifacts module, whose remote sources, remote
 	// HTTP pool and registry sources serve hands the server.
 	Artifacts *artifacts.Module
@@ -145,7 +150,17 @@ type RuntimeOptions struct {
 	// LDAPRootCAs verifies ldaps:// directories; nil is production's system
 	// trust, which SSL_CERT_FILE and SSL_CERT_DIR extend on Linux. Tests
 	// trust their directory container's own CA here.
-	LDAPRootCAs       *x509.CertPool
+	LDAPRootCAs *x509.CertPool
+	// CrowdRootCAs verifies an https Crowd server_url; nil is the system
+	// trust. Tests trust the Crowd model's own CA here.
+	CrowdRootCAs *x509.CertPool
+	// CrowdTimeout bounds each Crowd call; zero is the client's 10 s.
+	CrowdTimeout time.Duration
+	// CrowdNow is the Crowd cookie sign-in's revalidation clock; nil is
+	// time.Now. A test that moves RouterConfig.NativeLoginNow sets both to
+	// one clock, since the session service stamps LastValidated with its
+	// own and the Crowd provider measures the interval from it.
+	CrowdNow          func() time.Time
 	crlReloadInterval time.Duration
 	// PeerRootCAs verifies outbound peer HTTPS. A nil pool uses the system roots.
 	PeerRootCAs *x509.CertPool
@@ -268,10 +283,20 @@ func openRuntime(
 	// them.
 	directory := accessldap.Client{Revocation: set, RootCAs: opts.LDAPRootCAs}
 	trusted := httpSSOTrusted(cfg)
-	authenticator, publisher, err := openAuthenticator(st, directory, tokens, opts.PasswordHash, cfg.Access(),
+	// The Crowd client keeps one outbound client per settings revision;
+	// password logins and the approval page's cookie sign-in share it.
+	crowdClient := &accesscrowd.Client{
+		Revocation: set, RootCAs: opts.CrowdRootCAs, Timeout: opts.CrowdTimeout, Log: logs.Logger("artifactweave.access"),
+	}
+	authenticator, publisher, err := openAuthenticator(st, directory, crowdClient, tokens, opts.PasswordHash, cfg.Access(),
 		logs.Logger("artifactweave.access"), trusted)
 	if err != nil {
 		return nil, errors.Join(err, closeTelemetryAndStore())
+	}
+	crowdSignIn := &accesscrowd.SignIn{
+		Settings: crowdLoginService(st), Server: crowdClient,
+		NativeLoginEnabled: cfg.Access().NativeLoginEnabled, Origin: cfg.Access().NativeLoginOrigin,
+		Now: opts.CrowdNow, Log: logs.Logger("artifactweave.access"),
 	}
 	// The settings read takes the administration guard on a cache miss, at
 	// most once per DefaultSettingsTTL or after a write, before the request
@@ -282,7 +307,7 @@ func openRuntime(
 	}
 	// One set of sign-in adapters per process: SAML's request and replay
 	// records must be the ones every router and the access module share.
-	signIns := newSignIn(st, cfg.Access(), directory, logs.Logger("artifactweave.access"))
+	signIns := newSignIn(st, cfg.Access(), directory, crowdSignIn, logs.Logger("artifactweave.access"))
 	hotTier, coldTier := tiers(cfg, st)
 	hot, err := hotTier.open(ctx, st, log)
 	if err != nil {
@@ -409,6 +434,7 @@ func openRuntime(
 		External:       publisher,
 		SignIn:         signIns.providers(),
 		SignInAdapters: signIns.adapters(),
+		crowd:          crowdSignIn,
 		LDAP:           directory,
 		HTTPSSO:        httpSSO,
 		Tokens:         tokens,
@@ -641,12 +667,19 @@ func applicationSchedules(
 	return handlers, nil
 }
 
+// crowdLoginService is the Crowd settings as a login reads them: Snapshot
+// in its own guarded transaction, outside the Crowd I/O that follows.
+func crowdLoginService(st *appsql.Store) crowd.Service {
+	return crowd.Service{Configs: st.Configs(), Settings: st.Settings(), Tx: st, Guard: st.Projects().Guard}
+}
+
 // openAuthenticator builds the authenticator over st with the LDAP
 // directories and the external identity providers, and the publisher of
 // external sign-ins built after it, which takes the same Logins.
 func openAuthenticator(
 	st *appsql.Store,
 	directory accessldap.Client,
+	crowdServer crowd.Server,
 	tokens *token.Service,
 	hash authn.HashParams,
 	native accessapi.Settings,
@@ -663,10 +696,13 @@ func openAuthenticator(
 		ldap.Service{Configs: st.Configs(), Settings: st.Settings(), Tx: st, Guard: st.Projects().Guard, ExternalEnabled: external.Enabled},
 		directory, ldap.LoginOptions{Log: log, Users: st.Users(), Groups: st.Groups()},
 	)
+	// Crowd checks a password after every LDAP connection (ruling R11) and
+	// publishes through the same external Logins.
+	crowdLogins := crowd.NewLogins(crowdLoginService(st), crowdServer, external, crowd.LoginOptions{Log: log})
 	authenticator, err := authn.NewAuthenticator(st.Users(), st.Settings(), authn.Options{
 		Hash: hash, Tokens: tokens, Groups: st.Groups(), Failures: login.Failures{Store: st},
 		APIRestrictions: st.APIRestrictions(),
-		Directory:       logins, External: external, Tx: st, Guard: st.Projects().Guard,
+		Directory:       logins, External: external, ExternalPasswords: crowdLogins, Tx: st, Guard: st.Projects().Guard,
 	})
 	if err != nil {
 		return nil, federated.Publisher{}, err //nolint:wrapcheck // the authenticator names its refusal
