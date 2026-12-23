@@ -239,7 +239,7 @@ func (s *Service) recheckBound(ctx context.Context, a *approval) (sessionUse, er
 		}
 		use.sso = got
 	}
-	err := s.d.Store.Tx(ctx, func(ctx context.Context) error { _, e := s.check(ctx, &candidate); return e })
+	err := s.d.Store.Tx(ctx, func(ctx context.Context) error { _, _, e := s.check(ctx, &candidate, gateOf(&candidate)); return e })
 	if err == nil {
 		return use, nil
 	}
@@ -267,7 +267,8 @@ func (s *Service) Open(ctx context.Context, browser, cookie, ssoCookie string) (
 		// A copied browser URL is not the authenticated browser session. A GET
 		// with a foreign cookie must not sign that browser out or revoke its
 		// approved poll capability while the client is redeeming it.
-		if a.principal.Name != "" || a.approved {
+		// A sign-in waiting for its code is held like a signed-in one.
+		if a.principal.Name != "" || a.pending.Name != "" || a.approved {
 			s.mu.Unlock()
 			return accessapi.NativePage{}, accessapi.ErrNativeLogin
 		}
@@ -288,7 +289,7 @@ func (s *Service) Open(ctx context.Context, browser, cookie, ssoCookie string) (
 	got, err := s.revalidate(ctx, use.sso)
 	if err == nil {
 		use.sso = got
-		err = s.d.Store.Tx(ctx, func(ctx context.Context) error { _, e := s.check(ctx, &candidate); return e })
+		err = s.d.Store.Tx(ctx, func(ctx context.Context) error { _, _, e := s.check(ctx, &candidate, mfaSSO); return e })
 	}
 	if err != nil {
 		if !refused(err) {
@@ -308,7 +309,7 @@ func (s *Service) Open(ctx context.Context, browser, cookie, ssoCookie string) (
 		return accessapi.NativePage{}, accessapi.ErrNativeLogin
 	}
 	if use.adopt {
-		if a.principal.Name != "" || a.approved {
+		if a.principal.Name != "" || a.pending.Name != "" || a.approved {
 			return accessapi.NativePage{}, accessapi.ErrNativeLogin
 		}
 		if err := s.bind(use.bs, a); err != nil {
@@ -342,7 +343,7 @@ func (s *Service) openUse(a *approval, ssoCookie string) (sessionUse, bool) {
 		}
 		return sessionUse{key: a.sso, bs: bs, sso: bs.sso, principal: a.principal}, true
 	}
-	if a.principal.Name != "" || ssoCookie == "" {
+	if a.principal.Name != "" || a.pending.Name != "" || ssoCookie == "" {
 		return sessionUse{}, false
 	}
 	key := digest(ssoCookie)
@@ -367,7 +368,7 @@ func (s *Service) BeginSSO(browser, cookie, csrf string, provider accessapi.Exte
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a.busy = false
-	if a.principal.Name != "" {
+	if a.principal.Name != "" || a.pending.Name != "" {
 		return "", "", accessapi.ErrNativeLogin
 	}
 	s.purge()
@@ -444,7 +445,7 @@ func (s *Service) FinishSSO(ctx context.Context, completion, stateCookie string)
 		return accessapi.NativePage{}, accessapi.ErrNativeLogin
 	}
 	a := s.entries[c.browser]
-	if a == nil || a.busy || !s.d.Now().Before(a.expires) || a.principal.Name != "" || a.approved {
+	if a == nil || a.busy || !s.d.Now().Before(a.expires) || a.principal.Name != "" || a.pending.Name != "" || a.approved {
 		s.mu.Unlock()
 		return accessapi.NativePage{}, accessapi.ErrNativeLogin
 	}
@@ -458,13 +459,13 @@ func (s *Service) FinishSSO(ctx context.Context, completion, stateCookie string)
 	candidate.principal = c.principal
 	s.mu.Unlock()
 	defer func() { s.mu.Lock(); a.busy = false; s.mu.Unlock() }()
-	err := s.d.Store.Tx(ctx, func(ctx context.Context) error { _, e := s.check(ctx, &candidate); return e })
+	err := s.d.Store.Tx(ctx, func(ctx context.Context) error { _, _, e := s.check(ctx, &candidate, mfaSSO); return e })
 	if err != nil {
 		return accessapi.NativePage{}, fmt.Errorf("native login external sign-in: %w", err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.entries[c.browser] != a || !s.d.Now().Before(a.expires) || a.principal.Name != "" || a.approved {
+	if s.entries[c.browser] != a || !s.d.Now().Before(a.expires) || a.principal.Name != "" || a.pending.Name != "" || a.approved {
 		return accessapi.NativePage{}, accessapi.ErrNativeLogin
 	}
 	if len(s.sessions) >= maxSessions {

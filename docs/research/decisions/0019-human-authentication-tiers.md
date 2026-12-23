@@ -86,9 +86,10 @@ all approvals and browser sessions; normal stored P4 access tokens survive it.
 This is a single-process contract, with no claim of shared HA sessions.
 
 Only internal accounts eligible for interactive access may use this flow.
-`disable_ui_access` is enforced independently of ordinary API access. An account
-recorded as MFA=ENABLED is refused because this flow supplies no MFA challenge;
-that conservative choice does not interpret the field as a global MFA policy.
+`disable_ui_access` is enforced independently of ordinary API access. With
+`mfa.enabled` on, a password sign-in on the approval page is followed by a TOTP code
+step (XR-23, P21 ID-04, below); until ID-04 an account recorded as MFA=ENABLED was
+refused instead.
 External realms remain separate P21 work. Existing password policy, lock,
 suspension and API restrictions still apply. A browser password login uses the
 existing UI context under REQUIRED password encryption; ordinary Basic requests
@@ -252,6 +253,19 @@ From [research 44](../44-external-identity-sessions-mfa.md#multi-factor-authenti
   and the approval page's password form asks for a code.
 - **Federation** (XR-24): enrolment is instance-local and the secret never replicates
   (owner decision 15).
+- **As implemented** ([ID-04](https://github.com/weaveplatform/artifactweave/issues/2631)):
+  the switch is the config key `mfa.enabled`, off by default, since artifactweave has no
+  Access configuration document for the vendor setting. The status is derived, never
+  stored: `NONE` with the switch off or for a SAML, OAuth or HTTP SSO user, `ENROLL` with
+  no confirmed enrolment, `VERIFY` with one; an enrolment is a sealed `user_mfa` row
+  (seal purpose `user_mfa.secret`), and every one is deleted at a start with the switch
+  off. Enrolment is `/ui/mfa`: password sign-in, the secret and key URI shown once, a
+  confirming code; its cookie `aw_mfa_session` is Strict, scoped to the page and lasts
+  five minutes. The approval page's password form signs nobody in until the code of the
+  user who signed in verifies (`mfaUser`); a later sign-in clears the pass. The policy
+  fails closed: an unreadable enrolment or a policy error refuses the sign-in. Only the
+  two pages' own password checks carry the approval marker, so no API request can, and
+  the `Request-Agent: artifactoryUI` header lifts nothing.
 
 ### Libraries (owner decisions, 2026-12-21)
 

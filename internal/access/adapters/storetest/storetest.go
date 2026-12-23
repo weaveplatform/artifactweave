@@ -17,7 +17,7 @@ type Factory func(t *testing.T) port.Store
 // Projects, Roles, Environments, ProjectMembers,
 // Assignments, ProjectAuthorities, ProjectAuthoritySnapshots, APIRestrictions,
 // APIRestrictionConcurrentAudit, PermissionPages, IdentityOrigins,
-// IdentityChangeReports, ExternalMemberships and ExternalSubjects.
+// IdentityChangeReports, ExternalMemberships, ExternalSubjects and UserMFA.
 func Run(t *testing.T, newStore Factory) {
 	t.Helper()
 	runIdentity(t, newStore)
@@ -26,4 +26,5 @@ func Run(t *testing.T, newStore Factory) {
 	runAPIRestrictions(t, newStore)
 	runIdentityFederation(t, newStore)
 	runExternalMemberships(t, newStore)
+	runUserMFA(t, newStore)
 }

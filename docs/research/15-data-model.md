@@ -670,6 +670,7 @@ timestamps are UTC; identifiers are the wire identities above.
 | `group_members` | `group_name, user_name` | | |
 | `external_memberships` | `provider, group_name, user_name` | | memberships an external provider's sign-ins added (P21, [research 44](44-external-identity-sessions-mfa.md) XR-06); `provider` is `kind:name`; cascades from `group_members` |
 | `external_subjects` | `provider, user_name, subject` | | each provider's stable subject for the users its sign-ins stored or linked (XR-03); cascades from `users` |
+| `user_mfa` | `user_name PK, secret (sealed), confirmed, last_step, created_at` | | a user's TOTP enrolment (P21 ID-04, [research 44](44-external-identity-sessions-mfa.md) XR-17 to XR-20); `last_step` is the replay guard, advanced only by one conditional `UPDATE`; the `mfaStatus` users show is derived from `mfa.enabled` and this row, not stored; instance-local, never federated (XR-24); cascades from `users` (migration 0014) |
 | `permissions` | `name PK, description, created_at, updated_at` | `resources` in the Access v2 shape | one representation; v1/v2 projections computed |
 | `permission_grants` | `permission_name, resource_type, principal_type, principal_name, action` | | the authorizer queries by principal, not by scanning documents |
 | `permission_targets` | `permission_name, resource_type, target, include_patterns, exclude_patterns` | | `target` is a repo key, `ANY LOCAL`, `ANY REMOTE`, `ANY`, or `artifactory-build-info` |

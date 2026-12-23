@@ -137,7 +137,7 @@ type FederatedUser struct {
 	DisableUIAccess          bool               `json:"disable_ui_access"`
 	Realm                    string             `json:"realm,omitempty"`
 	Status                   string             `json:"status,omitempty"`
-	MFA                      string             `json:"mfa,omitempty"`
+	MFA                      string             `json:"mfa,omitempty"` // never sent, ignored on receipt: MFA is instance-local (XR-24)
 	Groups                   []string           `json:"groups,omitempty"`
 	Roles                    FederatedRoleFlags `json:"roles,omitzero"`
 	Created                  time.Time          `json:"created,omitzero"`

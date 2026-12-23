@@ -81,6 +81,12 @@ type Options struct {
 	// ExternalPasswords require both; External also requires Groups.
 	Tx    tx.Runner
 	Guard func(context.Context) error
+	// MFA is mfa.enabled (research 44, XR-18 and XR-22): while it is on, a
+	// password that verifies never authenticates a request by itself. Basic
+	// with an internal, LDAP or Crowd password, and an encrypted password,
+	// answer ErrMFARequired; only the approval page's and the enrolment
+	// page's own sign-ins (WithApprovalLogin) go on to their code step.
+	MFA bool
 }
 
 // Authenticator verifies credentials against the user store.
@@ -108,6 +114,8 @@ type Authenticator struct {
 	policy            policyCache
 	// suspended holds the temporary login suspensions (suspension.go).
 	suspended suspensions
+	// mfa is Options.MFA.
+	mfa bool
 }
 
 // NewAuthenticator returns an Authenticator over users and settings.
@@ -144,7 +152,7 @@ func NewAuthenticator(
 	return &Authenticator{
 		users: users, settings: settings, failures: o.Failures, now: o.Now, dummy: dummy, tokens: o.Tokens,
 		groups: o.Groups, restrictions: o.APIRestrictions, directory: o.Directory, tx: o.Tx, guard: o.Guard,
-		externalIDs: o.External, externalPasswords: o.ExternalPasswords,
+		externalIDs: o.External, externalPasswords: o.ExternalPasswords, mfa: o.MFA,
 		cache: &verified{max: o.CacheSize, ttl: o.CacheTTL, m: map[[32]byte]time.Time{}},
 		slots: make(chan struct{}, o.Concurrency),
 	}, nil
@@ -176,7 +184,33 @@ func NewAuthenticator(
 // suspension. RTFACT-29660 reports 7.55.13 counting TEST_user and test_user
 // apart, against its own rule that user names are case-insensitive; that
 // is not followed.
+//
+// While MFA is on (Options.MFA), a password that verifies answers
+// ErrMFARequired unless ctx carries WithApprovalLogin. This is the one
+// policy point every password source passes: the internal password, the
+// LDAP directories and the password-checking providers (Crowd) alike, so a
+// provider added later is covered without code of its own (decision 21).
+// The refusal comes after the password verified, so a wrong password
+// still answers 401 and discloses nothing, and it counts nothing (XR-22).
 func (a *Authenticator) Basic(
+	ctx context.Context,
+	name, password string,
+) (kernel.Principal, error) {
+	p, err := a.basic(ctx, name, password)
+	if a.mfa && !approvalLogin(ctx) && (err == nil || errors.Is(err, kernel.ErrPasswordExpired)) {
+		// An expired password is refused too: its principal may change the
+		// password, which is still a password alone acting.
+		return kernel.Principal{}, ErrMFARequired
+	}
+	return p, err
+}
+
+// MFAEnabled reports Options.MFA, the switch the access module's MFA
+// policy reads too, so the two never disagree.
+func (a *Authenticator) MFAEnabled() bool { return a.mfa }
+
+// basic is Basic before the MFA refusal.
+func (a *Authenticator) basic(
 	ctx context.Context,
 	name, password string,
 ) (kernel.Principal, error) {

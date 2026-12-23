@@ -17,4 +17,5 @@ type Store interface {
 	Origins() OriginStore
 	ExternalMemberships() ExternalMembershipStore
 	ExternalSubjects() ExternalSubjectStore
+	MFA() MFAStore
 }
