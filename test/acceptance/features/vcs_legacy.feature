@@ -1,4 +1,4 @@
-@vcs @vcslegacy @maven
+@vcs @vcslegacy @maven @client_images
 Feature: Legacy VCS providers preserve the native archive and reference contract
   Provider-specific upstream endpoints share the remote source cache and authorization.
 

@@ -789,9 +789,16 @@ start ([#2667](https://github.com/weaveplatform/artifactweave/issues/2667),
 Full runs therefore split the core scenarios by the feature tag
 `@client_images`. A feature carries it when a scenario runs a client image the
 job builds: a `the <client> client can reach the registry` step, the JetBrains
-IDE install or the native Maven replication consumer. Those features took 1283 s
+IDE install, the native Maven replication consumer, a Dart or Puppet client
+step, or `the JVM recipe client image is available`. The last one also serves
+the VCS features, whose pinned curl client is the Maven image run with
+`--entrypoint curl`. Those features took 1283 s
 in `acceptance`; the 1389 s of the rest run in `acceptance-no-client-images`,
-which needs no image. Scoped format runs keep their single `acceptance` job.
+which needs no image. Both figures predate
+[#2673](https://github.com/weaveplatform/artifactweave/issues/2673), which moved
+the 25 VCS scenarios into `acceptance`: untagged, each waited ten minutes for a
+Maven image the other leg never builds. Scoped format runs keep their single
+`acceptance` job.
 
 The full feature command runs `^TestAcc` and skips exactly
 `TestAccTerraformGitHubSnapshots` and `TestAccTerraformGitCloneDepthControl`.
@@ -816,11 +823,17 @@ the required CI deadline. `TestUnitWorkflowAcceptancePartitions` in
 `tools/acceptancepartition` checks the workflow filters and NuGet/JVM feature
 tags. It evaluates every full-run filter, with godog's grammar, against each
 compiled scenario, and fails when a scenario runs in no partition or in two,
-when a scenario that runs a built image lacks `@client_images`, or when a
-feature carries the tag but none of its scenarios runs an image. It also fails
-when a harness file starts reading a client image variable that its reviewed
-list of image steps does not name. With `-v` it logs each partition's count;
-at the split: 306 scenarios with client images, 415 without, 28 NuGet, 16 JVM,
+or when a
+feature carries `@client_images` but none of its scenarios runs an image. For
+each scenario it also derives the image variables its steps need and fails
+when the job of the partition that runs it does not build one of them: it
+reads each job's `docker build` tags, the `$CLIENTS` guard around them and the
+image variables of its acceptance step from the workflow, so the leg that
+builds nothing, and a NuGet, JVM, Gradle or provider job missing an image, are
+all covered. It fails as well when a harness file reads a client image
+variable, or waits for one through `clientReachable`, and its reviewed list
+names no step for that file. With `-v` it logs each partition's count;
+after #2673: 331 scenarios with client images, 390 without, 28 NuGet, 16 JVM,
 2 Gradle and 2 provider. `TestAccFeatures` fails when a filter
 selects no scenarios. New native scenarios must remain in exactly one required
 partition; a new feature whose clients run in a built image carries

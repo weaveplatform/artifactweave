@@ -18,7 +18,10 @@
 //   - The feature files under test/acceptance/features, compiled with every
 //     Scenario Outline example expanded.
 //   - The harness files under test/acceptance that read a client image
-//     variable, checked against a reviewed list of the steps that run one.
+//     variable or wait for one, checked against a reviewed list that names,
+//     for every such file, the steps that need an image and which one.
+//   - Each partition job's docker build tags, the $CLIENTS guard around them
+//     and the image variables of its acceptance step.
 //
 // # Outputs
 //
@@ -27,10 +30,11 @@
 //     empty, a scenario without its partition's tag, a partition that selects
 //     no scenario, or a core scenario that runs the .NET client.
 //   - Failures that name a scenario no full-run filter selects or two select,
-//     a scenario that runs a built client image without @client_images (it
-//     would run in acceptance-no-client-images, which builds none), a feature
-//     tagged @client_images with no such scenario, or an unreviewed harness
-//     file that reads a client image variable.
+//     a scenario that needs a client image its partition's job does not
+//     build (issue 2673: untagged VCS scenarios waited ten minutes each in
+//     acceptance-no-client-images, which builds none), a feature tagged
+//     @client_images with no such scenario, or a harness file that reads or
+//     waits for a client image without a reviewed step.
 //   - With -v, the number of compiled scenarios in each partition.
 //
 // # References
@@ -39,10 +43,12 @@
 //   - docs/testing/ci.md.
 //   - https://github.com/weaveplatform/artifactweave/issues/705
 //   - https://github.com/weaveplatform/artifactweave/issues/2667
+//   - https://github.com/weaveplatform/artifactweave/issues/2673
 //
 // # Status
 //
-// Implemented P9b (issue 705); the core split by client images, issue 2667.
+// Implemented P9b (issue 705); the core split by client images, issue 2667;
+// the per-image check against each job's builds, issue 2673.
 //
 // # Testing
 //

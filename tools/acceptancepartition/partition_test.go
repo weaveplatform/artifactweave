@@ -143,6 +143,17 @@ func TestUnitWorkflowAcceptancePartitions(t *testing.T) {
 		t.Error("the coverage gate must require both native acceptance legs' coverage")
 	}
 	imageSteps := imageStepsFromHarness(t)
+	built := map[string]map[string]string{}
+	for name, job := range partitionJobs {
+		steps := make([]workflowStep, 0, len(parsed.Jobs[job].Steps))
+		for _, step := range parsed.Jobs[job].Steps {
+			steps = append(steps, workflowStep{Run: step.Run, Env: step.Env})
+		}
+		built[name] = builtImages(t, job, parsed.Jobs[job].Env, steps)
+	}
+	if len(built["acceptance/no-client-images"]) != 0 || len(built["acceptance/client-images"]) == 0 {
+		t.Error("the client-image leg must build the client images and the other leg none")
+	}
 
 	paths, err := filepath.Glob("../../test/acceptance/features/*.feature")
 	if err != nil {
@@ -190,16 +201,24 @@ func TestUnitWorkflowAcceptancePartitions(t *testing.T) {
 				t.Errorf("%s: scenario %q must run in exactly one full partition, runs in %q",
 					path, pickle.Name, selectedBy)
 			}
-			needsImage := false
+			needed := map[string]bool{}
 			for _, step := range pickle.Steps {
-				for _, pattern := range imageSteps {
-					needsImage = needsImage || pattern.MatchString(step.Text)
+				for _, image := range imageSteps {
+					if variable := image.variable(step.Text); variable != "" {
+						needed[variable] = true
+					}
 				}
 			}
-			usesImage = usesImage || needsImage
-			if needsImage && slices.Contains(selectedBy, "acceptance/no-client-images") {
-				t.Errorf("%s: scenario %q runs a built client image but lacks @client_images, "+
-					"so it runs in the leg that builds none", path, pickle.Name)
+			usesImage = usesImage || len(needed) != 0
+			// The harness waits imageWait for an image nobody is building,
+			// in every example, until the package timeout (#2673).
+			for _, partition := range selectedBy {
+				for _, variable := range slices.Sorted(maps.Keys(needed)) {
+					if _, ok := built[partition][variable]; !ok {
+						t.Errorf("%s: scenario %q needs the image in %s, which %s does not build; "+
+							"tag it for a partition that does", path, pickle.Name, variable, partition)
+					}
+				}
 			}
 			if strings.HasPrefix(filepath.Base(path), "nuget_") && !tags["@nuget"] {
 				t.Errorf("%s: NuGet scenario %q lacks @nuget", path, pickle.Name)
@@ -329,26 +348,124 @@ func TestUnitMatchFilterFollowsGodog(t *testing.T) {
 	}
 }
 
-// imageStepsFromHarness returns the step texts that run a client image the
-// acceptance job builds. It fails when a harness file reads an image variable
-// that this reviewed list does not account for, so a new image consumer must
-// name its step here before the guard can trust the partition.
-func imageStepsFromHarness(t *testing.T) []*regexp.Regexp {
+// partitionJobs names the workflow job that runs each full-run partition.
+var partitionJobs = map[string]string{
+	"acceptance/client-images":    "acceptance",
+	"acceptance/no-client-images": "acceptance-no-client-images",
+	"acceptance-nuget":            "acceptance-nuget",
+	"acceptance-jvm":              "acceptance-jvm",
+	"acceptance-gradle":           "acceptance-gradle",
+	"terraform":                   "terraform",
+}
+
+type workflowStep struct {
+	Run string
+	Env map[string]string
+}
+
+var (
+	dockerBuild = regexp.MustCompile(`docker build (?:--\S+ )*-t (\S+)`)
+	// The native jobs build an image only when $CLIENTS names its client.
+	clientGuard = regexp.MustCompile(`^if \[\[ ",\$CLIENTS," == \*,(\w+),\* \]\]; then$`)
+	fullClients = regexp.MustCompile(`^\$\{\{ github\.job == 'acceptance-no-client-images' && 'none' \|\| ` +
+		`needs\.impact\.outputs\.profile == 'full' && '([\w,]+)' \|\| needs\.impact\.outputs\.clients \}\}$`)
+)
+
+// builtImages returns the image variables a job's acceptance step sets,
+// with the tag each names, for the images the job builds on a full run. A
+// variable the job sets but does not build is absent: the two native legs
+// share one environment, so the variables alone say nothing.
+func builtImages(t *testing.T, job string, env map[string]string, steps []workflowStep) map[string]string {
 	t.Helper()
-	// The JVM-only owners run in acceptance-jvm, which builds its own images.
-	reviewed := map[string][]string{
-		"client_steps_test.go":             {`^the (.+) client can reach the registry$`},
-		"jetbrains_steps_test.go":          {`^I install the JetBrains fixture plugin with a fresh IDE profile`},
-		"replication_native_steps_test.go": {`^a fresh native Maven consumer resolves`},
-		"sbt_steps_test.go":                nil,
-		"system_recipe_steps_test.go":      nil,
+	tags := map[string]bool{}
+	variables := map[string]string{}
+	for _, step := range steps {
+		clients := ""
+		if expression, ok := step.Env["CLIENTS"]; ok {
+			match := fullClients.FindStringSubmatch(expression)
+			switch {
+			case match == nil:
+				t.Errorf("%s: CLIENTS = %q; teach builtImages which images a full run builds", job, expression)
+			case job == "acceptance-no-client-images":
+				clients = ",none,"
+			default:
+				clients = "," + match[1] + ","
+			}
+		}
+		lines := strings.Split(step.Run, "\n")
+		for i, line := range lines {
+			match := dockerBuild.FindStringSubmatch(line)
+			if match == nil {
+				continue
+			}
+			if i > 0 {
+				if guard := clientGuard.FindStringSubmatch(strings.TrimSpace(lines[i-1])); guard != nil &&
+					!strings.Contains(clients, ","+guard[1]+",") {
+					continue
+				}
+			}
+			tags[match[1]] = true
+		}
+		if step.Env["ARTIFACTWEAVE_ACCEPT_TAGS"] != "" {
+			maps.Copy(variables, env)
+			maps.Copy(variables, step.Env)
+		}
 	}
-	reads := regexp.MustCompile(`os\.Getenv\(("ARTIFACTWEAVE_\w+_IMAGE"|clientImages\[)`)
+	for variable, tag := range variables {
+		if !strings.HasPrefix(variable, "ARTIFACTWEAVE_") || !strings.HasSuffix(variable, "_IMAGE") || !tags[tag] {
+			delete(variables, variable)
+		}
+	}
+	return variables
+}
+
+// imageStep is a step text that waits for or runs a client image a job
+// builds. fixed names the image variable; without it the first capture is a
+// client name that clients maps to its variable.
+type imageStep struct {
+	pattern *regexp.Regexp
+	fixed   string
+	clients map[string]string
+}
+
+// variable returns the image variable the step text needs, or "".
+func (s imageStep) variable(text string) string {
+	match := s.pattern.FindStringSubmatch(text)
+	if match == nil {
+		return ""
+	}
+	if s.fixed != "" {
+		return s.fixed
+	}
+	// A name outside clientImages is another file's step, such as sbt's.
+	return s.clients[match[1]]
+}
+
+// imageStepsFromHarness returns the steps that need a client image some job
+// builds. It fails when a harness file reads an image variable, or waits for
+// an image through clientReachable, without a step in this reviewed list, so
+// a new image consumer must name its step here before the guard can trust
+// the partition. Every file names at least one step: a file excused as
+// running in one partition only is how #2673 passed this test.
+func imageStepsFromHarness(t *testing.T) []imageStep {
+	t.Helper()
+	reviewed := map[string]map[string]string{
+		"client_steps_test.go":             {`^the (.+) client can reach the registry$`: ""},
+		"jetbrains_steps_test.go":          {`^I install the JetBrains fixture plugin with a fresh IDE profile`: "ARTIFACTWEAVE_JETBRAINS_IMAGE"},
+		"pub_steps_test.go":                {`^the Dart client uses pub repository `: "ARTIFACTWEAVE_DART_IMAGE"},
+		"puppet_steps_test.go":             {`^I install Puppet module `: "ARTIFACTWEAVE_PUPPET_IMAGE"},
+		"replication_native_steps_test.go": {`^a fresh native Maven consumer resolves`: "ARTIFACTWEAVE_MAVEN_IMAGE"},
+		"sbt_steps_test.go":                {`^the sbt client can reach the registry$`: "ARTIFACTWEAVE_SBT_IMAGE"},
+		"system_recipe_steps_test.go":      {`^the JVM recipe client image is available$`: "ARTIFACTWEAVE_MAVEN_IMAGE"},
+	}
+	reads := regexp.MustCompile(`os\.Getenv\(("ARTIFACTWEAVE_\w+_IMAGE"|clientImages\[)|\.clientReachable\(`)
+	clientImage := regexp.MustCompile(`"([^"]+)":\s+"(ARTIFACTWEAVE_\w+_IMAGE)"`)
 	sources, err := filepath.Glob("../../test/acceptance/*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var patterns []*regexp.Regexp
+	clients := map[string]string{}
+	var patterns []imageStep
 	seen := map[string]bool{}
 	for _, source := range sources {
 		data, err := os.ReadFile(source)
@@ -359,13 +476,21 @@ func imageStepsFromHarness(t *testing.T) []*regexp.Regexp {
 			continue
 		}
 		name := filepath.Base(source)
-		steps, ok := reviewed[name]
-		if !ok {
-			t.Errorf("%s reads a client image variable; add its image steps to imageStepsFromHarness", source)
+		steps := reviewed[name]
+		if len(steps) == 0 {
+			t.Errorf("%s reads or waits for a client image; add its image steps to imageStepsFromHarness", source)
 		}
 		seen[name] = true
-		for _, step := range steps {
-			patterns = append(patterns, regexp.MustCompile(step))
+		if name == "client_steps_test.go" {
+			for _, match := range clientImage.FindAllSubmatch(data, -1) {
+				clients[string(match[1])] = string(match[2])
+			}
+			if len(clients) == 0 {
+				t.Errorf("%s: no clientImages entry found", source)
+			}
+		}
+		for step, variable := range steps {
+			patterns = append(patterns, imageStep{regexp.MustCompile(step), variable, clients})
 		}
 	}
 	for name := range reviewed {
