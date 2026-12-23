@@ -119,9 +119,6 @@ var pendingAccess = []rootPending{
 
 // Configuration and notifications roots: what their ticket still has to move.
 var pendingConfigurationNotifications = []rootPending{
-	{"internal/configuration/clone.go", "name", "DRIFT-03g"},
-	{"internal/configuration/module.go", "authority", "DRIFT-03g"},
-	{"internal/configuration/module.go", "tx", "DRIFT-03g"},
 	{"internal/notifications/module.go", "authority", "DRIFT-03g"},
 	{"internal/notifications/module.go", "http", "DRIFT-03g"},
 }

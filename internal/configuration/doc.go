@@ -38,6 +38,8 @@
 //     Loggers. Settings returns the Settings from Deps. Close restores temporary
 //     logger levels and joins timer callbacks.
 //   - Store, what the module needs of the metadata store.
+//   - StoredBaseURLs and PrepareClone, the names app calls when an instance
+//     is cloned; module_clone.go binds each to core/system's rule.
 //   - RepositoryLifecycle, over a Store alone, for the artifacts module built
 //     before this one: it drops a created or deleted repository's key from
 //     every backup's excludedRepositories in the repository change's
@@ -91,18 +93,22 @@
 // federatedRepoUrlBase, and PrepareClone writes the clone's --base-url over
 // each, checked as a descriptor write checks it.
 //
+// DRIFT-03g (#2706): the root's rules moved to core/system: the clone's
+// base URL rewrite, and the logger administrator check, which the root now
+// binds over the store and the access contracts.
+//
 // # Testing
 //
-//   - clone_test.go: TestAccPrepareCloneBaseURLs (only stored scalars are
-//     written; a missing, malformed or CDN --base-url is refused) and
-//     TestAccPrepareCloneBaseURLFails.
+//   - module_clone_test.go: TestUnitCloneBindingsReachCore (the exported
+//     clone names run core/system's rules, whose refusals are tested there).
 //   - TestUnitNew: a store is required, New calls none of its methods, and
 //     the API and Settings are bound.
 //   - TestUnitConfigsReachTheStore: the configuration documents the binding
 //     reads and writes are the store's, with its errors.
 //   - The descriptor's behaviour is tested in configuration/core/descriptor
 //     and configuration/adapters/http.
-//   - Logger tests cover current authority, transaction refusal, concurrent
-//     store/logger lock interleavings and commit failure. Core and app suites
-//     prove real levels, expiry, cleanup and generated-client answers.
+//   - Logger tests cover the bound authority's refusals, transaction refusal,
+//     concurrent store/logger lock interleavings and commit failure. Core and
+//     app suites prove the authority's sequence, real levels, expiry, cleanup
+//     and generated-client answers.
 package configuration

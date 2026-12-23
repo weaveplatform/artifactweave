@@ -1,4 +1,4 @@
-package configuration
+package system
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/weaveplatform/artifactweave/internal/configuration/core/system"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
@@ -63,7 +62,7 @@ func PrepareClone(ctx context.Context, configs configdoc.ConfigStore, cdnHosts [
 		if base == "" {
 			return fmt.Errorf("clone: %s is stored: %w", b.field, kernel.ErrInvalid)
 		}
-		if err := system.CheckBaseURL(b.field, base, cdnHosts); err != nil {
+		if err := CheckBaseURL(b.field, base, cdnHosts); err != nil {
 			return fmt.Errorf("clone: --base-url: %w", err)
 		}
 		fields := map[string]any{}
