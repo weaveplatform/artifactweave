@@ -129,7 +129,10 @@ func TestUnitWorkflowAcceptancePartitions(t *testing.T) {
 		!reflect.DeepEqual(second.Steps, acceptance.Steps) || !reflect.DeepEqual(second.Env, acceptance.Env) {
 		t.Error("full runs must run acceptance's steps and environment for the scenarios without client images")
 	}
-	if acceptance.Env["NATIVE_ARTIFACT_SUFFIX"] != "${{ github.job == 'acceptance' && '' || '-no-client-images' }}" {
+	// An empty string is false in a workflow expression, so the suffix must be
+	// the true branch: with `acceptance && '' || suffix` both jobs upload
+	// cover-accept-no-client-images and the coverage gate finds no cover-accept.
+	if acceptance.Env["NATIVE_ARTIFACT_SUFFIX"] != "${{ github.job != 'acceptance' && '-no-client-images' || '' }}" {
 		t.Error("the second core half must upload under its own artifact names")
 	}
 	merged := false

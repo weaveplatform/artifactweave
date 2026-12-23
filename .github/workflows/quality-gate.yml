@@ -743,8 +743,11 @@ jobs:
       # This job also runs the harness's other TestAcc entry points, once.
       NATIVE_ACCEPT_RUN: ${{ github.job == 'acceptance' && '^TestAcc' || '^TestAccFeatures\z' }}
       # Artifact names stay unique across the two jobs; this one keeps the
-      # names that the coverage gate and earlier evidence use.
-      NATIVE_ARTIFACT_SUFFIX: ${{ github.job == 'acceptance' && '' || '-no-client-images' }}
+      # names that the coverage gate and earlier evidence use. The suffix is
+      # the true branch because an empty string is false in an expression:
+      # `acceptance && '' || suffix` gives the suffix to both jobs, and the
+      # coverage gate then finds no cover-accept artifact.
+      NATIVE_ARTIFACT_SUFFIX: ${{ github.job != 'acceptance' && '-no-client-images' || '' }}
     steps: &native-steps
       - name: Harden Runner
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
