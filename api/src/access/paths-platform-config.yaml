@@ -22,7 +22,7 @@ components:
       - iam_role
       type: object
     CrowdConfiguration:
-      description: Atlassian Crowd integration settings. The application password is sealed and never returned. enable_integration is stored but inert until Crowd login lands.
+      description: Atlassian Crowd integration settings. The application password is sealed and never returned. With enable_integration on, Crowd users sign in with their Crowd password and, unless direct_authentication is on, through the Crowd SSO cookie on the approval page.
       properties:
         allow_user_to_access_profile:
           description: Optional within this object. Whether users created through Crowd may open their own profile.
@@ -1640,7 +1640,7 @@ paths:
   /api/v1/crowd:
     get:
       description: Returns the Crowd settings, or the defaults before any write. Administrators only. The application
-        password is never returned. enable_integration is stored but inert until Crowd login lands.
+        password is never returned.
       operationId: getCrowdConfiguration
       responses:
         '200':
@@ -1669,8 +1669,9 @@ paths:
       x-cost: ordinary
     put:
       description: Replaces the Crowd settings; a field the body omits takes its default, except the application
-        password, which is kept. Administrators only. The password is sealed and never returned. enable_integration
-        is stored but inert until Crowd login lands.
+        password, which is kept. Administrators only. The password is sealed and never returned. A write that
+        enables the integration while the internal password switch has never been written turns internal
+        passwords off, as 7.x does; a settings change ends every remembered Crowd login.
       operationId: upsertCrowdConfiguration
       requestBody:
         content:
