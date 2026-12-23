@@ -1,4 +1,4 @@
-@luarocks @luarocks_virtual
+@luarocks @luarocks_virtual @client_images
 Feature: Native LuaRocks resolution through a virtual repository
   A virtual URL publishes to its default deployment repository, local or
   federated, and resolves local-only, remote-only and mixed dependencies

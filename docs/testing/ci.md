@@ -288,7 +288,8 @@ tests run as part of `make deploy-check`.
 
 | Job | Runner | Added in | What |
 |---|---|---|---|
-| `acceptance` | `ubuntu-26.04` | P0 | Builds `artifactweave` with `-cover` and runs the core deterministic godog scenarios with pinned clients; full runs delegate NuGet and JVM recipes to separate required partitions. Uploads `cover-accept` |
+| `acceptance` (`Go acceptance (Linux, native clients)`) | `ubuntu-26.04` | P0 | Builds the client images and `artifactweave` with `-cover`, and runs the core deterministic godog scenarios with pinned clients; full runs run only the `@client_images` half of the core, plus the harness's other `TestAcc` entry points, and delegate NuGet and JVM recipes to separate required partitions. Uploads `cover-accept` |
+| `acceptance-no-client-images` (`Go acceptance (Linux, native clients without images)`) | `ubuntu-latest` | #2667 | Full runs only. Runs `acceptance`'s steps for the other half of the core scenarios, those that run no built client image, so it builds no image and starts once the binary compiles. Uploads `cover-accept-no-client-images` |
 | `acceptance-nuget` | `ubuntu-latest` | P9 | Runs all `@nuget` scenarios with the pinned .NET 10 LTS and newest .NET SDK images and JFrog CLI, then prints each image's SDK version. Uploads `cover-accept-nuget` |
 | `acceptance-jvm` | `ubuntu-latest` | P9c | Full runs execute the 13 Ivy, direct Gradle and sbt recipe scenarios in parallel with the core suite. Uploads required `cover-accept-jvm`; narrow Maven runs retain these scenarios in `acceptance` |
 | `acceptance-gradle` | `ubuntu-latest` | P9 | Runs the `@gradle` scenario independently as informational evidence, records its outcome and uploads `cover-gradle` when available. Its outcome does not gate merge |
@@ -312,7 +313,9 @@ required coverage gate.
 coverage.
 
 The core native job builds selected client images while installing its pinned
-tools, then waits for a successful build result before starting acceptance. This
+tools, then waits for a successful build result before starting acceptance.
+`acceptance-no-client-images` shares those steps (a YAML alias) but builds no
+image and skips the disk preparation, so its wait ends at once. This
 prevents early scenarios such as VS Code from consuming their ten-minute image
 readiness limit while their images are still queued. Image readiness has its own
 45-minute deadline; compilation and acceptance then share a 55-minute wrapper
@@ -731,8 +734,8 @@ the same coverage mechanism and writes `cover/accept-go`. The native feature
 binary writes `cover/accept`. The full gate requires its metadata and counters
 before any other step adds coverage. The native Terraform step writes atomic
 coverage from the in-process registry and both database fixtures to
-`cover/native-terraform`. The merge requires both `cover-accept` and
-`cover-native-terraform` from the current run. The separate NuGet partition writes `cover/accept-nuget`, and the full-run JVM recipe partition
+`cover/native-terraform`. The merge requires `cover-accept`,
+`cover-accept-no-client-images` and `cover-native-terraform` from the current run. The separate NuGet partition writes `cover/accept-nuget`, and the full-run JVM recipe partition
 writes `cover/accept-jvm`. Full coverage merges all of
 these same-run artifacts with the three OS unit, Terraform provider and OCI
 coverage. A narrowed format run merges its native acceptance artifact, three
@@ -764,11 +767,11 @@ was cancelled at 40 minutes with all 137 packages passing, at about 1.36 times
 main's package time, and a Dependabot base-image run passed at exactly 40
 minutes ([#2030](https://github.com/weaveplatform/artifactweave/issues/2030)).
 
-The full Linux native-client acceptance job has a **110-minute** deadline,
+Each of the two full Linux native-client acceptance jobs has a **110-minute** deadline,
 including setup, client images, native scenarios and coverage upload. Client
 image readiness has its own **45-minute** watchdog. The Go acceptance test then
 has a **45-minute** timeout within a **55-minute** wrapper that also covers
-compilation. The November 3 manual and release qualification runs reached the
+compilation, which leaves 10 minutes for the remaining checks and uploads. The November 3 manual and release qualification runs reached the
 former 30-minute watchdog while still progressing through late scenarios. The
 P13 merged-main run [46344224411](https://github.com/weaveplatform/artifactweave/actions/runs/46344224411)
 passed all 611 scenarios in 32m21s, then reached the former 35-minute timeout in
@@ -776,6 +779,19 @@ a later test. Recent green runs had already used 1764–2034s of its 2100s, so t
 budget rose by ten minutes. PR #2431 then passed 676 scenarios and 16,650 steps
 in 43m34s before the shared timer expired two seconds into a PostgreSQL snapshot
 subtest. [#1995](https://github.com/weaveplatform/artifactweave/issues/1995) · [#2431 native job](https://github.com/weaveplatform/artifactweave/actions/runs/48645612860/job/149508258455)
+
+By December the single job's suite had grown to 709 scenarios and twice reached
+the 45-minute Go timeout at 2762 s with no scenario failing; whole jobs took 49
+to 70 minutes. In those runs the scenarios took 2673 s in total, and the
+sequential client image builds about 17 minutes before any scenario could
+start ([#2667](https://github.com/weaveplatform/artifactweave/issues/2667),
+[run 51190028470](https://github.com/weaveplatform/artifactweave/actions/runs/51190028470)).
+Full runs therefore split the core scenarios by the feature tag
+`@client_images`. A feature carries it when a scenario runs a client image the
+job builds: a `the <client> client can reach the registry` step, the JetBrains
+IDE install or the native Maven replication consumer. Those features took 1283 s
+in `acceptance`; the 1389 s of the rest run in `acceptance-no-client-images`,
+which needs no image. Scoped format runs keep their single `acceptance` job.
 
 The full feature command runs `^TestAcc` and skips exactly
 `TestAccTerraformGitHubSnapshots` and `TestAccTerraformGitCloneDepthControl`.
@@ -785,17 +801,30 @@ on SQLite and PostgreSQL through both remote and virtual repositories, and a
 pass from each client's clone control. The full feature step records the godog
 scenario and step counts and requires `TestAccFeatures` to pass. Selected format
 runs keep their tagged `TestAccFeatures` selection and default 15-minute timeout.
+In full runs `acceptance-no-client-images` runs `TestAccFeatures` only, so the
+other entry points still run once, in `acceptance`.
 The separate required NuGet job has a 15-minute job
-deadline. The full-run core filter is
-`~@nuget&&~@gradle&&~@bowerlive&&~@jvmrecipes`; NuGet uses
+deadline. The full-run core filters are
+`@client_images&&~@nuget&&~@gradle&&~@bowerlive&&~@jvmrecipes` in `acceptance`
+and `~@client_images&&~@nuget&&~@gradle&&~@bowerlive&&~@jvmrecipes` in
+`acceptance-no-client-images`; NuGet uses
 `@nuget&&~@gradle`, and the required JVM recipe partition uses `@jvmrecipes`.
 The filters are disjoint and exhaustive for deterministic
 non-Gradle scenarios, including untagged features. The `@bowerlive` public
 Bower/GitHub source probe is an explicit opt-in and does not dependably fit
-the required CI deadline. `TestWorkflowAcceptancePartitions` checks the
-workflow filters and NuGet/JVM feature tags; `TestAccFeatures` fails when a filter
+the required CI deadline. `TestUnitWorkflowAcceptancePartitions` in
+`tools/acceptancepartition` checks the workflow filters and NuGet/JVM feature
+tags. It evaluates every full-run filter, with godog's grammar, against each
+compiled scenario, and fails when a scenario runs in no partition or in two,
+when a scenario that runs a built image lacks `@client_images`, or when a
+feature carries the tag but none of its scenarios runs an image. It also fails
+when a harness file starts reading a client image variable that its reviewed
+list of image steps does not name. With `-v` it logs each partition's count;
+at the split: 306 scenarios with client images, 415 without, 28 NuGet, 16 JVM,
+2 Gradle and 2 provider. `TestAccFeatures` fails when a filter
 selects no scenarios. New native scenarios must remain in exactly one required
-partition. NuGet features carry `@nuget`; Ivy, direct Gradle and sbt recipe
+partition; a new feature whose clients run in a built image carries
+`@client_images`. NuGet features carry `@nuget`; Ivy, direct Gradle and sbt recipe
 features carry `@jvmrecipes` and `@maven`. The JVM partition has a 20-minute
 job deadline and a 15-minute Go watchdog. On a narrow Maven change, those
 scenarios remain in the selected core job and its coverage artifact; the

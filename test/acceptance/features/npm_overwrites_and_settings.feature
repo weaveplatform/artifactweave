@@ -1,3 +1,4 @@
+@client_images
 Feature: npm overwrites, latest by publish, and enforced paths
   An overwrite with other content leaves the file none of its properties,
   so a dropped version's dist-tags and deprecation go with it and the

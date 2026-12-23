@@ -1,4 +1,4 @@
-@luarocks @luarocks_remote
+@luarocks @luarocks_remote @client_images
 Feature: Native LuaRocks install through a remote cache
   A fresh LuaRocks client resolves the upstream manifest and source rock through
   artifactweave, and another fresh client installs from verified server cache

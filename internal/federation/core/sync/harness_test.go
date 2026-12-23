@@ -312,9 +312,11 @@ func (r remote) target(peer model.Peer) (*node, error) {
 }
 
 // caller is the receiver's record of the calling instance; an instance it
-// has no record of is answered 401, as the signature middleware would.
-func caller(to *node, from string) (model.Peer, error) {
-	p, err := to.store.Peers().Get(context.Background(), from)
+// has no record of is answered 401, as the signature middleware would. It
+// reads with the call's context, so a call made inside the receiver's own
+// transaction, as restorePoint makes them, joins it instead of waiting on it.
+func caller(ctx context.Context, to *node, from string) (model.Peer, error) {
+	p, err := to.store.Peers().Get(ctx, from)
 	if err != nil {
 		return model.Peer{}, fmt.Errorf("401: %w", err)
 	}
@@ -333,7 +335,7 @@ func (r remote) Push(ctx context.Context, peer model.Peer, b streamsync.Batch) (
 	if err != nil {
 		return outbox.StreamPosition{}, err
 	}
-	c, err := caller(to, r.from.id)
+	c, err := caller(ctx, to, r.from.id)
 	if err != nil {
 		return outbox.StreamPosition{}, err
 	}
@@ -368,7 +370,7 @@ func (r remote) Pull(ctx context.Context, peer model.Peer, s string, after outbo
 	if err != nil {
 		return streamsync.Page{}, err
 	}
-	c, err := caller(to, r.from.id)
+	c, err := caller(ctx, to, r.from.id)
 	if err != nil {
 		return streamsync.Page{}, err
 	}
@@ -386,7 +388,7 @@ func (r remote) Snapshot(ctx context.Context, peer model.Peer, s, cursor string,
 	if err != nil {
 		return streamsync.SnapshotPage{}, err
 	}
-	c, err := caller(to, r.from.id)
+	c, err := caller(ctx, to, r.from.id)
 	if err != nil {
 		return streamsync.SnapshotPage{}, err
 	}
@@ -412,7 +414,7 @@ func (r remote) FetchBlob(ctx context.Context, peer model.Peer, sha256 string, i
 	if f.fetchErr != nil {
 		return f.fetchErr
 	}
-	c, err := caller(to, r.from.id)
+	c, err := caller(ctx, to, r.from.id)
 	if err != nil {
 		return err
 	}

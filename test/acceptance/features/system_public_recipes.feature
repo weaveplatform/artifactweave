@@ -1,4 +1,4 @@
-@recipes @p2
+@recipes @p2 @client_images
 Feature: Headless P2 connection uses an explicit server-side read grant
   The TLS front only adds the test certificate; it supplies no credentials.
   Anonymous access needs both the setting and a repository-specific grant, of

@@ -1,4 +1,4 @@
-@chef
+@chef @client_images
 Feature: Knife lists and searches Chef cookbooks
 
   # knife artifactory list and search ask for items=9999999 to avoid paging

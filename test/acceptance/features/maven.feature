@@ -1,3 +1,4 @@
+@client_images
 Feature: Maven repositories with mvn, the JFrog CLI and Gradle
   calculateMetadata rebuilds maven-metadata.xml on request, generatePom writes
   the POM of a jar deployed without one (#282), and maxUniqueSnapshots keeps
