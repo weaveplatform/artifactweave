@@ -84,38 +84,62 @@ func TestUnitIdentityRefresh(t *testing.T) {
 		want   kernel.Principal
 		err    error
 	}{
-		{name: "anonymous is not read", in: kernel.Principal{Name: "dora", Anonymous: true, Password: true},
-			want: kernel.Principal{Name: "dora", Anonymous: true, Password: true}},
-		{name: "unverified is not read", in: kernel.Principal{Name: "dora", Admin: true, Groups: stale},
-			want: kernel.Principal{Name: "dora", Admin: true, Groups: stale}},
-		{name: "synthetic loses admin and groups",
+		{
+			name: "anonymous is not read", in: kernel.Principal{Name: "dora", Anonymous: true, Password: true},
+			want: kernel.Principal{Name: "dora", Anonymous: true, Password: true},
+		},
+		{
+			name: "unverified is not read", in: kernel.Principal{Name: "dora", Admin: true, Groups: stale},
+			want: kernel.Principal{Name: "dora", Admin: true, Groups: stale},
+		},
+		{
+			name: "synthetic loses admin and groups",
 			in:   kernel.Principal{Name: "svc", IsTokenAuthenticated: true, Identity: kernel.IdentitySynthetic, Admin: true, Groups: stale},
-			want: kernel.Principal{Name: "svc", IsTokenAuthenticated: true, Identity: kernel.IdentitySynthetic}},
-		{name: "password user takes the stored flags", in: kernel.Principal{Name: "Ann", Password: true, Groups: stale},
-			want: kernel.Principal{Name: "Ann", Password: true, Admin: true, Groups: []string{"devs"}}},
-		{name: "token user takes the stored flags", in: kernel.Principal{Name: "ann", IsTokenAuthenticated: true},
-			want: kernel.Principal{Name: "ann", IsTokenAuthenticated: true, Admin: true, Groups: []string{"devs"}}},
-		{name: "a user stored before statuses is enabled", in: kernel.Principal{Name: "legacy", Password: true, Admin: true},
-			want: kernel.Principal{Name: "legacy", Password: true, Groups: []string{"old"}}},
+			want: kernel.Principal{Name: "svc", IsTokenAuthenticated: true, Identity: kernel.IdentitySynthetic},
+		},
+		{
+			name: "password user takes the stored flags", in: kernel.Principal{Name: "Ann", Password: true, Groups: stale},
+			want: kernel.Principal{Name: "Ann", Password: true, Admin: true, Groups: []string{"devs"}},
+		},
+		{
+			name: "token user takes the stored flags", in: kernel.Principal{Name: "ann", IsTokenAuthenticated: true},
+			want: kernel.Principal{Name: "ann", IsTokenAuthenticated: true, Admin: true, Groups: []string{"devs"}},
+		},
+		{
+			name: "a user stored before statuses is enabled", in: kernel.Principal{Name: "legacy", Password: true, Admin: true},
+			want: kernel.Principal{Name: "legacy", Password: true, Groups: []string{"old"}},
+		},
 		{name: "disabled password user", in: kernel.Principal{Name: "dora", Password: true}, err: kernel.ErrBadCredentials},
 		{name: "disabled token user", in: kernel.Principal{Name: "dora", IsTokenAuthenticated: true}, err: kernel.ErrBadCredentials},
 		{name: "deleted user", in: kernel.Principal{Name: "gone", IsTokenAuthenticated: true}, err: kernel.ErrBadCredentials},
-		{name: "transient without an authenticator keeps what it has",
+		{
+			name: "transient without an authenticator keeps what it has",
 			in:   kernel.Principal{Name: "gone", IsTokenAuthenticated: true, Identity: kernel.IdentityTransient, Groups: stale},
-			want: kernel.Principal{Name: "gone", IsTokenAuthenticated: true, Identity: kernel.IdentityTransient, Groups: stale}},
-		{name: "transient takes the authenticator's groups", groups: joined,
+			want: kernel.Principal{Name: "gone", IsTokenAuthenticated: true, Identity: kernel.IdentityTransient, Groups: stale},
+		},
+		{
+			name: "transient takes the authenticator's groups", groups: joined,
 			in:   kernel.Principal{Name: "gone", IsTokenAuthenticated: true, Identity: kernel.IdentityTransient, Admin: true, Groups: stale},
-			want: kernel.Principal{Name: "gone", IsTokenAuthenticated: true, Identity: kernel.IdentityTransient, Groups: []string{"readers"}}},
-		{name: "transient whose groups cannot be read",
+			want: kernel.Principal{Name: "gone", IsTokenAuthenticated: true, Identity: kernel.IdentityTransient, Groups: []string{"readers"}},
+		},
+		{
+			name:   "transient whose groups cannot be read",
 			groups: func(context.Context) ([]string, error) { return nil, errGroups },
-			in:     kernel.Principal{Name: "gone", IsTokenAuthenticated: true, Identity: kernel.IdentityTransient}, err: errGroups},
-		{name: "a stored transient name is the stored user", groups: joined,
+			in:     kernel.Principal{Name: "gone", IsTokenAuthenticated: true, Identity: kernel.IdentityTransient}, err: errGroups,
+		},
+		{
+			name: "a stored transient name is the stored user", groups: joined,
 			in:   kernel.Principal{Name: "ann", IsTokenAuthenticated: true, Identity: kernel.IdentityTransient},
-			want: kernel.Principal{Name: "ann", IsTokenAuthenticated: true, Identity: kernel.IdentityTransient, Admin: true, Groups: []string{"devs"}}},
-		{name: "a disabled stored transient name", groups: joined,
-			in: kernel.Principal{Name: "dora", IsTokenAuthenticated: true, Identity: kernel.IdentityTransient}, err: kernel.ErrBadCredentials},
-		{name: "a failing user read", store: failingIdentityStore{IdentityStore: db, users: errIdentityStore},
-			in: kernel.Principal{Name: "ann", Password: true}, err: errIdentityStore},
+			want: kernel.Principal{Name: "ann", IsTokenAuthenticated: true, Identity: kernel.IdentityTransient, Admin: true, Groups: []string{"devs"}},
+		},
+		{
+			name: "a disabled stored transient name", groups: joined,
+			in: kernel.Principal{Name: "dora", IsTokenAuthenticated: true, Identity: kernel.IdentityTransient}, err: kernel.ErrBadCredentials,
+		},
+		{
+			name: "a failing user read", store: failingIdentityStore{IdentityStore: db, users: errIdentityStore},
+			in: kernel.Principal{Name: "ann", Password: true}, err: errIdentityStore,
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			st := c.store

@@ -87,8 +87,10 @@ func TestUnitAddBundleKeyRefuses(t *testing.T) {
 		"no public key":     {model.BundleSigningKey{Alias: "k", PublicKey: " "}, "store: invalid record: a public key is required"},
 		"not a key":         {model.BundleSigningKey{Alias: "k", PublicKey: "not a key"}, ""},
 		"private as public": {model.BundleSigningKey{Alias: "k", PublicKey: twoPriv}, ""},
-		"two public keys": {model.BundleSigningKey{Alias: "k", PublicKey: onePub + "\n" + twoPub},
-			"store: invalid record: the public key must hold exactly one key"},
+		"two public keys": {
+			model.BundleSigningKey{Alias: "k", PublicKey: onePub + "\n" + twoPub},
+			"store: invalid record: the public key must hold exactly one key",
+		},
 		"wrong passphrase":  {model.BundleSigningKey{Alias: "k", PublicKey: onePub, PrivateKey: onePriv, Passphrase: "hunter2-secret"}, ""},
 		"no passphrase":     {model.BundleSigningKey{Alias: "k", PublicKey: onePub, PrivateKey: onePriv}, ""},
 		"mismatched halves": {model.BundleSigningKey{Alias: "k", PublicKey: onePub, PrivateKey: twoPriv}, ""},
