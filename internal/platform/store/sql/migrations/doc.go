@@ -50,9 +50,9 @@
 //   - Research 15: docs/research/15-data-model.md, section 4 (the storage
 //     model).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 624 to 633 (one stream per module, recorded by module, platform
-//     first; no foreign key crosses a module boundary) and line 588 (the
-//     platform stream).
+//     "Storage and persistence" (one stream per module, recorded by module,
+//     platform first; no foreign key crosses a module boundary) and "Storage
+//     and persistence" (the platform stream).
 //   - https://github.com/weaveplatform/artifactweave/issues/994
 //
 // # Status

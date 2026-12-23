@@ -67,8 +67,8 @@
 //     ("Persistence": one dialect.Module per module in the canonical order;
 //     "Names the migration introduces", which lists Store, New and Module).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 346 (the federation adapters), line 619 (the federation SQL
-//     adapter) and lines 631 to 633 (RunModule).
+//     "Full package tree" (the federation adapters), "Storage and persistence"
+//     (the federation SQL adapter) and "Storage and persistence" (RunModule).
 //   - Plan: docs/implementation/plan.md#p2-stores,
 //     #p11-projects-webhooks-retention-replication,
 //     #p13-peer-trust-and-federated-repositories,

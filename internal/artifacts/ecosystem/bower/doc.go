@@ -68,8 +68,8 @@
 //   - JFrog Bower repositories:
 //     https://docs.jfrog.com/artifactory/docs/bower-repositories.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 232 (ecosystem/bower), line 379 (the slice row) and line 997 (the
-//     mapping row).
+//     "Full package tree" (ecosystem/bower), "Full package tree" (the slice
+//     row) and "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p30-language-package-repositories
 //     and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

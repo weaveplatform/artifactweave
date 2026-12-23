@@ -78,8 +78,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 201 (core/pkgindex), line 1033 (the mapping row) and rule 2 at
-//     lines 35 to 36.
+//     "Full package tree" (core/pkgindex), "Package mapping" (the mapping row)
+//     and rule 2 in "Summary".
 //   - Plan: docs/implementation/plan.md#p3-repositories-generic-artifacts-cli-aql-shape
 //     (task 4, the package-index skeleton), #p7-npm-go-maven-locals and
 //     #p9d-modular-monolith-migration, epic ART

@@ -11,7 +11,7 @@
 //
 // None. app's config builds Limits from the workers.* settings; planned
 // callers of the contracts are gateway/console and the operations module
-// (target layout, line 674).
+// (target layout, "Workers (P17), a roadmap domain end to end").
 //
 // # Outputs
 //
@@ -25,15 +25,15 @@
 //     carries in its context (RT-04), so the engine (EXE-01) and the gates
 //     (HOOK-01) can skip a worker already on it.
 //
-// Planned (target layout, lines 673-675): workers.go with Workers (List, Get,
-// Put, Delete, Execute, Test), and events.go with ExecutionFailed and
-// WorkerChanged.
+// Planned (target layout, "Workers (P17), a roadmap domain end to end"):
+// workers.go with Workers (List, Get, Put, Delete, Execute, Test), and
+// events.go with ExecutionFailed and WorkerChanged.
 //
 // # References
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Workers
-//     (P17), a roadmap domain end to end", lines 673-675.
+//     (P17), a roadmap domain end to end".
 //   - Plan: docs/implementation/plan.md#p17-workers.
 //   - Context map: the workers row, restated in the module root's doc.go;
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the

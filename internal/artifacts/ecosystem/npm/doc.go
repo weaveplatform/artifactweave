@@ -71,8 +71,9 @@
 //   - JFrog npm repositories, as decision 0034 cites it:
 //     https://docs.jfrog.com/artifactory/docs/npm-repositories.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 227 (ecosystem/npm), "npm ecosystem" (lines 413 to 445), line
-//     664 (virtual.go) and line 997 (the mapping row).
+//     "Full package tree" (ecosystem/npm), "npm ecosystem", "Remote and
+//     virtual repositories" (virtual.go) and "Package mapping" (the mapping
+//     row).
 //   - Plan: docs/implementation/plan.md#p7-npm-go-maven-locals,
 //     #p9-remote-repositories and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

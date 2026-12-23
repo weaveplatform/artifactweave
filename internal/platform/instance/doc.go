@@ -71,9 +71,9 @@
 //   - Research 15: docs/research/15-data-model.md, line 700 (the instance
 //     table).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 157 (platform/instance) and lines 341 and 342 (the federation
-//     module's core/port, where the target document keeps InstanceStore and
-//     the peer types).
+//     "Full package tree" (platform/instance) and "Full package tree" (the
+//     federation module's core/port, where the target document keeps
+//     InstanceStore and the peer types).
 //   - Plan: docs/implementation/plan.md#p2-stores,
 //     #p4-identity-and-authorization and #p9d-modular-monolith-migration,
 //     epic PLT (https://github.com/weaveplatform/artifactweave/issues/938).

@@ -80,8 +80,9 @@
 //   - JFrog Smart Remote documentation:
 //     https://docs.jfrog.com/artifactory/docs/smart-remote-repositories.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 220 and lines 644 to 645 (core/remote/smart; smart_peer.go stays
-//     in core remote, a recorded deviation) and line 1012 (the mapping row).
+//     "Full package tree" and "Remote and virtual repositories"
+//     (core/remote/smart; smart_peer.go stays in core remote, a recorded
+//     deviation) and "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p9-remote-repositories and
 //     #p9d-modular-monolith-migration, epic RMT
 //     (https://github.com/weaveplatform/artifactweave/issues/942).

@@ -74,8 +74,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 345, and "Generated code and API specifications", lines
-//     810-814.
+//     tree", and "Generated code and API specifications".
 //   - Plan:
 //     docs/implementation/plan.md#p11-projects-webhooks-retention-replication,
 //     #p13-peer-trust-and-federated-repositories,

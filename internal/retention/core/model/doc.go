@@ -47,10 +47,10 @@
 //     15: docs/research/15-data-model.md, lines 687 and 688 (the cleanup
 //     tables) and lines 715 and 716 (the archive tables).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 100 to 103 (a storage skeleton ahead of its phase), lines 325 to
-//     329 (the retention module), lines 577 and 578 (each module owns its
-//     store ports) and line 1058 (the shared types split into each module's
-//     core/model).
+//     "Full package tree" (a storage skeleton ahead of its phase), "Full
+//     package tree" (the retention module), "Storage and persistence" (each
+//     module owns its store ports) and "Package mapping" (the shared types
+//     split into each module's core/model).
 //   - Plan: docs/implementation/plan.md#p2-stores, task 0,
 //     #p11-projects-webhooks-retention-replication,
 //     #p16-cold-storage-archive-and-retention and

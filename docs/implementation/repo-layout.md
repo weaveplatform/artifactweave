@@ -241,6 +241,9 @@ Every package has one `doc.go`, which holds the only package comment.
 - Status gives the implemented phases, or reads `Placeholder: implemented by Pnn.` for a
   placeholder, whose directory holds `doc.go` alone.
 
+References cite a document by its heading, never by line number, so a cited document
+can be edited in place without making package documentation point at the wrong text.
+
 Generated packages get a hand-written `doc.go`; package comments in `*.gen.go` files are
 ignored. Every exported identifier has a doc comment that starts with its name and states
 its contract. golangci-lint's revive runs the `exported` and `package-comments` rules on

@@ -86,8 +86,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
 //     ("Dependency rules": a module reaches another only through its api).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 290 to 295 and 553 (the access module's HTTP adapter), and the
-//     mapping at lines 395 and 396.
+//     "Full package tree" and "Access and identity" (the access module's HTTP
+//     adapter), and the mapping in "Full package tree".
 //   - https://github.com/weaveplatform/artifactweave/issues/1072
 //
 // # Status

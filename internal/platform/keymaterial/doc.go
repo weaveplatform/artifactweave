@@ -53,8 +53,8 @@
 //     "Package placement and names", "Names the migration introduces" and,
 //     under Rationale, "keymaterial in the platform".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 1007, which maps the package to access/core/keymaterial; decision
-//     0044 records the deviation.
+//     "Package mapping", which maps the package to access/core/keymaterial;
+//     decision 0044 records the deviation.
 //   - Decision 0017: docs/research/decisions/0017-sealed-columns-and-master-key.md.
 //   - Research 05: docs/research/05-platform-identity-and-security-apis.md,
 //     "Legacy Artifactory security API" (the key pair and certificate rows).

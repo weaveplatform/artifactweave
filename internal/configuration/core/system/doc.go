@@ -36,7 +36,7 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", lines 305 and 309.
+//     tree".
 //   - Plan:
 //     docs/implementation/plan.md#p12-descriptor-export-system-configuration-ldap.
 //   - Context map: the configuration row, restated in the module root's

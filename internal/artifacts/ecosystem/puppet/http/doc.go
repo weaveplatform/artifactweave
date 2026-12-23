@@ -194,9 +194,9 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 236 (ecosystem/puppet) and line 1017 (the mapping row). The
-//     server-root table does not list the root's puppet_routes.go, which
-//     joined this package as routes.go.
+//     "Full package tree" (ecosystem/puppet) and "Package mapping" (the
+//     mapping row). The server-root table does not list the root's
+//     puppet_routes.go, which joined this package as routes.go.
 //   - Plan: docs/implementation/plan.md#p33-automation-and-source-repositories
 //     and #p9d-modular-monolith-migration, epics ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943) and WEB

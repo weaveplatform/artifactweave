@@ -49,8 +49,8 @@
 //     ("Persistence": one dialect.Module per module in the canonical order;
 //     "Names the migration introduces", which lists Store, New and Module).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 329 (the retention adapters), line 618 (the retention SQL
-//     adapter) and lines 631 to 633 (RunModule).
+//     "Full package tree" (the retention adapters), "Storage and persistence"
+//     (the retention SQL adapter) and "Storage and persistence" (RunModule).
 //   - Plan: docs/implementation/plan.md#p2-stores,
 //     #p11-projects-webhooks-retention-replication,
 //     #p16-cold-storage-archive-and-retention and

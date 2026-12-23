@@ -23,8 +23,8 @@
 //
 // core/webhook returns detached, nonsecret views. adapters/http converts handler
 // inputs and generated read variants. The module supplies Subscriptions to its
-// adapter at app composition. Module ownership (target layout, lines 318-321
-// and 730-734):
+// adapter at app composition. Module ownership (target layout, "Full package
+// tree" and "Webhooks and events (P11, P13)"):
 //
 //   - module.go: New(Deps), current guarded administration, Subscribe, Start
 //     and Close, called by app.
@@ -40,8 +40,7 @@
 //     owns the webhook catalogue, criteria, signing and delivery; phases P11.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", lines 85-104 and 317-323, and "Webhooks and events (P11, P13)",
-//     lines 717-744.
+//     tree", and "Webhooks and events (P11, P13)".
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Placeholders" and "Composition and HTTP".

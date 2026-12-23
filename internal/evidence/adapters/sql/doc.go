@@ -14,16 +14,16 @@
 //
 // # Outputs
 //
-// None yet. Planned (target layout, line 966): the store that implements that
-// port, with the module's own migration stream in
-// migrations/{sqlite,postgres,mysql} (decision 0044, persistence).
+// None yet. Planned (target layout, "Adding a new business domain: Evidence
+// (P23)"): the store that implements that port, with the module's own
+// migration stream in migrations/{sqlite,postgres,mysql} (decision 0044,
+// persistence).
 //
 // # References
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 356, and "Adding a new business domain: Evidence (P23)",
-//     line 966.
+//     tree", and "Adding a new business domain: Evidence (P23)".
 //   - Plan: docs/implementation/plan.md#p23-evidence-and-provenance.
 //   - Context map: the evidence row, restated in the module root's doc.go;
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the

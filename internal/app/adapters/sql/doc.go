@@ -81,9 +81,9 @@
 //     dialect.Module per module in the canonical order, layout fencing as a
 //     config watch; "Names the migration introduces").
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 627 and 628 (the migrator runs the platform first, then the
-//     modules in the order app registers them) and line 751 (app's
-//     platform.go opens and migrates the SQL store).
+//     "Storage and persistence" (the migrator runs the platform first, then
+//     the modules in the order app registers them) and "Composition root"
+//     (app's platform.go opens and migrates the SQL store).
 //   - Plan: docs/implementation/plan.md#p2-stores and
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).

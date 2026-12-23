@@ -72,8 +72,9 @@
 //     access/api; "Names the migration introduces", which lists AsAPI and
 //     FromAPI).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 272 to 288 (access core, authz at line 279), line 540 (authz.go
-//     with Decider and New) and line 990 (the package mapping row).
+//     "Full package tree" (access core, authz in "Full package tree"), "Access
+//     and identity" (authz.go with Decider and New) and "Package mapping" (the
+//     package mapping row).
 //   - Plan: docs/implementation/plan.md#p4-identity-and-authorization and
 //     #p9d-modular-monolith-migration, epic ACC
 //     (https://github.com/weaveplatform/artifactweave/issues/940).

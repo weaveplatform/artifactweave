@@ -74,7 +74,7 @@
 //     ("Persistence": one in-memory database for every module store, and
 //     the platform's adapters in platform/store).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 1055 to 1057 (the metadata store, its in-memory store and its
+//     "Package mapping" (the metadata store, its in-memory store and its
 //     contract split per owner).
 //   - Plan: docs/implementation/plan.md#p2-stores, #p7-npm-go-maven-locals
 //     and #p9d-modular-monolith-migration, epic STO

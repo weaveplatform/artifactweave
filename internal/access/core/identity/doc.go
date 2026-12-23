@@ -69,7 +69,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
 //     (modules reach each other through api packages; module stores).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 280 (core/identity) and line 1028 (the package mapping row).
+//     "Full package tree" (core/identity) and "Package mapping" (the package
+//     mapping row).
 //   - Plan: docs/implementation/plan.md#p4-identity-and-authorization and
 //     #p9d-modular-monolith-migration, epic ACC
 //     (https://github.com/weaveplatform/artifactweave/issues/940).

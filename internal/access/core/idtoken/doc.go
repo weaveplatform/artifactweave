@@ -44,8 +44,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
 //     ("Package placement and names": idtoken keeps its name and package).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 283 and 987, which merge it into core/oidc; decision 0044
-//     records the difference.
+//     "Full package tree" and "Package mapping", which merge it into
+//     core/oidc; decision 0044 records the difference.
 //   - Plan: docs/implementation/plan.md#p4-identity-and-authorization and
 //     #p9d-modular-monolith-migration, epic ACC
 //     (https://github.com/weaveplatform/artifactweave/issues/940).

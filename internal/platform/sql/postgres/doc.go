@@ -58,9 +58,9 @@
 //     app/adapters/sql/postgres opens the composite store over them; "Names the
 //     migration introduces").
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 132 and 133 (platform/sql/sqlite and platform/sql/postgres, the
-//     pgx open), line 584 (open and driver settings) and line 1043 (the
-//     mapping row).
+//     "Full package tree" (platform/sql/sqlite and platform/sql/postgres, the
+//     pgx open), "Storage and persistence" (open and driver settings) and
+//     "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p2-stores, task 2, and
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).

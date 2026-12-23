@@ -69,9 +69,10 @@
 //     ("Composition and HTTP").
 //   - Research 05: docs/research/05-platform-identity-and-security-apis.md.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 164 and 165 (platform/gen), line 811 (the access row of the
-//     generated code table), lines 819 to 823 (composition by embedding)
-//     and line 1020 (the mapping row).
+//     "Full package tree" (platform/gen), "Generated code and API
+//     specifications" (the access row of the generated code table), "Generated
+//     code and API specifications" (composition by embedding) and "Package
+//     mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p1-data-model-and-api-schemas,
 //     tasks 3 and 4; #p9d-modular-monolith-migration, epic WEB
 //     (https://github.com/weaveplatform/artifactweave/issues/944).

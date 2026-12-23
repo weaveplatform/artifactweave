@@ -103,7 +103,7 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
 //     ("Dependency rules": core never imports adapters).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 215 and 216 (core/search).
+//     "Full package tree" (core/search).
 //   - https://github.com/weaveplatform/artifactweave/issues/1079
 //   - https://github.com/weaveplatform/artifactweave/issues/1080
 //

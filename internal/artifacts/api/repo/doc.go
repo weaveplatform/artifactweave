@@ -99,8 +99,8 @@
 //     "Public types and published api surface" and "Names the migration
 //     introduces" (RepoPatterns and PatternsOf).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 175 (artifacts/api/repo) and lines 1094 to 1095 (repository
-//     configuration is published as artifacts/api/repo).
+//     "Full package tree" (artifacts/api/repo) and "Placement choices and
+//     friction" (repository configuration is published as artifacts/api/repo).
 //   - https://docs.jfrog.com/integrations/docs/configuration-json-files.md
 //   - https://docs.jfrog.com/artifactory/reference/createrepository.md
 //   - https://docs.jfrog.com/artifactory/reference/getrepositoryconfiguration.md

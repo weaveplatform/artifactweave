@@ -77,8 +77,7 @@
 //     Access federation and topology; phases P11, P13, P14 and P37.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", lines 85-104 and 331-346, and "Webhooks and events (P11, P13)",
-//     lines 717-744.
+//     tree", and "Webhooks and events (P11, P13)".
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Placeholders" and "Composition and HTTP".

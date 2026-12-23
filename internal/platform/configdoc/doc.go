@@ -74,8 +74,8 @@
 //   - Research 15: docs/research/15-data-model.md, line 759 (one table of
 //     documents and one of secrets, in place of a table per family).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 312 (the configuration module's core/port, where the target
-//     document puts ConfigStore).
+//     "Full package tree" (the configuration module's core/port, where the
+//     target document puts ConfigStore).
 //   - Plan: docs/implementation/plan.md#p2-stores, #p9-remote-repositories
 //     and #p9d-modular-monolith-migration, epic PLT
 //     (https://github.com/weaveplatform/artifactweave/issues/938).

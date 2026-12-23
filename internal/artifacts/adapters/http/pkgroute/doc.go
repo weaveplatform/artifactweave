@@ -228,8 +228,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
 //     ("Dependency rules": a module reaches another only through its api).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 238 to 246 (artifacts/adapters/http) and line 1021 (the package
-//     mapping row).
+//     "Full package tree" (artifacts/adapters/http) and "Package mapping" (the
+//     package mapping row).
 //   - Plan: docs/implementation/plan.md#p7-npm-go-maven-locals and
 //     #p9d-modular-monolith-migration, epic WEB
 //     (https://github.com/weaveplatform/artifactweave/issues/944).

@@ -45,9 +45,9 @@
 //     "Package placement and names" (kernel/antpath is a new package the
 //     target layout does not name) and "Names the migration introduces".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 118 (the kernel holds values with no behaviour beyond parsing) and
-//     line 540 (pattern.go under access/core/authz); decision 0044 records
-//     both deviations.
+//     "Full package tree" (the kernel holds values with no behaviour beyond
+//     parsing) and "Access and identity" (pattern.go under access/core/authz);
+//     decision 0044 records both deviations.
 //   - Decision 0006:
 //     docs/research/decisions/0006-authorization-native-permission-model.md,
 //     "Constraints" and "Implementation notes" (Ant semantics, the trailing

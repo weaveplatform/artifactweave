@@ -12,16 +12,16 @@
 //
 // # Outputs
 //
-// None yet. Planned (target layout, line 550): users.go, groups.go,
-// filter.go, patch.go and reconcile.go: idempotent reconciliation of
-// provisioned identities, and deprovisioning that reaches effective
+// None yet. Planned (target layout, "Access and identity"): users.go,
+// groups.go, filter.go, patch.go and reconcile.go: idempotent reconciliation
+// of provisioned identities, and deprovisioning that reaches effective
 // permissions, sessions and tokens (plan P22, task 2).
 //
 // # References
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 288, and "Access and identity", line 550.
+//     tree", and "Access and identity".
 //   - Plan: docs/implementation/plan.md#p22-scim-and-identity-lifecycle.
 //   - Context map: the access row, restated in the module root's doc.go;
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the

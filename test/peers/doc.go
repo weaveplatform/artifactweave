@@ -80,7 +80,7 @@
 //   - P11's two-process pattern: test/server/federation/push_process_test.go.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Repository
-//     root", line 63, and "Tests and enforcement", line 852.
+//     root", and "Tests and enforcement".
 //   - Decision 0021:
 //     docs/research/decisions/0021-peer-trust-and-sync-protocol.md.
 //   - Decision 0022: docs/research/decisions/0022-federated-repositories.md.

@@ -70,8 +70,9 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 45 (the ecosystem http rule), line 232 (ecosystem/agentplugins)
-//     and line 405 (the root's agentplugins.go).
+//     "Summary" (the ecosystem http rule), "Full package tree"
+//     (ecosystem/agentplugins) and "Full package tree" (the root's
+//     agentplugins.go).
 //   - Plan: docs/implementation/plan.md#p9b-newly-identified-artifactory-formats
 //     and #p9d-modular-monolith-migration, epic WEB
 //     (https://github.com/weaveplatform/artifactweave/issues/944).

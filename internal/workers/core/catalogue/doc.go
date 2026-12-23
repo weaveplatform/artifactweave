@@ -54,7 +54,7 @@
 //     docs/research/decisions/0026-workers-runtime.md.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Workers
-//     (P17), a roadmap domain end to end", lines 677-685 (catalogue.go).
+//     (P17), a roadmap domain end to end" (catalogue.go).
 //   - https://github.com/weaveplatform/artifactweave/issues/2247 (API-02).
 //
 // # Status

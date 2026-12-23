@@ -58,9 +58,9 @@
 //   - Research 15: docs/research/15-data-model.md, line 696 (the settings
 //     table).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 137 (the settings table among the platform's own) and line 312
-//     (the configuration module's core/port, where the target document puts
-//     SettingsStore).
+//     "Full package tree" (the settings table among the platform's own) and
+//     "Full package tree" (the configuration module's core/port, where the
+//     target document puts SettingsStore).
 //   - Plan: docs/implementation/plan.md#p2-stores,
 //     #p3-repositories-generic-artifacts-cli-aql-shape and
 //     #p9d-modular-monolith-migration, epic PLT

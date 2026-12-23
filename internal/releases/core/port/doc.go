@@ -65,10 +65,11 @@
 //     bundle and distribution tables) and line 760 (bundle retention as
 //     built).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 100 to 103 (a storage skeleton holds core/port/store.go and its
-//     store adapters), line 351 (the releases module's core/port), lines 577
-//     and 578 (each module owns its store ports) and line 1055 (the metadata
-//     store split into each module's core/port/store.go).
+//     "Full package tree" (a storage skeleton holds core/port/store.go and its
+//     store adapters), "Full package tree" (the releases module's core/port),
+//     "Storage and persistence" (each module owns its store ports) and
+//     "Package mapping" (the metadata store split into each module's
+//     core/port/store.go).
 //   - Plan: docs/implementation/plan.md#p2-stores, task 1,
 //     #p15-release-bundles-v1-and-distribution and
 //     #p9d-modular-monolith-migration, epic STO

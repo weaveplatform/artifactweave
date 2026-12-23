@@ -73,8 +73,8 @@
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules" and "Names the migration introduces".
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 211 (core/repos), line 1015 (the mapping row: published as
-//     api.Repositories) and rule 2 at lines 35 to 36.
+//     "Full package tree" (core/repos), "Package mapping" (the mapping row:
+//     published as api.Repositories) and rule 2 in "Summary".
 //   - RTDEV-84660, which Remove cites: 7.x fixed a restore of a deleted
 //     repository's root copying the root's properties onto what it
 //     restored, so those properties go with the repository.

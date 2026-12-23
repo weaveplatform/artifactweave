@@ -116,8 +116,9 @@
 //     Yum calculation API:
 //     https://docs.jfrog.com/artifactory/reference/calculateyumrepositorymetadata.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 234 (ecosystem/rpm), line 379 (the slice row), line 405 (the
-//     protocol's home, ecosystem/rpm/http) and line 997 (the mapping row).
+//     "Full package tree" (ecosystem/rpm), "Full package tree" (the slice
+//     row), "Full package tree" (the protocol's home, ecosystem/rpm/http) and
+//     "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p29-linux-package-repositories
 //     and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

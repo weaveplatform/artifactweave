@@ -58,8 +58,8 @@
 //     ("Persistence": one in-memory database for every module store;
 //     "Names the migration introduces", which lists Store and New).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 296 and 297 (the access adapters) and line 1056 (the metadata
-//     store's in-memory store split per owner).
+//     "Full package tree" (the access adapters) and "Package mapping" (the
+//     metadata store's in-memory store split per owner).
 //   - Plan: docs/implementation/plan.md#p2-stores,
 //     #p4-identity-and-authorization,
 //     #p11-projects-webhooks-retention-replication and

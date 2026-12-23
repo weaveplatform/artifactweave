@@ -24,8 +24,8 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 323, "Webhooks and events (P11, P13)", line 735, and
-//     "Generated code and API specifications", line 812.
+//     tree", "Webhooks and events (P11, P13)", and "Generated code and API
+//     specifications".
 //   - Plan:
 //     docs/implementation/plan.md#p11-projects-webhooks-retention-replication.
 //   - Context map: the notifications row, restated in the module root's

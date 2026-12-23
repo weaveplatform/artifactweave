@@ -81,8 +81,8 @@
 //     https://docs.jfrog.com/artifactory/docs/cocoapods-repositories and
 //     https://docs.jfrog.com/artifactory/docs/repository-support-for-package-clients.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 233 (ecosystem/cocoapods), line 379 (one slice per package type)
-//     and line 997 (the mapping row).
+//     "Full package tree" (ecosystem/cocoapods), "Full package tree" (one
+//     slice per package type) and "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p31-native-build-and-plugin-repositories
 //     and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

@@ -123,8 +123,8 @@
 //     "Artifacts and remote" (the injected registry) and "Dependency rules".
 //   - Research 24: docs/research/24-package-format-handlers.md.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 195 to 197 (core/format), line 996 (the contract) and rule 2 at
-//     lines 35 to 36.
+//     "Full package tree" (core/format), "Package mapping" (the contract) and
+//     rule 2 in "Summary".
 //   - The floor of two unique snapshots:
 //     https://jfrog.com/help/r/artifactory-how-does-the-max-unique-snapshots-parameter-work-in-artifactory/how-does-this-feature-work
 //   - Plan: docs/implementation/plan.md#p3-repositories-generic-artifacts-cli-aql-shape,

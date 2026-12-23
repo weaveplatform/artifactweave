@@ -60,8 +60,8 @@
 //     "Artifacts and remote" (core/remote/source keeps calling
 //     CheckDownload).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 226 (ecosystem/generic), line 386 and line 1000 (the mapping
-//     row).
+//     "Full package tree" (ecosystem/generic), "Full package tree" and
+//     "Package mapping" (the mapping row).
 //   - Plan: docs/implementation/plan.md#p3-repositories-generic-artifacts-cli-aql-shape
 //     and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

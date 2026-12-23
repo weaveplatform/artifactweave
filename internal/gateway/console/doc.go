@@ -10,7 +10,8 @@
 // # Inputs
 //
 // None yet. Planned: browser requests, in the sessions of the access module
-// (plan P21), served through module api packages (target layout, line 366).
+// (plan P21), served through module api packages (target layout, "Full
+// package tree").
 //
 // # Outputs
 //
@@ -22,10 +23,10 @@
 //
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", lines 99 and 366.
+//     tree".
 //   - Plan: docs/implementation/plan.md#p39-web-console.
 //   - Context map: the gateway is not one of its thirteen rows; the target
-//     layout's module status table gives its phases (line 99).
+//     layout's module status table gives its phases.
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Placeholders".

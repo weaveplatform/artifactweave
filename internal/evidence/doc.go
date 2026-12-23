@@ -11,15 +11,15 @@
 //
 // None yet. Planned: the Deps that app passes to New: the unit of work, the
 // SQL handle, the outbox and event bus, the access/api Authorizer and Keys,
-// the artifacts/api Items and the releases/api Bundles (target layout, line
-// 961).
+// the artifacts/api Items and the releases/api Bundles (target layout,
+// "Adding a new business domain: Evidence (P23)").
 //
 // # Outputs
 //
 // None yet. Planned: module.go with New(Deps). The module hears about copies,
 // deletes and promotions through events, so no other module's core changes
-// for it (target layout, lines 965 and 973-974). Its layers are its
-// subpackages: api, core, adapters/http and adapters/sql.
+// for it (target layout, "Adding a new business domain: Evidence (P23)"). Its
+// layers are its subpackages: api, core, adapters/http and adapters/sql.
 //
 // # References
 //
@@ -28,8 +28,7 @@
 //     owns attestations, verification and trusted signers; phases P23.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 356, and "Adding a new business domain: Evidence (P23)",
-//     lines 957-974.
+//     tree", and "Adding a new business domain: Evidence (P23)".
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Placeholders" and "Composition and HTTP".

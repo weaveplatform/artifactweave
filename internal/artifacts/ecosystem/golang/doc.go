@@ -75,8 +75,9 @@
 //   - JFrog Go registry documentation, as decision 0035 cites it:
 //     https://docs.jfrog.com/artifactory/docs/go-modules.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     line 230 (ecosystem/golang), line 380 (why golang), line 654 (the
-//     upstream rules) and lines 1002 and 1014 (the mapping rows).
+//     "Full package tree" (ecosystem/golang), "Full package tree" (why
+//     golang), "Remote and virtual repositories" (the upstream rules) and
+//     "Package mapping" (the mapping rows).
 //   - Plan: docs/implementation/plan.md#p7-npm-go-maven-locals,
 //     #p9-remote-repositories and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).

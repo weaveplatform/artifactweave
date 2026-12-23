@@ -91,9 +91,10 @@
 //     Research 07: docs/research/07-webhooks-retention-projects.md (projects
 //     and roles).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
-//     lines 272 to 276 (the access module's core/model and core/port),
-//     lines 577 and 578 (each module owns its store ports) and line 1058
-//     (the shared types split into each module's core/model).
+//     "Full package tree" (the access module's core/model and core/port),
+//     "Storage and persistence" (each module owns its store ports) and
+//     "Package mapping" (the shared types split into each module's
+//     core/model).
 //   - Plan: docs/implementation/plan.md#p2-stores, task 0,
 //     #p4-identity-and-authorization and #p9d-modular-monolith-migration,
 //     epic STO (https://github.com/weaveplatform/artifactweave/issues/939).
