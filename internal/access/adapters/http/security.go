@@ -134,7 +134,18 @@ func (s SecurityAPI) GetUserDetails(
 	if err != nil {
 		return nil, s.identityErr(ctx, "get user", userNotFound(req.UserName), err)
 	}
-	doc, err := convert[artgen.GetUserDetails200JSONResponse](model.UserToLegacy(u))
+	view := model.UserToLegacy(u)
+	// mfaStatus is derived from the switch and the enrolment (research 44,
+	// XR-17), not read from the user row: the row's value would say NONE
+	// for an enrolled user.
+	if s.deps.API.MFA != nil {
+		status, err := s.deps.API.MFA.Status(ctx, u.Name)
+		if err != nil {
+			return nil, s.internalError(ctx, "read mfa status", err)
+		}
+		view.MFAStatus = status
+	}
+	doc, err := convert[artgen.GetUserDetails200JSONResponse](view)
 	if err != nil {
 		return nil, s.internalError(ctx, "render user", err)
 	}

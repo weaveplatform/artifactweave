@@ -55,6 +55,7 @@ type world struct {
 	drill *restoreDrill
 
 	nativeLogin       *nativeLoginFixture
+	mfa               *mfaFixture
 	replicationPeer   *world
 	quotaMail         *quotaMailReceiver
 	quotaMailID       string
@@ -220,6 +221,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	w.registerDocker(sc)
 	w.registerClients(sc)
 	w.registerNativeLogin(sc)
+	w.registerMFA(sc)
 	w.registerIdentityFixtures(sc)
 	w.registerHTTPSSO(sc)
 	w.registerCrowd(sc)

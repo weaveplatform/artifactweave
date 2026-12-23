@@ -22,7 +22,7 @@ func TestUnitUserLegacyRoundTrip(t *testing.T) {
 		ProfileUpdatable: true,
 		Realm:            "ldap",
 		Status:           model.UserLocked,
-		MFA:              model.MFAEnabled,
+		MFA:              model.MFAVerify,
 		Groups:           []string{"readers"},
 		LastLoggedIn:     time.Date(2026, 1, 2, 3, 4, 5, 6_000_000, time.UTC),
 		Roles: model.RoleFlags{

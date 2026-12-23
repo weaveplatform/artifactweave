@@ -135,23 +135,32 @@ func flagsOf(r model.RoleFlags) api.FederatedRoleFlags { return api.FederatedRol
 
 func flagsFrom(r api.FederatedRoleFlags) model.RoleFlags { return model.RoleFlags(r) }
 
+// userOf leaves MFA out: the status is instance-local (research 44, XR-24),
+// so it never travels, and the receiver keeps its own (userFrom).
 func userOf(u model.User) api.FederatedUser {
 	return api.FederatedUser{
 		Name: u.Name, Email: u.Email, PasswordHash: string(u.PasswordHash), Admin: u.Admin,
 		ProfileUpdatable: u.ProfileUpdatable, InternalPasswordDisabled: u.InternalPasswordDisabled,
-		DisableUIAccess: u.DisableUIAccess, Realm: u.Realm, Status: string(u.Status), MFA: string(u.MFA),
+		DisableUIAccess: u.DisableUIAccess, Realm: u.Realm, Status: string(u.Status),
 		Groups: slices.Sorted(slices.Values(u.Groups)), Roles: flagsOf(u.Roles), Created: utc(u.Created),
 		PasswordChanged: utc(u.PasswordChanged), PasswordExpired: u.PasswordExpired,
 	}
 }
 
 // userFrom is u as a stored user; the receiving instance's login bookkeeping
-// is kept from have.
+// and MFA status are kept from have. MFA is instance-local (research 44,
+// XR-24, decision 15): a peer's status never overwrites the receiver's, a
+// user the receiver creates starts at NONE, and the enrolment (user_mfa)
+// never travels.
 func userFrom(u api.FederatedUser, have model.User) model.User {
+	mfa := have.MFA
+	if have.Name == "" {
+		mfa = model.MFANone
+	}
 	out := model.User{
 		Name: u.Name, Email: u.Email, Admin: u.Admin, ProfileUpdatable: u.ProfileUpdatable,
 		InternalPasswordDisabled: u.InternalPasswordDisabled, DisableUIAccess: u.DisableUIAccess,
-		Realm: u.Realm, Status: model.UserStatus(u.Status), MFA: model.MFAStatus(u.MFA),
+		Realm: u.Realm, Status: model.UserStatus(u.Status), MFA: mfa,
 		Groups: slices.Clone(u.Groups), Roles: flagsFrom(u.Roles), Created: u.Created,
 		PasswordChanged: u.PasswordChanged, PasswordExpired: u.PasswordExpired,
 		LastLoggedIn: have.LastLoggedIn, FailedLogins: have.FailedLogins,

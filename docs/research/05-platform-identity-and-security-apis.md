@@ -149,7 +149,9 @@ User (`GET /api/security/users/{u}`; PUT uses the same keys):
 `status` is upper-case `ENABLED | DISABLED | LOCKED`; `mfaStatus` is `NONE | ENABLED | DISABLED`.
 The 7.161.26 source disagrees on `mfaStatus`: its `UserMFAStatus` is `NONE | ENROLL | VERIFY`
 ([research 44 XR-17](44-external-identity-sessions-mfa.md#multi-factor-authentication),
-[#2638](https://github.com/weaveplatform/artifactweave/issues/2638)).
+[#2638](https://github.com/weaveplatform/artifactweave/issues/2638)). artifactweave answers the
+source's values, derived from `mfa.enabled` and the user's enrolment, and ignores `mfaStatus` on
+write (P21 ID-04).
 
 Group: `{name,description,autoJoin,adminPrivileges,realm,realmAttributes,userNames[],watchManager,policyManager,reportsManager}`.
 
@@ -1352,7 +1354,8 @@ Sources: https://docs.jfrog.com/user-management/docs/api-key,
 https://docs.jfrog.com/administration/docs/access-tokens,
 https://docs.jfrog.com/user-management/docs/identity-tokens.
 
-1. **HTTP Basic** with `user:password` (internal users, not when MFA is enabled),
+1. **HTTP Basic** with `user:password` (internal users, not when MFA is enabled: 403
+   "When multi-factor authentication is enabled only bearer token is accepted", XR-22),
    `user:<API key>` (legacy), `user:<access token>` or `user:<reference token>`. The
    username must match the token's subject.
 2. **Bearer** `Authorization: Bearer <JWT or reference token>`. All tokens are scoped since

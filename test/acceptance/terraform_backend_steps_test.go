@@ -45,6 +45,11 @@ func (w *world) registerTerraformBackend(sc *godog.ScenarioContext) {
 
 func (w *world) backendRequest(method, path, body string, status int) error {
 	if err := w.send(method, path, body, func(r *http.Request) {
+		if w.mfa != nil && w.mfa.admin != "" {
+			// With mfa.enabled on the admin password is refused on the API.
+			r.Header.Set("Authorization", "Bearer "+w.mfa.admin)
+			return
+		}
 		r.SetBasicAuth("admin", testAdminPassword)
 	}); err != nil {
 		return err

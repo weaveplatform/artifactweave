@@ -109,6 +109,27 @@ type ExternalSubjectStore interface {
 	Bind(ctx context.Context, provider, user, subject string) (string, error)
 }
 
+// MFAStore holds each user's TOTP enrolment (research 44, XR-19 and XR-20).
+// A row lives only as long as its user. The SQL store seals Secret; nothing
+// replicates the rows (XR-24).
+type MFAStore interface {
+	// Get returns user's enrolment; kernel.ErrNotFound when there is none.
+	Get(ctx context.Context, user string) (model.MFAEnrolment, error)
+	// Put creates or replaces user's enrolment. kernel.ErrNotFound when the
+	// user is not stored.
+	Put(ctx context.Context, e model.MFAEnrolment) error
+	// Delete removes user's enrolment; removing a missing one is not an
+	// error.
+	Delete(ctx context.Context, user string) error
+	// DeleteAll removes every enrolment and reports how many it removed.
+	DeleteAll(ctx context.Context) (int64, error)
+	// Advance moves a confirmed enrolment's last accepted step to step if
+	// step is later, in one conditional write, and reports whether it did.
+	// It is the replay guard: of two calls for one step, exactly one
+	// reports true.
+	Advance(ctx context.Context, user string, step uint64) (bool, error)
+}
+
 // PermissionStore persists permissions in the Access v2 shape (decision
 // 0006). Grants and targets are mirrored into their own tables so the
 // authorizer looks permissions up by principal and by target.

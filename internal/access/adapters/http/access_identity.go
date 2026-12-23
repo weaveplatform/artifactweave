@@ -459,6 +459,32 @@ func (s AccessService) UnlockUser(
 	return accessgen.UnlockUser204Response{}, nil
 }
 
+// ResetUserMFA deletes a user's TOTP enrolment for an administrator (DELETE
+// /access/api/v1/auth/mfa/{username}/status; research 44, XR-21). The
+// administrator's own MFA status does not matter: an unenrolled
+// administrator may reset anyone, which is how a locked-out administrator
+// is recovered by another.
+func (s AccessService) ResetUserMFA(
+	ctx context.Context,
+	req accessgen.ResetUserMFARequestObject,
+) (accessgen.ResetUserMFAResponseObject, error) {
+	if err := httpkit.AdminOnly(ctx); err != nil {
+		return nil, err //nolint:wrapcheck // an apierror value
+	}
+	name := string(req.Username)
+	if s.deps.API.MFA == nil {
+		return nil, s.internalError(ctx, "reset mfa", errNoMFA)
+	}
+	if err := s.deps.API.MFA.Reset(ctx, name); err != nil {
+		return nil, s.identityErr(ctx, "reset mfa", userNotFound(name), err)
+	}
+	return accessgen.ResetUserMFA204Response{}, nil
+}
+
+// errNoMFA is a composition without the MFA binding: every server built by
+// app has one, so this is a wiring fault, answered 500.
+var errNoMFA = errors.New("no MFA binding")
+
 // userDetails reads a user in the Access v2 shape.
 func (s AccessService) userDetails(
 	ctx context.Context,

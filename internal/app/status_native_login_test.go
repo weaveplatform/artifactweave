@@ -10,6 +10,7 @@ import (
 	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
 	samlsignin "github.com/weaveplatform/artifactweave/internal/access/adapters/saml"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
@@ -76,7 +77,10 @@ var nativeLoginMatrixPart = matrixPart{
 // inventory and the ledger see every route serve mounts.
 func nativeRouteInventoryConfig() RouterConfig {
 	c := RouterConfig{
-		Access: accessapi.API{NativeLogin: struct{ accessapi.NativeLogin }{}, Settings: accessapi.Settings{NativeLoginEnabled: true, NativeLoginOrigin: "https://login.example"}},
+		Access: accessapi.API{
+			NativeLogin: struct{ accessapi.NativeLogin }{}, MFAPage: struct{ accessapi.MFAPage }{},
+			Settings: accessapi.Settings{NativeLoginEnabled: true, NativeLoginOrigin: "https://login.example"},
+		},
 		// Each provider kind's callbacks, so the route inventories reach
 		// them; the routes are mounted whatever the settings hold, and an
 		// empty store holds none, so they answer 404.
@@ -130,6 +134,56 @@ func TestAccNativeLoginRouteStatusAndPrincipals(t *testing.T) {
 				if got, body := f.call(t, r, p); got != r.want(p) {
 					t.Fatal(p.name, got, r.want(p), body)
 				}
+			}
+		})
+	}
+}
+
+// withMFAPage binds the access module as withAccess would, with mfa.enabled
+// off so the fixture's Basic credentials still work, and takes the /ui/mfa
+// page alone from a module whose authenticator has it on: the page is
+// mounted only then.
+func withMFAPage(t *testing.T) func(*RouterConfig) {
+	return func(c *RouterConfig) {
+		*c = withAccess(*c)
+		on, err := authn.NewAuthenticator(c.Store.Users(), c.Store.Settings(), authn.Options{Hash: testHash, MFA: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := access.New(access.Deps{Store: c.Store, Authenticator: on, Tokens: c.Tokens})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Access.MFAPage = m.API().MFAPage
+	}
+}
+
+// TestAccMFAPageRouteStatus: /ui/mfa answers GET with no session with the
+// sign-in form, refuses a POST without the exact Origin or with an unknown
+// action, and is public whatever credentials are sent (P21 ID-04).
+func TestAccMFAPageRouteStatus(t *testing.T) {
+	h := statusFixture(t, false, nativeStatusTune, withMFAPage(t))
+	form := map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Origin": "https://login.example"}
+	foreign := map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Origin": "https://evil.example"}
+	for _, c := range []struct {
+		name, method, body string
+		headers            map[string]string
+		want               int
+	}{
+		{"get_form", http.MethodGet, "", nil, 200},
+		{"get_forged_bearer", http.MethodGet, "", map[string]string{"Authorization": "Bearer forged"}, 200},
+		{"post_foreign_origin", http.MethodPost, "action=login&username=user&password=pw", foreign, 400},
+		{"post_no_origin", http.MethodPost, "action=login", map[string]string{"Content-Type": "application/x-www-form-urlencoded"}, 400},
+		{"post_unknown_action", http.MethodPost, "action=reset", form, 400},
+		{"post_confirm_without_session", http.MethodPost, "action=confirm&csrf=x&code=123456", form, 400},
+		// HEAD is no public method of the page, so authentication answers
+		// an anonymous one; an authenticated HEAD gets 405
+		// (TestAccHeadAnswersHandwrittenGets).
+		{"head_anonymous", http.MethodHead, "", nil, 401},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if w := do(t, h, c.method, "/ui/mfa", c.headers, c.body); w.Code != c.want {
+				t.Fatal(w.Code, w.Body)
 			}
 		})
 	}

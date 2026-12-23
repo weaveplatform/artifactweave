@@ -1635,19 +1635,19 @@ func (e SecurityConfigPasswordSettingsEncryptionPolicy) Valid() bool {
 
 // Defines values for UserConfigurationMfaStatus.
 const (
-	UserConfigurationMfaStatusDISABLED UserConfigurationMfaStatus = "DISABLED"
-	UserConfigurationMfaStatusENABLED  UserConfigurationMfaStatus = "ENABLED"
-	UserConfigurationMfaStatusNONE     UserConfigurationMfaStatus = "NONE"
+	ENROLL UserConfigurationMfaStatus = "ENROLL"
+	NONE   UserConfigurationMfaStatus = "NONE"
+	VERIFY UserConfigurationMfaStatus = "VERIFY"
 )
 
 // Valid indicates whether the value is a known member of the UserConfigurationMfaStatus enum.
 func (e UserConfigurationMfaStatus) Valid() bool {
 	switch e {
-	case UserConfigurationMfaStatusDISABLED:
+	case ENROLL:
 		return true
-	case UserConfigurationMfaStatusENABLED:
+	case NONE:
 		return true
-	case UserConfigurationMfaStatusNONE:
+	case VERIFY:
 		return true
 	default:
 		return false
@@ -7066,7 +7066,7 @@ type UserConfiguration struct {
 	// LastLoggedIn Optional within this object. Server-owned time of the last successful authentication in ISO-8601 with milliseconds. Absent until the user has logged in.
 	LastLoggedIn *time.Time `json:"lastLoggedIn,omitempty"`
 
-	// MfaStatus Optional within this object. Server-owned multi-factor state. Always NONE.
+	// MfaStatus Optional within this object. Server-owned multi-factor state, as 7.161.26's UserMFAStatus spells it. NONE while mfa.enabled is off or for a user of an SSO realm; ENROLL while the user has no confirmed authenticator; VERIFY once enrolled. Ignored on write.
 	MfaStatus *UserConfigurationMfaStatus `json:"mfaStatus,omitempty"`
 
 	// Name Optional within this object. User name, the identifier. Must equal the path parameter on PUT and POST.
@@ -7097,7 +7097,7 @@ type UserConfiguration struct {
 	WatchManager *bool `json:"watchManager,omitempty"`
 }
 
-// UserConfigurationMfaStatus Optional within this object. Server-owned multi-factor state. Always NONE.
+// UserConfigurationMfaStatus Optional within this object. Server-owned multi-factor state, as 7.161.26's UserMFAStatus spells it. NONE while mfa.enabled is off or for a user of an SSO realm; ENROLL while the user has no confirmed authenticator; VERIFY once enrolled. Ignored on write.
 type UserConfigurationMfaStatus string
 
 // UserConfigurationStatus Optional within this object. Server-owned account state in the upper-case legacy spelling; Access v2 reports the same state in lower case.
