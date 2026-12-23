@@ -15,6 +15,8 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
+	"github.com/weaveplatform/artifactweave/internal/platform/settings"
+	"github.com/weaveplatform/artifactweave/internal/platform/tx"
 )
 
 // key is the one document's key: the Crowd settings are a singleton [I].
@@ -119,13 +121,22 @@ func Merge(c accessapi.CrowdConfig, ch accessapi.CrowdChange) accessapi.CrowdCon
 
 // Service manages the Crowd settings, stored as one configuration document of
 // kind configdoc.ConfigCrowd with the application password as its sealed
-// secret. Every method joins the transaction ctx carries; its caller holds
-// the administration guard across its authority check and the write, as the
-// HTTP adapter and the descriptor do. The service never reads or writes the
-// internal password switch: the settings are inert until Crowd login lands.
+// secret. Every method but Snapshot joins the transaction ctx carries; its
+// caller holds the administration guard across its authority check and the
+// write, as the HTTP adapter and the descriptor do.
 type Service struct {
 	// Configs holds the document.
 	Configs configdoc.ConfigStore
+	// Settings holds the internal password switch, which a write that
+	// enables Crowd turns off while it was never written (CRWD-02, as
+	// ldap.Service does for an enabled connection). Nil leaves the switch
+	// alone, which only tests that are not about it should do.
+	Settings settings.SettingsStore
+	// Tx and Guard give Snapshot its own guarded transaction when both are
+	// set, as ldap.Service.Snapshot has: a login calls it outside any
+	// transaction. Unset, Snapshot joins ctx's.
+	Tx    tx.Runner
+	Guard func(context.Context) error
 	// Now stamps writes; nil means time.Now.
 	Now func() time.Time
 	// Random draws revisions; nil means crypto/rand.
@@ -179,10 +190,27 @@ func (s Service) Get(ctx context.Context) (accessapi.CrowdConfig, error) {
 
 // Snapshot returns the settings, the application password and the revision
 // that a Crowd login binds to. Before any write it holds the defaults, no
-// password and an empty revision.
+// password and an empty revision. With Tx and Guard it reads in its own
+// transaction under the administration guard, which every settings write
+// holds, and that transaction ends before the caller asks Crowd anything.
 func (s Service) Snapshot(ctx context.Context) (Snapshot, error) {
-	snap, _, err := s.load(ctx)
-	return snap, err
+	if s.Tx == nil || s.Guard == nil {
+		snap, _, err := s.load(ctx)
+		return snap, err
+	}
+	var snap Snapshot
+	err := s.Tx.Tx(ctx, func(ctx context.Context) error {
+		if err := s.Guard(ctx); err != nil {
+			return fmt.Errorf("crowd: guard snapshot: %w", err)
+		}
+		var err error
+		snap, _, err = s.load(ctx)
+		return err
+	})
+	if err != nil {
+		return Snapshot{}, err //nolint:wrapcheck // the guard and store errors name themselves
+	}
+	return snap, nil
 }
 
 // Put replaces the settings with Defaults and the change's fields, as the
@@ -277,6 +305,37 @@ func (s Service) write(ctx context.Context, cfg accessapi.CrowdConfig, password 
 		Document: body, Secrets: secrets, Updated: s.now(),
 	}); err != nil {
 		return fmt.Errorf("crowd: write settings: %w", err)
+	}
+	if cfg.EnableIntegration {
+		return s.defaultInternalPasswordsOff(ctx)
+	}
+	return nil
+}
+
+// defaultInternalPasswordsOff writes the internal password switch off when
+// an enabling write finds it never written: "Enabling Crowd disables
+// internal password authentication by default" (JFrog's Crowd page;
+// research 44, XR-08). It copies ldap.Service's rule, which core/crowd may
+// not import. An administrator's own choice, on or off, is never
+// overwritten, and a disabling write writes nothing: the authenticator
+// turns the switch back on at the next internal login once no LDAP
+// connection and no registered provider is enabled
+// (authn.forceInternalPasswords). It joins the settings write's
+// transaction, so the two commit or roll back together.
+func (s Service) defaultInternalPasswordsOff(ctx context.Context) error {
+	if s.Settings == nil {
+		return nil
+	}
+	var on bool
+	err := s.Settings.Get(ctx, settings.SettingBasicAuthEnabled, &on)
+	switch {
+	case err == nil:
+		return nil
+	case !errors.Is(err, kernel.ErrNotFound):
+		return fmt.Errorf("crowd: read the internal password switch: %w", err)
+	}
+	if err := s.Settings.Put(ctx, settings.SettingBasicAuthEnabled, false); err != nil {
+		return fmt.Errorf("crowd: turn internal password login off: %w", err)
 	}
 	return nil
 }
