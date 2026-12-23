@@ -90,36 +90,6 @@ func TestAccLogGC(t *testing.T) {
 	}
 }
 
-func TestAccRemotePolicyKeyInitialization(t *testing.T) {
-	m := &Module{store: inmem.New()}
-	const count = 8
-	keys := make(chan []byte, count)
-	errs := make(chan error, count)
-	for range count {
-		go func() { key, err := m.remotePolicyKey(t.Context()); keys <- key; errs <- err }()
-	}
-	var first []byte
-	for range count {
-		if err := <-errs; err != nil {
-			t.Fatal(err)
-		}
-		key := <-keys
-		if first == nil {
-			first = key
-		}
-		if len(key) != 32 || !bytes.Equal(first, key) {
-			t.Fatal("initialization disagreed")
-		}
-	}
-	if err := m.store.Settings().
-		Put(t.Context(), remotePolicyKeySetting, []byte("short")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := m.remotePolicyKey(t.Context()); err == nil {
-		t.Fatal("corrupt stored key accepted")
-	}
-}
-
 // The format slices' tests install the hooks on their own fixtures, so only
 // this composition shows a hook the application stopped installing. A policy
 // without it still serves every request, only differently: a NuGet v2 204

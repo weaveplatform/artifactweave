@@ -525,3 +525,84 @@ func TestUnitGuardedRemovalCompanionsRequireDeleteAndCountActualEffects(t *testi
 		t.Fatal("companion was omitted from actual result", result)
 	}
 }
+
+// CurrentCaller resolves the credential a removal was requested with as
+// it stands now, under the projects guard: missing contracts, a refused
+// guard, a credential that no longer resolves and permissions that cannot
+// be read each refuse, and only the last two keep the access module's own
+// error apart from a bad credential.
+func TestUnitCurrentCallerResolvesTheRemovalCredentialUnderTheGuard(t *testing.T) {
+	reference := kernel.CredentialReference{Name: "retention-owner", TokenID: "verified-reference"}
+	for _, tc := range []struct {
+		name   string
+		change func(*accessapi.API, *accessapitest.Projects, *accessapitest.Authenticator, *accessapitest.Authorizer)
+		want   error
+	}{
+		{name: "current"},
+		{
+			name: "missing access contracts",
+			change: func(a *accessapi.API, _ *accessapitest.Projects, _ *accessapitest.Authenticator, _ *accessapitest.Authorizer) {
+				a.Authorizer = nil
+			},
+			want: kernel.ErrStore,
+		},
+		{
+			name: "guard refused",
+			change: func(_ *accessapi.API, p *accessapitest.Projects, _ *accessapitest.Authenticator, _ *accessapitest.Authorizer) {
+				p.Err = kernel.ErrForbidden
+			},
+			want: kernel.ErrForbidden,
+		},
+		{
+			name: "credential gone",
+			change: func(_ *accessapi.API, _ *accessapitest.Projects, n *accessapitest.Authenticator, _ *accessapitest.Authorizer) {
+				n.CurrentFunc = func(context.Context, kernel.Principal) (kernel.Principal, error) {
+					return kernel.Principal{}, kernel.ErrNotFound
+				}
+			},
+			want: kernel.ErrBadCredentials,
+		},
+		{
+			name: "credential unreadable",
+			change: func(_ *accessapi.API, _ *accessapitest.Projects, n *accessapitest.Authenticator, _ *accessapitest.Authorizer) {
+				n.CurrentFunc = func(context.Context, kernel.Principal) (kernel.Principal, error) {
+					return kernel.Principal{}, errRemovalInjected
+				}
+			},
+			want: errRemovalInjected,
+		},
+		{
+			name: "permissions unreadable",
+			change: func(_ *accessapi.API, _ *accessapitest.Projects, _ *accessapitest.Authenticator, z *accessapitest.Authorizer) {
+				z.DecideFunc = func(context.Context, accessapi.Subject, bool) (accessapi.Decider, error) {
+					return nil, errRemovalInjected
+				}
+			},
+			want: errRemovalInjected,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			projects, authn := &accessapitest.Projects{}, &accessapitest.Authenticator{}
+			authorizer := &accessapitest.Authorizer{DecideFunc: func(context.Context, accessapi.Subject, bool) (accessapi.Decider, error) {
+				return &accessapitest.Decider{Admin: true}, nil
+			}}
+			access := accessapi.API{Projects: projects, Authenticator: authn, Authorizer: authorizer}
+			if tc.change != nil {
+				tc.change(&access, projects, authn, authorizer)
+			}
+			p, d, err := CurrentCaller(access)(t.Context(), reference)
+			if tc.want == nil {
+				if err != nil || p.Name != reference.Name || d == nil {
+					t.Fatalf("CurrentCaller = %+v, %v, %v; want the current principal and its decider", p, d, err)
+				}
+				return
+			}
+			if !errors.Is(err, tc.want) || p.Name != "" || d != nil {
+				t.Fatalf("CurrentCaller = %+v, %v, %v; want %v and no authority", p, d, err, tc.want)
+			}
+			if tc.name == "credential gone" && errors.Is(err, kernel.ErrNotFound) {
+				t.Fatal("a credential that no longer resolves answered as a missing item")
+			}
+		})
+	}
+}

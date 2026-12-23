@@ -129,7 +129,7 @@ records main `621523d38`. The P11 authority foundation preserves these activatio
   allocates durable source lifetimes for every repository class, including local sources.
   [Source requests](../../internal/artifacts/adapters/http/pkgroute/source.go) derive the
   receiving project from repository configuration. Existing production revalidation uses
-  [current identity and a fresh permission decider](../../internal/artifacts/module.go),
+  [current identity and a fresh permission decider](../../internal/artifacts/core/remote/authority.go),
   which P19a must extend with current project/share authority. Ordinary item and Docker
   routes keep their distinct delivery seams under the same source policy.
 

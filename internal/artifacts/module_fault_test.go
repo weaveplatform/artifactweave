@@ -215,7 +215,7 @@ func TestUnitOpenRemoteSourcesPolicyKeyFailures(t *testing.T) {
 			prepare: func(t *testing.T, st *inmem.Store) {
 				now := time.Now().UTC()
 				held, err := st.Leases().Acquire(t.Context(), work.Lease{
-					Name: remotePolicyKeySetting, Holder: "another-node",
+					Name: remote.PolicyKeySetting, Holder: "another-node",
 					Acquired: now, Expires: now.Add(time.Hour),
 				}, now)
 				if err != nil || !held {
@@ -231,7 +231,7 @@ func TestUnitOpenRemoteSourcesPolicyKeyFailures(t *testing.T) {
 			name: "stored key unreadable",
 			fail: "Settings.Get",
 			prepare: func(t *testing.T, st *inmem.Store) {
-				if err := st.Settings().Put(t.Context(), remotePolicyKeySetting, stored); err != nil {
+				if err := st.Settings().Put(t.Context(), remote.PolicyKeySetting, stored); err != nil {
 					t.Fatal(err)
 				}
 			},
@@ -279,7 +279,7 @@ func TestUnitOpenRemoteSourcesPolicyKeyFailures(t *testing.T) {
 func storedPolicyKey(t *testing.T, st *inmem.Store) []byte {
 	t.Helper()
 	var key []byte
-	err := st.Settings().Get(t.Context(), remotePolicyKeySetting, &key)
+	err := st.Settings().Get(t.Context(), remote.PolicyKeySetting, &key)
 	if errors.Is(err, kernel.ErrNotFound) {
 		return nil
 	}
