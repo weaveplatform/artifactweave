@@ -182,21 +182,33 @@ func TestUnitCrowdModel(t *testing.T) {
 	if _, _, err := cc.do(ctx, http.MethodGet, "config/cookie", ""); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("slow: %v", err)
 	}
+	c.Fault(CrowdRedirect)
+	if status, _ := cc.must(http.MethodGet, "config/cookie", ""); status != http.StatusFound {
+		t.Errorf("redirect: %d", status)
+	}
+	c.Fault(CrowdMalformed)
+	if status, doc := cc.must(http.MethodGet, "config/cookie", ""); status != http.StatusOK || doc != nil {
+		t.Errorf("malformed: %d %v", status, doc)
+	}
+	c.Fault(CrowdGroupsError)
+	if status, _ := cc.must(http.MethodGet, "user/group/nested?username=alice", ""); status != http.StatusInternalServerError {
+		t.Errorf("groups 5xx: %d", status)
+	}
 	c.Fault(CrowdHealthy)
 	if status, _ := cc.must(http.MethodGet, "config/cookie", ""); status != http.StatusOK {
 		t.Errorf("healthy again: %d", status)
 	}
 
 	for endpoint, want := range map[string]int{
-		"authentication": 5, "session": 3, "session/{token}": 9, "user": 2, "user/group/nested": 4,
+		"authentication": 5, "session": 3, "session/{token}": 9, "user": 2, "user/group/nested": 5,
 	} {
 		if got := c.Calls(endpoint); got != want {
 			t.Errorf("Calls(%q) = %d, want %d", endpoint, got, want)
 		}
 	}
-	// Six requests, and the transport may send the one CrowdDown dropped
+	// Eight requests, and the transport may send the one CrowdDown dropped
 	// again on a fresh connection.
-	if got := c.Calls("config/cookie"); got < 6 || got > 7 {
-		t.Errorf("Calls(config/cookie) = %d, want 6 or 7", got)
+	if got := c.Calls("config/cookie"); got < 8 || got > 9 {
+		t.Errorf("Calls(config/cookie) = %d, want 8 or 9", got)
 	}
 }

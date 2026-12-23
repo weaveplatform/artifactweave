@@ -6,9 +6,11 @@ import (
 	"log/slog"
 
 	"github.com/weaveplatform/artifactweave/internal/access"
+	accesscrowd "github.com/weaveplatform/artifactweave/internal/access/adapters/crowd"
 	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
 	samlsignin "github.com/weaveplatform/artifactweave/internal/access/adapters/saml"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/core/crowd"
 	"github.com/weaveplatform/artifactweave/internal/access/core/federated"
 	"github.com/weaveplatform/artifactweave/internal/access/core/httpsso"
 	"github.com/weaveplatform/artifactweave/internal/access/core/ldap"
@@ -35,6 +37,11 @@ func externalSources(reg *federated.Registry, st *appsql.Store, native accessapi
 		access.SAMLServiceOf(st), native.NativeLoginEnabled, native.NativeLoginOrigin,
 	)); err != nil {
 		return fmt.Errorf("register the SAML provider: %w", err)
+	}
+	// Crowd (CRWD-02): the one provider while a document is stored, read
+	// per call.
+	if err := reg.AddSource(accessapi.ExternalCrowd, crowd.Source(crowd.Service{Configs: st.Configs()})); err != nil {
+		return fmt.Errorf("register the Crowd provider: %w", err)
 	}
 	return nil
 }
@@ -105,15 +112,20 @@ func (u unreadableExternal) Enabled(context.Context) (bool, error) { return fals
 // keeps per-process state (SAML's request records and replay record).
 type signIn struct {
 	saml *samlsignin.Service
+	// crowd is Crowd's cookie sign-in (CRWD-02); its client is the one
+	// Crowd password logins use.
+	crowd *accesscrowd.SignIn
 }
 
 // newSignIn builds the adapters over st; SAML-02, OAUTH-02 and CRWD-02 each
 // add theirs here. directory serves SAML's ldap_group_settings lookup.
-func newSignIn(st *appsql.Store, native accessapi.Settings, directory ldap.Directory, log *slog.Logger) signIn {
+func newSignIn(
+	st *appsql.Store, native accessapi.Settings, directory ldap.Directory, c *accesscrowd.SignIn, log *slog.Logger,
+) signIn {
 	return signIn{saml: samlsignin.New(samlsignin.Deps{
 		Settings: access.SAMLServiceOf(st), Origin: native.NativeLoginOrigin,
 		NativeLogin: native.NativeLoginEnabled, Log: log, LDAP: samlLDAPGroups(st, directory),
-	})}
+	}), crowd: c}
 }
 
 // samlLDAPGroups is ldap_group_settings' lookup over st and d. Each read of
@@ -145,6 +157,12 @@ func (s signIn) providers() nativeloginhttp.Source {
 		if s.saml != nil {
 			out = append(out, s.saml.Providers(ctx)...)
 		}
+		// Crowd's cookie sign-in, only while it is available (CRWD-02).
+		if s.crowd != nil {
+			if p := s.crowd.Provider(); p.Available(ctx) {
+				out = append(out, p)
+			}
+		}
 		return out
 	}
 }
@@ -155,6 +173,9 @@ func (s signIn) adapters() []nativeloginhttp.Adapter {
 	var out []nativeloginhttp.Adapter
 	if s.saml != nil {
 		out = append(out, s.saml)
+	}
+	if s.crowd != nil {
+		out = append(out, s.crowd.Adapter())
 	}
 	return out
 }
