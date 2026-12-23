@@ -164,6 +164,10 @@ type RuntimeOptions struct {
 	crlReloadInterval time.Duration
 	// PeerRootCAs verifies outbound peer HTTPS. A nil pool uses the system roots.
 	PeerRootCAs *x509.CertPool
+	// OAuthRootCAs verifies the OAuth sign-in providers' HTTPS (token,
+	// userinfo, discovery, keys); nil is the system trust. Tests trust
+	// their issuers' and models' own CAs here.
+	OAuthRootCAs *x509.CertPool
 	// FederationStreamClock lets a test instance advance its stream clock
 	// independently of signed transport. Nil uses the engine's wall clock.
 	FederationStreamClock func() time.Time
@@ -307,7 +311,8 @@ func openRuntime(
 	}
 	// One set of sign-in adapters per process: SAML's request and replay
 	// records must be the ones every router and the access module share.
-	signIns := newSignIn(st, cfg.Access(), directory, crowdSignIn, logs.Logger("artifactweave.access"))
+	oauth := oauthSignIn(st, cfg.Access(), set, opts.OAuthRootCAs, logs.Logger("artifactweave.access"))
+	signIns := newSignIn(st, cfg.Access(), directory, crowdSignIn, oauth, logs.Logger("artifactweave.access"))
 	hotTier, coldTier := tiers(cfg, st)
 	hot, err := hotTier.open(ctx, st, log)
 	if err != nil {

@@ -320,6 +320,11 @@ func operationBodyRoutes() map[string]bodyRoute {
 			"internal/access/adapters/saml",
 			"TestUnitSAMLLoginLegacyACS",
 		),
+		"POST /ui/native-login/oauth/{provider}/backchannel-logout": boundedBody(
+			"maxLogoutBody",
+			"internal/access/adapters/oidcidp",
+			"TestUnitOAuthLoginBackchannelLogout",
+		),
 		"POST /artifactory/api/npm/{repoKey}/-/v1/login": boundedBody(
 			"npmLoginBodyLimit",
 			"internal/access/adapters/http/login",

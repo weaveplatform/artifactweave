@@ -27,6 +27,14 @@ type Settings struct {
 	GlobalEnvironmentLimit int
 }
 
+// SignInAvailable reports whether browser sign-in through an external
+// provider can exist: native login on with a valid origin (owner decision
+// 16). The OAuth providers count as enabled only then, both for sign-in and
+// for the internal password switch (OAUTH-02).
+func (s Settings) SignInAvailable() bool {
+	return s.NativeLoginEnabled && ValidNativeOrigin(s.NativeLoginOrigin)
+}
+
 // AnonymousAccess reads and switches the security.anonymous_access setting,
 // which lets a request without credentials act as the anonymous user. Each
 // call uses ctx for the store it reads or writes, so a call inside a store

@@ -81,8 +81,9 @@ type SSOSession struct {
 // transaction or under the service's mutex.
 type SSOProviders interface {
 	// LogoutURL is the provider logout URL to send the browser to after
-	// EndSession, or "". It reads local state only.
-	LogoutURL(ctx context.Context, p ExternalProvider) string
+	// EndSession ended s, or "". It reads local state only: s carries what
+	// the provider kept at sign-in (OIDC's id_token_hint, OAUTH-02).
+	LogoutURL(ctx context.Context, s SSOSession) string
 	// Revalidate is called before each guarded recheck of an SSO session. It
 	// returns the session, possibly with a new ProviderState and
 	// LastValidated, or an error, which ends the session.
@@ -169,6 +170,13 @@ type NativeLogin interface {
 	// exactly like Logout. Approved approvals stay redeemable and issued
 	// tokens are not revoked (research 44, XR-12).
 	EndSession(ctx context.Context, browser, session, csrf, ssoSession string) (logoutURL string, ended bool, err error)
+	// EndProviderSessions ends every browser SSO session of provider that
+	// match accepts, as EndSession ends one (pending approvals bound to it
+	// are cancelled, approved ones stay redeemable, no token is revoked),
+	// without asking the provider to sign out: the provider itself reported
+	// the end (OIDC back-channel logout, research 44 XR-12). match runs under
+	// the service's mutex, so it must do no I/O. It returns how many ended.
+	EndProviderSessions(provider ExternalProvider, match func(SSOSession) bool) int
 	// Poll redeems poll only for its original npm repository. A valid unapproved
 	// request, including concurrent browser work, returns ErrNativePending and is
 	// safe to poll again. Successful redemption rechecks current authority and
