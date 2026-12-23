@@ -95,6 +95,8 @@ npm:
   tag_latest_by_publish: true
 token:
   allow_basic_auth: true
+mfa:
+  enabled: true
 deploy:
   enforce_permission_check_on_identical_checksum_deploy: true
 environments:

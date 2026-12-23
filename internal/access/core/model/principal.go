@@ -14,16 +14,54 @@ const (
 	UserLocked   UserStatus = "locked"
 )
 
-// MFAStatus is the legacy view's multi-factor status; artifactweave has no
-// MFA of its own, so it reports what an identity provider recorded or NONE.
+// MFAStatus is a user's multi-factor status, spelled as 7.161.26's
+// UserMFAStatus spells it, not as the published security API documents it
+// (NONE, ENABLED, DISABLED): research 44, XR-17. 7.x treats every status but
+// NONE as MFA enabled (SecurityServiceImpl.isMfaEnabled), so a check never
+// compares against one enabled value alone.
 type MFAStatus string
 
 // MFA statuses.
 const (
-	MFANone     MFAStatus = "NONE"
-	MFAEnabled  MFAStatus = "ENABLED"
-	MFADisabled MFAStatus = "DISABLED"
+	// MFANone means no MFA applies: mfa.enabled is off, or the user signs in
+	// through an SSO realm whose IdP enforces its own.
+	MFANone MFAStatus = "NONE"
+	// MFAEnroll means MFA applies and the user has no confirmed
+	// authenticator; the next browser sign-in enrols.
+	MFAEnroll MFAStatus = "ENROLL"
+	// MFAVerify means the user is enrolled: every password sign-in asks
+	// for a code.
+	MFAVerify MFAStatus = "VERIFY"
 )
+
+// MFARealm reports whether MFA covers users of realm: internal, LDAP and
+// Crowd users, who sign in with a password (research 44, XR-18 and XR-23,
+// owner decision 21). "" is a user stored before realms were. SAML, OAuth
+// and HTTP SSO users rely on their IdP's MFA.
+func MFARealm(realm string) bool {
+	switch realm {
+	case "", RealmInternal, RealmLDAP, RealmCrowd:
+		return true
+	}
+	return false
+}
+
+// MFAEnrolment is a user's TOTP enrolment (research 44, XR-19 and XR-20).
+// It is instance-local: federation never carries it (XR-24).
+type MFAEnrolment struct {
+	// User is the folded user name.
+	User string
+	// Secret is the raw TOTP key. The SQL store seals it; it never leaves
+	// the server after the enrolment page shows it once.
+	Secret []byte `json:"-"`
+	// Confirmed is set once a valid code proved the authenticator holds
+	// Secret; until then the user stays ENROLL.
+	Confirmed bool
+	// LastStep is the last accepted RFC 6238 time step; a code for it or an
+	// earlier step is refused, so each code is used once.
+	LastStep uint64
+	Created  time.Time
+}
 
 // RealmInternal is the realm of users and groups artifactweave manages itself.
 const RealmInternal = "internal"

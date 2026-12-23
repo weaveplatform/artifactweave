@@ -228,6 +228,10 @@ func (a *Authenticator) passwordUsable(ctx context.Context, u model.User) error 
 	if PasswordExpired(u, expiry, a.now()) {
 		return kernel.ErrPasswordExpired
 	}
+	if a.mfa {
+		// An encrypted password stands for the password (XR-22).
+		return ErrMFARequired
+	}
 	return nil
 }
 

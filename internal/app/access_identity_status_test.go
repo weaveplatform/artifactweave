@@ -93,6 +93,11 @@ func accessIdentityStatusRows() []statusCase {
 		{uUnlock, users + "/v2-user/unlock", "admin", "", 204},
 		{uUnlock, users + "/absent/unlock", "admin", "", 404},
 		{uUnlock, users + "/v2-user/unlock", "user", "", 403},
+		// The MFA reset (research 44, XR-21): admin only, 404 for an unknown
+		// user, 204 for a user who never enrolled.
+		{"DELETE /access/api/v1/auth/mfa/{username}/status", "/access/api/v1/auth/mfa/v2-user/status", "admin", "", 204},
+		{"DELETE /access/api/v1/auth/mfa/{username}/status", "/access/api/v1/auth/mfa/absent/status", "admin", "", 404},
+		{"DELETE /access/api/v1/auth/mfa/{username}/status", "/access/api/v1/auth/mfa/v2-user/status", "user", "", 403},
 		{allExp, users + "/expire_password_for_all_users", "user", "", 403},
 		{allExp, users + "/expire_password_for_all_users", "", "", 401},
 		{allUnexp, users + "/unexpire_password_for_all_users", "user", "", 403},
