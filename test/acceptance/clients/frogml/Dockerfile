@@ -11,7 +11,7 @@
 # so one PyPI fault does not fail the build and the mirror can serve only
 # PyPI's bytes (#1321, #1439). ../python.Dockerfile says why TUNA and why the
 # hashes. The FrogML wheel's SHA-256 is in the file with its dependencies'.
-FROM python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+FROM python:3.13.18-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
 COPY requirements.txt /tmp/frogml.requirements.txt
 RUN for index in https://pypi.org/simple https://pypi.tuna.tsinghua.edu.cn/simple; do \
       pip install --no-cache-dir --require-hashes --only-binary=:all: \
