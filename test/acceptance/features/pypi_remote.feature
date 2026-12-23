@@ -1,4 +1,4 @@
-@pypi @pypi_remote
+@pypi @pypi_remote @client_images
 Feature: Python clients install through remote Python indexes
   The only client index is artifactweave. Both wheels and source distributions
   install into new environments with client caches disabled during cold retrieval

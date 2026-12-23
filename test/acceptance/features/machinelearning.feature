@@ -1,4 +1,4 @@
-@machinelearning
+@machinelearning @client_images
 Feature: Native versioned model publication and download
   The pinned FrogML client publishes through the transaction API. A fresh SDK process
   resolves the manifest and verifies every downloaded byte without a local cache.

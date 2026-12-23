@@ -137,6 +137,9 @@ func TestUnitNativeAcceptanceHasItsOwnBudgetAfterImagePreparation(t *testing.T) 
 			}
 			cmd.Env = append(os.Environ(), "PROFILE="+profile, "MODE="+mode,
 				"NATIVE_TERRAFORM_TESTS="+workflow.Jobs["acceptance"].Env["NATIVE_TERRAFORM_TESTS"],
+				// The value Actions gives the acceptance job; its shared
+				// steps run only TestAccFeatures in the other core half.
+				"NATIVE_ACCEPT_RUN=^TestAcc",
 				"CLIENT_IMAGES_STATUS="+status, "RUNNER_TEMP="+observed,
 				"OBSERVED="+observed, "MONITOR_CLOCK="+clock,
 				"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))

@@ -1,4 +1,4 @@
-@npm @npm_virtual
+@npm @npm_virtual @client_images
 Feature: npm virtual packuments and immutable dependency tarballs
   Local and remote packages resolve through one virtual registry URL.
 
