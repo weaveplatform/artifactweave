@@ -1,4 +1,4 @@
-@pypi @pypi_virtual
+@pypi @pypi_virtual @client_images
 Feature: Python clients resolve dependencies through one virtual index
   Scenario Outline: pip and uv install wheel and sdist dependencies from virtual HTML and JSON indexes
     Given the Python remote registry is running with JSON "<json>"

@@ -1,4 +1,4 @@
-@nix
+@nix @client_images
 Feature: Nix stores each store path in its binary-cache folder
   Artifactory 7.x keeps a store path's narinfo and NAR in one folder,
   binary-cache/<store hash>, where jf nix looks for them with AQL

@@ -1,4 +1,4 @@
-@composer
+@composer @client_images
 Feature: Composer resolves native packages through the approved repository classes
 
   Scenario Outline: Composer 2 installs a hosted package from <class>

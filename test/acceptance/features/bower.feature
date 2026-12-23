@@ -1,4 +1,4 @@
-@bower
+@bower @client_images
 Feature: Native Bower client resolution
   Bower 1.8.14 with JFrog bower-art-resolver 2.0.10 resolves an indexed
   package through registry lookup, refs and a gzip tar binary.
