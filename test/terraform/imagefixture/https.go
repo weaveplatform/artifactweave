@@ -270,12 +270,15 @@ func fixtureWindow(first, last int) (low, high int, err error) {
 // taking it in between makes the frontend's bind fail (issue 2675). Ports
 // outside the ephemeral range are never assigned by the kernel, which leaves
 // only a process that asks for the same port by number.
-func fixturePorts(out io.Writer, count string, reserved []string) error {
+//
+// The range is a parameter so a test can hand in one the host does not have:
+// a range that cannot be read, and one that leaves no window.
+func fixturePorts(out io.Writer, count string, reserved []string, ephemeral func() (int, int, error)) error {
 	n, err := strconv.Atoi(count)
 	if err != nil || n < 1 {
 		return errors.New("invalid fixture port count")
 	}
-	first, last, err := ephemeralRange()
+	first, last, err := ephemeral()
 	if err != nil {
 		return err
 	}
