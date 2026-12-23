@@ -81,6 +81,10 @@ type matrixPrincipal struct {
 	// system: the system areas a token scope lets it read
 	// (system:<area>:r), which grant no content.
 	system []string
+	// systemWrite and systemDelete: the areas its scope lets it write
+	// (system:<area>:w) and delete in (system:<area>:d). Each action is its
+	// own letter: writing an area does not read it.
+	systemWrite, systemDelete []string
 }
 
 const (
@@ -189,6 +193,21 @@ var matrixPrincipals = []matrixPrincipal{
 	{
 		name: "tok-storage", user: "member", token: true, scope: "system:info/storage:r",
 		narrowed: true, system: []string{"info/storage"},
+	},
+	// member's tokens scoped to one action each on the identities area, which
+	// admits a caller to SCIM (research 45 SR-02): each reaches the routes of
+	// its own action and nothing else.
+	{
+		name: "tok-identities-r", user: "member", token: true, scope: "system:identities:r",
+		narrowed: true, system: []string{"identities"},
+	},
+	{
+		name: "tok-identities-w", user: "member", token: true, scope: "system:identities:w",
+		narrowed: true, systemWrite: []string{"identities"},
+	},
+	{
+		name: "tok-identities-d", user: "member", token: true, scope: "system:identities:d",
+		narrowed: true, systemDelete: []string{"identities"},
 	},
 	// Issued an hour and a half ago for an hour (seedMatrixTokens).
 	{name: "tok-expired", user: "admin", token: true, scope: "applied-permissions/user", bad: true},
@@ -347,9 +366,20 @@ func administrators(p matrixPrincipal) int {
 
 // systemReaders: an administrator, or a token whose scope lets it read the
 // system area.
-func systemReaders(area string) rule {
+func systemReaders(area string) rule { return systemHolders(area, kernel.ScopeRead) }
+
+// systemHolders: an administrator, or a token whose scope covers want on the
+// system area. want is one action, as each route asks for one.
+func systemHolders(area string, want kernel.ScopeActions) rule {
 	return func(p matrixPrincipal) int {
-		if p.admin || slices.Contains(p.system, area) {
+		areas := p.system
+		switch want {
+		case kernel.ScopeWrite:
+			areas = p.systemWrite
+		case kernel.ScopeDelete:
+			areas = p.systemDelete
+		}
+		if p.admin || slices.Contains(areas, area) {
 			return 0
 		}
 		return refuse(p)
@@ -622,6 +652,7 @@ func matrixTable() []matrixRow {
 		oidcMatrix(),
 		ldapMatrix(),
 		crowdMatrix(),
+		scimMatrix(),
 		ldapGroupMatrix(),
 		samlMatrix(),
 		httpSSOMatrix(),
@@ -780,6 +811,21 @@ func ldapMatrix() []matrixRow {
 		// directory and reports the connect failure.
 		at("POST "+cfg+"/test", `{"key":"lt-{p}","ldap_url":"ldap://127.0.0.1:1","user_dn_pattern":"uid={0}"}`,
 			administrators, 400),
+	}
+}
+
+// scimMatrix covers the SCIM operations that are served (research 45 SR-02):
+// each admits an administrator or a token whose scope covers its action on
+// the identities area. The discovery reads need system:identities:r, as 7.x
+// documents (P22 ruling R16).
+func scimMatrix() []matrixRow {
+	const scim = "/access/api/v1/scim/v2"
+	readers := systemReaders("identities")
+	return []matrixRow{
+		at("GET "+scim+"/ServiceProviderConfig", "", readers, 200),
+		at("GET "+scim+"/ResourceTypes", "", readers, 200),
+		at("GET "+scim+"/Schemas", "", readers, 200),
+		row("GET "+scim+"/Schemas/{schemaId}", scim+"/Schemas/urn:ietf:params:scim:schemas:core:2.0:User", "", readers, 200),
 	}
 }
 
@@ -1278,10 +1324,18 @@ func roleMatrix() []matrixRow {
 		),
 		row("DELETE "+envs+"/{environmentName}", envs+"/E-{p}", "", administrators, 204),
 		at("GET "+roles, "", administrators, 200),
+		// The fixture's role-{p} per principal nearly fills the limit of thirty
+		// custom global roles; this row's fixture drops them so that every
+		// administrator's create has room.
 		at(
 			"POST "+roles, `{"name":"nr-{p}","type":"CUSTOM_GLOBAL","actions":["READ_REPOSITORY"]}`,
 			administrators, 201,
-		),
+		).seeding(func(t *testing.T, f *matrixFixture, p string) {
+			t.Helper()
+			if err := matrixRoles(f.db).DeleteRole(t.Context(), "role-"+p); err != nil {
+				t.Fatal(err)
+			}
+		}),
 		row("GET "+roles+"/{role}", roles+"/Viewer", "", administrators, 200),
 		row(
 			"PUT "+roles+"/{role}", roles+"/role-{p}",
@@ -1505,13 +1559,13 @@ func accessIdentityMatrix() []matrixRow {
 		newUser = `{"username":"n-{p}","email":"n@example.com","password":"Matrix-pass-1"}`
 	)
 	return []matrixRow{
-		at("GET "+users, "", administrators, 200),
+		at("GET "+users, "", systemReaders("identities"), 200),
 		at("POST "+users, newUser, administrators, 201),
 		// Expiring every password locks out every later principal.
 		at("POST "+users+"/expire_password_for_all_users", "", administrators, 200).alone(),
 		at("POST "+users+"/unexpire_password_for_all_users", "", administrators, 200),
 		row("GET "+users+"/{username}", users+"/{u}", "", ownRecord(signedIn), 200),
-		row("GET "+users+"/{username}", users+"/v-{p}", "", administrators, 200),
+		row("GET "+users+"/{username}", users+"/v-{p}", "", systemReaders("identities"), 200),
 		row(
 			"PATCH "+users+"/{username}", users+"/v-{p}", `{"email":"new@example.com"}`,
 			administrators, 200,
@@ -1536,9 +1590,9 @@ func accessIdentityMatrix() []matrixRow {
 		),
 		row("POST "+users+"/{username}/unlock", users+"/v-{p}/unlock", "", administrators, 204),
 		row("DELETE /access/api/v1/auth/mfa/{username}/status", "/access/api/v1/auth/mfa/v-{p}/status", "", administrators, 204),
-		at("GET "+groups, "", administrators, 200),
+		at("GET "+groups, "", systemReaders("identities"), 200),
 		at("POST "+groups, `{"name":"ng-{p}"}`, administrators, 201),
-		row("GET "+groups+"/{name}", groups+"/team", "", administrators, 200),
+		row("GET "+groups+"/{name}", groups+"/team", "", systemReaders("identities"), 200),
 		row("PATCH "+groups+"/{name}", groups+"/g-{p}", `{"description":"d"}`, administrators, 200),
 		row("PUT "+groups+"/{name}", groups+"/g-{p}", `{"description":"d"}`, administrators, 200),
 		row("DELETE "+groups+"/{name}", groups+"/g-{p}", "", administrators, 204),

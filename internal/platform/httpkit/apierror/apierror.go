@@ -56,6 +56,12 @@ const (
 	ProfileSwiftRegistry
 	// ProfilePub is the hosted Dart pub v2 error document.
 	ProfilePub
+	// ProfileSCIM is the RFC 7644 section 3.12 error body,
+	// {"schemas":["urn:ietf:params:scim:api:messages:2.0:Error"],"status":"404","detail":"..."},
+	// as application/scim+json, with scimType when the error has one. It is
+	// the last profile: tests iterate to it by name, and one added in the
+	// middle would renumber the profiles other packages name.
+	ProfileSCIM
 )
 
 // Error carries everything needed to render with any profile. Code is the
@@ -200,6 +206,9 @@ func Write(w http.ResponseWriter, s Profile, err error) {
 	if s == ProfilePub {
 		w.Header().Set("Content-Type", "application/vnd.pub.v2+json")
 	}
+	if s == ProfileSCIM {
+		w.Header().Set("Content-Type", "application/scim+json")
+	}
 	w.WriteHeader(e.Status)
 	_ = json.NewEncoder(w).Encode(envelope(s, e))
 }
@@ -317,6 +326,8 @@ func envelope(s Profile, e *Error) any {
 			body["extensions"] = map[string]any{"errors": e.Detail}
 		}
 		return body
+	case ProfileSCIM:
+		return scimEnvelope(e)
 	case ProfilePub:
 		return map[string]any{"error": map[string]any{
 			"code": e.Code, "message": e.Message,
@@ -395,4 +406,30 @@ func defaultCode(status int) string {
 			return -1
 		}
 	}, strings.ToUpper(text))
+}
+
+// scimErrorSchema is the URN of RFC 7644's error message.
+const scimErrorSchema = "urn:ietf:params:scim:api:messages:2.0:Error"
+
+// scimTypes are the detail error keywords of RFC 7644 section 3.12 that the
+// SCIM operations answer (research 45 SR-04).
+// Only these are written as scimType: every other Code is this project's own
+// symbol for a status (NOT_FOUND), which a SCIM client would not know.
+var scimTypes = map[string]bool{
+	"invalidFilter": true, "tooMany": true, "uniqueness": true, "mutability": true,
+	"invalidSyntax": true, "invalidPath": true, "noTarget": true, "invalidValue": true,
+}
+
+// scimEnvelope is the SCIM error body. status is a string, as RFC 7644
+// section 3.12 defines it and as the provisioning clients' examples show it.
+func scimEnvelope(e *Error) any {
+	body := map[string]any{
+		"schemas": []string{scimErrorSchema},
+		"status":  strconv.Itoa(e.Status),
+		"detail":  e.Message,
+	}
+	if scimTypes[e.Code] {
+		body["scimType"] = e.Code
+	}
+	return body
 }

@@ -135,6 +135,7 @@ func statusTable() []statusCase {
 		accessIdentityStatusRows(),
 		oidcStatusRows(),
 		crowdStatusRows(),
+		scimStatusRows(),
 		ldapStatusRows(),
 		oauthStatusRows(),
 		ldapGroupStatusRows(),
@@ -396,6 +397,8 @@ func newStatusFixture(
 	}
 	tokens, secrets := seedTokens(t, db)
 	seedMetricsTokens(t, tokens, secrets)
+	seedSCIMTokens(t, tokens, secrets)
+	seedSCIMFixture(t, db)
 	for _, p := range statusParts {
 		if p.seed != nil {
 			p.seed(t, db, blobs)

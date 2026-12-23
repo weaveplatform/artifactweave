@@ -36,10 +36,11 @@ func TestAccEnvelopeCheckKnowsEveryProfile(t *testing.T) {
 		apierror.ProfileImportExport:      true,
 		apierror.ProfileAPM:               true,
 		apierror.ProfileSwiftRegistry:     true,
+		apierror.ProfileSCIM:              true,
 	}
 	_, artifactoryBody := rendered(apierror.ProfileArtifactory, apierror.New(http.StatusNotFound, "missing"))
 	profiles := 0
-	for profile := apierror.ProfileArtifactory; profile <= apierror.ProfilePub; profile++ {
+	for profile := apierror.ProfileArtifactory; profile <= apierror.ProfileSCIM; profile++ {
 		profiles++
 		for _, e := range []*apierror.Error{
 			apierror.New(http.StatusNotFound, "missing"),
@@ -82,8 +83,8 @@ func TestAccEnvelopeCheckKnowsEveryProfile(t *testing.T) {
 	if err := support.CheckEnvelope(apierror.ProfileArtifactory, http.StatusNotFound, "application/json", accessBody); err == nil {
 		t.Error("ProfileArtifactory: Access's envelope passes")
 	}
-	if profiles != 16 {
-		t.Errorf("checked %d profiles, want the 16 apierror declares", profiles)
+	if profiles != 17 {
+		t.Errorf("checked %d profiles, want the 17 apierror declares", profiles)
 	}
 }
 

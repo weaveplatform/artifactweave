@@ -148,6 +148,9 @@ func New(d Deps) (*Module, error) {
 			Enabled: d.Authenticator.MFAEnabled(), Failed: d.Authenticator.RecordFailedCode,
 		}
 		m.api.MFA = mfaStatus{m: m.mfa}
+		// Bound only with an authenticator: SCIM admits nobody it cannot
+		// recheck, so without one the routes answer as unimplemented.
+		m.api.SCIM = SCIMOf(d.Store, m.api.Authenticator, m.api.Authorizer)
 	}
 	if d.Tokens != nil {
 		m.api.TokenKeys = tokenKeys{svc: d.Tokens}
@@ -365,6 +368,12 @@ func LDAPGroupSettingsOf(st Store, external accessapi.ExternalIdentities) access
 // CrowdSettingsOf returns the Crowd settings binding over st alone, for the
 // same callers as LDAPSettingsOf.
 func CrowdSettingsOf(st Store) accessapi.CrowdSettings { return crowdSettings{st: st} }
+
+// SCIMOf returns the SCIM binding over st, the authenticator that rechecks a
+// caller inside a write and the authorizer that reads its scopes.
+func SCIMOf(st Store, auth accessapi.Authenticator, az accessapi.Authorizer) accessapi.SCIM {
+	return scimBinding{st: st, auth: auth, az: az}
+}
 
 // SAMLSettingsOf returns the SAML settings binding over st alone, for the
 // same callers as LDAPSettingsOf.

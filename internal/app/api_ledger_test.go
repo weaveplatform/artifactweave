@@ -314,6 +314,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 	var files []string
 	for _, dir := range []string{
 		"internal/access/adapters/http",
+		"internal/access/adapters/http/scim",
 		"internal/artifacts/adapters/http",
 		"internal/artifacts/ecosystem/*/http",
 		"internal/configuration/adapters/http",
@@ -344,6 +345,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"SecurityAPI":          "artifactory",
 		"SystemAPI":            "artifactory",
 		"AccessService":        "access",
+		"ProvisioningAPI":      "access",
 		"SubscriptionsAPI":     "event",
 		"ReplicationAPI":       "artifactory",
 		"FederatedAPI":         "artifactory",
@@ -1065,6 +1067,8 @@ func apiReviewCompleteText(e *apiReviewOperation) string {
 // content is known only once every element is read, so writing it as it
 // is read would change the bytes.
 var apiReviewCollected = map[string]string{
+	"GET /access/api/v1/scim/v2/ResourceTypes":                  "the list is the two resource types the server defines, User and Group, compiled into the binary; nothing is read from a store",
+	"GET /access/api/v1/scim/v2/Schemas":                        "the list is the two schema definitions the server defines, User and Group, compiled into the binary; nothing is read from a store",
 	"GET /event/api/v1/troubleshooting":                         "the stored records are read before the first byte, so that the read authorizes and a refused caller gets 401 or 403 rather than a 200 stream; they are at most 10,000, the bound the trim keeps every 30 seconds, and the answer is one JSON record per line rather than the array httpkit.StreamList writes",
 	"GET /pfed/api/v1/jpd":                                      "the followers are read through the Grid JPD view, which collects and orders every JPD, and are then ordered by follower id; they are paired instances, bounded by pairing",
 	"GET /access/api/v1/system/federation":                      "each target is reported by its peer's Access URL, so the targets and then the paired peers are read before the first byte; targets are administrator configuration, one per paired peer at most",

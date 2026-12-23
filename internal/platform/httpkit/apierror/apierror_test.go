@@ -440,3 +440,54 @@ func TestUnitTerraformBackendEnvelope(t *testing.T) {
 		t.Fatalf("%d %v %s", rec.Code, rec.Header(), rec.Body)
 	}
 }
+
+// TestUnitSCIMProfile: ProfileSCIM writes RFC 7644's error body as
+// application/scim+json. status is a string, a scimType appears only for one
+// of the RFC's keywords and never for this project's own status symbols, and
+// the 401 challenge and Retry-After are kept (research 45 SR-04, P22 ruling
+// R17).
+func TestUnitSCIMProfile(t *testing.T) {
+	const schemas = `"schemas":["urn:ietf:params:scim:api:messages:2.0:Error"]`
+	for _, c := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{
+			"no scimType for a status symbol", New(http.StatusNotFound, "no such user"),
+			`{"detail":"no such user",` + schemas + `,"status":"404"}`,
+		},
+		{
+			"a keyword is the scimType", &Error{Status: http.StatusBadRequest, Code: "invalidFilter", Message: "bad filter"},
+			`{"detail":"bad filter",` + schemas + `,"scimType":"invalidFilter","status":"400"}`,
+		},
+		{
+			"uniqueness on a conflict", &Error{Status: http.StatusConflict, Code: "uniqueness", Message: "taken"},
+			`{"detail":"taken",` + schemas + `,"scimType":"uniqueness","status":"409"}`,
+		},
+		{
+			"an unknown code is not a scimType", &Error{Status: http.StatusBadRequest, Code: "sensitive", Message: "no"},
+			`{"detail":"no",` + schemas + `,"status":"400"}`,
+		},
+		{
+			"any other error is a 500", errors.New("store: disk"),
+			`{"detail":"internal error",` + schemas + `,"status":"500"}`,
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			Write(rec, ProfileSCIM, c.err)
+			if got := rec.Header().Get("Content-Type"); got != "application/scim+json" {
+				t.Errorf("Content-Type %q, want application/scim+json", got)
+			}
+			if got := strings.TrimSpace(rec.Body.String()); got != c.want {
+				t.Errorf("body %s, want %s", got, c.want)
+			}
+		})
+	}
+	rec := httptest.NewRecorder()
+	Write(rec, ProfileSCIM, &Error{Status: http.StatusUnauthorized, Message: "Authentication is required", RetryAfterSeconds: 7})
+	if rec.Header().Get("WWW-Authenticate") != BasicChallenge || rec.Header().Get("Retry-After") != "7" {
+		t.Errorf("headers %v, want the Basic challenge and Retry-After: 7", rec.Header())
+	}
+}

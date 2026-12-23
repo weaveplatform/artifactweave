@@ -483,9 +483,12 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   reads disabled with no provider, and Crowd and HTTP SSO keep their values, as their
   providers send nothing on delete; no response, log or data file holds either secret.
   This proves the settings, not sign-in, which the tickets above prove.
-- SCIM-02: planned. The four discovery documents, the `system:identities` check for each
-  of read, write and delete with its in-transaction recheck, and the SCIM error body on
-  every status under the SCIM prefix
+- SCIM-02: `TestAccSCIMDiscovery` (the four discovery documents against their golden
+  copies, on SQLite and PostgreSQL), `TestAccSCIMDiscoveryRefusals` and
+  `TestUnitSCIMAuthority` (the `system:identities` check for each of read, write and
+  delete, with its in-transaction recheck), `TestAccSCIMScopeTokenMinting` (only an
+  administrator gives the scope) and `TestAccSCIMErrorBody` with `TestUnitSCIMProfile`
+  (the SCIM error body on every status under the SCIM prefix)
   ([SCIM-02](https://github.com/weaveplatform/artifactweave/issues/2685)).
 - SCIM-03: planned. The filter and PATCH engine: every accepted form of SR-13 and SR-17,
   every refusal with its `scimType`, the four bounds of SR-20, and two fuzz targets

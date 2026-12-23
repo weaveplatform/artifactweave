@@ -1,0 +1,185 @@
+{
+  "Resources": [
+    {
+      "attributes": [
+        {
+          "caseExact": false,
+          "description": "Unique name of the user, compared without regard to case.",
+          "multiValued": false,
+          "mutability": "immutable",
+          "name": "userName",
+          "required": true,
+          "returned": "always",
+          "type": "string",
+          "uniqueness": "server"
+        },
+        {
+          "caseExact": false,
+          "description": "Whether the user is enabled.",
+          "multiValued": false,
+          "mutability": "readWrite",
+          "name": "active",
+          "required": false,
+          "returned": "default",
+          "type": "boolean",
+          "uniqueness": "none"
+        },
+        {
+          "caseExact": false,
+          "description": "Email addresses of the user; one is stored.",
+          "multiValued": true,
+          "mutability": "readWrite",
+          "name": "emails",
+          "required": true,
+          "returned": "default",
+          "subAttributes": [
+            {
+              "caseExact": false,
+              "description": "The email address.",
+              "multiValued": false,
+              "mutability": "readWrite",
+              "name": "value",
+              "required": true,
+              "returned": "default",
+              "type": "string",
+              "uniqueness": "none"
+            },
+            {
+              "caseExact": false,
+              "description": "Whether this is the primary address.",
+              "multiValued": false,
+              "mutability": "readWrite",
+              "name": "primary",
+              "required": false,
+              "returned": "default",
+              "type": "boolean",
+              "uniqueness": "none"
+            }
+          ],
+          "type": "complex",
+          "uniqueness": "none"
+        },
+        {
+          "caseExact": false,
+          "description": "Groups the user belongs to.",
+          "multiValued": true,
+          "mutability": "readOnly",
+          "name": "groups",
+          "required": false,
+          "returned": "default",
+          "subAttributes": [
+            {
+              "caseExact": true,
+              "description": "Name of the group.",
+              "multiValued": false,
+              "mutability": "readOnly",
+              "name": "value",
+              "required": false,
+              "returned": "default",
+              "type": "string",
+              "uniqueness": "none"
+            }
+          ],
+          "type": "complex",
+          "uniqueness": "none"
+        }
+      ],
+      "description": "User Account",
+      "id": "urn:ietf:params:scim:schemas:core:2.0:User",
+      "meta": {
+        "resourceType": "Schema"
+      },
+      "name": "User",
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:Schema"
+      ]
+    },
+    {
+      "attributes": [
+        {
+          "caseExact": true,
+          "description": "Unique name of the group, compared exactly.",
+          "multiValued": false,
+          "mutability": "immutable",
+          "name": "displayName",
+          "required": true,
+          "returned": "always",
+          "type": "string",
+          "uniqueness": "server"
+        },
+        {
+          "caseExact": true,
+          "description": "Description of the group.",
+          "multiValued": false,
+          "mutability": "readWrite",
+          "name": "description",
+          "required": false,
+          "returned": "default",
+          "type": "string",
+          "uniqueness": "none"
+        },
+        {
+          "caseExact": true,
+          "description": "Identifier the provisioning client gives the group.",
+          "multiValued": false,
+          "mutability": "readWrite",
+          "name": "externalId",
+          "required": false,
+          "returned": "default",
+          "type": "string",
+          "uniqueness": "none"
+        },
+        {
+          "caseExact": false,
+          "description": "Members of the group.",
+          "multiValued": true,
+          "mutability": "readWrite",
+          "name": "members",
+          "required": false,
+          "returned": "default",
+          "subAttributes": [
+            {
+              "caseExact": false,
+              "description": "User name of the member, compared without regard to case.",
+              "multiValued": false,
+              "mutability": "immutable",
+              "name": "value",
+              "required": true,
+              "returned": "default",
+              "type": "string",
+              "uniqueness": "none"
+            },
+            {
+              "caseExact": false,
+              "description": "Display name of the member, equal to its user name.",
+              "multiValued": false,
+              "mutability": "readOnly",
+              "name": "display",
+              "required": false,
+              "returned": "default",
+              "type": "string",
+              "uniqueness": "none"
+            }
+          ],
+          "type": "complex",
+          "uniqueness": "none"
+        }
+      ],
+      "description": "Group",
+      "id": "urn:ietf:params:scim:schemas:core:2.0:Group",
+      "meta": {
+        "resourceType": "Schema"
+      },
+      "name": "Group",
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:Schema"
+      ]
+    }
+  ],
+  "itemsPerPage": 2,
+  "schemas": [
+    "urn:ietf:params:scim:api:messages:2.0:ListResponse"
+  ],
+  "startIndex": 1,
+  "totalResults": 2
+}

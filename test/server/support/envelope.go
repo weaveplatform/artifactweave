@@ -35,6 +35,13 @@ func CheckEnvelope(profile apierror.Profile, status int, contentType string, bod
 		}
 		return nil
 	}
+	if profile == apierror.ProfileSCIM {
+		// RFC 7644 section 3.1 names this media type for every SCIM answer, and
+		// Entra requires it on all of them.
+		if media, _, err := mime.ParseMediaType(contentType); err != nil || media != "application/scim+json" {
+			return fmt.Errorf("%w: content type %q, want application/scim+json", ErrEnvelope, contentType)
+		}
+	}
 	var doc map[string]any
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.UseNumber()
@@ -132,6 +139,7 @@ var envelopeShapes = map[apierror.Profile]func(map[string]any, int) error{
 	),
 	apierror.ProfileAPM:           problemShape,
 	apierror.ProfileSwiftRegistry: problemShape,
+	apierror.ProfileSCIM:          scimShape,
 	apierror.ProfilePub: object(field{name: "error", check: func(v any, status int) error {
 		inner, ok := v.(map[string]any)
 		if !ok {
@@ -140,6 +148,25 @@ var envelopeShapes = map[apierror.Profile]func(map[string]any, int) error{
 		return object(field{name: "code", check: str}, field{name: "message", check: str})(inner, status)
 	}}),
 }
+
+// scimShape is the RFC 7644 section 3.12 error body: the error schema URN,
+// the status as a string, and a scimType only as a string.
+var scimShape = object(
+	field{name: "schemas", check: list(func(v any, _ int) error {
+		if v != "urn:ietf:params:scim:api:messages:2.0:Error" {
+			return fmt.Errorf("schema %v, want the SCIM error URN", v)
+		}
+		return nil
+	})},
+	field{name: "status", check: func(v any, status int) error {
+		if s, ok := v.(string); !ok || s != strconv.Itoa(status) {
+			return fmt.Errorf("status %v, want the string %q", v, strconv.Itoa(status))
+		}
+		return nil
+	}},
+	field{name: "detail", check: str},
+	field{name: "scimType", optional: true, check: nonEmpty},
+)
 
 // problemShape is RFC 7807 problem JSON as the APM and Swift profiles
 // render it.

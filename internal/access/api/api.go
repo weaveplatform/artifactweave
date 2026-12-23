@@ -37,6 +37,9 @@ type API struct {
 	MFA MFA
 	// MFAPage is the enrolment page; nil while native login is not
 	// enabled, since the page is served beside the approval page.
-	MFAPage  MFAPage
+	MFAPage MFAPage
+	// SCIM is SCIM 2.0 provisioning (P22): its authorization and discovery
+	// documents; nil without an authenticator, since every call is authorized.
+	SCIM     SCIM
 	Settings Settings
 }

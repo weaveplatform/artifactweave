@@ -7,6 +7,42 @@
 # (administration-jfrog-platform-rest-apis and administration-jfrog-platform-aws-iam-api
 # families); the prose is ours.
 components:
+  responses:
+    ScimServiceUnavailable:
+      description: >-
+        Admission or restriction storage is briefly unavailable; the body carries the SCIM error
+        body. Wait for `Retry-After` before retrying. `RateLimit` and `RateLimit-Policy` are
+        present when the answer follows admission.
+      x-artifactweave-extension: true
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+        RateLimit:
+          $ref: '#/components/headers/RateLimit'
+        RateLimit-Policy:
+          $ref: '#/components/headers/RateLimitPolicy'
+      content:
+        application/scim+json:
+          schema:
+            $ref: '#/components/schemas/ScimError'
+    ScimTooManyRequests:
+      description: >-
+        A request limit refused the request: a rate allowance or a concurrency permit; the body
+        carries the SCIM error body. Wait for `Retry-After` before retrying. `RateLimit` and
+        `RateLimit-Policy` report the allowance; they are absent when the process's concurrency
+        permits refused the request before any allowance was evaluated.
+      x-artifactweave-extension: true
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+        RateLimit:
+          $ref: '#/components/headers/RateLimit'
+        RateLimit-Policy:
+          $ref: '#/components/headers/RateLimitPolicy'
+      content:
+        application/scim+json:
+          schema:
+            $ref: '#/components/schemas/ScimError'
   schemas:
     AwsIamRoleAssignment:
       description: Maps one user to the AWS IAM role their AWS credentials must assume. Not supported.
@@ -923,7 +959,7 @@ components:
           type: array
       type: object
     ScimResourceTypeListResponse:
-      description: A SCIM 2.0 list response of resource types. Not supported.
+      description: A SCIM 2.0 list response of resource types.
       properties:
         Resources:
           description: Optional within this object. The resource types the endpoint supports, User and Group.
@@ -3637,7 +3673,7 @@ paths:
       x-cost: expensive
   /api/v1/scim/v2/Groups:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Not implemented; answers 501 in the SCIM error body.
       operationId: getScimGroups
       parameters:
       - description: Optional query parameter. SCIM filter expression that selects resources.
@@ -3669,22 +3705,26 @@ paths:
           description: Not returned.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:r`.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
         '501':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: 'Always returned: SCIM provisioning is not implemented.'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
       summary: List SCIM groups (not supported)
       tags:
       - scim
@@ -3699,7 +3739,7 @@ paths:
         size: count
       x-pagination-next: link
     post:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Not implemented; answers 501 in the SCIM error body.
       operationId: createScimGroup
       requestBody:
         content:
@@ -3717,34 +3757,38 @@ paths:
           description: Not returned.
         '400':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The body or a parameter is invalid.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:w`.
         '409':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: A resource with that name already exists.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
         '501':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: 'Always returned: SCIM provisioning is not implemented.'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
       summary: Create a SCIM group (not supported)
       tags:
       - scim
@@ -3757,7 +3801,7 @@ paths:
       x-cost: expensive
   /api/v1/scim/v2/Groups/{groupName}:
     delete:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Not implemented; answers 501 in the SCIM error body.
       operationId: deleteScimGroup
       parameters:
       - description: Required path parameter. Name of the SCIM group.
@@ -3771,28 +3815,32 @@ paths:
           description: Not returned.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:d`.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The named resource does not exist.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
         '501':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: 'Always returned: SCIM provisioning is not implemented.'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
       summary: Delete a SCIM group (not supported)
       tags:
       - scim
@@ -3804,7 +3852,7 @@ paths:
       - path:groupName
       x-cost: expensive
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Not implemented; answers 501 in the SCIM error body.
       operationId: getScimGroupByName
       parameters:
       - description: Required path parameter. Name of the SCIM group.
@@ -3827,28 +3875,32 @@ paths:
           description: Not returned.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The named resource does not exist.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
         '501':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: 'Always returned: SCIM provisioning is not implemented.'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
       summary: Get a SCIM group (not supported)
       tags:
       - scim
@@ -3858,7 +3910,7 @@ paths:
       x-idempotency: safe
       x-cost: ordinary
     patch:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Not implemented; answers 501 in the SCIM error body.
       operationId: patchScimGroup
       parameters:
       - description: Required path parameter. Name of the SCIM group.
@@ -3885,34 +3937,38 @@ paths:
           description: Not returned.
         '400':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The body or a parameter is invalid.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:w`.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The named resource does not exist.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
         '501':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: 'Always returned: SCIM provisioning is not implemented.'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
       summary: Patch a SCIM group (not supported)
       tags:
       - scim
@@ -3924,7 +3980,7 @@ paths:
       - path:groupName
       x-cost: expensive
     put:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Not implemented; answers 501 in the SCIM error body.
       operationId: updateScimGroup
       parameters:
       - description: Required path parameter. Name of the SCIM group.
@@ -3949,34 +4005,38 @@ paths:
           description: Not returned.
         '400':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The body or a parameter is invalid.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:w`.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The named resource does not exist.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
         '501':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: 'Always returned: SCIM provisioning is not implemented.'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
       summary: Replace a SCIM group (not supported)
       tags:
       - scim
@@ -3989,7 +4049,7 @@ paths:
       x-cost: expensive
   /api/v1/scim/v2/ResourceTypes:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns the SCIM resource types, User and Group. For administrators and tokens scoped `system:identities:r`.
       operationId: getScimResourceTypes
       responses:
         '200':
@@ -3997,38 +4057,34 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimResourceTypeListResponse'
-          description: Not returned.
+          description: The resource types, as a SCIM list response.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:r`.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: List SCIM resource types (not supported)
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: List SCIM resource types
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimresourcetypes.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
       x-pagination: complete
       x-pagination-next: none
   /api/v1/scim/v2/Schemas:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns the SCIM schema definitions of the User and Group resources. For administrators and tokens scoped `system:identities:r`.
       operationId: getScimSchemas
       responses:
         '200':
@@ -4036,38 +4092,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ScimSchemaListResponse'
-          description: Not returned.
+          description: The schema definitions, as a SCIM list response.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:r`.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: List SCIM schemas (not supported)
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: List SCIM schemas
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimschemas.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
       x-pagination: complete
       x-pagination-next: none
   /api/v1/scim/v2/Schemas/{schemaId}:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns one SCIM schema definition by its URN. For administrators and tokens scoped `system:identities:r`.
       operationId: getScimSchemaById
       parameters:
       - description: Required path parameter. URN of the SCIM schema.
@@ -4082,42 +4134,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ScimSchema'
-          description: Not returned.
+          description: The schema definition.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The named resource does not exist.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: Get a SCIM schema (not supported)
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: Get a SCIM schema
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimschemabyid.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
   /api/v1/scim/v2/ServiceProviderConfig:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns what the SCIM endpoint supports. For administrators and tokens scoped `system:identities:r`.
       operationId: getScimServiceProviderConfig
       responses:
         '200':
@@ -4125,36 +4173,32 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimServiceProviderConfig'
-          description: Not returned.
+          description: The service provider configuration.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:r`.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: Get the SCIM service provider configuration (not supported)
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: Get the SCIM service provider configuration
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimserviceproviderconfig.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
   /api/v1/scim/v2/Users:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Not implemented; answers 501 in the SCIM error body.
       operationId: getScimUsers
       parameters:
       - description: Optional query parameter. SCIM filter expression that selects resources.
@@ -4186,22 +4230,26 @@ paths:
           description: Not returned.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:r`.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
         '501':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: 'Always returned: SCIM provisioning is not implemented.'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
       summary: List SCIM users (not supported)
       tags:
       - scim
@@ -4216,7 +4264,7 @@ paths:
         size: count
       x-pagination-next: link
     post:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Not implemented; answers 501 in the SCIM error body.
       operationId: createScimUser
       requestBody:
         content:
@@ -4234,34 +4282,38 @@ paths:
           description: Not returned.
         '400':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The body or a parameter is invalid.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:w`.
         '409':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: A resource with that name already exists.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
         '501':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: 'Always returned: SCIM provisioning is not implemented.'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
       summary: Create a SCIM user (not supported)
       tags:
       - scim
@@ -4274,7 +4326,7 @@ paths:
       x-cost: expensive
   /api/v1/scim/v2/Users/{username}:
     delete:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Not implemented; answers 501 in the SCIM error body.
       operationId: deleteScimUser
       parameters:
       - description: Required path parameter. Username the operation applies to.
@@ -4288,28 +4340,32 @@ paths:
           description: Not returned.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:d`.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The named resource does not exist.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
         '501':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: 'Always returned: SCIM provisioning is not implemented.'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
       summary: Delete a SCIM user (not supported)
       tags:
       - scim
@@ -4321,7 +4377,7 @@ paths:
       - path:username
       x-cost: expensive
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Not implemented; answers 501 in the SCIM error body.
       operationId: getScimUserByUsername
       parameters:
       - description: Required path parameter. Username the operation applies to.
@@ -4344,28 +4400,32 @@ paths:
           description: Not returned.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The named resource does not exist.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
         '501':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: 'Always returned: SCIM provisioning is not implemented.'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
       summary: Get a SCIM user (not supported)
       tags:
       - scim
@@ -4375,7 +4435,7 @@ paths:
       x-idempotency: safe
       x-cost: ordinary
     patch:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Not implemented; answers 501 in the SCIM error body.
       operationId: patchScimUser
       parameters:
       - description: Required path parameter. Username the operation applies to.
@@ -4400,34 +4460,38 @@ paths:
           description: Not returned.
         '400':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The body or a parameter is invalid.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:w`.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The named resource does not exist.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
         '501':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: 'Always returned: SCIM provisioning is not implemented.'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
       summary: Patch a SCIM user (not supported)
       tags:
       - scim
@@ -4439,7 +4503,7 @@ paths:
       - path:username
       x-cost: expensive
     put:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Not implemented; answers 501 in the SCIM error body.
       operationId: updateScimUser
       parameters:
       - description: Required path parameter. Username the operation applies to.
@@ -4464,34 +4528,38 @@ paths:
           description: Not returned.
         '400':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The body or a parameter is invalid.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
         '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The caller is not an administrator and holds no token scoped `system:identities:w`.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The named resource does not exist.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
         '501':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: 'Always returned: SCIM provisioning is not implemented.'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
       summary: Replace a SCIM user (not supported)
       tags:
       - scim

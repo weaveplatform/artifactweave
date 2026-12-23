@@ -143,7 +143,10 @@ documents a switch that turns the SCIM routes on or off: access is by scope alon
 is P22 ruling R1 **(Vendor, by the absence of any such setting on the pages read)**. The
 one SCIM configuration key, `scim.sign_in_provider`, is
 [LIFE-01a](https://github.com/weaveplatform/artifactweave/issues/2689)'s and gates
-sign-in, not these routes. The check is planned (SCIM-02).
+sign-in, not these routes. `TestUnitSCIMAuthority` proves the check
+for each action and its recheck inside a write, `TestAccSCIMDiscoveryRefusals` the
+refusals on the served routes, and `TestAccSCIMScopeTokenMinting` that only an
+administrator gives the scope.
 
 **Media types (SR-03).** A SCIM client sends `application/scim+json` and a server
 should also accept `application/json` **(RFC 7644 §3.1)**. Both are accepted:
@@ -549,8 +552,9 @@ ones of SR-06 and SR-14:
 
 `id`, `meta` and `schemas` are the common attributes of RFC 7643 §3.1 and are not listed
 in a schema definition, as in the RFC's own definitions (§8.7.1). `externalId` is listed
-for a group because this server stores it there and does not store it for a user. The
-documents and their golden copies are planned (SCIM-02).
+for a group because this server stores it there and does not store it for a user. `TestAccSCIMDiscovery`
+compares the four documents with the golden copies under
+`test/server/access/testdata/scim/`.
 
 ## Errors
 
@@ -585,8 +589,8 @@ the 429 and 503 their `Retry-After`.
 | `tooMany` | 400 | defined by RFC 7644 §3.12 and listed for completeness; no operation answers it (SR-20) |
 
 A 401, a 403 (the scope check of SR-02 and the protected principals of SR-12), a 404, a
-413, a 429, a 501 and a 503 carry no `scimType`. The body is planned (SCIM-02); the
-constants are planned (SCIM-03).
+413, a 429, a 501 and a 503 carry no `scimType`. `TestAccSCIMErrorBody` and
+`TestUnitSCIMProfile` prove the body; the constants are planned (SCIM-03).
 
 ## Provisioning clients
 

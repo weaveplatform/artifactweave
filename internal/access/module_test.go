@@ -117,8 +117,8 @@ func TestUnitNew(t *testing.T) {
 		t.Fatal(err)
 	}
 	api := m.API()
-	if unset := contracts(api); !reflect.DeepEqual(unset, []string{"Authenticator", "Tokens", "TokenKeys", "NativeLogin", "External", "MFA", "MFAPage"}) {
-		t.Errorf("without services, nil contracts = %v; want [Authenticator Tokens TokenKeys NativeLogin External MFA MFAPage]", unset)
+	if unset := contracts(api); !reflect.DeepEqual(unset, []string{"Authenticator", "Tokens", "TokenKeys", "NativeLogin", "External", "MFA", "MFAPage", "SCIM"}) {
+		t.Errorf("without services, nil contracts = %v; want [Authenticator Tokens TokenKeys NativeLogin External MFA MFAPage SCIM]", unset)
 	}
 	if api.Authenticator != nil || api.Tokens != nil {
 		t.Error("an absent service is a non-nil interface")

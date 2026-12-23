@@ -1922,7 +1922,7 @@ type ScimResourceType struct {
 	Schemas *[]string `json:"schemas,omitempty"`
 }
 
-// ScimResourceTypeListResponse A SCIM 2.0 list response of resource types. Not supported.
+// ScimResourceTypeListResponse A SCIM 2.0 list response of resource types.
 type ScimResourceTypeListResponse struct {
 	// Resources Optional within this object. The resource types the endpoint supports, User and Group.
 	Resources *[]ScimResourceType `json:"Resources,omitempty"`
@@ -2539,6 +2539,12 @@ type TokenId = string
 
 // Username defines model for username.
 type Username = string
+
+// ScimServiceUnavailable A SCIM 2.0 error response (RFC 7644 section 3.12).
+type ScimServiceUnavailable = ScimError
+
+// ScimTooManyRequests A SCIM 2.0 error response (RFC 7644 section 3.12).
+type ScimTooManyRequests = ScimError
 
 // ServiceUnavailable The Access error envelope used by every /access response.
 type ServiceUnavailable = ErrorResponse
@@ -4651,14 +4657,14 @@ type ClientInterface interface {
 
 	// GetScimGroups List SCIM groups (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Corresponds with GET /api/v1/scim/v2/Groups (the `GetScimGroups` operationId).
 	GetScimGroups(ctx context.Context, params *GetScimGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateScimGroupWithBody Create a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4667,7 +4673,7 @@ type ClientInterface interface {
 
 	// CreateScimGroupWithApplicationScimPlusJSONBody Create a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
@@ -4676,21 +4682,21 @@ type ClientInterface interface {
 
 	// DeleteScimGroup Delete a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Corresponds with DELETE /api/v1/scim/v2/Groups/{groupName} (the `DeleteScimGroup` operationId).
 	DeleteScimGroup(ctx context.Context, groupName string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetScimGroupByName Get a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Corresponds with GET /api/v1/scim/v2/Groups/{groupName} (the `GetScimGroupByName` operationId).
 	GetScimGroupByName(ctx context.Context, groupName string, params *GetScimGroupByNameParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PatchScimGroupWithBody Patch a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4699,7 +4705,7 @@ type ClientInterface interface {
 
 	// PatchScimGroupWithApplicationScimPlusJSONBody Patch a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
@@ -4708,7 +4714,7 @@ type ClientInterface interface {
 
 	// UpdateScimGroupWithBody Replace a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4717,51 +4723,51 @@ type ClientInterface interface {
 
 	// UpdateScimGroupWithApplicationScimPlusJSONBody Replace a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
 	// Corresponds with PUT /api/v1/scim/v2/Groups/{groupName} (the `UpdateScimGroup` operationId).
 	UpdateScimGroupWithApplicationScimPlusJSONBody(ctx context.Context, groupName string, body UpdateScimGroupApplicationScimPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetScimResourceTypes List SCIM resource types (not supported)
+	// GetScimResourceTypes List SCIM resource types
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns the SCIM resource types, User and Group. For administrators and tokens scoped `system:identities:r`.
 	//
 	// Corresponds with GET /api/v1/scim/v2/ResourceTypes (the `GetScimResourceTypes` operationId).
 	GetScimResourceTypes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetScimSchemas List SCIM schemas (not supported)
+	// GetScimSchemas List SCIM schemas
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns the SCIM schema definitions of the User and Group resources. For administrators and tokens scoped `system:identities:r`.
 	//
 	// Corresponds with GET /api/v1/scim/v2/Schemas (the `GetScimSchemas` operationId).
 	GetScimSchemas(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetScimSchemaById Get a SCIM schema (not supported)
+	// GetScimSchemaById Get a SCIM schema
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns one SCIM schema definition by its URN. For administrators and tokens scoped `system:identities:r`.
 	//
 	// Corresponds with GET /api/v1/scim/v2/Schemas/{schemaId} (the `GetScimSchemaById` operationId).
 	GetScimSchemaById(ctx context.Context, schemaId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetScimServiceProviderConfig Get the SCIM service provider configuration (not supported)
+	// GetScimServiceProviderConfig Get the SCIM service provider configuration
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns what the SCIM endpoint supports. For administrators and tokens scoped `system:identities:r`.
 	//
 	// Corresponds with GET /api/v1/scim/v2/ServiceProviderConfig (the `GetScimServiceProviderConfig` operationId).
 	GetScimServiceProviderConfig(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetScimUsers List SCIM users (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Corresponds with GET /api/v1/scim/v2/Users (the `GetScimUsers` operationId).
 	GetScimUsers(ctx context.Context, params *GetScimUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateScimUserWithBody Create a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4770,7 +4776,7 @@ type ClientInterface interface {
 
 	// CreateScimUserWithApplicationScimPlusJSONBody Create a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
@@ -4779,21 +4785,21 @@ type ClientInterface interface {
 
 	// DeleteScimUser Delete a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Corresponds with DELETE /api/v1/scim/v2/Users/{username} (the `DeleteScimUser` operationId).
 	DeleteScimUser(ctx context.Context, username string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetScimUserByUsername Get a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Corresponds with GET /api/v1/scim/v2/Users/{username} (the `GetScimUserByUsername` operationId).
 	GetScimUserByUsername(ctx context.Context, username string, params *GetScimUserByUsernameParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PatchScimUserWithBody Patch a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4802,7 +4808,7 @@ type ClientInterface interface {
 
 	// PatchScimUserWithApplicationScimPlusJSONBody Patch a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
@@ -4811,7 +4817,7 @@ type ClientInterface interface {
 
 	// UpdateScimUserWithBody Replace a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4820,7 +4826,7 @@ type ClientInterface interface {
 
 	// UpdateScimUserWithApplicationScimPlusJSONBody Replace a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
@@ -7692,7 +7698,7 @@ func (c *Client) UpdateSamlSetting(ctx context.Context, name string, body Update
 
 // GetScimGroups List SCIM groups (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Corresponds with GET /api/v1/scim/v2/Groups (the `GetScimGroups` operationId).
 func (c *Client) GetScimGroups(ctx context.Context, params *GetScimGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7709,7 +7715,7 @@ func (c *Client) GetScimGroups(ctx context.Context, params *GetScimGroupsParams,
 
 // CreateScimGroupWithBody Create a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7728,7 +7734,7 @@ func (c *Client) CreateScimGroupWithBody(ctx context.Context, contentType string
 
 // CreateScimGroupWithApplicationScimPlusJSONBody Create a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -7747,7 +7753,7 @@ func (c *Client) CreateScimGroupWithApplicationScimPlusJSONBody(ctx context.Cont
 
 // DeleteScimGroup Delete a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Corresponds with DELETE /api/v1/scim/v2/Groups/{groupName} (the `DeleteScimGroup` operationId).
 func (c *Client) DeleteScimGroup(ctx context.Context, groupName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7764,7 +7770,7 @@ func (c *Client) DeleteScimGroup(ctx context.Context, groupName string, reqEdito
 
 // GetScimGroupByName Get a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Corresponds with GET /api/v1/scim/v2/Groups/{groupName} (the `GetScimGroupByName` operationId).
 func (c *Client) GetScimGroupByName(ctx context.Context, groupName string, params *GetScimGroupByNameParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7781,7 +7787,7 @@ func (c *Client) GetScimGroupByName(ctx context.Context, groupName string, param
 
 // PatchScimGroupWithBody Patch a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7800,7 +7806,7 @@ func (c *Client) PatchScimGroupWithBody(ctx context.Context, groupName string, c
 
 // PatchScimGroupWithApplicationScimPlusJSONBody Patch a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -7819,7 +7825,7 @@ func (c *Client) PatchScimGroupWithApplicationScimPlusJSONBody(ctx context.Conte
 
 // UpdateScimGroupWithBody Replace a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7838,7 +7844,7 @@ func (c *Client) UpdateScimGroupWithBody(ctx context.Context, groupName string, 
 
 // UpdateScimGroupWithApplicationScimPlusJSONBody Replace a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -7855,9 +7861,9 @@ func (c *Client) UpdateScimGroupWithApplicationScimPlusJSONBody(ctx context.Cont
 	return c.Client.Do(req)
 }
 
-// GetScimResourceTypes List SCIM resource types (not supported)
+// GetScimResourceTypes List SCIM resource types
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns the SCIM resource types, User and Group. For administrators and tokens scoped `system:identities:r`.
 //
 // Corresponds with GET /api/v1/scim/v2/ResourceTypes (the `GetScimResourceTypes` operationId).
 func (c *Client) GetScimResourceTypes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7872,9 +7878,9 @@ func (c *Client) GetScimResourceTypes(ctx context.Context, reqEditors ...Request
 	return c.Client.Do(req)
 }
 
-// GetScimSchemas List SCIM schemas (not supported)
+// GetScimSchemas List SCIM schemas
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns the SCIM schema definitions of the User and Group resources. For administrators and tokens scoped `system:identities:r`.
 //
 // Corresponds with GET /api/v1/scim/v2/Schemas (the `GetScimSchemas` operationId).
 func (c *Client) GetScimSchemas(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7889,9 +7895,9 @@ func (c *Client) GetScimSchemas(ctx context.Context, reqEditors ...RequestEditor
 	return c.Client.Do(req)
 }
 
-// GetScimSchemaById Get a SCIM schema (not supported)
+// GetScimSchemaById Get a SCIM schema
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns one SCIM schema definition by its URN. For administrators and tokens scoped `system:identities:r`.
 //
 // Corresponds with GET /api/v1/scim/v2/Schemas/{schemaId} (the `GetScimSchemaById` operationId).
 func (c *Client) GetScimSchemaById(ctx context.Context, schemaId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7906,9 +7912,9 @@ func (c *Client) GetScimSchemaById(ctx context.Context, schemaId string, reqEdit
 	return c.Client.Do(req)
 }
 
-// GetScimServiceProviderConfig Get the SCIM service provider configuration (not supported)
+// GetScimServiceProviderConfig Get the SCIM service provider configuration
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns what the SCIM endpoint supports. For administrators and tokens scoped `system:identities:r`.
 //
 // Corresponds with GET /api/v1/scim/v2/ServiceProviderConfig (the `GetScimServiceProviderConfig` operationId).
 func (c *Client) GetScimServiceProviderConfig(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7925,7 +7931,7 @@ func (c *Client) GetScimServiceProviderConfig(ctx context.Context, reqEditors ..
 
 // GetScimUsers List SCIM users (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Corresponds with GET /api/v1/scim/v2/Users (the `GetScimUsers` operationId).
 func (c *Client) GetScimUsers(ctx context.Context, params *GetScimUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7942,7 +7948,7 @@ func (c *Client) GetScimUsers(ctx context.Context, params *GetScimUsersParams, r
 
 // CreateScimUserWithBody Create a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7961,7 +7967,7 @@ func (c *Client) CreateScimUserWithBody(ctx context.Context, contentType string,
 
 // CreateScimUserWithApplicationScimPlusJSONBody Create a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -7980,7 +7986,7 @@ func (c *Client) CreateScimUserWithApplicationScimPlusJSONBody(ctx context.Conte
 
 // DeleteScimUser Delete a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Corresponds with DELETE /api/v1/scim/v2/Users/{username} (the `DeleteScimUser` operationId).
 func (c *Client) DeleteScimUser(ctx context.Context, username string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7997,7 +8003,7 @@ func (c *Client) DeleteScimUser(ctx context.Context, username string, reqEditors
 
 // GetScimUserByUsername Get a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Corresponds with GET /api/v1/scim/v2/Users/{username} (the `GetScimUserByUsername` operationId).
 func (c *Client) GetScimUserByUsername(ctx context.Context, username string, params *GetScimUserByUsernameParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8014,7 +8020,7 @@ func (c *Client) GetScimUserByUsername(ctx context.Context, username string, par
 
 // PatchScimUserWithBody Patch a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes any type of body and a specified content type.
 //
@@ -8033,7 +8039,7 @@ func (c *Client) PatchScimUserWithBody(ctx context.Context, username string, con
 
 // PatchScimUserWithApplicationScimPlusJSONBody Patch a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -8052,7 +8058,7 @@ func (c *Client) PatchScimUserWithApplicationScimPlusJSONBody(ctx context.Contex
 
 // UpdateScimUserWithBody Replace a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes any type of body and a specified content type.
 //
@@ -8071,7 +8077,7 @@ func (c *Client) UpdateScimUserWithBody(ctx context.Context, username string, co
 
 // UpdateScimUserWithApplicationScimPlusJSONBody Replace a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -17030,7 +17036,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetScimGroupsWithResponse List SCIM groups (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17039,7 +17045,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateScimGroupWithBodyWithResponse Create a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17048,7 +17054,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateScimGroupWithApplicationScimPlusJSONBodyWithResponse Create a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17057,7 +17063,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteScimGroupWithResponse Delete a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17066,7 +17072,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetScimGroupByNameWithResponse Get a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17075,7 +17081,7 @@ type ClientWithResponsesInterface interface {
 
 	// PatchScimGroupWithBodyWithResponse Patch a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17084,7 +17090,7 @@ type ClientWithResponsesInterface interface {
 
 	// PatchScimGroupWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17093,7 +17099,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScimGroupWithBodyWithResponse Replace a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17102,43 +17108,43 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScimGroupWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM group (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /api/v1/scim/v2/Groups/{groupName} (the `UpdateScimGroup` operationId).
 	UpdateScimGroupWithApplicationScimPlusJSONBodyWithResponse(ctx context.Context, groupName string, body UpdateScimGroupApplicationScimPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateScimGroupResponse, error)
 
-	// GetScimResourceTypesWithResponse List SCIM resource types (not supported)
+	// GetScimResourceTypesWithResponse List SCIM resource types
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns the SCIM resource types, User and Group. For administrators and tokens scoped `system:identities:r`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/scim/v2/ResourceTypes (the `GetScimResourceTypes` operationId).
 	GetScimResourceTypesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetScimResourceTypesResponse, error)
 
-	// GetScimSchemasWithResponse List SCIM schemas (not supported)
+	// GetScimSchemasWithResponse List SCIM schemas
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns the SCIM schema definitions of the User and Group resources. For administrators and tokens scoped `system:identities:r`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/scim/v2/Schemas (the `GetScimSchemas` operationId).
 	GetScimSchemasWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetScimSchemasResponse, error)
 
-	// GetScimSchemaByIdWithResponse Get a SCIM schema (not supported)
+	// GetScimSchemaByIdWithResponse Get a SCIM schema
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns one SCIM schema definition by its URN. For administrators and tokens scoped `system:identities:r`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/scim/v2/Schemas/{schemaId} (the `GetScimSchemaById` operationId).
 	GetScimSchemaByIdWithResponse(ctx context.Context, schemaId string, reqEditors ...RequestEditorFn) (*GetScimSchemaByIdResponse, error)
 
-	// GetScimServiceProviderConfigWithResponse Get the SCIM service provider configuration (not supported)
+	// GetScimServiceProviderConfigWithResponse Get the SCIM service provider configuration
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Returns what the SCIM endpoint supports. For administrators and tokens scoped `system:identities:r`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17147,7 +17153,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetScimUsersWithResponse List SCIM users (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17156,7 +17162,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateScimUserWithBodyWithResponse Create a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17165,7 +17171,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateScimUserWithApplicationScimPlusJSONBodyWithResponse Create a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17174,7 +17180,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteScimUserWithResponse Delete a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17183,7 +17189,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetScimUserByUsernameWithResponse Get a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17192,7 +17198,7 @@ type ClientWithResponsesInterface interface {
 
 	// PatchScimUserWithBodyWithResponse Patch a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17201,7 +17207,7 @@ type ClientWithResponsesInterface interface {
 
 	// PatchScimUserWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17210,7 +17216,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScimUserWithBodyWithResponse Replace a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17219,7 +17225,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScimUserWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM user (not supported)
 	//
-	// Not implemented; answers 501 in the Access error envelope.
+	// Not implemented; answers 501 in the SCIM error body.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26271,16 +26277,16 @@ type GetScimGroupsResponse struct {
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
 	ApplicationscimJSON200 *ScimGroupListResponse
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
+	ApplicationscimJSON501 *ScimError
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetScimGroupsResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -26292,29 +26298,29 @@ func (r GetScimGroupsResponse) GetApplicationscimJSON200() *ScimGroupListRespons
 	return r.ApplicationscimJSON200
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r GetScimGroupsResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r GetScimGroupsResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GetScimGroupsResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r GetScimGroupsResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r GetScimGroupsResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r GetScimGroupsResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetScimGroupsResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
+// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
+func (r GetScimGroupsResponse) GetApplicationscimJSON501() *ScimError {
+	return r.ApplicationscimJSON501
 }
 
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GetScimGroupsResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r GetScimGroupsResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -26365,20 +26371,20 @@ type CreateScimGroupResponse struct {
 	HTTPResponse *http.Response
 	// ApplicationscimJSON201 the response for an HTTP 201 `application/scim+json` response
 	ApplicationscimJSON201 *ScimGroup
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *ErrorResponse
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON400 the response for an HTTP 400 `application/scim+json` response
+	ApplicationscimJSON400 *ScimError
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON409 the response for an HTTP 409 `application/scim+json` response
+	ApplicationscimJSON409 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
+	ApplicationscimJSON501 *ScimError
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CreateScimGroupResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -26390,39 +26396,39 @@ func (r CreateScimGroupResponse) GetApplicationscimJSON201() *ScimGroup {
 	return r.ApplicationscimJSON201
 }
 
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CreateScimGroupResponse) GetJSON400() *ErrorResponse {
-	return r.JSON400
+// GetApplicationscimJSON400 returns the response for an HTTP 400 `application/scim+json` response
+func (r CreateScimGroupResponse) GetApplicationscimJSON400() *ScimError {
+	return r.ApplicationscimJSON400
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r CreateScimGroupResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r CreateScimGroupResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r CreateScimGroupResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r CreateScimGroupResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CreateScimGroupResponse) GetJSON409() *ErrorResponse {
-	return r.JSON409
+// GetApplicationscimJSON409 returns the response for an HTTP 409 `application/scim+json` response
+func (r CreateScimGroupResponse) GetApplicationscimJSON409() *ScimError {
+	return r.ApplicationscimJSON409
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r CreateScimGroupResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r CreateScimGroupResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r CreateScimGroupResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
+// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
+func (r CreateScimGroupResponse) GetApplicationscimJSON501() *ScimError {
+	return r.ApplicationscimJSON501
 }
 
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CreateScimGroupResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r CreateScimGroupResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -26471,52 +26477,52 @@ type DeleteScimGroupResponse503Headers struct {
 type DeleteScimGroupResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON404 the response for an HTTP 404 `application/scim+json` response
+	ApplicationscimJSON404 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
+	ApplicationscimJSON501 *ScimError
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *DeleteScimGroupResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *DeleteScimGroupResponse503Headers
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r DeleteScimGroupResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r DeleteScimGroupResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r DeleteScimGroupResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r DeleteScimGroupResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r DeleteScimGroupResponse) GetJSON404() *ErrorResponse {
-	return r.JSON404
+// GetApplicationscimJSON404 returns the response for an HTTP 404 `application/scim+json` response
+func (r DeleteScimGroupResponse) GetApplicationscimJSON404() *ScimError {
+	return r.ApplicationscimJSON404
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r DeleteScimGroupResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r DeleteScimGroupResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r DeleteScimGroupResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
+// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
+func (r DeleteScimGroupResponse) GetApplicationscimJSON501() *ScimError {
+	return r.ApplicationscimJSON501
 }
 
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r DeleteScimGroupResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r DeleteScimGroupResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -26567,18 +26573,18 @@ type GetScimGroupByNameResponse struct {
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
 	ApplicationscimJSON200 *ScimGroup
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON404 the response for an HTTP 404 `application/scim+json` response
+	ApplicationscimJSON404 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
+	ApplicationscimJSON501 *ScimError
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetScimGroupByNameResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -26590,34 +26596,34 @@ func (r GetScimGroupByNameResponse) GetApplicationscimJSON200() *ScimGroup {
 	return r.ApplicationscimJSON200
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r GetScimGroupByNameResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r GetScimGroupByNameResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GetScimGroupByNameResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r GetScimGroupByNameResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r GetScimGroupByNameResponse) GetJSON404() *ErrorResponse {
-	return r.JSON404
+// GetApplicationscimJSON404 returns the response for an HTTP 404 `application/scim+json` response
+func (r GetScimGroupByNameResponse) GetApplicationscimJSON404() *ScimError {
+	return r.ApplicationscimJSON404
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r GetScimGroupByNameResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r GetScimGroupByNameResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetScimGroupByNameResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
+// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
+func (r GetScimGroupByNameResponse) GetApplicationscimJSON501() *ScimError {
+	return r.ApplicationscimJSON501
 }
 
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GetScimGroupByNameResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r GetScimGroupByNameResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -26668,20 +26674,20 @@ type PatchScimGroupResponse struct {
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
 	ApplicationscimJSON200 *ScimGroup
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *ErrorResponse
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON400 the response for an HTTP 400 `application/scim+json` response
+	ApplicationscimJSON400 *ScimError
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON404 the response for an HTTP 404 `application/scim+json` response
+	ApplicationscimJSON404 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
+	ApplicationscimJSON501 *ScimError
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *PatchScimGroupResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -26693,39 +26699,39 @@ func (r PatchScimGroupResponse) GetApplicationscimJSON200() *ScimGroup {
 	return r.ApplicationscimJSON200
 }
 
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PatchScimGroupResponse) GetJSON400() *ErrorResponse {
-	return r.JSON400
+// GetApplicationscimJSON400 returns the response for an HTTP 400 `application/scim+json` response
+func (r PatchScimGroupResponse) GetApplicationscimJSON400() *ScimError {
+	return r.ApplicationscimJSON400
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r PatchScimGroupResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r PatchScimGroupResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r PatchScimGroupResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r PatchScimGroupResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r PatchScimGroupResponse) GetJSON404() *ErrorResponse {
-	return r.JSON404
+// GetApplicationscimJSON404 returns the response for an HTTP 404 `application/scim+json` response
+func (r PatchScimGroupResponse) GetApplicationscimJSON404() *ScimError {
+	return r.ApplicationscimJSON404
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r PatchScimGroupResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r PatchScimGroupResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r PatchScimGroupResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
+// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
+func (r PatchScimGroupResponse) GetApplicationscimJSON501() *ScimError {
+	return r.ApplicationscimJSON501
 }
 
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r PatchScimGroupResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r PatchScimGroupResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -26776,20 +26782,20 @@ type UpdateScimGroupResponse struct {
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
 	ApplicationscimJSON200 *ScimGroup
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *ErrorResponse
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON400 the response for an HTTP 400 `application/scim+json` response
+	ApplicationscimJSON400 *ScimError
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON404 the response for an HTTP 404 `application/scim+json` response
+	ApplicationscimJSON404 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
+	ApplicationscimJSON501 *ScimError
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *UpdateScimGroupResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -26801,39 +26807,39 @@ func (r UpdateScimGroupResponse) GetApplicationscimJSON200() *ScimGroup {
 	return r.ApplicationscimJSON200
 }
 
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r UpdateScimGroupResponse) GetJSON400() *ErrorResponse {
-	return r.JSON400
+// GetApplicationscimJSON400 returns the response for an HTTP 400 `application/scim+json` response
+func (r UpdateScimGroupResponse) GetApplicationscimJSON400() *ScimError {
+	return r.ApplicationscimJSON400
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r UpdateScimGroupResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r UpdateScimGroupResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r UpdateScimGroupResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r UpdateScimGroupResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r UpdateScimGroupResponse) GetJSON404() *ErrorResponse {
-	return r.JSON404
+// GetApplicationscimJSON404 returns the response for an HTTP 404 `application/scim+json` response
+func (r UpdateScimGroupResponse) GetApplicationscimJSON404() *ScimError {
+	return r.ApplicationscimJSON404
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r UpdateScimGroupResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r UpdateScimGroupResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r UpdateScimGroupResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
+// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
+func (r UpdateScimGroupResponse) GetApplicationscimJSON501() *ScimError {
+	return r.ApplicationscimJSON501
 }
 
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r UpdateScimGroupResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r UpdateScimGroupResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -26884,16 +26890,14 @@ type GetScimResourceTypesResponse struct {
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
 	ApplicationscimJSON200 *ScimResourceTypeListResponse
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetScimResourceTypesResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -26905,29 +26909,24 @@ func (r GetScimResourceTypesResponse) GetApplicationscimJSON200() *ScimResourceT
 	return r.ApplicationscimJSON200
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r GetScimResourceTypesResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r GetScimResourceTypesResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GetScimResourceTypesResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r GetScimResourceTypesResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r GetScimResourceTypesResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r GetScimResourceTypesResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetScimResourceTypesResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GetScimResourceTypesResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r GetScimResourceTypesResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -26978,16 +26977,14 @@ type GetScimSchemasResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ScimSchemaListResponse
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetScimSchemasResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -26999,29 +26996,24 @@ func (r GetScimSchemasResponse) GetJSON200() *ScimSchemaListResponse {
 	return r.JSON200
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r GetScimSchemasResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r GetScimSchemasResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GetScimSchemasResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r GetScimSchemasResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r GetScimSchemasResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r GetScimSchemasResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetScimSchemasResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GetScimSchemasResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r GetScimSchemasResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -27072,18 +27064,16 @@ type GetScimSchemaByIdResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ScimSchema
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON404 the response for an HTTP 404 `application/scim+json` response
+	ApplicationscimJSON404 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetScimSchemaByIdResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -27095,34 +27085,29 @@ func (r GetScimSchemaByIdResponse) GetJSON200() *ScimSchema {
 	return r.JSON200
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r GetScimSchemaByIdResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r GetScimSchemaByIdResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GetScimSchemaByIdResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r GetScimSchemaByIdResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r GetScimSchemaByIdResponse) GetJSON404() *ErrorResponse {
-	return r.JSON404
+// GetApplicationscimJSON404 returns the response for an HTTP 404 `application/scim+json` response
+func (r GetScimSchemaByIdResponse) GetApplicationscimJSON404() *ScimError {
+	return r.ApplicationscimJSON404
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r GetScimSchemaByIdResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r GetScimSchemaByIdResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetScimSchemaByIdResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GetScimSchemaByIdResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r GetScimSchemaByIdResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -27173,16 +27158,14 @@ type GetScimServiceProviderConfigResponse struct {
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
 	ApplicationscimJSON200 *ScimServiceProviderConfig
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetScimServiceProviderConfigResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -27194,29 +27177,24 @@ func (r GetScimServiceProviderConfigResponse) GetApplicationscimJSON200() *ScimS
 	return r.ApplicationscimJSON200
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r GetScimServiceProviderConfigResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r GetScimServiceProviderConfigResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GetScimServiceProviderConfigResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r GetScimServiceProviderConfigResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r GetScimServiceProviderConfigResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r GetScimServiceProviderConfigResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetScimServiceProviderConfigResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GetScimServiceProviderConfigResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r GetScimServiceProviderConfigResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -27267,16 +27245,16 @@ type GetScimUsersResponse struct {
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
 	ApplicationscimJSON200 *ScimUserListResponse
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
+	ApplicationscimJSON501 *ScimError
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetScimUsersResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -27288,29 +27266,29 @@ func (r GetScimUsersResponse) GetApplicationscimJSON200() *ScimUserListResponse 
 	return r.ApplicationscimJSON200
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r GetScimUsersResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r GetScimUsersResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GetScimUsersResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r GetScimUsersResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r GetScimUsersResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r GetScimUsersResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetScimUsersResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
+// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
+func (r GetScimUsersResponse) GetApplicationscimJSON501() *ScimError {
+	return r.ApplicationscimJSON501
 }
 
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GetScimUsersResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r GetScimUsersResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -27361,20 +27339,20 @@ type CreateScimUserResponse struct {
 	HTTPResponse *http.Response
 	// ApplicationscimJSON201 the response for an HTTP 201 `application/scim+json` response
 	ApplicationscimJSON201 *ScimUser
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *ErrorResponse
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON400 the response for an HTTP 400 `application/scim+json` response
+	ApplicationscimJSON400 *ScimError
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON409 the response for an HTTP 409 `application/scim+json` response
+	ApplicationscimJSON409 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
+	ApplicationscimJSON501 *ScimError
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CreateScimUserResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -27386,39 +27364,39 @@ func (r CreateScimUserResponse) GetApplicationscimJSON201() *ScimUser {
 	return r.ApplicationscimJSON201
 }
 
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CreateScimUserResponse) GetJSON400() *ErrorResponse {
-	return r.JSON400
+// GetApplicationscimJSON400 returns the response for an HTTP 400 `application/scim+json` response
+func (r CreateScimUserResponse) GetApplicationscimJSON400() *ScimError {
+	return r.ApplicationscimJSON400
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r CreateScimUserResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r CreateScimUserResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r CreateScimUserResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r CreateScimUserResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CreateScimUserResponse) GetJSON409() *ErrorResponse {
-	return r.JSON409
+// GetApplicationscimJSON409 returns the response for an HTTP 409 `application/scim+json` response
+func (r CreateScimUserResponse) GetApplicationscimJSON409() *ScimError {
+	return r.ApplicationscimJSON409
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r CreateScimUserResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r CreateScimUserResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r CreateScimUserResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
+// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
+func (r CreateScimUserResponse) GetApplicationscimJSON501() *ScimError {
+	return r.ApplicationscimJSON501
 }
 
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CreateScimUserResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r CreateScimUserResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -27467,52 +27445,52 @@ type DeleteScimUserResponse503Headers struct {
 type DeleteScimUserResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON404 the response for an HTTP 404 `application/scim+json` response
+	ApplicationscimJSON404 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
+	ApplicationscimJSON501 *ScimError
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *DeleteScimUserResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *DeleteScimUserResponse503Headers
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r DeleteScimUserResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r DeleteScimUserResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r DeleteScimUserResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r DeleteScimUserResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r DeleteScimUserResponse) GetJSON404() *ErrorResponse {
-	return r.JSON404
+// GetApplicationscimJSON404 returns the response for an HTTP 404 `application/scim+json` response
+func (r DeleteScimUserResponse) GetApplicationscimJSON404() *ScimError {
+	return r.ApplicationscimJSON404
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r DeleteScimUserResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r DeleteScimUserResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r DeleteScimUserResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
+// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
+func (r DeleteScimUserResponse) GetApplicationscimJSON501() *ScimError {
+	return r.ApplicationscimJSON501
 }
 
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r DeleteScimUserResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r DeleteScimUserResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -27563,18 +27541,18 @@ type GetScimUserByUsernameResponse struct {
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
 	ApplicationscimJSON200 *ScimUser
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON404 the response for an HTTP 404 `application/scim+json` response
+	ApplicationscimJSON404 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
+	ApplicationscimJSON501 *ScimError
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetScimUserByUsernameResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -27586,34 +27564,34 @@ func (r GetScimUserByUsernameResponse) GetApplicationscimJSON200() *ScimUser {
 	return r.ApplicationscimJSON200
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r GetScimUserByUsernameResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r GetScimUserByUsernameResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r GetScimUserByUsernameResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r GetScimUserByUsernameResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r GetScimUserByUsernameResponse) GetJSON404() *ErrorResponse {
-	return r.JSON404
+// GetApplicationscimJSON404 returns the response for an HTTP 404 `application/scim+json` response
+func (r GetScimUserByUsernameResponse) GetApplicationscimJSON404() *ScimError {
+	return r.ApplicationscimJSON404
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r GetScimUserByUsernameResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r GetScimUserByUsernameResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetScimUserByUsernameResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
+// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
+func (r GetScimUserByUsernameResponse) GetApplicationscimJSON501() *ScimError {
+	return r.ApplicationscimJSON501
 }
 
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GetScimUserByUsernameResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r GetScimUserByUsernameResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -27664,20 +27642,20 @@ type PatchScimUserResponse struct {
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
 	ApplicationscimJSON200 *ScimUser
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *ErrorResponse
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON400 the response for an HTTP 400 `application/scim+json` response
+	ApplicationscimJSON400 *ScimError
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON404 the response for an HTTP 404 `application/scim+json` response
+	ApplicationscimJSON404 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
+	ApplicationscimJSON501 *ScimError
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *PatchScimUserResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -27689,39 +27667,39 @@ func (r PatchScimUserResponse) GetApplicationscimJSON200() *ScimUser {
 	return r.ApplicationscimJSON200
 }
 
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PatchScimUserResponse) GetJSON400() *ErrorResponse {
-	return r.JSON400
+// GetApplicationscimJSON400 returns the response for an HTTP 400 `application/scim+json` response
+func (r PatchScimUserResponse) GetApplicationscimJSON400() *ScimError {
+	return r.ApplicationscimJSON400
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r PatchScimUserResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r PatchScimUserResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r PatchScimUserResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r PatchScimUserResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r PatchScimUserResponse) GetJSON404() *ErrorResponse {
-	return r.JSON404
+// GetApplicationscimJSON404 returns the response for an HTTP 404 `application/scim+json` response
+func (r PatchScimUserResponse) GetApplicationscimJSON404() *ScimError {
+	return r.ApplicationscimJSON404
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r PatchScimUserResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r PatchScimUserResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r PatchScimUserResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
+// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
+func (r PatchScimUserResponse) GetApplicationscimJSON501() *ScimError {
+	return r.ApplicationscimJSON501
 }
 
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r PatchScimUserResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r PatchScimUserResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -27772,20 +27750,20 @@ type UpdateScimUserResponse struct {
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
 	ApplicationscimJSON200 *ScimUser
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *ErrorResponse
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *ErrorResponse
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *ErrorResponse
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *ErrorResponse
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	// ApplicationscimJSON400 the response for an HTTP 400 `application/scim+json` response
+	ApplicationscimJSON400 *ScimError
+	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
+	ApplicationscimJSON401 *ScimError
+	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
+	ApplicationscimJSON403 *ScimError
+	// ApplicationscimJSON404 the response for an HTTP 404 `application/scim+json` response
+	ApplicationscimJSON404 *ScimError
+	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
+	ApplicationscimJSON429 *ScimTooManyRequests
+	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
+	ApplicationscimJSON501 *ScimError
+	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
+	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *UpdateScimUserResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -27797,39 +27775,39 @@ func (r UpdateScimUserResponse) GetApplicationscimJSON200() *ScimUser {
 	return r.ApplicationscimJSON200
 }
 
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r UpdateScimUserResponse) GetJSON400() *ErrorResponse {
-	return r.JSON400
+// GetApplicationscimJSON400 returns the response for an HTTP 400 `application/scim+json` response
+func (r UpdateScimUserResponse) GetApplicationscimJSON400() *ScimError {
+	return r.ApplicationscimJSON400
 }
 
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r UpdateScimUserResponse) GetJSON401() *ErrorResponse {
-	return r.JSON401
+// GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
+func (r UpdateScimUserResponse) GetApplicationscimJSON401() *ScimError {
+	return r.ApplicationscimJSON401
 }
 
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r UpdateScimUserResponse) GetJSON403() *ErrorResponse {
-	return r.JSON403
+// GetApplicationscimJSON403 returns the response for an HTTP 403 `application/scim+json` response
+func (r UpdateScimUserResponse) GetApplicationscimJSON403() *ScimError {
+	return r.ApplicationscimJSON403
 }
 
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r UpdateScimUserResponse) GetJSON404() *ErrorResponse {
-	return r.JSON404
+// GetApplicationscimJSON404 returns the response for an HTTP 404 `application/scim+json` response
+func (r UpdateScimUserResponse) GetApplicationscimJSON404() *ScimError {
+	return r.ApplicationscimJSON404
 }
 
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r UpdateScimUserResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+// GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
+func (r UpdateScimUserResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
+	return r.ApplicationscimJSON429
 }
 
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r UpdateScimUserResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
+// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
+func (r UpdateScimUserResponse) GetApplicationscimJSON501() *ScimError {
+	return r.ApplicationscimJSON501
 }
 
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r UpdateScimUserResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
+// GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
+func (r UpdateScimUserResponse) GetApplicationscimJSON503() *ScimServiceUnavailable {
+	return r.ApplicationscimJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -34205,7 +34183,7 @@ func (c *ClientWithResponses) UpdateSamlSettingWithResponse(ctx context.Context,
 
 // GetScimGroupsWithResponse List SCIM groups (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34220,7 +34198,7 @@ func (c *ClientWithResponses) GetScimGroupsWithResponse(ctx context.Context, par
 
 // CreateScimGroupWithBodyWithResponse Create a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34235,7 +34213,7 @@ func (c *ClientWithResponses) CreateScimGroupWithBodyWithResponse(ctx context.Co
 
 // CreateScimGroupWithApplicationScimPlusJSONBodyWithResponse Create a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34250,7 +34228,7 @@ func (c *ClientWithResponses) CreateScimGroupWithApplicationScimPlusJSONBodyWith
 
 // DeleteScimGroupWithResponse Delete a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34265,7 +34243,7 @@ func (c *ClientWithResponses) DeleteScimGroupWithResponse(ctx context.Context, g
 
 // GetScimGroupByNameWithResponse Get a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34280,7 +34258,7 @@ func (c *ClientWithResponses) GetScimGroupByNameWithResponse(ctx context.Context
 
 // PatchScimGroupWithBodyWithResponse Patch a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34295,7 +34273,7 @@ func (c *ClientWithResponses) PatchScimGroupWithBodyWithResponse(ctx context.Con
 
 // PatchScimGroupWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34310,7 +34288,7 @@ func (c *ClientWithResponses) PatchScimGroupWithApplicationScimPlusJSONBodyWithR
 
 // UpdateScimGroupWithBodyWithResponse Replace a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34325,7 +34303,7 @@ func (c *ClientWithResponses) UpdateScimGroupWithBodyWithResponse(ctx context.Co
 
 // UpdateScimGroupWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM group (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34338,9 +34316,9 @@ func (c *ClientWithResponses) UpdateScimGroupWithApplicationScimPlusJSONBodyWith
 	return ParseUpdateScimGroupResponse(rsp)
 }
 
-// GetScimResourceTypesWithResponse List SCIM resource types (not supported)
+// GetScimResourceTypesWithResponse List SCIM resource types
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns the SCIM resource types, User and Group. For administrators and tokens scoped `system:identities:r`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34353,9 +34331,9 @@ func (c *ClientWithResponses) GetScimResourceTypesWithResponse(ctx context.Conte
 	return ParseGetScimResourceTypesResponse(rsp)
 }
 
-// GetScimSchemasWithResponse List SCIM schemas (not supported)
+// GetScimSchemasWithResponse List SCIM schemas
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns the SCIM schema definitions of the User and Group resources. For administrators and tokens scoped `system:identities:r`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34368,9 +34346,9 @@ func (c *ClientWithResponses) GetScimSchemasWithResponse(ctx context.Context, re
 	return ParseGetScimSchemasResponse(rsp)
 }
 
-// GetScimSchemaByIdWithResponse Get a SCIM schema (not supported)
+// GetScimSchemaByIdWithResponse Get a SCIM schema
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns one SCIM schema definition by its URN. For administrators and tokens scoped `system:identities:r`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34383,9 +34361,9 @@ func (c *ClientWithResponses) GetScimSchemaByIdWithResponse(ctx context.Context,
 	return ParseGetScimSchemaByIdResponse(rsp)
 }
 
-// GetScimServiceProviderConfigWithResponse Get the SCIM service provider configuration (not supported)
+// GetScimServiceProviderConfigWithResponse Get the SCIM service provider configuration
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Returns what the SCIM endpoint supports. For administrators and tokens scoped `system:identities:r`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34400,7 +34378,7 @@ func (c *ClientWithResponses) GetScimServiceProviderConfigWithResponse(ctx conte
 
 // GetScimUsersWithResponse List SCIM users (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34415,7 +34393,7 @@ func (c *ClientWithResponses) GetScimUsersWithResponse(ctx context.Context, para
 
 // CreateScimUserWithBodyWithResponse Create a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34430,7 +34408,7 @@ func (c *ClientWithResponses) CreateScimUserWithBodyWithResponse(ctx context.Con
 
 // CreateScimUserWithApplicationScimPlusJSONBodyWithResponse Create a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34445,7 +34423,7 @@ func (c *ClientWithResponses) CreateScimUserWithApplicationScimPlusJSONBodyWithR
 
 // DeleteScimUserWithResponse Delete a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34460,7 +34438,7 @@ func (c *ClientWithResponses) DeleteScimUserWithResponse(ctx context.Context, us
 
 // GetScimUserByUsernameWithResponse Get a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34475,7 +34453,7 @@ func (c *ClientWithResponses) GetScimUserByUsernameWithResponse(ctx context.Cont
 
 // PatchScimUserWithBodyWithResponse Patch a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34490,7 +34468,7 @@ func (c *ClientWithResponses) PatchScimUserWithBodyWithResponse(ctx context.Cont
 
 // PatchScimUserWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34505,7 +34483,7 @@ func (c *ClientWithResponses) PatchScimUserWithApplicationScimPlusJSONBodyWithRe
 
 // UpdateScimUserWithBodyWithResponse Replace a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34520,7 +34498,7 @@ func (c *ClientWithResponses) UpdateScimUserWithBodyWithResponse(ctx context.Con
 
 // UpdateScimUserWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM user (not supported)
 //
-// Not implemented; answers 501 in the Access error envelope.
+// Not implemented; answers 501 in the SCIM error body.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -45686,39 +45664,39 @@ func ParseGetScimGroupsResponse(rsp *http.Response) (*GetScimGroupsResponse, err
 		response.ApplicationscimJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 
@@ -45798,53 +45776,53 @@ func ParseCreateScimGroupResponse(rsp *http.Response) (*CreateScimGroupResponse,
 		response.ApplicationscimJSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON400 = &dest
+		response.ApplicationscimJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON409 = &dest
+		response.ApplicationscimJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 
@@ -45920,46 +45898,46 @@ func ParseDeleteScimGroupResponse(rsp *http.Response) (*DeleteScimGroupResponse,
 		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON404 = &dest
+		response.ApplicationscimJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 
@@ -46039,46 +46017,46 @@ func ParseGetScimGroupByNameResponse(rsp *http.Response) (*GetScimGroupByNameRes
 		response.ApplicationscimJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON404 = &dest
+		response.ApplicationscimJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 
@@ -46161,53 +46139,53 @@ func ParsePatchScimGroupResponse(rsp *http.Response) (*PatchScimGroupResponse, e
 		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON400 = &dest
+		response.ApplicationscimJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON404 = &dest
+		response.ApplicationscimJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 
@@ -46287,53 +46265,53 @@ func ParseUpdateScimGroupResponse(rsp *http.Response) (*UpdateScimGroupResponse,
 		response.ApplicationscimJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON400 = &dest
+		response.ApplicationscimJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON404 = &dest
+		response.ApplicationscimJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 
@@ -46413,39 +46391,32 @@ func ParseGetScimResourceTypesResponse(rsp *http.Response) (*GetScimResourceType
 		response.ApplicationscimJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 
@@ -46525,39 +46496,32 @@ func ParseGetScimSchemasResponse(rsp *http.Response) (*GetScimSchemasResponse, e
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 
@@ -46637,46 +46601,39 @@ func ParseGetScimSchemaByIdResponse(rsp *http.Response) (*GetScimSchemaByIdRespo
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON404 = &dest
+		response.ApplicationscimJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 
@@ -46756,39 +46713,32 @@ func ParseGetScimServiceProviderConfigResponse(rsp *http.Response) (*GetScimServ
 		response.ApplicationscimJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 
@@ -46868,39 +46818,39 @@ func ParseGetScimUsersResponse(rsp *http.Response) (*GetScimUsersResponse, error
 		response.ApplicationscimJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 
@@ -46980,53 +46930,53 @@ func ParseCreateScimUserResponse(rsp *http.Response) (*CreateScimUserResponse, e
 		response.ApplicationscimJSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON400 = &dest
+		response.ApplicationscimJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON409 = &dest
+		response.ApplicationscimJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 
@@ -47102,46 +47052,46 @@ func ParseDeleteScimUserResponse(rsp *http.Response) (*DeleteScimUserResponse, e
 		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON404 = &dest
+		response.ApplicationscimJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 
@@ -47221,46 +47171,46 @@ func ParseGetScimUserByUsernameResponse(rsp *http.Response) (*GetScimUserByUsern
 		response.ApplicationscimJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON404 = &dest
+		response.ApplicationscimJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 
@@ -47340,53 +47290,53 @@ func ParsePatchScimUserResponse(rsp *http.Response) (*PatchScimUserResponse, err
 		response.ApplicationscimJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON400 = &dest
+		response.ApplicationscimJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON404 = &dest
+		response.ApplicationscimJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 
@@ -47466,53 +47416,53 @@ func ParseUpdateScimUserResponse(rsp *http.Response) (*UpdateScimUserResponse, e
 		response.ApplicationscimJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON400 = &dest
+		response.ApplicationscimJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON401 = &dest
+		response.ApplicationscimJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON403 = &dest
+		response.ApplicationscimJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON404 = &dest
+		response.ApplicationscimJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
+		var dest ScimTooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON429 = &dest
+		response.ApplicationscimJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
+		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON501 = &dest
+		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON503 = &dest
+		response.ApplicationscimJSON503 = &dest
 
 	}
 

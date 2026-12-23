@@ -36,12 +36,13 @@ func TestUnitProfileHeaders(t *testing.T) {
 		ProfileAPM:                problem,
 		ProfileSwiftRegistry:      problem,
 		ProfilePub:                "application/vnd.pub.v2+json",
+		ProfileSCIM:               "application/scim+json",
 	}
-	// ProfilePub is the last profile, so the table names every one.
-	if len(contentTypes) != int(ProfilePub)+1 {
-		t.Fatalf("the table names %d profiles, want %d", len(contentTypes), ProfilePub+1)
+	// ProfileSCIM is the last profile, so the table names every one.
+	if len(contentTypes) != int(ProfileSCIM)+1 {
+		t.Fatalf("the table names %d profiles, want %d", len(contentTypes), ProfileSCIM+1)
 	}
-	for p := ProfileArtifactory; p <= ProfilePub; p++ {
+	for p := ProfileArtifactory; p <= ProfileSCIM; p++ {
 		challenge := BasicChallenge
 		if p == ProfilePub {
 			challenge = `Bearer realm="pub", message="Authentication is required"`

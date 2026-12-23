@@ -34,5 +34,6 @@
 //
 // # Status
 //
-// Placeholder: implemented by P22.
+// Authorization and discovery are implemented (SCIM-02). The filter and PATCH
+// engine and the user and group rules follow in P22.
 package scim

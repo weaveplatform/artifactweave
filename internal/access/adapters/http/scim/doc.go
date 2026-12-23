@@ -32,5 +32,6 @@
 //
 // # Status
 //
-// Placeholder: implemented by P22.
+// Discovery is implemented (SCIM-02). The user and group operations follow in
+// P22.
 package scim

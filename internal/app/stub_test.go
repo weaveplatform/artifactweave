@@ -517,6 +517,12 @@ var generatedRoutes = map[string]bool{
 	// and test/server/access/crowd_test.go hold their rows.
 	"GET /access/api/v1/crowd": true,
 	"PUT /access/api/v1/crowd": true,
+	// The SCIM discovery reads (SCIM-02, #2685); internal/app/scim_status_test.go
+	// and test/server/access/scim_discovery_test.go hold their rows.
+	"GET /access/api/v1/scim/v2/ServiceProviderConfig": true,
+	"GET /access/api/v1/scim/v2/ResourceTypes":         true,
+	"GET /access/api/v1/scim/v2/Schemas":               true,
+	"GET /access/api/v1/scim/v2/Schemas/{schemaId}":    true,
 
 	// The LDAP connections (#1832) and their connection test (#1833);
 	// test/server/access/ldap_test.go and ldap_login_test.go hold their rows.
