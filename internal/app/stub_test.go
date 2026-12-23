@@ -472,6 +472,7 @@ var generatedRoutes = map[string]bool{
 	"PUT /access/api/v2/users/{username}/password":                                   true,
 	"POST /access/api/v2/users/{username}/password/expire":                           true,
 	"POST /access/api/v2/users/{username}/unlock":                                    true,
+	"DELETE /access/api/v1/auth/mfa/{username}/status":                               true,
 	"GET /access/api/v2/groups":                                                      true,
 	"POST /access/api/v2/groups":                                                     true,
 	"GET /access/api/v2/groups/{name}":                                               true,

@@ -500,7 +500,8 @@ func accessUnset(a accessapi.API) bool {
 		a.AnonymousAccess == nil && a.LDAP == nil &&
 		a.LDAPGroups == nil && a.HTTPSSO == nil &&
 		a.Crowd == nil && a.SAML == nil && a.OAuth == nil &&
-		a.Security == nil && a.IdentityApplier == nil && a.External == nil
+		a.Security == nil && a.IdentityApplier == nil && a.External == nil &&
+		a.MFA == nil && a.MFAPage == nil
 }
 
 // hidesUnauthorized reads the security configuration's
@@ -997,6 +998,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		nativeLogin = nativeloginhttp.Handler{
 			Service: cfg.Access.NativeLogin, Origin: cfg.Access.Settings.NativeLoginOrigin,
 			Providers: cfg.SignInProviders, Adapters: cfg.SignInAdapters, SessionLifetime: cfg.Access.Settings.NativeLoginSessionLifetime,
+			MFA: cfg.Access.MFAPage,
 		}
 	}
 	mounted := append(artifactshttp.Protocols(artifactsDeps(cfg)), cfg.Protocols...)

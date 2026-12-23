@@ -14,6 +14,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
 	"github.com/weaveplatform/artifactweave/internal/app"
+	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/pkg/containertest"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
@@ -54,12 +55,18 @@ type crowdLogin struct {
 // policy on.
 func openCrowdLogin(t *testing.T, backend string, untrusted bool, tune ...func(*app.RuntimeOptions)) *crowdLogin {
 	t.Helper()
+	return openCrowdLoginConfig(t, ldapWorldConfig(t, backend), backend, untrusted, tune...)
+}
+
+// openCrowdLoginConfig is openCrowdLogin over cfg, for a test that needs a
+// configuration key of its own (mfa.enabled in mfa_test.go).
+func openCrowdLoginConfig(t *testing.T, cfg config.Config, backend string, untrusted bool, tune ...func(*app.RuntimeOptions)) *crowdLogin {
+	t.Helper()
 	m := accesstest.StartCrowd(t, accesstest.CrowdOptions{AppName: crowdAppName, AppPassword: crowdSecret})
 	for _, name := range []string{"alice", "bob", "carol", "dave", "frank"} {
 		m.AddUser(name, crowdPasswords[name], name+"@crowd.example.test", true, "developers", "Ops")
 	}
 	m.AddUser("admin", crowdPasswords["admin"], "admin@crowd.example.test", true, "developers")
-	cfg := ldapWorldConfig(t, backend)
 	opts := harness.AppOptions()
 	if !untrusted {
 		opts.CrowdRootCAs = m.CertPool()

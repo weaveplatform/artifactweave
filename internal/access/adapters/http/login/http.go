@@ -53,6 +53,9 @@ type Handler struct {
 	// SessionLifetime is the aw_sso_session cookie's Max-Age, the session's
 	// absolute lifetime; zero means the default.
 	SessionLifetime time.Duration
+	// MFA is the enrolment page served at /ui/mfa beside the approval page;
+	// nil serves none.
+	MFA accessapi.MFAPage
 }
 
 // Enabled rejects an incomplete embedding as well as unsafe canonical origins
@@ -68,7 +71,7 @@ func (h Handler) Public(r *http.Request) bool {
 		return false
 	}
 	p := r.URL.Path
-	if p == pagePath {
+	if p == pagePath || p == mfaPath && h.MFA != nil {
 		return r.Method == http.MethodGet || r.Method == http.MethodPost
 	}
 	if p == completePath {
@@ -99,6 +102,10 @@ func (h Handler) Mount(r chi.Router) {
 	}
 	r.Get(pagePath, h.page)
 	r.Post(pagePath, h.form)
+	if h.MFA != nil {
+		r.Get(mfaPath, h.mfaPage)
+		r.Post(mfaPath, h.mfaForm)
+	}
 	r.Get(completePath, h.finish)
 	for _, a := range h.Adapters {
 		if e, ok := a.(Ender); ok {
@@ -156,6 +163,14 @@ func failed(w http.ResponseWriter, err error) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = w.Write([]byte(transientPage))
+		return
+	}
+	if errors.Is(err, accessapi.ErrNativeMFAEnroll) {
+		// Research 44, XR-23: an ENROLL user is sent to enrol first. The
+		// approval stays; it expires on its own.
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(enrolPage))
 		return
 	}
 	status := http.StatusBadRequest
@@ -342,7 +357,7 @@ func (h Handler) render(w http.ResponseWriter, r *http.Request, p accessapi.Nati
 	if !p.Approved {
 		for _, pr := range usable(r.Context(), h.Providers) {
 			switch {
-			case p.User == "":
+			case p.User == "" && !p.MFARequired:
 				v.Providers = append(v.Providers, accessapi.SignInOption{Provider: pr.Ref(), Label: pr.Label()})
 				for _, o := range origins(r.Context(), pr) {
 					if !slices.Contains(allowed, o) {
@@ -459,6 +474,13 @@ func (h Handler) form(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		h.render(w, r, p)
+	case "mfa":
+		p, err := h.Service.VerifyMFA(r.Context(), b, c, csrf, r.PostForm.Get("code"))
+		if err != nil {
+			failed(w, err)
+			return
+		}
+		h.render(w, r, p)
 	case "sso":
 		h.sso(w, r, b, c, csrf)
 	case "approve", "deny":
@@ -498,9 +520,10 @@ func (h Handler) form(w http.ResponseWriter, r *http.Request) {
 const (
 	transientPage      = `<!doctype html><title>Approval unavailable</title><p>Your account is not stored in artifactweave, so it cannot approve a client sign-in; ask an administrator to create it.</p>`
 	providerFailedPage = `<!doctype html><title>Sign-in failed</title><p>Sign-in through the identity provider failed. Return to your client and start the login again.</p>`
+	enrolPage          = `<!doctype html><title>Enrol in multi-factor authentication</title><p>Your account must enrol in multi-factor authentication before it can approve a client sign-in. <a href="/ui/mfa">Enrol now</a>, then return to your client and start the login again.</p>`
 )
 
 var approvalTemplate = template.Must(
 	template.New("approval").
-		Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Approve native login</title><h1>Approve native login</h1><p>Client: {{.Client}}{{if .Repository}}. Repository: {{.Repository}}{{end}}</p>{{if .Approved}}<p>Approval granted. Return to your client.</p>{{else}}<form method="post" action="/ui/native-login?request={{.Browser}}"><input type="hidden" name="csrf" value="{{.CSRF}}">{{if .User}}<p>Signed in as {{.User}}{{if .ProviderLabel}} via {{.ProviderLabel}}{{end}}. Approve a client access token with your current permissions?</p><button name="action" value="approve">Approve</button><button name="action" value="deny">Deny</button><button name="action" value="logout">Sign out and cancel</button>{{else}}<label>Username <input name="username" autocomplete="username" required maxlength="255"></label><label>Password <input name="password" type="password" autocomplete="current-password" required maxlength="4096"></label><button name="action" value="login">Sign in</button>{{end}}</form>{{if not .User}}{{range .Providers}}<form method="post" action="/ui/native-login?request={{$.Browser}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="action" value="sso"><button name="provider" value="{{.Provider.Kind}}:{{.Provider.Name}}">Sign in with {{.Label}}</button></form>{{end}}{{end}}{{end}}</html>`),
+		Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Approve native login</title><h1>Approve native login</h1><p>Client: {{.Client}}{{if .Repository}}. Repository: {{.Repository}}{{end}}</p>{{if .Approved}}<p>Approval granted. Return to your client.</p>{{else}}<form method="post" action="/ui/native-login?request={{.Browser}}"><input type="hidden" name="csrf" value="{{.CSRF}}">{{if .User}}<p>Signed in as {{.User}}{{if .ProviderLabel}} via {{.ProviderLabel}}{{end}}. Approve a client access token with your current permissions?</p><button name="action" value="approve">Approve</button><button name="action" value="deny">Deny</button><button name="action" value="logout">Sign out and cancel</button>{{else if .MFARequired}}<label>Code from your authenticator app <input name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="10"></label><button name="action" value="mfa">Verify</button><button name="action" value="logout">Sign out and cancel</button>{{else}}<label>Username <input name="username" autocomplete="username" required maxlength="255"></label><label>Password <input name="password" type="password" autocomplete="current-password" required maxlength="4096"></label><button name="action" value="login">Sign in</button>{{end}}</form>{{if not (or .User .MFARequired)}}{{range .Providers}}<form method="post" action="/ui/native-login?request={{$.Browser}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="action" value="sso"><button name="provider" value="{{.Provider.Kind}}:{{.Provider.Name}}">Sign in with {{.Label}}</button></form>{{end}}{{end}}{{end}}</html>`),
 )

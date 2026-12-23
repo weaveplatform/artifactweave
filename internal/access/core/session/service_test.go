@@ -112,6 +112,8 @@ type fixture struct {
 	binding                        accessapi.NativeRepository
 	repoErr, guardErr, eligibleErr error
 	deps                           Deps
+	// mfa is the fake MFA policy: each user's state and code (mfa_test.go).
+	mfa testMFA
 }
 
 func setup(t *testing.T) *fixture {
@@ -137,8 +139,9 @@ func setup(t *testing.T) *fixture {
 			}
 			return f.guardErr
 		},
-		Eligible:   func(context.Context, kernel.Principal) error { return f.eligibleErr },
-		Repository: func(context.Context, string) (accessapi.NativeRepository, error) { return f.binding, f.repoErr },
+		Eligible:    func(context.Context, kernel.Principal) error { return f.eligibleErr },
+		Repository:  func(context.Context, string) (accessapi.NativeRepository, error) { return f.binding, f.repoErr },
+		MFARequired: f.mfa.required, VerifyMFA: f.mfa.verify,
 	}
 	f.s = New(f.deps)
 	return f
