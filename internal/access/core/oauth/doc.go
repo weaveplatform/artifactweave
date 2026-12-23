@@ -54,8 +54,8 @@
 //
 // # Status
 //
-// Settings only (P21 OAUTH-01). The switches and each provider's enabled
-// flag are stored and read by nothing: stored; sign-in arrives with
-// OAUTH-02. Nothing here writes the internal password switch, and no
-// federated provider is registered.
+// Implemented (P21 OAUTH-01 settings; OAUTH-02 reads them). Sign-in is
+// access/adapters/oidcidp's, over Source. Apply's one other effect is the
+// internal password default: the first write that leaves a provider signing
+// in (SignsIn) writes a never-written switch off.
 package oauth

@@ -30,7 +30,7 @@ type testSSO struct {
 	revalidateTx atomic.Int64
 }
 
-func (p *testSSO) LogoutURL(context.Context, accessapi.ExternalProvider) string { return p.logout }
+func (p *testSSO) LogoutURL(context.Context, accessapi.SSOSession) string { return p.logout }
 
 func (p *testSSO) Revalidate(ctx context.Context, s accessapi.SSOSession) (accessapi.SSOSession, error) {
 	if ctx.Value(transactionKey{}) == true {
@@ -593,6 +593,57 @@ func TestUnitNativeLoginSSOEndSession(t *testing.T) {
 	}
 	if _, _, err := f.s.EndSession(t.Context(), "unknown", "", "", pd.SSOCookie); !errors.Is(err, accessapi.ErrNativeLogin) {
 		t.Fatal(err)
+	}
+}
+
+// TestUnitNativeLoginSSOEndProviderSessions is a provider-reported end
+// (OIDC back-channel logout, XR-12): the matching sessions of that provider
+// end as EndSession ends one, without asking the provider to sign out, and
+// match sees no other provider's sessions.
+func TestUnitNativeLoginSSOEndProviderSessions(t *testing.T) {
+	f := ssoSetup(t)
+	a, pa := f.signIn(t)
+	b, pb := f.signIn(t)
+	c, pc, err := f.adopt(t, pb.SSOCookie)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.Consent(t.Context(), c.Browser, pc.Session, pc.CSRF, true); err != nil {
+		t.Fatal(err)
+	}
+	var seen []accessapi.SSOSession
+	if n := f.s.EndProviderSessions(otherProvider, func(s accessapi.SSOSession) bool { seen = append(seen, s); return true }); n != 0 || len(seen) != 0 {
+		t.Fatal("other provider", n, seen)
+	}
+	// Mark one of the two sessions as the one the provider names.
+	f.s.mu.Lock()
+	marked := false
+	for _, bs := range f.s.sessions {
+		bs.sso.ProviderState = "a"
+		if !marked {
+			bs.sso.ProviderState, marked = "b", true
+		}
+	}
+	f.s.mu.Unlock()
+	n := f.s.EndProviderSessions(testProvider, func(s accessapi.SSOSession) bool { return s.ProviderState == "b" })
+	if n != 1 || f.sessions() != 1 {
+		t.Fatal("ended", n, f.sessions())
+	}
+	if len(f.sso.signedOut) != 0 {
+		t.Fatal("provider asked to sign out", f.sso.signedOut)
+	}
+	// Exactly one of the two signed-in browsers lost its session; the
+	// approved approval stays redeemable.
+	_, errA := f.s.Open(t.Context(), a.Browser, pa.Session, "")
+	_, errB := f.s.Open(t.Context(), b.Browser, pb.Session, "")
+	if (errA == nil) == (errB == nil) {
+		t.Fatal("one approval should be cancelled", errA, errB)
+	}
+	if tok, err := f.s.Poll(t.Context(), c.Poll, "npm"); err != nil || tok.AccessToken == "" {
+		t.Fatal("approved approval cancelled", err)
+	}
+	if n := f.s.EndProviderSessions(testProvider, func(accessapi.SSOSession) bool { return true }); n != 1 || f.sessions() != 0 {
+		t.Fatal("all", n)
 	}
 }
 
