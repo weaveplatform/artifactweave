@@ -22,9 +22,9 @@
 // # Outputs
 //
 //   - Store, from New, with Users, Groups, Permissions, Tokens, Keys,
-//     Projects, APIRestrictions, Origins, ExternalMemberships and
-//     ExternalSubjects, and memtx's Tx, AfterCommit and Close. Writes that
-//     remove a membership or a user drop its external records, as the SQL
+//     Projects, APIRestrictions, Origins, ExternalMemberships,
+//     ExternalSubjects and MFA, and memtx's Tx, AfterCommit and Close. Writes
+//     that remove a membership or a user drop its external and MFA records, as the SQL
 //     schema's cascades do (pruneExternal).
 //     Permissions' Page answers as the SQL store's does, gathering and
 //     sorting the matches first because the table is a map (#1408).
@@ -36,7 +36,8 @@
 //     keypairs, certificates, trusted_keys, signing_keys,
 //     bundle_signing_keys, projects, roles,
 //     environments, project_members, project_repositories, api_restrictions,
-//     api_restriction_audit, external_memberships and external_subjects), so every call joins the transaction that
+//     api_restriction_audit, external_memberships, external_subjects and
+//     user_mfa), so every call joins the transaction that
 //     the caller's context carries, whichever module's store began it. A
 //     permission holds its grants and targets, and an assignment the
 //     projects it is shared with, which the SQL store keeps in tables of

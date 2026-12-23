@@ -126,6 +126,7 @@ var handwrittenHeads = map[string]headAnswer{
 var headUnserved = map[string]string{
 	"/ui/native-login":                           "405 when enabled: no HEAD browser session mutation",
 	"/ui/native-login/sso/complete":              "405 when enabled: no HEAD consumption of an SSO completion",
+	"/ui/mfa":                                    "405 when mfa.enabled: no HEAD on the enrolment page",
 	"/artifactory/api/oauth2/loginResponse":      "405 when enabled: no HEAD on an IdP callback, which consumes a single-use state",
 	"/artifactory/api/auth/oauth2/loginResponse": "405 when enabled: no HEAD on an IdP callback, which consumes a single-use state",
 	"/ui/terraform/oauth2/authorize":             "405 when enabled: no HEAD approval admission",

@@ -303,8 +303,12 @@ func TestAccNativeLoginSQL(t *testing.T) {
 					t.Fatal("secret caching")
 				}
 			})
+			// The users row's MFA field no longer decides anything: the
+			// status is derived from mfa.enabled and the enrolment (P21
+			// ID-04). Its change between stages is TestAccNativeLoginMFASQL's
+			// reset_after_code, over a router with MFA on.
 			for _, stage := range []string{"login", "consent", "redemption"} {
-				for _, change := range []string{"ui_disabled", "mfa", "password", "disabled", "repository_recreated", "permission"} {
+				for _, change := range []string{"ui_disabled", "password", "disabled", "repository_recreated", "permission"} {
 					t.Run(stage+"/"+change, func(t *testing.T) {
 						db := newStore(t)
 						h := nativeSQLRouter(t, db)
@@ -333,8 +337,6 @@ func TestAccNativeLoginSQL(t *testing.T) {
 							switch change {
 							case "ui_disabled":
 								u.DisableUIAccess = true
-							case "mfa":
-								u.MFA = "ENABLED"
 							case "password":
 								u.PasswordHash = accesstest.HashPassword(t, "new-password")
 							case "disabled":

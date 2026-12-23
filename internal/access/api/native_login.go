@@ -54,6 +54,9 @@ type NativePage struct {
 	// Provider is the provider whose SSO session signed User in, or the zero
 	// value for a password sign-in or none.
 	Provider ExternalProvider
+	// MFARequired asks for a code: the password verified for a user enrolled
+	// in MFA, and nobody is signed in until the code verifies too.
+	MFARequired bool
 }
 
 // SignInOption is one external provider the approval page offers.
@@ -132,6 +135,12 @@ type NativeLogin interface {
 	// transaction, rechecks current browser eligibility/repository access, then
 	// rotates the session and CSRF secrets. It retains no submitted password.
 	Login(ctx context.Context, browser, session, csrf, username, password string) (NativePage, error)
+	// VerifyMFA completes a sign-in that MFARequired holds with a code. It
+	// checks the pending account under the guard before any code is used,
+	// verifies the code once, and checks again before signing it in. A
+	// wrong code counts toward the lock policy, and the fifth cancels the
+	// approval.
+	VerifyMFA(ctx context.Context, browser, session, csrf, code string) (NativePage, error)
 	// Consent validates the session/CSRF binding and current authority in its own
 	// guarded transaction. Allow starts the separate delivery lifetime; refusal
 	// consumes the request. The result is Terraform's bound code/error callback

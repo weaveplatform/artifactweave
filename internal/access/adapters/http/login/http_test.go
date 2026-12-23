@@ -23,6 +23,7 @@ type fakeLogin struct {
 	providerEnded         []accessapi.ExternalProvider
 	begun, cancelled      []string
 	completed, ssoSession string
+	code                  string
 }
 
 func (f *fakeLogin) Start(context.Context, accessapi.NativeRequest) (accessapi.NativeStart, error) {
@@ -34,6 +35,11 @@ func (f *fakeLogin) Open(context.Context, string, string, string) (accessapi.Nat
 }
 
 func (f *fakeLogin) Login(context.Context, string, string, string, string, string) (accessapi.NativePage, error) {
+	return f.page, f.err
+}
+
+func (f *fakeLogin) VerifyMFA(_ context.Context, _, _, _, code string) (accessapi.NativePage, error) {
+	f.code = code
 	return f.page, f.err
 }
 
@@ -251,7 +257,7 @@ func TestUnitNativeLoginCanonicalOriginBoundary(t *testing.T) {
 }
 
 func TestUnitNativeLoginBodyLimits(t *testing.T) {
-	h := Handler{Service: &fakeLogin{}, Origin: "https://login.example"}
+	h := Handler{Service: &fakeLogin{}, Origin: "https://login.example", MFA: &fakeMFAPage{}}
 	for _, tc := range []struct {
 		path, start, pad string
 		limit            int
@@ -259,6 +265,7 @@ func TestUnitNativeLoginBodyLimits(t *testing.T) {
 		{"/artifactory/api/npm/npm/-/v1/login", "{}", " ", npmLoginBodyLimit},
 		{pagePath + "?request=b", "action=login&csrf=c&padding=", "x", loginFormBodyLimit},
 		{tokenPath, "grant_type=authorization_code&padding=", "x", loginFormBodyLimit},
+		{mfaPath, "action=logout&csrf=c&padding=", "x", loginFormBodyLimit},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			body := tc.start + strings.Repeat(tc.pad, tc.limit-len(tc.start))

@@ -14,6 +14,10 @@ type UnimplementedStrict struct{}
 
 var _ StrictServerInterface = UnimplementedStrict{}
 
+func (UnimplementedStrict) ResetUserMFA(context.Context, ResetUserMFARequestObject) (ResetUserMFAResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
 func (UnimplementedStrict) PutAwsIamRole(context.Context, PutAwsIamRoleRequestObject) (PutAwsIamRoleResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }

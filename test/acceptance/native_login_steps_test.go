@@ -62,6 +62,9 @@ type nativeLoginFixture struct {
 	// empty is the fixture's own native-user (crowd.feature sets a Crowd
 	// user's).
 	user, password string
+	// mfaCode, when set, is the code approve submits after the password
+	// (mfa_steps_test.go).
+	mfaCode func() string
 }
 
 func (f *nativeLoginFixture) credentials() (string, string) {
@@ -290,6 +293,16 @@ func (f *nativeLoginFixture) approve(ctx context.Context, loginURL string) error
 	token, err = csrf(resp)
 	if err != nil {
 		return err
+	}
+	if f.mfaCode != nil {
+		resp, err = post(url.Values{"action": {"mfa"}, "csrf": {token}, "code": {f.mfaCode()}})
+		if err != nil {
+			return err
+		}
+		token, err = csrf(resp)
+		if err != nil {
+			return fmt.Errorf("MFA code step: %w", err)
+		}
 	}
 	resp, err = post(url.Values{"action": {"approve"}, "csrf": {token}})
 	if err != nil {
