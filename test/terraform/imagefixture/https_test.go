@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -145,5 +146,28 @@ func TestUnitFixturePortsRefuseUnusableRequests(t *testing.T) {
 	}
 	if ports, err := pickPorts(port+1, port+1, 1, map[string]bool{strconv.Itoa(port + 1): true}); err == nil {
 		t.Fatalf("selected a reserved port: %v", ports)
+	}
+	unreadable := errors.New("range unreadable")
+	// fixtureWindow never returns fewer than fixturePortWindow ports, so the
+	// only way to exhaust one in a test is to reserve every port in it.
+	reserved := make([]string, 0, fixturePortWindow)
+	for p := fixturePortFloor; p < fixturePortFloor+fixturePortWindow; p++ {
+		reserved = append(reserved, strconv.Itoa(p))
+	}
+	for name, c := range map[string]struct {
+		ephemeral func() (int, int, error)
+		reserved  []string
+	}{
+		"unreadable range":  {func() (int, int, error) { return 0, 0, unreadable }, nil},
+		"no window":         {func() (int, int, error) { return 1024, 65535, nil }, nil},
+		"window all in use": {func() (int, int, error) { return fixturePortFloor + fixturePortWindow, 65535, nil }, reserved},
+	} {
+		out.Reset()
+		if err := fixturePorts(&out, "1", c.reserved, c.ephemeral); err == nil || out.Len() != 0 {
+			t.Fatalf("%s: published %q, %v", name, &out, err)
+		}
+	}
+	if err := run([]string{"origins", "18081", "port", "18083"}, &out, nil); err == nil || out.Len() != 0 {
+		t.Fatalf("accepted an origin port that is not a number: %q", &out)
 	}
 }
