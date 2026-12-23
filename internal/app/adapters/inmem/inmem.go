@@ -132,6 +132,9 @@ func (s *Store) ExternalMemberships() accport.ExternalMembershipStore {
 // stable subjects for stored users.
 func (s *Store) ExternalSubjects() accport.ExternalSubjectStore { return s.access.ExternalSubjects() }
 
+// MFA is the access module's store of users' TOTP enrolments.
+func (s *Store) MFA() accport.MFAStore { return s.access.MFA() }
+
 // StorageCapacity is the measured volume NewWithCapacity was given, or nil.
 func (s *Store) StorageCapacity() configapi.StorageCapacity { return s.capacity }
 

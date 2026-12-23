@@ -11,7 +11,7 @@
 // port.TokenStore, port.KeyStore, port.ProjectStore and
 // port.APIRestrictionStore over the shared unit of work) over a shared
 // dialect.Store, on SQLite and PostgreSQL alike. Module registers the access
-// stream (adapters/sql/migrations), its six sealed columns and the
+// stream (adapters/sql/migrations), its nine sealed columns and the
 // identity-search backfill, third in the canonical module order. The
 // composite SQL store in app/adapters/sql builds one Store over its own
 // dialect store, delegates Users, Groups, Permissions, Tokens, Keys,
@@ -29,12 +29,12 @@
 // # Outputs
 //
 //   - Store, from New, with Users, Groups, Permissions, Tokens, Keys,
-//     Projects, APIRestrictions, Origins, ExternalMemberships and
-//     ExternalSubjects, and the dialect store's Tx, AfterCommit and Close. Permissions' Page seeks on the permission name and reads
+//     Projects, APIRestrictions, Origins, ExternalMemberships,
+//     ExternalSubjects and MFA, and the dialect store's Tx, AfterCommit and Close. Permissions' Page seeks on the permission name and reads
 //     one row past the page, keeping with a grant filter only the
 //     permissions whose grants on permission_grants' principal index name
 //     the filter's users or groups (#1408).
-//   - Module: the name access, the stream migrations.FS, the six sealed
+//   - Module: the name access, the stream migrations.FS, the nine sealed
 //     columns and the AfterMigrate hook.
 //
 // # Invariants
@@ -50,8 +50,9 @@
 //     and signing_keys.passphrase under the signing key's alias,
 //     bundle_signing_keys.private_key and bundle_signing_keys.passphrase
 //     under the bundle key's alias (a rename reseals both under the new
-//     alias in the same transaction), certificates.private_key under the certificate's alias and
-//     tokens.secret under the token's id, each with its table.column as the
+//     alias in the same transaction), certificates.private_key under the certificate's alias,
+//     tokens.secret under the token's id and user_mfa.secret under the
+//     user name, each with its table.column as the
 //     purpose, so key rotation re-seals them (decision 0017). Neither the
 //     purpose nor the row id ever changes: both are authenticated with every
 //     value.
@@ -109,6 +110,8 @@
 // (migrations 0012 and 0013) and their stores (external.go); users and
 // groups updates now write only the memberships that change, so a kept
 // membership keeps the external_memberships row that cascades from it.
+// P21 ID-04 (#2631) adds user_mfa (migration 0014) and its store
+// (user_mfa.go), whose Advance is the TOTP replay guard.
 //
 // P37 CLONE-01 (#2395): PrepareClone deletes the token records whose origin is
 // a peer, and TokenFilter.Subjects lists the tokens of any of several

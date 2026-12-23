@@ -292,7 +292,7 @@ func openRuntime(
 	crowdClient := &accesscrowd.Client{
 		Revocation: set, RootCAs: opts.CrowdRootCAs, Timeout: opts.CrowdTimeout, Log: logs.Logger("artifactweave.access"),
 	}
-	authenticator, publisher, err := openAuthenticator(st, directory, crowdClient, tokens, opts.PasswordHash, cfg.Access(),
+	authenticator, publisher, err := openAuthenticator(st, directory, crowdClient, tokens, opts.PasswordHash, cfg.Access(), cfg.MFA.Enabled,
 		logs.Logger("artifactweave.access"), trusted)
 	if err != nil {
 		return nil, errors.Join(err, closeTelemetryAndStore())
@@ -657,6 +657,13 @@ func applicationSchedules(
 	if err := mods.access.EnsureSchedules(ctx, st, at); err != nil {
 		return nil, err //nolint:wrapcheck // the module's own context
 	}
+	// With mfa.enabled off every enrolment is deleted, as 7.x deletes them
+	// when MFA is turned off (research 44, XR-17), so turning it on later
+	// starts every user at ENROLL rather than reviving an old secret. It is
+	// start-up work of the access module's, beside its schedules.
+	if _, err := mods.access.ClearMFAWhenOff(ctx); err != nil {
+		return nil, err //nolint:wrapcheck // the module's own context
+	}
 	handlers := mods.retention.ScheduleHandlers()
 	for _, owner := range []map[string]schedule.Handler{
 		mods.federation.ScheduleHandlers(), mods.artifacts.ScheduleHandlers(), mods.releases.ScheduleHandlers(),
@@ -688,6 +695,7 @@ func openAuthenticator(
 	tokens *token.Service,
 	hash authn.HashParams,
 	native accessapi.Settings,
+	mfa bool,
 	log *slog.Logger,
 	httpSSOTrusted func() int,
 ) (*authn.Authenticator, federated.Publisher, error) {
@@ -708,6 +716,7 @@ func openAuthenticator(
 		Hash: hash, Tokens: tokens, Groups: st.Groups(), Failures: login.Failures{Store: st},
 		APIRestrictions: st.APIRestrictions(),
 		Directory:       logins, External: external, ExternalPasswords: crowdLogins, Tx: st, Guard: st.Projects().Guard,
+		MFA: mfa,
 	})
 	if err != nil {
 		return nil, federated.Publisher{}, err //nolint:wrapcheck // the authenticator names its refusal

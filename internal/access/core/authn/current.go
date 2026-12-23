@@ -56,6 +56,9 @@ func (a *Authenticator) Current(
 			if policy == accessapi.EncryptionUnsupported {
 				return kernel.Principal{}, kernel.ErrBadCredentials
 			}
+			if a.mfa {
+				return kernel.Principal{}, ErrMFARequired
+			}
 		}
 		fresh := tokenPrincipal(u, t.Scope)
 		fresh.TokenID, fresh.TokenExpires, fresh.Identity = t.ID, t.ExpiresAt, t.Identity

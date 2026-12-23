@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	accsql "github.com/weaveplatform/artifactweave/internal/access/adapters/sql"
 	"github.com/weaveplatform/artifactweave/internal/access/api"
@@ -34,6 +35,7 @@ func identityStore(t *testing.T) *accsql.Store {
 			Alias: "bk", PrivateKey: "bundle-secret", Passphrase: "bundle-pass", IsDefault: true,
 		}),
 		s.Keys().PutCertificate(ctx, api.Certificate{Alias: "cert", PEM: "pem", PrivateKey: "secret"}),
+		s.MFA().Put(ctx, model.MFAEnrolment{User: "alice", Secret: []byte("totp-secret-20-bytes"), Created: time.Now()}),
 	} {
 		if err != nil {
 			t.Fatal(err)
@@ -264,6 +266,7 @@ func TestAccSealedIdentityColumns(t *testing.T) {
 		"SELECT private_key FROM bundle_signing_keys WHERE alias = 'bk'",
 		"SELECT passphrase FROM bundle_signing_keys WHERE alias = 'bk'",
 		"SELECT private_key FROM certificates WHERE alias = 'cert'",
+		"SELECT secret FROM user_mfa WHERE user_name = 'alice'",
 	} {
 		var raw []byte
 		if err := s.DB().QueryRowContext(ctx, q).Scan(&raw); err != nil {
@@ -279,6 +282,11 @@ func TestAccSealedIdentityColumns(t *testing.T) {
 	}
 	if _, err := bare.BundleKeys().Get(ctx, "bk"); !errors.Is(err, dialect.ErrNoKeyring) {
 		t.Fatalf("bundle key read without a keyring: %v", err)
+	}
+	// A TOTP secret that cannot be unsealed is an error, never an empty
+	// secret: the MFA policy refuses the sign-in (fails closed).
+	if _, err := bare.MFA().Get(ctx, "alice"); !errors.Is(err, dialect.ErrNoKeyring) {
+		t.Fatalf("TOTP secret read without a keyring: %v", err)
 	}
 }
 
