@@ -1,24 +1,62 @@
-// Package scim will hold SCIM provisioning: user and group reconciliation,
-// conflict rules and deprovisioning.
+// Package scim holds the rules of SCIM 2.0 provisioning (RFC 7643, RFC
+// 7644): who may call it, what it tells a client about itself, and the
+// engine that reads the two small languages a provisioning client sends,
+// the list filter and the PATCH path. Research 45
+// (docs/research/45-scim-provisioning.md) is its contract.
 //
 // # Role
 //
-// access module, core layer. Its endpoints are access/adapters/http/scim.
+// access module, core layer. Its endpoints are access/adapters/http/scim,
+// which reach it through the SCIM contract of access/api, bound in the
+// module root. The filter and PATCH engine works on plain decoded JSON and
+// knows no user or group: the callers give it the attribute definitions and
+// map a resource to and from what they store.
 //
 // # Inputs
 //
-// None yet. Planned: SCIM requests for users and groups, with filters and
-// PATCH operations, decoded by access/adapters/http/scim.
+//   - The request's context: its principal, and the decider the router
+//     resolved for it.
+//   - The wanted action on the identities system area: read, write or delete
+//     (research 45 SR-02).
+//   - The module's Authenticator and Authorizer, for Recheck.
+//   - A filter's text and a PATCH request's operations, with the Definitions
+//     of the resource type: its schema URN, its attributes, and the names
+//     and schema URNs a client may send that are accepted and ignored.
+//   - A Resource: a SCIM resource as decoded JSON.
 //
 // # Outputs
 //
-// None yet. Planned (target layout, "Access and identity"): users.go,
-// groups.go, filter.go, patch.go and reconcile.go: idempotent reconciliation
-// of provisioned identities, and deprovisioning that reaches effective
-// permissions, sessions and tokens (plan P22, task 2).
+//   - Authority: Check admits an administrator or a token whose scope covers
+//     system:identities with the wanted action, and Recheck decides the same
+//     again from the credential and the permissions as they are inside a
+//     write's transaction. SCIM has no enable switch (P22 ruling R1).
+//   - ServiceProviderConfig, ResourceTypes, Schemas and SchemaByID: the
+//     discovery documents' content (research 45 SR-16), with DefaultCount
+//     and MaxCount, the page sizes the list operations and the documents
+//     share.
+//   - ParseFilter and Filter: a filter checked against the definitions, with
+//     Match for one resource and Equality for the single-attribute lookup
+//     every client sends. Attribute names never regard case; string values
+//     fold unless the definition is CaseExact (research 45 SR-13).
+//   - ParsePatch and Patch: a PATCH request checked against the definitions,
+//     in every form research 45 SR-10 and SR-17 record for Okta and
+//     Microsoft Entra ID. Apply returns a changed copy and leaves its input
+//     untouched; Touches tells which attributes a request changes.
+//   - Refuse and the Type constants: a refusal with its HTTP status and
+//     scimType (research 45 SR-04), an *apierror.Error the adapter passes
+//     through. A detail repeats at most 64 bytes of the request and never a
+//     stored value.
+//   - MaxFilterLength, MaxFilterNesting, MaxPatchOperations and MaxMembers:
+//     the bounds of research 45 SR-20. The pinned filter parser (go.mod)
+//     only builds a tree; every bound, type check and evaluation is here.
 //
 // # References
 //
+//   - Research 45: docs/research/45-scim-provisioning.md, "Lists, filters
+//     and paging", "PATCH" and "Decision register".
+//   - RFC 7644 section 3.4.2.2 (filtering), section 3.5.2 (PATCH) and
+//     section 3.12 (error types); RFC 7643 section 2.1 and 2.2 (attribute
+//     names and caseExact).
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
 //     tree", and "Access and identity".
@@ -34,6 +72,6 @@
 //
 // # Status
 //
-// Authorization and discovery are implemented (SCIM-02). The filter and PATCH
-// engine and the user and group rules follow in P22.
+// Authorization and discovery (SCIM-02) and the filter and PATCH engine
+// (SCIM-03) are implemented. The user and group rules follow in P22.
 package scim

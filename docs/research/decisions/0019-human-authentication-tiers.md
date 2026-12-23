@@ -336,6 +336,7 @@ operations answer 501 until their tickets land.
 - **Crowd:** an own `net/http` client; no maintained Go client exists.
 - **HTTP SSO:** no library; trust comes from the TCP peer address against configured
   CIDRs, never `chi/middleware.RealIP`, which would believe a forwarded header.
+- **SCIM filters and PATCH paths:** `github.com/scim2/filter-parser/v2` v2.3.1, parser only (owner decision 36); its requirement `github.com/q-uint/parser` v0.3.1 is indirect (P22 ruling R28).
 
 Each implementing ticket adds its module and confirms the version here.
 
@@ -490,9 +491,12 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   administrator gives the scope) and `TestAccSCIMErrorBody` with `TestUnitSCIMProfile`
   (the SCIM error body on every status under the SCIM prefix)
   ([SCIM-02](https://github.com/weaveplatform/artifactweave/issues/2685)).
-- SCIM-03: planned. The filter and PATCH engine: every accepted form of SR-13 and SR-17,
-  every refusal with its `scimType`, the four bounds of SR-20, and two fuzz targets
-  ([SCIM-03](https://github.com/weaveplatform/artifactweave/issues/2686)).
+- SCIM-03: `TestUnitSCIMFilterMatch`, `TestUnitSCIMFilterEquality` and
+  `TestUnitSCIMFilterRefusals` (the filter grammar over typed definitions, and its
+  bounds), `TestUnitSCIMPatchApply`, `TestUnitSCIMPatchRefusals` and
+  `TestUnitSCIMPatchLeavesInputUntouched` (every Okta and Entra PATCH form, accepted or
+  refused, applied whole or not at all), and the fuzz targets `FuzzSCIMFilter` and
+  `FuzzSCIMPatch` ([SCIM-03](https://github.com/weaveplatform/artifactweave/issues/2686)).
 - SCIM-04: planned. The six user operations on SQLite and PostgreSQL: lookup, create,
   replace, PATCH, `active` for each status, delete, and the refusal of every write to a
   protected principal ([SCIM-04](https://github.com/weaveplatform/artifactweave/issues/2687)).

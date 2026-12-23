@@ -379,7 +379,10 @@ only the operators `eq` and `and` **(Client)**. This server honours the grammar 
 
 The `userName eq` and `displayName eq` lookups are answered by one read of the named
 user or group. Any other filter is answered by reading every user or group and matching
-each (P22 ruling R18 **[I]**). The engine is planned (SCIM-03).
+each (P22 ruling R18 **[I]**). `ParseFilter` checks a filter against the attribute
+definitions, `Filter.Match` evaluates it and `Filter.Equality` reports the lookup
+(`internal/access/core/scim`); `TestUnitSCIMFilterMatch`, `TestUnitSCIMFilterEquality`
+and `TestUnitSCIMFilterRefusals` prove them, and `FuzzSCIMFilter` the bounds.
 
 **Paging (SR-13).** `startIndex` is one-based; a value below 1, or none, is read as 1
 **(RFC 7644 §3.4.2.4)**. `count` absent gives 100 resources and a `count` above 1000 is
@@ -445,7 +448,8 @@ target that is read-only, which is `groups` (`mutability`); a `remove` of `userN
 §3.5.2.2); a `remove` without a path (`noTarget`); a value of the wrong type
 (`invalidValue`); an `op` that is not `add`, `remove` or `replace` (`invalidSyntax`).
 A PATCH is applied whole or not at all. It answers 200 with the user resource, the one
-status the reference page documents **(Vendor)**. The engine is planned (SCIM-03); the
+status the reference page documents **(Vendor)**. `ParsePatch` and `Patch.Apply` are the
+engine, proved by `TestUnitSCIMPatchApply` and `TestUnitSCIMPatchRefusals`; the
 operation is planned (SCIM-04).
 
 **Request forms (SR-17).** Each form below comes from the page named and is accepted
@@ -467,7 +471,12 @@ unless it says refused. The operation tables of SR-21 to SR-25 hold the whole re
 | `replace` of `displayName`, `userName` or `id` with another value | Okta reference (group name update); Microsoft tutorial ("Update Group [Non-member attributes]", "Update User [Single-valued properties]") | refused: 400 `mutability` (SR-05). The same value is accepted |
 | `remove` without a path and without a value | RFC 7644 §3.5.2.2 | refused: 400 `noTarget` |
 
-The engine and its proofs are planned (SCIM-03).
+`ParsePatch` reads each form and `Patch.Apply` applies it to a copy, so a refused
+request changes nothing: `TestUnitSCIMPatchApply` has one case for each accepted row,
+`TestUnitSCIMPatchRefusals` one for each refused row and each bound of SR-20,
+`TestUnitSCIMPatchLeavesInputUntouched` proves the copy, and `FuzzSCIMPatch` fuzzes
+all three. The path grammar of the pinned parser nests a value filter two levels at
+most, so a path reaches SR-20's nesting bound only through brackets.
 
 **Repeats (SR-19).** A repeated create answers 409 (SR-08, SR-15). A repeated PUT or
 PATCH answers what the first did and changes nothing more. A repeated DELETE answers
@@ -590,7 +599,8 @@ the 429 and 503 their `Retry-After`.
 
 A 401, a 403 (the scope check of SR-02 and the protected principals of SR-12), a 404, a
 413, a 429, a 501 and a 503 carry no `scimType`. `TestAccSCIMErrorBody` and
-`TestUnitSCIMProfile` prove the body; the constants are planned (SCIM-03).
+`TestUnitSCIMProfile` prove the body; the constants are
+`TypeInvalidFilter` to `TypeUniqueness`, and `Refuse` builds the error.
 
 ## Provisioning clients
 
