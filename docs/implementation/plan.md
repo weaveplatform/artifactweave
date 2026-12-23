@@ -52,7 +52,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P19a Observation-dependent compatibility | Implemented; qualification #1771 pending | Project-scoped remotes #487, webhook delivery, test and troubleshooting #1766-#1769, cleanup path criteria and default ages #1770, the bundle v1 archive flag #2146 and Smart Archive search and restore #2230/#2231, built from the 7.161.26 source and docs with the remaining live items [I] on #216; #1771 qualifies them on merged main |
 | P20 Contract coverage | Skipped (2026-12-21) | No further work is planned. Merged before the skip: OpenAPI 3.1.0 specs with oapi-codegen v2.9.0 clients, every flat operation driven through its generated client, and five product fixes; the capability inventory was built and then removed (#2607) |
 | P21 Browser and enterprise authentication | Implemented; qualification #2637 pending | Every ID, SAML, OAUTH, CRWD, HSSO and QUA-01/02 task is merged. [Qualification record](p21-qualification.md): the full dispatched workflow and `make gate` on merged main are the open exit criterion |
-| P22 SCIM and identity lifecycle | Not started | Provisioning, group reconciliation, deactivation and revocation |
+| P22 SCIM and identity lifecycle | Not started | Provisioning, group reconciliation, deactivation and revocation. Planned on 2026-12-23: the [task breakdown](#p22-scim-and-identity-lifecycle) is agreed and its backlog is not yet published |
 | P23 Evidence and provenance | Not started | Attestations, verification, signing-key APIs and subject lifecycle |
 | P24 Lifecycle and release bundles v2 | Not started | Stages, immutable releases, promotion, v2 distribution and cleanup |
 | P25 AppTrust and policy governance | Not started | Applications, versions, binding, approvals and Unified Policy |
@@ -2039,6 +2039,46 @@ owned by the provider type.
 - Provision → group assignment → login/use → deactivate removes effective access within
   a documented bound. Replay and concurrent reconciliation do not duplicate identities.
 - SCIM works through its API independently of whether the general web console is deployed.
+
+**Planning (2026-12-23).** No SCIM code exists: the fifteen operations under
+`/access/api/v1/scim/v2` answer 501, and `access/core/scim` and `access/adapters/http/scim`
+are placeholders. The phase builds on P21's `external_subjects` and `external_memberships`
+tables and on `identity.Service`. P21's owner decision 19 already gives SCIM every removal
+of a membership that a sign-in does not own, and deprovisioning. Three decisions are taken:
+
+- **Module.** The filter and PATCH-path grammar of RFC 7644 is parsed by
+  `github.com/scim2/filter-parser/v2`. Resources, filter evaluation, PATCH and discovery are
+  the project's own code over the generated strict server; no SCIM framework is imported.
+- **Propagation.** A deactivation, a deletion or a membership change revokes the user's
+  tokens and ends their browser sessions and pending approvals inside the write's
+  transaction, as `DeleteUser` already revokes tokens, so the documented bound is "at once".
+  Access Federation keeps receiving identity changes through `access/core/identitysync`.
+  `UserDeactivated` and `GroupChanged` are also published from `access/api`, for webhooks
+  and later consumers.
+- **Clients.** Okta and Microsoft Entra ID, the two providers JFrog documents, are hosted
+  services, so acceptance replays the request sequences each documents, kept as fixtures in
+  `access/accesstest`. The JFrog Terraform provider's `platform_scim_user` and
+  `platform_scim_group` run for real.
+
+| Task | Outcome | After |
+|---|---|---|
+| SCIM-01 | The 7.x SCIM contract as a research page: the fifteen operations, user and group names as resource ids, the `system:identities` scopes, and each inferred answer on #216; typed schemas replace the untyped `ScimResource` in the spec | |
+| SCIM-02 | Discovery (`ServiceProviderConfig`, `ResourceTypes`, `Schemas`), `application/scim+json`, the SCIM error body and scope authorization | SCIM-01 |
+| SCIM-03 | The filter and PATCH-path engine in `access/core/scim`, fuzzed | SCIM-01 |
+| SCIM-04 | Users: list with `filter`, `startIndex`, `count` and `excludedAttributes`; create, read, replace, patch and delete | SCIM-02, SCIM-03 |
+| SCIM-05 | Groups: the same, with member add, remove and replace as the authoritative membership source | SCIM-02, SCIM-03 |
+| LIFE-01 | A provisioned identity is linked to its local or external subject, with no password copied and no takeover of an existing or administrator account | SCIM-04 |
+| LIFE-02 | Deactivation and deletion remove effective access at once: tokens, browser sessions and pending approvals | SCIM-04, LIFE-01 |
+| LIFE-03 | `UserDeactivated` and `GroupChanged` events, and Access Federation propagation proven | LIFE-02, SCIM-05 |
+| LIFE-04 | Idempotent reconciliation: a replay or a concurrent create never duplicates an identity; the conflict rules | SCIM-04, SCIM-05 |
+| QUA-01 | The scripted Okta and Entra sequences against the assembled server | SCIM-04, SCIM-05, LIFE-02 |
+| QUA-02 | The Terraform scenario applies, imports and destroys both SCIM resources | SCIM-04, SCIM-05 |
+| QUA-03 | The qualification record, the operator guide and the merged-main gate | every other task |
+
+The backlog's decision round settles what the 7.x documentation leaves open: the realm of a
+provisioned user and whether it may sign in with a password, a create that names an existing
+user, what deleting a group does to its permissions, the page default and maximum, the
+`ServiceProviderConfig` values, and whether a SCIM membership overrides one a sign-in added.
 
 ## P23: Evidence and provenance
 

@@ -212,6 +212,37 @@ both consumers validate the descriptor list with one implementation.
 - **`idtoken` keeps its name** because it and `oidc` both declare `Provider`
   (`internal/auth/idtoken/idtoken.go:114`, `internal/service/oidc/oidc.go:104`).
 
+### Placements accepted after the migration
+
+The owner reviewed the code against this decision and the target document on 2026-12-23
+and ruled on each difference. These placements stand, and the target document lists them
+in its ["As built"](../architecture-options/5-modular-monolith.md#as-built-placements-this-document-did-not-name) section:
+
+- **Platform:** `platform/mail`, `platform/revocation`, `platform/schedule` and
+  `platform/blob/metered`, each a technical service that several modules use and that
+  imports no module. `platform/xzfile` is [decision 0045](0045-lzma2-growing-dictionary.md)'s.
+  `platform/httpkit/strict` was never needed and is dropped from the target.
+- **Artifacts:** `artifacts/core/{events,removal,transfer,pull,downloadadmission}` and
+  `artifacts/adapters/peerstorage`, the services behind the contracts in `artifacts/api`
+  through which other modules reach the module.
+- **Access:** `access/core/{saml,oauth,crowd,httpsso}` hold each provider's stored settings
+  and rules beside `core/ldap`, with the protocol in `access/adapters`; `core/login`,
+  `core/trusted` and `core/identitysync` are core services the target did not name.
+- **Notifications** takes the `core/{webhook,delivery,model,port}` shape of the other
+  modules, not the flat root the target sketched.
+- **Kernel** may hold the checks on its own values (`RequireAuthenticated`, `RequireAdmin`,
+  credential references), not only parsing.
+- **Tests:** `test/clienttest` and `test/peertls` are Go support for the suites under
+  `test/`, which only test files may import.
+- **Module roots** hold the constructor and the files that bind an `api` contract to a
+  `core` service. A business rule in a module root is drift.
+
+Three differences are drift in the code, not accepted placements; the
+[repository layout](../../implementation/repo-layout.md#known-drift) tracks them: health
+probes served by `configuration` and not `operations`, metric collectors defined in
+`internal/app` and not `platform/observe`, and business rules in the `federation`,
+`retention`, `artifacts` and `releases` module roots.
+
 ### Names the migration introduces
 
 Exported names that a migration change adds, or that it declares in a module's `api`

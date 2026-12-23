@@ -17,7 +17,8 @@ Local `go.work` files stay untracked.
 
 ```text
 cmd/
-  artifactweave/               # cobra entry point: serve, migrate, config, keys, version (excluded from coverage)
+  artifactweave/               # cobra entry point: serve, migrate, config, mail test, keys, instance clone,
+                               # version and the hidden worker-host (excluded from coverage)
 api/
   src/<service>/*.yaml         # editable OpenAPI fragments; make generate bundles them
   artifactory.openapi.yaml     # /artifactory/api management surface (flat CRUD, spec-first)
@@ -34,26 +35,46 @@ internal/
     api/                       # published surface; api/repo is the repository configuration model
     core/                      # item, repos, search, aql, build, gc, trash, multipart, pkgindex,
                                # registry, remote (with smart and source), layout, usage,
-                               # terraformstate, reindexauth, model, port, format, formattest, virtual
+                               # terraformstate, reindexauth, model, port, format, formattest, virtual;
+                               # and the services behind contracts that other modules reach through
+                               # artifacts/api: events (typed durable facts), removal (guarded
+                               # deletion for retention), transfer (item snapshots for replication),
+                               # pull (verified selection into a remote cache), downloadadmission
     adapters/                  # http (management API, itemkit, pkgroute), sql, inmem, storekit,
-                               # storetest, upstream (with fakeupstream and upstreamtest)
+                               # storetest, upstream (with fakeupstream and upstreamtest),
+                               # peerstorage (reads a peer's Storage API)
     ecosystem/                 # the format registry
       <type>/                  # one slice per package type: metadata, validation, lifecycle hooks
         http/                  # the type's native protocol routes, package <type>http
   access/                      # module: authentication, authorisation, users and groups, tokens,
                                # permissions, roles, OIDC
-    api/ core/ adapters/ accesstest/
+    api/ accesstest/           # api/accessapitest holds the fakes of the published contracts
+    core/                      # rules: authn, authz, token, identity, permission, roles, project, oidc,
+                               # idtoken, session, federated, login, trusted, identitysync, and the
+                               # provider settings ldap, saml, oauth, crowd, httpsso
+      scim/                    # SCIM reconciliation, filters, PATCH and deprovisioning (P22)
+    adapters/                  # wire protocols: http (with login), sql, inmem, storetest, ldap, saml,
+                               # oidcidp, crowd, httpsso
+      http/scim/               # the SCIM endpoints over core/scim (P22)
+    bind_*.go                  # the root binds each api contract to its core service; no rules here
   configuration/               # module: the configuration descriptor and the system operations
     api/ core/ adapters/
   notifications/ retention/ federation/ releases/ workers/
-                               # modules with stores and models; services arrive with their phases
-  evidence/ governance/ security/ operations/ estate/
+                               # implemented modules, each with api/, core/ and adapters/: webhooks
+                               # (P11), cleanup and archive (P11, P16), peers, federated repositories,
+                               # replication and topology (P11, P13, P14), release bundles and
+                               # distribution (P15), workers (P17)
+  operations/                  # flat module: P18 metrics endpoint in adapters/http; health, support
+                               # bundles, queue administration and integrations/ are P38
+  evidence/ governance/ security/ estate/
                                # modules that are placeholders until their phases
-  kernel/                      # values every module shares: errors, paging, principal, scopes,
-                               # checksums; wire (JFrog JSON forms) and antpath
+  kernel/                      # values every module shares and the checks on them: errors, paging,
+                               # principal (with RequireAuthenticated and RequireAdmin), credential
+                               # references, scopes, checksums; wire (JFrog JSON forms) and antpath
   platform/                    # services no module owns
     blob/                      # blob store contract; fs, s3, gcs, azure, mirror, session, blobtest;
-                               # cold is a placeholder
+                               # cold (verified hot-to-cold copies, P16), metered (operation counts
+                               # per storage tier)
     sql/                       # dialect (unit of work, migrator), sqlite, postgres, sqltest;
                                # mysql is a placeholder
     store/                     # the platform's own stores: inmem, sql, storetest
@@ -64,8 +85,14 @@ internal/
     crypt/ keymaterial/        # sealed columns and the keyring; key pair and certificate checks
     work/ outbox/ idempotency/ apilimit/ settings/ instance/ configdoc/ archive/ archivecheck/
     cdn/ buildinfo/
+    events/                    # subscriptions and transactional dispatch from the outbox (P11)
+    observe/                   # metrics, telemetry and bounded labels (P18)
+    schedule/                  # bounded Quartz expressions and logical work occurrences
+    outbound/ revocation/      # fixed-origin outbound HTTP transport; certificate revocation lists
+    mail/ logging/             # bounded SMTP submission; process-local log level decisions
+    xzfile/                    # whole-file .xz reader with its lzma2 decoder (decision 0045)
     testkit/                   # test support: fault, repopath, storekit
-    events/ kms/ observe/      # placeholders
+    kms/                       # placeholder
   gateway/                     # placeholders: console, onemodel
   app/                         # composition root: configuration, stores, modules, router, run
     config/                    # strict application YAML, flag > environment > file precedence
@@ -82,7 +109,8 @@ test/
     clients/                   # pinned native-client images
     fixtures/ testdata/        # native-client fixtures and controlled upstream data
   server/                      # server-assembly suites
-    access/ configuration/     # module suites
+    access/ configuration/ federation/ notifications/ retention/
+                               # module suites; the SCIM suite joins access/ (P22)
     artifacts/                 # the artifacts management suites
       <type>/                  # one suite per package type
     support/                   # shared fixtures and the harness
@@ -90,7 +118,9 @@ test/
   oci/                         # OCI distribution-spec conformance job wrapper
   smoke/                       # release smoke list script, run against the container image
   platform/                    # real-cloud deployment scenarios, run by platform-scenarios.yml
-  peers/                       # placeholder for multi-instance scenarios
+  peers/                       # multi-instance scenarios, run by the acceptance-peers job
+  clienttest/ peertls/         # Go support for the suites under test/: pinned-client process and
+                               # cache isolation; a disposable loopback certificate for peer fixtures
   terraform/                   # run.sh and its helpers: apply the deploy/artifactweave scenarios
 tools/
   openapi-bundle/ stubgen/ optable/ specoracle/  # spec generation and parity commands over internal/devtools
@@ -100,18 +130,21 @@ tools/
   clientrecipes/               # validates and renders the client connection recipes
   coverexec/                   # isolates each test binary's coverage output before merging
   gpgkey/                      # generates temporary OpenPGP keys for Terraform scenarios
+  releaseversion/              # checks that a release's version reads the same everywhere it is taken from
   configurationproof/          # thin command over the covered canonical fixture-secret proof engine
   acceptancepartition/         # tests the workflow's native acceptance partitions; no executable
   depsync/                     # Python scripts that keep pinned client and image versions current
 deploy/                        # Terraform reference deployments (below)
 docs/
   research/ implementation/ security/ operations/ testing/
+  client-recipes/              # generated client connection recipes, one page per package type
 ```
 
 Exactly these nineteen directories sit under `internal/`, and no file sits directly under
 it; `pkg/` holds only `client/`, `containertest/` and its README.
 `TestUnitTopLevelDirectories` fails on anything else, so a new top-level directory needs
-a decision first. A placeholder holds `doc.go` alone until its phase.
+a decision first. A placeholder holds `doc.go` alone until its phase; it is judged by its
+own directory, so a placeholder module such as `evidence` may hold placeholder subpackages.
 
 ## Dependency rules
 
@@ -135,7 +168,7 @@ own `api/` package.
 | 9 | A module's `api` imports only `kernel`, `platform/outbox` and its own `api` packages |
 | 10 | No module package imports a module root, since only `app` wires modules; a module's test kit `<m>/<m>test` may import its own root `<m>` |
 | 11 | A module imports another module only through that module's `api` |
-| 12 | A module's `core` never imports its own `adapters` |
+| 12 | A module's `core` never imports its own `adapters`; human OAuth and workload OIDC stay separate, so `access/adapters/oidcidp` never imports `access/core/oidc` or `access/core/idtoken` ([decision 0019](../research/decisions/0019-human-authentication-tiers.md)) |
 | 13 | Outside test files, an `artifacts/ecosystem/<type>/http` package is imported only by its own subtree and `artifacts/adapters/http` (and by `app`, through row 5) |
 | 14 | A module may import its own packages, `platform`, `kernel` and `pkg/` |
 | 15 | A module's test files may import `api` |
@@ -160,7 +193,15 @@ import. There is no depguard configuration.
   constructor.
 - **Wiring** is manual and lives in `internal/app`: each module has one constructor,
   `New(Deps)`, in its root package, and `app` builds the stores, calls the constructors
-  and mounts the router. No other package imports a module root.
+  and mounts the router. No other package imports a module root. A module root holds the
+  constructor and the files that bind an `api` contract to a `core` service (the access
+  root's `bind_*.go`); a business rule belongs in `core`, not in the root.
+- **A provider or protocol of the access module** splits in two: its stored settings,
+  validation and rules in `access/core/<name>`, its wire protocol in
+  `access/adapters/<name>`. SCIM (P22) follows this: `access/core/scim` and
+  `access/adapters/http/scim`, bound in `internal/access/bind_scim.go`, with its
+  server-assembly suite in `test/server/access` and its Terraform scenario in
+  `deploy/artifactweave/terraform/scim`.
 - **Something no module owns** goes to `platform` (a technical service) or `kernel` (a
   value every module shares). Neither may depend on a module.
 - **Release entry points** belong in `cmd/<binary>`. Developer commands are an exception
@@ -174,6 +215,18 @@ all of `cmd/` and `tools/` from its thresholds, so logic that needs the gate goe
 `internal/` (for the spec tooling, `internal/devtools`). `tools/citestselection`,
 `tools/formatinventory` and `tools/testnames` still keep substantial logic and tests in
 their main packages, outside the gate until it is extracted or the exclusions narrow.
+
+## Known drift
+
+The code departs from the architecture of [decision 0044](../research/decisions/0044-modular-monolith-migration.md)
+and its [target tree](../research/architecture-options/5-modular-monolith.md#full-package-tree)
+in three places. Each is tracked, and new code must not add to them.
+
+| Drift | Where the code is | Where the architecture puts it | Tracked by |
+|---|---|---|---|
+| Health probes | `configuration/adapters/http/system.go` serves readiness and liveness | the `operations` module, which owns health | DRIFT-01, with P38 |
+| Metric collectors | `internal/app/metrics_db.go` and `metrics_runtime*.go` define and register collectors in the composition root | `platform/observe` | DRIFT-02 |
+| Rules in module roots | the `federation`, `retention`, `artifacts` and `releases` roots hold more than constructors and bindings | `<module>/core`, with a layout guard | DRIFT-03 |
 
 ## Package documentation
 
