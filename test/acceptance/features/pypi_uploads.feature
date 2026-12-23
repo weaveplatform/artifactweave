@@ -1,4 +1,4 @@
-@pypi
+@pypi @client_images
 Feature: PyPI clients publish distributions and report builds
   Legacy multipart uploads use content metadata for their destination and
   leave packages immediately available to pip's simple-index reads.

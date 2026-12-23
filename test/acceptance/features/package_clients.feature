@@ -1,3 +1,4 @@
+@client_images
 Feature: The package clients reach artifactweave
   The real clients P7's and P8's exit criteria use (decision 0015), proven
   against what artifactweave serves before each phase's format code:

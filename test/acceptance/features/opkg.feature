@@ -1,4 +1,4 @@
-@opkg
+@opkg @client_images
 Feature: Native Opkg feeds and client installs
   A controlled IPK built with the OpenWrt archive layout is resolved through
   Packages.gz by the pinned opkg 0.10.0 client.

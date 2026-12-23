@@ -1,4 +1,4 @@
-@conda
+@conda @client_images
 Feature: Native Conda channels resolve packages through the current micromamba client
   The pinned micromamba client reads platform and noarch repodata, verifies
   package hashes, and installs from the repository classes Artifactory supports.

@@ -1,4 +1,4 @@
-@nix
+@nix @client_images
 Feature: Nix publishes and substitutes signed binary cache content
 
   Scenario Outline: native Nix publishes and verifies hosted binary cache signatures

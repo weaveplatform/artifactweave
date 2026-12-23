@@ -1,4 +1,4 @@
-@gems
+@gems @client_images
 Feature: Native RubyGems and Bundler repositories
   A pinned, published RubyGem resolves through the RubyGems client source URL.
 

@@ -1,4 +1,4 @@
-@rpm
+@rpm @client_images
 Feature: Native RPM repository metadata and dnf install
   A real dnf client consumes the generated repodata and verifies the package checksum.
 

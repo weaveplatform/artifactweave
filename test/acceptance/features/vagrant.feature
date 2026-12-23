@@ -1,4 +1,4 @@
-@vagrant
+@vagrant @client_images
 Feature: Vagrant installs versioned boxes from repository metadata
   A native Vagrant client uses an access token to select a box version and
   provider, verifies the advertised checksum, and updates through the same

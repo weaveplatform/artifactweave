@@ -1,4 +1,4 @@
-@aieditorextensions
+@aieditorextensions @client_images
 Feature: VS Code installs from a native AI editor extensions remote repository
   The official VS Code 1.143.1 client queries the gallery and downloads the
   unchanged Microsoft Hex Editor 1.11.1 assets through an explicit anonymous
