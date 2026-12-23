@@ -1,4 +1,4 @@
-@native_login
+@native_login @client_images
 Feature: Native clients share optional browser approval
   Browser approval is a small HTML form, independent of the general console.
   Each client obtains a normal revocable P4 token through its actual protocol.

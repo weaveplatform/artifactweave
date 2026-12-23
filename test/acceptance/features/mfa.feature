@@ -1,4 +1,4 @@
-@native_login @mfa
+@native_login @mfa @client_images
 Feature: Multi-factor authentication for password sign-ins
   With mfa.enabled on, an internal user enrols a TOTP authenticator at /ui/mfa,
   approves npm and Terraform logins with a code after the password, and can no

@@ -1,4 +1,4 @@
-@pypi
+@pypi @client_images
 Feature: PyPI layout enforcement reports incompatible distribution names
   The optional Artifactory layout policy compares file names to content metadata.
 

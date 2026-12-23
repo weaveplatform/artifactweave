@@ -1,4 +1,4 @@
-@crowd
+@crowd @client_images
 Feature: Crowd sign-in
   Crowd users sign in with their Crowd password (CRWD-02, #2634). The
   server runs against QUA-01's Crowd model, a protocol model of Crowd's

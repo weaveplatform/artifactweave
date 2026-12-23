@@ -393,9 +393,10 @@ func TestUnitWorkflowKeepsOneRequiredGateForSelectedProfiles(t *testing.T) {
 	var workflow struct {
 		On   map[string]any `yaml:"on"`
 		Jobs map[string]struct {
-			Name  string   `yaml:"name"`
-			Needs []string `yaml:"needs"`
-			If    string   `yaml:"if"`
+			Name  string            `yaml:"name"`
+			Needs []string          `yaml:"needs"`
+			If    string            `yaml:"if"`
+			Env   map[string]string `yaml:"env"`
 			Steps []struct {
 				Name string            `yaml:"name"`
 				Env  map[string]string `yaml:"env"`
@@ -539,7 +540,8 @@ func TestUnitWorkflowKeepsOneRequiredGateForSelectedProfiles(t *testing.T) {
 			}
 			if tc.full && (!strings.Contains(step.Run, `if [ "$PROFILE" = full ]`) ||
 				!strings.Contains(step.Run, "setsid go test -json -count=1 -timeout=45m") ||
-				!strings.Contains(step.Run, `-run '^TestAcc' -skip "$NATIVE_TERRAFORM_TESTS" ./test/acceptance/...`) ||
+				!strings.Contains(step.Run, `-run "$NATIVE_ACCEPT_RUN" -skip "$NATIVE_TERRAFORM_TESTS" ./test/acceptance/...`) ||
+				workflow.Jobs[tc.job].Env["NATIVE_ACCEPT_RUN"] != `${{ github.job == 'acceptance' && '^TestAcc' || '^TestAccFeatures\z' }}` ||
 				!strings.Contains(step.Run, `wait "$accept_pid"`)) {
 				t.Error("full qualification must run the other native TestAcc entry points once")
 			}
@@ -739,7 +741,7 @@ func TestUnitRequiredGateExecutesTheFourLanePolicy(t *testing.T) {
 		"SQLITE_WINDOWS": "skipped",
 		"GO_ACCEPTANCE":  "skipped", "HAS_ACCEPTANCE": "false",
 		"LINT": "skipped", "VULN": "skipped", "BUILD": "skipped",
-		"ACCEPTANCE": "skipped", "CONAN": "skipped", "NUGET": "skipped", "COVERAGE": "skipped",
+		"ACCEPTANCE": "skipped", "NO_CLIENT_IMAGES": "skipped", "CONAN": "skipped", "NUGET": "skipped", "COVERAGE": "skipped",
 		"AFFECTED_COVERAGE": "skipped", "PARITY": "skipped", "JVM": "skipped",
 		"TERRAFORM": "skipped", "PROVIDER_SELECTED": "false", "OCI": "skipped",
 		"DEPLOY": "skipped", "DEPLOY_SELECTED": "false",
@@ -750,7 +752,7 @@ func TestUnitRequiredGateExecutesTheFourLanePolicy(t *testing.T) {
 		"PROFILE":       "full", "HAS_UNIT": "true", "GO_ACCEPTANCE": "success",
 		"SQLITE_WINDOWS": "success",
 		"HAS_ACCEPTANCE": "true", "LINT": "success", "VULN": "success",
-		"BUILD": "success", "ACCEPTANCE": "success", "CONAN": "success", "NUGET": "success",
+		"BUILD": "success", "ACCEPTANCE": "success", "NO_CLIENT_IMAGES": "success", "CONAN": "success", "NUGET": "success",
 		"JVM":      "success",
 		"COVERAGE": "success", "PARITY": "success", "TERRAFORM": "success",
 		"PROVIDER_SELECTED": "true", "OCI": "success", "DEPLOY": "success",
@@ -1145,5 +1147,43 @@ func TestUnitMavenToolsStayInRequiredNativeOwners(t *testing.T) {
 		if !found {
 			t.Errorf("%s lost its required native acceptance step", job)
 		}
+	}
+}
+
+// The full-profile summary must name the filters the required native
+// partitions actually run, including each acceptance leg (#2667).
+func TestUnitFullNativeSummaryNamesWorkflowFilters(t *testing.T) {
+	data, err := os.ReadFile("../../.github/workflows/quality-gate.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var workflow struct {
+		Jobs map[string]struct {
+			Steps []struct {
+				Env map[string]string `yaml:"env"`
+			} `yaml:"steps"`
+		} `yaml:"jobs"`
+	}
+	if err := yaml.Unmarshal(data, &workflow); err != nil {
+		t.Fatal(err)
+	}
+	var filters []string
+	for _, job := range []string{"acceptance", "acceptance-nuget", "acceptance-jvm"} {
+		for _, step := range workflow.Jobs[job].Steps {
+			if tags := step.Env["ARTIFACTWEAVE_ACCEPT_TAGS"]; tags != "" {
+				filters = append(filters, tags)
+			}
+		}
+	}
+	if len(filters) != 3 {
+		t.Fatalf("native filters = %q, want one per required native job", filters)
+	}
+	for _, filter := range fullNativeFilters {
+		if !strings.Contains(strings.Join(filters, "\n"), "'"+filter+"'") && !slices.Contains(filters, filter) {
+			t.Errorf("summary filter %q is not a workflow native partition filter", filter)
+		}
+	}
+	if got := (plan{profile: "full"}).nativeSummaryTags(); strings.Count(got, ";") != len(fullNativeFilters)-1 {
+		t.Errorf("full native summary %q must list every required native filter", got)
 	}
 }

@@ -1,4 +1,4 @@
-@p9_maven_remote @maven
+@p9_maven_remote @maven @client_images
 Feature: Maven downloads authoritative upstream content through a remote cache
   The current native Maven client uses an empty artifact cache for each run.
   The private pinned tool tail contains no product fixture coordinates.
