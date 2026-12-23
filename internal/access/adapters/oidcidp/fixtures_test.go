@@ -74,6 +74,19 @@ func (s *settingsSource) general(g accessapi.OAuthGeneral) {
 	s.snap.General = oauth.General{OAuthGeneral: g, Revision: rand.Text()}
 }
 
+// retype changes name's type and keeps its revision, which no
+// administrator's write does, so a test sees the record's type checked on
+// its own.
+func (s *settingsSource) retype(name, kind string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.snap.Providers {
+		if s.snap.Providers[i].Name == name {
+			s.snap.Providers[i].Type = kind
+		}
+	}
+}
+
 func (s *settingsSource) remove(name string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -20,8 +20,7 @@ import (
 var oauthLoginCases = []statusCase{
 	{"GET " + oidcidp.CallbackPath, oidcidp.CallbackPath + "?state=unknown&code=x", "", "", http.StatusUnauthorized},
 	{"GET " + oidcidp.CallbackPath, oidcidp.CallbackPath, "", "", http.StatusUnauthorized},
-	{"GET " + oidcidp.GoogleCallbackPath, oidcidp.GoogleCallbackPath + "?state=unknown&code=x", "", "", http.StatusUnauthorized},
-	{"GET " + oidcidp.GoogleCallbackPath, oidcidp.GoogleCallbackPath + "?error=access_denied", "", "", http.StatusUnauthorized},
+	{"GET " + oidcidp.CallbackPath, oidcidp.CallbackPath + "?error=access_denied", "", "", http.StatusUnauthorized},
 	// Back-channel logout (XR-12) answers a request with no logout token,
 	// or one that is no JWT, 400 with the spec's JSON error, for every
 	// caller: the provider calls it without credentials.
@@ -84,9 +83,14 @@ var oauthLoginMatrixPart = matrixPart{
 	tune: func(c *RouterConfig) { nativeStatusTune(c); oauthStatusTune(c) },
 }
 
+// googleAuthPath is the auth/ path of JFrog's self-hosted Google example,
+// which research 44 XR-15 reads as a typing slip: no route serves it.
+const googleAuthPath = "/artifactory/api/auth/oauth2/loginResponse"
+
 // TestAccOAuthLoginRouteStatus runs the callbacks' rows over the status
 // fixture, and with native login off proves no callback is mounted (owner
-// decision 16): the API's 401, not the failure page or logout's 400.
+// decision 16): the API's 401, not the failure page or logout's 400. With
+// it on, Google's former auth/ path answers as a path no route serves.
 func TestAccOAuthLoginRouteStatus(t *testing.T) {
 	h := statusFixture(t, false, oauthLoginStatusPart.tune)
 	for _, c := range oauthLoginCases {
@@ -96,14 +100,30 @@ func TestAccOAuthLoginRouteStatus(t *testing.T) {
 			}
 		})
 	}
-	off := statusFixture(t, false, func(c *RouterConfig) { oauthStatusTune(c); c.NativeLoginEnabled = false })
-	for _, path := range []string{oidcidp.CallbackPath, oidcidp.GoogleCallbackPath} {
-		// No route and no public admission: the API's own 401 envelope,
-		// never the sign-in failure page a mounted callback serves.
-		if w := do(t, off, http.MethodGet, path+"?state=unknown", nil, ""); w.Code != http.StatusUnauthorized ||
-			w.Header().Get("Content-Type") != "application/json" || strings.Contains(w.Body.String(), "Sign-in failed") {
-			t.Fatalf("%s with native login off: %d %s", path, w.Code, w.Body)
+	t.Run("google-auth-path-unrouted", func(t *testing.T) {
+		// Each caller gets at the auth/ path what it gets at a path no
+		// route serves, and never the failure page a callback serves.
+		unrouted := "/artifactory/api/no-such-route/oauth2/loginResponse"
+		for _, who := range []map[string]string{nil, basic("user", "pw")} {
+			got := do(t, h, http.MethodGet, googleAuthPath+"?state=unknown&code=x", who, "")
+			want := do(t, h, http.MethodGet, unrouted+"?state=unknown&code=x", who, "")
+			// The not-found envelope names the request path, so the bodies
+			// are compared with the auth/ path put where the other was.
+			wantBody := strings.ReplaceAll(want.Body.String(), unrouted, googleAuthPath)
+			if got.Code != want.Code || got.Header().Get("Content-Type") != want.Header().Get("Content-Type") ||
+				got.Body.String() != wantBody || strings.Contains(got.Body.String(), "Sign-in failed") {
+				t.Fatalf("auth/ path %d %q %s, unrouted %d %q %s", got.Code, got.Header().Get("Content-Type"), got.Body,
+					want.Code, want.Header().Get("Content-Type"), want.Body)
+			}
+			t.Logf("auth/ path as %v: %d, as an unrouted path", who != nil, got.Code)
 		}
+	})
+	off := statusFixture(t, false, func(c *RouterConfig) { oauthStatusTune(c); c.NativeLoginEnabled = false })
+	// No route and no public admission: the API's own 401 envelope, never
+	// the sign-in failure page a mounted callback serves.
+	if w := do(t, off, http.MethodGet, oidcidp.CallbackPath+"?state=unknown", nil, ""); w.Code != http.StatusUnauthorized ||
+		w.Header().Get("Content-Type") != "application/json" || strings.Contains(w.Body.String(), "Sign-in failed") {
+		t.Fatalf("%s with native login off: %d %s", oidcidp.CallbackPath, w.Code, w.Body)
 	}
 	if w := do(t, off, http.MethodPost, backchannel, nil, "logout_token=a.b"); w.Code != http.StatusUnauthorized ||
 		strings.Contains(w.Body.String(), "invalid_request") {

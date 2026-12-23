@@ -5234,26 +5234,6 @@
     ]
   },
   {
-    "route": "GET /artifactory/api/auth/oauth2/loginResponse",
-    "state": "implemented when native_login.enabled and a provider is enabled",
-    "handler": "internal/access/adapters/oidcidp/logout.go: internal/access/adapters/oidcidp.(*SignIn).MountEnding.func1",
-    "review_family": "oauth-sign-in",
-    "effects": "one completion per state; publication through the federated core outside any caller transaction",
-    "retry": "a reused state or code is refused; start a new sign-in",
-    "admission": "public; single-use state bound to the starting browser by the completion page's aw_sso_state, PKCE, nonce and ID-token checks; the provider is found from the state record, never the request",
-    "pagination_execution": "not a collection; at most 1024 flow records, expiring with their 300 s state",
-    "evidence": [
-      "internal/access/adapters/oidcidp/signin.go",
-      "internal/access/adapters/oidcidp/trust.go",
-      "internal/access/adapters/oidcidp/identity.go",
-      "internal/access/adapters/oidcidp/client.go",
-      "internal/app/oauth_login_status_test.go",
-      "test/server/access/oauth_login_test.go",
-      "test/acceptance/features/native_login.feature",
-      "docs/research/decisions/0019-human-authentication-tiers.md"
-    ]
-  },
-  {
     "route": "GET /artifactory/api/bazelmodules/{repoKey}/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
     "handler": "internal/app/router.go: internal/artifacts/ecosystem/bazelmodules/http.handler.read-fm",
@@ -8508,7 +8488,7 @@
     "review_family": "oauth-sign-in",
     "effects": "one completion per state; publication through the federated core outside any caller transaction",
     "retry": "a reused state or code is refused; start a new sign-in",
-    "admission": "public; single-use state bound to the starting browser by the completion page's aw_sso_state, PKCE, nonce and ID-token checks; the provider is found from the state record, never the request",
+    "admission": "public; single-use state bound to the starting browser by the completion page's aw_sso_state, PKCE, nonce and ID-token checks; the provider and its type are found from the state record, never the request path",
     "pagination_execution": "not a collection; at most 1024 flow records, expiring with their 300 s state",
     "evidence": [
       "internal/access/adapters/oidcidp/signin.go",

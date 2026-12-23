@@ -496,8 +496,9 @@ OAUTH-02 and ID-03:
 
 artifactweave serves the SAML ACS and the OAuth redirect at these paths on
 `native_login.origin`, so an IdP configured for Artifactory keeps working when the origin
-is the URL it was configured with **[I]**. One OAuth redirect serves every provider type;
-the flow record names the provider. The SP entity ID is `native_login.origin`; the
+is the URL it was configured with **[I]**. One OAuth redirect serves every provider type,
+Google included; the flow record names the provider and its type, and the `auth/` path is
+not served ([#2671](https://github.com/weaveplatform/artifactweave/issues/2671)). The SP entity ID is `native_login.origin`; the
 metadata is served at `/ui/api/v1/auth/saml/metadata/<setting_name>` **[I]**, a path JFrog
 does not document. The 307 from the legacy ACS is kept; the 6.x path is not served.
 

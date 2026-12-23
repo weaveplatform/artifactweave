@@ -1173,16 +1173,20 @@ Implemented by OAUTH-02 ([#2633](https://github.com/weaveplatform/artifactweave/
 in `internal/access/adapters/oidcidp`, only through native-login approval (ID-03); there is
 no web console to sign in to.
 
-- **Callbacks.** 7.x's `GET /artifactory/api/oauth2/loginResponse`, and
-  `GET /artifactory/api/auth/oauth2/loginResponse` for `google` (primary-documentation
-  facts). The redirect URI is `native_login.origin` plus that path. Both are mounted only
-  while native login is enabled, answer a refused sign-in with ID-03's failure page (401),
-  and never take HEAD, which would consume a single-use state.
+- **Callback.** 7.x's `GET /artifactory/api/oauth2/loginResponse`, for every provider
+  type, Google included ([research 44, XR-15](44-external-identity-sessions-mfa.md#redirects-csrf-and-the-trusted-origin);
+  [#2671](https://github.com/weaveplatform/artifactweave/issues/2671)). The redirect URI an
+  IdP must register is `native_login.origin` plus that path. JFrog's self-hosted Google
+  example, `/artifactory/api/auth/oauth2/loginResponse`, reads as a typing slip and is not
+  served: it answers as any path no route serves. The callback is mounted only while
+  native login is enabled, answers a refused sign-in with ID-03's failure page (401), and
+  never takes HEAD, which would consume a single-use state.
 - **Flow record [I].** Each choice stores, under the SHA-256 of ID-03's state, the
   provider, its settings revision, the type, an S256 PKCE verifier and, for `openId` and
-  `google`, a nonce. Records live 5 minutes, at most 1024, and are deleted when read. A callback on
-  the other type's path, a state of another provider, or a provider whose revision,
-  `enabled` or `enableIntegration` changed is refused before any request to the IdP.
+  `google`, a nonce. Records live 5 minutes, at most 1024, and are deleted when read. The record, not
+  the path, names the provider and its type, so a state is verified only as its own type's.
+  A state of another provider, or a provider whose type, revision, `enabled` or
+  `enableIntegration` changed, is refused before any request to the IdP.
 - **Types.** `openId`: the ID token must be signed RS/ES/PS (no HS*, no none), name the
   client in `aud` (and `azp` when present), carry the record's nonce and be within 60 s of
   `exp`, `iat` and `nbf`; its `iss` must sit on `authUrl`'s origin, checked before

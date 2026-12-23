@@ -2019,8 +2019,8 @@ and QUA-02). The [qualification record](p21-qualification.md) maps each exit cri
 except the last, which stays open: the full `quality-gate.yml` run dispatched on merged main, and the literal
 `make gate`. P21 is qualified when the maintainer's dispatched run and that gate are recorded. Where the merged
 code differs from the backlog, the record lists the difference. Notably, group mapping is add-only (owner decision 19),
-OAuth access is permissions on the signed-in user with no group mapping (R9), and the OAuth callback path is
-owned by the provider type.
+OAuth access is permissions on the signed-in user with no group mapping (R9), and every OAuth provider type shares
+one callback path, the flow record naming the provider (research 44, XR-15; #2671).
 
 ## P22: SCIM and identity lifecycle
 

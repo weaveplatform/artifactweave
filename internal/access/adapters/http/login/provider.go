@@ -110,14 +110,14 @@ type Completion struct {
 // provider refused the response; c is then ignored and the failure page is shown.
 type Complete func(w http.ResponseWriter, r *http.Request, c Completion, err error)
 
-// The two 7.x OAuth redirect paths and 7.x's legacy SAML ACS (research 44,
+// The 7.x OAuth redirect path and 7.x's legacy SAML ACS (research 44,
 // XR-15), the only callbacks allowed outside /ui/. OAUTH-02 mounts the
-// OAuth paths once for every OAuth provider; SAML-02 answers the legacy ACS
-// with 307 to a setting's ACS.
+// OAuth path once for every OAuth provider type; SAML-02 answers the legacy
+// ACS with 307 to a setting's ACS. JFrog's self-hosted Google example's
+// auth/oauth2 path is a typing slip (XR-15) and is refused here.
 const (
-	oauthCallback       = "/artifactory/api/oauth2/loginResponse"
-	oauthCallbackLegacy = "/artifactory/api/auth/oauth2/loginResponse"
-	samlACSLegacy       = "/artifactory/ui/saml/loginResponse"
+	oauthCallback = "/artifactory/api/oauth2/loginResponse"
+	samlACSLegacy = "/artifactory/ui/saml/loginResponse"
 )
 
 // ErrAdapters refuses a set of adapters CheckAdapters does not accept.
@@ -135,7 +135,7 @@ func CheckAdapters(as []Adapter) error {
 			if rt.Method != http.MethodGet && rt.Method != http.MethodPost {
 				return fmt.Errorf("%w: %s %s: method", ErrAdapters, rt.Method, rt.Path)
 			}
-			if !strings.HasPrefix(rt.Path, "/ui/") && rt.Path != oauthCallback && rt.Path != oauthCallbackLegacy && rt.Path != samlACSLegacy {
+			if !strings.HasPrefix(rt.Path, "/ui/") && rt.Path != oauthCallback && rt.Path != samlACSLegacy {
 				return fmt.Errorf("%w: %s %s: outside /ui/", ErrAdapters, rt.Method, rt.Path)
 			}
 			if !simplePattern(rt.Path) {

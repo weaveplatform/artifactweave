@@ -423,7 +423,6 @@ func TestAccHeadAnswersHandwrittenGets(t *testing.T) {
 		{path: "/ui/api/v1/auth/saml/metadata/status"},
 		{path: "/ui/api/v1/auth/saml/metadata/absent"},
 		{path: "/artifactory/api/oauth2/loginResponse?state=unknown"},
-		{path: "/artifactory/api/auth/oauth2/loginResponse?state=unknown"},
 		{path: "/ui/mfa"},
 		{path: "/ui/terraform/oauth2/authorize"},
 		{path: "/artifactory/api/npm/npm-local/-/v1/done?sessionId=unknown"},

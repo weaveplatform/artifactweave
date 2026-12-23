@@ -128,16 +128,14 @@ func (s *SignIn) MountEnding(r chi.Router, complete login.Complete, end login.En
 		return
 	}
 	s.mounted[r] = true
-	for _, path := range []string{CallbackPath, GoogleCallbackPath} {
-		r.Get(path, func(w http.ResponseWriter, req *http.Request) {
-			state := req.URL.Query().Get("state")
-			a, providerState, err := s.callback(req.Context(), path, req.URL.Query())
-			if err != nil {
-				s.cfg.Log.WarnContext(req.Context(), "oauth sign-in refused", "reason", err.Error())
-			}
-			complete(w, req, login.Completion{State: state, Assertion: a, ProviderState: providerState}, err)
-		})
-	}
+	r.Get(CallbackPath, func(w http.ResponseWriter, req *http.Request) {
+		state := req.URL.Query().Get("state")
+		a, providerState, err := s.callback(req.Context(), req.URL.Query())
+		if err != nil {
+			s.cfg.Log.WarnContext(req.Context(), "oauth sign-in refused", "reason", err.Error())
+		}
+		complete(w, req, login.Completion{State: state, Assertion: a, ProviderState: providerState}, err)
+	})
 	if end != nil {
 		r.Post(BackchannelPath, func(w http.ResponseWriter, req *http.Request) {
 			s.backchannel(w, req, end)

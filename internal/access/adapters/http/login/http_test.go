@@ -199,7 +199,7 @@ func TestUnitNativeLoginPublicBoundary(t *testing.T) {
 		{"POST", "/ui/api/v1/auth/saml/loginResponse/corp", true},
 		{"GET", "/ui/api/v1/auth/saml/loginResponse/corp", false},
 		{"GET", oauthCallback, true},
-		{"GET", oauthCallbackLegacy, false},
+		{"GET", "/artifactory/api/auth/oauth2/loginResponse", false},
 		{"GET", "/ui/api/v1/auth/saml/metadata/corp", false},
 		{"GET", pagePath, true},
 		{"GET", "/ui/other", false},
