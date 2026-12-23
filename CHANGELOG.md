@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.8.0](https://github.com/weaveplatform/artifactweave/compare/v0.7.0...v0.8.0) (2026-12-23)
+
+
+### Features
+
+* **access:** authenticate HTTP SSO users from trusted reverse proxies ([#2649](https://github.com/weaveplatform/artifactweave/issues/2649)) ([6145f45](https://github.com/weaveplatform/artifactweave/commit/6145f455c343cffb0d6165dd4e3db8fa91c94f24))
+* **access:** authenticate through Crowd and synchronise its groups ([#2650](https://github.com/weaveplatform/artifactweave/issues/2650)) ([b6cce11](https://github.com/weaveplatform/artifactweave/commit/b6cce1174930918179ae9456b1d4b773e8b4933e))
+* **access:** enrol and challenge internal users for MFA ([#2653](https://github.com/weaveplatform/artifactweave/issues/2653)) ([d7a2ef7](https://github.com/weaveplatform/artifactweave/commit/d7a2ef73c00cfe1f776ad629afd3bdc280310967))
+* **access:** manage Crowd settings through Access and the descriptor ([#2643](https://github.com/weaveplatform/artifactweave/issues/2643)) ([55dbce1](https://github.com/weaveplatform/artifactweave/commit/55dbce1c6a856a5804256b7b151931432cd99783))
+* **access:** manage HTTP SSO settings and the trusted-proxy policy ([#2640](https://github.com/weaveplatform/artifactweave/issues/2640)) ([4ad86fa](https://github.com/weaveplatform/artifactweave/commit/4ad86fa2e054669fdf452ec767f471d8d71d6e06))
+* **access:** manage OAuth SSO provider settings ([#2644](https://github.com/weaveplatform/artifactweave/issues/2644)) ([54798df](https://github.com/weaveplatform/artifactweave/commit/54798df88b2d60db6ad8279ccbe0364080fd327d))
+* **access:** manage SAML settings through Access and the descriptor ([#2642](https://github.com/weaveplatform/artifactweave/issues/2642)) ([f0d7eb1](https://github.com/weaveplatform/artifactweave/commit/f0d7eb1465d998600d6530fbf6c585d9c4c1b277))
+* **access:** publish externally asserted identities with realm, linking and group mapping ([#2645](https://github.com/weaveplatform/artifactweave/issues/2645)) ([0dbdfa1](https://github.com/weaveplatform/artifactweave/commit/0dbdfa13017d27ebccb8cc80695428e20b57f206))
+* **access:** sign in through an external provider to approve npm and Terraform logins ([#2648](https://github.com/weaveplatform/artifactweave/issues/2648)) ([f139c04](https://github.com/weaveplatform/artifactweave/commit/f139c049f9adc5711a48c2e425e83a33f8749e5a))
+* **access:** sign in with OpenID Connect and OAuth providers ([#2651](https://github.com/weaveplatform/artifactweave/issues/2651)) ([3dc67d4](https://github.com/weaveplatform/artifactweave/commit/3dc67d4ec4f39a843473118b74f16bad793097f0))
+* **access:** sign in with SAML ([#2652](https://github.com/weaveplatform/artifactweave/issues/2652)) ([121185c](https://github.com/weaveplatform/artifactweave/commit/121185c0f4e7335f19cddb159726c1065160a14b))
+
+
+### Bug Fixes
+
+* **access:** serve one OAuth callback for every provider type ([#2676](https://github.com/weaveplatform/artifactweave/issues/2676)) ([fb42389](https://github.com/weaveplatform/artifactweave/commit/fb423890fdc133eb9ad610137998f0cbf7a04b77)), refs [#2671](https://github.com/weaveplatform/artifactweave/issues/2671)
+* **federation:** fail a full-sync run that diverges while catching up ([#2668](https://github.com/weaveplatform/artifactweave/issues/2668)) ([b7310c1](https://github.com/weaveplatform/artifactweave/commit/b7310c170cd803db03f6a71d34cf6947f17515b2)), refs [#2647](https://github.com/weaveplatform/artifactweave/issues/2647)
+* **federation:** stop a member sending back a configuration it adopted ([#2710](https://github.com/weaveplatform/artifactweave/issues/2710)) ([c96fb1b](https://github.com/weaveplatform/artifactweave/commit/c96fb1b0193ae67663b5ef06989a0c659cb14328))
+* **terraform:** publish fixture ports the kernel never assigns ([#2677](https://github.com/weaveplatform/artifactweave/issues/2677)) ([c8cd009](https://github.com/weaveplatform/artifactweave/commit/c8cd009f599c456bfb8e1e31e17bc20129882f33)), refs [#2675](https://github.com/weaveplatform/artifactweave/issues/2675)
+
 ## [0.7.0](https://github.com/weaveplatform/artifactweave/compare/v0.6.0...v0.7.0) (2026-12-21)
 
 
