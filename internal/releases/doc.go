@@ -45,7 +45,10 @@
 //   - BundlesOf and Bundles: the releasesapi.BundleReader of the versions
 //     the Artifactory bundle view holds, over a store alone, which app gives
 //     the artifacts module for the AQL release domains before this module
-//     exists.
+//     exists. bind_bundles.go binds it to core/bundlev1's Reader, which
+//     holds the listing and stored-path rules.
+//   - PrepareClone: the module's clone hook, which module_clone.go binds to
+//     core/distribution's PrepareClone.
 //
 // The module's layers are its subpackages: api, core/bundlev1, core/retention,
 // core/distribution, core/signing and core/events (P15), core/bundlev2 and core/lifecycle
@@ -96,6 +99,12 @@
 // with GeneralCloned, "Instance was cloned" [I], through Distributor.Received
 // over a transport that sends nothing, and discards the received jobs the edge
 // had not finished through Receiver.Discard; finished trackers, receipts and
-// bundles stay as history. clone_test.go: TestAccPrepareClone,
-// TestAccPrepareCloneFails and TestUnitClonedTransport.
+// bundles stay as history.
+//
+// DRIFT-03e (#2704): the root holds its constructor, wiring, bindings and
+// instrument registration only. The release listing and stored-path rules
+// moved to core/bundlev1 (Reader) and the clone preparation to
+// core/distribution (PrepareClone), with their tests; bind_bundles_test.go
+// keeps TestUnitBundlesOf and TestAccBundlesOf, which read real rows through
+// the binding, and module_clone_test.go TestUnitPrepareClone.
 package releases

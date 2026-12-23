@@ -104,10 +104,7 @@ var pendingArtifacts = []rootPending{
 }
 
 // Releases root: what its ticket still has to move.
-var pendingReleases = []rootPending{
-	{"internal/releases/bundles.go", "name", "DRIFT-03e"},
-	{"internal/releases/clone.go", "name", "DRIFT-03e"},
-}
+var pendingReleases = []rootPending{}
 
 // Access root: what its ticket still has to move.
 var pendingAccess = []rootPending{

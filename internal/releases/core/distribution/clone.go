@@ -1,4 +1,4 @@
-package releases
+package distribution
 
 import (
 	"context"
@@ -8,20 +8,20 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
-	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
 
 // PrepareClone is the releases module's clone hook, in the transaction ctx
 // carries (decision 0023 for the jobs). Each source job that is not final
 // ends Failed with releasesapi.GeneralCloned, recorded as an edge's status
-// is (distribution.Distributor.Received), so its tracker settles and its
+// is (Distributor.Received), so its tracker settles and its
 // final event is staged. Each received job this instance staged and did
 // not finish is discarded with what it staged and the content it held
-// (distribution.Receiver.Discard, which items releases). Finished trackers,
+// (Receiver.Discard, which items releases). Finished trackers,
 // receipts, release bundles and the signing keys, which name the publisher
 // rather than the instance, stay as history.
-func PrepareClone(ctx context.Context, st Store, items artifactsapi.BundleItems, r *instance.CloneReport) error {
-	d := &distribution.Distributor{Store: st, Transport: clonedTransport{}}
+func PrepareClone(ctx context.Context, st port.Store, items artifactsapi.BundleItems, r *instance.CloneReport) error {
+	d := &Distributor{Store: st, Transport: clonedTransport{}}
 	trackers, err := st.Distribution().Unfinished(ctx)
 	if err != nil {
 		return fmt.Errorf("clone: unfinished distributions: %w", err)
@@ -45,7 +45,7 @@ func PrepareClone(ctx context.Context, st Store, items artifactsapi.BundleItems,
 		}
 	}
 	r.Count(instance.CloneChanged, "distribution jobs failed as "+releasesapi.GeneralCloned, failed)
-	rc := &distribution.Receiver{Store: st, Items: items}
+	rc := &Receiver{Store: st, Items: items}
 	received, err := rc.Jobs(ctx)
 	if err != nil {
 		return fmt.Errorf("clone: %w", err)
