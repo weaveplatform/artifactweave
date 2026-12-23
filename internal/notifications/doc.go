@@ -26,8 +26,11 @@
 // adapter at app composition. Module ownership (target layout, "Full package
 // tree" and "Webhooks and events (P11, P13)"):
 //
-//   - module.go: New(Deps), current guarded administration, Subscribe, Start
-//     and Close, called by app.
+//   - module.go: New(Deps), Subscribe, Start and Close, called by app, and
+//     the two bindings New hands the cores: currentPolicy over core/webhook's
+//     Authority and origin over core/delivery's Identity.
+//   - core/webhook: who may manage which subscription (Authority), besides
+//     the guarded administration itself.
 //   - core/delivery: the catalogue of module topics by webhook domain, the
 //     documented payloads, criteria matching, rendering and signing, the
 //     outbound transport, the ordered delivery queue with its retries, and
@@ -55,9 +58,19 @@
 // and troubleshooting, built from documentation, Jira and source; a JFrog
 // trial (P19) compares them with live payloads.
 //
+// DRIFT-03g (#2706): the root's rules moved to core: the webhook access
+// policy to core/webhook and the payload identity to core/delivery. One
+// conversion stays in currentPolicy, under an exemption of the layout guard:
+// core/webhook's ErrAuthorityUnavailable becomes apierror.ErrNotImplemented,
+// the answer for a capability whose access contracts are not wired.
+//
 // # Testing
 //
-// module_test.go checks construction without I/O and guard-before-credential-
-// policy ordering, missing services and failure responses. The assembled HTTP
-// and real SQLite/PostgreSQL suites are in test/server/notifications.
+// module_test.go checks construction without I/O and, through the bindings,
+// guard-before-credential-policy ordering, missing services (answered as
+// apierror.ErrNotImplemented) and failure responses; core/webhook tests the
+// same sequence on Authority itself. module_delivery_test.go checks the
+// queue's lifecycle, the bound payload identity and the fixed retry wait.
+// The assembled HTTP and real SQLite/PostgreSQL suites are in
+// test/server/notifications.
 package notifications

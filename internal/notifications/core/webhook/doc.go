@@ -7,7 +7,8 @@
 // adapters convert their generated request models explicitly and supply current
 // authorization and subscription/criteria validation in their enclosing unit of
 // work. Administration also tests a subscription through core/delivery,
-// replaces one named secret, and reads troubleshooting records.
+// replaces one named secret, and reads troubleshooting records. Authority
+// decides which subscriptions a caller may manage.
 //
 // # Inputs
 //
@@ -15,6 +16,9 @@
 // A nil secret value keeps an existing value, a nonempty value replaces it and
 // an explicitly empty value wipes it. A custom handler's named-secret list is
 // a replacement set: omitted names are removed, including an empty list.
+// Authority takes the three access contracts it asks, as the interfaces
+// ProjectGuard, CurrentCredential and CurrentPermissions, and the configured
+// platform URL.
 //
 // # Outputs
 //
@@ -22,6 +26,11 @@
 // contain no private secret value. Views are inputs to the HTTP adapter's wire
 // conversions; they are not the privileged storage model. The whole-model
 // WebhookStore remains available internally to later delivery execution.
+// Authority.Current returns the caller's Policy for one action: it
+// authenticates the caller, refuses with ErrAuthorityUnavailable while an
+// access contract is missing, takes the project guard, re-reads the
+// credential and evaluates the current permissions, in that order. The
+// module root binds it as Administration.Authorize.
 //
 // # Invariants
 //
@@ -30,6 +39,8 @@
 // secret keeps its value only by the same name in the same handler type.
 // Errors never include secret values. The SQL adapter retains its existing
 // sealing purpose and handler-index/name identity.
+// This package shapes no HTTP error: ErrAuthorityUnavailable is returned
+// unwrapped, and the module root's binding alone converts it for a client.
 //
 // # References
 //
@@ -45,4 +56,6 @@
 // WEB-02 adds transactional authorization and criteria/template validation.
 // P21 adds the yaml template function, the AppTrust event names, the secret
 // update and the test and troubleshooting reads (#1767, #1768).
+// Authority, its policy and ErrAuthorityUnavailable moved here from the
+// module root (DRIFT-03g).
 package webhook
