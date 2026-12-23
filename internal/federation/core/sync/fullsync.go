@@ -202,8 +202,13 @@ func (e *Engine) Resync(ctx context.Context, peerID, stream string) error {
 			}
 			continue
 		}
+		// Divergence ends the run in either phase. Only an operator reset
+		// recovers it, and that reaches a run catching up as a 410, not as
+		// DIVERGED. A catch-up retried on DIVERGED stays IN_PROGRESS for good,
+		// holding the stream flagged, and startResync hands every later
+		// automatic request that same run, so none is refused (#2647).
 		var d *DivergedError
-		if run.Phase == model.FullSyncSnapshot && errors.As(err, &d) {
+		if errors.As(err, &d) {
 			return e.stop(ctx, f, d.Error())
 		}
 		if err != nil {

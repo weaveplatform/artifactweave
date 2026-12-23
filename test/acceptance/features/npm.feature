@@ -1,3 +1,4 @@
+@client_images
 Feature: npm reads from and publishes to npm local repositories
   The registry at /artifactory/api/npm/<repo>/ builds packuments from the
   package index the npm format keeps (decision 0034), so a tarball

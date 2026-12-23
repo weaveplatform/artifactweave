@@ -1,4 +1,4 @@
-@puppet
+@puppet @client_images
 Feature: Puppet installs modules and their dependencies through native Forge metadata
 
   Scenario Outline: fresh Puppet installs from local and one-node federated repositories

@@ -1,4 +1,4 @@
-@gitlfs
+@gitlfs @client_images
 Feature: Git LFS batch and basic transfers
   Git LFS 3.8.1 publishes and resolves the same content-addressed bytes
   through native local, federated, virtual and remote repositories.
