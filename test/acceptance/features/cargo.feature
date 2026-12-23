@@ -1,4 +1,4 @@
-@cargo
+@cargo @client_images
 Feature: Native Cargo sparse registries
   Cargo 1.90.0 publishes a controlled crate, reads its sparse index and
   resolves a fresh consumer through each approved hosted class.

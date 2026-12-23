@@ -1,4 +1,4 @@
-@pypi
+@pypi @client_images
 Feature: uv and Poetry use both forms of the Python simple index
   Each client publishes a distribution and installs its exact bytes into a fresh environment.
 

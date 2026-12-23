@@ -1,4 +1,4 @@
-@alpine
+@alpine @client_images
 Feature: Native Alpine repository indexes and apk installs
   A signed APK and index are served at the documented branch, component and
   architecture paths. apk verifies both against the repository's public key.

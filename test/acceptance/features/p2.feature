@@ -1,4 +1,4 @@
-@p2
+@p2 @client_images
 Feature: Eclipse P2 update sites
   Eclipse Platform 4.41's headless director resolves and installs a published
   GLSP 2.7.0 source bundle through the repository URL.

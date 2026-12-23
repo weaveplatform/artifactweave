@@ -198,9 +198,19 @@ func laneState(selected bool) string {
 	return "skipped"
 }
 
+// fullNativeFilters are the godog filters of the required full native
+// partitions, in the workflow's job order: the two acceptance legs, then NuGet
+// and JVM. TestUnitFullNativeSummaryNamesWorkflowFilters keeps them in step.
+var fullNativeFilters = []string{
+	"@client_images&&~@nuget&&~@gradle&&~@bowerlive&&~@jvmrecipes",
+	"~@client_images&&~@nuget&&~@gradle&&~@bowerlive&&~@jvmrecipes",
+	"@nuget&&~@gradle",
+	"@jvmrecipes",
+}
+
 func (p plan) nativeSummaryTags() string {
 	if p.profile == "full" {
-		return "~@nuget&&~@gradle; @nuget&&~@gradle"
+		return strings.Join(fullNativeFilters, "; ")
 	}
 	if p.profile == "format" {
 		return p.candidate.tags

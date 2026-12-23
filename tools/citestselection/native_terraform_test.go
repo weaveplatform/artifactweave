@@ -31,7 +31,8 @@ func TestUnitNativeTerraformQualification(t *testing.T) {
 	if err := yaml.Unmarshal(data, &workflow); err != nil {
 		t.Fatal(err)
 	}
-	const selected = "needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',terraform,')"
+	// acceptance-no-client-images shares these steps; only acceptance runs them.
+	const selected = "github.job == 'acceptance' && (needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',terraform,'))"
 	job := workflow.Jobs["acceptance"]
 	var featureProof, snapshot, merge string
 	var uploads bool
@@ -147,10 +148,14 @@ go test -json -count=1 -cover -covermode=atomic -run '^TestAccFeatures$' ./test/
 	if out, err := run(feature+"\n"+featureProof, "FEATURE_GROUP=1"); err != nil {
 		t.Fatalf("feature suite did not supply its own coverage: %v\n%s", err, out)
 	}
-	if out, err := run(`mv cover/accept cover/cover-accept` + "\n" + merge); err != nil || !strings.Contains(out, "qualified") {
-		t.Fatalf("both contributions should reach the coverage merge: %v\n%s", err, out)
+	out, err := run(`mv cover/accept cover/cover-accept` + "\n" + merge)
+	if err == nil || !strings.Contains(out, "missing native coverage in cover/cover-accept-no-client-images") {
+		t.Fatalf("missing counters from the core half without client images must block qualification: %v\n%s", err, out)
 	}
-	out, err := run(`mv cover/cover-native-terraform cover/absent` + "\n" + merge)
+	if out, err := run(`cp -R cover/cover-accept cover/cover-accept-no-client-images` + "\n" + merge); err != nil || !strings.Contains(out, "qualified") {
+		t.Fatalf("every contribution should reach the coverage merge: %v\n%s", err, out)
+	}
+	out, err = run(`mv cover/cover-native-terraform cover/absent` + "\n" + merge)
 	if err == nil || !strings.Contains(out, "missing native coverage in cover/cover-native-terraform") {
 		t.Fatalf("missing Terraform artifact must block qualification: %v\n%s", err, out)
 	}

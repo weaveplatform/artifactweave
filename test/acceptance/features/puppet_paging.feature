@@ -1,4 +1,4 @@
-@puppet
+@puppet @client_images
 Feature: Puppet resolves a module whose releases fill more than one page
 
   # A module's release list answers 20 releases a page, newest first, under the
