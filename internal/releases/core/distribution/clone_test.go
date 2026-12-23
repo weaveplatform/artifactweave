@@ -1,4 +1,4 @@
-package releases
+package distribution
 
 import (
 	"context"
@@ -6,10 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
+	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
+	relinmem "github.com/weaveplatform/artifactweave/internal/releases/adapters/inmem"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
@@ -31,7 +32,7 @@ func (r *releasedItems) Release(_ context.Context, sha256 string) error {
 // finished with the content they held, and keeps finished ones as history.
 func TestAccPrepareClone(t *testing.T) {
 	ctx := t.Context()
-	st := inmem.New()
+	st := relinmem.New(memtx.New())
 	if err := st.Instance().Init(ctx, instance.InstanceIdentity{InstanceID: "jfrt@00000000-0000-4000-8000-000000000001"}); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +95,7 @@ func TestAccPrepareClone(t *testing.T) {
 
 // brokenDistribution fails the reads PrepareClone starts from.
 type brokenDistribution struct {
-	*inmem.Store
+	*relinmem.Store
 	distribution, received bool
 }
 
@@ -122,12 +123,10 @@ type failingReceived struct{ port.ReceiveStore }
 
 func (failingReceived) Jobs(context.Context) ([]model.ReceivedJob, error) { return nil, errBroken }
 
-var errBroken = errors.New("broken")
-
 func TestAccPrepareCloneFails(t *testing.T) {
 	for name, st := range map[string]brokenDistribution{
-		"trackers": {Store: inmem.New(), distribution: true},
-		"received": {Store: inmem.New(), received: true},
+		"trackers": {Store: relinmem.New(memtx.New()), distribution: true},
+		"received": {Store: relinmem.New(memtx.New()), received: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var r instance.CloneReport

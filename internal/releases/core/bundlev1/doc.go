@@ -51,6 +51,14 @@
 //     IN_PROGRESS, FAILED); Get of one version; Delete of a signed source
 //     version's storing repository folder and record in one transaction.
 //     OPEN versions are not part of the view.
+//   - Reader: the releasesapi.BundleReader over the view, for the
+//     artifacts module's AQL release domains. Releases lists a window of
+//     the view from a cursor (the listing's offset, a non-negative integer,
+//     else kernel.ErrInvalid) of at most kernel.MaxLimit rows, each SOURCE
+//     with its storing repository or TARGET with its source service id,
+//     and the keep mark; ReleaseArtifacts maps a source version's artifacts
+//     to their stored copies under <storing repository>/StoreKey and a
+//     received one's to their target paths.
 //   - Exporter: Start records an export IN_PROGRESS and queues ExportKind;
 //     Run writes a signed version's archive (WriteArchive: manifest,
 //     signature, JWS, bundle.json and each content once by SHA-256) into
@@ -100,6 +108,9 @@
 // transactions of Create, Sign (and a create or update that signs) and
 // every delete.
 //
+// Reader, with the release listing and stored-path rules, moved here from
+// the module root (DRIFT-03e).
+//
 // # Testing
 //
 // Unit tests over the module's in-memory store, with fake repositories,
@@ -108,6 +119,8 @@
 // TestAccReleaseBundleSigningOverStores runs the work item on SQLite and
 // PostgreSQL, and TestAccReleaseBundleExportImportOverStores export and
 // import; test/peers carries an export between two instances.
+// reader_test.go: TestUnitReader; the module root's TestAccBundlesOf reads
+// the same rows through its binding on SQLite and PostgreSQL.
 // P18 reports committed source versions, first signings and deletions
 // through the Distribution instruments. Source creates and deletes of
 // the same name serialize the first-version decision.

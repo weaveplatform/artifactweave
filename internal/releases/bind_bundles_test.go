@@ -1,7 +1,6 @@
 package releases
 
 import (
-	"context"
 	"errors"
 	"path/filepath"
 	"slices"
@@ -14,7 +13,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
-	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
 
 // seedBundles stores, oldest first: app/1 OPEN, app/2 STORED into rb and
@@ -124,25 +122,13 @@ func cutVersion(s string) (name, version string, ok bool) {
 	return s[:i], s[i+1:], s[i] == '/'
 }
 
-// TestUnitBundlesOf reads the view over the in-memory store; a cursor that
-// is not one Releases returned is refused, and a store failure is the
-// reader's.
+// TestUnitBundlesOf reads the view over the in-memory store, through
+// BundlesOf and through the module's reader. The cursor and store failure
+// refusals are core/bundlev1's TestUnitReader.
 func TestUnitBundlesOf(t *testing.T) {
 	testBundlesOf(t, inmem.New())
-	rd := BundlesOf(inmem.New())
-	for _, after := range []string{"x", "-1"} {
-		if _, _, err := rd.Releases(t.Context(), after, 1); !errors.Is(err, kernel.ErrInvalid) {
-			t.Errorf("cursor %q: %v", after, err)
-		}
-	}
 	db := inmem.New()
 	seedBundles(t, db)
-	if _, _, err := BundlesOf(failingReads{db, true}).Releases(t.Context(), "", 1); !errors.Is(err, errConfig) {
-		t.Fatalf("a failing listing: %v", err)
-	}
-	if _, _, err := BundlesOf(failingReads{db, false}).Releases(t.Context(), "", 1); !errors.Is(err, errConfig) {
-		t.Fatalf("a failing keep mark: %v", err)
-	}
 	m, err := New(t.Context(), Deps{Store: db})
 	if err != nil {
 		t.Fatal(err)
@@ -150,37 +136,6 @@ func TestUnitBundlesOf(t *testing.T) {
 	if rows, _, err := m.Bundles().Releases(t.Context(), "", 0); err != nil || len(rows) != 3 {
 		t.Fatalf("the module's reader: %d rows, %v", len(rows), err)
 	}
-}
-
-// failingReads is a store whose bundle listing, with list, or else whose
-// keep marks cannot be read.
-type failingReads struct {
-	*inmem.Store
-	list bool
-}
-
-type failingReadBundles struct {
-	port.BundleStore
-	list bool
-}
-
-func (f failingReads) Bundles() port.BundleStore {
-	return failingReadBundles{f.Store.Bundles(), f.list}
-}
-
-func (f failingReadBundles) List(
-	ctx context.Context,
-	filter port.BundleFilter,
-	p port.BundlePage,
-) ([]model.ReleaseBundle, bool, error) {
-	if f.list {
-		return nil, false, errConfig
-	}
-	return f.BundleStore.List(ctx, filter, p) //nolint:wrapcheck // the store's own error
-}
-
-func (failingReadBundles) Kept(context.Context, string, string) (bool, error) {
-	return false, errConfig
 }
 
 // TestAccBundlesOf reads real rows of the releases tables on SQLite and on

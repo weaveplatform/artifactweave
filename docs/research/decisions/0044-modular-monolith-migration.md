@@ -238,11 +238,10 @@ number, so its trees can be edited in place:
 - **Module roots** hold the constructor and the files that bind an `api` contract to a
   `core` service. A business rule in a module root is drift.
 
-Two differences are drift in the code, not accepted placements; the
-[repository layout](../../implementation/repo-layout.md#known-drift) tracks them: health
-probes served by `configuration` and not `operations`, and business rules in the
-`federation`, `retention`, `artifacts`, `releases`, `access`, `configuration` and
-`notifications` module roots.
+Two differences are drift in the code, not accepted placements; the [repository
+layout](../../implementation/repo-layout.md#known-drift) tracks them: health probes served
+by `configuration` and not `operations`, and business rules in the `federation`,
+`retention`, `artifacts`, `access`, `configuration` and `notifications` module roots.
 
 ### Names the migration introduces
 

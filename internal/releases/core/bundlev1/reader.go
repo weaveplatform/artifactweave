@@ -1,4 +1,4 @@
-package releases
+package bundlev1
 
 import (
 	"context"
@@ -8,27 +8,15 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
-	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 )
 
-// BundlesOf returns the BundleReader over st alone, for the artifacts
-// module's AQL release domains: app builds the artifacts module before this
-// one, so the reader cannot come from a Module. It reads the versions the
-// Artifactory bundle view holds, with the view's status, which reads the
-// store jobs through st's work queue. The errors are the store's.
-func BundlesOf(st Store) releasesapi.BundleReader {
-	return bundleReader{st: st}
-}
-
-type bundleReader struct {
-	st Store
-}
-
-// view is built per read, not in BundlesOf, because app binds the reader
-// while it assembles the modules, when no store method may be called yet.
-func (r bundleReader) view() bundlev1.View {
-	return bundlev1.View{Store: r.st, Work: r.st.WorkQueue()}
+// Reader is the releasesapi.BundleReader over the view: the versions the
+// Artifactory bundle view holds, as the rows the artifacts module's AQL
+// release domains read. The errors are the store's.
+type Reader struct {
+	// View needs its Store and, for a signed version's status, its Work.
+	View View
 }
 
 // The AQL type of a version (Artifactory's BundleType): SOURCE for one this
@@ -40,7 +28,7 @@ const (
 
 // Releases reads one window of the view. The cursor is the store listing's
 // offset after the window, which the caller passes back unchanged.
-func (r bundleReader) Releases(ctx context.Context, after string, limit int) ([]releasesapi.ReleaseRow, string, error) {
+func (r Reader) Releases(ctx context.Context, after string, limit int) ([]releasesapi.ReleaseRow, string, error) {
 	offset := 0
 	if after != "" {
 		n, err := strconv.Atoi(after)
@@ -49,14 +37,14 @@ func (r bundleReader) Releases(ctx context.Context, after string, limit int) ([]
 		}
 		offset = n
 	}
-	entries, next, more, err := r.view().Window(ctx, offset, min(limit, kernel.MaxLimit))
+	entries, next, more, err := r.View.Window(ctx, offset, min(limit, kernel.MaxLimit))
 	if err != nil {
 		return nil, "", err //nolint:wrapcheck // a store sentinel or the view's named store job error
 	}
 	out := make([]releasesapi.ReleaseRow, len(entries))
 	for i, e := range entries {
 		b := e.Bundle
-		kept, err := r.st.Bundles().Kept(ctx, b.Name, b.Version)
+		kept, err := r.View.Store.Bundles().Kept(ctx, b.Name, b.Version)
 		if err != nil {
 			return nil, "", err //nolint:wrapcheck // a store sentinel
 		}
@@ -79,11 +67,11 @@ func (r bundleReader) Releases(ctx context.Context, after string, limit int) ([]
 
 // ReleaseArtifacts reads a version of the view and maps each artifact to
 // where this instance holds it for the version.
-func (r bundleReader) ReleaseArtifacts(
+func (r Reader) ReleaseArtifacts(
 	ctx context.Context,
 	name, version string,
 ) ([]releasesapi.ReleaseArtifactRow, error) {
-	got, err := r.view().Get(ctx, name, version)
+	got, err := r.View.Get(ctx, name, version)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // a store sentinel
 	}
@@ -93,7 +81,7 @@ func (r bundleReader) ReleaseArtifacts(
 		if got.Bundle.Origin == model.BundleSource {
 			// The stored copy, which Storer writes under the version's
 			// folder and which outlives the artifact's source.
-			out[i].Path = storingRepo(got.Bundle) + "/" + bundlev1.StoreKey(name, version) + "/" + a.TargetPath
+			out[i].Path = storingRepo(got.Bundle) + "/" + StoreKey(name, version) + "/" + a.TargetPath
 		}
 	}
 	return out, nil
