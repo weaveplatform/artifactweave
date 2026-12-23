@@ -12,6 +12,7 @@
 //
 // WriteText emits a cumulative Prometheus 0.0.4 snapshot for the selected families.
 // Disabled telemetry uses a no-op provider.
+// RegisterDatabase and RegisterRuntime define the database pool and the Go runtime and process collectors on a caller's meter.
 //
 // # References
 //
@@ -28,4 +29,5 @@
 // and garbage collection pass outcomes from OBS-04.
 // OBS-06 bounds scheduler and worker labels.
 // The Prometheus exporter labels SDK overflow aggregates (OBS-09).
+// The database and runtime collectors moved here from internal/app (DRIFT-02).
 package observe

@@ -149,7 +149,10 @@
 // P18 wires the telemetry provider into the work queue and modules, serves the authorized
 // Artifactory metrics scrape, and drains the provider before closing the store.
 // OBS-04 starts the storage sampler and supplies database pool, garbage collection,
-// application disk, runtime and process metrics.
+// application disk, runtime and process metrics. DRIFT-02 (#2699) moved the
+// database pool, runtime and process collectors to platform/observe:
+// OpenRuntime calls observe.RegisterRuntime and observe.RegisterDatabase on
+// the meter whose scope it names.
 //
 // Implemented P0 to P9c. Moved here in P9d (WEB-18); WEB-19 added the module
 // settings, WEB-20 the module constructors, which took over the remote wiring

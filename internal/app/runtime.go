@@ -54,6 +54,11 @@ import (
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 )
 
+// artifactMetricsScope is the instrumentation scope the artifacts module's own
+// collectors register under. The runtime and database collectors share it, so
+// changing it here alone would split one scope into two.
+const artifactMetricsScope = "github.com/weaveplatform/artifactweave/internal/artifacts"
+
 // repairEvery is how often a mirror's repair loop runs a pass; a variable
 // so tests need not wait a minute for one.
 var repairEvery = mirror.DefaultRepairInterval
@@ -348,8 +353,8 @@ func openRuntime(
 	var gcOnPass func(gc.Report, time.Duration, error)
 	if telemetry.Enabled() {
 		meter := telemetry.Meters().Meter(artifactMetricsScope)
-		registerRuntimeMetrics(meter, started)
-		registerDatabaseMetrics(meter, st.DB())
+		observe.RegisterRuntime(meter, started)
+		observe.RegisterDatabase(meter, st.DB())
 		sampler = usage.NewSampler(st, hotTier.location(), logs.Logger("artifactweave.artifacts"))
 		gcOnPass = gc.NewPassRecorder(telemetry.Meters()) //nolint:contextcheck // The recorder's lifetime is independent of startup's context.
 	}
