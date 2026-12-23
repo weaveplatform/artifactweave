@@ -148,8 +148,10 @@
 //   - TestAccLogGC and TestAccRemoteWiringInstallsFormatHooks: the log of
 //     each kind of garbage collection pass and the format hooks the remote
 //     wiring installs.
-//   - TestUnitPullRuntimeRefusesInvalidPeerBindings: the pull peer binding
-//     refuses a source it cannot open, for both kinds of storage reader.
+//   - TestUnitPullRuntimeRefusesInvalidPeerBindings and
+//     TestUnitPullPeerBindingWrapsOnlyARegistryReader: the pull peer binding
+//     refuses a source it cannot open, for both kinds of storage reader,
+//     and wraps only a registry type's reader in the native peer.
 //   - TestUnitRegisterWorkStopsAtTheItemServiceError,
 //     TestUnitOpenRemoteSourcesPolicyKeyFailures,
 //     TestUnitOpenRemoteSourcesRefusesABadPrivateOrigin and the five
