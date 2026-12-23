@@ -55,6 +55,14 @@
 // other and a refused write leaves no counters, items or warnings
 // (https://github.com/weaveplatform/artifactweave/issues/1830).
 //
+// BindRepository, RemoveRepository and RepositoryShare (binding.go) are the
+// access part of the artifacts module's repository lifecycle, each in the
+// caller's transaction: the binding published under the project guard, a
+// deleted repository's key removed from permission targets
+// (permission.ForgetRepository) with its binding, and one repository's share
+// with one project with its sharing revision. ShareOf decides whether an
+// assignment shares with a project and from when.
+//
 // # References
 //
 //   - Target layout:
@@ -81,4 +89,6 @@
 // assignments in one guarded transaction (PRJ-03). Quotas retain their separate
 // P11 owner.
 // The contract audit's unresolved vendor validation/scope edges remain qualified.
+// The repository binding, removal and share rules (binding.go) moved here from
+// the module root (DRIFT-03f).
 package project

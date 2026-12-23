@@ -30,6 +30,12 @@
 //     and the auto-join groups a new user joins; the policies in the
 //     settings store; locks cleared, passwords expired and the encrypted
 //     passwords that follow a changed password revoked.
+//   - CheckSecurityPolicy and SetSecurityPolicy (security_policy.go): the
+//     descriptor's baseline security policy, checked by the account
+//     policies' rules and written as their four settings in one guarded
+//     transaction that also unlocks every user when locking is turned off.
+//     A refusal is an *accessapi.SecurityPolicyInvalid naming the
+//     descriptor's section; store errors come back unwrapped.
 //   - ErrInvalid (with ErrProtected for a change to a built-in principal)
 //     and ErrExists for a refused request; store errors, kernel.ErrNotFound
 //     among them, come back for the handlers to map. The service words an
@@ -86,7 +92,9 @@
 // limits (pull request 470). Moved here in P9d, where Service takes Store.
 // Access v2's create or replace of a group (ReplaceGroup) came with issue
 // 1200, its LDAP import (ImportGroup) with LDAP-03 (#1834), and the user name rule and the service's wording of an unknown group
-// or member with issues 1432 and 1433.
+// or member with issues 1432 and 1433. The descriptor's security policy
+// check and write (security_policy.go) moved here from the module root
+// (DRIFT-03f).
 //
 // # Testing
 //
@@ -113,6 +121,10 @@
 //   - project_membership_test.go: user/group deletion and recreation clear
 //     assignments across projects, preserve the other principal type and
 //     rotate only affected project policies.
+//   - security_policy_test.go: TestUnitCheckSecurityPolicy (the default
+//     attempts and each section's refusal) and TestUnitSetSecurityPolicy
+//     (the settings as checked, the unlock in the same transaction, and
+//     every store failure unwrapped with nothing kept).
 //
 // The tests run on the metadata store's in-memory store, seeded with the
 // built-in principals through a stand-in for the artifacts module's

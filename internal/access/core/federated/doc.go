@@ -35,6 +35,9 @@
 //   - recovery.go: Logins.Enabled, which both internal password force-on
 //     sites count.
 //   - publisher.go: Publisher, accessapi.ExternalIdentities.
+//   - mfa.go: MFA, the policy and the TOTP enrolments; StatusOf is an
+//     administrator's read of a named user's status, in its own transaction
+//     and without the guard.
 //
 // # Invariants
 //
@@ -87,7 +90,7 @@
 // derives the status (XR-17), and begins, confirms, verifies and resets TOTP
 // enrolments over port.MFAStore in guarded transactions, failing closed;
 // totp.go is RFC 6238/4226 on crypto/hmac with a constant-time window check
-// (XR-19, XR-20).
+// (XR-19, XR-20). MFA.StatusOf moved here from the module root (DRIFT-03f).
 //
 // # Testing
 //
@@ -101,4 +104,6 @@
 // (TestUnitMappingStoreFailures). The publication half is authn's
 // external_test.go, and the stores' records are the access store
 // contract's ExternalMemberships and ExternalSubjects cases.
+// mfa_status_of_test.go (TestUnitMFAStatusOf) holds the status read to
+// answering for a disabled user and an SSO user, behind a refusing guard.
 package federated

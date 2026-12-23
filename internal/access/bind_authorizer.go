@@ -4,12 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authz"
-	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/project"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -38,56 +36,15 @@ func (b authorizer) sources(anonymousEnabled bool) authz.Sources {
 	return src
 }
 
-// snapshot also protects ordinary request evaluation from mixing a new role
-// definition with an old group or ownership read. Publication owners enter this
-// same guard before their own locks and retain the enclosing transaction.
-func (b authorizer) snapshot(ctx context.Context, fn func(context.Context) error) error {
-	return b.st.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // preserve each public method's error envelope
-		if err := b.st.Projects().Guard(ctx); err != nil {
-			return fmt.Errorf("guard permission snapshot: %w", err)
-		}
-		return fn(ctx)
-	})
-}
-
-// identity refreshes only verified principals. Decide's unsigned subjects and
-// hand-built embedding principals remain their owner's responsibility. This
-// refresh deliberately does not recheck password expiry: middleware admits an
-// expired password only to its change-password route, which must remain usable.
-func (b authorizer) identity(ctx context.Context, p kernel.Principal) (kernel.Principal, error) {
-	if p.Anonymous || !p.Password && !p.IsTokenAuthenticated {
-		return p, nil
+// identities binds the refresh of a verified principal (authz.Identities)
+// over the store. TransientGroups is set only with an authenticator: the
+// method value of a nil *authn.Authenticator is not nil, and would be called.
+func (b authorizer) identities() authz.Identities {
+	i := authz.Identities{Store: b.st}
+	if b.authenticator != nil {
+		i.TransientGroups = b.authenticator.TransientGroups
 	}
-	if p.Identity == kernel.IdentitySynthetic {
-		p.Admin, p.Groups = false, nil
-		return p, nil
-	}
-	u, err := b.st.Users().Get(ctx, model.FoldUsername(p.Name))
-	if errors.Is(err, kernel.ErrNotFound) && p.Identity == kernel.IdentityTransient {
-		// Auto-join selection belongs to the configured authenticator. A
-		// standalone authenticator without Groups must not acquire the
-		// store's default groups merely by evaluating permissions here.
-		if b.authenticator == nil {
-			return p, nil
-		}
-		groups, err := b.authenticator.TransientGroups(ctx)
-		if err != nil {
-			return kernel.Principal{}, fmt.Errorf("current transient identity: %w", err)
-		}
-		p.Admin, p.Groups = false, groups
-		return p, nil
-	}
-	if errors.Is(err, kernel.ErrNotFound) {
-		return kernel.Principal{}, kernel.ErrBadCredentials
-	}
-	if err != nil {
-		return kernel.Principal{}, fmt.Errorf("current permission identity: %w", err)
-	}
-	if u.Status != "" && u.Status != model.UserEnabled {
-		return kernel.Principal{}, kernel.ErrBadCredentials
-	}
-	p.Admin, p.Groups = u.Admin, slices.Clone(u.Groups)
-	return p, nil
+	return i
 }
 
 func (b authorizer) Authorize(
@@ -96,9 +53,9 @@ func (b authorizer) Authorize(
 	anonymousEnabled bool,
 ) (kernel.Principal, accessapi.Decider, error) {
 	var d *authz.Decider
-	err := b.snapshot(ctx, func(ctx context.Context) error {
+	err := b.identities().Snapshot(ctx, func(ctx context.Context) error {
 		var err error
-		p, err = b.identity(ctx, p)
+		p, err = b.identities().Identity(ctx, p)
 		if err != nil {
 			return fmt.Errorf("auth: permissions: %w", err)
 		}
@@ -115,13 +72,13 @@ func (b authorizer) Authorize(
 // itself (the item kit's AccessFor), with its error texts.
 func (b authorizer) For(ctx context.Context, p kernel.Principal) (accessapi.Decider, error) {
 	var d *authz.Decider
-	err := b.snapshot(ctx, func(ctx context.Context) error {
+	err := b.identities().Snapshot(ctx, func(ctx context.Context) error {
 		var on bool
 		err := b.st.Settings().Get(ctx, settings.SettingAnonymousAccess, &on)
 		if err != nil && !errors.Is(err, kernel.ErrNotFound) {
 			return fmt.Errorf("anonymous access setting: %w", err)
 		}
-		p, err = b.identity(ctx, p)
+		p, err = b.identities().Identity(ctx, p)
 		if err != nil {
 			return fmt.Errorf("evaluate permissions: %w", err)
 		}
@@ -143,7 +100,7 @@ func (b authorizer) Decide(
 	anonymousEnabled bool,
 ) (accessapi.Decider, error) {
 	var d *authz.Decider
-	err := b.snapshot(ctx, func(ctx context.Context) error {
+	err := b.identities().Snapshot(ctx, func(ctx context.Context) error {
 		var err error
 		d, err = authz.New(ctx, b.sources(anonymousEnabled), s)
 		return err //nolint:wrapcheck // Decide publishes the evaluator's error for its caller to wrap

@@ -44,6 +44,7 @@ type rootExemption struct{ file, rule, reason string }
 var moduleRootExemptions = []rootExemption{
 	{"internal/notifications/module.go", "http", "currentPolicy converts core/webhook's missing-contracts refusal to apierror.ErrNotImplemented; core decides it and its place"},
 	{"internal/federation/bind_membership.go", "http", "answer converts core/federated's RefusalError into the repositories API's 400; the refusal is decided in core"},
+	{"internal/access/module.go", "tx", "EnsureSchedules creates the token expiry schedule once on the platform scheduler's backend; it decides nothing about access"},
 }
 
 // rootPending is a finding the roots hold today; removedBy is the ticket
@@ -67,15 +68,7 @@ var pendingArtifacts = []rootPending{}
 var pendingReleases = []rootPending{}
 
 // Access root: what its ticket still has to move.
-var pendingAccess = []rootPending{
-	{"internal/access/bind_anonymous_access.go", "tx", "DRIFT-03f"},
-	{"internal/access/bind_authorizer.go", "tx", "DRIFT-03f"},
-	{"internal/access/bind_bundle_keys.go", "tx", "DRIFT-03f"},
-	{"internal/access/bind_mfa.go", "tx", "DRIFT-03f"},
-	{"internal/access/bind_projects.go", "tx", "DRIFT-03f"},
-	{"internal/access/bind_security_policy.go", "tx", "DRIFT-03f"},
-	{"internal/access/module.go", "tx", "DRIFT-03f"},
-}
+var pendingAccess = []rootPending{}
 
 // Configuration and notifications roots: what their ticket still has to move.
 var pendingConfigurationNotifications = []rootPending{}

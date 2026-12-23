@@ -66,7 +66,9 @@ The code at the baseline agrees:
   recorded or NONE") is a local reading, not a 7.x fact.
 - [`identity.go`](../../internal/access/core/identity/identity.go) `PutUser` and
   `newUser` both write `MFA = model.MFANone`, so no API write records MFA.
-- [`module.go`](../../internal/access/module.go) `New`, the `Eligible` closure, refuses
+- [`module.go`](../../internal/access/module.go) `New`, the `Eligible` closure (wired
+  there; its rule is `BrowserEligible` in
+  [`core/session/policy.go`](../../internal/access/core/session/policy.go)), refuses
   native approval to a user with `DisableUIAccess`, with `MFA == MFAEnabled`, or with a
   realm other than empty or `internal`, which also refuses LDAP users.
   [`session/service.go`](../../internal/access/core/session/service.go) `check` also

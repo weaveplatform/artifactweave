@@ -38,6 +38,11 @@
 //     evaluator behind one.
 //   - TargetAllows: whether a permission target's include and exclude
 //     patterns admit a path.
+//   - Identities: Snapshot, the guarded transaction an evaluation reads in,
+//     and Identity, the refresh of a verified principal from its stored
+//     user, which refuses a disabled or deleted user with
+//     kernel.ErrBadCredentials and gives a transient principal the
+//     authenticator's groups.
 //
 // # Invariants
 //
@@ -89,7 +94,9 @@
 // entries (pull request 459) and added the Manage Resources role (pull
 // request 470). Moved here in P9d, which added AsAPI and FromAPI (pull
 // request 1127). #1408 added VisibleRepos, so Get Repositories counts and
-// pages what the caller sees in its store query (decision 0043).
+// pages what the caller sees in its store query (decision 0043). The
+// request path's identity refresh and its snapshot (identity.go) moved here
+// from the module root (DRIFT-03f).
 //
 // # Testing
 //
@@ -106,6 +113,9 @@
 //     VisibleRepos describes holds exactly what IsRepoVisible admits).
 //   - username_test.go: TestUnitUsernameFolds (a subject named in another
 //     case holds the grants of its folded name, #1432).
+//   - identity_test.go: TestUnitIdentityRefresh (which principals are read
+//     again, the refusals, the transient groups and the error texts) and
+//     TestUnitIdentitySnapshot (the guard before the evaluation).
 //
 // The tests build the permission world on the access module's in-memory
 // adapter.

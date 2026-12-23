@@ -55,6 +55,8 @@
 //     DeciderFrom reads back.
 //   - Password hashes (HashPassword, HashPasswordWith) and their check
 //     (CheckPassword), and the stored policies with their defaults.
+//   - SetAnonymousAccess: the anonymous access switch AnonymousAllowed
+//     reads, written under the project guard in one transaction.
 //   - The built-in principals, the build-info and release-bundles
 //     repositories and the seed marker, written in one transaction (Seed).
 //
@@ -161,7 +163,8 @@
 // "Disable Internal Password Login" beside directories and the password
 // encryption policy (CFG-04, #1828), then the LDAP group memberships a fresh
 // directory login publishes (LDAP-03, #1834). P15 seeds the release-bundles
-// system repository (RB-04, #2083).
+// system repository (RB-04, #2083). The guarded write of the anonymous
+// access switch (anonymous.go) moved here from the module root (DRIFT-03f).
 //
 // # Testing
 //
@@ -213,6 +216,8 @@
 //     tests check the real one). The two acceptance tests seed the
 //     metadata store's SQLite and PostgreSQL stores; the PostgreSQL test
 //     needs Docker and skips without it.
+//   - anonymous_test.go: TestUnitSetAnonymousAccess (the switch written in
+//     the caller's transaction, and nothing behind a refusing guard).
 //
 // The other tests run on the metadata store's in-memory store.
 package authn

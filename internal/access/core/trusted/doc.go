@@ -34,6 +34,12 @@
 //     time) and valid_until (its expiry, zero when it never expires).
 //   - A kid of 16 random bytes in lower-case hex, stable for the key's life
 //     [I]: JFrog documents only that it is opaque.
+//   - AddBundleKey and RenameBundleKey (bundle_keys.go): a release bundle
+//     signing key in port.BundleKeyStore (decision 0023), its alias
+//     required, its public half one OpenPGP key and its private half, when
+//     given, matching it; the fingerprint derived, and the first key made
+//     the default in the same transaction. Their refusals are
+//     kernel.ErrInvalid with a reason, not this package's Invalid.
 //   - Errors: one wrapping kernel.ErrInvalid whose text is safe to answer
 //     with (it never echoes key or signature material), kernel.ErrConflict
 //     for a taken alias, and the store's kernel.ErrNotFound for an unknown
@@ -71,7 +77,8 @@
 //
 // Added in P15 by KEY-01 (#2080). KEY-04 (#2096) writes propagated keys
 // through Ensure and DIST-03 (#2095) verifies received manifests through
-// Verify.
+// Verify. The admission and renaming of a release bundle signing key
+// (bundle_keys.go) moved here from the module root (DRIFT-03f).
 //
 // # Testing
 //
@@ -88,4 +95,8 @@
 //     transactions on SQLite and PostgreSQL.
 //   - TestUnitServiceVerify, TestUnitServiceVerifyReasons: good, altered,
 //     untrusted, expired-key, expired-signature, revoked and no-key cases.
+//   - bundle_keys_test.go: TestUnitAddBundleKey (the default, the stored
+//     key, a taken alias), TestUnitAddBundleKeyRefuses (key material that
+//     does not check, refused without quoting it),
+//     TestUnitAddBundleKeyRollsBack and TestUnitRenameBundleKey.
 package trusted
