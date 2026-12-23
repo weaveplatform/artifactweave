@@ -226,7 +226,7 @@ in three places. Each is tracked, and new code must not add to them.
 |---|---|---|---|
 | Health probes | `configuration/adapters/http/system.go` serves readiness and liveness | the `operations` module, which owns health | DRIFT-01, with P38 |
 | Metric collectors | `internal/app/metrics_db.go` and `metrics_runtime*.go` define and register collectors in the composition root | `platform/observe` | DRIFT-02 |
-| Rules in module roots | the `federation`, `retention`, `artifacts` and `releases` roots hold more than constructors and bindings | `<module>/core`, with a layout guard | DRIFT-03 |
+| Rules in module roots | the `federation`, `retention`, `artifacts`, `releases`, `access`, `configuration` and `notifications` roots hold rules beside their constructors and bindings (in `access`, inside some `bind_*.go` files and `module.go`) | `<module>/core`, with a layout guard | DRIFT-03 |
 
 ## Package documentation
 
