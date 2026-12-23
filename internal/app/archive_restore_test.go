@@ -412,7 +412,7 @@ func apiReviewArchiveRestore(e *apiReviewOperation) {
 		e.Admission += "; platform administrator, or project administrator with projectKey"
 		e.Evidence = append(e.Evidence,
 			"internal/retention/adapters/http/archive_packages.go",
-			"internal/retention/restore_smart.go",
+			"internal/retention/bind_restore_smart.go",
 			"internal/artifacts/core/item/archive_restore_selection.go",
 			"internal/app/archive_smart_restore_test.go: TestAccSmartArchivePackageSearchAndRestore",
 		)

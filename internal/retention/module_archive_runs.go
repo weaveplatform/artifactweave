@@ -2,14 +2,9 @@ package retention
 
 import (
 	"context"
-	"fmt"
-	"time"
 
-	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
-	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/archive"
-	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/port"
 )
 
@@ -37,37 +32,9 @@ func (m *Module) ArchiveRuns() archive.Runs {
 }
 
 func (d Deps) archiveRunAuthority(ctx context.Context, reference *kernel.CredentialReference) (archive.RunAuthority, error) {
-	p, err := archiveRunPrincipal(ctx, reference)
+	a, err := d.callers().ArchiveRun(ctx, reference)
 	if err != nil {
-		return nil, err
-	}
-	a, err := d.currentAuthority(ctx, p)
-	if err != nil {
-		return nil, err
+		return nil, err //nolint:wrapcheck // the caller rule's errors are the service's; a wrap would change their text
 	}
 	return a, nil
-}
-
-func archiveRunPrincipal(ctx context.Context, reference *kernel.CredentialReference) (kernel.Principal, error) {
-	if reference == nil {
-		p, err := kernel.RequireAuthenticated(ctx)
-		if err != nil {
-			return kernel.Principal{}, fmt.Errorf("archive run caller: %w", err)
-		}
-		return p, nil
-	}
-	if err := model.ValidateArchiveCredential(*reference); err != nil {
-		return kernel.Principal{}, fmt.Errorf("restore archive run caller: %w", err)
-	}
-	return reference.Principal(), nil
-}
-
-func (p policy) TokenExpiration() time.Time { return p.principal.TokenExpires }
-
-func (p policy) CanRead(r artifactsapi.ProjectRepository, path string) bool {
-	return p.decider.Allows(accessapi.ResourceArtifact, accessapi.Repo{Key: r.Key, Class: string(r.Class)}, path, accessapi.ActionRead)
-}
-
-func (p policy) CanDelete(r artifactsapi.ProjectRepository, path string) bool {
-	return p.decider.Allows(accessapi.ResourceArtifact, accessapi.Repo{Key: r.Key, Class: string(r.Class)}, path, accessapi.ActionDelete)
 }

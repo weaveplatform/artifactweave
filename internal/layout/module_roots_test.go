@@ -79,16 +79,7 @@ var pendingFederation = []rootPending{
 }
 
 // Retention root: what its ticket still has to move.
-var pendingRetention = []rootPending{
-	{"internal/retention/module.go", "authority", "DRIFT-03c"},
-	{"internal/retention/module.go", "tx", "DRIFT-03c"},
-	{"internal/retention/module_archive_runs.go", "authority", "DRIFT-03c"},
-	{"internal/retention/restore.go", "authority", "DRIFT-03c"},
-	{"internal/retention/restore.go", "name", "DRIFT-03c"},
-	{"internal/retention/restore_smart.go", "authority", "DRIFT-03c"},
-	{"internal/retention/restore_smart.go", "name", "DRIFT-03c"},
-	{"internal/retention/restore_smart.go", "tx", "DRIFT-03c"},
-}
+var pendingRetention = []rootPending{}
 
 // Artifacts root: what its ticket still has to move.
 var pendingArtifacts = []rootPending{
