@@ -1,16 +1,13 @@
 package federation
 
 import (
-	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"sync"
 	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
-	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/federation/adapters/pushhttp"
 	"github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/accessfed"
@@ -22,7 +19,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/replication"
 	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/topology"
-	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
@@ -144,17 +140,11 @@ func (m *Module) Configurations() replication.Service {
 func (d Deps) configurations() replication.Service {
 	s := replication.Service{
 		Store: d.Store, Settings: d.Store.Settings(), Ownership: d.Ownership,
-		Repositories: d.Repositories, Authorize: d.currentPolicy, Zone: d.Zone,
+		Repositories: d.Repositories, Authorize: d.authority().CurrentPolicy, Zone: d.Zone,
 		Schedules:      d.Store.Schedules(),
 		UserQueryLimit: d.UserQueryLimit,
 		EdgeRole:       d.Distribution.EdgeRole,
-		ProxyExists: func(ctx context.Context, key string) error {
-			_, err := d.Store.Configs().Get(ctx, configdoc.ConfigProxy, key)
-			if err != nil {
-				return fmt.Errorf("replication proxy: %w", err)
-			}
-			return nil
-		},
+		ProxyExists:    replication.ProxyExists(d.Store),
 	}
 	if d.Access.Projects != nil {
 		s.Guard = d.Access.Projects.Guard
@@ -166,69 +156,19 @@ func (d Deps) configurations() replication.Service {
 // refreshes a pull source after a canonical update. Artifacts invokes it before
 // content-event stream locks, under its shared transaction and project guard.
 func (m *Module) RepositoryLifecycle() artifactsapi.RepositoryLifecycle {
-	return repositoryLifecycle{deps: m.deps}
+	d := m.deps
+	l := federated.RepositoryLifecycle{
+		Configurations: func() federated.Configurations { return d.configurations() },
+		Membership:     d.membership, Repositories: d.Repositories,
+	}
+	if d.Access.Projects != nil {
+		l.Guard = d.Access.Projects.Guard
+	}
+	return repositoryLifecycle{rules: l}
 }
 
-type repositoryLifecycle struct{ deps Deps }
-
-// RefreshRepository refreshes replication and then a federated repository's
-// members, queueing configSync when they changed; a repository no longer
-// federated loses its members.
-func (l repositoryLifecycle) RefreshRepository(ctx context.Context, key string) error {
-	if err := l.deps.configurations().RefreshRepository(ctx, key); err != nil {
-		return err //nolint:wrapcheck // the service supplies repository refresh context
-	}
-	return l.reconcile(ctx, key)
-}
-
-// ResetRepository resets replication and drops the key's federated members,
-// on a fresh create (CreatedRepository then stores the new ones) and before
-// a delete.
-func (l repositoryLifecycle) ResetRepository(ctx context.Context, key string) error {
-	if l.deps.Access.Projects == nil {
-		return fmt.Errorf("replication repository guard is unavailable: %w", kernel.ErrStore)
-	}
-	if err := l.deps.configurations().ResetRepository(ctx, key); err != nil {
-		return err //nolint:wrapcheck // service supplies lifetime context
-	}
-	if ms, err := l.deps.membership(); err == nil {
-		return ms.Clear(ctx, key) //nolint:wrapcheck // Clear names what failed
-	}
-	return nil
-}
-
-type policy struct{ decider accessapi.Decider }
-
-func (p policy) Any() bool      { return p.decider.HasProjectAdministration() }
-func (p policy) Platform() bool { return p.decider.ManagesProject("", accessapi.ProjectManage) }
-func (p policy) Allows(project string, class repo.Class) bool {
-	return p.decider.ManagesRepository(project, string(class), accessapi.RepositoryUpdate)
-}
-
-func (d Deps) currentPolicy(ctx context.Context) (replication.Policy, error) {
-	p, err := kernel.RequireAuthenticated(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("replication caller: %w", err)
-	}
-	if d.Access.Projects == nil || d.Access.Authenticator == nil || d.Access.Authorizer == nil {
-		return nil, fmt.Errorf("replication access contracts are unavailable: %w", kernel.ErrStore)
-	}
-	if err := d.Access.Projects.Guard(ctx); err != nil {
-		return nil, fmt.Errorf("guard replication administration: %w", err)
-	}
-	p, err = d.Access.Authenticator.Current(ctx, p)
-	if errors.Is(err, kernel.ErrNotFound) {
-		return nil, kernel.ErrBadCredentials
-	}
-	if err != nil {
-		return nil, fmt.Errorf("current replication credential: %w", err)
-	}
-	decider, err := d.Access.Authorizer.For(ctx, p)
-	if err != nil {
-		return nil, fmt.Errorf("current replication permissions: %w", err)
-	}
-	if decider == nil {
-		return nil, kernel.ErrForbidden
-	}
-	return policy{decider: decider}, nil
+// authority binds the replication authority rules to the module's
+// dependencies.
+func (d Deps) authority() replication.Authority {
+	return replication.Authority{Store: d.Store, Access: d.Access, Ownership: d.Ownership, Lifetimes: d.Lifetimes}
 }

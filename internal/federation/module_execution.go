@@ -37,7 +37,7 @@ func (m *Module) Coordinator() (replication.Coordinator, error) {
 		return replication.Coordinator{}, err
 	}
 	return replication.Coordinator{
-		Store: store, Configurations: m.Configurations(), Restore: m.restoreTransferCaller,
+		Store: store, Configurations: m.Configurations(), Restore: m.deps.authority().RestoreTransferCaller,
 		Drivers: map[model.ReplicationDirection]replication.TransferStart{
 			model.ReplicationPush: func(ctx context.Context, request replication.TransferRequest) (replication.TransferAdmission, error) {
 				driver := push
@@ -76,7 +76,7 @@ func (m *Module) Worker() (replication.Worker, error) {
 		return replication.Worker{}, err
 	}
 	return replication.Worker{
-		Store: store, Configurations: m.Configurations(), Restore: m.restoreTransferCaller,
+		Store: store, Configurations: m.Configurations(), Restore: m.deps.authority().RestoreTransferCaller,
 		Drivers: map[model.ReplicationDirection]replication.TransferStep{
 			model.ReplicationPush: func(ctx context.Context, run model.ExecutionRun, fence replication.PushFence) error {
 				return push.ExecutionStep(ctx, run, store.Executions(), fence)

@@ -30,7 +30,7 @@ func (m *Module) OpenPull(ctx context.Context, source artifactsapi.PullSource) e
 	if store.InTx(ctx) {
 		return fmt.Errorf("open single pull inside metadata transaction: %w", kernel.ErrInvalid)
 	}
-	m.pull = &replication.Pull{Store: store, Configurations: m.Configurations(), Source: source, Restore: m.restoreTransferCaller}
+	m.pull = &replication.Pull{Store: store, Configurations: m.Configurations(), Source: source, Restore: m.deps.authority().RestoreTransferCaller}
 	return nil
 }
 

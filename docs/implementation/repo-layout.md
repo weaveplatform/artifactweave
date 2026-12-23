@@ -234,7 +234,7 @@ in two places. Each is tracked, and new code must not add to them.
 | Drift | Where the code is | Where the architecture puts it | Tracked by |
 |---|---|---|---|
 | Health probes | `configuration/adapters/http/system.go` serves readiness and liveness | the `operations` module, which owns health | DRIFT-01, with P38 |
-| Rules in module roots | the `federation`, `artifacts` and `access` roots hold rules beside their constructors and bindings (in `access`, inside some `bind_*.go` files and `module.go`) | `<module>/core`, with a layout guard | DRIFT-03b, DRIFT-03d, DRIFT-03f; guarded by `TestUnitModuleRootsHoldNoRules` |
+| Rules in module roots | the `artifacts` and `access` roots hold rules beside their constructors and bindings (in `access`, inside some `bind_*.go` files and `module.go`) | `<module>/core`, with a layout guard | DRIFT-03d, DRIFT-03f; guarded by `TestUnitModuleRootsHoldNoRules` |
 
 ## Package documentation
 

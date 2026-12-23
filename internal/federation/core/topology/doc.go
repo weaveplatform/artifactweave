@@ -65,6 +65,14 @@
 // foundation (decision 0025). The pairing service takes a removed
 // follower out of every federation.
 //
+// Linking is the Linked and Follow collaborators of Service over the
+// repositories artifacts/api lists: Linked names the repositories whose
+// gridTopologyId is a topology's key, and Follow admits and reconciles each
+// federated one through the membership service the module root passes in,
+// turning a member refusal into the update's 400 (Error, kernel.ErrInvalid).
+// StaleAfterInterval is the stale window for the probe interval the root
+// holds, an unset interval reading as pairing's default.
+//
 // # References
 //
 //   - Target layout:
@@ -87,4 +95,7 @@
 // configuration only until P27, Grid topologies by TOPO-04 (#2010) and the
 // members of topology-linked repositories by TOPO-06 (#2012), and Grid
 // monitoring by TOPO-05 (#2011).
+//
+// Linking and StaleAfterInterval moved here from the module root
+// (DRIFT-03b).
 package topology

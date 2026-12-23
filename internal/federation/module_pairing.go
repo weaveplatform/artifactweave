@@ -126,35 +126,10 @@ func (m *Module) registerTokenKeyWork(ctx context.Context, queue *work.Queue, sv
 	return nil
 }
 
-// pairingAdministrator refuses a caller who is not an administrator now:
-// the principal's admin flag first, then the current credential and
-// permissions, as 7.161.26's ServiceTrustResource allows ROLE_ADMIN only.
+// pairingAdministrator binds the administrator check every administrator-only
+// service of the module shares to the access contracts.
 func (d Deps) pairingAdministrator(ctx context.Context) error {
-	p, err := kernel.RequireAdmin(ctx)
-	if err != nil {
-		return fmt.Errorf("pairing administrator: %w", err)
-	}
-	if d.Access.Projects == nil || d.Access.Authenticator == nil || d.Access.Authorizer == nil {
-		return fmt.Errorf("pairing access contracts are unavailable: %w", kernel.ErrStore)
-	}
-	if err := d.Access.Projects.Guard(ctx); err != nil {
-		return fmt.Errorf("guard pairing administration: %w", err)
-	}
-	p, err = d.Access.Authenticator.Current(ctx, p)
-	if errors.Is(err, kernel.ErrNotFound) {
-		return kernel.ErrBadCredentials
-	}
-	if err != nil {
-		return fmt.Errorf("current pairing credential: %w", err)
-	}
-	decider, err := d.Access.Authorizer.For(ctx, p)
-	if err != nil {
-		return fmt.Errorf("current pairing permissions: %w", err)
-	}
-	if decider == nil || !decider.IsAdmin() {
-		return kernel.ErrForbidden
-	}
-	return nil
+	return pairing.Administrator{Access: d.Access}.Authorize(ctx) //nolint:wrapcheck // the check names what it refused
 }
 
 // registerPairingWork registers the periodic nonce pruning and queues its

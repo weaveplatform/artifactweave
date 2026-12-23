@@ -43,6 +43,7 @@ type rootExemption struct{ file, rule, reason string }
 // finding uses fails TestUnitModuleRootsHoldNoRules.
 var moduleRootExemptions = []rootExemption{
 	{"internal/notifications/module.go", "http", "currentPolicy converts core/webhook's missing-contracts refusal to apierror.ErrNotImplemented; core decides it and its place"},
+	{"internal/federation/bind_membership.go", "http", "answer converts core/federated's RefusalError into the repositories API's 400; the refusal is decided in core"},
 }
 
 // rootPending is a finding the roots hold today; removedBy is the ticket
@@ -54,29 +55,7 @@ type rootPending struct{ file, rule, removedBy string }
 // TestUnitModuleRootsHoldNoRules, and so does a finding in neither list.
 
 // Federation root: what its ticket still has to move.
-var pendingFederation = []rootPending{
-	{"internal/federation/binaries.go", "name", "DRIFT-03b"},
-	{"internal/federation/cleanup.go", "name", "DRIFT-03b"},
-	{"internal/federation/distribution.go", "name", "DRIFT-03b"},
-	{"internal/federation/edge.go", "name", "DRIFT-03b"},
-	{"internal/federation/execution.go", "name", "DRIFT-03b"},
-	{"internal/federation/gridmonitor.go", "name", "DRIFT-03b"},
-	{"internal/federation/membership.go", "http", "DRIFT-03b"},
-	{"internal/federation/membership.go", "name", "DRIFT-03b"},
-	{"internal/federation/module.go", "authority", "DRIFT-03b"},
-	{"internal/federation/monitor.go", "name", "DRIFT-03b"},
-	{"internal/federation/pairing.go", "authority", "DRIFT-03b"},
-	{"internal/federation/pairing.go", "name", "DRIFT-03b"},
-	{"internal/federation/platformfed.go", "name", "DRIFT-03b"},
-	{"internal/federation/pull.go", "name", "DRIFT-03b"},
-	{"internal/federation/push.go", "name", "DRIFT-03b"},
-	{"internal/federation/push.go", "tx", "DRIFT-03b"},
-	{"internal/federation/status.go", "authority", "DRIFT-03b"},
-	{"internal/federation/status.go", "name", "DRIFT-03b"},
-	{"internal/federation/streams.go", "name", "DRIFT-03b"},
-	{"internal/federation/topology.go", "name", "DRIFT-03b"},
-	{"internal/federation/trusted_keys.go", "name", "DRIFT-03b"},
-}
+var pendingFederation = []rootPending{}
 
 // Retention root: what its ticket still has to move.
 var pendingRetention = []rootPending{}

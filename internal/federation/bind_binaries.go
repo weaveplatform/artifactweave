@@ -19,8 +19,8 @@ func (m *Module) Binaries() (federated.Binaries, error) {
 		Store: store, Repositories: m.deps.Repositories, Authorize: m.deps.pairingAdministrator,
 		Streams: m.Streams,
 		Read: func(ctx context.Context, key string) error {
-			_, _, err := m.deps.currentStatusReader(ctx, key, "")
-			return err
+			_, _, err := m.deps.authority().CurrentStatusReader(ctx, key, "")
+			return err //nolint:wrapcheck // the authority names what it refused
 		},
 	}, nil
 }

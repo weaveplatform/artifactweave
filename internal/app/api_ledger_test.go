@@ -1301,7 +1301,7 @@ func apiReviewPersistence(path string) (string, string, []string) {
 	if path == "/artifactory/api/replication/{repoPath}" || path == "/artifactory/api/replication/*" {
 		return "single-replication-status", "one current single-target configuration; secret-free target keyset pages of 100; indexed current target/repository incarnation and exact-or-descendant selected effects; latest scoped outcome plus retained last completion", []string{
 			"internal/federation/adapters/http/status.go",
-			"internal/federation/status.go",
+			"internal/federation/bind_status.go",
 			"internal/federation/core/replication/status.go",
 			"internal/federation/adapters/sql/execution_effect.go",
 			"test/server/federation/execution_runtime_test.go",

@@ -69,6 +69,14 @@
 // return an empty list; an existing federation without a base URL selects
 // the source-backed empty 400 envelope.
 //
+// RepositoryLifecycle is the module's part in a repository's write
+// (artifacts/api's RepositoryLifecycle and RepositoryAdmission): replication
+// is refreshed or reset first, through Configurations, then the members are
+// admitted, reconciled or cleared. MembershipLifecycle is the same over a
+// store alone, for config apply and the bootstrap descriptor. Both return a
+// member refusal as *RefusalError; the module root's binding gives it the
+// repositories API's 400.
+//
 // # References
 //
 //   - Target layout:
@@ -99,4 +107,7 @@
 // TOPO-06, issue #2012); the rest of P13 to follow. On an edge (P15
 // DIST-02, #2094) migrate, reconnect and a member's configuration are
 // refused, and a federated repository neither sends nor applies changes.
+//
+// RepositoryLifecycle and MembershipLifecycle moved here from the module
+// root (DRIFT-03b).
 package federated

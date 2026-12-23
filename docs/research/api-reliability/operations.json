@@ -9010,7 +9010,7 @@
     "pagination_execution": "one current single-target configuration; secret-free target keyset pages of 100; indexed current target/repository incarnation and exact-or-descendant selected effects; latest scoped outcome plus retained last completion",
     "evidence": [
       "internal/federation/adapters/http/status.go",
-      "internal/federation/status.go",
+      "internal/federation/bind_status.go",
       "internal/federation/core/replication/status.go",
       "internal/federation/adapters/sql/execution_effect.go",
       "test/server/federation/execution_runtime_test.go",
@@ -9035,7 +9035,7 @@
     "pagination_execution": "not a collection",
     "evidence": [
       "internal/federation/adapters/http/status.go",
-      "internal/federation/status.go",
+      "internal/federation/bind_status.go",
       "internal/federation/core/replication/status.go",
       "internal/federation/adapters/sql/execution_effect.go",
       "test/server/federation/execution_runtime_test.go",

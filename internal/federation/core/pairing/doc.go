@@ -64,6 +64,11 @@
 //     403, and ErrNotAccessPeer for a key share from a peer without
 //     access-federation.
 //
+// Administrator.Authorize is the administrator check every
+// administrator-only service of the module takes as its Authorize: the
+// principal's admin flag, then the current credential and permissions under
+// the project guard.
+//
 // # Invariants
 //
 //   - Only a nonce's SHA-256 is stored; tokens, nonces and private keys are
@@ -138,6 +143,8 @@
 // on protocol 1.2, the DistributionSite report at pairing and in status
 // reads, and the DistributionPeers edge listing P15 (DIST-01, #2084).
 //
+// Administrator moved here from the module root (DRIFT-03b).
+//
 // # Testing
 //
 //   - service_test.go: two in-memory instances joined by a Remote that
@@ -182,4 +189,7 @@
 //     distribution peer's keys, repeats without change and refuses by
 //     class; TestUnitPushTrustedKeys pushes only to a distribution peer
 //     this instance calls and maps each failure to its reason.
+//   - administrator_test.go: TestUnitPairingAdministrator admits a current
+//     administrator and refuses an anonymous, demoted or removed caller and
+//     each access contract that is missing or fails.
 package pairing

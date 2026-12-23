@@ -101,40 +101,31 @@ func (m *Module) registerConfigSyncWork(queue *work.Queue) error {
 	return nil
 }
 
-// AdmitRepository checks a federated repository's members before it is
-// stored and rewrites them to their stored form (federated.Membership.Admit).
-// A refusal is the 400 the repositories API answers in its envelope.
+// lifecycleRules is what core/federated decides at a repository's lifetime
+// boundaries: artifacts/api's RepositoryLifecycle and RepositoryAdmission.
+type lifecycleRules interface {
+	artifactsapi.RepositoryLifecycle
+	artifactsapi.RepositoryAdmission
+}
+
+// repositoryLifecycle answers the repositories API for core/federated's
+// lifecycle: every refusal the rules return leaves through answer.
+type repositoryLifecycle struct{ rules lifecycleRules }
+
+func (l repositoryLifecycle) ResetRepository(ctx context.Context, key string) error {
+	return answer(l.rules.ResetRepository(ctx, key))
+}
+
+func (l repositoryLifecycle) RefreshRepository(ctx context.Context, key string) error {
+	return answer(l.rules.RefreshRepository(ctx, key))
+}
+
 func (l repositoryLifecycle) AdmitRepository(ctx context.Context, c *repo.Config) error {
-	ms, err := l.deps.membership()
-	if err != nil {
-		if c.Class != repo.Federated {
-			return nil
-		}
-		return err
-	}
-	if err := ms.CheckLocalUpdate(ctx, *c, l.deps.Repositories.Get); err != nil {
-		return answer(err)
-	}
-	return answer(ms.Admit(ctx, c))
+	return answer(l.rules.AdmitRepository(ctx, c))
 }
 
-// CreatedRepository stores a new federated repository's members and queues
-// its configuration to each of them.
 func (l repositoryLifecycle) CreatedRepository(ctx context.Context, key string) error {
-	return l.reconcile(ctx, key)
-}
-
-func (l repositoryLifecycle) reconcile(ctx context.Context, key string) error {
-	ms, err := l.deps.membership()
-	if err != nil || l.deps.Repositories == nil {
-		// A store without membership holds no federated members to keep.
-		return nil //nolint:nilerr // see above
-	}
-	c, err := l.deps.Repositories.Get(ctx, key)
-	if err != nil {
-		return fmt.Errorf("read repository %s for its members: %w", key, err)
-	}
-	return answer(ms.Reconcile(ctx, c, true))
+	return answer(l.rules.CreatedRepository(ctx, key))
 }
 
 // answer turns a membership refusal into the repositories API's 400.
@@ -157,37 +148,7 @@ func MembershipLifecycle(
 	baseURL string,
 	get func(context.Context, string) (repo.Config, error),
 ) artifactsapi.RepositoryLifecycle {
-	return membershipLifecycle{ms: federated.Membership{Store: st, BaseURL: baseURL}, get: get}
-}
-
-type membershipLifecycle struct {
-	ms  federated.Membership
-	get func(context.Context, string) (repo.Config, error)
-}
-
-func (l membershipLifecycle) ResetRepository(ctx context.Context, key string) error {
-	return l.ms.Clear(ctx, key) //nolint:wrapcheck // Clear names what failed
-}
-
-func (l membershipLifecycle) RefreshRepository(ctx context.Context, key string) error {
-	return l.reconcile(ctx, key)
-}
-
-func (l membershipLifecycle) AdmitRepository(ctx context.Context, c *repo.Config) error {
-	if err := l.ms.CheckLocalUpdate(ctx, *c, l.get); err != nil {
-		return answer(err)
-	}
-	return answer(l.ms.Admit(ctx, c))
-}
-
-func (l membershipLifecycle) CreatedRepository(ctx context.Context, key string) error {
-	return l.reconcile(ctx, key)
-}
-
-func (l membershipLifecycle) reconcile(ctx context.Context, key string) error {
-	c, err := l.get(ctx, key)
-	if err != nil {
-		return fmt.Errorf("read repository %s for its members: %w", key, err)
-	}
-	return answer(l.ms.Reconcile(ctx, c, true))
+	return repositoryLifecycle{rules: federated.MembershipLifecycle{
+		Membership: federated.Membership{Store: st, BaseURL: baseURL}, Get: get,
+	}}
 }

@@ -1,15 +1,17 @@
-package federation
+package sync_test
 
 import (
 	"context"
 	"testing"
+
+	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 )
 
 // TestUnitComposePriority: each kind answers for its own streams and a
 // kind without a priority ranks 0, so the repository kind's answers are
 // what they were when it alone set the engine's.
 func TestUnitComposePriority(t *testing.T) {
-	if composePriority(nil) != nil {
+	if streamsync.ComposePriority(nil) != nil {
 		t.Fatal("a priority with no kind's")
 	}
 	repo := func(_ context.Context, s string) int {
@@ -19,7 +21,7 @@ func TestUnitComposePriority(t *testing.T) {
 		return 0
 	}
 	dist := func(context.Context, string) int { return 2 }
-	p := composePriority(map[string]func(context.Context, string) int{"repo": repo, "distribution": dist})
+	p := streamsync.ComposePriority(map[string]func(context.Context, string) int{"repo": repo, "distribution": dist})
 	for stream, want := range map[string]int{
 		"repo:high": 1, "repo:other": 0, "distribution:1:jfrt@e": 2, "access": 0, "test:s": 0,
 	} {

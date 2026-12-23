@@ -137,26 +137,11 @@ func (m *Module) OpenStreams(o StreamOptions) (*streamsync.Engine, error) {
 		m.distStream = &k
 		m.deps.streams.mu.Unlock()
 	}
-	e.Priority = composePriority(priorities)
+	e.Priority = streamsync.ComposePriority(priorities)
 	m.deps.streams.mu.Lock()
 	defer m.deps.streams.mu.Unlock()
 	m.deps.streams.e = e
 	return e, nil
-}
-
-// composePriority is the engine's dispatch order over each kind's own
-// (streamsync.KindOf): a stream of a kind without one ranks 0. Nil when
-// no kind has one, as the engine then gives every stream the same.
-func composePriority(byKind map[string]func(context.Context, string) int) func(context.Context, string) int {
-	if len(byKind) == 0 {
-		return nil
-	}
-	return func(ctx context.Context, stream string) int {
-		if p := byKind[streamsync.KindOf(stream)]; p != nil {
-			return p(ctx, stream)
-		}
-		return 0
-	}
 }
 
 // DistributionTransport is the distribution streams' transport

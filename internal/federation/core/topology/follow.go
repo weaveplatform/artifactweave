@@ -1,4 +1,4 @@
-package federation
+package topology
 
 import (
 	"context"
@@ -9,38 +9,23 @@ import (
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
-	"github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/federated"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/pairing"
-	"github.com/weaveplatform/artifactweave/internal/federation/core/topology"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
-	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 )
 
-// newJPDs builds the JPD view over the module's store, or nil when the
-// store has no peer records or instance identity.
-func (m *Module) newJPDs() *topology.Service {
-	store, ok := m.deps.Store.(topology.Store)
-	if !ok {
-		return nil
-	}
-	d := m.deps
-	return &topology.Service{
-		Store: store,
-		// The base URL a pairing token carries when federatedRepoUrlBase is
-		// set, so the local JPD's URL is the one its peers hold for it.
-		Self: func(ctx context.Context) (string, error) {
-			return configdoc.FederatedBase(ctx, d.Store.Configs(), d.BaseURL) //nolint:wrapcheck // names the setting
-		},
-		Site:       d.Distribution,
-		StaleAfter: m.staleAfter,
-		Authorize:  d.pairingAdministrator,
-		Linked:     d.linkedRepositories,
-		Follow:     d.followTopology,
-	}
+// Linking is the Linked and Follow collaborators of Service over
+// repository configuration, which artifacts/api owns (decision 0044).
+type Linking struct {
+	// Repositories is nil when the module was built without the artifacts
+	// contract; no repository can then link a topology.
+	Repositories artifactsapi.Repositories
+	// Membership builds the membership service as the module stands when
+	// Follow runs. Its error means the store keeps no federated members.
+	Membership func() (federated.Membership, error)
 }
 
-// followTopology gives every federated repository linking topology key the
+// Follow gives every federated repository linking topology key the
 // members its sites now make, in the topology update's transaction, and
 // queues configSync to them, as a member list changed through the
 // repositories API is sent (decision 0025, "Topology-linked
@@ -48,16 +33,16 @@ func (m *Module) newJPDs() *topology.Service {
 // (Membership.Dropped). A site its repositories cannot take as a member,
 // such as a JPD not paired for federated-repo, refuses the update with the
 // repository's reason.
-func (d Deps) followTopology(ctx context.Context, key string) error {
-	if d.Repositories == nil {
+func (l Linking) Follow(ctx context.Context, key string) error {
+	if l.Repositories == nil {
 		return nil
 	}
-	ms, err := d.membership()
+	ms, err := l.Membership()
 	if err != nil {
 		// A store without membership holds no federated members to keep.
 		return nil //nolint:nilerr // see above
 	}
-	all, err := d.Repositories.List(ctx, artifactsapi.RepoFilter{})
+	all, err := l.Repositories.List(ctx, artifactsapi.RepoFilter{})
 	if err != nil {
 		return fmt.Errorf("list repositories: %w", err)
 	}
@@ -72,7 +57,7 @@ func (d Deps) followTopology(ctx context.Context, key string) error {
 		if sameMemberList(before, c.Members) {
 			continue
 		}
-		if err := d.Repositories.Update(ctx, c); err != nil {
+		if err := l.Repositories.Update(ctx, c); err != nil {
 			return fmt.Errorf("update repository %s: %w", c.Key, err)
 		}
 		if err := ms.Reconcile(ctx, c, true); err != nil {
@@ -86,7 +71,7 @@ func (d Deps) followTopology(ctx context.Context, key string) error {
 func followRefusal(repoKey string, err error) error {
 	var refusal *federated.RefusalError
 	if errors.As(err, &refusal) {
-		return &topology.Error{Kind: kernel.ErrInvalid, Message: fmt.Sprintf(
+		return &Error{Kind: kernel.ErrInvalid, Message: fmt.Sprintf(
 			"Repository '%s' cannot take the topology's sites as members: %s", repoKey, refusal.Message)}
 	}
 	return err
@@ -101,15 +86,14 @@ func sameMemberList(a, b []repo.Member) bool {
 	})
 }
 
-// linkedRepositories returns the keys of the repositories whose
-// gridTopologyId is key, read through artifacts/api, the owner of
-// repository configuration (decision 0044). Without that contract no
-// repository can link a topology.
-func (d Deps) linkedRepositories(ctx context.Context, key string) ([]string, error) {
-	if d.Repositories == nil {
+// Linked returns the keys of the repositories whose gridTopologyId is key,
+// read through artifacts/api, the owner of repository configuration
+// (decision 0044). Without that contract no repository can link a topology.
+func (l Linking) Linked(ctx context.Context, key string) ([]string, error) {
+	if l.Repositories == nil {
 		return nil, nil
 	}
-	all, err := d.Repositories.List(ctx, artifactsapi.RepoFilter{})
+	all, err := l.Repositories.List(ctx, artifactsapi.RepoFilter{})
 	if err != nil {
 		return nil, fmt.Errorf("list repositories: %w", err)
 	}
@@ -122,27 +106,13 @@ func (d Deps) linkedRepositories(ctx context.Context, key string) ([]string, err
 	return out, nil
 }
 
-// staleAfter is the pairing service's stale window (Pairing), read when a
-// status is derived because OpenLiveness may set the interval after New.
-func (m *Module) staleAfter() time.Duration {
-	m.pushMu.Lock()
-	interval := m.probeInterval
-	m.pushMu.Unlock()
+// StaleAfterInterval is the pairing service's stale window for the probe
+// interval the module holds now, read when a status is derived because the
+// interval may be set after the service is built; an unset interval is the
+// default.
+func StaleAfterInterval(interval time.Duration) time.Duration {
 	if interval <= 0 {
 		interval = pairing.DefaultProbeInterval
 	}
 	return pairing.StaleAfterProbes(interval)
 }
-
-// Topology is the JPD read contract other modules use (P26 OneModel, P40
-// estate); nil when the store has no peer records.
-func (m *Module) Topology() api.Topology {
-	if m.jpds == nil {
-		return nil
-	}
-	return m.jpds
-}
-
-// JPDs is the administrator's JPD listing that GET /grid/api/v1/jpds
-// serves; nil when the store has no peer records.
-func (m *Module) JPDs() *topology.Service { return m.jpds }

@@ -59,6 +59,9 @@
 //     status and Grid monitoring (TOPO-05) read; and failed binaries
 //     (FED-06 lists and replays them through RetryFetch).
 //
+// ComposePriority is the engine's dispatch order over each stream kind's
+// own priority; a kind without one ranks 0.
+//
 // # Invariants
 //
 //   - No metadata transaction spans network I/O: blobs are fetched before
@@ -144,6 +147,8 @@
 // authorization on every reset page and carries the operator's mode to pullers.
 // A pruned position beyond the last acknowledgement pauses delivery unless
 // the sender can verify it against that peer's retained snapshot checkpoint.
+//
+// ComposePriority moved here from the module root (DRIFT-03b).
 //
 // # Testing
 //

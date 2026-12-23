@@ -1,4 +1,4 @@
-package federation_test
+package replication_test
 
 import (
 	"context"
@@ -8,10 +8,9 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
-	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
-	"github.com/weaveplatform/artifactweave/internal/federation"
+	"github.com/weaveplatform/artifactweave/internal/federation/core/replication"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -81,8 +80,7 @@ func TestUnitReplicationStatusRefreshesCallerRepositoryAndLifetime(t *testing.T)
 					return &accessapitest.Decider{Admin: tc.name != "denied read"}, nil
 				}},
 			}
-			deps := federation.Deps{
-				Store:  inmem.New(),
+			authority := replication.Authority{
 				Access: access,
 				Ownership: statusOwnership(func(_ context.Context, key string) (artifactsapi.ProjectRepository, error) {
 					if err := step("owner"); err != nil {
@@ -99,26 +97,18 @@ func TestUnitReplicationStatusRefreshesCallerRepositoryAndLifetime(t *testing.T)
 			}
 			switch tc.name {
 			case "missing projects":
-				deps.Access.Projects = nil
+				authority.Access.Projects = nil
 			case "missing ownership":
-				deps.Ownership = nil
+				authority.Ownership = nil
 			case "missing lifetimes":
-				deps.Lifetimes = nil
-			}
-			m, err := federation.New(deps)
-			if err != nil {
-				t.Fatal(err)
-			}
-			reader, err := m.Status()
-			if err != nil {
-				t.Fatal(err)
+				authority.Lifetimes = nil
 			}
 			p := kernel.Principal{Name: "stale", Admin: true}
 			if tc.name == "anonymous" {
 				p = kernel.Anonymous
 			}
 			ctx := accessapi.WithCaller(t.Context(), p, &accessapitest.Decider{Admin: true})
-			class, incarnation, err := reader.Authorize(ctx, "local", "")
+			class, incarnation, err := authority.CurrentStatusReader(ctx, "local", "")
 			if !errors.Is(err, tc.want) || !reflect.DeepEqual(steps, tc.steps) {
 				t.Fatalf("err=%v want=%v steps=%v want=%v", err, tc.want, steps, tc.steps)
 			}
