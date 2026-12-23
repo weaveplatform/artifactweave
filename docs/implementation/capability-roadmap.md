@@ -74,8 +74,8 @@ when its first implementation is in an earlier phase.
 
 | Capability / gap | Current boundary | Owning phase |
 |---|---|---|
-| Browser approval, npm web login, Terraform `login.v1` and PKCE (#262) | Legacy npm and pasted-token Terraform login work | P21 |
-| SAML, human OIDC/OAuth, Crowd, HTTP-SSO, session/MFA and trusted-proxy policy | Local identities and CI OIDC exchange work; external human identity workflows remain incomplete | P21 |
+| Browser approval, npm web login, Terraform `login.v1` and PKCE (#262) | Delivered in P21: local password, SAML, OAuth and Crowd sign-in approve both clients ([record](p21-qualification.md)); qualification pending the dispatched run | P21 |
+| SAML, human OIDC/OAuth, Crowd, HTTP-SSO, session/MFA and trusted-proxy policy | Delivered in P21 through native-login approval; groups are add-only and OAuth maps permissions only. Qualification pending the dispatched run ([record](p21-qualification.md)) | P21 |
 | SCIM user/group provisioning, lifecycle, deactivation and session/token revocation | Generated endpoints remain unimplemented; SCIM is useful independently of a web UI | P22 |
 | Evidence, attestations, provenance, signature verification and signing-key APIs | Key storage and some package signing exist; full Evidence service does not | P23 |
 | Lifecycle, stages, release bundles v2, promotion, distribution and bundle cleanup | Product prefix/selected generated stubs; stages/lifecycle Access resources lack routes | P24 |
@@ -105,7 +105,7 @@ when its first implementation is in an earlier phase.
 | AWS IAM mapping, Vault/secret backends, log shipping/cloud logs, support bundles (5 Artifactory and 6 Distribution operations, 501 today; behaviours to observe on #216), tasks/info/debug/lock APIs, queue administration | Stored or generated shapes do not supply operational behavior | P38 |
 | Standalone signed-URL/key APIs, application metrics (`GET /artifactory/api/v1/metrics/application`, 501 today; to observe on #216), CA/root-certificate and encryption-key administration | CDN redirects and existing key rotation work; these separate APIs remain gaps | P38 |
 | Azure hierarchical-namespace rename optimization; external KMS master-key references | Explicit deferred storage/integration work; requires measured provider and failure-path evidence | P38 |
-| Web console: artifact browsing/search, configuration, identity, governance and operational workflows | No general UI; P21 supplies only login/approval foundations | P39 |
+| Web console: artifact browsing/search, configuration, identity, governance and operational workflows | No general UI; P21 delivered only login/approval foundations | P39 |
 | Mission Control/estate management, MyJFrog/account APIs, JFConnect registration/entitlement, SaaS bridges and service pairing | Most absent from schema or routing; some compatibility sinks already work | P40 |
 | Pipelines, Integration Service, user/plugin extension capability, migration and supported CI/CD integration contracts | Retirement or a possible Workers replacement does not itself prove equivalent behavior | P40 |
 | Expanded compatibility, migration, security, performance and disaster-recovery qualification | P18/P19 cover the earlier sequence only | P41 |
