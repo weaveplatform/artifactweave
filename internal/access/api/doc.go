@@ -66,6 +66,8 @@
 //     caller by the system:identities scopes, and ServiceProviderConfig,
 //     ResourceTypes, Schemas and Schema are the discovery documents, as
 //     SCIMServiceProviderConfig, SCIMResourceType and SCIMSchema values.
+//     SCIMUsers, which it embeds, is the six user operations over SCIMUser,
+//     SCIMUserList, SCIMListRequest and SCIMPatchOp.
 //   - Decider: the permission questions about one request's subject.
 //     RepoVisibility, an intersection of RepoSets, is its VisibleRepos
 //     answer: the repositories IsRepoVisible admits, described for a

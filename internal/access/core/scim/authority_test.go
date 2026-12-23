@@ -3,6 +3,7 @@ package scim
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
@@ -164,6 +165,22 @@ func TestUnitSCIMAuthority(t *testing.T) {
 		}
 		if err := revoked.Recheck(ctx, wr); !errors.Is(err, kernel.ErrBadCredentials) {
 			t.Errorf("Recheck: %v, want ErrBadCredentials", err)
+		}
+	})
+
+	t.Run("credential deleted after admission", func(t *testing.T) {
+		// The authenticator reports a deleted token, or a deleted user, as
+		// not found. Recheck answers it as bad credentials: a handler would
+		// read a not-found as its own resource missing.
+		ctx := kernel.WithPrincipal(t.Context(), scoped(t, "system:identities:w"))
+		deleted := Authority{Authorizer: az, Auth: &accessapitest.Authenticator{
+			CurrentFunc: func(context.Context, kernel.Principal) (kernel.Principal, error) {
+				return kernel.Principal{}, fmt.Errorf("auth: current token: %w", kernel.ErrNotFound)
+			},
+		}}
+		err := deleted.Recheck(ctx, wr)
+		if !errors.Is(err, kernel.ErrBadCredentials) || errors.Is(err, kernel.ErrNotFound) {
+			t.Errorf("Recheck: %v, want ErrBadCredentials and no ErrNotFound", err)
 		}
 	})
 

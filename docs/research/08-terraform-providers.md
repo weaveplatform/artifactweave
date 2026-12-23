@@ -189,7 +189,8 @@ Data sources: `artifactory_file`, `artifactory_fileinfo`, `artifactory_file_list
 | `platform_oidc_configuration` | `POST /access/api/v1/oidc` **200**, `GET/PUT/DELETE .../{name}` 200; sends `organization` (required for GitHub types) and `project_key`; `provider_type` in `generic`, `GitHub`, `GitHub Enterprise`, `Azure` | 7.73.1; Access 7.138 / 7.144 |
 | `platform_oidc_identity_mapping` | `POST /access/api/v1/oidc/{provider}/identity_mappings` 200, `GET/PUT/DELETE .../{name}` 200 | |
 | `platform_saml_settings` | `POST /access/api/v1/saml`, `GET/PUT/DELETE .../{name}`; settings managed ([SAML-01](https://github.com/weaveplatform/artifactweave/issues/2624)); an enabled setting signs users in through native login since SAML-02 ([#2632](https://github.com/weaveplatform/artifactweave/issues/2632)); `TestAccSAMLSettingsProviderShape` replays v2.2.11's calls | 7.83.1 |
-| `platform_scim_user`, `platform_scim_group` | `/access/api/v1/scim/v2/Users\|Groups[/{id}]`; generated 501s; P22 | |
+| `platform_scim_user` | `/access/api/v1/scim/v2/Users[/{id}]`; served ([research 45](45-scim-provisioning.md#users)); the Terraform scenario is [QUA-02](https://github.com/weaveplatform/artifactweave/issues/2696)'s | |
+| `platform_scim_group` | `/access/api/v1/scim/v2/Groups[/{id}]`; generated 501s; P22 | |
 | `platform_crowd_settings`, `platform_http_sso_settings` | `PUT/GET /access/api/v1/crowd`, `/access/api/v1/httpsso`; generated 501s; P21 | 7.64.0 / 7.57.1 |
 | `platform_aws_iam_role` | `PUT /access/api/v1/aws/iam_role`, `GET/DELETE .../{username}`; generated 501s; P38 | 7.90.10 |
 | `platform_license` | `POST /artifactory/api/system/licenses`, `GET /artifactory/api/system/license` | |

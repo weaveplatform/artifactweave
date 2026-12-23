@@ -21,6 +21,7 @@ import (
 type contract struct {
 	err    error
 	wanted []kernel.ScopeActions
+	users  userCalls
 }
 
 func (c *contract) Authorize(_ context.Context, want kernel.ScopeActions) error {

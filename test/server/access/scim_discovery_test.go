@@ -32,6 +32,7 @@ var scimDiscoveryRoutes = []struct {
 // action on the identities area, and one bound to the project alpha whose
 // scope names all three.
 type scimWorldT struct {
+	rt     *harness.Runtime
 	h      http.Handler
 	admin  map[string]string
 	tokens map[string]string
@@ -41,7 +42,7 @@ func scimWorld(t *testing.T, backend string) scimWorldT {
 	t.Helper()
 	rt := harness.OpenApp(t, ldapWorldConfig(t, backend), harness.AppOptions())
 	t.Cleanup(func() { _ = rt.Close(context.Background()) })
-	w := scimWorldT{h: ldapRouter(rt), admin: basic("admin", "pw"), tokens: map[string]string{}}
+	w := scimWorldT{rt: rt, h: ldapRouter(rt), admin: basic("admin", "pw"), tokens: map[string]string{}}
 	ldapCall(t, w.h, http.MethodPost, "/access/api/v2/users", w.admin,
 		`{"username":"dev","email":"dev@example.com","password":"Scim-dev-pass-1"}`, http.StatusCreated)
 	ldapCall(t, w.h, http.MethodPost, "/access/api/v1/projects", w.admin,
@@ -216,7 +217,7 @@ func TestAccSCIMScopeTokenMinting(t *testing.T) {
 // profile is chosen by path, so the stubs answer in it too.
 func TestAccSCIMErrorBody(t *testing.T) {
 	scimBackends(t, func(t *testing.T, w scimWorldT) {
-		served, stubbed := scimBase+"/ServiceProviderConfig", scimBase+"/Users"
+		served, stubbed := scimBase+"/ServiceProviderConfig", scimBase+"/Groups"
 		rec := do(t, w.h, http.MethodGet, served, nil, "")
 		scimError(t, "served, no credentials", rec, http.StatusUnauthorized, "401", "Authentication is required")
 		if rec.Header().Get("WWW-Authenticate") == "" {

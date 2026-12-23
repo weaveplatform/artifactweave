@@ -6,9 +6,11 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
-// SCIM is the SCIM 2.0 provisioning contract (research 45): who may call it
-// and the discovery documents. It serves no web console and needs none.
+// SCIM is the SCIM 2.0 provisioning contract (research 45): who may call
+// it, the discovery documents and the user operations. It serves no web
+// console and needs none.
 type SCIM interface {
+	SCIMUsers
 	// Authorize admits ctx's caller for want on the identities area: an
 	// administrator, or a token whose system scope covers it. It answers
 	// kernel.ErrUnauthenticated without an authenticated caller and

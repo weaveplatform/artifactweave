@@ -4,6 +4,7 @@ import (
 	"context"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	identitycore "github.com/weaveplatform/artifactweave/internal/access/core/identity"
 	"github.com/weaveplatform/artifactweave/internal/access/core/scim"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -16,6 +17,13 @@ type scimBinding struct {
 	st   Store
 	auth accessapi.Authenticator
 	az   accessapi.Authorizer
+	// identity is the one identity service of the SCIM operations, over st.
+	// LIFE-02 sets its session-ending function where SCIMOf builds it.
+	identity *identitycore.Service
+}
+
+func (b scimBinding) users() scim.Users {
+	return scim.Users{Identity: b.identity, Store: b.identity.Store, Authority: b.authority()}
 }
 
 func (b scimBinding) authority() scim.Authority {
@@ -76,4 +84,124 @@ func scimAttributes(in []scim.Attribute) []accessapi.SCIMAttribute {
 		})
 	}
 	return out
+}
+
+// scimListRequest is the contract's list query as the core reads it.
+func scimListRequest(q accessapi.SCIMListRequest) scim.ListRequest {
+	return scim.ListRequest{Filter: q.Filter, StartIndex: q.StartIndex, Count: q.Count, Excluded: q.Excluded}
+}
+
+// scimOperations are the contract's PATCH operations as the core reads them.
+func scimOperations(ops []accessapi.SCIMPatchOp) []scim.Operation {
+	out := make([]scim.Operation, 0, len(ops))
+	for _, op := range ops {
+		out = append(out, scim.Operation(op))
+	}
+	return out
+}
+
+func (b scimBinding) CreateUser(ctx context.Context, u accessapi.SCIMUser) (accessapi.SCIMUser, error) {
+	r, err := b.users().Create(ctx, scimUserResource(u))
+	return scimUser(r), err //nolint:wrapcheck // the core's errors are the contract's
+}
+
+func (b scimBinding) User(ctx context.Context, name string, excluded []string) (accessapi.SCIMUser, error) {
+	r, err := b.users().Get(ctx, name, excluded)
+	return scimUser(r), err //nolint:wrapcheck // the core's errors are the contract's
+}
+
+func (b scimBinding) Users(ctx context.Context, q accessapi.SCIMListRequest) (accessapi.SCIMUserList, error) {
+	res, err := b.users().List(ctx, scimListRequest(q))
+	if err != nil {
+		return accessapi.SCIMUserList{}, err //nolint:wrapcheck // the core's errors are the contract's
+	}
+	out := accessapi.SCIMUserList{
+		Users:        make([]accessapi.SCIMUser, 0, len(res.Resources)),
+		TotalResults: res.TotalResults, StartIndex: res.StartIndex, ItemsPerPage: res.ItemsPerPage,
+	}
+	for _, r := range res.Resources {
+		out.Users = append(out.Users, scimUser(r))
+	}
+	return out, nil
+}
+
+func (b scimBinding) ReplaceUser(ctx context.Context, name string, u accessapi.SCIMUser) (accessapi.SCIMUser, error) {
+	r, err := b.users().Replace(ctx, name, scimUserResource(u))
+	return scimUser(r), err //nolint:wrapcheck // the core's errors are the contract's
+}
+
+func (b scimBinding) PatchUser(ctx context.Context, name string, ops []accessapi.SCIMPatchOp) (accessapi.SCIMUser, error) {
+	r, err := b.users().Patch(ctx, name, scimOperations(ops))
+	return scimUser(r), err //nolint:wrapcheck // the core's errors are the contract's
+}
+
+func (b scimBinding) DeleteUser(ctx context.Context, name string) error {
+	return b.users().Delete(ctx, name) //nolint:wrapcheck // the core's errors are the contract's
+}
+
+// scimUserResource is a contract user as the resource the core reads: the
+// members that were sent, under their SCIM names.
+func scimUserResource(u accessapi.SCIMUser) scim.Resource {
+	r := scim.Resource{}
+	if u.ID != nil {
+		r["id"] = *u.ID
+	}
+	if u.UserName != nil {
+		r["userName"] = *u.UserName
+	}
+	if u.Active != nil {
+		r["active"] = *u.Active
+	}
+	if u.Emails != nil {
+		emails := make([]any, 0, len(*u.Emails))
+		for _, e := range *u.Emails {
+			email := map[string]any{"value": e.Value, "primary": e.Primary}
+			if e.Type != "" {
+				email["type"] = e.Type
+			}
+			emails = append(emails, email)
+		}
+		r["emails"] = emails
+	}
+	return r
+}
+
+// scimUser is a resource the core returned as the contract's user. A member
+// the resource lacks stays nil.
+func scimUser(r scim.Resource) accessapi.SCIMUser {
+	var u accessapi.SCIMUser
+	if id, ok := r["id"].(string); ok {
+		u.ID = &id
+	}
+	if name, ok := r["userName"].(string); ok {
+		u.UserName = &name
+	}
+	if active, ok := r["active"].(bool); ok {
+		u.Active = &active
+	}
+	if list, ok := r["emails"].([]any); ok {
+		emails := make([]accessapi.SCIMEmail, 0, len(list))
+		for _, e := range list {
+			m, _ := e.(map[string]any)
+			value, _ := m["value"].(string)
+			primary, _ := m["primary"].(bool)
+			emails = append(emails, accessapi.SCIMEmail{Value: value, Primary: primary})
+		}
+		u.Emails = &emails
+	}
+	if list, ok := r["groups"].([]any); ok {
+		u.Groups = make([]string, 0, len(list))
+		for _, g := range list {
+			m, _ := g.(map[string]any)
+			value, _ := m["value"].(string)
+			u.Groups = append(u.Groups, value)
+		}
+	}
+	return u
+}
+
+// newSCIMBinding builds the binding and the one identity service its user
+// and group operations share.
+func newSCIMBinding(st Store, auth accessapi.Authenticator, az accessapi.Authorizer) scimBinding {
+	return scimBinding{st: st, auth: auth, az: az, identity: &identitycore.Service{Store: st}}
 }

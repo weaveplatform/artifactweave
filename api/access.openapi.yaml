@@ -5051,7 +5051,7 @@ paths:
       x-cost: ordinary
   /api/v1/scim/v2/Users:
     get:
-      description: Not implemented; answers 501 in the SCIM error body.
+      description: Returns one window of the users the filter matches, in username order, with the count of every match. An administrator or a token scoped `system:identities:r` may call it. The filter is a SCIM filter (RFC 7644 section 3.4.2.2) over `id`, `userName`, `active`, `emails.value`, `emails.primary` and `groups.value`; without one every user is returned. `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and at 0 or below returns no users and the count. `excludedAttributes=groups` leaves `groups` out of each user. Administrators and built-in users are listed like any other user.
       operationId: getScimUsers
       parameters:
         - description: Optional query parameter. SCIM filter expression that selects resources.
@@ -5080,7 +5080,16 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimUserListResponse'
-          description: Not returned.
+          description: One window of the matching users and the count of every match.
+          headers:
+            Link:
+              $ref: '#/components/headers/LinkNext'
+        '400':
+          content:
+            application/scim+json:
+              schema:
+                $ref: '#/components/schemas/ScimError'
+          description: The filter is malformed, names an attribute a user does not have, or is longer or nested deeper than allowed (`scimType` `invalidFilter`).
         '401':
           content:
             application/scim+json:
@@ -5095,20 +5104,12 @@ paths:
           description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '429':
           $ref: '#/components/responses/ScimTooManyRequests'
-        '501':
-          content:
-            application/scim+json:
-              schema:
-                $ref: '#/components/schemas/ScimError'
-          description: 'Always returned: SCIM provisioning is not implemented.'
         '503':
           $ref: '#/components/responses/ScimServiceUnavailable'
-      summary: List SCIM users (not supported)
+      summary: List SCIM users
       tags:
         - scim
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimusers.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
       x-pagination: offset
@@ -5117,7 +5118,7 @@ paths:
         size: count
       x-pagination-next: link
     post:
-      description: Not implemented; answers 501 in the SCIM error body.
+      description: Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
       operationId: createScimUser
       requestBody:
         content:
@@ -5132,13 +5133,13 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimUser'
-          description: Not returned.
+          description: The user was created; the body is the stored user.
         '400':
           content:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The body or a parameter is invalid.
+          description: The body is not a SCIM user, or it lacks `userName` or an address in `emails` (`scimType` `invalidValue`).
         '401':
           content:
             application/scim+json:
@@ -5156,30 +5157,22 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: A resource with that name already exists.
+          description: A user with that username exists, in any letter case (`scimType` `uniqueness`).
         '429':
           $ref: '#/components/responses/ScimTooManyRequests'
-        '501':
-          content:
-            application/scim+json:
-              schema:
-                $ref: '#/components/schemas/ScimError'
-          description: 'Always returned: SCIM provisioning is not implemented.'
         '503':
           $ref: '#/components/responses/ScimServiceUnavailable'
-      summary: Create a SCIM user (not supported)
+      summary: Create a SCIM user
       tags:
         - scim
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/createscimuser.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - body:/userName
       x-cost: expensive
   /api/v1/scim/v2/Users/{username}:
     delete:
-      description: Not implemented; answers 501 in the SCIM error body.
+      description: Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404.
       operationId: deleteScimUser
       parameters:
         - description: Required path parameter. Username the operation applies to.
@@ -5190,7 +5183,7 @@ paths:
             type: string
       responses:
         '204':
-          description: Not returned.
+          description: The user was deleted.
         '401':
           content:
             application/scim+json:
@@ -5202,35 +5195,27 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The caller is not an administrator and holds no token scoped `system:identities:d`.
+          description: The caller is not an administrator and holds no token scoped `system:identities:d`, or the user is one that is never deleted through this API.
         '404':
           content:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The named resource does not exist.
+          description: No user has that username.
         '429':
           $ref: '#/components/responses/ScimTooManyRequests'
-        '501':
-          content:
-            application/scim+json:
-              schema:
-                $ref: '#/components/schemas/ScimError'
-          description: 'Always returned: SCIM provisioning is not implemented.'
         '503':
           $ref: '#/components/responses/ScimServiceUnavailable'
-      summary: Delete a SCIM user (not supported)
+      summary: Delete a SCIM user
       tags:
         - scim
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/deletescimuser.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - path:username
       x-cost: expensive
     get:
-      description: Not implemented; answers 501 in the SCIM error body.
+      description: Returns one user, found by username in any letter case. An administrator or a token scoped `system:identities:r` may call it. Every user is readable, administrators and built-in users included. `excludedAttributes=groups` leaves `groups` out.
       operationId: getScimUserByUsername
       parameters:
         - description: Required path parameter. Username the operation applies to.
@@ -5250,7 +5235,7 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimUser'
-          description: Not returned.
+          description: The user.
         '401':
           content:
             application/scim+json:
@@ -5268,27 +5253,19 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The named resource does not exist.
+          description: No user has that username.
         '429':
           $ref: '#/components/responses/ScimTooManyRequests'
-        '501':
-          content:
-            application/scim+json:
-              schema:
-                $ref: '#/components/schemas/ScimError'
-          description: 'Always returned: SCIM provisioning is not implemented.'
         '503':
           $ref: '#/components/responses/ScimServiceUnavailable'
-      summary: Get a SCIM user (not supported)
+      summary: Get a SCIM user
       tags:
         - scim
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimuserbyusername.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
     patch:
-      description: Not implemented; answers 501 in the SCIM error body.
+      description: Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
       operationId: patchScimUser
       parameters:
         - description: Required path parameter. Username the operation applies to.
@@ -5310,13 +5287,13 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimUser'
-          description: Not returned.
+          description: The operations were applied; the body is the user as stored.
         '400':
           content:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The body or a parameter is invalid.
+          description: An operation is malformed (`invalidSyntax`), names a path that does not exist (`invalidPath`), has a value of the wrong type (`invalidValue`), has no target (`noTarget`), or changes or removes an attribute that cannot change, the username among them (`mutability`). Nothing was changed.
         '401':
           content:
             application/scim+json:
@@ -5328,35 +5305,27 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The caller is not an administrator and holds no token scoped `system:identities:w`.
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`, or the user is one that is never changed through this API.
         '404':
           content:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The named resource does not exist.
+          description: No user has that username.
         '429':
           $ref: '#/components/responses/ScimTooManyRequests'
-        '501':
-          content:
-            application/scim+json:
-              schema:
-                $ref: '#/components/schemas/ScimError'
-          description: 'Always returned: SCIM provisioning is not implemented.'
         '503':
           $ref: '#/components/responses/ScimServiceUnavailable'
-      summary: Patch a SCIM user (not supported)
+      summary: Patch a SCIM user
       tags:
         - scim
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/patchscimuser.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - path:username
       x-cost: expensive
     put:
-      description: Not implemented; answers 501 in the SCIM error body.
+      description: Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
       operationId: updateScimUser
       parameters:
         - description: Required path parameter. Username the operation applies to.
@@ -5378,13 +5347,13 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimUser'
-          description: Not returned.
+          description: The user as stored after the change.
         '400':
           content:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The body or a parameter is invalid.
+          description: The body is not a SCIM user, `userName` or `id` names another user (`scimType` `mutability`), or `emails` holds no address (`invalidValue`). Nothing was changed.
         '401':
           content:
             application/scim+json:
@@ -5396,29 +5365,21 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The caller is not an administrator and holds no token scoped `system:identities:w`.
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`, or the user is one that is never changed through this API.
         '404':
           content:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The named resource does not exist.
+          description: No user has that username.
         '429':
           $ref: '#/components/responses/ScimTooManyRequests'
-        '501':
-          content:
-            application/scim+json:
-              schema:
-                $ref: '#/components/schemas/ScimError'
-          description: 'Always returned: SCIM provisioning is not implemented.'
         '503':
           $ref: '#/components/responses/ScimServiceUnavailable'
-      summary: Replace a SCIM user (not supported)
+      summary: Replace a SCIM user
       tags:
         - scim
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/updatescimuser.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - path:username
@@ -10204,6 +10165,9 @@ components:
               primary:
                 description: Optional within this object. Whether this is the primary address.
                 type: boolean
+              type:
+                description: Optional within this object. The kind of address, such as `work`. A request's `work` address is the one stored, else its primary one, else its first. Not returned.
+                type: string
               value:
                 description: Optional within this object. The email address.
                 type: string
@@ -10238,7 +10202,7 @@ components:
           type: string
       type: object
     ScimUserListResponse:
-      description: A SCIM 2.0 list response of users. Not supported.
+      description: A SCIM 2.0 list response of users (RFC 7644 section 3.4.2).
       properties:
         Resources:
           description: Optional within this object. Users on this page.

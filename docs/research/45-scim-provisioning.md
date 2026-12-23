@@ -199,7 +199,8 @@ differs likewise, answers 400 with `scimType` `mutability` **(RFC 7644 §3.5.2 n
 keyword for a change the attribute's mutability forbids; the status of 7.x is an open
 fact)**. A PUT or a PATCH that names the same value changes nothing in the name and is
 accepted, because Okta sends the group's `displayName` with every membership update
-**(Client)**. The user rules are planned (SCIM-04) and the group rules planned (SCIM-05).
+**(Client)**. The user rules are proved by
+`TestAccSCIMUsersReplace` and `TestAccSCIMUsersReadAndList`; the group rules are planned (SCIM-05).
 
 ## Users
 
@@ -236,7 +237,8 @@ Entra's default mapping patches `emails[type eq "work"].value`. A create without
 `emails`, with an empty list, or with an empty chosen `value` answers 400 with
 `scimType` `invalidValue` **[I]**, because `identity.Service.CreateUser` refuses a user
 without an email; the provider requires at least one **(Client)**. A stored user whose
-email is empty is returned without `emails`. This is planned (SCIM-04).
+email is empty is returned without `emails`. `TestUnitSCIMUsersCreate`, `TestUnitSCIMUsersReplace` and
+`TestAccSCIMUsersCreate` prove it.
 
 **`active` and the four statuses (SR-07).** Owner decision 50 **[I]**; 7.x documents
 `active` as a boolean and nothing about locked or invited users.
@@ -251,7 +253,8 @@ email is empty is returned without `emails`. This is planned (SCIM-04).
 `active: false` disables any user who is not protected (SR-12), whatever the status.
 `active: true` re-enables a disabled user and never unlocks a locked one. A deactivation
 that finds the user already disabled, and an activation that finds it not disabled,
-succeed and change nothing. This is planned (SCIM-04); the token and session
+succeed and change nothing. `TestUnitSetUserActive`, `TestAccSCIMUsersActiveReads` and
+`TestAccSCIMUsersDeactivate` prove it; the token and session
 consequences are [LIFE-02](https://github.com/weaveplatform/artifactweave/issues/2691)'s.
 
 **Create (SR-08).** POST answers 201 with the user resource **(Vendor)**. The user is
@@ -265,7 +268,7 @@ with `scimType` `uniqueness` (owner decision 41; **RFC 7644 §3.3**; the referen
 documents the 409 **(Vendor)**). Nothing of the existing user changes. The created
 user's first sign-in is gated by owner decision 47, whose rules
 [LIFE-01a](https://github.com/weaveplatform/artifactweave/issues/2689) records in rows
-SR-30 to SR-34. This is planned (SCIM-04).
+SR-30 to SR-34. `TestAccSCIMUsersCreate` and `TestAccSCIMUsersCreateConflict` prove it.
 
 **Replace (SR-09).** PUT answers 200 with the user resource, and 404 for a name that
 does not exist: it never creates **(Vendor: the reference page documents 404 and no
@@ -275,7 +278,8 @@ RFC 7644 §3.5.1 lets a server keep or clear an omitted attribute, and an email 
 cleared. A PUT never changes the administrator flag, a role flag, `profile_updatable`,
 `internal_password_disabled`, the realm, the groups or the password: none is a SCIM
 attribute the server stores, and `groups` is read-only **(RFC 7643 §4.1.2)**. A PUT that
-equals the stored state answers 200 and changes nothing. This is planned (SCIM-04).
+equals the stored state answers 200 and changes nothing. `TestAccSCIMUsersReplace` and
+`TestUnitSCIMUsersWritesAreAtomic` prove it.
 
 **Delete (SR-11).** DELETE answers 204 without a body, and 404 for a name that does not
 exist **(Vendor)**. The stored effect is `identity.Service.DeleteUser`: the user, its
@@ -408,7 +412,8 @@ client pages by `startIndex` and `totalResults`. [Decision 0043](decisions/0043-
 § "Paging classes and the next pointer" gives every `offset` list a `Link` header with `rel="next"` while more
 results remain, and names SCIM's `startIndex` and `count` in that row, so the SCIM lists
 send it as well **[I]**. `ResourceTypes` and `Schemas` stay `complete`. The user list is
-planned (SCIM-04) and the group list planned (SCIM-05).
+proved by `TestAccSCIMUsersReadAndList` and `TestAccSCIMUsersFilterRefused`; the group
+list is planned (SCIM-05).
 
 **Limits (SR-20).** All four are **[I]**; owner decision 36 holds the parsed grammar to
 a stated contract, and the parser bounds nothing itself.
@@ -450,7 +455,7 @@ target that is read-only, which is `groups` (`mutability`); a `remove` of `userN
 A PATCH is applied whole or not at all. It answers 200 with the user resource, the one
 status the reference page documents **(Vendor)**. `ParsePatch` and `Patch.Apply` are the
 engine, proved by `TestUnitSCIMPatchApply` and `TestUnitSCIMPatchRefusals`; the
-operation is planned (SCIM-04).
+operation by `TestAccSCIMUsersPatch`.
 
 **Request forms (SR-17).** Each form below comes from the page named and is accepted
 unless it says refused. The operation tables of SR-21 to SR-25 hold the whole requests.

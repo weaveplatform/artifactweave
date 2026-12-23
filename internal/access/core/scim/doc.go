@@ -1,7 +1,7 @@
 // Package scim holds the rules of SCIM 2.0 provisioning (RFC 7643, RFC
-// 7644): who may call it, what it tells a client about itself, and the
-// engine that reads the two small languages a provisioning client sends,
-// the list filter and the PATCH path. Research 45
+// 7644): who may call it, what it tells a client about itself, the engine
+// that reads the two small languages a provisioning client sends, the list
+// filter and the PATCH path, and what each user operation does. Research 45
 // (docs/research/45-scim-provisioning.md) is its contract.
 //
 // # Role
@@ -10,7 +10,9 @@
 // which reach it through the SCIM contract of access/api, bound in the
 // module root. The filter and PATCH engine works on plain decoded JSON and
 // knows no user or group: the callers give it the attribute definitions and
-// map a resource to and from what they store.
+// map a resource to and from what they store. Users is such a caller. It
+// stores nothing itself: every change of a user goes through
+// access/core/identity, inside one transaction that Users opens.
 //
 // # Inputs
 //
@@ -23,6 +25,9 @@
 //     of the resource type: its schema URN, its attributes, and the names
 //     and schema URNs a client may send that are accepted and ignored.
 //   - A Resource: a SCIM resource as decoded JSON.
+//   - For Users: the identity service and its store, a user name in any
+//     letter case, a ListRequest (filter, startIndex, count and
+//     excludedAttributes), and a body or a PATCH request's operations.
 //
 // # Outputs
 //
@@ -42,6 +47,16 @@
 //     in every form research 45 SR-10 and SR-17 record for Okta and
 //     Microsoft Entra ID. Apply returns a changed copy and leaves its input
 //     untouched; Touches tells which attributes a request changes.
+//   - Users: Create, Get, List, Replace, Patch and Delete (research 45
+//     SR-05 to SR-13). A created user is internal, enabled and has no
+//     password. A replace or a patch changes the email and the status and
+//     nothing else, the status through identity.Service.SetUserActive. No
+//     write changes an administrator, an effective administrator, admin or
+//     anonymous (SR-12); that is decided inside the write's transaction,
+//     after the caller is admitted again.
+//   - ListRequest, ListResult and DefinitionsOf: the list window (SR-13)
+//     and the definitions of a resource type read from its schema, shared
+//     by the user and the group rules.
 //   - Refuse and the Type constants: a refusal with its HTTP status and
 //     scimType (research 45 SR-04), an *apierror.Error the adapter passes
 //     through. A detail repeats at most 64 bytes of the request and never a
@@ -72,6 +87,7 @@
 //
 // # Status
 //
-// Authorization and discovery (SCIM-02) and the filter and PATCH engine
-// (SCIM-03) are implemented. The user and group rules follow in P22.
+// Authorization and discovery (SCIM-02), the filter and PATCH engine
+// (SCIM-03) and the user rules (SCIM-04) are implemented. The group rules
+// follow in P22.
 package scim

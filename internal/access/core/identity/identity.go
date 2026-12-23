@@ -270,6 +270,62 @@ func (s *Service) PatchUser(ctx context.Context, name string, p UserPatch) error
 	})
 }
 
+// SetUserActive stores a user as disabled or enables a disabled one, and
+// reports whether the stored status changed (owner decision 50, research 45
+// SR-07):
+//
+//   - active false: an enabled, invited or locked user becomes disabled; a
+//     disabled user stays as it is.
+//   - active true: a disabled user becomes enabled; an enabled, invited or
+//     locked user stays as it is. It never unlocks: Unlock does.
+//
+// Nothing is written when the status does not change, so a repeated request
+// is told from a real transition by changed. A built-in user is refused with
+// ErrProtected for any caller. Who else may be disabled is the caller's rule:
+// SCIM refuses administrators before it calls (owner decision 41), so the
+// last-administrator check of the other writes is not made here.
+//
+// This is the single place a status changes between enabled and disabled. In
+// P22 only SCIM calls it, so a disabled user is re-enabled only through SCIM,
+// by a provisioning token or an administrator's credential: the Access and
+// the legacy user APIs carry no status field. LIFE-02
+// (https://github.com/weaveplatform/artifactweave/issues/2691) deletes the
+// user's tokens here, on the transition to disabled. No event is staged
+// here: the user store does that from what it is told to write (owner
+// decision 51).
+//
+// A caller may already hold a transaction, which this call then joins: its
+// nil return does not mean the write has committed. Work that must follow
+// the commit is queued with s.Store.AfterCommit(ctx, fn) from inside the
+// transaction, never run after this method returns.
+func (s *Service) SetUserActive(ctx context.Context, name string, active bool) (changed bool, err error) {
+	name = model.FoldUsername(name)
+	err = s.tx(ctx, func(ctx context.Context) error {
+		u, err := s.Store.Users().Get(ctx, name)
+		if err != nil {
+			return err //nolint:wrapcheck // ErrNotFound is the handler's 404
+		}
+		if accessapi.BuiltinUser(u.Name) {
+			return fmt.Errorf("%w: %w: the built-in user %q keeps its status", ErrInvalid, ErrProtected, u.Name)
+		}
+		// Each direction has exactly one transition: any status but disabled
+		// to disabled, and disabled to enabled.
+		if active == (u.Status != model.UserDisabled) {
+			return nil
+		}
+		u.Status = model.UserDisabled
+		if active {
+			u.Status = model.UserEnabled
+		}
+		changed = true
+		return s.Store.Users().Update(ctx, u) //nolint:wrapcheck // a store error
+	})
+	if err != nil {
+		return false, err
+	}
+	return changed, nil
+}
+
 // setPassword hashes password into u, unless it is empty, restarts the
 // password's age and revokes u's encrypted password, which stood for the
 // old one. Every way of setting a password comes through here, so none

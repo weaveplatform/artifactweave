@@ -819,13 +819,30 @@ func ldapMatrix() []matrixRow {
 // the identities area. The discovery reads need system:identities:r, as 7.x
 // documents (P22 ruling R16).
 func scimMatrix() []matrixRow {
-	const scim = "/access/api/v1/scim/v2"
+	const (
+		scim  = "/access/api/v1/scim/v2"
+		users = scim + "/Users"
+		one   = users + "/sv-{p}"
+	)
 	readers := systemReaders("identities")
+	writers := systemHolders("identities", kernel.ScopeWrite)
+	deleters := systemHolders("identities", kernel.ScopeDelete)
 	return []matrixRow{
 		at("GET "+scim+"/ServiceProviderConfig", "", readers, 200),
 		at("GET "+scim+"/ResourceTypes", "", readers, 200),
 		at("GET "+scim+"/Schemas", "", readers, 200),
 		row("GET "+scim+"/Schemas/{schemaId}", scim+"/Schemas/urn:ietf:params:scim:schemas:core:2.0:User", "", readers, 200),
+		// The user operations (SCIM-04). Each principal acts on its own user,
+		// so no row changes what another principal's request sees.
+		at("GET "+users, "", readers, 200),
+		at("POST "+users, `{"userName":"sn-{p}","emails":[{"value":"sn@example.com"}]}`, writers, 201),
+		row("GET "+users+"/{username}", one, "", readers, 200).seeding(scimUser),
+		row("PUT "+users+"/{username}", one, `{"userName":"sv-{p}","active":true}`, writers, 200).seeding(scimUser),
+		row(
+			"PATCH "+users+"/{username}", one,
+			`{"Operations":[{"op":"replace","path":"active","value":false}]}`, writers, 200,
+		).seeding(scimUser),
+		row("DELETE "+users+"/{username}", one, "", deleters, 204).seeding(scimUser),
 	}
 }
 

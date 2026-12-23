@@ -7,6 +7,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/access"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/scim"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -93,5 +94,92 @@ func TestUnitModuleSCIMBinding(t *testing.T) {
 	}
 	if _, ok := s.Schema("urn:example:none"); ok {
 		t.Error("an unknown schema id is served")
+	}
+}
+
+// TestUnitModuleSCIMUsersBinding: the binding hands the six user operations
+// to access/core/scim and back, member for member: what a contract user
+// carries reaches the rules under its SCIM name, and what they return comes
+// back as the contract's user and list.
+func TestUnitModuleSCIMUsersBinding(t *testing.T) {
+	w := newWorld(t)
+	s := w.api.SCIM
+	// A real credential: every write rechecks it against the store.
+	must(t, w.st.Users().Create(t.Context(), model.User{
+		Name: "root", Admin: true, Status: model.UserEnabled, PasswordHash: w.ann.PasswordHash,
+	}))
+	root, err := w.api.Authenticator.Basic(t.Context(), "root", "secret")
+	must(t, err)
+	ctx := kernel.WithPrincipal(t.Context(), root)
+	str := func(v string) *string { return &v }
+	flag := func(v bool) *bool { return &v }
+
+	created, err := s.CreateUser(ctx, accessapi.SCIMUser{
+		ID: str("ignored"), UserName: str("Eve"), Active: flag(true),
+		Emails: &[]accessapi.SCIMEmail{{Value: "home@example.com", Primary: true}, {Value: "eve@example.com", Type: "work"}},
+		Groups: []string{"readers"},
+	})
+	must(t, err)
+	want := accessapi.SCIMUser{
+		ID: str("eve"), UserName: str("eve"), Active: flag(true),
+		Emails: &[]accessapi.SCIMEmail{{Value: "eve@example.com", Primary: true}},
+	}
+	if !reflect.DeepEqual(created, want) {
+		t.Fatalf("created %+v, want %+v", created, want)
+	}
+	stored, err := w.st.Users().Get(ctx, "eve")
+	must(t, err)
+	if stored.Email != "eve@example.com" || len(stored.Groups) != 0 || len(stored.PasswordHash) != 0 || !stored.InternalPasswordDisabled {
+		t.Errorf("stored %+v", stored)
+	}
+
+	// A user with a group: the contract carries its names, unless excluded.
+	got, err := s.User(ctx, "ANN", nil)
+	must(t, err)
+	if *got.ID != "ann" || !reflect.DeepEqual(got.Groups, []string{"readers"}) {
+		t.Errorf("User(ANN) = %+v", got)
+	}
+	got, err = s.User(ctx, "ann", []string{"groups"})
+	must(t, err)
+	if got.Groups != nil {
+		t.Errorf("excluded groups came back: %+v", got)
+	}
+	if _, err := s.User(ctx, "nobody", nil); !errors.Is(err, kernel.ErrNotFound) {
+		t.Errorf("an unknown user: %v", err)
+	}
+
+	two, one := 2, 1
+	list, err := s.Users(ctx, accessapi.SCIMListRequest{Filter: `userName sw "e" or userName sw "a"`, StartIndex: &two, Count: &one})
+	must(t, err)
+	if list.TotalResults != 2 || list.StartIndex != 2 || list.ItemsPerPage != 1 || len(list.Users) != 1 || *list.Users[0].ID != "eve" {
+		t.Errorf("list %+v", list)
+	}
+	if _, err := s.Users(ctx, accessapi.SCIMListRequest{Filter: "("}); err == nil {
+		t.Error("a malformed filter was accepted")
+	}
+
+	replaced, err := s.ReplaceUser(ctx, "eve", accessapi.SCIMUser{Active: flag(false)})
+	must(t, err)
+	if *replaced.Active || *replaced.ID != "eve" {
+		t.Errorf("replaced %+v", replaced)
+	}
+	patched, err := s.PatchUser(ctx, "eve", []accessapi.SCIMPatchOp{
+		{Op: "Replace", Path: "active", Value: "True"},
+		{Op: "replace", Path: `emails[type eq "work"].value`, Value: "new@example.com"},
+	})
+	must(t, err)
+	if !*patched.Active || (*patched.Emails)[0] != (accessapi.SCIMEmail{Value: "new@example.com", Primary: true}) {
+		t.Errorf("patched %+v", patched)
+	}
+	must(t, s.DeleteUser(ctx, "eve"))
+	if err := s.DeleteUser(ctx, "eve"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Errorf("a repeated delete: %v", err)
+	}
+	// A write admits its caller again: ann holds no scope.
+	plain, err := w.api.Authenticator.Basic(t.Context(), "ann", "secret")
+	must(t, err)
+	ann := kernel.WithPrincipal(t.Context(), plain)
+	if _, err := s.CreateUser(ann, accessapi.SCIMUser{UserName: str("late"), Emails: &[]accessapi.SCIMEmail{{Value: "l@example.com"}}}); !errors.Is(err, kernel.ErrForbidden) {
+		t.Errorf("a create without the scope: %v", err)
 	}
 }

@@ -1442,7 +1442,7 @@ func newDetailOptions() detailOptions {
 		SearchQuery: []func(*http.Request) bool{
 			artifactshttp.KeepsSearchQuery, retentionhttp.KeepsSearchQuery, retentionhttp.KeepsLegacyArchiveHistoryQuery,
 			retentionhttp.KeepsSmartArchiveRunQuery,
-			releaseshttp.KeepsSearchQuery,
+			releaseshttp.KeepsSearchQuery, scimhttp.KeepsSearchQuery,
 		},
 		Rewrite: access.Rewrite,
 		RawBody: append(

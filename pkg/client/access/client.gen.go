@@ -2100,6 +2100,9 @@ type ScimUser struct {
 		// Primary Optional within this object. Whether this is the primary address.
 		Primary *bool `json:"primary,omitempty"`
 
+		// Type Optional within this object. The kind of address, such as `work`. A request's `work` address is the one stored, else its primary one, else its first. Not returned.
+		Type *string `json:"type,omitempty"`
+
 		// Value Optional within this object. The email address.
 		Value *string `json:"value,omitempty"`
 	} `json:"emails,omitempty"`
@@ -2127,7 +2130,7 @@ type ScimUser struct {
 	AdditionalProperties map[string]any `json:"-"`
 }
 
-// ScimUserListResponse A SCIM 2.0 list response of users. Not supported.
+// ScimUserListResponse A SCIM 2.0 list response of users (RFC 7644 section 3.4.2).
 type ScimUserListResponse struct {
 	// Resources Optional within this object. Users on this page.
 	Resources *[]ScimUser `json:"Resources,omitempty"`
@@ -4758,75 +4761,75 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/scim/v2/ServiceProviderConfig (the `GetScimServiceProviderConfig` operationId).
 	GetScimServiceProviderConfig(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetScimUsers List SCIM users (not supported)
+	// GetScimUsers List SCIM users
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Returns one window of the users the filter matches, in username order, with the count of every match. An administrator or a token scoped `system:identities:r` may call it. The filter is a SCIM filter (RFC 7644 section 3.4.2.2) over `id`, `userName`, `active`, `emails.value`, `emails.primary` and `groups.value`; without one every user is returned. `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and at 0 or below returns no users and the count. `excludedAttributes=groups` leaves `groups` out of each user. Administrators and built-in users are listed like any other user.
 	//
 	// Corresponds with GET /api/v1/scim/v2/Users (the `GetScimUsers` operationId).
 	GetScimUsers(ctx context.Context, params *GetScimUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateScimUserWithBody Create a SCIM user (not supported)
+	// CreateScimUserWithBody Create a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /api/v1/scim/v2/Users (the `CreateScimUser` operationId).
 	CreateScimUserWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateScimUserWithApplicationScimPlusJSONBody Create a SCIM user (not supported)
+	// CreateScimUserWithApplicationScimPlusJSONBody Create a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
 	// Corresponds with POST /api/v1/scim/v2/Users (the `CreateScimUser` operationId).
 	CreateScimUserWithApplicationScimPlusJSONBody(ctx context.Context, body CreateScimUserApplicationScimPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteScimUser Delete a SCIM user (not supported)
+	// DeleteScimUser Delete a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404.
 	//
 	// Corresponds with DELETE /api/v1/scim/v2/Users/{username} (the `DeleteScimUser` operationId).
 	DeleteScimUser(ctx context.Context, username string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetScimUserByUsername Get a SCIM user (not supported)
+	// GetScimUserByUsername Get a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Returns one user, found by username in any letter case. An administrator or a token scoped `system:identities:r` may call it. Every user is readable, administrators and built-in users included. `excludedAttributes=groups` leaves `groups` out.
 	//
 	// Corresponds with GET /api/v1/scim/v2/Users/{username} (the `GetScimUserByUsername` operationId).
 	GetScimUserByUsername(ctx context.Context, username string, params *GetScimUserByUsernameParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PatchScimUserWithBody Patch a SCIM user (not supported)
+	// PatchScimUserWithBody Patch a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /api/v1/scim/v2/Users/{username} (the `PatchScimUser` operationId).
 	PatchScimUserWithBody(ctx context.Context, username string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PatchScimUserWithApplicationScimPlusJSONBody Patch a SCIM user (not supported)
+	// PatchScimUserWithApplicationScimPlusJSONBody Patch a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
 	// Corresponds with PATCH /api/v1/scim/v2/Users/{username} (the `PatchScimUser` operationId).
 	PatchScimUserWithApplicationScimPlusJSONBody(ctx context.Context, username string, body PatchScimUserApplicationScimPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpdateScimUserWithBody Replace a SCIM user (not supported)
+	// UpdateScimUserWithBody Replace a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /api/v1/scim/v2/Users/{username} (the `UpdateScimUser` operationId).
 	UpdateScimUserWithBody(ctx context.Context, username string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpdateScimUserWithApplicationScimPlusJSONBody Replace a SCIM user (not supported)
+	// UpdateScimUserWithApplicationScimPlusJSONBody Replace a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
@@ -7929,9 +7932,9 @@ func (c *Client) GetScimServiceProviderConfig(ctx context.Context, reqEditors ..
 	return c.Client.Do(req)
 }
 
-// GetScimUsers List SCIM users (not supported)
+// GetScimUsers List SCIM users
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Returns one window of the users the filter matches, in username order, with the count of every match. An administrator or a token scoped `system:identities:r` may call it. The filter is a SCIM filter (RFC 7644 section 3.4.2.2) over `id`, `userName`, `active`, `emails.value`, `emails.primary` and `groups.value`; without one every user is returned. `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and at 0 or below returns no users and the count. `excludedAttributes=groups` leaves `groups` out of each user. Administrators and built-in users are listed like any other user.
 //
 // Corresponds with GET /api/v1/scim/v2/Users (the `GetScimUsers` operationId).
 func (c *Client) GetScimUsers(ctx context.Context, params *GetScimUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7946,9 +7949,9 @@ func (c *Client) GetScimUsers(ctx context.Context, params *GetScimUsersParams, r
 	return c.Client.Do(req)
 }
 
-// CreateScimUserWithBody Create a SCIM user (not supported)
+// CreateScimUserWithBody Create a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7965,9 +7968,9 @@ func (c *Client) CreateScimUserWithBody(ctx context.Context, contentType string,
 	return c.Client.Do(req)
 }
 
-// CreateScimUserWithApplicationScimPlusJSONBody Create a SCIM user (not supported)
+// CreateScimUserWithApplicationScimPlusJSONBody Create a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -7984,9 +7987,9 @@ func (c *Client) CreateScimUserWithApplicationScimPlusJSONBody(ctx context.Conte
 	return c.Client.Do(req)
 }
 
-// DeleteScimUser Delete a SCIM user (not supported)
+// DeleteScimUser Delete a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404.
 //
 // Corresponds with DELETE /api/v1/scim/v2/Users/{username} (the `DeleteScimUser` operationId).
 func (c *Client) DeleteScimUser(ctx context.Context, username string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8001,9 +8004,9 @@ func (c *Client) DeleteScimUser(ctx context.Context, username string, reqEditors
 	return c.Client.Do(req)
 }
 
-// GetScimUserByUsername Get a SCIM user (not supported)
+// GetScimUserByUsername Get a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Returns one user, found by username in any letter case. An administrator or a token scoped `system:identities:r` may call it. Every user is readable, administrators and built-in users included. `excludedAttributes=groups` leaves `groups` out.
 //
 // Corresponds with GET /api/v1/scim/v2/Users/{username} (the `GetScimUserByUsername` operationId).
 func (c *Client) GetScimUserByUsername(ctx context.Context, username string, params *GetScimUserByUsernameParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8018,9 +8021,9 @@ func (c *Client) GetScimUserByUsername(ctx context.Context, username string, par
 	return c.Client.Do(req)
 }
 
-// PatchScimUserWithBody Patch a SCIM user (not supported)
+// PatchScimUserWithBody Patch a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 //
 // Takes any type of body and a specified content type.
 //
@@ -8037,9 +8040,9 @@ func (c *Client) PatchScimUserWithBody(ctx context.Context, username string, con
 	return c.Client.Do(req)
 }
 
-// PatchScimUserWithApplicationScimPlusJSONBody Patch a SCIM user (not supported)
+// PatchScimUserWithApplicationScimPlusJSONBody Patch a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -8056,9 +8059,9 @@ func (c *Client) PatchScimUserWithApplicationScimPlusJSONBody(ctx context.Contex
 	return c.Client.Do(req)
 }
 
-// UpdateScimUserWithBody Replace a SCIM user (not supported)
+// UpdateScimUserWithBody Replace a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 //
 // Takes any type of body and a specified content type.
 //
@@ -8075,9 +8078,9 @@ func (c *Client) UpdateScimUserWithBody(ctx context.Context, username string, co
 	return c.Client.Do(req)
 }
 
-// UpdateScimUserWithApplicationScimPlusJSONBody Replace a SCIM user (not supported)
+// UpdateScimUserWithApplicationScimPlusJSONBody Replace a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -17151,81 +17154,81 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/scim/v2/ServiceProviderConfig (the `GetScimServiceProviderConfig` operationId).
 	GetScimServiceProviderConfigWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetScimServiceProviderConfigResponse, error)
 
-	// GetScimUsersWithResponse List SCIM users (not supported)
+	// GetScimUsersWithResponse List SCIM users
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Returns one window of the users the filter matches, in username order, with the count of every match. An administrator or a token scoped `system:identities:r` may call it. The filter is a SCIM filter (RFC 7644 section 3.4.2.2) over `id`, `userName`, `active`, `emails.value`, `emails.primary` and `groups.value`; without one every user is returned. `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and at 0 or below returns no users and the count. `excludedAttributes=groups` leaves `groups` out of each user. Administrators and built-in users are listed like any other user.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/scim/v2/Users (the `GetScimUsers` operationId).
 	GetScimUsersWithResponse(ctx context.Context, params *GetScimUsersParams, reqEditors ...RequestEditorFn) (*GetScimUsersResponse, error)
 
-	// CreateScimUserWithBodyWithResponse Create a SCIM user (not supported)
+	// CreateScimUserWithBodyWithResponse Create a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/scim/v2/Users (the `CreateScimUser` operationId).
 	CreateScimUserWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateScimUserResponse, error)
 
-	// CreateScimUserWithApplicationScimPlusJSONBodyWithResponse Create a SCIM user (not supported)
+	// CreateScimUserWithApplicationScimPlusJSONBodyWithResponse Create a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/scim/v2/Users (the `CreateScimUser` operationId).
 	CreateScimUserWithApplicationScimPlusJSONBodyWithResponse(ctx context.Context, body CreateScimUserApplicationScimPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateScimUserResponse, error)
 
-	// DeleteScimUserWithResponse Delete a SCIM user (not supported)
+	// DeleteScimUserWithResponse Delete a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /api/v1/scim/v2/Users/{username} (the `DeleteScimUser` operationId).
 	DeleteScimUserWithResponse(ctx context.Context, username string, reqEditors ...RequestEditorFn) (*DeleteScimUserResponse, error)
 
-	// GetScimUserByUsernameWithResponse Get a SCIM user (not supported)
+	// GetScimUserByUsernameWithResponse Get a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Returns one user, found by username in any letter case. An administrator or a token scoped `system:identities:r` may call it. Every user is readable, administrators and built-in users included. `excludedAttributes=groups` leaves `groups` out.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/scim/v2/Users/{username} (the `GetScimUserByUsername` operationId).
 	GetScimUserByUsernameWithResponse(ctx context.Context, username string, params *GetScimUserByUsernameParams, reqEditors ...RequestEditorFn) (*GetScimUserByUsernameResponse, error)
 
-	// PatchScimUserWithBodyWithResponse Patch a SCIM user (not supported)
+	// PatchScimUserWithBodyWithResponse Patch a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/v1/scim/v2/Users/{username} (the `PatchScimUser` operationId).
 	PatchScimUserWithBodyWithResponse(ctx context.Context, username string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PatchScimUserResponse, error)
 
-	// PatchScimUserWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM user (not supported)
+	// PatchScimUserWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/v1/scim/v2/Users/{username} (the `PatchScimUser` operationId).
 	PatchScimUserWithApplicationScimPlusJSONBodyWithResponse(ctx context.Context, username string, body PatchScimUserApplicationScimPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*PatchScimUserResponse, error)
 
-	// UpdateScimUserWithBodyWithResponse Replace a SCIM user (not supported)
+	// UpdateScimUserWithBodyWithResponse Replace a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /api/v1/scim/v2/Users/{username} (the `UpdateScimUser` operationId).
 	UpdateScimUserWithBodyWithResponse(ctx context.Context, username string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateScimUserResponse, error)
 
-	// UpdateScimUserWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM user (not supported)
+	// UpdateScimUserWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM user
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27226,6 +27229,11 @@ func (r GetScimServiceProviderConfigResponse) ContentType() string {
 	return ""
 }
 
+// GetScimUsersResponse200Headers the declared response headers of an HTTP 200 response for GetScimUsers
+type GetScimUsersResponse200Headers struct {
+	Link *string
+}
+
 // GetScimUsersResponse429Headers the declared response headers of an HTTP 429 response for GetScimUsers
 type GetScimUsersResponse429Headers struct {
 	RateLimit       *string
@@ -27245,16 +27253,18 @@ type GetScimUsersResponse struct {
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
 	ApplicationscimJSON200 *ScimUserListResponse
+	// ApplicationscimJSON400 the response for an HTTP 400 `application/scim+json` response
+	ApplicationscimJSON400 *ScimError
 	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
 	ApplicationscimJSON401 *ScimError
 	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
 	ApplicationscimJSON403 *ScimError
 	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
 	ApplicationscimJSON429 *ScimTooManyRequests
-	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
-	ApplicationscimJSON501 *ScimError
 	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
 	ApplicationscimJSON503 *ScimServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetScimUsersResponse200Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetScimUsersResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -27264,6 +27274,11 @@ type GetScimUsersResponse struct {
 // GetApplicationscimJSON200 returns the response for an HTTP 200 `application/scim+json` response
 func (r GetScimUsersResponse) GetApplicationscimJSON200() *ScimUserListResponse {
 	return r.ApplicationscimJSON200
+}
+
+// GetApplicationscimJSON400 returns the response for an HTTP 400 `application/scim+json` response
+func (r GetScimUsersResponse) GetApplicationscimJSON400() *ScimError {
+	return r.ApplicationscimJSON400
 }
 
 // GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
@@ -27279,11 +27294,6 @@ func (r GetScimUsersResponse) GetApplicationscimJSON403() *ScimError {
 // GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
 func (r GetScimUsersResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
 	return r.ApplicationscimJSON429
-}
-
-// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
-func (r GetScimUsersResponse) GetApplicationscimJSON501() *ScimError {
-	return r.ApplicationscimJSON501
 }
 
 // GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
@@ -27349,8 +27359,6 @@ type CreateScimUserResponse struct {
 	ApplicationscimJSON409 *ScimError
 	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
 	ApplicationscimJSON429 *ScimTooManyRequests
-	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
-	ApplicationscimJSON501 *ScimError
 	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
 	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -27387,11 +27395,6 @@ func (r CreateScimUserResponse) GetApplicationscimJSON409() *ScimError {
 // GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
 func (r CreateScimUserResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
 	return r.ApplicationscimJSON429
-}
-
-// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
-func (r CreateScimUserResponse) GetApplicationscimJSON501() *ScimError {
-	return r.ApplicationscimJSON501
 }
 
 // GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
@@ -27453,8 +27456,6 @@ type DeleteScimUserResponse struct {
 	ApplicationscimJSON404 *ScimError
 	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
 	ApplicationscimJSON429 *ScimTooManyRequests
-	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
-	ApplicationscimJSON501 *ScimError
 	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
 	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -27481,11 +27482,6 @@ func (r DeleteScimUserResponse) GetApplicationscimJSON404() *ScimError {
 // GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
 func (r DeleteScimUserResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
 	return r.ApplicationscimJSON429
-}
-
-// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
-func (r DeleteScimUserResponse) GetApplicationscimJSON501() *ScimError {
-	return r.ApplicationscimJSON501
 }
 
 // GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
@@ -27549,8 +27545,6 @@ type GetScimUserByUsernameResponse struct {
 	ApplicationscimJSON404 *ScimError
 	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
 	ApplicationscimJSON429 *ScimTooManyRequests
-	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
-	ApplicationscimJSON501 *ScimError
 	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
 	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -27582,11 +27576,6 @@ func (r GetScimUserByUsernameResponse) GetApplicationscimJSON404() *ScimError {
 // GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
 func (r GetScimUserByUsernameResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
 	return r.ApplicationscimJSON429
-}
-
-// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
-func (r GetScimUserByUsernameResponse) GetApplicationscimJSON501() *ScimError {
-	return r.ApplicationscimJSON501
 }
 
 // GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
@@ -27652,8 +27641,6 @@ type PatchScimUserResponse struct {
 	ApplicationscimJSON404 *ScimError
 	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
 	ApplicationscimJSON429 *ScimTooManyRequests
-	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
-	ApplicationscimJSON501 *ScimError
 	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
 	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -27690,11 +27677,6 @@ func (r PatchScimUserResponse) GetApplicationscimJSON404() *ScimError {
 // GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
 func (r PatchScimUserResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
 	return r.ApplicationscimJSON429
-}
-
-// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
-func (r PatchScimUserResponse) GetApplicationscimJSON501() *ScimError {
-	return r.ApplicationscimJSON501
 }
 
 // GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
@@ -27760,8 +27742,6 @@ type UpdateScimUserResponse struct {
 	ApplicationscimJSON404 *ScimError
 	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
 	ApplicationscimJSON429 *ScimTooManyRequests
-	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
-	ApplicationscimJSON501 *ScimError
 	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
 	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -27798,11 +27778,6 @@ func (r UpdateScimUserResponse) GetApplicationscimJSON404() *ScimError {
 // GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
 func (r UpdateScimUserResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
 	return r.ApplicationscimJSON429
-}
-
-// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
-func (r UpdateScimUserResponse) GetApplicationscimJSON501() *ScimError {
-	return r.ApplicationscimJSON501
 }
 
 // GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
@@ -34376,9 +34351,9 @@ func (c *ClientWithResponses) GetScimServiceProviderConfigWithResponse(ctx conte
 	return ParseGetScimServiceProviderConfigResponse(rsp)
 }
 
-// GetScimUsersWithResponse List SCIM users (not supported)
+// GetScimUsersWithResponse List SCIM users
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Returns one window of the users the filter matches, in username order, with the count of every match. An administrator or a token scoped `system:identities:r` may call it. The filter is a SCIM filter (RFC 7644 section 3.4.2.2) over `id`, `userName`, `active`, `emails.value`, `emails.primary` and `groups.value`; without one every user is returned. `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and at 0 or below returns no users and the count. `excludedAttributes=groups` leaves `groups` out of each user. Administrators and built-in users are listed like any other user.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34391,9 +34366,9 @@ func (c *ClientWithResponses) GetScimUsersWithResponse(ctx context.Context, para
 	return ParseGetScimUsersResponse(rsp)
 }
 
-// CreateScimUserWithBodyWithResponse Create a SCIM user (not supported)
+// CreateScimUserWithBodyWithResponse Create a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34406,9 +34381,9 @@ func (c *ClientWithResponses) CreateScimUserWithBodyWithResponse(ctx context.Con
 	return ParseCreateScimUserResponse(rsp)
 }
 
-// CreateScimUserWithApplicationScimPlusJSONBodyWithResponse Create a SCIM user (not supported)
+// CreateScimUserWithApplicationScimPlusJSONBodyWithResponse Create a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34421,9 +34396,9 @@ func (c *ClientWithResponses) CreateScimUserWithApplicationScimPlusJSONBodyWithR
 	return ParseCreateScimUserResponse(rsp)
 }
 
-// DeleteScimUserWithResponse Delete a SCIM user (not supported)
+// DeleteScimUserWithResponse Delete a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34436,9 +34411,9 @@ func (c *ClientWithResponses) DeleteScimUserWithResponse(ctx context.Context, us
 	return ParseDeleteScimUserResponse(rsp)
 }
 
-// GetScimUserByUsernameWithResponse Get a SCIM user (not supported)
+// GetScimUserByUsernameWithResponse Get a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Returns one user, found by username in any letter case. An administrator or a token scoped `system:identities:r` may call it. Every user is readable, administrators and built-in users included. `excludedAttributes=groups` leaves `groups` out.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34451,9 +34426,9 @@ func (c *ClientWithResponses) GetScimUserByUsernameWithResponse(ctx context.Cont
 	return ParseGetScimUserByUsernameResponse(rsp)
 }
 
-// PatchScimUserWithBodyWithResponse Patch a SCIM user (not supported)
+// PatchScimUserWithBodyWithResponse Patch a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34466,9 +34441,9 @@ func (c *ClientWithResponses) PatchScimUserWithBodyWithResponse(ctx context.Cont
 	return ParsePatchScimUserResponse(rsp)
 }
 
-// PatchScimUserWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM user (not supported)
+// PatchScimUserWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34481,9 +34456,9 @@ func (c *ClientWithResponses) PatchScimUserWithApplicationScimPlusJSONBodyWithRe
 	return ParsePatchScimUserResponse(rsp)
 }
 
-// UpdateScimUserWithBodyWithResponse Replace a SCIM user (not supported)
+// UpdateScimUserWithBodyWithResponse Replace a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34496,9 +34471,9 @@ func (c *ClientWithResponses) UpdateScimUserWithBodyWithResponse(ctx context.Con
 	return ParseUpdateScimUserResponse(rsp)
 }
 
-// UpdateScimUserWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM user (not supported)
+// UpdateScimUserWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM user
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -46817,6 +46792,13 @@ func ParseGetScimUsersResponse(rsp *http.Response) (*GetScimUsersResponse, error
 		}
 		response.ApplicationscimJSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ScimError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationscimJSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -46838,13 +46820,6 @@ func ParseGetScimUsersResponse(rsp *http.Response) (*GetScimUsersResponse, error
 		}
 		response.ApplicationscimJSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ScimError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationscimJSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -46855,6 +46830,16 @@ func ParseGetScimUsersResponse(rsp *http.Response) (*GetScimUsersResponse, error
 	}
 
 	switch {
+	case rsp.StatusCode == 200:
+		var headers GetScimUsersResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
+		response.Headers200 = &headers
 	case rsp.StatusCode == 429:
 		var headers GetScimUsersResponse429Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
@@ -46964,13 +46949,6 @@ func ParseCreateScimUserResponse(rsp *http.Response) (*CreateScimUserResponse, e
 		}
 		response.ApplicationscimJSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ScimError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationscimJSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -47078,13 +47056,6 @@ func ParseDeleteScimUserResponse(rsp *http.Response) (*DeleteScimUserResponse, e
 			return nil, err
 		}
 		response.ApplicationscimJSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ScimError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ScimServiceUnavailable
@@ -47197,13 +47168,6 @@ func ParseGetScimUserByUsernameResponse(rsp *http.Response) (*GetScimUserByUsern
 			return nil, err
 		}
 		response.ApplicationscimJSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ScimError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ScimServiceUnavailable
@@ -47324,13 +47288,6 @@ func ParsePatchScimUserResponse(rsp *http.Response) (*PatchScimUserResponse, err
 		}
 		response.ApplicationscimJSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ScimError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationscimJSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -47449,13 +47406,6 @@ func ParseUpdateScimUserResponse(rsp *http.Response) (*UpdateScimUserResponse, e
 			return nil, err
 		}
 		response.ApplicationscimJSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ScimError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ScimServiceUnavailable

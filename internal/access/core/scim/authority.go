@@ -2,6 +2,7 @@ package scim
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
@@ -54,6 +55,13 @@ func (a Authority) Recheck(ctx context.Context, want kernel.ScopeActions) error 
 		return err
 	}
 	current, err := a.Auth.Current(ctx, p)
+	if errors.Is(err, kernel.ErrNotFound) {
+		// The token, or the user it names, was deleted since admission. The
+		// answer is the one a deleted credential gets at the door; passed on
+		// as it is, a handler would read it as its own resource missing and
+		// answer 404 for a user that exists.
+		return kernel.ErrBadCredentials
+	}
 	if err != nil {
 		return fmt.Errorf("scim: current caller: %w", err)
 	}

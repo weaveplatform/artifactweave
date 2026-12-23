@@ -497,9 +497,18 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   `TestUnitSCIMPatchLeavesInputUntouched` (every Okta and Entra PATCH form, accepted or
   refused, applied whole or not at all), and the fuzz targets `FuzzSCIMFilter` and
   `FuzzSCIMPatch` ([SCIM-03](https://github.com/weaveplatform/artifactweave/issues/2686)).
-- SCIM-04: planned. The six user operations on SQLite and PostgreSQL: lookup, create,
-  replace, PATCH, `active` for each status, delete, and the refusal of every write to a
-  protected principal ([SCIM-04](https://github.com/weaveplatform/artifactweave/issues/2687)).
+- SCIM-04: the six user operations on SQLite and PostgreSQL. `TestAccSCIMUsersCreate`
+  and `TestAccSCIMUsersCreateConflict` (a created user has no password, and the one the
+  body carried is stored and logged nowhere; a taken name in any case or realm answers
+  409), `TestAccSCIMUsersReadAndList` and `TestAccSCIMUsersFilterRefused` (lookup, the
+  window and `totalResults`), `TestAccSCIMUsersReplace` and `TestAccSCIMUsersPatch`
+  (only the email and `active` change), `TestAccSCIMUsersActiveReads`,
+  `TestAccSCIMUsersDeactivate` and `TestUnitSetUserActive` (`active` for each status;
+  it never unlocks), `TestAccSCIMUsersDelete`, `TestAccSCIMUsersProtected` (every write
+  to a protected principal is refused inside the write's transaction),
+  `TestAccSCIMUsersAuthorization` (each action's scope alone admits, and a token deleted
+  during the request writes nothing), `TestAccSCIMUsersBodyTooLarge` and
+  `TestUnitSCIMUsersWritesAreAtomic` ([SCIM-04](https://github.com/weaveplatform/artifactweave/issues/2687)).
 - SCIM-05: planned. The six group operations on SQLite and PostgreSQL: authoritative
   membership, each member PATCH form, and the refusal of every write to a group with
   administrator privileges
