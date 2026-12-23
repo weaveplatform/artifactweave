@@ -410,8 +410,8 @@ https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd.
   yaml.v3 writes are tolerated when equal to the key or empty. A present
   `oauthProvidersSettings` is the **whole provider set [I]**: providers it leaves out are
   deleted and `{}` deletes all, as `artifactory_oauth_settings`' delete body and its
-  updates need, the same reasoning as `ldapGroupSettings: null`. The settings are stored
-  and inert until OAUTH-02; the XML export has no `oauthSettings` element, as
+  updates need, the same reasoning as `ldapGroupSettings: null`. Enabled providers sign
+  in through native-login approval (OAUTH-02); the XML export has no `oauthSettings` element, as
   7.161.26's `SecurityType` has none.
 - A successful patch answers `<n> changes to config merged successfully` ([J]
   [RTFACT-31174](https://jfrog.atlassian.net/browse/RTFACT-31174) quotes "14 changes to

@@ -128,7 +128,7 @@ func New(d Deps) (*Module, error) {
 			LDAPGroups:             LDAPGroupSettingsOf(d.Store, d.External),
 			Crowd:                  CrowdSettingsOf(d.Store),
 			SAML:                   SAMLSettingsOf(d.Store),
-			OAuth:                  OAuthSettingsOf(d.Store),
+			OAuth:                  OAuthSettingsOf(d.Store, d.Settings.SignInAvailable()),
 			HTTPSSO:                HTTPSSOSettingsOf(d.Store, d.HTTPSSOTrustedProxies, d.HTTPSSOChanged),
 			Security:               securityPolicies{st: d.Store, a: d.Authenticator},
 			IdentityApplier:        IdentityApplierOf(d.Store),
@@ -374,10 +374,16 @@ func HTTPSSOSettingsOf(st Store, trusted func() int, changed func()) accessapi.H
 // OAuthSettingsOf returns the OAuth SSO settings binding over st alone, for
 // code that holds a store before any module exists, such as config apply and
 // the bootstrap descriptor. The errors are the core service's.
-func OAuthSettingsOf(st Store) accessapi.OAuthSettings { return oauthSettings{st: st} }
+//
+// signIn is accessapi.Settings.SignInAvailable: with it, a write that leaves
+// a provider enabled turns a never-written internal password switch off.
+func OAuthSettingsOf(st Store, signIn bool) accessapi.OAuthSettings {
+	return oauthSettings{st: st, signIn: signIn}
+}
 
 // OAuthSourceOf returns the revisioned OAuth settings source over st, which
-// sign-in (OAUTH-02) reads. Its Snapshot opens its own guarded transaction.
+// sign-in (OAUTH-02) reads. Its Snapshot runs in a guarded transaction,
+// joining one ctx carries.
 func OAuthSourceOf(st Store) oauth.Source {
 	return oauth.Service{Configs: st.Configs(), Tx: st, Guard: st.Projects().Guard}
 }
