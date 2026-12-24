@@ -792,6 +792,61 @@ again. Each instance applies the gate with its own `scim.sign_in_provider`: a pe
 with the setting unset refuses a pending user until the first sign-in elsewhere has
 arrived.
 
+## Linking provisioned users
+
+Research 44 already decides how an external sign-in becomes a local user. This section
+records what those rules mean for a user SCIM created, and the one rule P22 adds
+(SR-38). Nothing here changes research 44's rules.
+
+**Realm (SR-35).** A user SCIM creates is stored in the `internal` realm **[I]** (P22
+ruling R10): no 7.x source shows the realm of a provisioned user, and a new realm value
+would have to be taught to every rule that reads one. Every provider therefore treats
+the user as one of another realm, which research 44 XR-04 links by name as long as the
+user is not an administrator. The realm stays `internal` after any number of sign-ins.
+
+**No password (SR-36).** The user has no password and `internal_password_disabled` on
+(P22 owner decision 40) **[I]**. A `password` in a SCIM POST, PUT or PATCH is accepted
+and ignored, as SR-06 and SR-10 record: it is never stored, returned or logged, and it
+does not authenticate, by Basic or as an encrypted password. A SCIM replace or patch of
+a user who already has a password, created through the Access API, leaves the hash,
+`internal_password_disabled`, the realm and the administrator flag as they were.
+
+**Sign-in (SR-37).** The user signs in only through an external provider (SAML, OAuth,
+Crowd or HTTP SSO), linked by its folded user name alone (research 44, XR-04)
+**[I]**, the first time through the designated provider (SR-30). A provider with
+auto-creation off signs it in as well, because the user is stored (XR-02). Nothing is
+matched by email or by `externalId`: SCIM's `externalId` is the provisioning client's
+own key, not the SAML NameID or the OIDC `sub`, and is never an identifier or a
+credential here. The first sign-in through a provider binds that provider's stable
+subject, and a later one under the same name with another subject is refused (XR-03).
+A deactivated user is refused by every provider and nothing is recorded (XR-07); a
+password sign-in of one is refused before Crowd is asked. SAML's `email_attribute`
+refreshes the stored email and OAuth's does not (XR-05); a later SCIM write sets it
+again, and the last writer wins. A SCIM create for a name that exists, in any letter
+case and any realm, answers 409 and changes nothing (SR-08), and no provider signs in
+under the name of a stored `internal` administrator (XR-04), so neither path takes an
+account over. A user SCIM deletes takes its subjects and tokens with it: the same name
+created again is pending again (SR-31) and binds a new subject.
+
+**Membership ownership (SR-38).** SCIM is authoritative for a group it writes (P22
+owner decision 42), and a sign-in only adds groups unless the provider has a replace
+control (XR-06). Crowd's `override_all_groups_upon_login` removes, at each sign-in, the
+memberships Crowd itself added and no longer asserts. So that it cannot remove a member
+SCIM lists, every member a SCIM PUT or PATCH names, in a body or in an `add` or
+`replace` operation, stops being owned by any provider in that write's transaction
+(P22 ruling R11) **[I]**, whether or not the write changes the member list. The rule
+holds for an administrator listed in an ordinary group too (owner decision 49). A
+member SCIM removes may be added again by a later sign-in only if the provider still
+asserts the group, and that membership is then the provider's. A membership a provider
+added to a group SCIM never listed it in is still the provider's to replace.
+
+**LDAP-realm groups (SR-39).** Where HTTP SSO's `sync_ldap_groups` publishes the
+directory's answer, the user leaves every `ldap`-realm group the directory does not
+assert, whoever added the membership: the directory's answer becomes the user's
+`ldap`-realm memberships (research 44, XR-06, the LDAP group rule), and SR-38 does not
+change that **[I]**. No guard is added. A group SCIM creates is `internal`, so this
+arises only when SCIM writes the members of a group imported from a directory.
+
 ## Decision register
 
 | ID | Question | Answer | Class | Source | Consumer |
@@ -826,6 +881,11 @@ arrived.
 | SR-32 | A pending user asserted by another provider, or with the setting unset | Refused inside the publishing transaction with nothing stored and no failed login counted; answered as any sign-in the server refuses to publish; one warning `provisioned user refused before first sign-in` with `user`, `provider` and `designated`, never the subject or email. The local administrator and an administrator's token are unaffected | Choice | P22 owner decisions 41, 46 and 47 (https://github.com/weaveplatform/artifactweave/issues/2679); research 44 XR-09, XR-10 | LIFE-01a, QUA-03 |
 | SR-33 | Moving one provisioned user to another provider | An administrator deletes the user and creates it through `POST /access/api/v2/users` with `internal_password_disabled` on; that user is not pending and SCIM goes on managing it. A token an administrator mints for a pending user works and leaves it pending | Choice | P22 owner decision 54 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-01a, QUA-03 |
 | SR-34 | The mark across federated instances | It travels with the user; a peer stores it for a user it creates and never sets a cleared mark again; each instance applies its own `scim.sign_in_provider`, so a peer with it unset refuses a pending user until the first sign-in elsewhere has arrived | Choice | P22 owner decision 55 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-01a, LIFE-04 |
+| SR-35 | The realm of a user SCIM creates | `internal`, and it stays `internal` after an external sign-in; no new realm value | Choice | [I] P22 ruling R10 (https://github.com/weaveplatform/artifactweave/issues/2679); no 7.x source shows a provisioned user's realm | LIFE-01b, QUA-03 |
+| SR-36 | A provisioned user's password | None, with `internal_password_disabled` on. A `password` in a SCIM POST, PUT or PATCH is ignored: never stored, returned or logged, and it does not authenticate. A SCIM write to a user who has a password leaves the hash, `internal_password_disabled`, the realm and the administrator flag unchanged | Choice | [I] P22 owner decision 40 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-01b, SCIM-04, QUA-03 |
+| SR-37 | How a provisioned user signs in | Only through an external provider, linked by folded user name under research 44 XR-02 to XR-05 and XR-07; nothing is matched by email or by `externalId`, which is never an identifier or a credential; the provider's subject is bound at its first sign-in; a deleted user's subjects and tokens go with it | Choice | [I] P22 owner decisions 40 and 41 (https://github.com/weaveplatform/artifactweave/issues/2679); research 44 XR-02, XR-03, XR-04, XR-05, XR-07 | LIFE-01b, QUA-03 |
+| SR-38 | Who owns a membership SCIM lists | Every member a SCIM PUT or PATCH names stops being owned by any sign-in provider in that write's transaction, whether or not the list changes, so a provider's replace control cannot remove it; an administrator in an ordinary group included. A member SCIM removed returns only when a sign-in asserts the group, and is then the provider's | Choice | [I] P22 ruling R11, P22 owner decisions 42 and 49 (https://github.com/weaveplatform/artifactweave/issues/2679); research 44 XR-06 | LIFE-01b, SCIM-05 |
+| SR-39 | HTTP SSO's `sync_ldap_groups` and an `ldap`-realm group SCIM writes | Where the setting publishes the directory's answer, the user leaves every `ldap`-realm group the directory does not assert, whoever added the membership; SR-38 does not change it and no guard is added | Choice | [I] research 44 XR-06 (the LDAP group rule); P22 baseline (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-01b, QUA-03 |
 
 **Reserved rows.** SR-01 to SR-29 SCIM-01; SR-30 to SR-34 LIFE-01a; SR-35 to SR-39 LIFE-01b; SR-40 to SR-44 LIFE-02; SR-45 to SR-49 LIFE-03a; SR-50 to SR-54 LIFE-03b; SR-55 to SR-59 LIFE-04; SR-60 to SR-64 QUA-01; SR-65 to SR-69 QUA-02; SR-70 to SR-74 QUA-03. A ticket adds rows only in its own range, in number order, and a new `##` section of its own before `## Decision register` (LIFE-03b extends LIFE-03a's section instead). Rows are never renumbered.
 

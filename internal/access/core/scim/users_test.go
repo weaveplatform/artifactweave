@@ -38,6 +38,21 @@ type faulty struct {
 func (f *faulty) Users() port.UserStore       { return faultyUsers{f.Store.Users(), f} }
 func (f *faulty) Groups() port.GroupStore     { return faultyGroups{f.Store.Groups(), f} }
 func (f *faulty) Projects() port.ProjectStore { return faultyProjects{f.Store.Projects(), f} }
+func (f *faulty) ExternalMemberships() port.ExternalMembershipStore {
+	return faultyMemberships{f.Store.ExternalMemberships(), f}
+}
+
+type faultyMemberships struct {
+	port.ExternalMembershipStore
+	f *faulty
+}
+
+func (m faultyMemberships) Release(ctx context.Context, user, group string) error {
+	if m.f.fail == "memberships.release" {
+		return errBoom
+	}
+	return m.ExternalMembershipStore.Release(ctx, user, group) //nolint:wrapcheck // test double
+}
 
 type faultyUsers struct {
 	port.UserStore

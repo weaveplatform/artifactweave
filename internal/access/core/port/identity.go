@@ -93,6 +93,11 @@ type ExternalMembershipStore interface {
 	Own(ctx context.Context, provider, user, group string) error
 	// Disown forgets the record; forgetting a missing one is not an error.
 	Disown(ctx context.Context, provider, user, group string) error
+	// Release forgets every provider's record for user's membership in
+	// group and keeps the membership itself, so that no provider's replace
+	// setting removes a member another authority (SCIM, P22 ruling R11)
+	// now lists. Releasing a membership nobody owns is not an error.
+	Release(ctx context.Context, user, group string) error
 }
 
 // ExternalSubjectStore records each external provider's stable subject for

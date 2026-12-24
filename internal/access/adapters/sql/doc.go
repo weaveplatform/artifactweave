@@ -114,7 +114,9 @@
 // (user_mfa.go), whose Advance is the TOTP replay guard.
 // P22 LIFE-01a (#2689) adds users.sign_in_pending (migration 0015), false
 // for every user stored before it (research 45, "First sign-in of a
-// provisioned user").
+// provisioned user"). P22 LIFE-01b (#2690) adds the external membership
+// store's Release (external.go), one DELETE over external_memberships that
+// leaves group_members alone.
 //
 // P37 CLONE-01 (#2395): PrepareClone deletes the token records whose origin is
 // a peer, and TokenFilter.Subjects lists the tokens of any of several

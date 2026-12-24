@@ -80,7 +80,8 @@
 // (#2085) adds the bundle signing key store (identity_bundle_keys.go).
 // P22 LIFE-01a (#2689): a user row is the whole model.User, so the
 // first-sign-in mark (SignInPending) is kept with no change here; the
-// contract's user case covers it.
+// contract's user case covers it. P22 LIFE-01b (#2690) adds the external
+// membership store's Release.
 //
 // # Testing
 //

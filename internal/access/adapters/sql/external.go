@@ -59,6 +59,14 @@ func (e externalMemberships) Disown(ctx context.Context, provider, user, group s
 	return err //nolint:wrapcheck // Exec names the operation
 }
 
+// Release deletes from external_memberships only: group_members is left, and
+// removeMember relies on the cascade in the other direction.
+func (e externalMemberships) Release(ctx context.Context, user, group string) error {
+	_, err := e.s.Exec(ctx, "release external membership",
+		"DELETE FROM external_memberships WHERE user_name = ? AND group_name = ?", user, group)
+	return err //nolint:wrapcheck // Exec names the operation
+}
+
 type externalSubjects struct{ s *Store }
 
 func (e externalSubjects) Subject(ctx context.Context, provider, user string) (string, error) {

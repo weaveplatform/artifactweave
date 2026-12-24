@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/crewjam/saml"
 	"gopkg.in/yaml.v3"
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
@@ -60,8 +61,32 @@ type firstSignIn struct {
 	crowd       *accesstest.Crowd
 	// scim is the provisioning client: a token scoped system:identities:r,w,d.
 	scim map[string]string
-	// last is the answer to the last signIn.
-	last *httptest.ResponseRecorder
+	// last is the answer to the last signIn, and signedIn the browser of
+	// the last SAML or OAuth one, which holds its session and approval.
+	last     *httptest.ResponseRecorder
+	signedIn *ssoBrowser
+	// What the identity providers assert beside the name at the next
+	// signIn: the email, the SAML NameID format and the GitHub user id.
+	email      string
+	samlFormat saml.NameIDFormat
+	githubID   int64
+	// crowdBody is the Crowd settings as last written, so crowdFresh can
+	// write them again.
+	crowdBody map[string]any
+}
+
+// firstOptions is how newFirstSignInWith opens the world.
+type firstOptions struct {
+	// setting is scim.sign_in_provider, and kinds the provider kinds
+	// enabled (the five values above).
+	setting string
+	kinds   []string
+	// ep is the directory, needed only for firstLDAP.
+	ep *containertest.LDAPEndpoint
+	// noAutoCreate turns every enabled provider's auto-creation switch off.
+	noAutoCreate bool
+	// crowdOverride is Crowd's override_all_groups_upon_login.
+	crowdOverride bool
 }
 
 // newFirstSignIn opens the world with scim.sign_in_provider set to setting
@@ -69,8 +94,17 @@ type firstSignIn struct {
 // needed only for firstLDAP.
 func newFirstSignIn(t *testing.T, backend, setting string, ep *containertest.LDAPEndpoint, kinds ...string) *firstSignIn {
 	t.Helper()
-	w := &firstSignIn{}
-	has := func(kind string) bool { return slices.Contains(kinds, kind) }
+	return newFirstSignInWith(t, backend, firstOptions{setting: setting, ep: ep, kinds: kinds})
+}
+
+func newFirstSignInWith(t *testing.T, backend string, o firstOptions) *firstSignIn {
+	t.Helper()
+	setting, ep := o.setting, o.ep
+	w := &firstSignIn{
+		email: firstAssertedEmail, githubID: firstGitHubID,
+		samlFormat: "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
+	}
+	has := func(kind string) bool { return slices.Contains(o.kinds, kind) }
 	roots := x509.NewCertPool()
 	if has(firstOAuth) {
 		w.github = accesstest.StartGitHub(t)
@@ -114,13 +148,15 @@ func newFirstSignIn(t *testing.T, backend, setting string, ep *containertest.LDA
 	}
 	w.scim = bearerAuth(secret)
 	if has(firstSAML) {
-		w.create(w.plan("corp"))
+		p := w.plan("corp")
+		p.AutoUserCreation = !o.noAutoCreate
+		w.create(p)
 		w.trust("corp")
 	}
 	if has(firstOAuth) {
 		w.github.Client(oauthLoginClient, oauthLoginSecret)
 		doc, err := yaml.Marshal(map[string]any{"security": map[string]any{"oauthSettings": map[string]any{
-			"enableIntegration": true, "persistUsers": true, "allowUserToAccessProfile": false,
+			"enableIntegration": true, "persistUsers": !o.noAutoCreate, "allowUserToAccessProfile": false,
 			"oauthProvidersSettings": map[string]any{"github": map[string]any{
 				"enabled": true, "providerType": string(w.github.Kind()), "id": oauthLoginClient, "secret": oauthLoginSecret,
 				"authUrl": w.github.AuthURL(), "tokenUrl": w.github.TokenURL(), "apiUrl": w.github.APIURL(),
@@ -132,19 +168,33 @@ func newFirstSignIn(t *testing.T, backend, setting string, ep *containertest.LDA
 		w.oauth().patch(string(doc), http.StatusOK)
 	}
 	if has(firstCrowd) {
-		body, _ := json.Marshal(map[string]any{
+		w.crowdBody = map[string]any{
 			"enable_integration": true, "server_url": w.crowd.URL(), "application_name": crowdAppName,
-			"password": crowdSecret, "auto_user_creation": true, "allow_user_to_access_profile": true,
-		})
-		w.adminCall(http.MethodPut, crowdPath, string(body), http.StatusOK)
+			"password": crowdSecret, "auto_user_creation": !o.noAutoCreate, "allow_user_to_access_profile": true,
+			"override_all_groups_upon_login": o.crowdOverride,
+		}
+		w.crowdFresh()
 	}
 	if has(firstHTTPSSO) {
-		w.adminCall(http.MethodPut, httpSSOPath, `{"http_sso_proxied":true}`, http.StatusOK)
+		body, _ := json.Marshal(map[string]any{"http_sso_proxied": true, "auto_create_user": !o.noAutoCreate})
+		w.adminCall(http.MethodPut, httpSSOPath, string(body), http.StatusOK)
 	}
 	if has(firstLDAP) {
 		w.adminCall(http.MethodPost, "/access/api/v1/ldap/settings", ldapBody(*ep, "corp", ep.TLSURL(ep.BaseDN), nil), http.StatusCreated)
 	}
 	return w
+}
+
+// crowdFresh writes the Crowd settings again. A settings write ends every
+// remembered Crowd login, so the next sign-in asks Crowd and reads the
+// groups it asserts now.
+func (w *firstSignIn) crowdFresh() {
+	w.t.Helper()
+	body, err := json.Marshal(w.crowdBody)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.adminCall(http.MethodPut, crowdPath, string(body), http.StatusOK)
 }
 
 // adminCall sends a JSON request as the administrator's token.
@@ -207,10 +257,9 @@ func (w *firstSignIn) signIn(value, name string) bool {
 		browser = true
 		b := w.browser()
 		a := w.samlChoose(b, "corp", accesstest.SAMLIdentity{
-			NameID: name, Format: "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
-			Attributes: map[string][]string{"mail": {firstAssertedEmail}},
+			NameID: name, Format: w.samlFormat, Attributes: map[string][]string{"mail": {w.email}},
 		})
-		w.last = w.acs(b, "corp", a)
+		w.signedIn, w.last = b, w.acs(b, "corp", a)
 		if w.last.Code == http.StatusSeeOther {
 			if page := b.finish(); page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Signed in as "+name+" via corp") {
 				w.t.Fatalf("SAML completion: %d %s", page.Code, page.Body)
@@ -220,9 +269,9 @@ func (w *firstSignIn) signIn(value, name string) bool {
 	case firstOAuth:
 		browser = true
 		ow := w.oauth()
-		w.github.Queue(accesstest.OAuthUser{Login: name, ID: firstGitHubID, Email: firstAssertedEmail})
+		w.github.Queue(accesstest.OAuthUser{Login: name, ID: w.githubID, Email: w.email})
 		b := ow.browser()
-		w.last = ow.callback(b, w.github.SignIn, ow.choose(b, "github"))
+		w.signedIn, w.last = b, ow.callback(b, w.github.SignIn, ow.choose(b, "github"))
 		if w.last.Code == http.StatusSeeOther {
 			if page := b.finish(); page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Signed in as "+name+" via github") {
 				w.t.Fatalf("OAuth completion: %d %s", page.Code, page.Body)
@@ -236,11 +285,7 @@ func (w *firstSignIn) signIn(value, name string) bool {
 	case firstHTTPSSO:
 		// The header counts only from a trusted TCP peer, which the
 		// recorder's request names as a listener's connection would.
-		r := httptest.NewRequestWithContext(w.t.Context(), http.MethodGet, "/artifactory/api/repositories", nil)
-		r.RemoteAddr = trustedPeer.String() + ":40000"
-		r.Header["REMOTE_USER"] = []string{name}
-		w.last = httptest.NewRecorder()
-		w.h.ServeHTTP(w.last, r)
+		w.last = w.proxied(name, "/artifactory/api/repositories")
 	default:
 		w.t.Fatalf("no sign-in path for %q", value)
 	}
@@ -254,6 +299,17 @@ func (w *firstSignIn) signIn(value, name string) bool {
 	}
 	w.t.Fatalf("sign-in through %s answered %d: %s", value, w.last.Code, w.last.Body)
 	return false
+}
+
+// proxied sends a GET of path as HTTP SSO's trusted proxy does for name.
+func (w *firstSignIn) proxied(name, path string) *httptest.ResponseRecorder {
+	w.t.Helper()
+	r := httptest.NewRequestWithContext(w.t.Context(), http.MethodGet, path, nil)
+	r.RemoteAddr = trustedPeer.String() + ":40000"
+	r.Header["REMOTE_USER"] = []string{name}
+	rec := httptest.NewRecorder()
+	w.h.ServeHTTP(rec, r)
+	return rec
 }
 
 // untouched fails unless name is exactly as SCIM left it: pending, never

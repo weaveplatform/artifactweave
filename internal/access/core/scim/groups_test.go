@@ -488,6 +488,128 @@ func TestUnitSCIMGroupsListedMembers(t *testing.T) {
 	}
 }
 
+// TestUnitSCIMGroupsReleaseListedMembers: a member a SCIM write lists stops
+// being owned by any sign-in provider, whether or not the write changes
+// the list; a member it does not list stays owned; and a write that fails
+// releases nothing (P22 ruling R11, research 45 SR-38).
+func TestUnitSCIMGroupsReleaseListedMembers(t *testing.T) {
+	const saml, crowd = "saml:corp", "crowd:default"
+	setup := func(t *testing.T) *groupWorld {
+		t.Helper()
+		w := newGroupWorld(t)
+		w.team(t, "ann", "bob")
+		for _, provider := range []string{saml, crowd} {
+			for _, member := range []string{"ann", "bob"} {
+				if err := w.db.Store.ExternalMemberships().Own(w.ctx, provider, member, "team"); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		return w
+	}
+	owned := func(t *testing.T, w *groupWorld, user string) int {
+		t.Helper()
+		n := 0
+		for _, provider := range []string{saml, crowd} {
+			got, err := w.db.Store.ExternalMemberships().Owned(w.ctx, provider, user)
+			if err != nil {
+				t.Fatal(err)
+			}
+			n += len(got)
+		}
+		return n
+	}
+	for _, c := range []struct {
+		name     string
+		call     func(w *groupWorld) error
+		ann, bob int
+		members  []string
+	}{
+		{
+			"a PUT with the same members releases all of them",
+			func(w *groupWorld) error {
+				_, err := w.groups.Replace(w.ctx, "team", body(t, `{"members":[{"value":"ann"},{"value":"BOB"}]}`))
+				return err
+			},
+			0, 0,
+			[]string{"ann", "bob"},
+		},
+		{
+			"a PUT releases the member it keeps and removes the other",
+			func(w *groupWorld) error {
+				_, err := w.groups.Replace(w.ctx, "team", body(t, `{"members":[{"value":"ann"},{"value":"cy"}]}`))
+				return err
+			},
+			0, 0,
+			[]string{"ann", "cy"},
+		},
+		{
+			"a PATCH add of an existing member releases that member alone",
+			func(w *groupWorld) error {
+				_, _, err := w.groups.Patch(w.ctx, "team", ops(t, `[{"op":"add","path":"members","value":[{"value":"ann"}]}]`))
+				return err
+			},
+			0, 2,
+			[]string{"ann", "bob"},
+		},
+		{
+			"a PATCH remove lists nobody, so the member that stays is still the providers'",
+			func(w *groupWorld) error {
+				_, _, err := w.groups.Patch(w.ctx, "team", ops(t, `[{"op":"remove","path":"members[value eq \"ann\"]"}]`))
+				return err
+			},
+			0, 2,
+			[]string{"bob"},
+		},
+		{
+			"a description change alone releases nobody",
+			func(w *groupWorld) error {
+				_, _, err := w.groups.Patch(w.ctx, "team", ops(t, `[{"op":"replace","path":"description","value":"x"}]`))
+				return err
+			},
+			2, 2,
+			[]string{"ann", "bob"},
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := setup(t)
+			if err := c.call(w); err != nil {
+				t.Fatal(err)
+			}
+			if ann, bob := owned(t, w, "ann"), owned(t, w, "bob"); ann != c.ann || bob != c.bob {
+				t.Errorf("records left: ann %d, bob %d; want %d, %d", ann, bob, c.ann, c.bob)
+			}
+			if got := w.group(t, "team").Members; !sameNames(got, c.members) {
+				t.Errorf("members %v, want %v", got, c.members)
+			}
+		})
+	}
+	t.Run("a write that fails after the release releases nothing", func(t *testing.T) {
+		w := setup(t)
+		w.db.fail = "groups.addmembers"
+		_, err := w.groups.Replace(w.ctx, "team", body(t, `{"members":[{"value":"ann"},{"value":"bob"},{"value":"cy"}]}`))
+		w.db.fail = ""
+		if !errors.Is(err, errBoom) {
+			t.Fatalf("the PUT answered %v", err)
+		}
+		if ann, bob := owned(t, w, "ann"), owned(t, w, "bob"); ann != 2 || bob != 2 {
+			t.Errorf("records left after a rolled-back write: ann %d, bob %d", ann, bob)
+		}
+	})
+	t.Run("a release that fails stores nothing", func(t *testing.T) {
+		w := setup(t)
+		w.db.fail = "memberships.release"
+		_, err := w.groups.Replace(w.ctx, "team", body(t, `{"members":[{"value":"cy"}]}`))
+		w.db.fail = ""
+		if !errors.Is(err, errBoom) {
+			t.Fatalf("the PUT answered %v", err)
+		}
+		if got := w.group(t, "team").Members; !sameNames(got, []string{"ann", "bob"}) {
+			t.Errorf("members %v after a refused write", got)
+		}
+	})
+}
+
 func sameNames(a, b []string) bool {
 	return len(a) == len(b) && (len(a) == 0 || reflect.DeepEqual(a, b))
 }
@@ -684,6 +806,7 @@ func TestUnitSCIMGroupsStoreFailures(t *testing.T) {
 		"the read before a PUT":  {"groups.get", 0, put},
 		"the description":        {"groups.update", 0, put},
 		"the members":            {"groups.addmembers", 0, put},
+		"the release":            {"memberships.release", 0, put},
 		"the read after a PUT":   {"", 5, put},
 		"the read before a GET":  {"groups.get", 0, func() error { _, err := w.groups.Get(w.ctx, "team", nil); return err }},
 		"the read before DELETE": {"groups.get", 0, func() error { return w.groups.Delete(w.ctx, "team") }},

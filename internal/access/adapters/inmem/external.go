@@ -77,6 +77,13 @@ func (e externalMemberships) Disown(ctx context.Context, provider, user, group s
 	})
 }
 
+func (e externalMemberships) Release(ctx context.Context, user, group string) error {
+	return e.s.Do(ctx, func() error {
+		e.s.ownershipT().DeleteWhere(func(o ownership, _ struct{}) bool { return o.User == user && o.Group == group })
+		return nil
+	})
+}
+
 type externalSubjects struct{ s *Store }
 
 func (e externalSubjects) Subject(ctx context.Context, provider, user string) (string, error) {
