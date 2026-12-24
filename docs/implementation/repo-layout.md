@@ -66,8 +66,8 @@ internal/
                                # (P11), cleanup and archive (P11, P16), peers, federated repositories,
                                # replication and topology (P11, P13, P14), release bundles and
                                # distribution (P15), workers (P17)
-  operations/                  # flat module: P18 metrics endpoint in adapters/http; health, support
-                               # bundles, queue administration and integrations/ are P38
+  operations/                  # flat module: P18 metrics endpoint and the health probes in adapters/http;
+                               # support bundles, queue administration and integrations/ are P38
   evidence/ governance/ security/ estate/
                                # modules that are placeholders until their phases
   kernel/                      # values every module shares and the checks on them: errors, paging,
@@ -227,13 +227,7 @@ their main packages, outside the gate until it is extracted or the exclusions na
 
 ## Known drift
 
-The code departs from the architecture of [decision 0044](../research/decisions/0044-modular-monolith-migration.md)
-and its [target tree](../research/architecture-options/5-modular-monolith.md#full-package-tree)
-in one place. It is tracked, and new code must not add to it.
-
-| Drift | Where the code is | Where the architecture puts it | Tracked by |
-|---|---|---|---|
-| Health probes | `configuration/adapters/http/system.go` serves readiness and liveness | the `operations` module, which owns health | DRIFT-01, with P38 |
+No known drift.
 
 ## Package documentation
 
