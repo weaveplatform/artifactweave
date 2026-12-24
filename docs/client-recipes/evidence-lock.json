@@ -36,7 +36,7 @@
   "test/acceptance/clients/conda.Dockerfile": "f059c45ac5fcaec26f96c7a0e733ada6c60ff41700c9bc23d0b2e2effedcbeeb",
   "test/acceptance/clients/dart.Dockerfile": "6d1bfacda68485dfd71047697deb41ea8d293754e9c67cdb4e7dc3785463f04e",
   "test/acceptance/clients/debian.Dockerfile": "928032c01cc3788e910765b180274c926aaca39d0406cf6d38413995ec2600b0",
-  "test/acceptance/clients/dotnet-10/Dockerfile": "e85769a433a6ada841a86e76ea4c9b70497a2fc1c92486ae34dc446132a02488",
+  "test/acceptance/clients/dotnet-10/Dockerfile": "c965596c1962d6314fe25c51b0831185d06be8a2e62888c1a5fdb5e27bef0054",
   "test/acceptance/clients/dotnet.Dockerfile": "6cae9395eef8d2df44749908bfff590b4a4726728aaa0635fada4e31aac8c460",
   "test/acceptance/clients/fedora.Dockerfile": "306ae4f4df207ae4d4489ef7db74bbe127c400a1db989c355dba7775a29d30dc",
   "test/acceptance/clients/frogml/Dockerfile": "c8ddd859426c1d734ba85b4d6342fe394c6928a4099c0b4959570474bbdd1025",
