@@ -47,22 +47,34 @@ func (w *firstSignIn) scimPost(path, body string) {
 }
 
 // grantLinkReaders leaves linkReaders as the only grant of read on the two
-// repositories: the seeded Anything permission, which gives every user's
-// auto-join group read on every repository, is removed first, so a read
-// that succeeds proves the membership SCIM wrote.
+// repositories.
 func (w *firstSignIn) grantLinkReaders() {
 	w.t.Helper()
+	w.grantOnly(linkReaders, "libs-local", "npm-login")
+}
+
+// grantOnly leaves group as the only grant of read on repos: the seeded
+// Anything permission, which gives every user's auto-join group read on
+// every repository, is removed first, so a read that succeeds proves the
+// membership SCIM wrote.
+func (w *firstSignIn) grantOnly(group string, repos ...string) {
+	w.t.Helper()
 	ctx := w.t.Context()
-	if err := w.rt.Store.Permissions().Delete(ctx, "Anything"); err != nil {
+	if err := w.rt.Store.Permissions().Delete(ctx, "Anything"); err != nil && !errors.Is(err, kernel.ErrNotFound) {
 		w.t.Fatal(err)
 	}
+	// npm-login is among a caller's repos when the user approves in a
+	// browser: an approval is refused to a user who cannot see the
+	// repository it logs in to.
+	targets := map[string]accesstest.Target{}
+	for _, key := range repos {
+		targets[key] = accesstest.Target{Include: []string{"**"}}
+	}
 	if err := w.rt.Store.Permissions().Create(ctx, accesstest.Permission{
-		Name: "link-read",
+		Name: group + "-read",
 		Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
-			Actions: accesstest.Grants{Groups: map[string]api.Actions{linkReaders: api.ActionRead}},
-			// npm-login as well: a browser approval is refused to a user
-			// who cannot see the repository it logs in to.
-			Targets: map[string]accesstest.Target{"libs-local": {Include: []string{"**"}}, "npm-login": {Include: []string{"**"}}},
+			Actions: accesstest.Grants{Groups: map[string]api.Actions{group: api.ActionRead}},
+			Targets: targets,
 		}},
 	}); err != nil {
 		w.t.Fatal(err)

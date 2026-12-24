@@ -87,6 +87,9 @@ type firstOptions struct {
 	noAutoCreate bool
 	// crowdOverride is Crowd's override_all_groups_upon_login.
 	crowdOverride bool
+	// wrapStore, when set, replaces the store the router is built over, for
+	// a test that makes one of a write's store calls fail.
+	wrapStore func(harness.Store) harness.Store
 }
 
 // newFirstSignIn opens the world with scim.sign_in_provider set to setting
@@ -133,6 +136,9 @@ func newFirstSignInWith(t *testing.T, backend string, o firstOptions) *firstSign
 		}
 		s.tuneRouter = func(c *harness.Config) {
 			c.HTTPSSO, c.HTTPSSOTrustedProxies = s.rt.HTTPSSO, s.cfg.HTTPSSO.ParsedTrustedProxies()
+			if o.wrapStore != nil {
+				c.Store = o.wrapStore(c.Store)
+			}
 		}
 	})
 	// A counted refusal would lock the user at the second attempt, so a
