@@ -487,6 +487,8 @@
       "saml_login_test.go",
       "saml_test.go",
       "scim_discovery_test.go",
+      "scim_groups_test.go",
+      "scim_test.go",
       "scim_users_test.go",
       "security_baseline_test.go",
       "security_test.go",

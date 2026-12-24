@@ -96,3 +96,83 @@ Feature: SCIM 2.0 provisioning
     And the JSON field "status" equals "404"
     When I GET "/access/api/v2/users/ada" as admin
     Then the response status is 404
+
+  Scenario: A provisioning token creates a group and sets its members
+    Given the registry is running
+    When I POST "/access/api/v2/users" as admin with body:
+      """
+      {"username": "grace", "email": "grace@example.com", "password": "Grace-first-pass-1"}
+      """
+    Then the response status is 201
+    When I POST "/access/api/v2/users" as admin with body:
+      """
+      {"username": "linus", "email": "linus@example.com", "password": "Linus-first-pass-1"}
+      """
+    Then the response status is 201
+    When I POST "/access/api/v1/tokens" as admin with body:
+      """
+      {"scope": "system:identities:r,w,d", "expires_in": 3600}
+      """
+    Then the response status is 200
+    And I keep the JSON field "access_token" of the response as "scim-token"
+    When I POST "/access/api/v1/scim/v2/Groups" with the kept token "scim-token" and body:
+      """
+      {
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"],
+        "displayName": "platform-team",
+        "members": [{"value": "grace", "display": "grace"}]
+      }
+      """
+    Then the response status is 201
+    And the response header "Content-Type" contains "application/scim+json"
+    And the JSON field "id" equals "platform-team"
+    And the JSON field "displayName" equals "platform-team"
+    And the JSON field "members" has 1 entries
+    When I GET "/access/api/v2/groups/platform-team" as admin
+    Then the response status is 200
+    And the JSON field "realm" equals "internal"
+    And the JSON field "admin_privileges" equals "false"
+    And the JSON field "auto_join" equals "false"
+    And the JSON field "members" has 1 entries
+    When I PATCH "/access/api/v1/scim/v2/Groups/platform-team" with the kept token "scim-token" and body:
+      """
+      {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [{"op": "add", "path": "members", "value": [{"value": "linus"}]}]
+      }
+      """
+    Then the response status is 204
+    When I GET "/access/api/v1/scim/v2/Groups/platform-team" with the kept token "scim-token"
+    Then the response status is 200
+    And the JSON field "members" has 2 entries
+    When I PUT "/access/api/v1/scim/v2/Groups/platform-team" with the kept token "scim-token" and body:
+      """
+      {
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"],
+        "displayName": "platform-team",
+        "members": [{"value": "linus"}]
+      }
+      """
+    Then the response status is 200
+    And the JSON field "members" has 1 entries
+    And the response body contains "linus"
+    And the response body does not contain "grace"
+    When I GET "/access/api/v2/users/grace" as admin
+    Then the response status is 200
+    And the response body does not contain "platform-team"
+    When I GET "/access/api/v2/users/linus" as admin
+    Then the response status is 200
+    And the response body contains "platform-team"
+    When I PUT "/access/api/v1/scim/v2/Groups/platform-team" with the kept token "scim-token" and body:
+      """
+      {"displayName": "platform-team", "members": [{"value": "nobody-here"}]}
+      """
+    Then the response status is 400
+    And the JSON field "scimType" equals "invalidValue"
+    When I DELETE "/access/api/v1/scim/v2/Groups/platform-team" with the kept token "scim-token"
+    Then the response status is 204
+    When I GET "/access/api/v1/scim/v2/Groups/platform-team" with the kept token "scim-token"
+    Then the response status is 404
+    And the response header "Content-Type" contains "application/scim+json"
+    When I GET "/access/api/v2/groups/platform-team" as admin
+    Then the response status is 404

@@ -200,7 +200,8 @@ keyword for a change the attribute's mutability forbids; the status of 7.x is an
 fact)**. A PUT or a PATCH that names the same value changes nothing in the name and is
 accepted, because Okta sends the group's `displayName` with every membership update
 **(Client)**. The user rules are proved by
-`TestAccSCIMUsersReplace` and `TestAccSCIMUsersReadAndList`; the group rules are planned (SCIM-05).
+`TestAccSCIMUsersReplace` and `TestAccSCIMUsersReadAndList`; the group rules by
+`TestAccSCIMGroupsReadAndList` and `TestAccSCIMGroupsReplaceKeepsOtherFields`.
 
 ## Users
 
@@ -320,7 +321,8 @@ user name, folded before it is matched, and a group cannot hold another group **
 A member that names no stored user refuses the whole request with 400 and `scimType`
 `invalidValue`, and nothing is stored **[I]**; no source shows what 7.x answers. Another
 schema URN Entra sends in `schemas` on a group create is accepted and ignored. This is
-planned (SCIM-05).
+proved by `TestAccSCIMGroupsCreate`, `TestAccSCIMGroupsReadAndList` and
+`TestAccSCIMGroupsRefusals`.
 
 **Writes (SR-15).** POST answers 201 with the group resource, and 409 with `scimType`
 `uniqueness` for a name that exists **(Vendor; RFC 7644 §3.3)**. The group is created
@@ -354,7 +356,8 @@ R27 **[I]**). No SCIM body sets that privilege: `ScimGroup` has no attribute for
 a create always stores it off. So no SCIM write makes a user an effective administrator.
 A write to an ordinary group may add or remove an administrator as a member (owner
 decision 49 **[I]**): that is a write to the group, not to the administrator. This is
-planned (SCIM-05).
+proved by `TestAccSCIMGroupsNeverGrantAdministrator`,
+`TestUnitSCIMGroupsNeverGrantAdministrator` and `TestAccSCIMGroupsAdministratorMember`.
 
 ## Lists, filters and paging
 
@@ -413,7 +416,7 @@ client pages by `startIndex` and `totalResults`. [Decision 0043](decisions/0043-
 results remain, and names SCIM's `startIndex` and `count` in that row, so the SCIM lists
 send it as well **[I]**. `ResourceTypes` and `Schemas` stay `complete`. The user list is
 proved by `TestAccSCIMUsersReadAndList` and `TestAccSCIMUsersFilterRefused`; the group
-list is planned (SCIM-05).
+list by `TestAccSCIMGroupsReadAndList` and `TestAccSCIMGroupsRefusals`.
 
 **Limits (SR-20).** All four are **[I]**; owner decision 36 holds the parsed grammar to
 a stated contract, and the parser bounds nothing itself.

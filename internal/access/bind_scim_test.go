@@ -183,3 +183,93 @@ func TestUnitModuleSCIMUsersBinding(t *testing.T) {
 		t.Errorf("a create without the scope: %v", err)
 	}
 }
+
+// TestUnitModuleSCIMGroupsBinding: the binding hands the six group
+// operations to access/core/scim and back, member for member: a contract
+// group's members reach the rules under their SCIM names, and what the
+// rules return comes back as the contract's group and list.
+func TestUnitModuleSCIMGroupsBinding(t *testing.T) {
+	w := newWorld(t)
+	s := w.api.SCIM
+	must(t, w.st.Users().Create(t.Context(), model.User{
+		Name: "root", Admin: true, Status: model.UserEnabled, PasswordHash: w.ann.PasswordHash,
+	}))
+	must(t, w.st.Users().Create(t.Context(), model.User{Name: "bob", Status: model.UserEnabled}))
+	root, err := w.api.Authenticator.Basic(t.Context(), "root", "secret")
+	must(t, err)
+	ctx := kernel.WithPrincipal(t.Context(), root)
+	str := func(v string) *string { return &v }
+	members := func(names ...string) *[]accessapi.SCIMMember {
+		out := make([]accessapi.SCIMMember, 0, len(names))
+		for _, n := range names {
+			out = append(out, accessapi.SCIMMember{Value: n, Display: n})
+		}
+		return &out
+	}
+
+	created, err := s.CreateGroup(ctx, accessapi.SCIMGroup{
+		ID: str("ignored"), DisplayName: str("Team A"), Description: str("first"), ExternalID: str("ext-1"),
+		Members: &[]accessapi.SCIMMember{{Value: "ANN", Display: "whoever"}},
+	})
+	must(t, err)
+	want := accessapi.SCIMGroup{
+		ID: str("Team A"), DisplayName: str("Team A"), Description: str("first"), ExternalID: str("ext-1"), Members: members("ann"),
+	}
+	if !reflect.DeepEqual(created, want) {
+		t.Fatalf("created %+v, want %+v", created, want)
+	}
+	stored, err := w.st.Groups().Get(ctx, "Team A")
+	must(t, err)
+	if !reflect.DeepEqual(stored.Members, []string{"ann"}) || stored.Realm != model.RealmInternal || stored.AdminPrivileges || stored.AutoJoin {
+		t.Errorf("stored %+v", stored)
+	}
+
+	got, err := s.Group(ctx, "Team A", nil)
+	must(t, err)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Group(Team A) = %+v", got)
+	}
+	got, err = s.Group(ctx, "Team A", []string{"members"})
+	must(t, err)
+	if got.Members != nil || *got.ID != "Team A" {
+		t.Errorf("excluded members came back: %+v", got)
+	}
+	if _, err := s.Group(ctx, "nobody", nil); !errors.Is(err, kernel.ErrNotFound) {
+		t.Errorf("an unknown group: %v", err)
+	}
+
+	one := 1
+	list, err := s.Groups(ctx, accessapi.SCIMListRequest{Filter: `displayName sw "T" or displayName eq "readers"`, Count: &one})
+	must(t, err)
+	if list.TotalResults != 2 || list.StartIndex != 1 || list.ItemsPerPage != 1 || len(list.Groups) != 1 || *list.Groups[0].ID != "Team A" {
+		t.Errorf("list %+v", list)
+	}
+	if _, err := s.Groups(ctx, accessapi.SCIMListRequest{Filter: "("}); err == nil {
+		t.Error("a malformed filter was accepted")
+	}
+
+	replaced, err := s.ReplaceGroup(ctx, "Team A", accessapi.SCIMGroup{Members: members("bob")})
+	must(t, err)
+	if !reflect.DeepEqual(replaced.Members, members("bob")) || *replaced.Description != "first" {
+		t.Errorf("replaced %+v", replaced)
+	}
+	must(t, s.PatchGroup(ctx, "Team A", []accessapi.SCIMPatchOp{
+		{Op: "Add", Path: "members", Value: []any{map[string]any{"value": "ann"}}},
+		{Op: "remove", Path: "description"},
+	}))
+	stored, err = w.st.Groups().Get(ctx, "Team A")
+	must(t, err)
+	if !reflect.DeepEqual(stored.Members, []string{"ann", "bob"}) || stored.Description != "" {
+		t.Errorf("patched to %+v", stored)
+	}
+	must(t, s.DeleteGroup(ctx, "Team A"))
+	if err := s.DeleteGroup(ctx, "Team A"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Errorf("a repeated delete: %v", err)
+	}
+	// A write admits its caller again: ann holds no scope.
+	plain, err := w.api.Authenticator.Basic(t.Context(), "ann", "secret")
+	must(t, err)
+	if _, err := s.CreateGroup(kernel.WithPrincipal(t.Context(), plain), accessapi.SCIMGroup{DisplayName: str("x")}); !errors.Is(err, kernel.ErrForbidden) {
+		t.Errorf("a caller without the scope: %v", err)
+	}
+}

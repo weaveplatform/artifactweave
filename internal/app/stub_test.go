@@ -531,6 +531,14 @@ var generatedRoutes = map[string]bool{
 	"PUT /access/api/v1/scim/v2/Users/{username}":    true,
 	"PATCH /access/api/v1/scim/v2/Users/{username}":  true,
 	"DELETE /access/api/v1/scim/v2/Users/{username}": true,
+	// The SCIM group operations (SCIM-05, #2688); the same two files and
+	// test/server/access/scim_groups_test.go hold their rows.
+	"GET /access/api/v1/scim/v2/Groups":                true,
+	"POST /access/api/v1/scim/v2/Groups":               true,
+	"GET /access/api/v1/scim/v2/Groups/{groupName}":    true,
+	"PUT /access/api/v1/scim/v2/Groups/{groupName}":    true,
+	"PATCH /access/api/v1/scim/v2/Groups/{groupName}":  true,
+	"DELETE /access/api/v1/scim/v2/Groups/{groupName}": true,
 
 	// The LDAP connections (#1832) and their connection test (#1833);
 	// test/server/access/ldap_test.go and ldap_login_test.go hold their rows.

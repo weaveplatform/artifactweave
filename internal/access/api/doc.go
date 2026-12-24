@@ -67,7 +67,9 @@
 //     ResourceTypes, Schemas and Schema are the discovery documents, as
 //     SCIMServiceProviderConfig, SCIMResourceType and SCIMSchema values.
 //     SCIMUsers, which it embeds, is the six user operations over SCIMUser,
-//     SCIMUserList, SCIMListRequest and SCIMPatchOp.
+//     SCIMUserList, SCIMListRequest and SCIMPatchOp. SCIMGroups, which it
+//     embeds as well, is the six group operations over SCIMGroup,
+//     SCIMGroupList and SCIMMember.
 //   - Decider: the permission questions about one request's subject.
 //     RepoVisibility, an intersection of RepoSets, is its VisibleRepos
 //     answer: the repositories IsRepoVisible admits, described for a

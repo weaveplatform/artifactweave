@@ -7,10 +7,11 @@ import (
 )
 
 // SCIM is the SCIM 2.0 provisioning contract (research 45): who may call
-// it, the discovery documents and the user operations. It serves no web
-// console and needs none.
+// it, the discovery documents, the user operations and the group
+// operations. It serves no web console and needs none.
 type SCIM interface {
 	SCIMUsers
+	SCIMGroups
 	// Authorize admits ctx's caller for want on the identities area: an
 	// administrator, or a token whose system scope covers it. It answers
 	// kernel.ErrUnauthenticated without an authenticated caller and

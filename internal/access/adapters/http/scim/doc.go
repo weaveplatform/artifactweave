@@ -1,5 +1,5 @@
-// Package scim serves the SCIM endpoints: discovery and the user
-// operations, with the group operations to follow.
+// Package scim serves the SCIM endpoints: discovery, the user operations
+// and the group operations.
 //
 // # Role
 //
@@ -14,9 +14,9 @@
 //
 // SCIM responses in application/scim+json. Every handler admits the caller
 // before it reads anything, so a refused caller does not learn whether a
-// user exists; a request body's unknown members, a password among them, stop
-// here. Errors leave in the SCIM error body (research 45 SR-04). The group
-// operations still answer 501.
+// user or a group exists; a request body's unknown members, a password
+// among them, stop here. Errors leave in the SCIM error body (research 45
+// SR-04).
 //
 // # References
 //
@@ -35,6 +35,6 @@
 //
 // # Status
 //
-// Discovery (SCIM-02) and the user operations (SCIM-04) are implemented. The
-// group operations follow in P22.
+// Discovery (SCIM-02), the user operations (SCIM-04) and the group
+// operations (SCIM-05) are implemented: all sixteen SCIM operations.
 package scim

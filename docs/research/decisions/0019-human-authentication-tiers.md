@@ -46,7 +46,7 @@ Crowd is down ([research 05](../05-platform-identity-and-security-apis.md#crowd-
 ([#2624](https://github.com/weaveplatform/artifactweave/issues/2624)), administrators only,
 and sign in through native login's approval page since SAML-02
 ([#2632](https://github.com/weaveplatform/artifactweave/issues/2632)); see Implementation
-status. OAuth sign-in is served since OAUTH-02 ([#2633](https://github.com/weaveplatform/artifactweave/issues/2633)). SCIM currently answers `501`. HTTP SSO signs in the user a trusted
+status. OAuth sign-in is served since OAUTH-02 ([#2633](https://github.com/weaveplatform/artifactweave/issues/2633)). SCIM is served: discovery since SCIM-02 ([#2685](https://github.com/weaveplatform/artifactweave/issues/2685)), users since SCIM-04 ([#2687](https://github.com/weaveplatform/artifactweave/issues/2687)) and groups since SCIM-05 ([#2688](https://github.com/weaveplatform/artifactweave/issues/2688)). HTTP SSO signs in the user a trusted
 reverse proxy names since HSSO-02
 ([#2635](https://github.com/weaveplatform/artifactweave/issues/2635),
 [research 05](../05-platform-identity-and-security-apis.md#http-sso-login)). LDAP
@@ -509,9 +509,19 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   `TestAccSCIMUsersAuthorization` (each action's scope alone admits, and a token deleted
   during the request writes nothing), `TestAccSCIMUsersBodyTooLarge` and
   `TestUnitSCIMUsersWritesAreAtomic` ([SCIM-04](https://github.com/weaveplatform/artifactweave/issues/2687)).
-- SCIM-05: planned. The six group operations on SQLite and PostgreSQL: authoritative
-  membership, each member PATCH form, and the refusal of every write to a group with
-  administrator privileges
+- SCIM-05: the six group operations on SQLite and PostgreSQL. `TestAccSCIMGroupsCreate`
+  and `TestAccSCIMGroupsReadAndList` (a created group is internal and without
+  privileges; lookup, the window and `totalResults`),
+  `TestAccSCIMGroupsReplaceIsAuthoritative` and `TestAccSCIMGroupsReplaceKeepsOtherFields`
+  (a replace sets the members exactly, whoever added them, and changes nothing else),
+  `TestAccSCIMGroupsPatchMembers` (each member PATCH form of Okta and Entra),
+  `TestAccSCIMGroupsRefusals` (an unknown member, an invalid path, a malformed filter
+  and the member bound change nothing), `TestAccSCIMGroupsNeverGrantAdministrator` and
+  `TestUnitSCIMGroupsNeverGrantAdministrator` (every write to a group with administrator
+  privileges is refused, inside the write's transaction),
+  `TestAccSCIMGroupsAdministratorMember`, `TestAccSCIMGroupsDelete`,
+  `TestAccSCIMGroupsAuthorization` and `TestUnitSCIMGroupsWritesAreAtomic`; and
+  `TestAccSCIMProvisioningEndToEnd`, one token across discovery, users and groups
   ([SCIM-05](https://github.com/weaveplatform/artifactweave/issues/2688)).
 - P22: real SCIM provider create/update/group-sync/deactivate flows and resulting access
   and token revocation checks.

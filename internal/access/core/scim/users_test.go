@@ -23,13 +23,16 @@ import (
 var errBoom = errors.New("boom")
 
 // faulty is the in-memory store with one operation that fails: the one
-// named in fail, the update numbered failUpdate or the read of a user
-// numbered failGet.
+// named in fail, the update numbered failUpdate, or the read of a user or
+// of a group numbered failGet or failGroupGet. groupUpdates counts the
+// group updates that were stored.
 type faulty struct {
 	*inmem.Store
-	fail                string
-	failUpdate, updates int
-	failGet, gets       int
+	fail                    string
+	failUpdate, updates     int
+	failGet, gets           int
+	failGroupGet, groupGets int
+	groupUpdates            int
 }
 
 func (f *faulty) Users() port.UserStore       { return faultyUsers{f.Store.Users(), f} }
@@ -77,13 +80,57 @@ type faultyGroups struct {
 }
 
 func (g faultyGroups) Get(ctx context.Context, name string) (model.Group, error) {
-	if g.f.fail == "groups.get" {
+	g.f.groupGets++
+	if g.f.fail == "groups.get" || g.f.groupGets == g.f.failGroupGet {
 		return model.Group{}, errBoom
 	}
 	if g.f.fail == "groups.gone" {
 		return model.Group{}, kernel.ErrNotFound
 	}
 	return g.GroupStore.Get(ctx, name) //nolint:wrapcheck // test double
+}
+
+func (g faultyGroups) List(ctx context.Context, p kernel.Page) ([]model.Group, string, error) {
+	if g.f.fail == "groups.list" {
+		return nil, "", errBoom
+	}
+	return g.GroupStore.List(ctx, p) //nolint:wrapcheck // test double
+}
+
+func (g faultyGroups) Create(ctx context.Context, x model.Group) error {
+	if g.f.fail == "groups.create" {
+		return errBoom
+	}
+	return g.GroupStore.Create(ctx, x) //nolint:wrapcheck // test double
+}
+
+func (g faultyGroups) Update(ctx context.Context, x model.Group) error {
+	if g.f.fail == "groups.update" {
+		return errBoom
+	}
+	g.f.groupUpdates++
+	return g.GroupStore.Update(ctx, x) //nolint:wrapcheck // test double
+}
+
+func (g faultyGroups) Delete(ctx context.Context, name string) error {
+	if g.f.fail == "groups.delete" {
+		return errBoom
+	}
+	return g.GroupStore.Delete(ctx, name) //nolint:wrapcheck // test double
+}
+
+func (g faultyGroups) AddMembers(ctx context.Context, name string, users ...string) error {
+	if g.f.fail == "groups.addmembers" {
+		return errBoom
+	}
+	return g.GroupStore.AddMembers(ctx, name, users...) //nolint:wrapcheck // test double
+}
+
+func (g faultyGroups) RemoveMembers(ctx context.Context, name string, users ...string) error {
+	if g.f.fail == "groups.removemembers" {
+		return errBoom
+	}
+	return g.GroupStore.RemoveMembers(ctx, name, users...) //nolint:wrapcheck // test double
 }
 
 type faultyProjects struct {

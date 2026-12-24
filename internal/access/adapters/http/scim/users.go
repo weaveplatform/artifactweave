@@ -20,11 +20,11 @@ const (
 	startIndex = "startIndex"
 )
 
-// KeepsSearchQuery reports whether r is a SCIM list, whose raw query the
-// router keeps (httpkit.RawSearchQuery) so the next link repeats every
-// parameter the client sent, the filter among them.
+// KeepsSearchQuery reports whether r is a SCIM list, of users or of groups,
+// whose raw query the router keeps (httpkit.RawSearchQuery) so the next
+// link repeats every parameter the client sent, the filter among them.
 func KeepsSearchQuery(r *http.Request) bool {
-	return r.Method == http.MethodGet && r.URL.Path == usersPath
+	return r.Method == http.MethodGet && (r.URL.Path == usersPath || r.URL.Path == groupsPath)
 }
 
 // admitted admits the caller for want and returns the contract. It comes

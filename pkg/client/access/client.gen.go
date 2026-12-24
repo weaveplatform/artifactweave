@@ -1859,7 +1859,7 @@ type ScimGroup struct {
 	AdditionalProperties map[string]any `json:"-"`
 }
 
-// ScimGroupListResponse A SCIM 2.0 list response of groups (RFC 7644). Not supported.
+// ScimGroupListResponse A SCIM 2.0 list response of groups (RFC 7644).
 type ScimGroupListResponse struct {
 	// Resources Optional within this object. Groups on this page.
 	Resources *[]ScimGroup `json:"Resources,omitempty"`
@@ -4658,75 +4658,75 @@ type ClientInterface interface {
 	// Corresponds with PUT /api/v1/saml/{name} (the `UpdateSamlSetting` operationId).
 	UpdateSamlSetting(ctx context.Context, name string, body UpdateSamlSettingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetScimGroups List SCIM groups (not supported)
+	// GetScimGroups List SCIM groups
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Returns one window of the groups the filter matches, in name order, with the count of every match. An administrator or a token scoped `system:identities:r` may call it. The filter is a SCIM filter (RFC 7644 section 3.4.2.2) over `id`, `displayName`, `description`, `externalId`, `members.value` and `members.display`; without one every group is returned. A group name is compared exactly, a member without regard to case. `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and at 0 or below returns no groups and the count. `excludedAttributes=members` leaves `members` out of each group.
 	//
 	// Corresponds with GET /api/v1/scim/v2/Groups (the `GetScimGroups` operationId).
 	GetScimGroups(ctx context.Context, params *GetScimGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateScimGroupWithBody Create a SCIM group (not supported)
+	// CreateScimGroupWithBody Create a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Creates a group with the members the body lists, without automatic joining and without administrator privileges. An administrator or a token scoped `system:identities:w` may call it. The body needs `displayName`, which becomes the name and the `id` of the group; each member is a username. An attribute the resource does not list is ignored, so no body gives a group administrator privileges. A name that exists answers 409 and changes nothing; a member that names no user refuses the whole request.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /api/v1/scim/v2/Groups (the `CreateScimGroup` operationId).
 	CreateScimGroupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateScimGroupWithApplicationScimPlusJSONBody Create a SCIM group (not supported)
+	// CreateScimGroupWithApplicationScimPlusJSONBody Create a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Creates a group with the members the body lists, without automatic joining and without administrator privileges. An administrator or a token scoped `system:identities:w` may call it. The body needs `displayName`, which becomes the name and the `id` of the group; each member is a username. An attribute the resource does not list is ignored, so no body gives a group administrator privileges. A name that exists answers 409 and changes nothing; a member that names no user refuses the whole request.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
 	// Corresponds with POST /api/v1/scim/v2/Groups (the `CreateScimGroup` operationId).
 	CreateScimGroupWithApplicationScimPlusJSONBody(ctx context.Context, body CreateScimGroupApplicationScimPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteScimGroup Delete a SCIM group (not supported)
+	// DeleteScimGroup Delete a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays.
 	//
 	// Corresponds with DELETE /api/v1/scim/v2/Groups/{groupName} (the `DeleteScimGroup` operationId).
 	DeleteScimGroup(ctx context.Context, groupName string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetScimGroupByName Get a SCIM group (not supported)
+	// GetScimGroupByName Get a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Returns the group with that exact name and its members. An administrator or a token scoped `system:identities:r` may call it. Every group is readable, a group with administrator privileges included. `excludedAttributes=members` leaves `members` out.
 	//
 	// Corresponds with GET /api/v1/scim/v2/Groups/{groupName} (the `GetScimGroupByName` operationId).
 	GetScimGroupByName(ctx context.Context, groupName string, params *GetScimGroupByNameParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PatchScimGroupWithBody Patch a SCIM group (not supported)
+	// PatchScimGroupWithBody Patch a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /api/v1/scim/v2/Groups/{groupName} (the `PatchScimGroup` operationId).
 	PatchScimGroupWithBody(ctx context.Context, groupName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PatchScimGroupWithApplicationScimPlusJSONBody Patch a SCIM group (not supported)
+	// PatchScimGroupWithApplicationScimPlusJSONBody Patch a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
 	// Corresponds with PATCH /api/v1/scim/v2/Groups/{groupName} (the `PatchScimGroup` operationId).
 	PatchScimGroupWithApplicationScimPlusJSONBody(ctx context.Context, groupName string, body PatchScimGroupApplicationScimPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpdateScimGroupWithBody Replace a SCIM group (not supported)
+	// UpdateScimGroupWithBody Replace a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /api/v1/scim/v2/Groups/{groupName} (the `UpdateScimGroup` operationId).
 	UpdateScimGroupWithBody(ctx context.Context, groupName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpdateScimGroupWithApplicationScimPlusJSONBody Replace a SCIM group (not supported)
+	// UpdateScimGroupWithApplicationScimPlusJSONBody Replace a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
@@ -7699,9 +7699,9 @@ func (c *Client) UpdateSamlSetting(ctx context.Context, name string, body Update
 	return c.Client.Do(req)
 }
 
-// GetScimGroups List SCIM groups (not supported)
+// GetScimGroups List SCIM groups
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Returns one window of the groups the filter matches, in name order, with the count of every match. An administrator or a token scoped `system:identities:r` may call it. The filter is a SCIM filter (RFC 7644 section 3.4.2.2) over `id`, `displayName`, `description`, `externalId`, `members.value` and `members.display`; without one every group is returned. A group name is compared exactly, a member without regard to case. `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and at 0 or below returns no groups and the count. `excludedAttributes=members` leaves `members` out of each group.
 //
 // Corresponds with GET /api/v1/scim/v2/Groups (the `GetScimGroups` operationId).
 func (c *Client) GetScimGroups(ctx context.Context, params *GetScimGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7716,9 +7716,9 @@ func (c *Client) GetScimGroups(ctx context.Context, params *GetScimGroupsParams,
 	return c.Client.Do(req)
 }
 
-// CreateScimGroupWithBody Create a SCIM group (not supported)
+// CreateScimGroupWithBody Create a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Creates a group with the members the body lists, without automatic joining and without administrator privileges. An administrator or a token scoped `system:identities:w` may call it. The body needs `displayName`, which becomes the name and the `id` of the group; each member is a username. An attribute the resource does not list is ignored, so no body gives a group administrator privileges. A name that exists answers 409 and changes nothing; a member that names no user refuses the whole request.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7735,9 +7735,9 @@ func (c *Client) CreateScimGroupWithBody(ctx context.Context, contentType string
 	return c.Client.Do(req)
 }
 
-// CreateScimGroupWithApplicationScimPlusJSONBody Create a SCIM group (not supported)
+// CreateScimGroupWithApplicationScimPlusJSONBody Create a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Creates a group with the members the body lists, without automatic joining and without administrator privileges. An administrator or a token scoped `system:identities:w` may call it. The body needs `displayName`, which becomes the name and the `id` of the group; each member is a username. An attribute the resource does not list is ignored, so no body gives a group administrator privileges. A name that exists answers 409 and changes nothing; a member that names no user refuses the whole request.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -7754,9 +7754,9 @@ func (c *Client) CreateScimGroupWithApplicationScimPlusJSONBody(ctx context.Cont
 	return c.Client.Do(req)
 }
 
-// DeleteScimGroup Delete a SCIM group (not supported)
+// DeleteScimGroup Delete a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays.
 //
 // Corresponds with DELETE /api/v1/scim/v2/Groups/{groupName} (the `DeleteScimGroup` operationId).
 func (c *Client) DeleteScimGroup(ctx context.Context, groupName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7771,9 +7771,9 @@ func (c *Client) DeleteScimGroup(ctx context.Context, groupName string, reqEdito
 	return c.Client.Do(req)
 }
 
-// GetScimGroupByName Get a SCIM group (not supported)
+// GetScimGroupByName Get a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Returns the group with that exact name and its members. An administrator or a token scoped `system:identities:r` may call it. Every group is readable, a group with administrator privileges included. `excludedAttributes=members` leaves `members` out.
 //
 // Corresponds with GET /api/v1/scim/v2/Groups/{groupName} (the `GetScimGroupByName` operationId).
 func (c *Client) GetScimGroupByName(ctx context.Context, groupName string, params *GetScimGroupByNameParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7788,9 +7788,9 @@ func (c *Client) GetScimGroupByName(ctx context.Context, groupName string, param
 	return c.Client.Do(req)
 }
 
-// PatchScimGroupWithBody Patch a SCIM group (not supported)
+// PatchScimGroupWithBody Patch a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7807,9 +7807,9 @@ func (c *Client) PatchScimGroupWithBody(ctx context.Context, groupName string, c
 	return c.Client.Do(req)
 }
 
-// PatchScimGroupWithApplicationScimPlusJSONBody Patch a SCIM group (not supported)
+// PatchScimGroupWithApplicationScimPlusJSONBody Patch a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -7826,9 +7826,9 @@ func (c *Client) PatchScimGroupWithApplicationScimPlusJSONBody(ctx context.Conte
 	return c.Client.Do(req)
 }
 
-// UpdateScimGroupWithBody Replace a SCIM group (not supported)
+// UpdateScimGroupWithBody Replace a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7845,9 +7845,9 @@ func (c *Client) UpdateScimGroupWithBody(ctx context.Context, groupName string, 
 	return c.Client.Do(req)
 }
 
-// UpdateScimGroupWithApplicationScimPlusJSONBody Replace a SCIM group (not supported)
+// UpdateScimGroupWithApplicationScimPlusJSONBody Replace a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -17037,81 +17037,81 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /api/v1/saml/{name} (the `UpdateSamlSetting` operationId).
 	UpdateSamlSettingWithResponse(ctx context.Context, name string, body UpdateSamlSettingJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSamlSettingResponse, error)
 
-	// GetScimGroupsWithResponse List SCIM groups (not supported)
+	// GetScimGroupsWithResponse List SCIM groups
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Returns one window of the groups the filter matches, in name order, with the count of every match. An administrator or a token scoped `system:identities:r` may call it. The filter is a SCIM filter (RFC 7644 section 3.4.2.2) over `id`, `displayName`, `description`, `externalId`, `members.value` and `members.display`; without one every group is returned. A group name is compared exactly, a member without regard to case. `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and at 0 or below returns no groups and the count. `excludedAttributes=members` leaves `members` out of each group.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/scim/v2/Groups (the `GetScimGroups` operationId).
 	GetScimGroupsWithResponse(ctx context.Context, params *GetScimGroupsParams, reqEditors ...RequestEditorFn) (*GetScimGroupsResponse, error)
 
-	// CreateScimGroupWithBodyWithResponse Create a SCIM group (not supported)
+	// CreateScimGroupWithBodyWithResponse Create a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Creates a group with the members the body lists, without automatic joining and without administrator privileges. An administrator or a token scoped `system:identities:w` may call it. The body needs `displayName`, which becomes the name and the `id` of the group; each member is a username. An attribute the resource does not list is ignored, so no body gives a group administrator privileges. A name that exists answers 409 and changes nothing; a member that names no user refuses the whole request.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/scim/v2/Groups (the `CreateScimGroup` operationId).
 	CreateScimGroupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateScimGroupResponse, error)
 
-	// CreateScimGroupWithApplicationScimPlusJSONBodyWithResponse Create a SCIM group (not supported)
+	// CreateScimGroupWithApplicationScimPlusJSONBodyWithResponse Create a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Creates a group with the members the body lists, without automatic joining and without administrator privileges. An administrator or a token scoped `system:identities:w` may call it. The body needs `displayName`, which becomes the name and the `id` of the group; each member is a username. An attribute the resource does not list is ignored, so no body gives a group administrator privileges. A name that exists answers 409 and changes nothing; a member that names no user refuses the whole request.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/scim/v2/Groups (the `CreateScimGroup` operationId).
 	CreateScimGroupWithApplicationScimPlusJSONBodyWithResponse(ctx context.Context, body CreateScimGroupApplicationScimPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateScimGroupResponse, error)
 
-	// DeleteScimGroupWithResponse Delete a SCIM group (not supported)
+	// DeleteScimGroupWithResponse Delete a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /api/v1/scim/v2/Groups/{groupName} (the `DeleteScimGroup` operationId).
 	DeleteScimGroupWithResponse(ctx context.Context, groupName string, reqEditors ...RequestEditorFn) (*DeleteScimGroupResponse, error)
 
-	// GetScimGroupByNameWithResponse Get a SCIM group (not supported)
+	// GetScimGroupByNameWithResponse Get a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Returns the group with that exact name and its members. An administrator or a token scoped `system:identities:r` may call it. Every group is readable, a group with administrator privileges included. `excludedAttributes=members` leaves `members` out.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/scim/v2/Groups/{groupName} (the `GetScimGroupByName` operationId).
 	GetScimGroupByNameWithResponse(ctx context.Context, groupName string, params *GetScimGroupByNameParams, reqEditors ...RequestEditorFn) (*GetScimGroupByNameResponse, error)
 
-	// PatchScimGroupWithBodyWithResponse Patch a SCIM group (not supported)
+	// PatchScimGroupWithBodyWithResponse Patch a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/v1/scim/v2/Groups/{groupName} (the `PatchScimGroup` operationId).
 	PatchScimGroupWithBodyWithResponse(ctx context.Context, groupName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PatchScimGroupResponse, error)
 
-	// PatchScimGroupWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM group (not supported)
+	// PatchScimGroupWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/v1/scim/v2/Groups/{groupName} (the `PatchScimGroup` operationId).
 	PatchScimGroupWithApplicationScimPlusJSONBodyWithResponse(ctx context.Context, groupName string, body PatchScimGroupApplicationScimPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*PatchScimGroupResponse, error)
 
-	// UpdateScimGroupWithBodyWithResponse Replace a SCIM group (not supported)
+	// UpdateScimGroupWithBodyWithResponse Replace a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /api/v1/scim/v2/Groups/{groupName} (the `UpdateScimGroup` operationId).
 	UpdateScimGroupWithBodyWithResponse(ctx context.Context, groupName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateScimGroupResponse, error)
 
-	// UpdateScimGroupWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM group (not supported)
+	// UpdateScimGroupWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM group
 	//
-	// Not implemented; answers 501 in the SCIM error body.
+	// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26261,6 +26261,11 @@ func (r UpdateSamlSettingResponse) ContentType() string {
 	return ""
 }
 
+// GetScimGroupsResponse200Headers the declared response headers of an HTTP 200 response for GetScimGroups
+type GetScimGroupsResponse200Headers struct {
+	Link *string
+}
+
 // GetScimGroupsResponse429Headers the declared response headers of an HTTP 429 response for GetScimGroups
 type GetScimGroupsResponse429Headers struct {
 	RateLimit       *string
@@ -26280,16 +26285,18 @@ type GetScimGroupsResponse struct {
 	HTTPResponse *http.Response
 	// ApplicationscimJSON200 the response for an HTTP 200 `application/scim+json` response
 	ApplicationscimJSON200 *ScimGroupListResponse
+	// ApplicationscimJSON400 the response for an HTTP 400 `application/scim+json` response
+	ApplicationscimJSON400 *ScimError
 	// ApplicationscimJSON401 the response for an HTTP 401 `application/scim+json` response
 	ApplicationscimJSON401 *ScimError
 	// ApplicationscimJSON403 the response for an HTTP 403 `application/scim+json` response
 	ApplicationscimJSON403 *ScimError
 	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
 	ApplicationscimJSON429 *ScimTooManyRequests
-	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
-	ApplicationscimJSON501 *ScimError
 	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
 	ApplicationscimJSON503 *ScimServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetScimGroupsResponse200Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetScimGroupsResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -26299,6 +26306,11 @@ type GetScimGroupsResponse struct {
 // GetApplicationscimJSON200 returns the response for an HTTP 200 `application/scim+json` response
 func (r GetScimGroupsResponse) GetApplicationscimJSON200() *ScimGroupListResponse {
 	return r.ApplicationscimJSON200
+}
+
+// GetApplicationscimJSON400 returns the response for an HTTP 400 `application/scim+json` response
+func (r GetScimGroupsResponse) GetApplicationscimJSON400() *ScimError {
+	return r.ApplicationscimJSON400
 }
 
 // GetApplicationscimJSON401 returns the response for an HTTP 401 `application/scim+json` response
@@ -26314,11 +26326,6 @@ func (r GetScimGroupsResponse) GetApplicationscimJSON403() *ScimError {
 // GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
 func (r GetScimGroupsResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
 	return r.ApplicationscimJSON429
-}
-
-// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
-func (r GetScimGroupsResponse) GetApplicationscimJSON501() *ScimError {
-	return r.ApplicationscimJSON501
 }
 
 // GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
@@ -26384,8 +26391,6 @@ type CreateScimGroupResponse struct {
 	ApplicationscimJSON409 *ScimError
 	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
 	ApplicationscimJSON429 *ScimTooManyRequests
-	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
-	ApplicationscimJSON501 *ScimError
 	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
 	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -26422,11 +26427,6 @@ func (r CreateScimGroupResponse) GetApplicationscimJSON409() *ScimError {
 // GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
 func (r CreateScimGroupResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
 	return r.ApplicationscimJSON429
-}
-
-// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
-func (r CreateScimGroupResponse) GetApplicationscimJSON501() *ScimError {
-	return r.ApplicationscimJSON501
 }
 
 // GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
@@ -26488,8 +26488,6 @@ type DeleteScimGroupResponse struct {
 	ApplicationscimJSON404 *ScimError
 	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
 	ApplicationscimJSON429 *ScimTooManyRequests
-	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
-	ApplicationscimJSON501 *ScimError
 	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
 	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -26516,11 +26514,6 @@ func (r DeleteScimGroupResponse) GetApplicationscimJSON404() *ScimError {
 // GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
 func (r DeleteScimGroupResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
 	return r.ApplicationscimJSON429
-}
-
-// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
-func (r DeleteScimGroupResponse) GetApplicationscimJSON501() *ScimError {
-	return r.ApplicationscimJSON501
 }
 
 // GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
@@ -26584,8 +26577,6 @@ type GetScimGroupByNameResponse struct {
 	ApplicationscimJSON404 *ScimError
 	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
 	ApplicationscimJSON429 *ScimTooManyRequests
-	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
-	ApplicationscimJSON501 *ScimError
 	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
 	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -26617,11 +26608,6 @@ func (r GetScimGroupByNameResponse) GetApplicationscimJSON404() *ScimError {
 // GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
 func (r GetScimGroupByNameResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
 	return r.ApplicationscimJSON429
-}
-
-// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
-func (r GetScimGroupByNameResponse) GetApplicationscimJSON501() *ScimError {
-	return r.ApplicationscimJSON501
 }
 
 // GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
@@ -26687,8 +26673,6 @@ type PatchScimGroupResponse struct {
 	ApplicationscimJSON404 *ScimError
 	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
 	ApplicationscimJSON429 *ScimTooManyRequests
-	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
-	ApplicationscimJSON501 *ScimError
 	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
 	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -26725,11 +26709,6 @@ func (r PatchScimGroupResponse) GetApplicationscimJSON404() *ScimError {
 // GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
 func (r PatchScimGroupResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
 	return r.ApplicationscimJSON429
-}
-
-// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
-func (r PatchScimGroupResponse) GetApplicationscimJSON501() *ScimError {
-	return r.ApplicationscimJSON501
 }
 
 // GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
@@ -26795,8 +26774,6 @@ type UpdateScimGroupResponse struct {
 	ApplicationscimJSON404 *ScimError
 	// ApplicationscimJSON429 the response for an HTTP 429 `application/scim+json` response
 	ApplicationscimJSON429 *ScimTooManyRequests
-	// ApplicationscimJSON501 the response for an HTTP 501 `application/scim+json` response
-	ApplicationscimJSON501 *ScimError
 	// ApplicationscimJSON503 the response for an HTTP 503 `application/scim+json` response
 	ApplicationscimJSON503 *ScimServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -26833,11 +26810,6 @@ func (r UpdateScimGroupResponse) GetApplicationscimJSON404() *ScimError {
 // GetApplicationscimJSON429 returns the response for an HTTP 429 `application/scim+json` response
 func (r UpdateScimGroupResponse) GetApplicationscimJSON429() *ScimTooManyRequests {
 	return r.ApplicationscimJSON429
-}
-
-// GetApplicationscimJSON501 returns the response for an HTTP 501 `application/scim+json` response
-func (r UpdateScimGroupResponse) GetApplicationscimJSON501() *ScimError {
-	return r.ApplicationscimJSON501
 }
 
 // GetApplicationscimJSON503 returns the response for an HTTP 503 `application/scim+json` response
@@ -34156,9 +34128,9 @@ func (c *ClientWithResponses) UpdateSamlSettingWithResponse(ctx context.Context,
 	return ParseUpdateSamlSettingResponse(rsp)
 }
 
-// GetScimGroupsWithResponse List SCIM groups (not supported)
+// GetScimGroupsWithResponse List SCIM groups
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Returns one window of the groups the filter matches, in name order, with the count of every match. An administrator or a token scoped `system:identities:r` may call it. The filter is a SCIM filter (RFC 7644 section 3.4.2.2) over `id`, `displayName`, `description`, `externalId`, `members.value` and `members.display`; without one every group is returned. A group name is compared exactly, a member without regard to case. `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and at 0 or below returns no groups and the count. `excludedAttributes=members` leaves `members` out of each group.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34171,9 +34143,9 @@ func (c *ClientWithResponses) GetScimGroupsWithResponse(ctx context.Context, par
 	return ParseGetScimGroupsResponse(rsp)
 }
 
-// CreateScimGroupWithBodyWithResponse Create a SCIM group (not supported)
+// CreateScimGroupWithBodyWithResponse Create a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Creates a group with the members the body lists, without automatic joining and without administrator privileges. An administrator or a token scoped `system:identities:w` may call it. The body needs `displayName`, which becomes the name and the `id` of the group; each member is a username. An attribute the resource does not list is ignored, so no body gives a group administrator privileges. A name that exists answers 409 and changes nothing; a member that names no user refuses the whole request.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34186,9 +34158,9 @@ func (c *ClientWithResponses) CreateScimGroupWithBodyWithResponse(ctx context.Co
 	return ParseCreateScimGroupResponse(rsp)
 }
 
-// CreateScimGroupWithApplicationScimPlusJSONBodyWithResponse Create a SCIM group (not supported)
+// CreateScimGroupWithApplicationScimPlusJSONBodyWithResponse Create a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Creates a group with the members the body lists, without automatic joining and without administrator privileges. An administrator or a token scoped `system:identities:w` may call it. The body needs `displayName`, which becomes the name and the `id` of the group; each member is a username. An attribute the resource does not list is ignored, so no body gives a group administrator privileges. A name that exists answers 409 and changes nothing; a member that names no user refuses the whole request.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34201,9 +34173,9 @@ func (c *ClientWithResponses) CreateScimGroupWithApplicationScimPlusJSONBodyWith
 	return ParseCreateScimGroupResponse(rsp)
 }
 
-// DeleteScimGroupWithResponse Delete a SCIM group (not supported)
+// DeleteScimGroupWithResponse Delete a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34216,9 +34188,9 @@ func (c *ClientWithResponses) DeleteScimGroupWithResponse(ctx context.Context, g
 	return ParseDeleteScimGroupResponse(rsp)
 }
 
-// GetScimGroupByNameWithResponse Get a SCIM group (not supported)
+// GetScimGroupByNameWithResponse Get a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Returns the group with that exact name and its members. An administrator or a token scoped `system:identities:r` may call it. Every group is readable, a group with administrator privileges included. `excludedAttributes=members` leaves `members` out.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34231,9 +34203,9 @@ func (c *ClientWithResponses) GetScimGroupByNameWithResponse(ctx context.Context
 	return ParseGetScimGroupByNameResponse(rsp)
 }
 
-// PatchScimGroupWithBodyWithResponse Patch a SCIM group (not supported)
+// PatchScimGroupWithBodyWithResponse Patch a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34246,9 +34218,9 @@ func (c *ClientWithResponses) PatchScimGroupWithBodyWithResponse(ctx context.Con
 	return ParsePatchScimGroupResponse(rsp)
 }
 
-// PatchScimGroupWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM group (not supported)
+// PatchScimGroupWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34261,9 +34233,9 @@ func (c *ClientWithResponses) PatchScimGroupWithApplicationScimPlusJSONBodyWithR
 	return ParsePatchScimGroupResponse(rsp)
 }
 
-// UpdateScimGroupWithBodyWithResponse Replace a SCIM group (not supported)
+// UpdateScimGroupWithBodyWithResponse Replace a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34276,9 +34248,9 @@ func (c *ClientWithResponses) UpdateScimGroupWithBodyWithResponse(ctx context.Co
 	return ParseUpdateScimGroupResponse(rsp)
 }
 
-// UpdateScimGroupWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM group (not supported)
+// UpdateScimGroupWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM group
 //
-// Not implemented; answers 501 in the SCIM error body.
+// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -45638,6 +45610,13 @@ func ParseGetScimGroupsResponse(rsp *http.Response) (*GetScimGroupsResponse, err
 		}
 		response.ApplicationscimJSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ScimError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationscimJSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ScimError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -45659,13 +45638,6 @@ func ParseGetScimGroupsResponse(rsp *http.Response) (*GetScimGroupsResponse, err
 		}
 		response.ApplicationscimJSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ScimError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationscimJSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -45676,6 +45648,16 @@ func ParseGetScimGroupsResponse(rsp *http.Response) (*GetScimGroupsResponse, err
 	}
 
 	switch {
+	case rsp.StatusCode == 200:
+		var headers GetScimGroupsResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
+		response.Headers200 = &headers
 	case rsp.StatusCode == 429:
 		var headers GetScimGroupsResponse429Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
@@ -45785,13 +45767,6 @@ func ParseCreateScimGroupResponse(rsp *http.Response) (*CreateScimGroupResponse,
 		}
 		response.ApplicationscimJSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ScimError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationscimJSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -45899,13 +45874,6 @@ func ParseDeleteScimGroupResponse(rsp *http.Response) (*DeleteScimGroupResponse,
 			return nil, err
 		}
 		response.ApplicationscimJSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ScimError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ScimServiceUnavailable
@@ -46018,13 +45986,6 @@ func ParseGetScimGroupByNameResponse(rsp *http.Response) (*GetScimGroupByNameRes
 			return nil, err
 		}
 		response.ApplicationscimJSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ScimError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ScimServiceUnavailable
@@ -46148,13 +46109,6 @@ func ParsePatchScimGroupResponse(rsp *http.Response) (*PatchScimGroupResponse, e
 		}
 		response.ApplicationscimJSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ScimError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationscimJSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ScimServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -46273,13 +46227,6 @@ func ParseUpdateScimGroupResponse(rsp *http.Response) (*UpdateScimGroupResponse,
 			return nil, err
 		}
 		response.ApplicationscimJSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ScimError
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationscimJSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ScimServiceUnavailable

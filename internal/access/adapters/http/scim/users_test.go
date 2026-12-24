@@ -294,8 +294,8 @@ func TestUnitSCIMUsersList(t *testing.T) {
 	}
 }
 
-// TestUnitSCIMKeepsSearchQuery: the router keeps the raw query of the SCIM
-// lists only.
+// TestUnitSCIMKeepsSearchQuery: the router keeps the raw query of the two
+// SCIM lists only.
 func TestUnitSCIMKeepsSearchQuery(t *testing.T) {
 	for target, want := range map[string]bool{
 		"GET /access/api/v1/scim/v2/Users":           true,
@@ -308,6 +308,10 @@ func TestUnitSCIMKeepsSearchQuery(t *testing.T) {
 		"GET /artifactory/api/v1/scim/v2/Users":      false,
 		"GET /access/api/v1/scim/v2/Users/":          false,
 		"GET /access/api/v1/scim/v2/UsersAndFriends": false,
+		"GET /access/api/v1/scim/v2/Groups":          true,
+		"GET /access/api/v1/scim/v2/Groups?count=1":  true,
+		"GET /access/api/v1/scim/v2/Groups/team":     false,
+		"PUT /access/api/v1/scim/v2/Groups":          false,
 	} {
 		method, path, _ := strings.Cut(target, " ")
 		if got := KeepsSearchQuery(httptest.NewRequest(method, path, nil)); got != want {

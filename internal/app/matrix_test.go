@@ -820,9 +820,11 @@ func ldapMatrix() []matrixRow {
 // documents (P22 ruling R16).
 func scimMatrix() []matrixRow {
 	const (
-		scim  = "/access/api/v1/scim/v2"
-		users = scim + "/Users"
-		one   = users + "/sv-{p}"
+		scim   = "/access/api/v1/scim/v2"
+		users  = scim + "/Users"
+		one    = users + "/sv-{p}"
+		groups = scim + "/Groups"
+		group  = groups + "/sg-{p}"
 	)
 	readers := systemReaders("identities")
 	writers := systemHolders("identities", kernel.ScopeWrite)
@@ -843,6 +845,16 @@ func scimMatrix() []matrixRow {
 			`{"Operations":[{"op":"replace","path":"active","value":false}]}`, writers, 200,
 		).seeding(scimUser),
 		row("DELETE "+users+"/{username}", one, "", deleters, 204).seeding(scimUser),
+		// The group operations (SCIM-05), each principal on its own group.
+		at("GET "+groups, "", readers, 200),
+		at("POST "+groups, `{"displayName":"sm-{p}"}`, writers, 201),
+		row("GET "+groups+"/{groupName}", group, "", readers, 200).seeding(scimGroup),
+		row("PUT "+groups+"/{groupName}", group, `{"displayName":"sg-{p}","members":[]}`, writers, 200).seeding(scimGroup),
+		row(
+			"PATCH "+groups+"/{groupName}", group,
+			`{"Operations":[{"op":"replace","path":"description","value":"changed"}]}`, writers, 204,
+		).seeding(scimGroup),
+		row("DELETE "+groups+"/{groupName}", group, "", deleters, 204).seeding(scimGroup),
 	}
 }
 

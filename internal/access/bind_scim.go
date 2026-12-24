@@ -26,6 +26,10 @@ func (b scimBinding) users() scim.Users {
 	return scim.Users{Identity: b.identity, Store: b.identity.Store, Authority: b.authority()}
 }
 
+func (b scimBinding) groups() scim.Groups {
+	return scim.Groups{Identity: b.identity, Store: b.identity.Store, Authority: b.authority()}
+}
+
 func (b scimBinding) authority() scim.Authority {
 	return scim.Authority{Auth: b.auth, Authorizer: b.az}
 }
@@ -204,4 +208,88 @@ func scimUser(r scim.Resource) accessapi.SCIMUser {
 // and group operations share.
 func newSCIMBinding(st Store, auth accessapi.Authenticator, az accessapi.Authorizer) scimBinding {
 	return scimBinding{st: st, auth: auth, az: az, identity: &identitycore.Service{Store: st}}
+}
+
+func (b scimBinding) CreateGroup(ctx context.Context, g accessapi.SCIMGroup) (accessapi.SCIMGroup, error) {
+	r, err := b.groups().Create(ctx, scimGroupResource(g))
+	return scimGroup(r), err //nolint:wrapcheck // the core's errors are the contract's
+}
+
+func (b scimBinding) Group(ctx context.Context, name string, excluded []string) (accessapi.SCIMGroup, error) {
+	r, err := b.groups().Get(ctx, name, excluded)
+	return scimGroup(r), err //nolint:wrapcheck // the core's errors are the contract's
+}
+
+func (b scimBinding) Groups(ctx context.Context, q accessapi.SCIMListRequest) (accessapi.SCIMGroupList, error) {
+	res, err := b.groups().List(ctx, scimListRequest(q))
+	if err != nil {
+		return accessapi.SCIMGroupList{}, err //nolint:wrapcheck // the core's errors are the contract's
+	}
+	out := accessapi.SCIMGroupList{
+		Groups:       make([]accessapi.SCIMGroup, 0, len(res.Resources)),
+		TotalResults: res.TotalResults, StartIndex: res.StartIndex, ItemsPerPage: res.ItemsPerPage,
+	}
+	for _, r := range res.Resources {
+		out.Groups = append(out.Groups, scimGroup(r))
+	}
+	return out, nil
+}
+
+func (b scimBinding) ReplaceGroup(ctx context.Context, name string, g accessapi.SCIMGroup) (accessapi.SCIMGroup, error) {
+	r, err := b.groups().Replace(ctx, name, scimGroupResource(g))
+	return scimGroup(r), err //nolint:wrapcheck // the core's errors are the contract's
+}
+
+func (b scimBinding) PatchGroup(ctx context.Context, name string, ops []accessapi.SCIMPatchOp) error {
+	_, _, err := b.groups().Patch(ctx, name, scimOperations(ops))
+	return err //nolint:wrapcheck // the core's errors are the contract's
+}
+
+func (b scimBinding) DeleteGroup(ctx context.Context, name string) error {
+	return b.groups().Delete(ctx, name) //nolint:wrapcheck // the core's errors are the contract's
+}
+
+// scimGroupResource is a contract group as the resource the core reads: the
+// members that were sent, under their SCIM names.
+func scimGroupResource(g accessapi.SCIMGroup) scim.Resource {
+	r := scim.Resource{}
+	for name, value := range map[string]*string{
+		"id": g.ID, "displayName": g.DisplayName, "description": g.Description, "externalId": g.ExternalID,
+	} {
+		if value != nil {
+			r[name] = *value
+		}
+	}
+	if g.Members != nil {
+		members := make([]any, 0, len(*g.Members))
+		for _, m := range *g.Members {
+			members = append(members, map[string]any{"value": m.Value})
+		}
+		r["members"] = members
+	}
+	return r
+}
+
+// scimGroup is a resource the core returned as the contract's group. A
+// member the resource lacks stays nil.
+func scimGroup(r scim.Resource) accessapi.SCIMGroup {
+	var g accessapi.SCIMGroup
+	for name, to := range map[string]**string{
+		"id": &g.ID, "displayName": &g.DisplayName, "description": &g.Description, "externalId": &g.ExternalID,
+	} {
+		if value, ok := r[name].(string); ok {
+			*to = &value
+		}
+	}
+	if list, ok := r["members"].([]any); ok {
+		members := make([]accessapi.SCIMMember, 0, len(list))
+		for _, e := range list {
+			m, _ := e.(map[string]any)
+			value, _ := m["value"].(string)
+			display, _ := m["display"].(string)
+			members = append(members, accessapi.SCIMMember{Value: value, Display: display})
+		}
+		g.Members = &members
+	}
+	return g
 }

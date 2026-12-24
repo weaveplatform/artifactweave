@@ -39,6 +39,16 @@ var scimSeededUsers = []string{
 	"scim-read", "scim-put-admin", "scim-put-token", "scim-patch-admin", "scim-patch-token", "scim-del-admin", "scim-del-token",
 }
 
+// scimSeededGroups are the groups the SCIM group rows read, change and
+// delete, each row that changes one with its own; scimAdminGroup is the one
+// with administrator privileges.
+var scimSeededGroups = []string{
+	"scim-g-read", "scim-g-put-admin", "scim-g-put-token", "scim-g-patch-admin", "scim-g-patch-token", "scim-g-del-admin",
+	"scim-g-del-token", scimAdminGroup,
+}
+
+const scimAdminGroup = "scim-g-admins"
+
 // seedSCIMFixture seeds what the SCIM rows read and write. The discovery
 // rows need nothing stored.
 func seedSCIMFixture(t *testing.T, db RouterStore) {
@@ -49,6 +59,15 @@ func seedSCIMFixture(t *testing.T, db RouterStore) {
 			InternalPasswordDisabled: true,
 		}
 		if err := db.Users().Create(t.Context(), u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range scimSeededGroups {
+		g := accesstest.Group{Name: name, Realm: "internal", Members: []string{"scim-read"}}
+		// Every write to a group with administrator privileges is refused
+		// (research 45 SR-12); its member is seeded for nothing else.
+		g.AdminPrivileges = name == scimAdminGroup
+		if err := db.Groups().Create(t.Context(), g); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -79,7 +98,8 @@ func scimStatusRows() []statusCase {
 	rows = append(rows, statusCase{
 		"GET " + base + "/Schemas/{schemaId}", base + "/Schemas/urn:example:none", "admin", "", 404,
 	})
-	return append(rows, scimUserStatusRows()...)
+	rows = append(rows, scimUserStatusRows()...)
+	return append(rows, scimGroupStatusRows()...)
 }
 
 // scimUserStatusRows covers the six user operations (SCIM-04). Each admits
@@ -173,6 +193,116 @@ func scimUserStatusRows() []statusCase {
 		{del, users + "/scim-none", "tok-identities-w", "", 403},
 		{del, users + "/admin", "tok-identities-d", "", 403},
 		{del, users + "/anonymous", "admin", "", 403},
+	}
+}
+
+// scimGroupStatusRows covers the six group operations (SCIM-05), admitted
+// and refused as the user operations are. The rest are the refusals of
+// research 45 SR-05 (a rename), SR-12 (every write to a group with
+// administrator privileges), SR-13, SR-14 (a member that names no user)
+// and SR-15; a group PATCH answers 204 (SR-15).
+func scimGroupStatusRows() []statusCase {
+	const (
+		list   = "GET /access/api/v1/scim/v2/Groups"
+		post   = "POST /access/api/v1/scim/v2/Groups"
+		get    = "GET /access/api/v1/scim/v2/Groups/{groupName}"
+		put    = "PUT /access/api/v1/scim/v2/Groups/{groupName}"
+		patch  = "PATCH /access/api/v1/scim/v2/Groups/{groupName}"
+		del    = "DELETE /access/api/v1/scim/v2/Groups/{groupName}"
+		groups = "/access/api/v1/scim/v2/Groups"
+		read   = groups + "/scim-g-read"
+		none   = groups + "/scim-g-none"
+		admins = groups + "/" + scimAdminGroup
+	)
+	group := func(name string, members ...string) string {
+		list := make([]string, 0, len(members))
+		for _, m := range members {
+			list = append(list, `{"value":"`+m+`"}`)
+		}
+		return `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:Group"],"displayName":"` + name +
+			`","members":[` + strings.Join(list, ",") + `]}`
+	}
+	operations := func(op string) string {
+		return `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[` + op + `]}`
+	}
+	add := operations(`{"op":"add","path":"members","value":[{"value":"scim-read"}]}`)
+	describe := operations(`{"op":"replace","path":"description","value":"changed"}`)
+	return []statusCase{
+		{list, groups, "admin", "", 200},
+		{list, groups + "?filter=displayName%20eq%20%22scim-g-read%22&count=1", "tok-identities-r", "", 200},
+		{list, groups, "tok-identities-w", "", 403},
+		{list, groups, "tok-identities-d", "", 403},
+		{list, groups, "user", "", 403},
+		{list, groups, "", "", 401},
+		{list, groups + "?filter=displayName%20eq", "admin", "", 400},
+		{list, groups + "?filter=shoeSize%20eq%209", "tok-identities-r", "", 400},
+
+		{post, groups, "admin", group("scim-g-made-by-admin"), 201},
+		{post, groups, "tok-identities-w", group("scim-g-made-by-token", "scim-read"), 201},
+		{post, groups, "tok-identities-r", group("scim-g-refused-r"), 403},
+		{post, groups, "tok-identities-d", group("scim-g-refused-d"), 403},
+		{post, groups, "user", group("scim-g-refused-user"), 403},
+		{post, groups, "", group("scim-g-refused-nobody"), 401},
+		{post, groups, "tok-identities-w", group("scim-g-read"), 409},
+		{post, groups, "admin", `{"members":[]}`, 400},
+		{post, groups, "tok-identities-w", group("scim-g-ghosts", "scim-none"), 400},
+
+		{get, read, "admin", "", 200},
+		{get, read + "?excludedAttributes=members", "tok-identities-r", "", 200},
+		{get, admins, "tok-identities-r", "", 200},
+		{get, read, "tok-identities-w", "", 403},
+		{get, read, "tok-identities-d", "", 403},
+		{get, read, "user", "", 403},
+		{get, read, "", "", 401},
+		{get, none, "admin", "", 404},
+		{get, groups + "/SCIM-G-READ", "tok-identities-r", "", 404},
+		{get, none, "tok-identities-w", "", 403},
+
+		{put, groups + "/scim-g-put-admin", "admin", group("scim-g-put-admin"), 200},
+		{put, groups + "/scim-g-put-token", "tok-identities-w", group("scim-g-put-token", "scim-read", "user"), 200},
+		{put, read, "tok-identities-r", group("scim-g-read"), 403},
+		{put, read, "tok-identities-d", group("scim-g-read"), 403},
+		{put, read, "user", group("scim-g-read"), 403},
+		{put, read, "", group("scim-g-read"), 401},
+		{put, none, "admin", group("scim-g-none"), 404},
+		{put, none, "tok-identities-r", group("scim-g-none"), 403},
+		{put, read, "tok-identities-w", group("scim-g-renamed", "scim-read"), 400},
+		{put, read, "tok-identities-w", group("scim-g-read", "scim-none"), 400},
+		{put, admins, "tok-identities-w", group(scimAdminGroup, "scim-read"), 403},
+
+		{patch, groups + "/scim-g-patch-admin", "admin", add, 204},
+		{patch, groups + "/scim-g-patch-token", "tok-identities-w", operations(`{"op":"remove","path":"members[value eq \"scim-read\"]"}`), 204},
+		{patch, read, "tok-identities-r", add, 403},
+		{patch, read, "tok-identities-d", add, 403},
+		{patch, read, "user", add, 403},
+		{patch, read, "", add, 401},
+		{patch, none, "admin", add, 404},
+		{patch, none, "tok-identities-d", add, 403},
+		{patch, read, "tok-identities-w", operations(`{"op":"replace","path":"shoeSize","value":9}`), 400},
+		{patch, read, "tok-identities-w", operations(`{"op":"add","path":"members","value":[{"value":"scim-none"}]}`), 400},
+		{patch, read, "tok-identities-w", operations(`{"op":"replace","path":"displayName","value":"scim-g-renamed"}`), 400},
+		{patch, admins, "tok-identities-w", add, 403},
+		{patch, admins, "admin", describe, 403},
+
+		{del, groups + "/scim-g-del-admin", "admin", "", 204},
+		{del, groups + "/scim-g-del-token", "tok-identities-d", "", 204},
+		{del, read, "tok-identities-r", "", 403},
+		{del, read, "tok-identities-w", "", 403},
+		{del, read, "user", "", 403},
+		{del, read, "", "", 401},
+		{del, none, "admin", "", 404},
+		{del, none, "tok-identities-w", "", 403},
+		{del, admins, "tok-identities-d", "", 403},
+	}
+}
+
+// scimGroup seeds the group sg-{p} a SCIM matrix row reads, changes or
+// deletes, once for each principal, as scimUser does.
+func scimGroup(t *testing.T, f *matrixFixture, p string) {
+	t.Helper()
+	g := accesstest.Group{Name: strings.ToLower("sg-" + p), Realm: "internal"}
+	if err := f.db.Groups().Create(context.Background(), g); err != nil && !errors.Is(err, kernel.ErrConflict) {
+		t.Fatal(err)
 	}
 }
 

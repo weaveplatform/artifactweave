@@ -213,11 +213,11 @@ func TestAccSCIMScopeTokenMinting(t *testing.T) {
 }
 
 // TestAccSCIMErrorBody: every error under the SCIM base path has the SCIM
-// error body, on an operation that is served and on one still stubbed: the
-// profile is chosen by path, so the stubs answer in it too.
+// error body, on discovery and on a resource route: the profile is chosen
+// by path, not by handler.
 func TestAccSCIMErrorBody(t *testing.T) {
 	scimBackends(t, func(t *testing.T, w scimWorldT) {
-		served, stubbed := scimBase+"/ServiceProviderConfig", scimBase+"/Groups"
+		served, resource := scimBase+"/ServiceProviderConfig", scimBase+"/Groups"
 		rec := do(t, w.h, http.MethodGet, served, nil, "")
 		scimError(t, "served, no credentials", rec, http.StatusUnauthorized, "401", "Authentication is required")
 		if rec.Header().Get("WWW-Authenticate") == "" {
@@ -227,9 +227,11 @@ func TestAccSCIMErrorBody(t *testing.T) {
 			http.StatusForbidden, "403", "Forbidden")
 		scimError(t, "served, unknown schema", do(t, w.h, http.MethodGet, scimBase+"/Schemas/urn:example:none", w.admin, ""),
 			http.StatusNotFound, "404", "no such schema")
-		scimError(t, "stubbed, no credentials", do(t, w.h, http.MethodGet, stubbed, nil, ""),
+		scimError(t, "resource, no credentials", do(t, w.h, http.MethodGet, resource, nil, ""),
 			http.StatusUnauthorized, "401", "Authentication is required")
-		scimError(t, "stubbed, administrator", do(t, w.h, http.MethodGet, stubbed, w.admin, ""),
-			http.StatusNotImplemented, "501", "not implemented by artifactweave yet")
+		scimError(t, "resource, unknown group", do(t, w.h, http.MethodGet, resource+"/nobody", w.admin, ""),
+			http.StatusNotFound, "404", `no group is named "nobody"`)
+		scimError(t, "resource, method not allowed", do(t, w.h, http.MethodPost, resource+"/nobody", w.admin, ""),
+			http.StatusMethodNotAllowed, "405", "method not allowed: POST "+resource+"/nobody")
 	})
 }

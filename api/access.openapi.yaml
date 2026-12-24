@@ -4526,7 +4526,7 @@ paths:
       x-cost: expensive
   /api/v1/scim/v2/Groups:
     get:
-      description: Not implemented; answers 501 in the SCIM error body.
+      description: Returns one window of the groups the filter matches, in name order, with the count of every match. An administrator or a token scoped `system:identities:r` may call it. The filter is a SCIM filter (RFC 7644 section 3.4.2.2) over `id`, `displayName`, `description`, `externalId`, `members.value` and `members.display`; without one every group is returned. A group name is compared exactly, a member without regard to case. `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and at 0 or below returns no groups and the count. `excludedAttributes=members` leaves `members` out of each group.
       operationId: getScimGroups
       parameters:
         - description: Optional query parameter. SCIM filter expression that selects resources.
@@ -4555,7 +4555,16 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimGroupListResponse'
-          description: Not returned.
+          description: One window of the matching groups and the count of every match.
+          headers:
+            Link:
+              $ref: '#/components/headers/LinkNext'
+        '400':
+          content:
+            application/scim+json:
+              schema:
+                $ref: '#/components/schemas/ScimError'
+          description: The filter is malformed, names an attribute a group does not have, or is longer or nested deeper than allowed (`scimType` `invalidFilter`).
         '401':
           content:
             application/scim+json:
@@ -4570,20 +4579,12 @@ paths:
           description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '429':
           $ref: '#/components/responses/ScimTooManyRequests'
-        '501':
-          content:
-            application/scim+json:
-              schema:
-                $ref: '#/components/schemas/ScimError'
-          description: 'Always returned: SCIM provisioning is not implemented.'
         '503':
           $ref: '#/components/responses/ScimServiceUnavailable'
-      summary: List SCIM groups (not supported)
+      summary: List SCIM groups
       tags:
         - scim
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimgroups.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
       x-pagination: offset
@@ -4592,7 +4593,7 @@ paths:
         size: count
       x-pagination-next: link
     post:
-      description: Not implemented; answers 501 in the SCIM error body.
+      description: Creates a group with the members the body lists, without automatic joining and without administrator privileges. An administrator or a token scoped `system:identities:w` may call it. The body needs `displayName`, which becomes the name and the `id` of the group; each member is a username. An attribute the resource does not list is ignored, so no body gives a group administrator privileges. A name that exists answers 409 and changes nothing; a member that names no user refuses the whole request.
       operationId: createScimGroup
       requestBody:
         content:
@@ -4607,13 +4608,13 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimGroup'
-          description: Not returned.
+          description: The group was created; the body is the stored group.
         '400':
           content:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The body or a parameter is invalid.
+          description: The body is not a SCIM group, it lacks `displayName`, or a member names no user (`scimType` `invalidValue`).
         '401':
           content:
             application/scim+json:
@@ -4631,30 +4632,22 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: A resource with that name already exists.
+          description: A group with that name exists (`scimType` `uniqueness`).
         '429':
           $ref: '#/components/responses/ScimTooManyRequests'
-        '501':
-          content:
-            application/scim+json:
-              schema:
-                $ref: '#/components/schemas/ScimError'
-          description: 'Always returned: SCIM provisioning is not implemented.'
         '503':
           $ref: '#/components/responses/ScimServiceUnavailable'
-      summary: Create a SCIM group (not supported)
+      summary: Create a SCIM group
       tags:
         - scim
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/createscimgroup.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - body:/displayName
       x-cost: expensive
   /api/v1/scim/v2/Groups/{groupName}:
     delete:
-      description: Not implemented; answers 501 in the SCIM error body.
+      description: Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays.
       operationId: deleteScimGroup
       parameters:
         - description: Required path parameter. Name of the SCIM group.
@@ -4665,7 +4658,7 @@ paths:
             type: string
       responses:
         '204':
-          description: Not returned.
+          description: The group was deleted.
         '401':
           content:
             application/scim+json:
@@ -4677,35 +4670,27 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The caller is not an administrator and holds no token scoped `system:identities:d`.
+          description: The caller is not an administrator and holds no token scoped `system:identities:d`, or the group has administrator privileges.
         '404':
           content:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The named resource does not exist.
+          description: No group has that name.
         '429':
           $ref: '#/components/responses/ScimTooManyRequests'
-        '501':
-          content:
-            application/scim+json:
-              schema:
-                $ref: '#/components/schemas/ScimError'
-          description: 'Always returned: SCIM provisioning is not implemented.'
         '503':
           $ref: '#/components/responses/ScimServiceUnavailable'
-      summary: Delete a SCIM group (not supported)
+      summary: Delete a SCIM group
       tags:
         - scim
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/deletescimgroup.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - path:groupName
       x-cost: expensive
     get:
-      description: Not implemented; answers 501 in the SCIM error body.
+      description: Returns the group with that exact name and its members. An administrator or a token scoped `system:identities:r` may call it. Every group is readable, a group with administrator privileges included. `excludedAttributes=members` leaves `members` out.
       operationId: getScimGroupByName
       parameters:
         - description: Required path parameter. Name of the SCIM group.
@@ -4725,7 +4710,7 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimGroup'
-          description: Not returned.
+          description: The group.
         '401':
           content:
             application/scim+json:
@@ -4743,27 +4728,19 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The named resource does not exist.
+          description: No group has that name.
         '429':
           $ref: '#/components/responses/ScimTooManyRequests'
-        '501':
-          content:
-            application/scim+json:
-              schema:
-                $ref: '#/components/schemas/ScimError'
-          description: 'Always returned: SCIM provisioning is not implemented.'
         '503':
           $ref: '#/components/responses/ScimServiceUnavailable'
-      summary: Get a SCIM group (not supported)
+      summary: Get a SCIM group
       tags:
         - scim
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimgroupbyname.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
     patch:
-      description: Not implemented; answers 501 in the SCIM error body.
+      description: Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
       operationId: patchScimGroup
       parameters:
         - description: Required path parameter. Name of the SCIM group.
@@ -4785,15 +4762,15 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimGroup'
-          description: Not returned.
+          description: Never answered. The 7.x definition declares it beside 204, so it stays declared for a client generated from either; every successful PATCH answers 204.
         '204':
-          description: Not returned.
+          description: The operations were applied, or changed nothing.
         '400':
           content:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The body or a parameter is invalid.
+          description: An operation is malformed (`scimType` `invalidSyntax`, `invalidPath`, `invalidValue` or `noTarget`), a member names no user (`invalidValue`), or the request renames the group (`mutability`).
         '401':
           content:
             application/scim+json:
@@ -4805,35 +4782,27 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The caller is not an administrator and holds no token scoped `system:identities:w`.
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`, or the group has administrator privileges.
         '404':
           content:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The named resource does not exist.
+          description: No group has that name.
         '429':
           $ref: '#/components/responses/ScimTooManyRequests'
-        '501':
-          content:
-            application/scim+json:
-              schema:
-                $ref: '#/components/schemas/ScimError'
-          description: 'Always returned: SCIM provisioning is not implemented.'
         '503':
           $ref: '#/components/responses/ScimServiceUnavailable'
-      summary: Patch a SCIM group (not supported)
+      summary: Patch a SCIM group
       tags:
         - scim
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/patchscimgroup.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - path:groupName
       x-cost: expensive
     put:
-      description: Not implemented; answers 501 in the SCIM error body.
+      description: Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
       operationId: updateScimGroup
       parameters:
         - description: Required path parameter. Name of the SCIM group.
@@ -4855,13 +4824,13 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimGroup'
-          description: Not returned.
+          description: The group as it is stored after the change.
         '400':
           content:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The body or a parameter is invalid.
+          description: The body is not a SCIM group or a member names no user (`scimType` `invalidValue`), or `displayName` or `id` is not the name in the path (`scimType` `mutability`).
         '401':
           content:
             application/scim+json:
@@ -4873,29 +4842,21 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The caller is not an administrator and holds no token scoped `system:identities:w`.
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`, or the group has administrator privileges.
         '404':
           content:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The named resource does not exist.
+          description: No group has that name.
         '429':
           $ref: '#/components/responses/ScimTooManyRequests'
-        '501':
-          content:
-            application/scim+json:
-              schema:
-                $ref: '#/components/schemas/ScimError'
-          description: 'Always returned: SCIM provisioning is not implemented.'
         '503':
           $ref: '#/components/responses/ScimServiceUnavailable'
-      summary: Replace a SCIM group (not supported)
+      summary: Replace a SCIM group
       tags:
         - scim
-        - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/updatescimgroup.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - path:groupName
@@ -9875,7 +9836,7 @@ components:
           type: array
       type: object
     ScimGroupListResponse:
-      description: A SCIM 2.0 list response of groups (RFC 7644). Not supported.
+      description: A SCIM 2.0 list response of groups (RFC 7644).
       properties:
         Resources:
           description: Optional within this object. Groups on this page.

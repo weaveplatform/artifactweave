@@ -1,7 +1,8 @@
 // Package scim holds the rules of SCIM 2.0 provisioning (RFC 7643, RFC
 // 7644): who may call it, what it tells a client about itself, the engine
 // that reads the two small languages a provisioning client sends, the list
-// filter and the PATCH path, and what each user operation does. Research 45
+// filter and the PATCH path, and what each user and group operation does.
+// Research 45
 // (docs/research/45-scim-provisioning.md) is its contract.
 //
 // # Role
@@ -54,6 +55,13 @@
 //     write changes an administrator, an effective administrator, admin or
 //     anonymous (SR-12); that is decided inside the write's transaction,
 //     after the caller is admitted again.
+//   - Groups: Create, Get, List, Replace, Patch and Delete (research 45
+//     SR-05 and SR-12 to SR-20). A group is named exactly and cannot be
+//     renamed. A replace sets the members exactly, whoever added them
+//     (owner decision 42); every member change goes through one function,
+//     which writes through identity.Service alone. Every write to a group
+//     with administrator privileges is refused, and no write sets them
+//     (owner decision 46), decided inside the write's transaction.
 //   - ListRequest, ListResult and DefinitionsOf: the list window (SR-13)
 //     and the definitions of a resource type read from its schema, shared
 //     by the user and the group rules.
@@ -88,6 +96,7 @@
 // # Status
 //
 // Authorization and discovery (SCIM-02), the filter and PATCH engine
-// (SCIM-03) and the user rules (SCIM-04) are implemented. The group rules
-// follow in P22.
+// (SCIM-03), the user rules (SCIM-04) and the group rules (SCIM-05) are
+// implemented. The consequences of these writes, such as revoking tokens
+// and staging events, follow in P22.
 package scim
