@@ -26,6 +26,8 @@ root with `GOWORK=off` and the recorded Go version. These campaigns used `GOMAXP
 | `FuzzParseVersion` | `internal/federation/core/peer` | Protocol version parsing | Accepted components fit nine digits and round-trip. Refusals wrap `ErrVersion`. |
 | `FuzzPairingTokenParse` | `internal/federation/core/pairing` | Pairing token decoding, verification and signing | Accepted claims are complete and survive re-signing. Verification checks the named key and signature. |
 | `FuzzReadFrame` | `internal/workers/adapters/sandbox` | Worker pipe frame decoding and encoding | Oversized lengths consume only the prefix, clean EOF is distinct from protocol failure and re-encoded frames are stable. |
+| `FuzzSCIMFilter` | `internal/access/core/scim` | SCIM filter parsing, type checks and matching | Nothing over the length bound is accepted, every refusal is a 400 `invalidFilter`, and an accepted filter matches every fixture resource without panicking. |
+| `FuzzSCIMPatch` | `internal/access/core/scim` | SCIM PATCH parsing and application | The input resource is unchanged after `Apply`, no accepted result holds a multi-valued attribute over the member bound, and refusals have the documented classes. |
 
 ## Campaigns
 
@@ -43,6 +45,8 @@ root with `GOWORK=off` and the recorded Go version. These campaigns used `GOMAXP
 | `FuzzParseVersion` | pass | 37915080 | 10m | `3db899c34` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzParseVersion$' -fuzztime 10m ./internal/federation/core/peer` | none |
 | `FuzzPairingTokenParse` | pass | 27312470 | 10m | `3db899c34` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzPairingTokenParse$' -fuzztime 10m ./internal/federation/core/pairing` | none |
 | `FuzzReadFrame` | pass | 2002441 | 10m | `3db899c34` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzReadFrame$' -fuzztime 10m ./internal/workers/adapters/sandbox` | fixed in this pull request (truncated frame classification, `TestUnitProtocolRefusesMalformedFrames`) |
+| `FuzzSCIMFilter` | pass | 11395382 | 10m | `77c6107cd` + SCIM-03 | go1.27.5 | `go test -run '^$' -fuzz '^FuzzSCIMFilter$' -fuzztime 10m ./internal/access/core/scim` | none |
+| `FuzzSCIMPatch` | pass | 14411372 | 10m | `77c6107cd` + SCIM-03 | go1.27.5 | `go test -run '^$' -fuzz '^FuzzSCIMPatch$' -fuzztime 10m ./internal/access/core/scim` | none |
 
 The six decoder campaigns ran on 2026-12-10. The five peer logs identify
 `3db899c34965e8d5bec6422379013864d7c597a0` and Go 1.27.3 on darwin/arm64.
@@ -54,3 +58,9 @@ stopped because Go could not create its cache directory.
 The frame fix preceded the campaign. `TestUnitProtocolRefusesMalformedFrames`
 checks that an incomplete body reports `ErrProtocol` and `io.ErrUnexpectedEOF`.
 Only a clean end between frames reports `io.EOF`.
+
+The two SCIM campaigns ran on 2026-12-23 with `GOMAXPROCS=2` on darwin/arm64, on the
+tree of the change that adds the targets
+([SCIM-03](https://github.com/weaveplatform/artifactweave/issues/2686)); the commit
+named is its parent. `FuzzSCIMFilter` ended `ok` in 600.624s and `FuzzSCIMPatch` in
+600.385s, and neither wrote a failing input.

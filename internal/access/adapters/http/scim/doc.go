@@ -1,5 +1,5 @@
-// Package scim will serve the SCIM endpoints: discovery, users, groups,
-// filters, pagination and PATCH.
+// Package scim serves the SCIM endpoints: discovery, the user operations
+// and the group operations.
 //
 // # Role
 //
@@ -7,13 +7,16 @@
 //
 // # Inputs
 //
-// None yet. Planned: SCIM requests from provisioning clients (plan P22, task
-// 1).
+// SCIM requests from provisioning clients (plan P22, task 1), decoded by the
+// generated strict server, and the SCIM contract of access/api.
 //
 // # Outputs
 //
-// None yet. Planned (target layout, "Full package tree"): SCIM responses over
-// access/core/scim.
+// SCIM responses in application/scim+json. Every handler admits the caller
+// before it reads anything, so a refused caller does not learn whether a
+// user or a group exists; a request body's unknown members, a password
+// among them, stop here. Errors leave in the SCIM error body (research 45
+// SR-04).
 //
 // # References
 //
@@ -32,5 +35,6 @@
 //
 // # Status
 //
-// Placeholder: implemented by P22.
+// Discovery (SCIM-02), the user operations (SCIM-04) and the group
+// operations (SCIM-05) are implemented: all sixteen SCIM operations.
 package scim

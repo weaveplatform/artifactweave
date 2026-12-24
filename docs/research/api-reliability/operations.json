@@ -798,34 +798,46 @@
     "route": "DELETE /access/api/v1/scim/v2/Groups/{groupName}",
     "spec": "access.openapi.yaml",
     "operation_id": "deleteScimGroup",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:groupName",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:groupName: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "DELETE /access/api/v1/scim/v2/Users/{username}",
     "spec": "access.openapi.yaml",
     "operation_id": "deleteScimUser",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:username",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:username: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -4020,148 +4032,217 @@
     "route": "GET /access/api/v1/scim/v2/Groups",
     "spec": "access.openapi.yaml",
     "operation_id": "getScimGroups",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Returns one window of the groups the filter matches, in name order, with the count of every match. An administrator or a token scoped `system:identities:r` may call it. The filter is a SCIM filter (RFC 7644 section 3.4.2.2) over `id`, `displayName`, `description`, `externalId`, `members.value` and `members.display`; without one every group is returned. A group name is compared exactly, a member without regard to case. `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and at 0 or below returns no groups and the count. `excludedAttributes=members` leaves `members` out of each group.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/scim+json.Resources[]",
       "200 application/scim+json.schemas[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position startIndex, size count, next link); identity: legacy full lists keep their complete contracts; users, groups, locked users, permissions and tokens are written from store pages; configuration lists collect; source contract declares paged variants",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /access/api/v1/scim/v2/Groups/{groupName}",
     "spec": "access.openapi.yaml",
     "operation_id": "getScimGroupByName",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Returns the group with that exact name and its members. An administrator or a token scoped `system:identities:r` may call it. Every group is readable, a group with administrator privileges included. `excludedAttributes=members` leaves `members` out.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "response_collections": [
+      "200 application/scim+json.members[]",
+      "200 application/scim+json.schemas[]"
+    ],
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /access/api/v1/scim/v2/ResourceTypes",
     "spec": "access.openapi.yaml",
     "operation_id": "getScimResourceTypes",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Returns the SCIM resource types, User and Group. For administrators and tokens scoped `system:identities:r`.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/scim+json.Resources[]",
       "200 application/scim+json.schemas[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the list is the two resource types the server defines, User and Group, compiled into the binary; nothing is read from a store; identity: legacy full lists keep their complete contracts; users, groups, locked users, permissions and tokens are written from store pages; configuration lists collect; source contract declares paged variants",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /access/api/v1/scim/v2/Schemas",
     "spec": "access.openapi.yaml",
     "operation_id": "getScimSchemas",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Returns the SCIM schema definitions of the User and Group resources. For administrators and tokens scoped `system:identities:r`.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "response_collections": [
+      "200 application/json.Resources[]",
+      "200 application/json.schemas[]"
+    ],
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the list is the two schema definitions the server defines, User and Group, compiled into the binary; nothing is read from a store; identity: legacy full lists keep their complete contracts; users, groups, locked users, permissions and tokens are written from store pages; configuration lists collect; source contract declares paged variants",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /access/api/v1/scim/v2/Schemas/{schemaId}",
     "spec": "access.openapi.yaml",
     "operation_id": "getScimSchemaById",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Returns one SCIM schema definition by its URN. For administrators and tokens scoped `system:identities:r`.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "response_collections": [
+      "200 application/json.attributes[]",
+      "200 application/json.schemas[]"
+    ],
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /access/api/v1/scim/v2/ServiceProviderConfig",
     "spec": "access.openapi.yaml",
     "operation_id": "getScimServiceProviderConfig",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Returns what the SCIM endpoint supports. For administrators and tokens scoped `system:identities:r`.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "response_collections": [
+      "200 application/scim+json.authenticationSchemes[]",
+      "200 application/scim+json.schemas[]"
+    ],
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /access/api/v1/scim/v2/Users",
     "spec": "access.openapi.yaml",
     "operation_id": "getScimUsers",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Returns one window of the users the filter matches, in username order, with the count of every match. An administrator or a token scoped `system:identities:r` may call it. The filter is a SCIM filter (RFC 7644 section 3.4.2.2) over `id`, `userName`, `active`, `emails.value`, `emails.primary` and `groups.value`; without one every user is returned. `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and at 0 or below returns no users and the count. `excludedAttributes=groups` leaves `groups` out of each user. Administrators and built-in users are listed like any other user.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/scim+json.Resources[]",
       "200 application/scim+json.schemas[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position startIndex, size count, next link); identity: legacy full lists keep their complete contracts; users, groups, locked users, permissions and tokens are written from store pages; configuration lists collect; source contract declares paged variants",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /access/api/v1/scim/v2/Users/{username}",
     "spec": "access.openapi.yaml",
     "operation_id": "getScimUserByUsername",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Returns one user, found by username in any letter case. An administrator or a token scoped `system:identities:r` may call it. Every user is readable, administrators and built-in users included. `excludedAttributes=groups` leaves `groups` out.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "response_collections": [
+      "200 application/scim+json.emails[]",
+      "200 application/scim+json.groups[]",
+      "200 application/scim+json.schemas[]"
+    ],
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -16769,34 +16850,55 @@
     "route": "PATCH /access/api/v1/scim/v2/Groups/{groupName}",
     "spec": "access.openapi.yaml",
     "operation_id": "patchScimGroup",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:groupName",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on path:groupName: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "response_collections": [
+      "200 application/scim+json.members[]",
+      "200 application/scim+json.schemas[]"
+    ],
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "PATCH /access/api/v1/scim/v2/Users/{username}",
     "spec": "access.openapi.yaml",
     "operation_id": "patchScimUser",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq \"work\"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:username",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on path:username: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "response_collections": [
+      "200 application/scim+json.emails[]",
+      "200 application/scim+json.groups[]",
+      "200 application/scim+json.schemas[]"
+    ],
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -18017,34 +18119,55 @@
     "route": "POST /access/api/v1/scim/v2/Groups",
     "spec": "access.openapi.yaml",
     "operation_id": "createScimGroup",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Creates a group with the members the body lists, without automatic joining and without administrator privileges. An administrator or a token scoped `system:identities:w` may call it. The body needs `displayName`, which becomes the name and the `id` of the group; each member is a username. An attribute the resource does not list is ignored, so no body gives a group administrator privileges. A name that exists answers 409 and changes nothing; a member that names no user refuses the whole request.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/displayName",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on body:/displayName: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "response_collections": [
+      "201 application/scim+json.members[]",
+      "201 application/scim+json.schemas[]"
+    ],
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /access/api/v1/scim/v2/Users",
     "spec": "access.openapi.yaml",
     "operation_id": "createScimUser",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/userName",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on body:/userName: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "response_collections": [
+      "201 application/scim+json.emails[]",
+      "201 application/scim+json.groups[]",
+      "201 application/scim+json.schemas[]"
+    ],
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -25822,34 +25945,55 @@
     "route": "PUT /access/api/v1/scim/v2/Groups/{groupName}",
     "spec": "access.openapi.yaml",
     "operation_id": "updateScimGroup",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:groupName",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:groupName: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "response_collections": [
+      "200 application/scim+json.members[]",
+      "200 application/scim+json.schemas[]"
+    ],
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "PUT /access/api/v1/scim/v2/Users/{username}",
     "spec": "access.openapi.yaml",
     "operation_id": "updateScimUser",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501 in the Access error envelope.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:username",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:username: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "response_collections": [
+      "200 application/scim+json.emails[]",
+      "200 application/scim+json.groups[]",
+      "200 application/scim+json.schemas[]"
+    ],
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {

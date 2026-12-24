@@ -62,6 +62,14 @@
 //     of ExternalKinds) as a principal, and whether any provider is enabled;
 //     ExternalEnabledFunc adapts the latter for optional hooks (P21,
 //     research 44).
+//   - SCIM: SCIM 2.0 provisioning (P22, research 45): Authorize admits a
+//     caller by the system:identities scopes, and ServiceProviderConfig,
+//     ResourceTypes, Schemas and Schema are the discovery documents, as
+//     SCIMServiceProviderConfig, SCIMResourceType and SCIMSchema values.
+//     SCIMUsers, which it embeds, is the six user operations over SCIMUser,
+//     SCIMUserList, SCIMListRequest and SCIMPatchOp. SCIMGroups, which it
+//     embeds as well, is the six group operations over SCIMGroup,
+//     SCIMGroupList and SCIMMember.
 //   - Decider: the permission questions about one request's subject.
 //     RepoVisibility, an intersection of RepoSets, is its VisibleRepos
 //     answer: the repositories IsRepoVisible admits, described for a

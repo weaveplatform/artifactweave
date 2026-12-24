@@ -45,6 +45,8 @@ var fuzzOwners = map[string]string{
 	"internal/artifacts/core/layout/fuzz_test.go:FuzzLayoutCompile":                 "three-OS Go test matrix (seed corpus)",
 	"internal/artifacts/core/layout/fuzz_test.go:FuzzLayoutTranslate":               "three-OS Go test matrix (seed corpus)",
 	"internal/artifacts/core/aql/fuzz_test.go:FuzzAQLParse":                         "three-OS Go test matrix (seed corpus)",
+	"internal/access/core/scim/fuzz_test.go:FuzzSCIMFilter":                         "three-OS Go test matrix (seed corpus)",
+	"internal/access/core/scim/fuzz_test.go:FuzzSCIMPatch":                          "three-OS Go test matrix (seed corpus)",
 	"internal/artifacts/core/item/archive_fuzz_test.go:FuzzExplode":                 "three-OS Go test matrix (seed corpus)",
 	"internal/platform/archive/fuzz_test.go:FuzzArchiveClean":                       "three-OS Go test matrix (seed corpus)",
 	"internal/platform/archive/fuzz_test.go:FuzzArchiveScan":                        "three-OS Go test matrix (seed corpus)",

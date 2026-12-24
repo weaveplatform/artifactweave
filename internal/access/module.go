@@ -18,16 +18,25 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
+	"github.com/weaveplatform/artifactweave/internal/platform/instance"
+	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 )
 
 // Store is the access data the bindings read and write: the access ports,
-// the settings that hold the anonymous access switch and the configuration
-// documents that hold the LDAP connections. The application passes its
-// composite store. Every call joins the transaction ctx carries.
+// the settings that hold the anonymous access switch, the configuration
+// documents that hold the LDAP connections, and the instance and event
+// stores the identity service of the SCIM binding is built over. The
+// application passes its composite store. Every call joins the transaction
+// ctx carries.
 type Store interface {
 	port.Store
+	// Instance and Events complete identitycore.Store, which the SCIM
+	// binding's identity service needs whole although SCIM records no
+	// failed sign-in.
+	Instance() instance.InstanceStore
+	Events() outbox.EventStore
 	// Settings holds the anonymous access switch, which AnonymousAccess
 	// reads and writes and the authorizer reads.
 	Settings() settings.SettingsStore
@@ -148,6 +157,9 @@ func New(d Deps) (*Module, error) {
 			Enabled: d.Authenticator.MFAEnabled(), Failed: d.Authenticator.RecordFailedCode,
 		}
 		m.api.MFA = mfaStatus{m: m.mfa}
+		// Bound only with an authenticator: SCIM admits nobody it cannot
+		// recheck, so without one the routes answer as unimplemented.
+		m.api.SCIM = SCIMOf(d.Store, m.api.Authenticator, m.api.Authorizer)
 	}
 	if d.Tokens != nil {
 		m.api.TokenKeys = tokenKeys{svc: d.Tokens}
@@ -365,6 +377,12 @@ func LDAPGroupSettingsOf(st Store, external accessapi.ExternalIdentities) access
 // CrowdSettingsOf returns the Crowd settings binding over st alone, for the
 // same callers as LDAPSettingsOf.
 func CrowdSettingsOf(st Store) accessapi.CrowdSettings { return crowdSettings{st: st} }
+
+// SCIMOf returns the SCIM binding over st, the authenticator that rechecks a
+// caller inside a write and the authorizer that reads its scopes.
+func SCIMOf(st Store, auth accessapi.Authenticator, az accessapi.Authorizer) accessapi.SCIM {
+	return newSCIMBinding(st, auth, az)
+}
 
 // SAMLSettingsOf returns the SAML settings binding over st alone, for the
 // same callers as LDAPSettingsOf.

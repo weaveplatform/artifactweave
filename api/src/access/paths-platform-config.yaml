@@ -7,6 +7,42 @@
 # (administration-jfrog-platform-rest-apis and administration-jfrog-platform-aws-iam-api
 # families); the prose is ours.
 components:
+  responses:
+    ScimServiceUnavailable:
+      description: >-
+        Admission or restriction storage is briefly unavailable; the body carries the SCIM error
+        body. Wait for `Retry-After` before retrying. `RateLimit` and `RateLimit-Policy` are
+        present when the answer follows admission.
+      x-artifactweave-extension: true
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+        RateLimit:
+          $ref: '#/components/headers/RateLimit'
+        RateLimit-Policy:
+          $ref: '#/components/headers/RateLimitPolicy'
+      content:
+        application/scim+json:
+          schema:
+            $ref: '#/components/schemas/ScimError'
+    ScimTooManyRequests:
+      description: >-
+        A request limit refused the request: a rate allowance or a concurrency permit; the body
+        carries the SCIM error body. Wait for `Retry-After` before retrying. `RateLimit` and
+        `RateLimit-Policy` report the allowance; they are absent when the process's concurrency
+        permits refused the request before any allowance was evaluated.
+      x-artifactweave-extension: true
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+        RateLimit:
+          $ref: '#/components/headers/RateLimit'
+        RateLimit-Policy:
+          $ref: '#/components/headers/RateLimitPolicy'
+      content:
+        application/scim+json:
+          schema:
+            $ref: '#/components/schemas/ScimError'
   schemas:
     AwsIamRoleAssignment:
       description: Maps one user to the AWS IAM role their AWS credentials must assume. Not supported.
@@ -774,41 +810,80 @@ components:
       - certificate
       - service_provider_name
       type: object
+    ScimError:
+      description: A SCIM 2.0 error response (RFC 7644 section 3.12).
+      properties:
+        detail:
+          description: Optional within this object. Human-readable explanation of the error.
+          type: string
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the message, always `urn:ietf:params:scim:api:messages:2.0:Error`.
+          items:
+            type: string
+          type: array
+        scimType:
+          description: Optional within this object. SCIM detail error keyword, present only when the error has one. One
+            of `invalidFilter`, `invalidPath`, `noTarget`, `invalidValue`, `invalidSyntax`, `mutability`, `tooMany` and
+            `uniqueness`.
+          type: string
+        status:
+          description: Optional within this object. HTTP status code of the response, as a string.
+          type: string
+      type: object
+    ScimGroup:
+      additionalProperties: true
+      description: A SCIM 2.0 group resource (RFC 7643 section 4.2). A request may carry other attributes, which are
+        ignored.
+      properties:
+        description:
+          description: Optional within this object. Description of the group.
+          type: string
+        displayName:
+          description: Optional within this object. Name of the group. Required when creating a group, and it cannot be
+            changed afterwards.
+          type: string
+        externalId:
+          description: Optional within this object. Identifier the provisioning client gives the group. Stored and
+            returned as sent.
+          type: string
+        id:
+          description: Optional within this object. SCIM identifier of the group, equal to its name. Ignored in a
+            request.
+          type: string
+        members:
+          description: Optional within this object. Members of the group.
+          items:
+            properties:
+              display:
+                description: Optional within this object. Display name of the member, equal to the username in a
+                  response. Ignored in a request.
+                type: string
+              value:
+                description: Optional within this object. Username of the member, matched without regard to case.
+                type: string
+            type: object
+          type: array
+        meta:
+          description: Optional within this object. SCIM resource metadata. Ignored in a request.
+          properties:
+            resourceType:
+              description: Optional within this object. SCIM resource type name, `Group`.
+              type: string
+          type: [object, "null"]
+          x-omitempty: true
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the resource.
+          items:
+            type: string
+          type: array
+      type: object
     ScimGroupListResponse:
-      description: A SCIM 2.0 list response of groups (RFC 7644). Not supported.
+      description: A SCIM 2.0 list response of groups (RFC 7644).
       properties:
         Resources:
           description: Optional within this object. Groups on this page.
           items:
-            properties:
-              description:
-                description: Optional within this object. Description of the group.
-                type: string
-              displayName:
-                description: Optional within this object. Name of the group.
-                type: string
-              id:
-                description: Optional within this object. SCIM identifier of the group, equal to its name.
-                type: string
-              members:
-                description: Optional within this object. Members of the group as SCIM member references.
-                items:
-                  type: object
-                type: array
-              meta:
-                description: Optional within this object. SCIM resource metadata.
-                properties:
-                  resourceType:
-                    description: Optional within this object. SCIM resource type name.
-                    type: string
-                type: [object, "null"]
-                x-omitempty: true
-              schemas:
-                description: Optional within this object. SCIM schema URNs of the resource.
-                items:
-                  type: string
-                type: array
-            type: object
+            $ref: '#/components/schemas/ScimGroup'
           type: array
         itemsPerPage:
           description: Optional within this object. Number of groups on this page.
@@ -825,17 +900,71 @@ components:
           description: Optional within this object. Number of groups that match the filter.
           type: integer
       type: object
-    ScimResource:
-      additionalProperties: true
-      description: A SCIM 2.0 resource or patch document (RFC 7643, RFC 7644), free-form. Not supported.
+    ScimPatchRequest:
+      description: A SCIM 2.0 PATCH request (RFC 7644 section 3.5.2).
+      properties:
+        Operations:
+          description: Optional within this object. The changes to apply, in order. Either all are applied or none.
+          items:
+            properties:
+              op:
+                description: Optional within this object. The operation, one of `add`, `remove` and `replace`, in any
+                  letter case.
+                type: string
+              path:
+                description: Optional within this object. SCIM attribute path the operation applies to. An `add` or a
+                  `replace` without a path takes an object of attributes as its value.
+                type: string
+              value:
+                description: Optional within this object. The value to add or to set, of the type of the attribute the
+                  path names.
+            type: object
+          type: array
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the message, `urn:ietf:params:scim:api:messages:2.0:PatchOp`.
+          items:
+            type: string
+          type: array
+      type: object
+    ScimResourceType:
+      description: A SCIM 2.0 resource type (RFC 7643 section 6).
+      properties:
+        description:
+          description: Optional within this object. Description of the resource type.
+          type: string
+        endpoint:
+          description: Optional within this object. Path of the resource type's endpoint, relative to the SCIM base
+            path.
+          type: string
+        id:
+          description: Optional within this object. Identifier of the resource type, equal to its name.
+          type: string
+        meta:
+          description: Optional within this object. SCIM resource metadata.
+          properties:
+            resourceType:
+              description: Optional within this object. SCIM resource type name, `ResourceType`.
+              type: string
+          type: object
+        name:
+          description: Optional within this object. Name of the resource type, `User` or `Group`.
+          type: string
+        schema:
+          description: Optional within this object. URN of the resource type's core schema.
+          type: string
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the resource.
+          items:
+            type: string
+          type: array
       type: object
     ScimResourceTypeListResponse:
-      description: A SCIM 2.0 list response of resource types. Not supported.
+      description: A SCIM 2.0 list response of resource types.
       properties:
         Resources:
           description: Optional within this object. The resource types the endpoint supports, User and Group.
           items:
-            type: object
+            $ref: '#/components/schemas/ScimResourceType'
           type: array
         itemsPerPage:
           description: Optional within this object. Number of resource types on this page.
@@ -852,56 +981,248 @@ components:
           description: Optional within this object. Number of resource types.
           type: integer
       type: object
+    ScimSchema:
+      description: A SCIM 2.0 schema definition (RFC 7643 section 7).
+      properties:
+        attributes:
+          description: Optional within this object. The attributes the schema defines.
+          items:
+            $ref: '#/components/schemas/ScimSchemaAttribute'
+          type: array
+        description:
+          description: Optional within this object. Description of the schema.
+          type: string
+        id:
+          description: Optional within this object. URN of the schema.
+          type: string
+        meta:
+          description: Optional within this object. SCIM resource metadata.
+          properties:
+            resourceType:
+              description: Optional within this object. SCIM resource type name, `Schema`.
+              type: string
+          type: object
+        name:
+          description: Optional within this object. Name of the schema, `User` or `Group`.
+          type: string
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the resource.
+          items:
+            type: string
+          type: array
+      type: object
+    ScimSchemaAttribute:
+      description: One attribute of a SCIM 2.0 schema definition (RFC 7643 section 7).
+      properties:
+        caseExact:
+          description: Optional within this object. Whether string values are compared with regard to case.
+          type: boolean
+        description:
+          description: Optional within this object. Description of the attribute.
+          type: string
+        multiValued:
+          description: Optional within this object. Whether the attribute holds a list of values.
+          type: boolean
+        mutability:
+          description: Optional within this object. When the attribute may be written, one of `readOnly`, `readWrite`,
+            `immutable` and `writeOnly`.
+          type: string
+        name:
+          description: Optional within this object. Name of the attribute.
+          type: string
+        required:
+          description: Optional within this object. Whether a resource must carry the attribute.
+          type: boolean
+        returned:
+          description: Optional within this object. When the attribute is returned, one of `always`, `never`, `default`
+            and `request`.
+          type: string
+        subAttributes:
+          description: Optional within this object. The sub-attributes of a complex attribute.
+          items:
+            $ref: '#/components/schemas/ScimSchemaAttribute'
+          type: array
+        type:
+          description: Optional within this object. Data type of the attribute, one of `string`, `boolean`, `integer`,
+            `dateTime`, `reference` and `complex`.
+          type: string
+        uniqueness:
+          description: Optional within this object. How the value is kept unique, one of `none`, `server` and `global`.
+          type: string
+      type: object
+    ScimSchemaListResponse:
+      description: A SCIM 2.0 list response of schema definitions.
+      properties:
+        Resources:
+          description: Optional within this object. The schema definitions the endpoint supports, User and Group.
+          items:
+            $ref: '#/components/schemas/ScimSchema'
+          type: array
+        itemsPerPage:
+          description: Optional within this object. Number of schema definitions on this page.
+          type: integer
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the list response.
+          items:
+            type: string
+          type: array
+        startIndex:
+          description: Optional within this object. One-based index of the first schema definition on this page.
+          type: integer
+        totalResults:
+          description: Optional within this object. Number of schema definitions.
+          type: integer
+      type: object
+    ScimServiceProviderConfig:
+      description: The SCIM 2.0 service provider configuration (RFC 7643 section 5).
+      properties:
+        authenticationSchemes:
+          description: Optional within this object. The authentication schemes the endpoint accepts.
+          items:
+            properties:
+              description:
+                description: Optional within this object. Description of the scheme.
+                type: string
+              name:
+                description: Optional within this object. Name of the scheme.
+                type: string
+              primary:
+                description: Optional within this object. Whether this is the preferred scheme.
+                type: boolean
+              specUri:
+                description: Optional within this object. Address of the scheme's specification.
+                type: string
+              type:
+                description: Optional within this object. The scheme, `oauthbearertoken`.
+                type: string
+            type: object
+          type: array
+        bulk:
+          description: Optional within this object. Bulk operations.
+          properties:
+            maxOperations:
+              description: Optional within this object. Largest number of operations in one bulk request.
+              type: integer
+            maxPayloadSize:
+              description: Optional within this object. Largest bulk request body, in bytes.
+              type: integer
+            supported:
+              description: Optional within this object. Whether bulk operations are supported.
+              type: boolean
+          type: object
+        changePassword:
+          description: Optional within this object. Changing a password through SCIM.
+          properties:
+            supported:
+              description: Optional within this object. Whether a password can be changed.
+              type: boolean
+          type: object
+        etag:
+          description: Optional within this object. Resource versions.
+          properties:
+            supported:
+              description: Optional within this object. Whether resource versions are supported.
+              type: boolean
+          type: object
+        filter:
+          description: Optional within this object. Filtering of list requests.
+          properties:
+            maxResults:
+              description: Optional within this object. Largest number of resources one list response holds.
+              type: integer
+            supported:
+              description: Optional within this object. Whether filters are supported.
+              type: boolean
+          type: object
+        meta:
+          description: Optional within this object. SCIM resource metadata.
+          properties:
+            resourceType:
+              description: Optional within this object. SCIM resource type name, `ServiceProviderConfig`.
+              type: string
+          type: object
+        patch:
+          description: Optional within this object. PATCH requests.
+          properties:
+            supported:
+              description: Optional within this object. Whether PATCH is supported.
+              type: boolean
+          type: object
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the resource.
+          items:
+            type: string
+          type: array
+        sort:
+          description: Optional within this object. Sorting of list responses.
+          properties:
+            supported:
+              description: Optional within this object. Whether sorting is supported.
+              type: boolean
+          type: object
+      type: object
+    ScimUser:
+      additionalProperties: true
+      description: A SCIM 2.0 user resource (RFC 7643 section 4.1). A request may carry other attributes, which are
+        ignored; a password is never stored.
+      properties:
+        active:
+          description: Optional within this object. Whether the user is enabled. False only for a disabled user.
+          type: boolean
+        emails:
+          description: Optional within this object. Email addresses of the user. A response holds one, the stored
+            address.
+          items:
+            properties:
+              primary:
+                description: Optional within this object. Whether this is the primary address.
+                type: boolean
+              type:
+                description: Optional within this object. The kind of address, such as `work`. A request's `work`
+                  address is the one stored, else its primary one, else its first. Not returned.
+                type: string
+              value:
+                description: Optional within this object. The email address.
+                type: string
+            type: object
+          type: array
+        groups:
+          description: Optional within this object. Groups the user belongs to. Ignored in a request.
+          items:
+            properties:
+              value:
+                description: Optional within this object. Name of the group.
+                type: string
+            type: object
+          type: array
+        id:
+          description: Optional within this object. SCIM identifier of the user, equal to the username. Ignored in a
+            request.
+          type: string
+        meta:
+          description: Optional within this object. SCIM resource metadata. Ignored in a request.
+          properties:
+            resourceType:
+              description: Optional within this object. SCIM resource type name, `User`.
+              type: string
+          type: object
+        schemas:
+          description: Optional within this object. SCIM schema URNs of the resource.
+          items:
+            type: string
+          type: array
+        userName:
+          description: Optional within this object. Username, in lower case in a response. Required when creating a
+            user, and it cannot be changed afterwards.
+          type: string
+      type: object
     ScimUserListResponse:
-      description: A SCIM 2.0 list response of users. Not supported.
+      description: A SCIM 2.0 list response of users (RFC 7644 section 3.4.2).
       properties:
         Resources:
           description: Optional within this object. Users on this page.
           items:
-            properties:
-              active:
-                description: Optional within this object. Whether the user is enabled.
-                type: boolean
-              emails:
-                description: Optional within this object. Email addresses of the user.
-                items:
-                  properties:
-                    primary:
-                      description: Optional within this object. Whether this is the primary address.
-                      type: boolean
-                    value:
-                      description: Optional within this object. The email address.
-                      type: string
-                  type: object
-                type: array
-              groups:
-                description: Optional within this object. Groups the user belongs to.
-                items:
-                  properties:
-                    value:
-                      description: Optional within this object. Name of the group.
-                      type: string
-                  type: object
-                type: array
-              id:
-                description: Optional within this object. SCIM identifier of the user, equal to the username.
-                type: string
-              meta:
-                description: Optional within this object. SCIM resource metadata.
-                properties:
-                  resourceType:
-                    description: Optional within this object. SCIM resource type name.
-                    type: string
-                type: object
-              schemas:
-                description: Optional within this object. SCIM schema URNs of the resource.
-                items:
-                  type: string
-                type: array
-              userName:
-                description: Optional within this object. Username.
-                type: string
-            type: object
+            $ref: '#/components/schemas/ScimUser'
           type: array
         itemsPerPage:
           description: Optional within this object. Number of users on this page.
@@ -3356,7 +3677,12 @@ paths:
       x-cost: expensive
   /api/v1/scim/v2/Groups:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns one window of the groups the filter matches, in name order, with the count of every match.
+        An administrator or a token scoped `system:identities:r` may call it. The filter is a SCIM filter (RFC 7644
+        section 3.4.2.2) over `id`, `displayName`, `description`, `externalId`, `members.value` and `members.display`;
+        without one every group is returned. A group name is compared exactly, a member without regard to case.
+        `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and at 0 or below returns no
+        groups and the count. `excludedAttributes=members` leaves `members` out of each group.
       operationId: getScimGroups
       parameters:
       - description: Optional query parameter. SCIM filter expression that selects resources.
@@ -3385,25 +3711,37 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimGroupListResponse'
-          description: Not returned.
+          description: One window of the matching groups and the count of every match.
+          headers:
+            Link:
+              $ref: '#/components/headers/LinkNext'
+        '400':
+          content:
+            application/scim+json:
+              schema:
+                $ref: '#/components/schemas/ScimError'
+          description: The filter is malformed, names an attribute a group does not have, or is longer or nested deeper
+            than allowed (`scimType` `invalidFilter`).
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
-        '501':
+        '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: List SCIM groups (not supported)
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: List SCIM groups
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimgroups.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
       x-pagination: offset
@@ -3412,13 +3750,17 @@ paths:
         size: count
       x-pagination-next: link
     post:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Creates a group with the members the body lists, without automatic joining and without administrator
+        privileges. An administrator or a token scoped `system:identities:w` may call it. The body needs `displayName`,
+        which becomes the name and the `id` of the group; each member is a username. An attribute the resource does
+        not list is ignored, so no body gives a group administrator privileges. A name that exists answers 409 and
+        changes nothing; a member that names no user refuses the whole request.
       operationId: createScimGroup
       requestBody:
         content:
           application/scim+json:
             schema:
-              $ref: '#/components/schemas/ScimResource'
+              $ref: '#/components/schemas/ScimGroup'
         description: The SCIM group resource.
         required: true
       responses:
@@ -3426,45 +3768,49 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
-          description: Not returned.
+                $ref: '#/components/schemas/ScimGroup'
+          description: The group was created; the body is the stored group.
         '400':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The body or a parameter is invalid.
+                $ref: '#/components/schemas/ScimError'
+          description: The body is not a SCIM group, it lacks `displayName`, or a member names no user (`scimType` `invalidValue`).
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
+        '403':
+          content:
+            application/scim+json:
+              schema:
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`.
         '409':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: A resource with that name already exists.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: Create a SCIM group (not supported)
+                $ref: '#/components/schemas/ScimError'
+          description: A group with that name exists (`scimType` `uniqueness`).
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: Create a SCIM group
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/createscimgroup.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
       - body:/displayName
       x-cost: expensive
   /api/v1/scim/v2/Groups/{groupName}:
     delete:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Deletes the group, its memberships in projects and its grants in every permission, so a group created
+        again under the same name starts with no permissions. An administrator or a token scoped
+        `system:identities:d` may call it. A group with administrator privileges is refused and stays.
       operationId: deleteScimGroup
       parameters:
       - description: Required path parameter. Name of the SCIM group.
@@ -3475,37 +3821,41 @@ paths:
           type: string
       responses:
         '204':
-          description: Not returned.
+          description: The group was deleted.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
+        '403':
+          content:
+            application/scim+json:
+              schema:
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:d`, or the group has administrator privileges.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The named resource does not exist.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: Delete a SCIM group (not supported)
+                $ref: '#/components/schemas/ScimError'
+          description: No group has that name.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: Delete a SCIM group
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/deletescimgroup.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
       - path:groupName
       x-cost: expensive
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns the group with that exact name and its members. An administrator or a token scoped
+        `system:identities:r` may call it. Every group is readable, a group with administrator privileges included.
+        `excludedAttributes=members` leaves `members` out.
       operationId: getScimGroupByName
       parameters:
       - description: Required path parameter. Name of the SCIM group.
@@ -3524,36 +3874,43 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
-          description: Not returned.
+                $ref: '#/components/schemas/ScimGroup'
+          description: The group.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
+        '403':
+          content:
+            application/scim+json:
+              schema:
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The named resource does not exist.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: Get a SCIM group (not supported)
+                $ref: '#/components/schemas/ScimError'
+          description: No group has that name.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: Get a SCIM group
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimgroupbyname.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
     patch:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Applies the operations to the group, all or none, and answers 204 without a body on every success. An
+        administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed
+        users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named
+        members away, and one that names somebody who is no member changes nothing. The description and `externalId`
+        may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused
+        whatever the operation. A membership change revokes no token and takes effect at the member's next request.
       operationId: patchScimGroup
       parameters:
       - description: Required path parameter. Name of the SCIM group.
@@ -3566,7 +3923,7 @@ paths:
         content:
           application/scim+json:
             schema:
-              $ref: '#/components/schemas/ScimResource'
+              $ref: '#/components/schemas/ScimPatchRequest'
         description: The SCIM patch document.
         required: true
       responses:
@@ -3574,46 +3931,54 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
-          description: Not returned.
+                $ref: '#/components/schemas/ScimGroup'
+          description: Never answered. The 7.x definition declares it beside 204, so it stays declared for a client generated
+            from either; every successful PATCH answers 204.
         '204':
-          description: Not returned.
+          description: The operations were applied, or changed nothing.
         '400':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The body or a parameter is invalid.
+                $ref: '#/components/schemas/ScimError'
+          description: An operation is malformed (`scimType` `invalidSyntax`, `invalidPath`, `invalidValue` or `noTarget`), a member
+            names no user (`invalidValue`), or the request renames the group (`mutability`).
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
+        '403':
+          content:
+            application/scim+json:
+              schema:
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`, or the group has administrator privileges.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The named resource does not exist.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: Patch a SCIM group (not supported)
+                $ref: '#/components/schemas/ScimError'
+          description: No group has that name.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: Patch a SCIM group
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/patchscimgroup.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
       - path:groupName
       x-cost: expensive
     put:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Sets the member list of the group to exactly the members the body lists and returns the group. An
+        administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is
+        removed, whoever added it, and a body without `members` empties the group. The description and `externalId`
+        change only when the body carries them; automatic joining, administrator privileges and role flags never
+        change. A group cannot be renamed, and a group with administrator privileges is refused.
       operationId: updateScimGroup
       parameters:
       - description: Required path parameter. Name of the SCIM group.
@@ -3626,7 +3991,7 @@ paths:
         content:
           application/scim+json:
             schema:
-              $ref: '#/components/schemas/ScimResource'
+              $ref: '#/components/schemas/ScimGroup'
         description: The SCIM group resource.
         required: true
       responses:
@@ -3634,45 +3999,48 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
-          description: Not returned.
+                $ref: '#/components/schemas/ScimGroup'
+          description: The group as it is stored after the change.
         '400':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The body or a parameter is invalid.
+                $ref: '#/components/schemas/ScimError'
+          description: The body is not a SCIM group or a member names no user (`scimType` `invalidValue`), or `displayName` or `id`
+            is not the name in the path (`scimType` `mutability`).
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
+        '403':
+          content:
+            application/scim+json:
+              schema:
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`, or the group has administrator privileges.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The named resource does not exist.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: Replace a SCIM group (not supported)
+                $ref: '#/components/schemas/ScimError'
+          description: No group has that name.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: Replace a SCIM group
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/updatescimgroup.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
       - path:groupName
       x-cost: expensive
   /api/v1/scim/v2/ResourceTypes:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns the SCIM resource types, User and Group. For administrators and tokens scoped `system:identities:r`.
       operationId: getScimResourceTypes
       responses:
         '200':
@@ -3680,65 +4048,69 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimResourceTypeListResponse'
-          description: Not returned.
+          description: The resource types, as a SCIM list response.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
-        '501':
+        '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: List SCIM resource types (not supported)
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: List SCIM resource types
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimresourcetypes.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
       x-pagination: complete
       x-pagination-next: none
   /api/v1/scim/v2/Schemas:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns the SCIM schema definitions of the User and Group resources. For administrators and tokens scoped `system:identities:r`.
       operationId: getScimSchemas
       responses:
         '200':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
-          description: Not returned.
+                $ref: '#/components/schemas/ScimSchemaListResponse'
+          description: The schema definitions, as a SCIM list response.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
-        '501':
+        '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: List SCIM schemas (not supported)
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: List SCIM schemas
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimschemas.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
       x-pagination: complete
       x-pagination-next: none
   /api/v1/scim/v2/Schemas/{schemaId}:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns one SCIM schema definition by its URN. For administrators and tokens scoped `system:identities:r`.
       operationId: getScimSchemaById
       parameters:
       - description: Required path parameter. URN of the SCIM schema.
@@ -3752,68 +4124,77 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
-          description: Not returned.
+                $ref: '#/components/schemas/ScimSchema'
+          description: The schema definition.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
+        '403':
+          content:
+            application/scim+json:
+              schema:
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: The named resource does not exist.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: Get a SCIM schema (not supported)
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: Get a SCIM schema
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimschemabyid.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
   /api/v1/scim/v2/ServiceProviderConfig:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns what the SCIM endpoint supports. For administrators and tokens scoped `system:identities:r`.
       operationId: getScimServiceProviderConfig
       responses:
         '200':
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
-          description: Not returned.
+                $ref: '#/components/schemas/ScimServiceProviderConfig'
+          description: The service provider configuration.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
-        '501':
+        '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: Get the SCIM service provider configuration (not supported)
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: Get the SCIM service provider configuration
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimserviceproviderconfig.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
   /api/v1/scim/v2/Users:
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns one window of the users the filter matches, in username order, with the count of every match.
+        An administrator or a token scoped `system:identities:r` may call it. The filter is a SCIM filter (RFC 7644
+        section 3.4.2.2) over `id`, `userName`, `active`, `emails.value`, `emails.primary` and `groups.value`; without
+        one every user is returned. `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and
+        at 0 or below returns no users and the count. `excludedAttributes=groups` leaves `groups` out of each user.
+        Administrators and built-in users are listed like any other user.
       operationId: getScimUsers
       parameters:
       - description: Optional query parameter. SCIM filter expression that selects resources.
@@ -3842,25 +4223,37 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimUserListResponse'
-          description: Not returned.
+          description: One window of the matching users and the count of every match.
+          headers:
+            Link:
+              $ref: '#/components/headers/LinkNext'
+        '400':
+          content:
+            application/scim+json:
+              schema:
+                $ref: '#/components/schemas/ScimError'
+          description: The filter is malformed, names an attribute a user does not have, or is longer or nested deeper
+            than allowed (`scimType` `invalidFilter`).
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
-        '501':
+        '403':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: List SCIM users (not supported)
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: List SCIM users
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimusers.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
       x-pagination: offset
@@ -3869,13 +4262,17 @@ paths:
         size: count
       x-pagination-next: link
     post:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Creates a user without a password, enabled unless the body says `active` false, not an administrator and
+        in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The
+        body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not
+        list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes
+        nothing.
       operationId: createScimUser
       requestBody:
         content:
           application/scim+json:
             schema:
-              $ref: '#/components/schemas/ScimResource'
+              $ref: '#/components/schemas/ScimUser'
         description: The SCIM user resource.
         required: true
       responses:
@@ -3883,45 +4280,50 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
-          description: Not returned.
+                $ref: '#/components/schemas/ScimUser'
+          description: The user was created; the body is the stored user.
         '400':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The body or a parameter is invalid.
+                $ref: '#/components/schemas/ScimError'
+          description: The body is not a SCIM user, or it lacks `userName` or an address in `emails` (`scimType` `invalidValue`).
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
+        '403':
+          content:
+            application/scim+json:
+              schema:
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`.
         '409':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: A resource with that name already exists.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: Create a SCIM user (not supported)
+                $ref: '#/components/schemas/ScimError'
+          description: A user with that username exists, in any letter case (`scimType` `uniqueness`).
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: Create a SCIM user
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/createscimuser.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
       - body:/userName
       x-cost: expensive
   /api/v1/scim/v2/Users/{username}:
     delete:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Deletes the user with its group and project memberships and its access tokens. An administrator or a
+        token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator
+        privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated
+        delete answers 404.
       operationId: deleteScimUser
       parameters:
       - description: Required path parameter. Username the operation applies to.
@@ -3932,37 +4334,42 @@ paths:
           type: string
       responses:
         '204':
-          description: Not returned.
+          description: The user was deleted.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
+        '403':
+          content:
+            application/scim+json:
+              schema:
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:d`, or the user is one
+            that is never deleted through this API.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The named resource does not exist.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: Delete a SCIM user (not supported)
+                $ref: '#/components/schemas/ScimError'
+          description: No user has that username.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: Delete a SCIM user
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/deletescimuser.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
       - path:username
       x-cost: expensive
     get:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Returns one user, found by username in any letter case. An administrator or a token scoped
+        `system:identities:r` may call it. Every user is readable, administrators and built-in users included.
+        `excludedAttributes=groups` leaves `groups` out.
       operationId: getScimUserByUsername
       parameters:
       - description: Required path parameter. Username the operation applies to.
@@ -3981,36 +4388,44 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
-          description: Not returned.
+                $ref: '#/components/schemas/ScimUser'
+          description: The user.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
+        '403':
+          content:
+            application/scim+json:
+              schema:
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:r`.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The named resource does not exist.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: Get a SCIM user (not supported)
+                $ref: '#/components/schemas/ScimError'
+          description: No user has that username.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: Get a SCIM user
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/getscimuserbyusername.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
     patch:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Applies the operations in order, all or none, and returns the user. An administrator or a token scoped
+        `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value
+        path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id`
+        accept only the user's own name; an attribute the resource does not store is accepted and changes nothing.
+        `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a
+        group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and
+        answer 403.
       operationId: patchScimUser
       parameters:
       - description: Required path parameter. Username the operation applies to.
@@ -4023,7 +4438,7 @@ paths:
         content:
           application/scim+json:
             schema:
-              $ref: '#/components/schemas/ScimResource'
+              $ref: '#/components/schemas/ScimPatchRequest'
         description: The SCIM patch document.
         required: true
       responses:
@@ -4031,44 +4446,54 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
-          description: Not returned.
+                $ref: '#/components/schemas/ScimUser'
+          description: The operations were applied; the body is the user as stored.
         '400':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The body or a parameter is invalid.
+                $ref: '#/components/schemas/ScimError'
+          description: An operation is malformed (`invalidSyntax`), names a path that does not exist (`invalidPath`), has a value
+            of the wrong type (`invalidValue`), has no target (`noTarget`), or changes or removes an attribute that
+            cannot change, the username among them (`mutability`). Nothing was changed.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
+        '403':
+          content:
+            application/scim+json:
+              schema:
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`, or the user is one
+            that is never changed through this API.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The named resource does not exist.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: Patch a SCIM user (not supported)
+                $ref: '#/components/schemas/ScimError'
+          description: No user has that username.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: Patch a SCIM user
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/patchscimuser.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
       - path:username
       x-cost: expensive
     put:
-      description: Not implemented; answers 501 in the Access error envelope.
+      description: Changes the user's address and status, each only when the body carries it, and returns the user. An
+        administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the
+        administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own
+        name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member
+        of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed
+        here and answer 403.
       operationId: updateScimUser
       parameters:
       - description: Required path parameter. Username the operation applies to.
@@ -4081,7 +4506,7 @@ paths:
         content:
           application/scim+json:
             schema:
-              $ref: '#/components/schemas/ScimResource'
+              $ref: '#/components/schemas/ScimUser'
         description: The SCIM user resource.
         required: true
       responses:
@@ -4089,38 +4514,42 @@ paths:
           content:
             application/scim+json:
               schema:
-                $ref: '#/components/schemas/ScimResource'
-          description: Not returned.
+                $ref: '#/components/schemas/ScimUser'
+          description: The user as stored after the change.
         '400':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The body or a parameter is invalid.
+                $ref: '#/components/schemas/ScimError'
+          description: The body is not a SCIM user, `userName` or `id` names another user (`scimType` `mutability`), or
+            `emails` holds no address (`invalidValue`). Nothing was changed.
         '401':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ScimError'
           description: No valid credentials.
+        '403':
+          content:
+            application/scim+json:
+              schema:
+                $ref: '#/components/schemas/ScimError'
+          description: The caller is not an administrator and holds no token scoped `system:identities:w`, or the user is one
+            that is never changed through this API.
         '404':
           content:
-            application/json:
+            application/scim+json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The named resource does not exist.
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: SCIM provisioning is not implemented.'
-      summary: Replace a SCIM user (not supported)
+                $ref: '#/components/schemas/ScimError'
+          description: No user has that username.
+        '429':
+          $ref: '#/components/responses/ScimTooManyRequests'
+        '503':
+          $ref: '#/components/responses/ScimServiceUnavailable'
+      summary: Replace a SCIM user
       tags:
       - scim
-      - stub
       x-oracle-source: https://docs.jfrog.com/administration/reference/updatescimuser.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
       - path:username

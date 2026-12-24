@@ -38,8 +38,13 @@ func TestAccP8ErrorProfiles(t *testing.T) {
 		"/artifactory/api/terraform/r/reindex/x":                   apierror.ProfileTerraformRegistry,
 		"/artifactory/api/terraform//reindex":                      apierror.ProfileTerraformRegistry,
 		"/artifactory/api/terraform/reindex":                       apierror.ProfileTerraformRegistry,
-		"/artifactory/api/npm/r/reindex":                           apierror.ProfileArtifactory,
-		"/artifactory/api/go/r/example.com/m/@v/list":              apierror.ProfileText,
+		// SCIM has its own body under the Access prefix (research 45 SR-04).
+		"/access/api/v1/scim/v2/Users":                apierror.ProfileSCIM,
+		"/access/api/v1/scim/v2/":                     apierror.ProfileSCIM,
+		"/access/api/v1/scim/v2":                      apierror.ProfileAccess,
+		"/access/api/v2/users":                        apierror.ProfileAccess,
+		"/artifactory/api/npm/r/reindex":              apierror.ProfileArtifactory,
+		"/artifactory/api/go/r/example.com/m/@v/list": apierror.ProfileText,
 	} {
 		if got := errorProfileFor(path); got != want {
 			t.Errorf("errorProfileFor(%s) = %v, want %v", path, got, want)

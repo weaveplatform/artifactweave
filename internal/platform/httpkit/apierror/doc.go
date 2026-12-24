@@ -41,7 +41,9 @@
 //     plain text under ProfileText) and the profile's content type:
 //     application/json, application/vnd.api+json for the Terraform backend,
 //     application/problem+json for APM and the Swift registry, and
-//     application/vnd.pub.v2+json for Dart pub. A Swift registry error also
+//     application/vnd.pub.v2+json for Dart pub and application/scim+json for
+//     SCIM, whose body carries scimType only for a Code that is one of RFC
+//     7644's keywords. A Swift registry error also
 //     carries Content-Version: 1, without which SwiftPM does not show its
 //     detail (#1278). A 401 gets a challenge, BasicChallenge or, under
 //     ProfilePub, Bearer realm="pub" with the error's message, as the pub
@@ -51,7 +53,7 @@
 //     API key with, and under ProfilePub any 403. A positive
 //     RetryAfterSeconds sets Retry-After, and Allow sets Allow, as a 405
 //     names the methods its resource takes.
-//   - Profile and its sixteen values; Error, with New, NotSupported and
+//   - Profile and its seventeen values; Error, with New, NotSupported and
 //     ErrNotImplemented; and BasicChallenge, Artifactory's realm.
 //
 // # Invariants

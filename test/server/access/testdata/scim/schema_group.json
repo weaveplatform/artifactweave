@@ -1,0 +1,81 @@
+{
+  "attributes": [
+    {
+      "caseExact": true,
+      "description": "Unique name of the group, compared exactly.",
+      "multiValued": false,
+      "mutability": "immutable",
+      "name": "displayName",
+      "required": true,
+      "returned": "always",
+      "type": "string",
+      "uniqueness": "server"
+    },
+    {
+      "caseExact": true,
+      "description": "Description of the group.",
+      "multiValued": false,
+      "mutability": "readWrite",
+      "name": "description",
+      "required": false,
+      "returned": "default",
+      "type": "string",
+      "uniqueness": "none"
+    },
+    {
+      "caseExact": true,
+      "description": "Identifier the provisioning client gives the group.",
+      "multiValued": false,
+      "mutability": "readWrite",
+      "name": "externalId",
+      "required": false,
+      "returned": "default",
+      "type": "string",
+      "uniqueness": "none"
+    },
+    {
+      "caseExact": false,
+      "description": "Members of the group.",
+      "multiValued": true,
+      "mutability": "readWrite",
+      "name": "members",
+      "required": false,
+      "returned": "default",
+      "subAttributes": [
+        {
+          "caseExact": false,
+          "description": "User name of the member, compared without regard to case.",
+          "multiValued": false,
+          "mutability": "immutable",
+          "name": "value",
+          "required": true,
+          "returned": "default",
+          "type": "string",
+          "uniqueness": "none"
+        },
+        {
+          "caseExact": false,
+          "description": "Display name of the member, equal to its user name.",
+          "multiValued": false,
+          "mutability": "readOnly",
+          "name": "display",
+          "required": false,
+          "returned": "default",
+          "type": "string",
+          "uniqueness": "none"
+        }
+      ],
+      "type": "complex",
+      "uniqueness": "none"
+    }
+  ],
+  "description": "Group",
+  "id": "urn:ietf:params:scim:schemas:core:2.0:Group",
+  "meta": {
+    "resourceType": "Schema"
+  },
+  "name": "Group",
+  "schemas": [
+    "urn:ietf:params:scim:schemas:core:2.0:Schema"
+  ]
+}

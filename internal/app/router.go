@@ -22,6 +22,7 @@ import (
 	accessmodule "github.com/weaveplatform/artifactweave/internal/access"
 	accesshttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http"
 	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
+	scimhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/scim"
 	accesshttpsso "github.com/weaveplatform/artifactweave/internal/access/adapters/httpsso"
 	accessldap "github.com/weaveplatform/artifactweave/internal/access/adapters/ldap"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
@@ -501,7 +502,7 @@ func accessUnset(a accessapi.API) bool {
 		a.LDAPGroups == nil && a.HTTPSSO == nil &&
 		a.Crowd == nil && a.SAML == nil && a.OAuth == nil &&
 		a.Security == nil && a.IdentityApplier == nil && a.External == nil &&
-		a.MFA == nil && a.MFAPage == nil
+		a.MFA == nil && a.MFAPage == nil && a.SCIM == nil
 }
 
 // hidesUnauthorized reads the security configuration's
@@ -926,6 +927,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		Configuration: cfg.Configuration,
 		Logger:        routerLogger(cfg, "artifactweave.configuration"),
 	})
+	scimHTTP := scimhttp.New(scimhttp.Deps{API: cfg.Access, Log: routerLogger(cfg, "artifactweave.access")})
 	// The router builds the probes, as it builds sysAPI: they take its own
 	// Draining, Store and Blobs, and routers built in tests have no modules.
 	health := operationshttp.NewHealth(operationshttp.HealthDeps{Draining: cfg.Draining, Store: cfg.Store, Blobs: cfg.Blobs})
@@ -1172,7 +1174,9 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		}
 		accessgen.HandlerWithOptions(
 			accessgen.NewStrictHandlerWithOptions(
-				accessServer{AccessService: accessHTTP.Access, AccessFederationAPI: accessFederationAPI(cfg)},
+				accessServer{
+					AccessService: accessHTTP.Access, ProvisioningAPI: scimHTTP, AccessFederationAPI: accessFederationAPI(cfg),
+				},
 				keyed.access(),
 				accessOpts,
 			),
@@ -1441,7 +1445,7 @@ func newDetailOptions() detailOptions {
 		SearchQuery: []func(*http.Request) bool{
 			artifactshttp.KeepsSearchQuery, retentionhttp.KeepsSearchQuery, retentionhttp.KeepsLegacyArchiveHistoryQuery,
 			retentionhttp.KeepsSmartArchiveRunQuery,
-			releaseshttp.KeepsSearchQuery,
+			releaseshttp.KeepsSearchQuery, scimhttp.KeepsSearchQuery,
 		},
 		Rewrite: access.Rewrite,
 		RawBody: append(
@@ -1652,6 +1656,10 @@ var errorProfileRules = []httpkit.ProfileRule{
 		Match:   dockerhttp.IsRegistryPath,
 		Profile: apierror.ProfileOCI,
 	},
+	// SCIM answers every status in the RFC 7644 error body (research 45
+	// SR-04, P22 ruling R17). It must precede the /access/ rule: the first
+	// match wins.
+	{Match: pathPrefix("/access/api/v1/scim/v2/"), Profile: apierror.ProfileSCIM},
 	{Match: pathPrefix("/access/", "/event/", "/worker/"), Profile: apierror.ProfileAccess},
 	{Match: pathPrefix("/artifactory/api/retention/"), Profile: apierror.ProfileArtifactoryLegacy},
 	{
@@ -1823,9 +1831,11 @@ type artifactoryServer struct {
 type accessStubs struct{ accessgen.UnimplementedStrict }
 
 // accessServer is the access spec's strict server: the access module's
-// operations and the federation module's Access Federation targets.
+// operations, its SCIM operations and the federation module's Access
+// Federation targets.
 type accessServer struct {
 	*accesshttp.AccessService
+	*scimhttp.ProvisioningAPI
 	federationhttp.AccessFederationAPI
 	accessStubs
 }
