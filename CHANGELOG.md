@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/weaveplatform/artifactweave/compare/v0.8.0...v0.9.0) (2026-12-24)
+
+
+### Features
+
+* **access:** serve the SCIM 2.0 provisioning API ([#2728](https://github.com/weaveplatform/artifactweave/issues/2728)) ([00b49ee](https://github.com/weaveplatform/artifactweave/commit/00b49ee37a56131d0bf92646bb69f2d29f8881b5))
+
 ## [0.8.0](https://github.com/weaveplatform/artifactweave/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 
