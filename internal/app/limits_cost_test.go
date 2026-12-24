@@ -10,7 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	accesshttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http"
-	configurationhttp "github.com/weaveplatform/artifactweave/internal/configuration/adapters/http"
+	operationshttp "github.com/weaveplatform/artifactweave/internal/operations/adapters/http"
 	"github.com/weaveplatform/artifactweave/internal/platform/gen/operations"
 )
 
@@ -145,7 +145,7 @@ func sameHandler(a, b http.Handler) bool {
 //   - a request to the operation's example path is admitted under its
 //     x-cost, and expensive with each x-cost-expensive-query parameter;
 //   - the probes and recovery requests the router's own code recognises
-//     (configurationhttp.HealthRequest, accesshttp.APIRecoveryRequest),
+//     (operationshttp.HealthRequest, accesshttp.APIRecoveryRequest),
 //     which the restriction check and the recovery context still read,
 //     are exactly the operations declared exempt and recovery;
 //   - where the router serves the operation under a pattern of its own, a
@@ -181,7 +181,7 @@ func TestAccAdmissionCostAgreesWithServedRoutes(t *testing.T) {
 		r := costRequest(t, op.Method, path)
 		check(op, op.Method, path)
 		checked++
-		if exempt := op.Cost == costExempt; exempt != configurationhttp.HealthRequest(r) {
+		if exempt := op.Cost == costExempt; exempt != operationshttp.HealthRequest(r) {
 			t.Errorf("%s %s (%s): declared %s, but HealthRequest is %v",
 				op.Method, path, op.OperationID, op.Cost, !exempt)
 		}

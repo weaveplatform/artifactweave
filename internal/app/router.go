@@ -918,9 +918,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	cranOps := cranhttp.CranAPI{Kit: kit, ArchiveMoverEnabled: cfg.CranArchiveMoverEnabled}
 	rpmOps := rpmhttp.RPMAPI{Kit: kit}
 	sysAPI := configurationhttp.New(configurationhttp.Deps{
-		Draining:      cfg.Draining,
 		Store:         cfg.Store,
-		Blobs:         cfg.Blobs,
 		CompatVersion: cfg.CompatVersion,
 		Revision:      cfg.Revision,
 		BaseURL:       cfg.BaseURL,
@@ -928,6 +926,9 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		Configuration: cfg.Configuration,
 		Logger:        routerLogger(cfg, "artifactweave.configuration"),
 	})
+	// The router builds the probes, as it builds sysAPI: they take its own
+	// Draining, Store and Blobs, and routers built in tests have no modules.
+	health := operationshttp.NewHealth(operationshttp.HealthDeps{Draining: cfg.Draining, Store: cfg.Store, Blobs: cfg.Blobs})
 	accessHTTP := accesshttp.New(accesshttp.Deps{
 		Revocation:    cfg.Revocation,
 		API:           cfg.Access,
@@ -1020,7 +1021,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	// After authentication, which it needs, and ahead of routing, which
 	// cannot match it (HelmPartialReindex).
 	if cfg.Store != nil {
-		r.Use(accessHTTP.CheckAPIRestriction(configurationhttp.HealthRequest, writeLimitError))
+		r.Use(accessHTTP.CheckAPIRestriction(operationshttp.HealthRequest, writeLimitError))
 	}
 	if cfg.RequestLimits != nil {
 		r.Use(limiter.limitPrincipal(limits))
@@ -1045,20 +1046,20 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	nativeLogin.Mount(r)
 	// Hand-written routes go first so they win over anything a generated mux
 	// might later claim for the same prefix.
-	r.Get("/artifactory/api/system/ping", sysAPI.ArtifactoryPing())
+	r.Get("/artifactory/api/system/ping", health.ArtifactoryPing())
 	r.With(middleware.BodyLimit(configurationhttp.SinkBodyLimit)).
 		Post("/artifactory/api/system/usage", configurationhttp.SinkHandler)
 	r.With(middleware.BodyLimit(configurationhttp.SinkBodyLimit)).
 		Post("/jfconnect/api/v1/backoffice/metrics/log", configurationhttp.SinkHandler)
-	r.Get("/access/api/v1/system/ping", sysAPI.AccessPing())
+	r.Get("/access/api/v1/system/ping", health.AccessPing())
 	// Access's and the router's own probes, which JFrog's Helm charts and
 	// secret rotator poll through the public URL. The router is ready when
 	// the services behind it are.
-	r.Get("/access/api/v1/system/readiness", sysAPI.AccessReadiness())
-	r.Get("/access/api/v1/system/liveness", configurationhttp.Liveness)
-	r.Get("/router/api/v1/system/readiness", sysAPI.RouterReadiness())
-	r.Get("/router/api/v1/system/liveness", configurationhttp.Liveness)
-	r.Get("/router/api/v1/system/health", sysAPI.RouterHealth)
+	r.Get("/access/api/v1/system/readiness", health.AccessReadiness())
+	r.Get("/access/api/v1/system/liveness", operationshttp.Liveness)
+	r.Get("/router/api/v1/system/readiness", health.RouterReadiness())
+	r.Get("/router/api/v1/system/liveness", operationshttp.Liveness)
+	r.Get("/router/api/v1/system/health", health.RouterHealth)
 	r.Get("/artifactory/api/artifactweave/remote-status/{repoKey}", artAPI.SmartStatus)
 	r.With(middleware.BodyLimit(managementLimit)).
 		Patch("/artifactory/api/system/configuration", sysAPI.PatchConfiguration)
@@ -1140,6 +1141,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				SecurityAPI:          accessHTTP.Security,
 				SystemAPI:            sysAPI,
 				MetricsAPI:           metricsAPI(cfg),
+				HealthAPI:            health,
 				ArtifactoryAPI:       &artAPI,
 				VCSAPI:               &vcsOps,
 				NPMAPI:               &npmOps,
@@ -1345,6 +1347,7 @@ func newAuthnOptions(
 ) accesshttp.AuthnOptions {
 	public := accesshttp.PublicRoutes()
 	maps.Copy(public, configurationhttp.PublicRoutes())
+	maps.Copy(public, operationshttp.HealthPublicRoutes())
 	maps.Copy(public, releaseshttp.PublicRoutes())
 	return accesshttp.AuthnOptions{
 		Auth:               a,
@@ -1365,12 +1368,12 @@ func newAuthnOptions(
 
 // newLimitOptions returns the request-limit middleware's options as the
 // router composes them: the spec operations' cost classes, and the probes
-// (configurationhttp.HealthRequest) and the recovery API
+// (operationshttp.HealthRequest) and the recovery API
 // (APIRecoveryRequest) for requests no spec operation addresses.
 func newLimitOptions(limits *apilimit.Service) limitOptions {
 	return limitOptions{
 		Operations: costOperations(),
-		Health:     configurationhttp.HealthRequest,
+		Health:     operationshttp.HealthRequest,
 		Recovery:   accesshttp.APIRecoveryRequest,
 		Limits:     limits,
 	}
@@ -1783,7 +1786,9 @@ func methodNotAllowed(w http.ResponseWriter, r *http.Request) {
 type artifactoryStubs struct{ artgen.UnimplementedStrict }
 
 // artifactoryServer is the artifactory spec's strict server: the access
-// module's security operations, the system operations, the artifacts
+// module's security operations, the system operations (the operations
+// module's metrics and health partials, the configuration module's
+// version, licence and service id), the artifacts
 // module's operations, those of each ecosystem that owns some (VCS, npm,
 // Docker, Debian, CRAN and RPM), and the releases module's release bundle
 // operations. Every artifacts and ecosystem partial
@@ -1791,6 +1796,7 @@ type artifactoryStubs struct{ artgen.UnimplementedStrict }
 // and are named after no operation.
 type artifactoryServer struct {
 	*operationshttp.MetricsAPI
+	*operationshttp.HealthAPI
 	*accesshttp.SecurityAPI
 	*configurationhttp.SystemAPI
 	*artifactshttp.ArtifactoryAPI

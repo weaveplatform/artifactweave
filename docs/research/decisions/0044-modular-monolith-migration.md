@@ -238,10 +238,6 @@ number, so its trees can be edited in place:
 - **Module roots** hold the constructor and the files that bind an `api` contract to a
   `core` service. A business rule in a module root is drift.
 
-One difference is drift in the code, not an accepted placement; the [repository
-layout](../../implementation/repo-layout.md#known-drift) tracks it: health probes served by
-`configuration` and not `operations`.
-
 ### Names the migration introduces
 
 Exported names that a migration change adds, or that it declares in a module's `api`
@@ -403,9 +399,11 @@ change that adds a name appends its row; the change column gives the ticket of t
 | `ItemRequest`, `ParseItemPath`, `ParseEscapedItemPath`, `Found`, `Download`, `Lookup`, `StatusWriter`, `ResolveRepo`, `DeployTarget`, `ItemCreated`, `ItemNotFound`, `OverwriteRefusal`, `ChecksumsJSON`, `DownloadURI`, `SplitRepoPath`, `NotFoundRepo`, `View`, `Redirect`, `DefaultRedirectTTL` | `artifacts/adapters/http/itemkit` | The item values and helpers that were private to the server root | WEB-06 |
 | `Access`, `Target`, `AccessFor` | `artifacts/adapters/http/itemkit` | The questions handlers ask the request's permission decider | WEB-06 |
 | `AlpineSourceRequest`, `CranSourceRequest`, `DebianSourceRequest`, `OpkgSourceRequest`, `P2SourceRequest`, `RPMSourceRequest`, `RPMSourceIntegrity`, `RemoteResource`, `Hosted`, `ReindexOp`, `ReindexOps` | `artifacts/adapters/http/itemkit` | The per-format remote source requests, which moved with the kit's remote GET that calls them, and the reindex operations by package type | WEB-06 |
-| `SystemAPI`, `Deps`, `New` | `configuration/adapters/http` | The configuration module's partial strict server for the system operations, with the probe handlers `ArtifactoryPing`, `AccessPing`, `AccessReadiness`, `RouterReadiness` and `RouterHealth`, and `PatchConfiguration` | WEB-11 |
-| `Liveness`, `SinkHandler`, `SinkBodyLimit` | `configuration/adapters/http` | The liveness probe of the router and Access, the handler that drains the telemetry JFrog clients post, and the bound of its body | WEB-11 |
-| `PublicRoutes`, `HealthRequest` | `configuration/adapters/http` | The system half of the routes that answer without credentials, and the probes that the request limits and the API restriction check let pass | WEB-11 |
+| `SystemAPI`, `Deps`, `New` | `configuration/adapters/http` | The configuration module's partial strict server for the system operations (version, licence and service id) and `PatchConfiguration` | WEB-11 |
+| `SinkHandler`, `SinkBodyLimit` | `configuration/adapters/http` | The handler that drains the telemetry JFrog clients post, and the bound of its body | WEB-11 |
+| `PublicRoutes` | `configuration/adapters/http` | The system half of the routes that answer without credentials | WEB-11 |
+| `HealthAPI`, `HealthDeps`, `NewHealth`, `Liveness` | `operations/adapters/http` | The operations module's partial strict server for the readiness and liveness operations, with the probe handlers `ArtifactoryPing`, `AccessPing`, `AccessReadiness`, `RouterReadiness` and `RouterHealth`, and the liveness probe of the router and Access | DRIFT-01 |
+| `HealthRequest`, `HealthPublicRoutes` | `operations/adapters/http` | The probes that the request limits and the API restriction check let pass, and the probe routes that answer without credentials | DRIFT-01 |
 | `ArtifactoryAPI`, `Deps`, `New` | `artifacts/adapters/http` | The artifacts module's partial strict server for its slice of the artifactory spec, over the item kit | WEB-12 |
 | `ArtifactoryAPI.RegisterItemRoutes`, `RegisterTransferRoutes`, `RegisterStorageRoutes`, `RegisterTrashRoutes`, `RegisterMultipartRoutes`, `RegisterSearchRoutes`, `SmartStatus`, `HelmPartialReindex`, `ProtocolOptions` | `artifacts/adapters/http` | The registrars of the artifacts routes outside the strict server, Smart Remote's status, Helm's partial reindex and the router kit's options for every protocol | WEB-12 |
 | `Protocols` | `artifacts/adapters/http` | The package protocols with routers of their own, which the router mounts | WEB-12 |
