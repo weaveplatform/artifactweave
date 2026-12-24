@@ -759,8 +759,12 @@ second rename with "Access is denied", and that test binary fails
 ## Acceptance budget
 
 The Go package acceptance job, "Go acceptance tests (Linux packages)", has a
-**60-minute** job deadline. Each Go test package keeps its own 15-minute
-watchdog, so a hung package still fails fast. The former 40-minute deadline sat
+**90-minute** job deadline. Each Go test package keeps its own 25-minute
+watchdog (the `accept-go` target in the Makefile), so a hung package still fails fast.
+Both were raised on 2026-12-24, from 60 and 15 minutes: on slow hosted runners
+every package took about twice as long, the job reached 60 minutes with all
+146 packages passing, and `test/server/access` ran for 871 s in one run and
+reached its 15-minute watchdog in another. The former 40-minute deadline sat
 inside normal runner variance: run
 [46488431125](https://github.com/weaveplatform/artifactweave/actions/runs/46488431125)
 was cancelled at 40 minutes with all 137 packages passing, at about 1.36 times

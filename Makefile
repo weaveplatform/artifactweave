@@ -88,12 +88,15 @@ test: test-names
 	@parts=($(COVER_DIR)/unit/parts/*/); IFS=,; $(GO) tool covdata merge -i="$${parts[*]}" -o=$(COVER_DIR)/unit
 	@rm -rf $(COVER_DIR)/unit/parts
 
+# One package's deadline is 25 minutes: test/server/access takes about 400 s
+# on a normal hosted runner and reached 871 s on a slow one, where 15 minutes
+# failed it with no failed test. tools/citestselection reads this literal.
 ## accept-go: selected TestAcc package suites on Linux; coverage to cover/accept-go
 accept-go: test-names
 	@rm -rf $(COVER_DIR)/accept-go && mkdir -p $(COVER_DIR)/accept-go/parts $(BIN_DIR)
 	$(GO) build -o $(BIN_DIR)/coverexec$(GOEXE) ./tools/coverexec
 	@test -n "$(strip $(ACC_PKGS))" || { echo "Go acceptance lane selected zero packages" >&2; exit 1; }
-	$(GO) test -timeout=15m -count=1 -cover -covermode=atomic -coverpkg=$(COVERPKG) -run '$(ACC_RUN)' -exec=$(CURDIR)/$(BIN_DIR)/coverexec$(GOEXE) $(ACC_PKGS) -args -test.gocoverdir=$(CURDIR)/$(COVER_DIR)/accept-go/parts
+	$(GO) test -timeout=25m -count=1 -cover -covermode=atomic -coverpkg=$(COVERPKG) -run '$(ACC_RUN)' -exec=$(CURDIR)/$(BIN_DIR)/coverexec$(GOEXE) $(ACC_PKGS) -args -test.gocoverdir=$(CURDIR)/$(COVER_DIR)/accept-go/parts
 	@parts=($(COVER_DIR)/accept-go/parts/*/); IFS=,; $(GO) tool covdata merge -i="$${parts[*]}" -o=$(COVER_DIR)/accept-go
 	@rm -rf $(COVER_DIR)/accept-go/parts
 

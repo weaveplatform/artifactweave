@@ -88,6 +88,6 @@
 // running them together shares nothing a test asserts on. The package is bound
 // by database round trips, not CPU: run serially it was the slowest Go
 // acceptance package and needed about 230s on hosted runners and up to 830s on
-// a loaded workstation, against make accept-go's 15-minute package timeout. A
+// a loaded workstation, against make accept-go's package timeout, then 15 minutes. A
 // new test that needs process-wide state must not call t.Parallel.
 package federation
