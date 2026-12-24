@@ -141,6 +141,70 @@ func TestUnitPutUserKeepsMFA(t *testing.T) {
 	}
 }
 
+// TestUnitUserWritesKeepSignInPending: the sign-in mark is stored as
+// CreateUser is given it and no later write through the service sets or
+// clears it (P22 owner decisions 47, 50 and 54). A replacement that cleared
+// it would release a provisioned user to every provider; one that set it
+// would lock a working user out.
+func TestUnitUserWritesKeepSignInPending(t *testing.T) {
+	ctx := context.Background()
+	s, db := newService(t)
+	marked := newUser("pending")
+	marked.InternalPasswordDisabled, marked.SignInPending = true, true
+	if err := s.CreateUser(ctx, marked, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CreateUser(ctx, newUser("plain"), "Plain-pass1"); err != nil {
+		t.Fatal(err)
+	}
+	// A legacy PUT that creates never marks, whatever the caller built.
+	if created, err := s.PutUser(ctx, newUser("put"), "Put-pass1"); err != nil || !created {
+		t.Fatal(created, err)
+	}
+	want := map[string]bool{"pending": true, "plain": false, "put": false}
+	check := func(after string) {
+		t.Helper()
+		for name, pending := range want {
+			u, err := db.Users().Get(ctx, name)
+			if err != nil || u.SignInPending != pending {
+				t.Fatalf("after %s: %s SignInPending = %v, %v; want %v", after, name, u.SignInPending, err, pending)
+			}
+		}
+	}
+	check("create")
+	email, group := "new@example.com", []string{}
+	for name := range want {
+		// Each replacement asks for the opposite of what is stored.
+		repl := newUser(name)
+		repl.InternalPasswordDisabled, repl.SignInPending = true, !want[name]
+		if created, err := s.PutUser(ctx, repl, ""); err != nil || created {
+			t.Fatal(name, created, err)
+		}
+		check("PutUser")
+		if err := s.PatchUser(ctx, name, identity.UserPatch{Email: &email, Groups: &group}); err != nil {
+			t.Fatal(name, err)
+		}
+		check("PatchUser")
+		if _, err := s.UpdateUserGroups(ctx, name, nil, []string{"nothing"}); err != nil {
+			t.Fatal(name, err)
+		}
+		check("UpdateUserGroups")
+		for _, active := range []bool{false, true} {
+			if changed, err := s.SetUserActive(ctx, name, active); err != nil || !changed {
+				t.Fatal(name, active, changed, err)
+			}
+		}
+		check("SetUserActive")
+		if _, err := s.ExpirePasswords(ctx, []string{name}); err != nil {
+			t.Fatal(name, err)
+		}
+		if err := s.UnexpirePassword(ctx, name); err != nil {
+			t.Fatal(name, err)
+		}
+		check("ExpirePasswords and UnexpirePassword")
+	}
+}
+
 func TestUnitPatchUser(t *testing.T) {
 	ctx := context.Background()
 	s, _ := newService(t)

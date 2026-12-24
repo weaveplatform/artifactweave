@@ -130,6 +130,9 @@ func (a *Authenticator) viaDirectory(
 			outcome = directoryUnavailable
 		default:
 			p, err := a.publish(ctx, name, login, now)
+			if err != nil {
+				a.warnPending(ctx, err)
+			}
 			return p, directoryAccepted, err
 		}
 	}
@@ -140,6 +143,11 @@ func (a *Authenticator) viaDirectory(
 // the administration guard that every connection write holds: the
 // connection is checked again there, so a connection disabled, deleted or
 // changed while the directory answered publishes nothing.
+//
+// A stored user SCIM created who has never signed in is published only
+// while scim.sign_in_provider names ldap (Options.ProvisionedViaDirectory),
+// which clears the mark here; otherwise it is refused, counting no failed
+// login, and viaDirectory logs the warning (pending.go).
 func (a *Authenticator) publish(
 	ctx context.Context,
 	name string,
@@ -169,9 +177,17 @@ func (a *Authenticator) publish(
 			return kernel.ErrAccountLocked
 		case u.Status != "" && u.Status != model.UserEnabled:
 			return kernel.ErrBadCredentials
-		case login.Fresh:
-			if err := a.refreshDirectoryUser(ctx, u, login, now); err != nil {
+		default:
+			// A remembered login is gated as a fresh one is: the directory
+			// client's memory of a password proves nothing about who SCIM
+			// provisioned.
+			if err := a.admitPending(ctx, &u, providerLDAP, a.provisionedViaDirectory); err != nil {
 				return err
+			}
+			if login.Fresh {
+				if err := a.refreshDirectoryUser(ctx, u, login, now); err != nil {
+					return err
+				}
 			}
 		}
 		if login.Groups != nil && !transient {
@@ -296,6 +312,15 @@ func (a *Authenticator) currentPasswordProof(
 			return false, kernel.ErrBadCredentials
 		}
 		return false, nil
+	}
+	if found && u.SignInPending {
+		// A pending user has never signed in, so no directory's or
+		// provider's proof was issued for it: this one belongs to a
+		// sign-in under the same name from before SCIM created the user (a
+		// transient user, or one deleted since). Accepting it would let a
+		// provider that is not the designated one act as the provisioned
+		// user without ever passing the gate.
+		return false, kernel.ErrBadCredentials
 	}
 	if a.directory == nil {
 		return true, a.currentExternalProof(ctx, u, found, name, revision)

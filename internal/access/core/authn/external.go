@@ -45,6 +45,10 @@ type ExternalLogin struct {
 	AutoCreate       bool
 	ProfileUpdatable bool
 	Realm            string
+	// Designated is whether the provider is the one scim.sign_in_provider
+	// names. Current answers it; only such a provider signs in a user SCIM
+	// created who has never signed in (pending.go, P22 owner decision 47).
+	Designated bool
 	// InternalEmail is set for a provider whose email also refreshes an
 	// internal user it signs in (SAML, XR-05); otherwise only users of the
 	// provider's realm take its email.
@@ -146,6 +150,12 @@ func (a *Authenticator) viaExternalPasswords(
 // the provider's is refused. A refusal publishes nothing and counts toward
 // neither the lock policy nor the suspension: no password was wrong
 // (XR-10).
+//
+// A stored user SCIM created who has never signed in is linked only by the
+// provider scim.sign_in_provider names, and that sign-in clears the mark
+// here, in the transaction (pending.go, P22 owner decision 47). Any other
+// provider is refused as above, with one warning logged once the
+// transaction has returned.
 func (a *Authenticator) PublishExternal(ctx context.Context, name string, login ExternalLogin) (kernel.Principal, error) {
 	if a.externalIDs == nil {
 		return kernel.Principal{}, kernel.ErrBadCredentials
@@ -180,6 +190,7 @@ func (a *Authenticator) PublishExternal(ctx context.Context, name string, login 
 		return nil
 	})
 	if err != nil {
+		a.warnPending(ctx, err)
 		return kernel.Principal{}, err //nolint:wrapcheck // the sentinels above, or wrapped store errors
 	}
 	a.suspended.forget(name)
@@ -213,6 +224,11 @@ func (a *Authenticator) externalUser(
 		return model.User{}, false, kernel.ErrBadCredentials
 	}
 	if err := a.linkable(ctx, u, current.Realm); err != nil {
+		return model.User{}, false, err
+	}
+	// Before the subject is bound: a refused provider must leave no row
+	// that would later pass for the user's own (XR-03).
+	if err := a.admitPending(ctx, &u, current.Provider.String(), current.Designated); err != nil {
 		return model.User{}, false, err
 	}
 	if err := a.externalIDs.BindSubject(ctx, current.Provider, name, login.Subject); err != nil {

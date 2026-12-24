@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/access"
 	accesscrowd "github.com/weaveplatform/artifactweave/internal/access/adapters/crowd"
@@ -89,7 +90,19 @@ func externalLogins(st *appsql.Store, native accessapi.Settings, httpSSOTrusted 
 	if err := externalSources(reg, st, native, httpSSOTrusted); err != nil {
 		return nil, err
 	}
-	return &federated.Logins{Registry: reg, Store: st}, nil
+	return &federated.Logins{Registry: reg, Store: st, Designated: designatedProvider(native.SCIMSignInProvider)}, nil
+}
+
+// designatedProvider is scim.sign_in_provider as the external provider it
+// names. Empty and ldap name none, which the zero value says: it equals no
+// provider's Ref. The kind ends at the first colon, since a provider's name
+// may hold one; the configuration has already refused any other shape.
+func designatedProvider(setting string) accessapi.ExternalProvider {
+	kind, name, ok := strings.Cut(setting, ":")
+	if !ok {
+		return accessapi.ExternalProvider{}
+	}
+	return accessapi.ExternalProvider{Kind: kind, Name: name}
 }
 
 // configurationExternal is what the configuration binding's LDAP writes

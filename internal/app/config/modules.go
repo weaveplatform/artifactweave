@@ -22,6 +22,7 @@ func (c Config) Access() accessapi.Settings {
 		NativeLoginSessionIdle: c.NativeLogin.SessionIdle, NativeLoginSessionLifetime: c.NativeLogin.SessionLifetime,
 		AllowBasicAuthTokens:   c.Token.AllowBasicAuth,
 		GlobalEnvironmentLimit: c.Environments.GlobalLimit,
+		SCIMSignInProvider:     c.SCIM.SignInProvider,
 	}
 }
 

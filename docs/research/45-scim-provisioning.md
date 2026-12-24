@@ -722,6 +722,76 @@ response sets `display` to the member's name. Every error is decoded as
 [QUA-02](https://github.com/weaveplatform/artifactweave/issues/2696) runs the real
 provider against these routes.
 
+## First sign-in of a provisioned user
+
+SCIM creates a user with no password in the `internal` realm (SR-08). 7.x signs a
+stored user of the asserted name in through any enabled provider and has no setting
+that designates one, so without a rule here whichever provider first asserted a
+provisioned name would take the user over. P22 owner decision 47 and P22 ruling R10
+close that with one setting and one stored mark **[I]**; the deviation is recorded in
+[deviations](../implementation/deviations.md#security).
+
+**The setting (SR-30).** `scim.sign_in_provider` names the one provider that may sign a
+provisioned user in for the first time (P22 owner decision 47). It is a configuration
+key only, with no REST route and no descriptor key (decision 52): 7.x defines neither,
+and the Terraform provider could not set one. It is read at start, so a change needs a
+restart (decision 53). Its values are:
+
+| Value | Provider |
+|---|---|
+| empty (the default) | none |
+| `ldap` | the directory sign-in, across every enabled LDAP setting |
+| `saml:<name>` | the SAML provider `<name>` |
+| `oauth:<name>` | the OAuth provider `<name>` |
+| `crowd:default` | Crowd, of which there is one |
+| `httpsso:default` | HTTP SSO, of which there is one |
+
+Any other value refuses the start. The server does not check that the named provider
+exists or is enabled: providers are created and removed through the API while the
+server runs.
+
+**The mark (SR-31).** A user created through SCIM is stored as pending its first
+sign-in, in the column `users.sign_in_pending`. Only that column decides; the realm,
+the missing password and the last login do not, because other writers set them. A
+user created through the Access API, the legacy API, an import or a provider's
+auto-creation is never pending, and every user stored before the column existed is
+not pending. Exactly one thing clears the mark: a sign-in through the designated
+provider, in the transaction that publishes it. Nothing sets it on an existing user.
+No SCIM, Access or legacy write, replacing or patching, changes it, and a
+deactivation followed by a reactivation leaves it as it was (decision 50). No API
+response shows it.
+
+**Refusals (SR-32).** A pending user asserted by any provider other than the
+designated one is refused inside the publishing transaction, so a user SCIM creates
+between the provider's answer and the publication is gated too. Nothing is stored: no
+subject, no last login, no realm, and no failed login is counted, so a refusal can
+never lock the user. A session another provider opened under the name before SCIM
+created the user is refused at its next request. With the setting empty, or naming a
+provider that does not exist or is not enabled, no pending user can sign in. The
+client is answered exactly as for any other sign-in the server refuses to publish
+(research 44, XR-10), and each refusal logs one warning,
+`provisioned user refused before first sign-in`, with the attributes `user`,
+`provider` (the provider that asked) and `designated` (the configured value, empty
+when unset), and never the asserted subject or email. The local administrator is
+unaffected: SCIM never creates or writes an administrator (decisions 41 and 46), and
+an administrator's access token always works (research 44, XR-09).
+
+**Recovery (SR-33).** To let another provider sign one provisioned user in, an
+administrator deletes the user and creates it again through
+`POST /access/api/v2/users` with `internal_password_disabled` on (decision 54). That
+user is not pending, any enabled provider links it under research 43's rules, and SCIM
+goes on managing it by its name. No action clears the mark on a user in place. A token
+an administrator mints for a pending user works and leaves it pending: minting it is
+the administrator's act, not a provider's link.
+
+**Federation (SR-34).** The mark travels with the user in identity federation
+(decision 55). A peer stores it for a user it creates from a change, and for a user it
+already holds keeps the mark only while both its own copy and the incoming one carry
+it, so a mark cleared on either side stays cleared and nothing a peer sends sets it
+again. Each instance applies the gate with its own `scim.sign_in_provider`: a peer
+with the setting unset refuses a pending user until the first sign-in elsewhere has
+arrived.
+
 ## Decision register
 
 | ID | Question | Answer | Class | Source | Consumer |
@@ -751,6 +821,11 @@ provider against these routes.
 | SR-23 | Entra's user sequence | lookup (GET with `filter=userName eq`), create (POST with the enterprise extension URN), read (GET by `id`), update (PATCH `Replace` per attribute, the email by `emails[type eq "work"].value`), deactivate and reactivate (PATCH `Replace` of `active`, the value a boolean or the string `"False"` or `"True"`), delete (DELETE) | Client | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups, https://learn.microsoft.com/en-us/entra/identity/app-provisioning/application-provisioning-config-problem-scim-compatibility | SCIM-04, QUA-01 |
 | SR-24 | Entra's group sequence | lookup (GET with `excludedAttributes=members&filter=displayName eq`), create (POST without members), add-member (PATCH `Add` of `members`), remove-member (PATCH `Remove` with the member in `value` or in a value path), one PATCH per member change; replace-members is not documented; rename (PATCH `Replace` of `displayName`), delete (DELETE) | Client | https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups, https://learn.microsoft.com/en-us/entra/identity/app-provisioning/application-provisioning-config-problem-scim-compatibility | SCIM-05, QUA-01 |
 | SR-25 | Headers, and the answer to a refused step | Okta: `Authorization` as configured and `User-Agent: Okta SCIM Client 1.0.0`. Entra: `Authorization: Bearer` and `Content-Type: application/scim+json` on a request with a body. Neither documents `Accept`. A rename step answers 400 `mutability` and changes nothing; the same request with the current name succeeds | Client | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/, https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | SCIM-02, QUA-01 |
+| SR-30 | Which provider may first sign a provisioned user in | The one `scim.sign_in_provider` names: empty (none), `ldap`, `saml:<name>`, `oauth:<name>`, `crowd:default` or `httpsso:default`; a configuration key only, read at start, so a change needs a restart; any other value refuses the start | Choice | P22 owner decisions 47, 52 and 53, P22 ruling R10 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-01a, LIFE-01b, QUA-03 |
+| SR-31 | What makes a user pending, and what changes it | A SCIM create stores the mark `users.sign_in_pending`; no other create does. Only a sign-in through the designated provider clears it, in the publishing transaction. No SCIM, Access or legacy write sets or clears it, a deactivation and reactivation included, and no response shows it | Choice | P22 owner decisions 47 and 50 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-01a, LIFE-01b, SCIM-04 |
+| SR-32 | A pending user asserted by another provider, or with the setting unset | Refused inside the publishing transaction with nothing stored and no failed login counted; answered as any sign-in the server refuses to publish; one warning `provisioned user refused before first sign-in` with `user`, `provider` and `designated`, never the subject or email. The local administrator and an administrator's token are unaffected | Choice | P22 owner decisions 41, 46 and 47 (https://github.com/weaveplatform/artifactweave/issues/2679); research 44 XR-09, XR-10 | LIFE-01a, QUA-03 |
+| SR-33 | Moving one provisioned user to another provider | An administrator deletes the user and creates it through `POST /access/api/v2/users` with `internal_password_disabled` on; that user is not pending and SCIM goes on managing it. A token an administrator mints for a pending user works and leaves it pending | Choice | P22 owner decision 54 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-01a, QUA-03 |
+| SR-34 | The mark across federated instances | It travels with the user; a peer stores it for a user it creates and never sets a cleared mark again; each instance applies its own `scim.sign_in_provider`, so a peer with it unset refuses a pending user until the first sign-in elsewhere has arrived | Choice | P22 owner decision 55 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-01a, LIFE-04 |
 
 **Reserved rows.** SR-01 to SR-29 SCIM-01; SR-30 to SR-34 LIFE-01a; SR-35 to SR-39 LIFE-01b; SR-40 to SR-44 LIFE-02; SR-45 to SR-49 LIFE-03a; SR-50 to SR-54 LIFE-03b; SR-55 to SR-59 LIFE-04; SR-60 to SR-64 QUA-01; SR-65 to SR-69 QUA-02; SR-70 to SR-74 QUA-03. A ticket adds rows only in its own range, in number order, and a new `##` section of its own before `## Decision register` (LIFE-03b extends LIFE-03a's section instead). Rows are never renumbered.
 

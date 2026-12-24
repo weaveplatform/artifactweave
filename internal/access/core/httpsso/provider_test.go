@@ -217,3 +217,13 @@ func TestUnitHTTPSSOCompare(t *testing.T) {
 		t.Fatal("distinct names compare alike")
 	}
 }
+
+// TestUnitHTTPSSORefSpelling pins the value scim.sign_in_provider takes for
+// HTTP SSO: research 45 SR-30 and the configuration reference print it, and
+// an operator's configuration file holds it, so renaming the settings key
+// would silently leave every provisioned user unable to sign in.
+func TestUnitHTTPSSORefSpelling(t *testing.T) {
+	if got := Ref.String(); got != "httpsso:default" {
+		t.Fatalf("httpsso.Ref = %q, want httpsso:default", got)
+	}
+}

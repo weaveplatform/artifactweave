@@ -102,6 +102,20 @@
 //     toward the lock policy or the suspension. The ExternalPasswords hook
 //     is asked after the directories, and the two combine as connections
 //     do: an acceptance, then a refusal, then a failure to answer.
+//   - A user SCIM created is pending its first sign-in
+//     (model.User.SignInPending; research 45, "First sign-in of a
+//     provisioned user"). admitPending (pending.go) runs inside the same
+//     guarded transaction that publishes a directory or an external
+//     sign-in, after every other refusal: a pending user passes only
+//     through the designated provider (ExternalLogin.Designated, or
+//     Options.ProvisionedViaDirectory for a directory), which clears the
+//     mark in that transaction. Any other provider is refused as
+//     kernel.ErrBadCredentials with nothing stored and no failed login
+//     counted, and one warning is logged after the transaction has
+//     returned. Only the stored mark decides. A recheck
+//     (currentPasswordProof) refuses a password or provider principal
+//     whose user is pending, so a transient session opened under a name
+//     before SCIM created it does not act as the provisioned user.
 //   - Registered external providers count like directories toward the
 //     internal password switch (externalEnabled, forceInternalPasswords).
 //   - A directory outage is no failed login: it counts toward neither the
@@ -135,6 +149,8 @@
 //   - Research: docs/research/05-platform-identity-and-security-apis.md (the
 //     built-in principals) and docs/research/21-oidc-token-exchange.md
 //     (transient users).
+//   - Research 45: docs/research/45-scim-provisioning.md, "First sign-in of
+//     a provisioned user" (SR-30 to SR-34).
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
 //     "Full package tree" (core/authn), "Access and identity" (its files) and
 //     "Package mapping" (the package mapping row).
@@ -165,6 +181,9 @@
 // directory login publishes (LDAP-03, #1834). P15 seeds the release-bundles
 // system repository (RB-04, #2083). The guarded write of the anonymous
 // access switch (anonymous.go) moved here from the module root (DRIFT-03f).
+// P22 LIFE-01a (#2689) adds the first-sign-in gate of a provisioned user
+// (pending.go) with Options.ProvisionedViaDirectory, SCIMSignInProvider and
+// Log, and ExternalLogin.Designated.
 //
 // # Testing
 //
@@ -204,6 +223,12 @@
 //     email_only_match), TestUnitExternalPasswordsHook and
 //     TestUnitExternalInternalPasswordSwitch. The real registry and linking
 //     are access/core/federated's tests.
+//   - pending_test.go: TestUnitPendingUserGate (pending by designated by
+//     provider kind, the directory included; nothing stored and one warning
+//     per refusal, logged outside the transaction),
+//     TestUnitPendingUserGateSession (rechecks before and after the mark is
+//     cleared) and TestUnitPendingUserGateEdges. The assembled server is
+//     test/server/access's TestAccSCIMFirstSignIn tests.
 //   - username_test.go: TestUnitUsernamesFold and TestUnitUsernameLockFolds
 //     (logins, locks and restrictions name a user in any case, #1432).
 //   - authorize_test.go and principal_test.go: TestUnitAuthorize,

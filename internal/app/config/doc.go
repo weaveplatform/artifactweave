@@ -33,7 +33,8 @@
 //   - ByteSize and ParseByteSize, EnvPrefix, and the errors Validate and
 //     Load wrap (ErrUnknownKey and the others).
 //   - The module settings, which app reads module-owned keys through:
-//     Access (token.allow_basic_auth, environments.global_limit),
+//     Access (token.allow_basic_auth, environments.global_limit,
+//     scim.sign_in_provider),
 //     Artifacts (the download, search, aql_timeout, build, deploy, npm,
 //     cran, huggingface, maven, nuget, remote, gc, virtual, conda, debian,
 //     helm and pypi sections), Configuration (docker.subdomain_match) and
@@ -55,6 +56,12 @@
 //     of Config: a field would be a key of the file and a line of the
 //     config validate output, which String marshals in field order.
 //     TestUnitConfigStringGolden pins that output.
+//   - scim.sign_in_provider is empty, ldap or kind:name with a kind of
+//     accessapi.ExternalKinds and a name that is not empty; anything else
+//     refuses the start, because a misspelt value would otherwise read as
+//     "no provider" and silently refuse every provisioned user. Whether
+//     the named provider exists is not checked: providers are stored
+//     settings that change while the server runs.
 //
 // # References
 //
@@ -71,6 +78,10 @@
 //     https://github.com/weaveplatform/artifactweave/issues/1093
 //
 // # Status
+//
+// P22 LIFE-01a (#2689) adds the scim section and its one key,
+// scim.sign_in_provider (scim.go; research 45, "First sign-in of a
+// provisioned user"). TestUnitSCIMSignInProviderValidation covers it.
 //
 // RUN-05 (#2365) server.body_timeout defaults to five minutes. Zero disables it.
 //

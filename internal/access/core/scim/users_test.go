@@ -282,6 +282,13 @@ func TestUnitSCIMUsersCreate(t *testing.T) {
 	if strings.Contains(fmt.Sprintf("%+v", u), secret) || strings.Contains(asJSON(got), secret) {
 		t.Error("the password the body carried was stored or returned")
 	}
+	// Stored pending, and shown by no attribute (SR-31).
+	if !u.SignInPending {
+		t.Error("a user SCIM created is not marked as never signed in")
+	}
+	if strings.Contains(strings.ToLower(asJSON(got)), "pending") {
+		t.Errorf("the resource shows the sign-in mark: %s", asJSON(got))
+	}
 
 	t.Run("active false stores the user disabled", func(t *testing.T) {
 		got, err := w.users.Create(w.ctx, body(t, `{"userName":"off","active":false,"emails":[{"value":"off@example.com"}]}`))
@@ -446,6 +453,51 @@ func TestUnitSCIMUsersGetAndList(t *testing.T) {
 // only when the body carries it, and nothing else of the user (research 45
 // SR-09); it never creates, never renames (SR-05) and follows owner
 // decision 50 for active (SR-07).
+// TestUnitSCIMUsersKeepSignInPending: no SCIM update sets or clears the
+// sign-in mark; a deactivation and reactivation is not a sign-in (P22 owner
+// decision 50, SR-31).
+func TestUnitSCIMUsersKeepSignInPending(t *testing.T) {
+	w := newWorld(t)
+	w.seed(t, "pending")
+	w.seed(t, "signed")
+	u := w.stored(t, "signed")
+	u.SignInPending = false
+	if err := w.db.Store.Users().Update(w.ctx, u); err != nil {
+		t.Fatal(err)
+	}
+	patch := func(op string) []Operation { return ops(t, "["+op+"]") }
+	for name, want := range map[string]bool{"pending": true, "signed": false} {
+		steps := map[string]func() error{
+			"PUT": func() error {
+				_, err := w.users.Replace(w.ctx, name, body(t, `{"userName":"`+name+`","emails":[{"value":"put@example.com"}]}`))
+				return err
+			},
+			"PATCH attribute": func() error {
+				_, err := w.users.Patch(w.ctx, name, patch(`{"op":"replace","path":"emails[type eq \"work\"].value","value":"patch@example.com"}`))
+				return err
+			},
+			"active false then true": func() error {
+				if _, err := w.users.Patch(w.ctx, name, patch(`{"op":"replace","value":{"active":false}}`)); err != nil {
+					return err
+				}
+				if w.stored(t, name).Status != model.UserDisabled {
+					return errors.New("the deactivation stored nothing")
+				}
+				_, err := w.users.Replace(w.ctx, name, body(t, `{"active":true}`))
+				return err
+			},
+		}
+		for step, do := range steps {
+			if err := do(); err != nil {
+				t.Fatalf("%s %s: %v", name, step, err)
+			}
+			if got := w.stored(t, name); got.SignInPending != want || got.Status != model.UserEnabled {
+				t.Fatalf("%s after %s: SignInPending %v, status %s; want %v, enabled", name, step, got.SignInPending, got.Status, want)
+			}
+		}
+	}
+}
+
 func TestUnitSCIMUsersReplace(t *testing.T) {
 	w := newWorld(t)
 	w.seed(t, "alice")

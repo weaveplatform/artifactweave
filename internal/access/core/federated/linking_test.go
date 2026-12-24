@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -53,6 +54,60 @@ func TestUnitLoginsRevisionChange(t *testing.T) {
 	}
 	if _, ok := w.user(t, "alice"); ok {
 		t.Fatal("a transient user was stored")
+	}
+}
+
+// TestUnitLoginsDesignated: Current marks exactly the provider
+// Logins.Designated names, which the authenticator's first-sign-in gate
+// reads (P22 owner decision 47). The zero value designates none.
+func TestUnitLoginsDesignated(t *testing.T) {
+	w := newWorld(t)
+	ctx := t.Context()
+	w.src.put(provider())
+	proof := Proof(corp, "r1", "alice")
+	for _, tc := range []struct {
+		name       string
+		designated accessapi.ExternalProvider
+		want       bool
+	}{
+		{"unset", accessapi.ExternalProvider{}, false},
+		{"this provider", corp, true},
+		{"another name", accessapi.ExternalProvider{Kind: corp.Kind, Name: "other"}, false},
+		{"another kind", accessapi.ExternalProvider{Kind: accessapi.ExternalOAuth, Name: corp.Name}, false},
+	} {
+		w.logins.Designated = tc.designated
+		got, err := w.logins.Current(ctx, "alice", proof)
+		if err != nil || got.Designated != tc.want {
+			t.Fatalf("%s: Current = %+v, %v; want Designated %v", tc.name, got, err, tc.want)
+		}
+	}
+	// Through the real authenticator: a pending user is linked only once
+	// the provider is the designated one.
+	if err := w.db.Users().Create(ctx, model.User{
+		Name: "alice", Status: model.UserEnabled, Realm: model.RealmInternal, InternalPasswordDisabled: true, SignInPending: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w.logins.Designated = accessapi.ExternalProvider{}
+	if _, err := w.pub.Publish(ctx, assertion("alice")); !errors.Is(err, kernel.ErrBadCredentials) {
+		t.Fatalf("Publish with no designated provider = %v", err)
+	}
+	if u, _ := w.user(t, "alice"); !u.SignInPending {
+		t.Fatal("a refused sign-in cleared the mark")
+	}
+	if _, err := w.db.ExternalSubjects().Subject(ctx, corp.String(), "alice"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("a refused sign-in bound a subject: %v", err)
+	}
+	w.logins.Designated = corp
+	p, err := w.pub.Publish(ctx, assertion("alice"))
+	if err != nil || p.Name != "alice" {
+		t.Fatalf("Publish through the designated provider = %+v, %v", p, err)
+	}
+	if u, _ := w.user(t, "alice"); u.SignInPending {
+		t.Fatal("the designated provider's sign-in left the user pending")
+	}
+	if got, err := w.db.ExternalSubjects().Subject(ctx, corp.String(), "alice"); err != nil || got != "subject-alice" {
+		t.Fatalf("subject after the first sign-in = %q, %v", got, err)
 	}
 }
 

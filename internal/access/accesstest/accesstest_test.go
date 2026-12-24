@@ -562,3 +562,52 @@ func TestUnitErrLoginSuspended(t *testing.T) {
 		t.Errorf("Basic(ann) once the suspension has passed = %+v, %v", p, err)
 	}
 }
+
+// TestUnitSignInProvidersDesignated: WithDesignated makes one model provider
+// the designated one, so tests of the approval page can sign a user SCIM
+// created in; without it the model refuses such a user through every
+// provider, as a server with scim.sign_in_provider unset does.
+func TestUnitSignInProvidersDesignated(t *testing.T) {
+	ctx := t.Context()
+	publish := func(t *testing.T, designated bool, kind, name string) (model.User, error) {
+		t.Helper()
+		db := inmem.New()
+		var opts []accesstest.SignInOption
+		if designated {
+			opts = append(opts, accesstest.WithDesignated(accessapi.ExternalSAML, "corp"))
+		}
+		fed := accesstest.NewSignInProviders(t, db, opts...)
+		for _, p := range []struct{ kind, name string }{{accessapi.ExternalSAML, "corp"}, {accessapi.ExternalOAuth, "hub"}} {
+			fed.Add(t, p.kind, p.name, "https://login.example").SetUser("bob")
+		}
+		a, err := auth.NewAuthenticator(db.Users(), db.Settings(), auth.Options{
+			Hash: auth.HashParams{MemoryKiB: 64, Time: 1, Threads: 1}, Groups: db.Groups(),
+			External: fed.External(), Tx: db, Guard: db.Projects().Guard,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Users().Create(ctx, model.User{
+			Name: "bob", Status: model.UserEnabled, Realm: model.RealmInternal, InternalPasswordDisabled: true, SignInPending: true,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		_, perr := fed.Publisher(a).Publish(ctx, accessapi.ExternalAssertion{
+			Provider: accessapi.ExternalProvider{Kind: kind, Name: name}, Username: "bob", Revision: "1",
+		})
+		u, err := db.Users().Get(ctx, "bob")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u, perr
+	}
+	if u, err := publish(t, false, accessapi.ExternalSAML, "corp"); !errors.Is(err, kernel.ErrBadCredentials) || !u.SignInPending {
+		t.Fatalf("without a designated provider: %+v, %v", u, err)
+	}
+	if u, err := publish(t, true, accessapi.ExternalOAuth, "hub"); !errors.Is(err, kernel.ErrBadCredentials) || !u.SignInPending {
+		t.Fatalf("through the provider that is not designated: %+v, %v", u, err)
+	}
+	if u, err := publish(t, true, accessapi.ExternalSAML, "corp"); err != nil || u.SignInPending {
+		t.Fatalf("through the designated provider: %+v, %v", u, err)
+	}
+}

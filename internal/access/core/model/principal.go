@@ -126,6 +126,11 @@ type User struct {
 	// PasswordExpired forces a password change: set by the expirePassword
 	// endpoint, cleared by unexpirePassword or a new password.
 	PasswordExpired bool
+	// SignInPending marks a user SCIM created who has never signed in: only
+	// the provider scim.sign_in_provider names may sign it in, and that
+	// sign-in clears the mark (P22 owner decision 47). No user write sets or
+	// clears it on a stored user, and no API response shows it.
+	SignInPending bool
 }
 
 // Group is a set of users that permissions and roles can name.

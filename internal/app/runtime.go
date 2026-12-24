@@ -722,6 +722,11 @@ func openAuthenticator(
 		APIRestrictions: st.APIRestrictions(),
 		Directory:       logins, External: external, ExternalPasswords: crowdLogins, Tx: st, Guard: st.Projects().Guard,
 		MFA: mfa,
+		// scim.sign_in_provider reaches both gates here and in
+		// externalLogins: the directories' as a switch, an external
+		// provider's as Logins.Designated.
+		ProvisionedViaDirectory: native.SCIMSignInProvider == config.SCIMSignInLDAP,
+		SCIMSignInProvider:      native.SCIMSignInProvider, Log: log,
 	})
 	if err != nil {
 		return nil, federated.Publisher{}, err //nolint:wrapcheck // the authenticator names its refusal
