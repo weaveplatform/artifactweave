@@ -776,6 +776,22 @@ when unset), and never the asserted subject or email. The local administrator is
 unaffected: SCIM never creates or writes an administrator (decisions 41 and 46), and
 an administrator's access token always works (research 44, XR-09).
 
+**What follows from the gate.** Three cases the rule above decides, recorded here so
+that none is read as an oversight (maintainer rulings of 2026-12-24 on
+https://github.com/weaveplatform/artifactweave/issues/2689):
+
+- A browser sign-in refused for a pending user answers what every publication refusal
+  of a browser sign-in answers: `400` with the body `{"error":"approval_unavailable"}`,
+  the same bytes an asserted administrator name gets. The `401` page is only for a
+  failure at the provider. A password and a proxied header answer `401`.
+- With LDAP and Crowd both enabled and Crowd designated, a password the directory
+  accepts for a pending user is refused there and is not then offered to Crowd: the
+  gate refuses the first provider that accepts the name, whichever it is, and does not
+  go looking for the designated one.
+- A password an administrator sets on a pending user signs that user in, and the user
+  stays pending. Setting it is the administrator's act, as minting a token is
+  (SR-33); it is not a provider's link, so it clears nothing.
+
 **Recovery (SR-33).** To let another provider sign one provisioned user in, an
 administrator deletes the user and creates it again through
 `POST /access/api/v2/users` with `internal_password_disabled` on (decision 54). That
