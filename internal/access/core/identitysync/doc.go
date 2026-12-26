@@ -51,6 +51,15 @@
 //     user Apply creates. For a user already held it stays set only while
 //     both the held copy and the incoming one carry it, so a mark cleared
 //     on either side stays cleared and nothing a peer sends sets it again.
+//   - Applier writes with port.WithAppliedFrom set to the sender, in Apply
+//     and in Reconcile, so the lifecycle event this instance stages for an
+//     applied deactivation, reactivation or deletion names the source
+//     (research 45, SR-47). The quiet flag above does not silence that
+//     report.
+//   - Applying a user's transition to disabled, or a user's deletion,
+//     deletes every token whose subject names the user in the applying
+//     transaction, this instance's own included (research 45, SR-49). A
+//     change that keeps a user disabled deletes none.
 //   - A change Apply refuses or holds writes nothing; the refusal is found
 //     before Apply opens its transaction, so it does not fail a caller's
 //     transaction it would have joined.
@@ -77,6 +86,9 @@
 // instance's own: never published, listed in a snapshot or applied.
 //
 // P22 LIFE-01a (#2689): a user's payload carries the first-sign-in mark.
+// P22 LIFE-03a (#2692): Applier names its source to the lifecycle
+// collector (port.WithAppliedFrom) and deletes the tokens held for a user
+// it applies as disabled or deleted (port.DeleteUserTokens).
 //
 // A global environment rename travels as a delete and a create, so a
 // target's repository assignments that name the old name are not renamed.

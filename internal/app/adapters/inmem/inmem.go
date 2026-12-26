@@ -7,6 +7,7 @@ import (
 
 	accinmem "github.com/weaveplatform/artifactweave/internal/access/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/access/core/identitysync"
+	"github.com/weaveplatform/artifactweave/internal/access/core/lifecycle"
 	accmodel "github.com/weaveplatform/artifactweave/internal/access/core/model"
 	accport "github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/access/core/project"
@@ -109,12 +110,18 @@ func NewWithCapacity(capacity configapi.StorageCapacity) *Store {
 // rootMiddleware surrounds every root transaction with project storage
 // accounting and, inside it, the identity publisher, so the publisher's
 // reads and the feed's appends happen while accounting's guard is held and
-// before accounting settles.
+// before accounting settles. Innermost is the lifecycle stager, bound to
+// every root transaction, feed or no feed: a user write that reached a
+// store outside it would commit a deactivation or a deletion with no event
+// (research 45, "Events and federation").
 func rootMiddleware(accounting *project.StorageAccounting, s *Store) platformtx.Middleware {
 	publisher := identitysync.Publisher{Store: s, Feed: s.IdentityFeed}
+	stager := lifecycle.Stager{Store: s}
 	return func(ctx context.Context, next func(context.Context) error) error {
 		return accounting.Middleware(ctx, func(ctx context.Context) error {
-			return publisher.Middleware(ctx, next)
+			return publisher.Middleware(ctx, func(ctx context.Context) error {
+				return stager.Middleware(ctx, next)
+			})
 		})
 	}
 }

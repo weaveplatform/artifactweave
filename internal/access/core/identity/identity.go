@@ -458,32 +458,10 @@ func (s *Service) endSessions(ctx context.Context, name string) {
 	s.Store.AfterCommit(ctx, func() { end(name) })
 }
 
-// revokeTokens deletes the user's tokens. Their subject is
-// jfac@<service id>/users/<name> (decision 0005). The subject's name is
-// matched without case: a token an administrator minted for a name before
-// the user existed, or one from an OIDC mapping, keeps the spelling it was
-// issued with, and it acts as this user all the same.
+// revokeTokens deletes the user's tokens (port.DeleteUserTokens, which the
+// applier of another instance's changes shares).
 func (s *Service) revokeTokens(ctx context.Context, name string) error {
-	var page kernel.Page
-	for {
-		tokens, next, err := s.Store.Tokens().List(ctx, port.TokenFilter{}, page)
-		if err != nil {
-			return err //nolint:wrapcheck // a store error
-		}
-		for _, t := range tokens {
-			if sub, err := model.ParseSubject(t.Subject); err == nil && sub.Kind == "users" &&
-				model.SameUsername(sub.Name, name) {
-				if err := s.Store.Tokens().Delete(ctx, t.ID); err != nil &&
-					!errors.Is(err, kernel.ErrNotFound) {
-					return err //nolint:wrapcheck // a store error
-				}
-			}
-		}
-		if next == "" {
-			return nil
-		}
-		page.After = next
-	}
+	return port.DeleteUserTokens(ctx, s.Store.Tokens(), name) //nolint:wrapcheck // a store error
 }
 
 // revokeEncryptedPasswords deletes the named users' encrypted passwords

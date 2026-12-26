@@ -249,6 +249,9 @@
 // (#2087) signs bundles and serves keys/pgp through. The module root's
 // TestUnitBundleSigningKeysBinding, TestUnitBundleSigningKeysRefuse and
 // TestUnitBundleSigningKeyJSON test the binding.
+// P22 LIFE-03a (#2692) adds to events.go the topics UserDeactivated,
+// UserReactivated and UserDeleted and their payload UserLifecycleEvent,
+// staged by access/core/lifecycle and delivered by no webhook.
 //
 // # Testing
 //

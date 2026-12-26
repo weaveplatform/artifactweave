@@ -868,8 +868,7 @@ arises only when SCIM writes the members of a group imported from a directory.
 **The bound (SR-40).** On the instance that takes the write, no request that starts
 after the write's transaction commits is served with the removed access (P22 ruling
 R14) **[I]**. A request already authorised when the write committed completes (SR-44).
-A federated peer is LIFE-03a's
-(https://github.com/weaveplatform/artifactweave/issues/2692).
+A federated peer is bounded from when it applies the change (SR-48).
 
 What cuts each kind of access off, after this section's rules:
 
@@ -928,6 +927,55 @@ https://github.com/weaveplatform/artifactweave/issues/2691).
 included, completes on the access it started with **[I]**. The next request with the
 same credential is refused. This is the stated exception to SR-40, not a delay in it.
 
+## Events and federation
+
+**The user events (SR-45).** A user's deactivation, reactivation and deletion each
+stage one durable module event in the transaction of the write (P22 owner decision 51)
+**[I]**: `user.deactivated` when the stored status becomes `disabled` from any other,
+`user.reactivated` when it leaves `disabled` for `enabled`, and `user.deleted` when the
+user is deleted. The event is keyed by the user name. Its payload holds a version, the
+outcome `committed`, the actor, the user name and, for an applied change, the source
+instance (`applied_from`); it holds no email, group list, token identifier or secret.
+A staging failure fails the write, and a write that rolls back stages nothing.
+
+**Every path, one mechanism (SR-46).** The user stores report a status change and a
+deletion from inside the write's transaction, and one middleware on every root
+transaction stages the net change once the transaction's work has succeeded **[I]**.
+Nothing above the stores stages, so every writer is covered: SCIM, the Access API, the
+legacy API, the sign-in paths, and a change applied from a federated peer. One
+transaction stages at most one event per user: a user disabled and enabled again
+stages nothing, and one disabled and then deleted stages the deletion. A write that
+leaves the status as it was stages nothing, and neither does creating a user, whatever
+its status. A lock and an unlock stage none of the three: a lock has `user.locked`,
+staged where the failed sign-in is counted, and an unlock has no event.
+
+**Internal, and marked when applied (SR-47).** The three topics are for later
+consumers. They are not webhook event types and the notifications module delivers none
+of them (P22 ruling R12) **[I]**. The events are not federated: each instance stages
+its own, for a write that started there and for one it applied. An applied write's
+event carries the source instance in `applied_from`, which is empty otherwise (P22
+ruling R26); a payload names no provider and no API. A consumer that forwards events
+forwards only those with `applied_from` empty, or two instances would pass one change
+back and forth. Applied writes stay quiet toward the identity feed, so applying a
+change publishes nothing back to its source.
+
+**The bound on a federated peer (SR-48).** A deactivation or a deletion reaches a peer
+as the user's change in Access Federation, and on the peer no request that starts
+after the peer has applied the change is served with the removed access (P22 ruling
+R14) **[I]**. Until then the peer serves the user as before; how long that is depends
+on the peers' reachability and is not bounded here. A change the peer holds as a
+conflict, because it has its own user of that name, is not applied: the peer's user
+stays as it is and stages no event.
+
+**The peer's own tokens (SR-49).** A peer that applies a user's transition to disabled,
+or a user's deletion, deletes every token whose subject names the user, in any letter
+case, in the applying transaction: the tokens it issued itself, which no change from
+the source names, as well as the source's (P22 owner decision 48) **[I]**. As on the
+source (SR-41) it does so on the transition only, and a reactivation restores none. A
+deletion through the Access or legacy API on the source is covered as a SCIM one is:
+before this rule a peer kept its own tokens for a deleted user, and they acted for the
+next user of the name.
+
 ## Decision register
 
 | ID | Question | Answer | Class | Source | Consumer |
@@ -967,11 +1015,16 @@ same credential is refused. This is the stated exception to SR-40, not a delay i
 | SR-37 | How a provisioned user signs in | Only through an external provider, linked by folded user name under research 44 XR-02 to XR-05 and XR-07; nothing is matched by email or by `externalId`, which is never an identifier or a credential; the provider's subject is bound at its first sign-in; a deleted user's subjects and tokens go with it | Choice | [I] P22 owner decisions 40 and 41 (https://github.com/weaveplatform/artifactweave/issues/2679); research 44 XR-02, XR-03, XR-04, XR-05, XR-07 | LIFE-01b, QUA-03 |
 | SR-38 | Who owns a membership SCIM lists | Every member a SCIM PUT or PATCH names stops being owned by any sign-in provider in that write's transaction, whether or not the list changes, so a provider's replace control cannot remove it; an administrator in an ordinary group included. A member SCIM removed returns only when a sign-in asserts the group, and is then the provider's | Choice | [I] P22 ruling R11, P22 owner decisions 42 and 49 (https://github.com/weaveplatform/artifactweave/issues/2679); research 44 XR-06 | LIFE-01b, SCIM-05 |
 | SR-39 | HTTP SSO's `sync_ldap_groups` and an `ldap`-realm group SCIM writes | Where the setting publishes the directory's answer, the user leaves every `ldap`-realm group the directory does not assert, whoever added the membership; SR-38 does not change it and no guard is added | Choice | [I] research 44 XR-06 (the LDAP group rule); P22 baseline (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-01b, QUA-03 |
-| SR-40 | When removed access stops | On the instance that takes the write, no request that starts after the write's transaction commits is served with the removed access; a federated peer is LIFE-03a's (https://github.com/weaveplatform/artifactweave/issues/2692) | Choice | [I] P22 ruling R14 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-02, QUA-03 |
+| SR-40 | When removed access stops | On the instance that takes the write, no request that starts after the write's transaction commits is served with the removed access; a federated peer from when it applies the change (SR-48) | Choice | [I] P22 ruling R14 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-02, QUA-03 |
 | SR-41 | A deactivated or deleted user's tokens | Every token whose subject names the user, the encrypted password included, is deleted in the write's transaction, only on the transition to disabled or on delete; a reactivation restores none; a failed deletion rolls the write back whole | Choice | [I] P22 ruling R5, P22 owner decisions 37 and 50 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-02, LIFE-03a, QUA-03 |
 | SR-42 | A deactivated or deleted user's browser sessions and approvals | Ended once the write's outermost transaction commits and never for one that rolls back, approved approvals included, without asking a provider to sign out; every use rechecks the user, so the security property does not rest on the ending | Choice | [I] P22 ruling R15, P22 owner decision 37 (https://github.com/weaveplatform/artifactweave/issues/2679); research 44 XR-11 and XR-12 | LIFE-02, QUA-03 |
 | SR-43 | A membership removal | Deletes no token and ends no session; the group's access stops at the user's next request with a plain or a registry token and returns with the membership; a token scoped `applied-permissions/groups:<group>` is not affected, and stops only when revoked or when its user is deactivated or deleted | Choice | [I] P22 owner decision 45 (https://github.com/weaveplatform/artifactweave/issues/2679); decision 0006, "Token scopes"; maintainer ruling of 2026-12-24 (https://github.com/weaveplatform/artifactweave/issues/2691) | LIFE-02, QUA-03 |
 | SR-44 | A request in flight when the write commits | Completes on the access it started with; the next request with the same credential is refused | Choice | [I] decision 0006 (permissions are evaluated once per request); P22 ruling R14 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-02, QUA-03 |
+| SR-45 | The user lifecycle events | `user.deactivated`, `user.reactivated` and `user.deleted` are staged in the write's transaction, keyed by the user name, with a payload of version, outcome, actor, user name and `applied_from`, and no email, group list, token identifier or secret; a staging failure fails the write | Choice | [I] P22 owner decision 51 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03a, QUA-03 |
+| SR-46 | Which writes stage them | Every write that changes a stored user's status into or out of `disabled`, or deletes a user, whatever made it (SCIM, the Access and legacy APIs, a sign-in, a change applied from a peer), because the stores report and one root-transaction middleware stages the net change; a create, an unchanged status, a lock and an unlock stage none | Choice | [I] P22 owner decision 51 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03a, LIFE-03b |
+| SR-47 | Who receives them | Internal: not webhook event types, and not federated; each instance stages its own, and an applied write's event names the source instance in `applied_from`, which a forwarding consumer must find empty | Choice | [I] P22 rulings R12 and R26 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03a, LIFE-03b |
+| SR-48 | When removed access stops on a federated peer | No request that starts after the peer has applied the change is served with the removed access; a change held as a conflict is not applied and stages nothing | Choice | [I] P22 ruling R14 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03a, QUA-03 |
+| SR-49 | A peer's own tokens for a user it is told is disabled or deleted | Deleted in the applying transaction with every other token whose subject names the user, on the transition to disabled or on delete, whichever API made the change on the source; a reactivation restores none | Choice | [I] P22 owner decision 48 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03a, QUA-03 |
 
 **Reserved rows.** SR-01 to SR-29 SCIM-01; SR-30 to SR-34 LIFE-01a; SR-35 to SR-39 LIFE-01b; SR-40 to SR-44 LIFE-02; SR-45 to SR-49 LIFE-03a; SR-50 to SR-54 LIFE-03b; SR-55 to SR-59 LIFE-04; SR-60 to SR-64 QUA-01; SR-65 to SR-69 QUA-02; SR-70 to SR-74 QUA-03. A ticket adds rows only in its own range, in number order, and a new `##` section of its own before `## Decision register` (LIFE-03b extends LIFE-03a's section instead). Rows are never renumbered.
 

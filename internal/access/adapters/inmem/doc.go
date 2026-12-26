@@ -81,7 +81,9 @@
 // P22 LIFE-01a (#2689): a user row is the whole model.User, so the
 // first-sign-in mark (SignInPending) is kept with no change here; the
 // contract's user case covers it. P22 LIFE-01b (#2690) adds the external
-// membership store's Release.
+// membership store's Release. P22 LIFE-03a (#2692): the user store's
+// Update and Delete report a status change and a deletion
+// (port.UserStatusChanged, port.UserDeleted), as the SQL store's do.
 //
 // # Testing
 //

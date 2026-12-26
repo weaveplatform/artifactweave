@@ -66,6 +66,7 @@ func Run(t *testing.T, newStore Factory) {
 	t.Run("CleanupRunConcurrentAdmission", func(t *testing.T) { testCleanupRunConcurrentAdmission(t, newStore(t)) })
 	t.Run("CleanupRunProjectLifetime", func(t *testing.T) { testCleanupRunProjectLifetime(t, newStore(t)) })
 	t.Run("IdentityFeed", func(t *testing.T) { testIdentityFeed(t, newStore(t)) })
+	t.Run("UserLifecycleStaged", func(t *testing.T) { testUserLifecycleStaged(t, newStore(t)) })
 	// The access module's cleanup runs inside the artifacts module's
 	// repository delete, so only the composite holds both sides.
 	t.Run("RepositoryPermissions", func(t *testing.T) { testRepositoryPermissions(t, newStore(t)) })

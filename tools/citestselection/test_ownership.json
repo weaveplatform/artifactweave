@@ -494,6 +494,7 @@
       "scim_linking_test.go",
       "scim_revocation_test.go",
       "scim_test.go",
+      "scim_user_events_test.go",
       "scim_users_test.go",
       "security_baseline_test.go",
       "security_test.go",

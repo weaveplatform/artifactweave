@@ -392,6 +392,9 @@ func runFaulty(t *testing.T, at int) (int, error) {
 		u, err := src.Users().Get(ctx, "alice")
 		must(t, err)
 		u.Email = "new@example.com"
+		// Disabled, so the second copy deletes the target's tokens for
+		// alice and the token store's failures there are numbered too.
+		u.Status = model.UserDisabled
 		must(t, src.Users().Update(ctx, u))
 		must(t, src.Groups().Update(ctx, model.Group{Name: "devs", Description: "x", Members: []string{"alice"}}))
 		refs := []port.IdentityRef{

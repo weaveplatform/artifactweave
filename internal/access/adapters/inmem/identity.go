@@ -136,12 +136,14 @@ func (us users) Get(ctx context.Context, name string) (model.User, error) {
 
 func (us users) Update(ctx context.Context, u model.User) error {
 	return us.s.projectWrite(ctx, func(ctx context.Context) error {
-		if !us.s.usersT().Has(u.Name) {
+		before, ok := us.s.usersT().Get(u.Name)
+		if !ok {
 			return memtx.NotFound("user", u.Name)
 		}
 		if err := us.write(u); err != nil {
 			return err
 		}
+		port.UserStatusChanged(ctx, u.Name, before.Status, u.Status)
 		us.s.changed(ctx, api.IdentityUsers, u.Name, false)
 		return nil
 	})
@@ -155,6 +157,7 @@ func (us users) Delete(ctx context.Context, name string) error {
 		us.s.membersT().DeleteWhere(func(m membership, _ struct{}) bool { return m.User == name })
 		us.s.pruneExternal()
 		apiRestrictions(us).current().Del(name)
+		port.UserDeleted(ctx, name)
 		us.s.changed(ctx, api.IdentityUsers, name, true)
 		return nil
 	})
