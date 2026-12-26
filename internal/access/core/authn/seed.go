@@ -143,6 +143,10 @@ func seed(
 	adminHash []byte,
 	now time.Time,
 ) error {
+	// The seed is a new installation's starting state, not a change to it:
+	// it stages no group.changed and no user event (P22 ruling R25). No
+	// other writer is quiet.
+	ctx = port.QuietLifecycleChanges(ctx)
 	if err := st.Groups().Create(ctx, model.Group{
 		Name: ReadersGroup, Description: "A group for read-only users",
 		AutoJoin: true, Realm: "internal",

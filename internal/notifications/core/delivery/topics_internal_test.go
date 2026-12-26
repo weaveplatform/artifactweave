@@ -28,11 +28,12 @@ func TestUnitEveryTopicDeliversAnAcceptedPair(t *testing.T) {
 }
 
 // TestUnitIdentityLifecycleTopicsAreInternal: a user's deactivation,
-// reactivation and deletion are module events for later consumers and not
-// webhook event types (research 45, SR-47; P22 ruling R12), so no topic
-// delivers them and FactsOf passes them over.
+// reactivation and deletion, and a group's change, are module events for
+// later consumers and not webhook event types (research 45, SR-47 and
+// SR-50; P22 ruling R12), so no topic delivers them and FactsOf passes them
+// over.
 func TestUnitIdentityLifecycleTopicsAreInternal(t *testing.T) {
-	for _, name := range []string{accessapi.UserDeactivated, accessapi.UserReactivated, accessapi.UserDeleted} {
+	for _, name := range []string{accessapi.UserDeactivated, accessapi.UserReactivated, accessapi.UserDeleted, accessapi.GroupChanged} {
 		if _, ok, err := FactsOf(name, []byte(`{"version":1,"outcome":"committed","user":"alice"}`), time.Unix(1, 0)); ok || err != nil {
 			t.Errorf("FactsOf(%s) = %v, %v; want no delivery", name, ok, err)
 		}

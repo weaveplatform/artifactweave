@@ -119,7 +119,12 @@
 // leaves group_members alone. P22 LIFE-03a (#2692): users.Update reads the
 // stored status before its UPDATE and reports a change of it, and
 // users.Delete reports the deletion (port.UserStatusChanged,
-// port.UserDeleted); a lock and an unlock report neither.
+// port.UserDeleted); a lock and an unlock report neither. P22 LIFE-03b
+// (#2693): the group and user writes report what they did to groups and
+// memberships (port.GroupWritten, port.MembersChanged). groups.Update reads
+// the stored row first and reports an update only when a field differs,
+// and every write reports only the member rows it inserted or deleted;
+// users.Delete reads the user's groups before it deletes them.
 //
 // P37 CLONE-01 (#2395): PrepareClone deletes the token records whose origin is
 // a peer, and TokenFilter.Subjects lists the tokens of any of several

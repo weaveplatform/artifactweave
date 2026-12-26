@@ -40,7 +40,7 @@
 // secret: the auth header, secret values and rendered secrets are masked.
 // Every topic delivers a pair the model accepts
 // (TestUnitEveryTopicDeliversAnAcceptedPair), and the access module's
-// user.deactivated, user.reactivated and user.deleted deliver nothing
+// user.deactivated, user.reactivated, user.deleted and group.changed deliver nothing
 // (TestUnitIdentityLifecycleTopicsAreInternal).
 //
 // # References
