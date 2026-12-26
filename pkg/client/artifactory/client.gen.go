@@ -11246,7 +11246,7 @@ type ClientInterface interface {
 
 	// SynchronizeFederatedMemberConfiguration Push federated repository configuration to members
 	//
-	// Sends this member's configuration of a federated repository to every other member, repairing drift left by a network failure, and answers "Configuration sync executed successfully" once the sends are queued (7.x's FederatedRepoResource). Each member keeps its own repository key. A member that cannot be reached is logged as unavailable and retried until it receives the configuration. Administrators only.
+	// Sends this member's configuration of a federated repository to every other member, repairing drift left by a network failure, and answers "Configuration sync executed successfully" once the sends are queued (7.x's FederatedRepoResource). Each member keeps its own repository key. A member that cannot be reached is logged as unavailable and retried until it receives the configuration. The sends are forced, so a member that holds a newer configuration of its own takes this one, where a configuration change sent late would be declined as older. Administrators only.
 	//
 	// Corresponds with POST /api/federation/configSync/{repoKey} (the `SynchronizeFederatedMemberConfiguration` operationId).
 	SynchronizeFederatedMemberConfiguration(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -16363,7 +16363,7 @@ func (c *Client) CheckFederationInternalBinary(ctx context.Context, reqEditors .
 
 // SynchronizeFederatedMemberConfiguration Push federated repository configuration to members
 //
-// Sends this member's configuration of a federated repository to every other member, repairing drift left by a network failure, and answers "Configuration sync executed successfully" once the sends are queued (7.x's FederatedRepoResource). Each member keeps its own repository key. A member that cannot be reached is logged as unavailable and retried until it receives the configuration. Administrators only.
+// Sends this member's configuration of a federated repository to every other member, repairing drift left by a network failure, and answers "Configuration sync executed successfully" once the sends are queued (7.x's FederatedRepoResource). Each member keeps its own repository key. A member that cannot be reached is logged as unavailable and retried until it receives the configuration. The sends are forced, so a member that holds a newer configuration of its own takes this one, where a configuration change sent late would be declined as older. Administrators only.
 //
 // Corresponds with POST /api/federation/configSync/{repoKey} (the `SynchronizeFederatedMemberConfiguration` operationId).
 func (c *Client) SynchronizeFederatedMemberConfiguration(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -42090,7 +42090,7 @@ type ClientWithResponsesInterface interface {
 
 	// SynchronizeFederatedMemberConfigurationWithResponse Push federated repository configuration to members
 	//
-	// Sends this member's configuration of a federated repository to every other member, repairing drift left by a network failure, and answers "Configuration sync executed successfully" once the sends are queued (7.x's FederatedRepoResource). Each member keeps its own repository key. A member that cannot be reached is logged as unavailable and retried until it receives the configuration. Administrators only.
+	// Sends this member's configuration of a federated repository to every other member, repairing drift left by a network failure, and answers "Configuration sync executed successfully" once the sends are queued (7.x's FederatedRepoResource). Each member keeps its own repository key. A member that cannot be reached is logged as unavailable and retried until it receives the configuration. The sends are forced, so a member that holds a newer configuration of its own takes this one, where a configuration change sent late would be declined as older. Administrators only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -85290,7 +85290,7 @@ func (c *ClientWithResponses) CheckFederationInternalBinaryWithResponse(ctx cont
 
 // SynchronizeFederatedMemberConfigurationWithResponse Push federated repository configuration to members
 //
-// Sends this member's configuration of a federated repository to every other member, repairing drift left by a network failure, and answers "Configuration sync executed successfully" once the sends are queued (7.x's FederatedRepoResource). Each member keeps its own repository key. A member that cannot be reached is logged as unavailable and retried until it receives the configuration. Administrators only.
+// Sends this member's configuration of a federated repository to every other member, repairing drift left by a network failure, and answers "Configuration sync executed successfully" once the sends are queued (7.x's FederatedRepoResource). Each member keeps its own repository key. A member that cannot be reached is logged as unavailable and retried until it receives the configuration. The sends are forced, so a member that holds a newer configuration of its own takes this one, where a configuration change sent late would be declined as older. Administrators only.
 //
 // Returns a wrapper object for the known response body format(s).
 //

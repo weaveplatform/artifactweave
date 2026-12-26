@@ -156,6 +156,7 @@ index sqlite_autoindex_external_memberships_1 external_memberships
 index sqlite_autoindex_external_subjects_1 external_subjects
 index sqlite_autoindex_failed_blob_fetches_1 failed_blob_fetches
 index sqlite_autoindex_federated_cleanup_intents_1 federated_cleanup_intents
+index sqlite_autoindex_federation_config_stamps_1 federation_config_stamps
 index sqlite_autoindex_federation_item_stamps_1 federation_item_stamps
 index sqlite_autoindex_federation_members_1 federation_members
 index sqlite_autoindex_gitlfs_locks_1 gitlfs_locks
@@ -325,6 +326,7 @@ table external_memberships external_memberships CREATE TABLE external_membership
 table external_subjects external_subjects CREATE TABLE external_subjects(provider TEXT NOT NULL,user_name TEXT NOT NULL REFERENCES users(name)ON DELETE CASCADE,subject TEXT NOT NULL,PRIMARY KEY(provider,user_name))
 table failed_blob_fetches failed_blob_fetches CREATE TABLE failed_blob_fetches(stream TEXT NOT NULL,sha256 TEXT NOT NULL,sha1 TEXT NOT NULL DEFAULT '',repo_key TEXT NOT NULL DEFAULT '',first_failed_at BIGINT,failures INTEGER NOT NULL DEFAULT 0,last_error TEXT NOT NULL DEFAULT '',PRIMARY KEY(stream,sha256))
 table federated_cleanup_intents federated_cleanup_intents CREATE TABLE federated_cleanup_intents(id TEXT PRIMARY KEY,revision INTEGER NOT NULL CHECK(revision > 0),document TEXT NOT NULL CHECK(LENGTH(document)<= 4194304))
+table federation_config_stamps federation_config_stamps CREATE TABLE federation_config_stamps(repo_key TEXT NOT NULL PRIMARY KEY,counter BIGINT NOT NULL DEFAULT 0,origin TEXT NOT NULL DEFAULT '')
 table federation_item_stamps federation_item_stamps CREATE TABLE federation_item_stamps(repo_key TEXT NOT NULL,path TEXT NOT NULL,hlc_wall BIGINT NOT NULL,hlc_logical BIGINT NOT NULL,origin TEXT NOT NULL,deleted BOOLEAN NOT NULL DEFAULT FALSE,folder BOOLEAN NOT NULL DEFAULT FALSE,sha256 TEXT NOT NULL DEFAULT '',size BIGINT NOT NULL DEFAULT 0,pending TEXT,PRIMARY KEY(repo_key,path))
 table federation_members federation_members CREATE TABLE federation_members(repo_key TEXT NOT NULL,peer TEXT NOT NULL,base_url TEXT NOT NULL DEFAULT '',remote_repo_key TEXT NOT NULL DEFAULT '',enabled BOOLEAN NOT NULL DEFAULT TRUE,mode TEXT NOT NULL DEFAULT '',PRIMARY KEY(repo_key,peer))
 table full_sync_runs full_sync_runs CREATE TABLE full_sync_runs(id INTEGER PRIMARY KEY AUTOINCREMENT,repo_key TEXT NOT NULL,peer TEXT NOT NULL,forced BOOLEAN NOT NULL DEFAULT FALSE,snapshot_seq BIGINT NOT NULL DEFAULT 0,started_at BIGINT,finished_at BIGINT,status TEXT NOT NULL DEFAULT '',result_paths TEXT,stream TEXT NOT NULL DEFAULT '',phase TEXT NOT NULL DEFAULT '',page_cursor TEXT NOT NULL DEFAULT '',last_key TEXT NOT NULL DEFAULT '',message TEXT NOT NULL DEFAULT '')

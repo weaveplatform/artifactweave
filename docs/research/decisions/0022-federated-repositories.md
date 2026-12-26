@@ -93,12 +93,76 @@ stream `repo:<key>`.
 When a federated repository is created or its member list changes, the instance sends the
 configuration to each member over the peer protocol and the member creates or updates its
 copy (`configSync`); a member that cannot be reached is reported as unavailable and retried.
-Configurations carry no order: a member stores the last one to arrive. A member therefore
-sends only its own changes. When it takes another member's configuration, the sends it
-still had queued for that repository end without sending, since what they would carry is
-now that member's configuration as it stood then, and delivering it late would undo a
-change made elsewhere in between. Two members that each change the configuration while
-they cannot reach each other still settle by arrival.
+A member sends only its own changes. When it takes another member's configuration, the
+sends it still had queued for that repository end without sending, since what they would
+carry is now that member's configuration as it stood then.
+
+**Configuration order.** A member keeps a configuration it receives only when it is newer
+than the one it holds, so every member ends on the same configuration whatever order the
+deliveries arrive in ([#2711](https://github.com/weaveplatform/artifactweave/issues/2711);
+before it, a member stored the last configuration to arrive, and a change delivered late
+replaced a newer one):
+
+- **Stamp.** Each member stores, per federated repository, a counter and the instance id of
+  the member that made the configuration's last change (`federation_config_stamps`, owned
+  by the federation module; a repository with no row has counter 0). A change made on a
+  member sets the counter to the stored counter plus one and the origin to that member.
+  Taking a received configuration stores the sender's stamp unchanged.
+- **Order.** The higher counter is newer; between equal counters, the origin that sorts
+  higher as text. Two members that change the configuration without hearing of each other
+  reach the same counter, and the origin settles it the same way on every member. One of
+  the two changes is kept whole and the other is dropped: configurations are not merged.
+  The same stamp is the same change and is answered without storing it again.
+- **Wire.** The stamp travels on the peer API's `PUT /repositories/{repoKey}` in the request
+  headers `Artifactweave-Config-Counter` and `Artifactweave-Config-Origin`, which the peer
+  signature covers ([0021](0021-peer-trust-and-sync-protocol.md), Wire contract). A request
+  without them is counter 0.
+- **Declining.** A member that receives an older configuration stores nothing, logs it and
+  answers 204: sending it again could never succeed, so the sender must not retry. It then
+  queues its own configuration to that sender. Nothing else is certain to: a delivery that
+  completed is never sent again, so a member that comes to hold something older afterwards
+  (one restored from a backup, one that sends no stamps, one whose copy was created anew)
+  would otherwise stay on it, told only that its delivery succeeded.
+- **Concurrency.** The comparison and the store are one transaction, and the stamp is
+  replaced only if it is still the one that was compared. PostgreSQL's transactions run at
+  read committed, where a stamp read earlier in a transaction can have been replaced by
+  another since; the receiver compares again when that happens. The sender reads the stamp
+  before and after the configuration and starts over when it moved, so a configuration is
+  never sent under the stamp of the change before or after it.
+- **configSync forces.** `POST /artifactory/api/federation/configSync/{repoKey}` stays what
+  it is in 7.x, the administrator asking for this member's configuration on every member,
+  whatever they hold. Its sends carry `Artifactweave-Config-Force: true`. A member stores a
+  forced configuration with the same stamp again, which repairs a copy edited without a
+  stamp. A member that holds a newer one still declines it, answers 204 with its own stamp
+  in the two headers (covered by the answer's signature) and queues nothing back. The
+  sender then, in one transaction, stamps its configuration with that counter plus one and
+  itself as origin and queues every member again. The send that was declined is queued
+  unforced, so a force raises the counter once: two members whose administrators both
+  force are then ordered like any two changes instead of outbidding each other. A change
+  made on the member before a forced send is delivered does not withdraw the force; taking
+  another member's configuration does.
+
+What follows from the order, and is accepted:
+
+- **A member that sends no stamp** (one on a version before stamps) cannot change a
+  repository a stamped member has changed: its configuration is counter 0, is declined,
+  and the stamped configuration is sent back to it. It is stored only where nothing is
+  stamped yet, and two members without stamps settle by arrival as before.
+- **A new instance that names existing members.** An instance that creates a federated
+  repository naming members that already hold it under a higher counter is declined by
+  them and takes their configuration. An administrator who wants the new instance's
+  configuration runs `configSync` there.
+- **A receiving-only member's own edits do not advance the counter.** It sends no
+  configuration, so a stamp on its edit would make it decline the senders' next change with
+  no way to tell them. Its edit lasts until a sender's next change, or a sender's
+  `configSync`.
+- **A save that changes nothing advances the counter.** It is sent to every member like any
+  change, and is newer than what they hold.
+- **The stamp outlives the repository.** A repository deleted and created again on a member
+  continues from the counter it had, so the members that still hold the old one take the
+  new one. A member that holds no repository under the key has no configuration to keep,
+  and takes the one sent to it under the sender's stamp, whatever stamp it kept. A clone
+  keeps the stamps with its repositories.
 
 **Receiver members.** A member with `mode: receiver` follows 7.x's receiving-only mode
 ([research 40 §6](../40-federated-repositories-7x.md#6-receiving-only-unidirectional-members)):
@@ -415,6 +479,12 @@ Alternatives considered:
   empty plan, read back and destroy.
 - Handler tests for the member URL rules, the paired-peer and ten-member refusals, `mode`,
   the `terraformbackend` refusal on create and `migrate`, and every answer in research 40 §7.
+- Configuration order: unit tests of the comparison, of a delivery in either order, of a
+  member without stamps, of the declined configuration sent back, of the compare-and-set
+  and of the forced send; the stamp store's contract on SQLite and PostgreSQL, racing
+  writers included; and in `acceptance-peers`, two members that change the configuration
+  while partitioned converge in either delivery order, a change delivered late does not
+  replace a newer one, and `configSync` repairs a member holding a change of its own.
 - Status endpoint tests driven by synthetic cursors.
 
 ## References

@@ -14,6 +14,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
+	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx"
@@ -39,6 +40,9 @@ type Store interface {
 	tx.Runner
 	Peers() port.PeerStore
 	Federation() port.FederationStore
+	// Instance names this instance as the origin of the configuration
+	// changes made here (model.ConfigStamp).
+	Instance() instance.InstanceStore
 	Stamps() port.ItemStampStore
 	Outbox() outbox.OutboxStore
 	Replications() port.ReplicationStore
@@ -251,11 +255,15 @@ func pairedPeer(peers []model.Peer, base string, mode repo.MemberMode) (model.Pe
 // Reconcile stores c's resolved members, c being the configuration just
 // stored, and, when sync is set, queues configSync to every member in the
 // same transaction: any change to a federated repository's configuration
-// travels, not only one to its members. A configuration of another class
-// clears them. A configuration applied from a peer passes sync false: the
-// member that changed it tells the others, and answering it would send the
-// change straight back; for the same reason it supersedes the configSync
-// this instance still had queued (supersede).
+// travels, not only one to its members. sync is what marks a change made
+// here, so it is also what advances the configuration's stamp (advance):
+// every caller that passes it has just stored the configuration in this
+// transaction. A configuration of another class clears the members. A
+// configuration applied from a peer passes sync false: the member that
+// changed it tells the others, and answering it would send the change
+// straight back; for the same reason it supersedes the configSync this
+// instance still had queued (supersede), and Receiver.Apply records the
+// sender's stamp instead of a new one.
 func (m Membership) Reconcile(ctx context.Context, c repo.Config, sync bool) error {
 	members, err := m.resolve(ctx, &c)
 	if err != nil {
@@ -296,7 +304,11 @@ func (m Membership) Reconcile(ctx context.Context, c repo.Config, sync bool) err
 	if !sync {
 		return m.supersede(ctx, c.Key, append(before, members...))
 	}
-	if selfReceiver(c, self) {
+	if selfReceiver(c, self) || c.Class != repo.Federated {
+		// A receiving-only member sends no configuration, so a change it
+		// makes to its own copy takes no place in the order: stamped, it
+		// would refuse the senders' next change as older than its own and
+		// have no way to tell them.
 		return nil
 	}
 	for _, member := range members {
@@ -308,7 +320,56 @@ func (m Membership) Reconcile(ctx context.Context, c repo.Config, sync bool) err
 			}
 		}
 	}
-	return m.Enqueue(ctx, c.Key, members)
+	if err := m.Enqueue(ctx, c.Key, members); err != nil {
+		return err
+	}
+	// Last, after the queue: Receiver.Apply and Sender.raise write the
+	// queue's rows before the stamp's too, and one order on every path is
+	// what keeps two of them from each holding the row the other waits for.
+	return m.advance(ctx, c.Key)
+}
+
+// ErrStampMoved reports a configuration stamp another transaction replaced
+// between this one reading it and storing over it.
+var ErrStampMoved = fmt.Errorf("the repository's configuration changed concurrently: %w", kernel.ErrConflict)
+
+// advance stamps the configuration of repository key, stored in this
+// transaction, as the next change, made here: one more than the stored
+// counter, whoever set it, so the change is newer than every configuration
+// this instance has seen. The stamp is read after the configuration was
+// written, which every transaction that replaces either does first, so the
+// row lock that write took keeps another change from reaching the stamp in
+// between; the compare-and-set reports the case this reasoning misses
+// rather than storing over it.
+func (m Membership) advance(ctx context.Context, key string) error {
+	// EnsureID, not ID: config apply and the bootstrap descriptor store
+	// repositories on a database no server has started on yet, and the
+	// identity they create is the one the runtime then keeps.
+	self, err := instance.EnsureID(ctx, m.Store)
+	if err != nil {
+		return fmt.Errorf("configuration stamp origin: %w", err)
+	}
+	held, err := m.Store.Federation().ConfigStamp(ctx, key)
+	if err != nil {
+		return fmt.Errorf("configuration stamp of %s: %w", key, err)
+	}
+	return m.restamp(ctx, key, held, held.Next(self))
+}
+
+// restamp replaces repository key's stamp held with next, in the transaction
+// that stores the configuration next belongs to.
+func (m Membership) restamp(ctx context.Context, key string, held, next model.ConfigStamp) error {
+	if held == next {
+		return nil
+	}
+	ok, err := m.Store.Federation().ReplaceConfigStamp(ctx, key, held, next)
+	if err != nil {
+		return fmt.Errorf("store configuration stamp of %s: %w", key, err)
+	}
+	if !ok {
+		return fmt.Errorf("%w: %s", ErrStampMoved, key)
+	}
+	return nil
 }
 
 // drop runs Dropped for each peer of before that after does not list.
@@ -368,13 +429,50 @@ func (m Membership) clearContent(ctx context.Context, key string) error {
 
 // Enqueue queues configSync of repository key to each of members, in the
 // transaction ctx carries; the send runs after it commits (ConfigSyncKind).
+// An item still waiting to be forced stays forced: the administrator's
+// configSync asked for this instance's configuration on that member, and a
+// change made here before the member could be reached does not withdraw it.
 func (m Membership) Enqueue(ctx context.Context, key string, members []model.FederationMember) error {
+	queue := m.Store.WorkQueue()
 	for _, mem := range members {
-		if err := m.Store.WorkQueue().Enqueue(ctx, ConfigSyncKind, syncKey(mem.PeerInstanceID, key), nil, m.now()); err != nil {
+		var payload []byte
+		item, err := queue.Get(ctx, ConfigSyncKind, syncKey(mem.PeerInstanceID, key))
+		switch {
+		case err == nil && forced(item.Payload):
+			payload = []byte(forcedPayload)
+		case err != nil && !errors.Is(err, kernel.ErrNotFound):
+			return fmt.Errorf("read configSync of %s: %w", key, err)
+		}
+		if err := queue.Enqueue(ctx, ConfigSyncKind, syncKey(mem.PeerInstanceID, key), payload, m.now()); err != nil {
 			return fmt.Errorf("queue configSync of %s: %w", key, err)
 		}
 	}
 	return nil
+}
+
+// forcedPayload marks a configSync item the configSync operation queued
+// (Force): its configuration is sent as the one to keep. Sender.raise
+// queues the item again without it once the force has been used, and
+// supersede replaces it when a member's configuration is taken instead.
+const forcedPayload = `{"force":true}`
+
+// Force queues configSync of repository key to each of members as Enqueue
+// does, forced.
+func (m Membership) Force(ctx context.Context, key string, members []model.FederationMember) error {
+	for _, mem := range members {
+		if err := m.Store.WorkQueue().Enqueue(ctx, ConfigSyncKind, syncKey(mem.PeerInstanceID, key), []byte(forcedPayload), m.now()); err != nil {
+			return fmt.Errorf("queue configSync of %s: %w", key, err)
+		}
+	}
+	return nil
+}
+
+// forced reports a payload Force wrote.
+func forced(payload []byte) bool {
+	var mark struct {
+		Force bool `json:"force"`
+	}
+	return len(payload) > 0 && json.Unmarshal(payload, &mark) == nil && mark.Force
 }
 
 // adoptedPayload marks a configSync item whose repository has since taken
@@ -387,11 +485,13 @@ const adoptedPayload = `{"adopted":true}`
 // the transaction that stores a configuration a member sent. Such an item
 // was queued for a change made here, which the adopted configuration has
 // just replaced: all it could still send is the member's own configuration
-// as it stood at adoption, whenever its retry comes due. Members carry no
-// order for configurations and store the last to arrive, so that late copy
-// would undo any change another member made and acknowledged in between.
+// as it stood at adoption, whenever its retry comes due. A member that
+// sends no stamps stores the last configuration to arrive, so that late copy
+// would undo any change another member made and acknowledged in between;
+// to a member that does compare stamps it is a delivery it can only decline.
 // The member whose change it is holds its own items for everyone, so
-// nothing is lost by not relaying it.
+// nothing is lost by not relaying it. Receiver.decline is the one relay:
+// to a member that has just shown it holds an older configuration.
 //
 // The mark travels as the item's payload rather than a deletion: the queue
 // lets a leased item take a payload and run once more, so a run in flight

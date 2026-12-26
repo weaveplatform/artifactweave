@@ -24,8 +24,11 @@
 //     "@method", "@target-uri", "date" and, with a body, "content-digest";
 //     an answer covers "@status", "date", "content-digest" and the request's
 //     "@method", "@target-uri" and "signature-input", which binds it to the
-//     request's nonce. Every signature carries created, keyid (the instance
-//     id), alg="ed25519" and a random nonce.
+//     request's nonce. Either also covers the configuration stamp fields
+//     the message carries (HeaderConfigCounter, HeaderConfigOrigin,
+//     HeaderConfigForce), and a message carrying one its signature does not
+//     cover is refused with ErrCoverage. Every signature carries created,
+//     keyid (the instance id), alg="ed25519" and a random nonce.
 //   - VerifyRequest returns the calling peer or a refusal: ErrUnsigned,
 //     ErrCoverage, ErrSkew (created or Date more than Skew, five minutes,
 //     from the clock), ErrUnknownKey, ErrBadSignature, ErrDigest or
@@ -50,6 +53,10 @@
 //   - Ticket: https://github.com/weaveplatform/artifactweave/issues/1927.
 //
 // # Status
+//
+// #2711: the signature covers the configuration stamp fields of a federated
+// repository's configuration whenever they are sent (decision 0021, Wire
+// contract).
 //
 // Implemented P13 (PEER-03): request and answer signing, verification,
 // replay and skew checks, and the protocol version, 1.3 since P18 REC-04

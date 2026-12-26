@@ -731,6 +731,12 @@ constraint federated_cleanup_intents.federated_cleanup_intents_document_check CH
 constraint federated_cleanup_intents.federated_cleanup_intents_pkey PRIMARY KEY (id)
 constraint federated_cleanup_intents.federated_cleanup_intents_revision_check CHECK ((revision > 0))
 index federated_cleanup_intents.federated_cleanup_intents_pkey CREATE UNIQUE INDEX federated_cleanup_intents_pkey ON federated_cleanup_intents USING btree (id)
+table federation_config_stamps
+column federation_config_stamps.repo_key text NOT NULL
+column federation_config_stamps.counter bigint NOT NULL DEFAULT 0
+column federation_config_stamps.origin text NOT NULL DEFAULT ''::text
+constraint federation_config_stamps.federation_config_stamps_pkey PRIMARY KEY (repo_key)
+index federation_config_stamps.federation_config_stamps_pkey CREATE UNIQUE INDEX federation_config_stamps_pkey ON federation_config_stamps USING btree (repo_key)
 table federation_item_stamps
 column federation_item_stamps.repo_key text COLLATE "C" NOT NULL
 column federation_item_stamps.path text COLLATE "C" NOT NULL

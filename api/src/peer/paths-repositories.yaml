@@ -71,7 +71,17 @@ paths:
         Creates or updates this instance's copy of a federated repository the caller is a member of. The
         configuration is validated against this instance's own peers before it is stored, and nothing is stored
         when it is refused. Its members must name this instance, at its own federated base URL with the key in the
-        path, and the caller; this instance does not send the configuration on.
+        path, and the caller; this instance does not send the configuration on. The configuration is stored only
+        when it is newer than the one this instance holds, by the stamp in `Artifactweave-Config-Counter` and
+        `Artifactweave-Config-Origin`: the higher counter is newer, and between equal counters the origin that
+        sorts higher. An older configuration is answered 204 with nothing stored, since sending it again could
+        never succeed, and this instance then sends its own configuration to the caller. The same stamp as the
+        one held is the same change and is answered 204 without storing it again. A request without the two
+        headers is counter 0: it is stored only where this instance holds no stamped configuration. A request
+        with `Artifactweave-Config-Force` is the sender's administrator asking for its configuration on every
+        member: the same stamp is stored again, and an older one is answered 204 with nothing stored and the
+        stamp this instance holds in the two headers, so the sender can stamp its configuration above it and send
+        it again; this instance then sends nothing back.
       operationId: putRepositoryConfiguration
       parameters:
         - name: repoKey
@@ -85,6 +95,39 @@ paths:
         - $ref: '#/components/parameters/PeerSignature'
         - $ref: '#/components/parameters/PeerSignatureInput'
         - $ref: '#/components/parameters/PeerContentDigest'
+        - name: Artifactweave-Config-Counter
+          in: header
+          required: false
+          description: >-
+            Optional header parameter. How many changes the configuration has been through: each change made on a
+            member is one more than the counter that member held. Absent is 0, a configuration no member has
+            stamped. When sent, the signature covers it, and `Artifactweave-Config-Origin` is required with any
+            value above 0.
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+            maximum: 9007199254740992
+        - name: Artifactweave-Config-Origin
+          in: header
+          required: false
+          description: >-
+            Optional header parameter. The instance id of the member that made the configuration's last change,
+            which orders two configurations with the same counter. Sent only with a counter above 0. When sent,
+            the signature covers it.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+        - name: Artifactweave-Config-Force
+          in: header
+          required: false
+          description: >-
+            Optional header parameter. `true` when the sender's administrator asked for this configuration on
+            every member (`POST /artifactory/api/federation/configSync/{repoKey}`). Absent is `false`. When sent,
+            the signature covers it.
+          schema:
+            type: boolean
       requestBody:
         description: The configuration.
         required: true
@@ -94,12 +137,29 @@ paths:
               $ref: '#/components/schemas/RepositoryConfiguration'
       responses:
         '204':
-          description: This instance's copy is created or updated.
+          description: >-
+            This instance's copy is created or updated, or it already held this configuration or a newer one and
+            stored nothing. The two headers are present only when a forced configuration was declined as older;
+            the answer's signature covers them.
+          headers:
+            Artifactweave-Config-Counter:
+              description: The counter of the newer configuration this instance holds.
+              schema:
+                type: integer
+                format: int64
+                minimum: 1
+                maximum: 9007199254740992
+            Artifactweave-Config-Origin:
+              description: The instance id of the member that made that configuration's last change.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
         '400':
           description: >-
             The body is malformed, the configuration is not valid here (including a member whose base URL is no
-            peer of this instance), or the protocol major version is not this instance's; details lists the
-            refused fields.
+            peer of this instance), the two stamp headers are not a counter and its origin, or the protocol major
+            version is not this instance's; details lists the refused fields.
           content:
             application/json:
               schema:

@@ -79,6 +79,12 @@
 //
 // # Status
 //
+// #2711: federation_config_stamps holds each federated repository's
+// configuration stamp (migration 0027). ReplaceConfigStamp is a guarded
+// UPDATE, or an INSERT that does nothing when a row appeared, because the
+// unit of work runs at read committed on PostgreSQL. PrepareClone keeps
+// the table: a clone keeps its repositories and their place in the order.
+//
 // DistributionStreamStore.Lock holds the registration row for update on
 // PostgreSQL. SQLite serialises writers (QUA-15, #2476).
 //

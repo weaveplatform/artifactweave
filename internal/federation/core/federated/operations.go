@@ -80,7 +80,10 @@ func (o Operations) federated(ctx context.Context, key string) (repo.Config, err
 
 // ConfigSync queues the repository's configuration to every member
 // (POST federation/configSync/{repoKey}), repairing drift a failed send
-// left. The members' answers do not change the outcome, as 7.x answers
+// left. The sends are forced (Membership.Force): the administrator asks for
+// this configuration on every member, so one that holds a newer stamp does
+// not keep its own, as an ordinary change sent late would have it do. The
+// members' answers do not change the outcome, as 7.x answers
 // "Configuration sync executed successfully" once it has asked.
 func (o Operations) ConfigSync(ctx context.Context, key string) error {
 	return o.tx(ctx, func(ctx context.Context) error {
@@ -91,7 +94,7 @@ func (o Operations) ConfigSync(ctx context.Context, key string) error {
 		if err != nil {
 			return fmt.Errorf("federated repository members: %w", err)
 		}
-		return o.Membership.Enqueue(ctx, key, members)
+		return o.Membership.Force(ctx, key, members)
 	})
 }
 

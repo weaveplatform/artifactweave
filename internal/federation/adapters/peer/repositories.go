@@ -13,10 +13,13 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
-// ConfigurationReceiver applies a configuration a member sends
-// (federated.Receiver).
+// ConfigurationReceiver applies a configuration a member sends under stamp
+// (federated.Receiver), and returns the stamp it holds when it declined a
+// forced one.
 type ConfigurationReceiver interface {
-	Apply(ctx context.Context, caller model.Peer, repoKey string, cfg map[string]any) error
+	Apply(
+		ctx context.Context, caller model.Peer, repoKey string, cfg map[string]any, stamp model.ConfigStamp, forced bool,
+	) (model.ConfigStamp, error)
 }
 
 // RepositoryServer serves PUT /artifactweave/peer/v1/repositories/{repoKey},
@@ -43,9 +46,26 @@ func (s RepositoryServer) PutRepositoryConfiguration(
 	if req.Body == nil || req.Body.Configuration == nil {
 		return nil, apierror.New(http.StatusBadRequest, "The body must carry the configuration")
 	}
-	err := s.Receiver.Apply(ctx, caller, req.RepoKey, req.Body.Configuration)
+	// A request with neither header is the zero stamp: a member that
+	// predates stamps, or a configuration nothing has stamped. Apply refuses
+	// a counter without its origin and the reverse.
+	var stamp model.ConfigStamp
+	if req.Params.ArtifactweaveConfigCounter != nil {
+		stamp.Counter = *req.Params.ArtifactweaveConfigCounter
+	}
+	if req.Params.ArtifactweaveConfigOrigin != nil {
+		stamp.Origin = *req.Params.ArtifactweaveConfigOrigin
+	}
+	forced := req.Params.ArtifactweaveConfigForce != nil && *req.Params.ArtifactweaveConfigForce
+	held, err := s.Receiver.Apply(ctx, caller, req.RepoKey, req.Body.Configuration, stamp, forced)
 	var refusal *federated.RefusalError
 	switch {
+	case err == nil && held.Stamped():
+		// The middleware signs the answer after these are set, and its
+		// signature covers them (corepeer.SignResponse).
+		return peergen.PutRepositoryConfiguration204Response{Headers: peergen.PutRepositoryConfiguration204ResponseHeaders{
+			ArtifactweaveConfigCounter: &held.Counter, ArtifactweaveConfigOrigin: &held.Origin,
+		}}, nil
 	case err == nil:
 		return peergen.PutRepositoryConfiguration204Response{}, nil
 	case errors.As(err, &refusal):

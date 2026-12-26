@@ -420,6 +420,33 @@ func (f federationStore) MemberRepositories(ctx context.Context) ([]string, erro
 	return out, err
 }
 
+func (f federationStore) ConfigStamp(ctx context.Context, repoKey string) (model.ConfigStamp, error) {
+	var out model.ConfigStamp
+	err := f.s.Rows(ctx, "read federation configuration stamp",
+		"SELECT counter, origin FROM federation_config_stamps WHERE repo_key = ?", []any{repoKey},
+		func(r *sql.Rows) error {
+			return r.Scan(&out.Counter, &out.Origin) //nolint:wrapcheck // wrapped by Rows
+		})
+	return out, err
+}
+
+// ReplaceConfigStamp is an UPDATE guarded by the stamp read, then, for a
+// repository never stamped, an INSERT that does nothing when a row appeared.
+// Both wait on PostgreSQL for a transaction that holds the row, then test
+// what it committed.
+func (f federationStore) ReplaceConfigStamp(ctx context.Context, repoKey string, prev, next model.ConfigStamp) (bool, error) {
+	n, err := f.s.Exec(ctx, "replace federation configuration stamp",
+		"UPDATE federation_config_stamps SET counter = ?, origin = ? WHERE repo_key = ? AND counter = ? AND origin = ?",
+		next.Counter, next.Origin, repoKey, prev.Counter, prev.Origin)
+	if err != nil || n == 1 || prev != (model.ConfigStamp{}) {
+		return n == 1, err
+	}
+	n, err = f.s.Exec(ctx, "insert federation configuration stamp",
+		dialect.InsertIgnore("federation_config_stamps", []string{"repo_key", "counter", "origin"}, []string{"repo_key"}),
+		repoKey, next.Counter, next.Origin)
+	return n == 1, err
+}
+
 const fullSyncCols = "repo_key, peer, forced, snapshot_seq, started_at, finished_at, status, result_paths, " +
 	"stream, phase, page_cursor, last_key, message"
 

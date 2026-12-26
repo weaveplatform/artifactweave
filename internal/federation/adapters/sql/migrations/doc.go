@@ -28,10 +28,11 @@
 //     (TestAccSchemaGolden, on SQLite and PostgreSQL).
 //   - No foreign key leaves the stream (decision 0044, "No cross-module foreign
 //     keys"), so the stream migrates up and down on its own.
-//   - The stream owns 11 tables, which no other stream creates or references:
+//   - The stream owns 12 tables, which no other stream creates or references:
 //     replications, replication_runs, peers, peer_use_cases, pairing_nonces,
-//     federation_members, full_sync_runs, access_federation_targets,
-//     platform_federations, topologies and topology_sites.
+//     federation_members, federation_config_stamps, full_sync_runs,
+//     access_federation_targets, platform_federations, topologies and
+//     topology_sites.
 //
 // # References
 //
@@ -51,6 +52,10 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/994
 //
 // # Status
+//
+// #2711: Migration 0027 adds federation_config_stamps, the counter and
+// origin that order a federated repository's configurations (decision 0022,
+// "Configuration order").
 //
 // REC-04: Migration 0025 records the stream identity, checkpoint entry id and reset receipt on snapshots.
 //

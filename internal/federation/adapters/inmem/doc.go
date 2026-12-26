@@ -29,7 +29,8 @@
 //   - The rows live in tables of the shared memtx.Store under the SQL
 //     tables' names (replications, replication_runs, peers, pairing_nonces,
 //     peer_request_nonces,
-//     federation_members, full_sync_runs, access_federation_targets,
+//     federation_members, federation_config_stamps, full_sync_runs,
+//     access_federation_targets,
 //     platform_federations and topologies), so every call joins the
 //     transaction that the caller's context carries, whichever module's
 //     store began it. A peer holds its use cases and a topology its sites,
@@ -61,6 +62,8 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/1059
 //
 // # Status
+//
+// The federation store keeps each repository's configuration stamp (#2711).
 //
 // The shared memtx transaction serialises delivery and retirement of
 // Distribution streams (QUA-15, #2476).

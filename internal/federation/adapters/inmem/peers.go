@@ -23,6 +23,7 @@ const (
 	tRequestNonces = "peer_request_nonces"
 	tResyncs       = "stream_resyncs"
 	tFedMembers    = "federation_members"
+	tConfigStamps  = "federation_config_stamps"
 	tFullSyncs     = "full_sync_runs"
 	tAccessTargets = "access_federation_targets"
 	tPlatformFeds  = "platform_federations"
@@ -320,6 +321,32 @@ func (f federationStore) MembersWithPeer(
 		return nil
 	})
 	return out, err
+}
+
+func (f federationStore) configStamps() *memtx.Table[string, model.ConfigStamp] {
+	return memtx.TableOf[string, model.ConfigStamp](f.s.Store, tConfigStamps)
+}
+
+func (f federationStore) ConfigStamp(ctx context.Context, repoKey string) (model.ConfigStamp, error) {
+	var out model.ConfigStamp
+	err := f.s.Do(ctx, func() error {
+		out, _ = f.configStamps().Get(repoKey)
+		return nil
+	})
+	return out, err
+}
+
+func (f federationStore) ReplaceConfigStamp(ctx context.Context, repoKey string, prev, next model.ConfigStamp) (bool, error) {
+	var replaced bool
+	err := f.s.Do(ctx, func() error {
+		if held, _ := f.configStamps().Get(repoKey); held != prev {
+			return nil
+		}
+		f.configStamps().Put(repoKey, next)
+		replaced = true
+		return nil
+	})
+	return replaced, err
 }
 
 func (f federationStore) MemberRepositories(ctx context.Context) ([]string, error) {
