@@ -28,11 +28,22 @@
 //     (TestAccSchemaGolden, on SQLite and PostgreSQL).
 //   - No foreign key leaves the stream (decision 0044, "No cross-module foreign
 //     keys"), so the stream migrates up and down on its own.
-//   - The stream owns 12 tables, which no other stream creates or references:
-//     replications, replication_runs, peers, peer_use_cases, pairing_nonces,
-//     federation_members, federation_config_stamps, full_sync_runs,
+//   - The stream owns 29 tables, which no other stream creates or references.
+//     The baseline creates 11: replications, replication_runs, peers,
+//     peer_use_cases, pairing_nonces, federation_members, full_sync_runs,
 //     access_federation_targets, platform_federations, topologies and
-//     topology_sites.
+//     topology_sites. Later migrations add 18: replication_push_runs and
+//     replication_push_items (0003), replication_pull_runs and
+//     replication_pull_items (0004), replication_executions (0006),
+//     replication_execution_effects and replication_execution_effect_paths
+//     (0007), replication_execution_options (0008), peer_request_nonces
+//     (0010), stream_resyncs (0012), stream_snapshots and
+//     stream_snapshot_entries (0014), federation_item_stamps (0015),
+//     federated_cleanup_intents (0018), access_federation_sources and
+//     access_federation_held (0019), distribution_streams (0023) and
+//     federation_config_stamps (0027). Both stores create the same 29, and
+//     no migration drops one on the way up. A migration that adds a table
+//     adds it here.
 //
 // # References
 //
