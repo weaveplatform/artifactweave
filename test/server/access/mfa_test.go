@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -63,6 +64,18 @@ type mfaServer struct {
 	db     *appsql.Store
 	admin  map[string]string
 	tokens *token.Service
+	// held, while set, is the instant the server's clock reads in place of
+	// the wall's. Only enrol sets it.
+	held atomic.Pointer[time.Time]
+}
+
+// now is the server's clock (Config.NativeLoginNow): the wall's, except
+// while enrol holds it.
+func (s *mfaServer) now() time.Time {
+	if at := s.held.Load(); at != nil {
+		return *at
+	}
+	return time.Now()
 }
 
 // newMFAServer builds the router over db, seeding db on first use; a
@@ -94,13 +107,13 @@ func newMFAServer(t *testing.T, db *appsql.Store, on bool, log ...*slog.Logger) 
 	if len(log) > 0 {
 		logger = log[0]
 	}
-	return &mfaServer{
-		t: t, db: db, tokens: tokens, admin: map[string]string{"Authorization": "Bearer " + issued.AccessToken},
-		h: New(Config{
-			Store: db, Blobs: blobs, Auth: a, Tokens: tokens, PasswordHash: testHash,
-			NativeLoginEnabled: true, NativeLoginOrigin: nativeOrigin, NPMLoginTokenExpiry: time.Hour, Logger: logger,
-		}),
-	}
+	s := &mfaServer{t: t, db: db, tokens: tokens, admin: map[string]string{"Authorization": "Bearer " + issued.AccessToken}}
+	s.h = New(Config{
+		Store: db, Blobs: blobs, Auth: a, Tokens: tokens, PasswordHash: testHash,
+		NativeLoginEnabled: true, NativeLoginOrigin: nativeOrigin, NPMLoginTokenExpiry: time.Hour, Logger: logger,
+		NativeLoginNow: s.now,
+	})
+	return s
 }
 
 func seedMFA(t *testing.T, db *appsql.Store) {
@@ -140,10 +153,23 @@ func mfaForm(values url.Values) (string, map[string]string) {
 	return values.Encode(), map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Origin": nativeOrigin}
 }
 
-// enrol enrols user at /ui/mfa, confirming with the code of at, and
-// returns the secret the page showed once.
-func (s *mfaServer) enrol(user string, at time.Time) string {
+// enrol enrols user at /ui/mfa and returns the secret the page showed once
+// and the instant whose code confirmed it: the one steps 30-second steps
+// from the enrolment's, so -1 is the previous step, which leaves the
+// current one unused for an approval.
+//
+// The server's clock is held at one instant from before the code is
+// computed until the server has checked it. Taking the code from the wall
+// clock and letting the server read it again later made the result depend
+// on the two readings falling in one step: a previous step's code is the
+// edge of the accepted window, so a step boundary between them put it two
+// steps back and the confirmation answered "The code is not valid" (#2732).
+func (s *mfaServer) enrol(user string, steps int) (string, time.Time) {
 	s.t.Helper()
+	now := time.Now()
+	s.held.Store(&now)
+	defer s.held.Store(nil)
+	at := now.Add(time.Duration(steps) * 30 * time.Second)
 	body, headers := mfaForm(url.Values{"action": {"login"}, "username": {user}, "password": {"pw"}})
 	w := s.do(http.MethodPost, "/ui/mfa", body, headers)
 	match := mfaSecretText.FindStringSubmatch(w.Body.String())
@@ -168,7 +194,7 @@ func (s *mfaServer) enrol(user string, at time.Time) string {
 		strings.Contains(w.Body.String(), match[1]) {
 		s.t.Fatal("confirmation", w.Code, w.Body)
 	}
-	return match[1]
+	return match[1], at
 }
 
 // approve signs user in on a new npm approval and submits code: it reports
@@ -236,7 +262,7 @@ func TestAccMFAEnrolmentSQL(t *testing.T) {
 					w.Header().Get("Cache-Control") != "no-store" {
 					t.Fatal("GET /ui/mfa", w.Code, w.Header(), w.Body)
 				}
-				secret := s.enrol("browser-user", time.Now())
+				secret, _ := s.enrol("browser-user", 0)
 				if got := s.status("browser-user"); got != "VERIFY" {
 					t.Fatalf("mfaStatus after enrolment = %q", got)
 				}
@@ -291,7 +317,7 @@ func TestAccMFAEnrolmentSQL(t *testing.T) {
 			})
 			t.Run("admin_reset", func(t *testing.T) {
 				s := newMFAServer(t, newStore(t), true)
-				s.enrol("browser-user", time.Now())
+				s.enrol("browser-user", 0)
 				issued, err := s.tokens.Issue(t.Context(), token.Request{Username: "other-user"})
 				if err != nil {
 					t.Fatal(err)
@@ -314,12 +340,12 @@ func TestAccMFAEnrolmentSQL(t *testing.T) {
 					t.Fatal("reset of an unknown user", w.Code, w.Body)
 				}
 				// The user enrols again with a new secret.
-				s.enrol("browser-user", time.Now())
+				s.enrol("browser-user", 0)
 			})
 			t.Run("restart_keeps_enrolment", func(t *testing.T) {
 				db := newStore(t)
 				s := newMFAServer(t, db, true)
-				s.enrol("browser-user", time.Now())
+				s.enrol("browser-user", 0)
 				again := newMFAServer(t, db, true)
 				if got := again.status("browser-user"); got != "VERIFY" {
 					t.Fatalf("mfaStatus after a restart = %q", got)
@@ -357,15 +383,15 @@ func TestAccMFAEnrolmentSQL(t *testing.T) {
 				}
 			})
 			t.Run("restart_keeps_step", func(t *testing.T) {
-				// No clock is read but the wall's: the enrolment uses the
-				// previous step, an approval the current one, and after a
-				// rebuild over the same store the current step's code is
-				// refused and the next step's, inside the window, accepted.
-				// Crossing a step boundary keeps both results.
+				// The enrolment uses the previous step, an approval the
+				// current one, and after a rebuild over the same store the
+				// current step's code is refused and the next step's,
+				// inside the window, accepted. The approvals read the wall
+				// clock, and crossing one step boundary keeps both results.
 				db := newStore(t)
 				s := newMFAServer(t, db, true)
-				now := time.Now()
-				secret := s.enrol("browser-user", now.Add(-30*time.Second))
+				secret, enrolled := s.enrol("browser-user", -1)
+				now := enrolled.Add(30 * time.Second)
 				if got := s.approve(totpCode(t, secret, now)); got != 200 {
 					t.Fatal("current step", got)
 				}
@@ -379,7 +405,7 @@ func TestAccMFAEnrolmentSQL(t *testing.T) {
 			})
 			t.Run("secret_not_returned", func(t *testing.T) {
 				s := newMFAServer(t, newStore(t), true)
-				secret := s.enrol("browser-user", time.Now())
+				secret, _ := s.enrol("browser-user", 0)
 				for name, w := range map[string]*httptest.ResponseRecorder{
 					"user view":    s.do(http.MethodGet, "/artifactory/api/security/users/browser-user", "", s.admin),
 					"access user":  s.do(http.MethodGet, "/access/api/v2/users/browser-user", "", s.admin),
@@ -395,7 +421,7 @@ func TestAccMFAEnrolmentSQL(t *testing.T) {
 				var buf syncBuffer
 				log := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 				s := newMFAServer(t, newStore(t), true, log)
-				secret := s.enrol("browser-user", time.Now())
+				secret, _ := s.enrol("browser-user", 0)
 				if buf.String() == "" {
 					t.Fatal("the logger saw no request: the check would prove nothing")
 				}
@@ -420,7 +446,7 @@ func TestAccMFAEnrolmentSQL(t *testing.T) {
 			})
 			t.Run("put_keeps_mfa", func(t *testing.T) {
 				s := newMFAServer(t, newStore(t), true)
-				secret := s.enrol("browser-user", time.Now().Add(-30*time.Second))
+				secret, _ := s.enrol("browser-user", -1)
 				// A replacing PUT that names mfaStatus NONE changes nothing.
 				w := s.do(http.MethodPut, "/artifactory/api/security/users/browser-user",
 					`{"name":"browser-user","email":"b@example.com","password":"Passw0rd!x","groups":["readers"],"mfaStatus":"NONE"}`,
@@ -458,8 +484,7 @@ func TestAccNativeLoginMFASQL(t *testing.T) {
 			s := newMFAServer(t, newStore(t), true)
 			// The enrolment uses the previous step's code, so the approvals
 			// below can use the current step's without waiting 30 seconds.
-			enrolled := time.Now().Add(-30 * time.Second)
-			secret := s.enrol("browser-user", enrolled)
+			secret, enrolled := s.enrol("browser-user", -1)
 			// The npm approval's step, which terraform replays. Recomputing
 			// time.Now there would cross a 30-second boundary now and then
 			// and hand terraform a fresh, valid step.
@@ -506,7 +531,7 @@ func TestAccNativeLoginMFASQL(t *testing.T) {
 				for _, stage := range []string{"consent", "redemption"} {
 					db := newStore(t)
 					m := newMFAServer(t, db, true)
-					secret := m.enrol("browser-user", time.Now().Add(-30*time.Second))
+					secret, _ := m.enrol("browser-user", -1)
 					b := newNativeBrowser(t, m.h)
 					b.open()
 					b.login()
