@@ -17,8 +17,8 @@ type scimBinding struct {
 	st   Store
 	auth accessapi.Authenticator
 	az   accessapi.Authorizer
-	// identity is the one identity service of the SCIM operations, over st.
-	// LIFE-02 sets its session-ending function where SCIMOf builds it.
+	// identity is the one identity service of the SCIM operations, over st,
+	// with the session-ending function SCIMOf was given.
 	identity *identitycore.Service
 }
 
@@ -206,8 +206,8 @@ func scimUser(r scim.Resource) accessapi.SCIMUser {
 
 // newSCIMBinding builds the binding and the one identity service its user
 // and group operations share.
-func newSCIMBinding(st Store, auth accessapi.Authenticator, az accessapi.Authorizer) scimBinding {
-	return scimBinding{st: st, auth: auth, az: az, identity: &identitycore.Service{Store: st}}
+func newSCIMBinding(st Store, auth accessapi.Authenticator, az accessapi.Authorizer, end func(user string)) scimBinding {
+	return scimBinding{st: st, auth: auth, az: az, identity: &identitycore.Service{Store: st, EndSessions: end}}
 }
 
 func (b scimBinding) CreateGroup(ctx context.Context, g accessapi.SCIMGroup) (accessapi.SCIMGroup, error) {

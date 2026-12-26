@@ -56,6 +56,11 @@ type Service struct {
 	Hash authn.HashParams
 	// Now supplies the time; nil means time.Now.
 	Now func() time.Time
+	// EndSessions, when set, ends the browser sessions and approvals of a
+	// user that SetUserActive disabled or DeleteUser deleted, once the
+	// outermost transaction of that write has committed and never for a
+	// write that rolled back. nil ends none, as with native login off.
+	EndSessions func(user string)
 }
 
 func (s *Service) now() time.Time {
@@ -292,11 +297,11 @@ func (s *Service) PatchUser(ctx context.Context, name string, p UserPatch) error
 // This is the single place a status changes between enabled and disabled. In
 // P22 only SCIM calls it, so a disabled user is re-enabled only through SCIM,
 // by a provisioning token or an administrator's credential: the Access and
-// the legacy user APIs carry no status field. LIFE-02
-// (https://github.com/weaveplatform/artifactweave/issues/2691) deletes the
-// user's tokens here, on the transition to disabled. No event is staged
-// here: the user store does that from what it is told to write (owner
-// decision 51).
+// the legacy user APIs carry no status field. On the transition to disabled
+// it deletes the user's tokens in the same transaction and queues
+// EndSessions for the commit (research 45, "Deactivation, deletion and
+// membership change"). No event is staged here: the user store does that
+// from what it is told to write (owner decision 51).
 //
 // A caller may already hold a transaction, which this call then joins: its
 // nil return does not mean the write has committed. Work that must follow
@@ -320,6 +325,16 @@ func (s *Service) SetUserActive(ctx context.Context, name string, active bool) (
 		u.Status = model.UserDisabled
 		if active {
 			u.Status = model.UserEnabled
+		} else {
+			// Only on the transition: a repeated deactivation finds no
+			// token of its own to delete, and a token an administrator
+			// minted for the disabled user since then is the
+			// administrator's decision. Nothing is kept aside, so
+			// enabling the user again restores none (P22 ruling R5).
+			if err := s.revokeTokens(ctx, name); err != nil {
+				return err
+			}
+			s.endSessions(ctx, name)
 		}
 		changed = true
 		return s.Store.Users().Update(ctx, u) //nolint:wrapcheck // a store error
@@ -422,8 +437,25 @@ func (s *Service) DeleteUser(ctx context.Context, name string) error {
 		if err := s.revokeTokens(ctx, name); err != nil {
 			return err
 		}
+		s.endSessions(ctx, name)
 		return s.Store.Users().Delete(ctx, name) //nolint:wrapcheck // a store error
 	})
+}
+
+// endSessions queues EndSessions for name until the outermost transaction
+// ctx carries has committed (P22 ruling R15). It is called from inside
+// Service.tx and never after it returns: a caller such as SCIM opens the
+// transaction first, so tx returning nil is not the commit. The sessions
+// are memory and cannot roll back, so ending them for a write that then
+// failed would sign a user out who was never deactivated. A crash between
+// the commit and the call opens nothing: every use of a session rechecks
+// the user.
+func (s *Service) endSessions(ctx context.Context, name string) {
+	if s.EndSessions == nil {
+		return
+	}
+	end := s.EndSessions
+	s.Store.AfterCommit(ctx, func() { end(name) })
 }
 
 // revokeTokens deletes the user's tokens. Their subject is

@@ -76,6 +76,8 @@ func (f *fakeLogin) EndProviderSessions(p accessapi.ExternalProvider, match func
 	return len(f.providerEnded)
 }
 
+func (*fakeLogin) EndUserSessions(string) int { return 0 }
+
 func (f *fakeLogin) Poll(context.Context, string, string) (accessapi.IssuedToken, error) {
 	return accessapi.IssuedToken{AccessToken: "token"}, f.err
 }

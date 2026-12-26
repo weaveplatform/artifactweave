@@ -785,3 +785,203 @@ func TestUnitNativeLoginSSOBoundTransitions(t *testing.T) {
 		}
 	})
 }
+
+// signInAs runs a whole external sign-in as user on a new approval.
+func (f *ssoFixture) signInAs(t *testing.T, user string) (accessapi.NativeStart, accessapi.NativePage) {
+	t.Helper()
+	st, _, state, stateCookie := f.begin(t)
+	c, err := f.s.CompleteSSO(t.Context(), state, assertion(user), "provider-state")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := f.s.FinishSSO(t.Context(), c, stateCookie)
+	if err != nil || p.User != user {
+		t.Fatal("finished page", p, err)
+	}
+	return st, p
+}
+
+// held is one user's sessions and approvals in every state EndUserSessions
+// must end: an SSO session with the approval that opened it, one more
+// pending and one approved approval bound to it, a password approval, an
+// approval waiting for its MFA code, and a published sign-in not yet
+// finished in the browser.
+type held struct {
+	sso, bound, approved, password, code accessapi.NativeStart
+	ssoPage, boundPage, passwordPage     accessapi.NativePage
+	completion, stateCookie              string
+}
+
+func (f *ssoFixture) hold(t *testing.T, user string) held {
+	t.Helper()
+	var h held
+	var err error
+	h.sso, h.ssoPage = f.signInAs(t, user)
+	if h.bound, h.boundPage, err = f.adopt(t, h.ssoPage.SSOCookie); err != nil || h.boundPage.User != user {
+		t.Fatal("adoption", h.boundPage, err)
+	}
+	var page accessapi.NativePage
+	if h.approved, page, err = f.adopt(t, h.ssoPage.SSOCookie); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.Consent(t.Context(), h.approved.Browser, page.Session, page.CSRF, true); err != nil {
+		t.Fatal(err)
+	}
+	h.password = start(t, f.fixture, accessapi.NativeRequest{Kind: "npm", Repository: "npm"})
+	h.passwordPage = signIn(t, f.fixture, h.password.Browser, user)
+	if h.passwordPage.User != user {
+		t.Fatal("password sign-in", h.passwordPage)
+	}
+	// The MFA policy asks this one approval for a code, so its principal
+	// stays pending.
+	f.mfa.set(user, MFACode, "123456")
+	h.code = start(t, f.fixture, accessapi.NativeRequest{Kind: "npm", Repository: "npm"})
+	if p := signIn(t, f.fixture, h.code.Browser, user); p.User != "" {
+		t.Fatal("the code step signed in", p)
+	}
+	f.mfa.set(user, MFAOff, "")
+	_, _, state, stateCookie := f.begin(t)
+	if h.completion, err = f.s.CompleteSSO(t.Context(), state, assertion(user), "provider-state"); err != nil {
+		t.Fatal(err)
+	}
+	h.stateCookie = stateCookie
+	return h
+}
+
+// TestUnitEndUserSessions: EndUserSessions ends exactly the named user's
+// sessions and approvals, in every state and in any letter case of the
+// name, asks no provider to sign out, and counts what it ended (research 45,
+// SR-42).
+func TestUnitEndUserSessions(t *testing.T) {
+	f := ssoSetup(t)
+	alice, bob := f.hold(t, "alice"), f.hold(t, "bob")
+	// One of alice's approvals is in the middle of a transition.
+	f.s.mu.Lock()
+	f.s.entries[digest(alice.bound.Browser)].busy = true
+	f.s.mu.Unlock()
+	issued := f.tokens.count.Load()
+
+	if n := f.s.EndUserSessions(""); n != 0 {
+		t.Fatal("the empty name ended", n)
+	}
+	if n := f.s.EndUserSessions("carol"); n != 0 || f.sessions() != 2 {
+		t.Fatal("an unknown user ended", n, f.sessions())
+	}
+	// One session and five approvals: the one that opened the session, the
+	// bound pending one, the approved one, the password one and the one
+	// waiting for a code.
+	if n := f.s.EndUserSessions("ALICE"); n != 6 {
+		t.Fatal("ended", n)
+	}
+	if f.sessions() != 1 || len(f.sso.signedOut) != 0 {
+		t.Fatal("sessions left", f.sessions(), "provider asked to sign out", f.sso.signedOut)
+	}
+	for name, x := range map[string]struct {
+		st      accessapi.NativeStart
+		session string
+	}{
+		"the approval that opened the session": {alice.sso, alice.ssoPage.Session},
+		"the bound approval in a transition":   {alice.bound, alice.boundPage.Session},
+		"the password approval":                {alice.password, alice.passwordPage.Session},
+	} {
+		if _, err := f.s.Open(t.Context(), x.st.Browser, x.session, alice.ssoPage.SSOCookie); !errors.Is(err, accessapi.ErrNativeLogin) {
+			t.Errorf("%s survived: %v", name, err)
+		}
+	}
+	for name, st := range map[string]accessapi.NativeStart{"the approved approval": alice.approved, "the approval waiting for a code": alice.code} {
+		if tok, err := f.s.Poll(t.Context(), st.Poll, "npm"); !errors.Is(err, accessapi.ErrNativeLogin) || tok.AccessToken != "" {
+			t.Errorf("%s still polls: %v", name, err)
+		}
+	}
+	if f.tokens.count.Load() != issued {
+		t.Fatal("a token was issued for the ended user")
+	}
+	if _, err := f.s.FinishSSO(t.Context(), alice.completion, alice.stateCookie); !errors.Is(err, accessapi.ErrNativeLogin) {
+		t.Fatal("the unfinished sign-in finished", err)
+	}
+	// The old session cookie signs nobody in on a new approval.
+	if _, p, err := f.adopt(t, alice.ssoPage.SSOCookie); err != nil || p.User != "" {
+		t.Fatal("the ended session adopted an approval", p, err)
+	}
+
+	// Bob keeps everything.
+	if got, err := f.s.Open(t.Context(), bob.sso.Browser, bob.ssoPage.Session, bob.ssoPage.SSOCookie); err != nil || got.User != "bob" {
+		t.Fatal("another user's session approval", got, err)
+	}
+	if got, err := f.s.Open(t.Context(), bob.bound.Browser, bob.boundPage.Session, bob.ssoPage.SSOCookie); err != nil || got.User != "bob" {
+		t.Fatal("another user's bound approval", got, err)
+	}
+	if got, err := f.s.Open(t.Context(), bob.password.Browser, bob.passwordPage.Session, ""); err != nil || got.User != "bob" {
+		t.Fatal("another user's password approval", got, err)
+	}
+	if tok, err := f.s.Poll(t.Context(), bob.approved.Poll, "npm"); err != nil || tok.AccessToken == "" {
+		t.Fatal("another user's approved approval", err)
+	}
+	if p, err := f.s.FinishSSO(t.Context(), bob.completion, bob.stateCookie); err != nil || p.User != "bob" {
+		t.Fatal("another user's unfinished sign-in", p, err)
+	}
+	// A second call finds nothing of alice's, and bob's go with his name.
+	if n := f.s.EndUserSessions("alice"); n != 0 {
+		t.Fatal("a second call ended", n)
+	}
+	if n := f.s.EndUserSessions("Bob"); n == 0 || f.sessions() != 0 {
+		t.Fatal("bob", n, f.sessions())
+	}
+}
+
+// TestUnitSessionRefusesDisabledUserWithoutEnding: with EndUserSessions
+// never called, as after a crash between a deactivation's commit and the
+// call, Open, Consent and Poll each refuse once the authenticator refuses
+// the user, nothing is issued, and the session is gone afterwards. The
+// security property rests on this recheck, not on EndUserSessions.
+func TestUnitSessionRefusesDisabledUserWithoutEnding(t *testing.T) {
+	for name, use := range map[string]func(f *ssoFixture, h held) error{
+		"Open": func(f *ssoFixture, h held) error {
+			p, err := f.s.Open(t.Context(), h.bound.Browser, h.boundPage.Session, h.ssoPage.SSOCookie)
+			if err == nil && p.User != "" {
+				return nil
+			}
+			return accessapi.ErrNativeLogin
+		},
+		"Consent": func(f *ssoFixture, h held) error {
+			_, err := f.s.Consent(t.Context(), h.bound.Browser, h.boundPage.Session, h.boundPage.CSRF, true)
+			return err
+		},
+		"Poll": func(f *ssoFixture, h held) error {
+			tok, err := f.s.Poll(t.Context(), h.approved.Poll, "npm")
+			if err == nil && tok.AccessToken == "" {
+				t.Error("Poll answered no token and no error")
+			}
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := ssoSetup(t)
+			h := f.hold(t, "alice")
+			issued := f.tokens.count.Load()
+			// What authn.Current answers for a disabled or deleted user.
+			f.auth.currentErr = kernel.ErrBadCredentials
+			// A refusal, as opposed to an outage, which would keep the
+			// session: the answer the HTTP adapter turns into a sign-in page.
+			if err := use(f, h); err == nil || !refused(err) {
+				t.Fatalf("%s for a refused user: %v", name, err)
+			}
+			if f.tokens.count.Load() != issued {
+				t.Fatal("a token was issued")
+			}
+			// The session's next use, of any kind, ends it.
+			if p, err := f.s.Open(t.Context(), h.sso.Browser, h.ssoPage.Session, h.ssoPage.SSOCookie); err == nil && p.User != "" {
+				t.Fatal("the session still signs an approval in", p)
+			}
+			if f.sessions() != 0 {
+				t.Fatal("the refused user's session is kept")
+			}
+			if tok, err := f.s.Poll(t.Context(), h.approved.Poll, "npm"); err == nil || tok.AccessToken != "" {
+				t.Fatal("the approved approval redeemed", err)
+			}
+			if _, p, err := f.adopt(t, h.ssoPage.SSOCookie); err == nil && p.User != "" {
+				t.Fatal("the old cookie adopted an approval", p)
+			}
+		})
+	}
+}

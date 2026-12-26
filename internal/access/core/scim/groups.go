@@ -199,7 +199,14 @@ func renamed(g model.Group, in groupInput) error {
 // sign-in, a member SCIM is authoritative for (owner decision 42). A
 // listed name that is no member has no record, so its release is a no-op,
 // and a member this write removes loses its record with the membership.
-// This function deletes no token and ends no session (owner decision 45).
+//
+// This function deletes no token and ends no session (P22 owner decision
+// 45; research 45, "Deactivation, deletion and membership change"). It
+// needs neither: a principal's groups are read from the store at each
+// request's authorization, so a removal holds from the removed user's next
+// request. Deleting the tokens of every member on each group push would
+// end every CI credential an identity provider's sync touches.
+// TestAccSCIMMembershipRemovalIsImmediate is the proof of that bound.
 func (s Groups) setMembers(ctx context.Context, g model.Group, w memberWrite) (added, removed []string, err error) {
 	if len(w.Next) > MaxMembers {
 		return nil, nil, tooManyElements()

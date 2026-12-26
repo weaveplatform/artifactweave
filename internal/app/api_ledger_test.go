@@ -644,6 +644,9 @@ func apiReviewPolicy(e *apiReviewOperation) {
 	apiReviewOAuthLogout(e)
 	apiReviewLoggers(e)
 	apiReviewLDAPTest(e)
+	if served {
+		apiReviewSCIM(e)
+	}
 	if served && e.OperationID == "reorderLdapSettings" {
 		e.Effects = "validate and save the complete LDAP connection order in one guarded transaction; login and group synchronization use the committed order"
 		e.Admission += "; current platform administrator required under the administration guard"
@@ -693,6 +696,27 @@ func apiReviewPolicy(e *apiReviewOperation) {
 			e.Retry += "; optional key replays the committed integer trigger under current policy/project authority; dryRun participates in the fingerprint; unkeyed admissions remain distinct"
 		}
 	}
+}
+
+// apiReviewSCIM states what a SCIM write of one user does beyond the
+// resource it addresses (research 45, "Deactivation, deletion and
+// membership change"): the generic PUT and DELETE text would hide that a
+// deactivation is a revocation.
+func apiReviewSCIM(e *apiReviewOperation) {
+	switch e.OperationID {
+	case "patchScimUser", "updateScimUser":
+		e.Effects = "guarded user write, all or none; a change to inactive deletes the user's tokens in the same transaction and ends " +
+			"its browser sessions and approvals once that transaction commits; a change back to active restores none"
+	case "deleteScimUser":
+		e.Effects = "guarded delete of the user with its memberships; deletes the user's tokens in the same transaction and ends " +
+			"its browser sessions and approvals once that transaction commits"
+	default:
+		return
+	}
+	e.Evidence = append(e.Evidence,
+		"internal/access/core/session/sso.go",
+		"test/server/access/scim_revocation_test.go",
+	)
 }
 
 func apiReviewArchiveAdministration(e *apiReviewOperation, method string) {

@@ -159,7 +159,13 @@ func New(d Deps) (*Module, error) {
 		m.api.MFA = mfaStatus{m: m.mfa}
 		// Bound only with an authenticator: SCIM admits nobody it cannot
 		// recheck, so without one the routes answer as unimplemented.
-		m.api.SCIM = SCIMOf(d.Store, m.api.Authenticator, m.api.Authorizer)
+		// The native login is bound further down, so it is read when a
+		// write ends a user's sessions, not here.
+		m.api.SCIM = SCIMOf(d.Store, m.api.Authenticator, m.api.Authorizer, func(user string) {
+			if nl := m.api.NativeLogin; nl != nil {
+				nl.EndUserSessions(user)
+			}
+		})
 	}
 	if d.Tokens != nil {
 		m.api.TokenKeys = tokenKeys{svc: d.Tokens}
@@ -379,9 +385,11 @@ func LDAPGroupSettingsOf(st Store, external accessapi.ExternalIdentities) access
 func CrowdSettingsOf(st Store) accessapi.CrowdSettings { return crowdSettings{st: st} }
 
 // SCIMOf returns the SCIM binding over st, the authenticator that rechecks a
-// caller inside a write and the authorizer that reads its scopes.
-func SCIMOf(st Store, auth accessapi.Authenticator, az accessapi.Authorizer) accessapi.SCIM {
-	return newSCIMBinding(st, auth, az)
+// caller inside a write and the authorizer that reads its scopes. end ends
+// the browser sessions of a user a write deactivated or deleted, once that
+// write has committed; nil ends none, as with native login off.
+func SCIMOf(st Store, auth accessapi.Authenticator, az accessapi.Authorizer, end func(user string)) accessapi.SCIM {
+	return newSCIMBinding(st, auth, az, end)
 }
 
 // SAMLSettingsOf returns the SAML settings binding over st alone, for the

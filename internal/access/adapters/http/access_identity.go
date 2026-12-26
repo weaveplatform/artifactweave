@@ -42,7 +42,18 @@ func (s AccessService) identity() (*identity.Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &identity.Service{Store: st, Hash: s.deps.PasswordHash}, nil
+	return &identity.Service{Store: st, Hash: s.deps.PasswordHash, EndSessions: endSessions(s.deps)}, nil
+}
+
+// endSessions is identity.Service.EndSessions over the module's native
+// login: an administrator's delete of a user ends that user's browser
+// sessions as a SCIM delete does. nil with native login off.
+func endSessions(d Deps) func(user string) {
+	nl := d.API.NativeLogin
+	if nl == nil {
+		return nil
+	}
+	return func(user string) { nl.EndUserSessions(user) }
 }
 
 // adminIdentity checks the caller is an administrator, then returns the

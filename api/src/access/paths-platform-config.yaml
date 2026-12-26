@@ -4323,7 +4323,8 @@ paths:
       description: Deletes the user with its group and project memberships and its access tokens. An administrator or a
         token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator
         privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated
-        delete answers 404.
+        delete answers 404. Deleting a user
+        deletes its tokens and ends its browser sessions.
       operationId: deleteScimUser
       parameters:
       - description: Required path parameter. Username the operation applies to.
@@ -4425,7 +4426,8 @@ paths:
         accept only the user's own name; an attribute the resource does not store is accepted and changes nothing.
         `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a
         group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and
-        answer 403.
+        answer 403. Deactivating or deleting a user
+        deletes its tokens and ends its browser sessions.
       operationId: patchScimUser
       parameters:
       - description: Required path parameter. Username the operation applies to.
@@ -4493,7 +4495,8 @@ paths:
         administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own
         name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member
         of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed
-        here and answer 403.
+        here and answer 403. Deactivating or deleting a user
+        deletes its tokens and ends its browser sessions.
       operationId: updateScimUser
       parameters:
       - description: Required path parameter. Username the operation applies to.

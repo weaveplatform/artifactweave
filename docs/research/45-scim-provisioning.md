@@ -863,6 +863,71 @@ assert, whoever added the membership: the directory's answer becomes the user's
 change that **[I]**. No guard is added. A group SCIM creates is `internal`, so this
 arises only when SCIM writes the members of a group imported from a directory.
 
+## Deactivation, deletion and membership change
+
+**The bound (SR-40).** On the instance that takes the write, no request that starts
+after the write's transaction commits is served with the removed access (P22 ruling
+R14) **[I]**. A request already authorised when the write committed completes (SR-44).
+A federated peer is LIFE-03a's
+(https://github.com/weaveplatform/artifactweave/issues/2692).
+
+What cuts each kind of access off, after this section's rules:
+
+| Effective access | User deactivated (`active: false`) | User deleted | Membership removed |
+|---|---|---|---|
+| Access, reference and refresh tokens | Deleted in the write's transaction; enabling the user again restores none | Deleted in the write's transaction | Kept; the group's access stops at the next request |
+| Encrypted password | Deleted with the tokens | Deleted with the tokens | Not affected |
+| Registry tokens (stored nowhere, at most one hour) | Refused at their next use, because their user is; one issued to the holder of a stored token stays refused after a reactivation, because that token is deleted | Refused at their next use | Kept; refused the group's access at the next request |
+| A token scoped `applied-permissions/groups:<group>` | Deleted with the tokens | Deleted with the tokens | Not affected: it acts through the group it names whether or not the user belongs to it |
+| Basic with a password, or an external sign-in | Refused | Refused; the name is no user | Not affected |
+| Browser SSO sessions | Ended when the write commits | Ended when the write commits | Kept |
+| Approvals, pending or approved and not yet redeemed | Deleted when the write commits; an approved one redeems nothing | The same | Kept |
+| Group-derived permissions | None are evaluated for a refused user | Memberships deleted with the user | Read from the store at each request's authorization |
+
+**Tokens (SR-41).** The transition to disabled, from any other status, deletes every
+token whose subject names the user, in any letter case, in the transaction that stores
+the status (P22 ruling R5, P22 owner decision 50) **[I]**: access, reference and
+refresh tokens, tokens an administrator minted for the user, the encrypted password,
+and a transient token under the name. A write that leaves the status as it was deletes
+nothing, so a repeated `active: false` does not delete a token an administrator minted
+since. Enabling the user again restores nothing: nothing is kept aside, and the user
+or an administrator issues new credentials. A SCIM delete deletes the same tokens, as a
+delete through the Access and legacy APIs always did, and a user created again under
+the name gets none back. A write whose token deletion fails rolls back whole: the user
+stays enabled and every token stays.
+
+**Sessions and approvals (SR-42).** When that transaction commits, and never for one
+that rolls back, the instance ends the user's browser SSO sessions and deletes its
+approvals, the approved ones awaiting redemption included (P22 ruling R15) **[I]**. A
+logout leaves an approved approval redeemable (research 44, XR-12); a deactivation and
+a deletion do not. No identity provider is asked to sign the user out, so the write
+never waits on one. An administrator's delete of a user through the Access or legacy
+API ends them as well. The security property does not rest on this step: every use of
+a session or an approval rechecks the user in its own transaction and refuses a
+disabled or deleted one, so a process that stops between the commit and the step
+leaves nothing usable. Ending them removes what a later reactivation would otherwise
+revive. Sessions live in one process (research 44, XR-11); on another replica they are
+refused at their next use.
+
+**Membership (SR-43).** A SCIM membership removal deletes no token and ends no session
+(P22 owner decision 45) **[I]**. A principal's groups are read from the store at each
+request's authorization, so the next request with a plain token, or with a registry
+token, is refused what only the group granted, with the answer a missing permission
+gives and never 401, and the same tokens work again once the user is a member again.
+Deleting tokens on every group push would end every CI credential an identity
+provider's sync touches. One kind of token is not affected by a removal: a token
+scoped `applied-permissions/groups:<group>` acts through every group it names whether
+or not its user belongs to it
+([decision 0006](decisions/0006-authorization-native-permission-model.md), "Token
+scopes"), so it is a grant of the group itself. It is cut off by revoking it or by
+deactivating or deleting its user (maintainer ruling of 2026-12-24 on
+https://github.com/weaveplatform/artifactweave/issues/2691).
+
+**Requests in flight (SR-44).** Permissions are evaluated once per request (decision
+0006), so a request that was authorised before the write committed, a long download
+included, completes on the access it started with **[I]**. The next request with the
+same credential is refused. This is the stated exception to SR-40, not a delay in it.
+
 ## Decision register
 
 | ID | Question | Answer | Class | Source | Consumer |
@@ -902,6 +967,11 @@ arises only when SCIM writes the members of a group imported from a directory.
 | SR-37 | How a provisioned user signs in | Only through an external provider, linked by folded user name under research 44 XR-02 to XR-05 and XR-07; nothing is matched by email or by `externalId`, which is never an identifier or a credential; the provider's subject is bound at its first sign-in; a deleted user's subjects and tokens go with it | Choice | [I] P22 owner decisions 40 and 41 (https://github.com/weaveplatform/artifactweave/issues/2679); research 44 XR-02, XR-03, XR-04, XR-05, XR-07 | LIFE-01b, QUA-03 |
 | SR-38 | Who owns a membership SCIM lists | Every member a SCIM PUT or PATCH names stops being owned by any sign-in provider in that write's transaction, whether or not the list changes, so a provider's replace control cannot remove it; an administrator in an ordinary group included. A member SCIM removed returns only when a sign-in asserts the group, and is then the provider's | Choice | [I] P22 ruling R11, P22 owner decisions 42 and 49 (https://github.com/weaveplatform/artifactweave/issues/2679); research 44 XR-06 | LIFE-01b, SCIM-05 |
 | SR-39 | HTTP SSO's `sync_ldap_groups` and an `ldap`-realm group SCIM writes | Where the setting publishes the directory's answer, the user leaves every `ldap`-realm group the directory does not assert, whoever added the membership; SR-38 does not change it and no guard is added | Choice | [I] research 44 XR-06 (the LDAP group rule); P22 baseline (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-01b, QUA-03 |
+| SR-40 | When removed access stops | On the instance that takes the write, no request that starts after the write's transaction commits is served with the removed access; a federated peer is LIFE-03a's (https://github.com/weaveplatform/artifactweave/issues/2692) | Choice | [I] P22 ruling R14 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-02, QUA-03 |
+| SR-41 | A deactivated or deleted user's tokens | Every token whose subject names the user, the encrypted password included, is deleted in the write's transaction, only on the transition to disabled or on delete; a reactivation restores none; a failed deletion rolls the write back whole | Choice | [I] P22 ruling R5, P22 owner decisions 37 and 50 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-02, LIFE-03a, QUA-03 |
+| SR-42 | A deactivated or deleted user's browser sessions and approvals | Ended once the write's outermost transaction commits and never for one that rolls back, approved approvals included, without asking a provider to sign out; every use rechecks the user, so the security property does not rest on the ending | Choice | [I] P22 ruling R15, P22 owner decision 37 (https://github.com/weaveplatform/artifactweave/issues/2679); research 44 XR-11 and XR-12 | LIFE-02, QUA-03 |
+| SR-43 | A membership removal | Deletes no token and ends no session; the group's access stops at the user's next request with a plain or a registry token and returns with the membership; a token scoped `applied-permissions/groups:<group>` is not affected, and stops only when revoked or when its user is deactivated or deleted | Choice | [I] P22 owner decision 45 (https://github.com/weaveplatform/artifactweave/issues/2679); decision 0006, "Token scopes"; maintainer ruling of 2026-12-24 (https://github.com/weaveplatform/artifactweave/issues/2691) | LIFE-02, QUA-03 |
+| SR-44 | A request in flight when the write commits | Completes on the access it started with; the next request with the same credential is refused | Choice | [I] decision 0006 (permissions are evaluated once per request); P22 ruling R14 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-02, QUA-03 |
 
 **Reserved rows.** SR-01 to SR-29 SCIM-01; SR-30 to SR-34 LIFE-01a; SR-35 to SR-39 LIFE-01b; SR-40 to SR-44 LIFE-02; SR-45 to SR-49 LIFE-03a; SR-50 to SR-54 LIFE-03b; SR-55 to SR-59 LIFE-04; SR-60 to SR-64 QUA-01; SR-65 to SR-69 QUA-02; SR-70 to SR-74 QUA-03. A ticket adds rows only in its own range, in number order, and a new `##` section of its own before `## Decision register` (LIFE-03b extends LIFE-03a's section instead). Rows are never renumbered.
 

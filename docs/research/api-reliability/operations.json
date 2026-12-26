@@ -822,10 +822,10 @@
     "spec": "access.openapi.yaml",
     "operation_id": "deleteScimUser",
     "state": "partial: handwritten override of generated operation",
-    "contract": "Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404.",
+    "contract": "Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404. Deleting a user deletes its tokens and ends its browser sessions.",
     "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "effects": "guarded delete of the user with its memberships; deletes the user's tokens in the same transaction and ends its browser sessions and approvals once that transaction commits",
     "retry": "natural on path:username: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "pagination_execution": "not a collection",
@@ -837,7 +837,9 @@
       "internal/access/adapters/sql/identity.go",
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
+      "internal/app/limits.go",
+      "internal/access/core/session/sso.go",
+      "test/server/access/scim_revocation_test.go"
     ]
   },
   {
@@ -16878,10 +16880,10 @@
     "spec": "access.openapi.yaml",
     "operation_id": "patchScimUser",
     "state": "partial: handwritten override of generated operation",
-    "contract": "Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq \"work\"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.",
+    "contract": "Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq \"work\"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.",
     "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "resource mutation/action; see served contract and handler calls",
+    "effects": "guarded user write, all or none; a change to inactive deletes the user's tokens in the same transaction and ends its browser sessions and approvals once that transaction commits; a change back to active restores none",
     "retry": "natural on path:username: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
@@ -16898,7 +16900,9 @@
       "internal/access/adapters/sql/identity.go",
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
+      "internal/app/limits.go",
+      "internal/access/core/session/sso.go",
+      "test/server/access/scim_revocation_test.go"
     ]
   },
   {
@@ -25973,10 +25977,10 @@
     "spec": "access.openapi.yaml",
     "operation_id": "updateScimUser",
     "state": "partial: handwritten override of generated operation",
-    "contract": "Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.",
+    "contract": "Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.",
     "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
-    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "effects": "guarded user write, all or none; a change to inactive deletes the user's tokens in the same transaction and ends its browser sessions and approvals once that transaction commits; a change back to active restores none",
     "retry": "natural on path:username: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
@@ -25993,7 +25997,9 @@
       "internal/access/adapters/sql/identity.go",
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
+      "internal/app/limits.go",
+      "internal/access/core/session/sso.go",
+      "test/server/access/scim_revocation_test.go"
     ]
   },
   {

@@ -35,7 +35,7 @@ func TestUnitModuleSCIMBinding(t *testing.T) {
 		t.Errorf("a user without the scope: %v, want ErrForbidden", err)
 	}
 	// SCIMOf without its bindings refuses instead of admitting.
-	if err := access.SCIMOf(w.st, nil, nil).Authorize(admin, kernel.ScopeRead); !errors.Is(err, kernel.ErrStore) {
+	if err := access.SCIMOf(w.st, nil, nil, nil).Authorize(admin, kernel.ScopeRead); !errors.Is(err, kernel.ErrStore) {
 		t.Errorf("an unbound authority: %v, want ErrStore", err)
 	}
 
