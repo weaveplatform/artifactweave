@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"log/slog"
 	"runtime"
 	"slices"
 	"sync"
@@ -87,6 +88,20 @@ type Options struct {
 	// answer ErrMFARequired; only the approval page's and the enrolment
 	// page's own sign-ins (WithApprovalLogin) go on to their code step.
 	MFA bool
+	// ProvisionedViaDirectory is scim.sign_in_provider naming ldap: the
+	// LDAP directories are then the one provider that signs in a user SCIM
+	// created who has never signed in (model.User.SignInPending), and that
+	// sign-in clears the mark. False refuses such a user's directory login
+	// (pending.go; P22 owner decisions 47 and 53). An external provider is
+	// designated through External instead (ExternalLogin.Designated).
+	ProvisionedViaDirectory bool
+	// SCIMSignInProvider is scim.sign_in_provider as configured, or "". It
+	// decides nothing: it is the designated attribute of the warning a
+	// refused pending user logs, so an operator sees what the instance
+	// expects beside what asked.
+	SCIMSignInProvider string
+	// Log takes that warning; nil means slog.Default().
+	Log *slog.Logger
 }
 
 // Authenticator verifies credentials against the user store.
@@ -116,6 +131,11 @@ type Authenticator struct {
 	suspended suspensions
 	// mfa is Options.MFA.
 	mfa bool
+	// provisionedViaDirectory, signInProvider and log are
+	// Options.ProvisionedViaDirectory, SCIMSignInProvider and Log.
+	provisionedViaDirectory bool
+	signInProvider          string
+	log                     *slog.Logger
 }
 
 // NewAuthenticator returns an Authenticator over users and settings.
@@ -149,10 +169,14 @@ func NewAuthenticator(
 	if o.Concurrency <= 0 {
 		o.Concurrency = runtime.GOMAXPROCS(0)
 	}
+	if o.Log == nil {
+		o.Log = slog.Default()
+	}
 	return &Authenticator{
 		users: users, settings: settings, failures: o.Failures, now: o.Now, dummy: dummy, tokens: o.Tokens,
 		groups: o.Groups, restrictions: o.APIRestrictions, directory: o.Directory, tx: o.Tx, guard: o.Guard,
 		externalIDs: o.External, externalPasswords: o.ExternalPasswords, mfa: o.MFA,
+		provisionedViaDirectory: o.ProvisionedViaDirectory, signInProvider: o.SCIMSignInProvider, log: o.Log,
 		cache: &verified{max: o.CacheSize, ttl: o.CacheTTL, m: map[[32]byte]time.Time{}},
 		slots: make(chan struct{}, o.Concurrency),
 	}, nil

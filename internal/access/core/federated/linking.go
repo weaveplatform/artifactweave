@@ -30,6 +30,13 @@ type Logins struct {
 	// Now supplies the time; nil means time.Now. Nothing reads it yet: the
 	// field fixes the clock the sign-in tickets' expiry checks will use.
 	Now func() time.Time
+	// Designated is the provider scim.sign_in_provider names, the one that
+	// may sign in a user SCIM created who has never signed in (P22 owner
+	// decision 47). The zero value equals no provider's Ref, since a kind
+	// is never empty, so an unset setting, or one naming ldap, designates
+	// no external provider. It is fixed at start-up: the setting changes
+	// only by restart (owner decision 52).
+	Designated accessapi.ExternalProvider
 }
 
 // Proof binds a sign-in to the provider, its settings revision and the
@@ -132,7 +139,7 @@ func (l *Logins) Current(ctx context.Context, name string, proof [32]byte) (auth
 		}
 		return authn.ExternalLogin{
 			Proof: proof, Provider: ref, AutoCreate: s.AutoCreate, ProfileUpdatable: s.ProfileUpdatable,
-			Realm: realmOf(ref.Kind, s), InternalEmail: s.InternalEmail,
+			Realm: realmOf(ref.Kind, s), InternalEmail: s.InternalEmail, Designated: ref == l.Designated,
 		}, nil
 	}
 	return authn.ExternalLogin{}, kernel.ErrBadCredentials

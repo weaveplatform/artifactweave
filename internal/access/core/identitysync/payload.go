@@ -144,6 +144,7 @@ func userOf(u model.User) api.FederatedUser {
 		DisableUIAccess: u.DisableUIAccess, Realm: u.Realm, Status: string(u.Status),
 		Groups: slices.Sorted(slices.Values(u.Groups)), Roles: flagsOf(u.Roles), Created: utc(u.Created),
 		PasswordChanged: utc(u.PasswordChanged), PasswordExpired: u.PasswordExpired,
+		SignInPending: u.SignInPending,
 	}
 }
 
@@ -152,10 +153,16 @@ func userOf(u model.User) api.FederatedUser {
 // XR-24, decision 15): a peer's status never overwrites the receiver's, a
 // user the receiver creates starts at NONE, and the enrolment (user_mfa)
 // never travels.
+//
+// The sign-in mark (P22 owner decision 55) is taken from the source for a
+// user the receiver creates. For a user it holds the mark only ever goes
+// from set to cleared: a first sign-in here cleared it under this
+// instance's own scim.sign_in_provider, and a change the source published
+// before it learned of that sign-in must not lock the user out again.
 func userFrom(u api.FederatedUser, have model.User) model.User {
-	mfa := have.MFA
+	mfa, pending := have.MFA, have.SignInPending && u.SignInPending
 	if have.Name == "" {
-		mfa = model.MFANone
+		mfa, pending = model.MFANone, u.SignInPending
 	}
 	out := model.User{
 		Name: u.Name, Email: u.Email, Admin: u.Admin, ProfileUpdatable: u.ProfileUpdatable,
@@ -164,6 +171,7 @@ func userFrom(u api.FederatedUser, have model.User) model.User {
 		Groups: slices.Clone(u.Groups), Roles: flagsFrom(u.Roles), Created: u.Created,
 		PasswordChanged: u.PasswordChanged, PasswordExpired: u.PasswordExpired,
 		LastLoggedIn: have.LastLoggedIn, FailedLogins: have.FailedLogins,
+		SignInPending: pending,
 	}
 	if u.PasswordHash != "" {
 		out.PasswordHash = []byte(u.PasswordHash)

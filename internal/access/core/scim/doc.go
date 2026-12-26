@@ -50,8 +50,10 @@
 //     untouched; Touches tells which attributes a request changes.
 //   - Users: Create, Get, List, Replace, Patch and Delete (research 45
 //     SR-05 to SR-13). A created user is internal, enabled and has no
-//     password. A replace or a patch changes the email and the status and
-//     nothing else, the status through identity.Service.SetUserActive. No
+//     password, marked as pending its first sign-in (research 45, "First
+//     sign-in of a provisioned user"). A replace or a patch changes the
+//     email and the status and nothing else, the status through
+//     identity.Service.SetUserActive. No
 //     write changes an administrator, an effective administrator, admin or
 //     anonymous (SR-12); that is decided inside the write's transaction,
 //     after the caller is admitted again.
@@ -59,7 +61,11 @@
 //     SR-05 and SR-12 to SR-20). A group is named exactly and cannot be
 //     renamed. A replace sets the members exactly, whoever added them
 //     (owner decision 42); every member change goes through one function,
-//     which writes through identity.Service alone. Every write to a group
+//     which writes through identity.Service alone and first releases
+//     every member the request names from any sign-in provider's ownership
+//     (port.ExternalMembershipStore.Release; research 45, "Linking
+//     provisioned users", SR-38), so a provider's replace-on-sign-in
+//     setting cannot remove a member SCIM lists. Every write to a group
 //     with administrator privileges is refused, and no write sets them
 //     (owner decision 46), decided inside the write's transaction.
 //   - ListRequest, ListResult and DefinitionsOf: the list window (SR-13)
@@ -76,7 +82,8 @@
 // # References
 //
 //   - Research 45: docs/research/45-scim-provisioning.md, "Lists, filters
-//     and paging", "PATCH" and "Decision register".
+//     and paging", "PATCH", "First sign-in of a provisioned user", "Linking
+//     provisioned users" and "Decision register".
 //   - RFC 7644 section 3.4.2.2 (filtering), section 3.5.2 (PATCH) and
 //     section 3.12 (error types); RFC 7643 section 2.1 and 2.2 (attribute
 //     names and caseExact).
@@ -97,6 +104,8 @@
 //
 // Authorization and discovery (SCIM-02), the filter and PATCH engine
 // (SCIM-03), the user rules (SCIM-04) and the group rules (SCIM-05) are
-// implemented. The consequences of these writes, such as revoking tokens
+// implemented. LIFE-01a (#2689) marks a created user as pending its first
+// sign-in, and LIFE-01b (#2690) releases listed members from provider
+// ownership. The consequences of these writes, such as revoking tokens
 // and staging events, follow in P22.
 package scim

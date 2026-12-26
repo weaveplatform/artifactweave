@@ -79,7 +79,7 @@ type Groups struct {
 // list the group must end with. Listed is every member the request names,
 // in a body or in an add or replace operation, whether or not that user was
 // a member already: the members the provisioning client claims as its own,
-// which LIFE-01b releases from a sign-in provider's ownership (P22 ruling
+// which setMembers releases from a sign-in provider's ownership (P22 ruling
 // R11). Both hold folded, sorted, unique names.
 type memberWrite struct {
 	Next, Listed []string
@@ -191,16 +191,26 @@ func renamed(g model.Group, in groupInput) error {
 // added and removed are disjoint, so the service's add-then-remove order
 // cannot undo either.
 //
-// LIFE-01b releases each name of w.Listed here, before the return for an
-// unchanged list: a member the client lists again is claimed even when
-// nothing is stored. This function deletes no token and ends no session
-// (owner decision 45).
+// Each name of w.Listed is released from every sign-in provider's
+// ownership first (P22 ruling R11; research 45, "Linking provisioned
+// users"), before the return for an unchanged list: a member the client
+// lists again is claimed even when nothing else is stored. Without it a
+// provider's replace-on-sign-in setting would remove, at that user's next
+// sign-in, a member SCIM is authoritative for (owner decision 42). A
+// listed name that is no member has no record, so its release is a no-op,
+// and a member this write removes loses its record with the membership.
+// This function deletes no token and ends no session (owner decision 45).
 func (s Groups) setMembers(ctx context.Context, g model.Group, w memberWrite) (added, removed []string, err error) {
 	if len(w.Next) > MaxMembers {
 		return nil, nil, tooManyElements()
 	}
 	if s.members != nil {
 		s.members(w)
+	}
+	for _, name := range w.Listed {
+		if err := s.Store.ExternalMemberships().Release(ctx, name, g.Name); err != nil {
+			return nil, nil, fmt.Errorf("scim: release the membership of %s in %s: %w", name, g.Name, err)
+		}
 	}
 	current := slices.Clone(g.Members)
 	slices.Sort(current)

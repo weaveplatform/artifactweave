@@ -150,6 +150,10 @@ func (s *Service) PutUser(ctx context.Context, u model.User, password string) (b
 			// A Terraform artifactory_user apply replaces the user; resetting
 			// the recorded MFA status here would quietly change it.
 			next.MFA = old.MFA
+			// A replacement is no sign-in and no provisioning: it neither
+			// releases a user SCIM created to every provider nor marks
+			// another one (P22 owner decisions 47 and 54).
+			next.SignInPending = old.SignInPending
 			next.FailedLogins = old.FailedLogins
 			next.PasswordHash, next.PasswordChanged = old.PasswordHash, old.PasswordChanged
 			next.PasswordExpired = old.PasswordExpired

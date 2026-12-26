@@ -3,16 +3,20 @@ package sql_test
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	accsql "github.com/weaveplatform/artifactweave/internal/access/adapters/sql"
+	"github.com/weaveplatform/artifactweave/internal/access/adapters/sql/migrations"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/dialect"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 )
 
 // TestAccIdentityPagingAtScale runs identityPaging on SQLite and, unlike the
@@ -130,4 +134,83 @@ func TestAccIdentitySearchUpgrade(t *testing.T) {
 			t.Fatalf("upgraded groups = %v, %v", groups, err)
 		}
 	}
+}
+
+// accessThrough is the access module with its migrations cut at head, as a
+// process of that version ran them. The backfills are left out: they belong
+// to the current code, which may read columns the cut schema lacks.
+func accessThrough(t *testing.T, head int) dialect.Module {
+	t.Helper()
+	module := accsql.Module
+	module.AfterMigrate = nil
+	files := fstest.MapFS{}
+	for _, backend := range []string{"sqlite", "postgres"} {
+		for _, entry := range storekit.Get[[]fs.DirEntry](t)(fs.ReadDir(migrations.FS, backend)) {
+			var version int
+			if _, err := fmt.Sscanf(entry.Name(), "%d_", &version); err != nil || version > head {
+				continue
+			}
+			path := backend + "/" + entry.Name()
+			files[path] = &fstest.MapFile{Data: storekit.Get[[]byte](t)(fs.ReadFile(migrations.FS, path))}
+		}
+	}
+	module.Migrations = files
+	return module
+}
+
+// TestAccSignInPendingUpgrade checks that 0015_user_sign_in_pending leaves
+// every user stored before it not pending (P22 owner decision 47): such a
+// user signed in or was created by an administrator, and a user wrongly
+// marked could no longer sign in while scim.sign_in_provider is unset.
+func TestAccSignInPendingUpgrade(t *testing.T) {
+	sqltest.RunModule(t, []dialect.Module{accessThrough(t, 14)}, func(db *dialect.Store) *dialect.Store { return db },
+		func(t *testing.T, newDB func(*testing.T) *dialect.Store) {
+			db, ctx := newDB(t), t.Context()
+			// Written through the old columns: Users().Create names the one
+			// this version does not have yet.
+			sqltest.Exec(t, db.DB(),
+				"INSERT INTO users (name) VALUES ('before-one')",
+				"INSERT INTO users (name, internal_password_disabled) VALUES ('before-two', TRUE)",
+				"INSERT INTO users (name, admin) VALUES ('before-admin', TRUE)",
+			)
+			if _, err := db.DB().ExecContext(ctx, "SELECT sign_in_pending FROM users"); err == nil {
+				t.Fatal("the column exists before its migration: the test starts too late")
+			}
+			_, err := dialect.Migrate(ctx, db.DB(), db.Dialect(), []dialect.Module{accsql.Module}, "access")
+			storekit.Must(t, err)
+			storekit.Must(t, accsql.Module.AfterMigrate(ctx, db))
+			us := accsql.New(db).Users()
+			users, _, err := us.List(ctx, kernel.Page{})
+			storekit.Must(t, err)
+			if len(users) != 3 {
+				t.Fatalf("users after the upgrade = %d, want 3", len(users))
+			}
+			for _, u := range users {
+				if u.SignInPending {
+					t.Errorf("user %q is pending after the upgrade", u.Name)
+				}
+			}
+			// The upgraded store carries the mark both ways.
+			storekit.Must(t, us.Create(ctx, model.User{Name: "after", SignInPending: true}))
+			after := storekit.Get[model.User](t)(us.Get(ctx, "after"))
+			if !after.SignInPending {
+				t.Fatal("a pending user created after the upgrade reads not pending")
+			}
+			after.SignInPending = false
+			storekit.Must(t, us.Update(ctx, after))
+			if storekit.Get[model.User](t)(us.Get(ctx, "after")).SignInPending {
+				t.Fatal("a cleared mark reads set")
+			}
+			// Down removes exactly the column, and up restores it cleared.
+			_, err = dialect.Rollback(ctx, db.DB(), db.Dialect(), []dialect.Module{accsql.Module}, "access", 14)
+			storekit.Must(t, err)
+			if _, err := db.DB().ExecContext(ctx, "SELECT sign_in_pending FROM users"); err == nil {
+				t.Fatal("the down migration kept the column")
+			}
+			_, err = dialect.Migrate(ctx, db.DB(), db.Dialect(), []dialect.Module{accsql.Module}, "access")
+			storekit.Must(t, err)
+			if storekit.Get[model.User](t)(us.Get(ctx, "before-two")).SignInPending {
+				t.Fatal("down then up marked a user pending")
+			}
+		}, sqltest.WithPostgres())
 }

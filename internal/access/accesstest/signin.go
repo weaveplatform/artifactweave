@@ -41,9 +41,20 @@ type SignInProviders struct {
 	adapter   *signInAdapter
 }
 
+// SignInOption configures NewSignInProviders.
+type SignInOption func(*federated.Logins)
+
+// WithDesignated names the model provider that scim.sign_in_provider would:
+// the only one that signs in a user SCIM created who has never signed in
+// (P22 owner decision 47). Without it no provider does, as with the setting
+// unset.
+func WithDesignated(kind, name string) SignInOption {
+	return func(l *federated.Logins) { l.Designated = accessapi.ExternalProvider{Kind: kind, Name: name} }
+}
+
 // NewSignInProviders returns an empty model over st, whose users, groups and
 // external records publication reads and writes.
-func NewSignInProviders(tb testing.TB, st port.Store) *SignInProviders {
+func NewSignInProviders(tb testing.TB, st port.Store, opts ...SignInOption) *SignInProviders {
 	tb.Helper()
 	s := &SignInProviders{}
 	reg := federated.NewRegistry()
@@ -53,6 +64,9 @@ func NewSignInProviders(tb testing.TB, st port.Store) *SignInProviders {
 		}
 	}
 	s.logins = &federated.Logins{Registry: reg, Store: st}
+	for _, opt := range opts {
+		opt(s.logins)
+	}
 	s.adapter = &signInAdapter{providers: s, mounted: map[chi.Router]bool{}}
 	return s
 }

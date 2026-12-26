@@ -214,3 +214,13 @@ func TestUnitCrowdMergeSetsEveryField(t *testing.T) {
 		t.Fatal("every token character is a cookie name character", err)
 	}
 }
+
+// TestUnitCrowdRefSpelling pins the value scim.sign_in_provider takes for
+// Crowd: research 45 SR-30 and the configuration reference print it, and an
+// operator's configuration file holds it, so renaming the settings key would
+// silently leave every provisioned user unable to sign in.
+func TestUnitCrowdRefSpelling(t *testing.T) {
+	if got := Ref.String(); got != "crowd:default" {
+		t.Fatalf("crowd.Ref = %q, want crowd:default", got)
+	}
+}

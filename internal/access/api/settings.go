@@ -25,6 +25,11 @@ type Settings struct {
 	// included (environments.global_limit); zero or less means Access's
 	// default of 10.
 	GlobalEnvironmentLimit int
+	// SCIMSignInProvider is scim.sign_in_provider: "ldap", or kind:name of
+	// the one external provider that may sign in a user SCIM created who has
+	// never signed in; empty lets none (P22 owner decisions 47, 52 and 53).
+	// The value is validated when the configuration loads.
+	SCIMSignInProvider string
 }
 
 // SignInAvailable reports whether browser sign-in through an external

@@ -143,6 +143,8 @@ native_login:
   origin: https://login.example.com
   session_idle: 45m
   session_lifetime: 12h
+scim:
+  sign_in_provider: saml:corp
 distribution:
   edge_role: true
   site_name: edge-eu

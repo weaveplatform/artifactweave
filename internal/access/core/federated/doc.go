@@ -30,7 +30,9 @@
 //     AddSource, Providers and Provider, and the sentinels ErrUnknownKind,
 //     ErrKindTaken and ErrDuplicateProvider.
 //   - linking.go: Logins (authn.External) with Login, Current and
-//     BindSubject, and Proof.
+//     BindSubject, and Proof. Logins.Designated is the one provider that
+//     may first sign a provisioned user in; Current reports it as
+//     authn.ExternalLogin.Designated.
 //   - mapping.go: Logins.PublishGroups, the group mapping.
 //   - recovery.go: Logins.Enabled, which both internal password force-on
 //     sites count.
@@ -55,6 +57,11 @@
 //   - A provider's first sign-in that stores or links a user records the
 //     provider's stable subject, and a later one with another subject, or
 //     none, is refused (XR-03).
+//   - Whether a provider is the designated one is answered by Current,
+//     inside the publishing transaction, from the Ref alone: the gate
+//     itself is authn's (research 45, "First sign-in of a provisioned
+//     user"), so no provider adapter and no step outside the transaction
+//     decides it.
 //   - Groups are only added by default; with ReplaceGroups only memberships
 //     the provider added, or with GroupRealm that realm's, are left
 //     (XR-06, decision 19). No group is created.
@@ -65,6 +72,8 @@
 //     (decision register XR-01 to XR-13).
 //   - Research 05: docs/research/05-platform-identity-and-security-apis.md,
 //     "External sign-in publication".
+//   - Research 45: docs/research/45-scim-provisioning.md, "First sign-in of
+//     a provisioned user".
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
 //     tree", and "Access and identity".
@@ -91,6 +100,7 @@
 // enrolments over port.MFAStore in guarded transactions, failing closed;
 // totp.go is RFC 6238/4226 on crypto/hmac with a constant-time window check
 // (XR-19, XR-20). MFA.StatusOf moved here from the module root (DRIFT-03f).
+// P22 LIFE-01a (#2689) adds Logins.Designated.
 //
 // # Testing
 //
@@ -98,7 +108,8 @@
 // store and a real authn.Authenticator (fixtures_test.go): registry_test.go
 // (TestUnitRegistryRunTimeProviders, TestUnitRegistryOrderAndRealms),
 // linking_test.go (TestUnitLoginsRevisionChange, TestUnitLoginsRefusals,
-// TestUnitLoginsSubjects, TestUnitPublishNoTransactionAroundProvider),
+// TestUnitLoginsSubjects, TestUnitLoginsDesignated,
+// TestUnitPublishNoTransactionAroundProvider),
 // mapping_test.go (TestUnitMappingOwnedMemberships,
 // TestUnitMappingRevisionAndRealm) and faults_test.go
 // (TestUnitMappingStoreFailures). The publication half is authn's
