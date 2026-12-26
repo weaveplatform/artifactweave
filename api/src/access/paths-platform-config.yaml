@@ -3810,7 +3810,8 @@ paths:
     delete:
       description: Deletes the group, its memberships in projects and its grants in every permission, so a group created
         again under the same name starts with no permissions. An administrator or a token scoped
-        `system:identities:d` may call it. A group with administrator privileges is refused and stays.
+        `system:identities:d` may call it. A group with administrator privileges is refused and stays. A repeated
+        delete answers 404.
       operationId: deleteScimGroup
       parameters:
       - description: Required path parameter. Name of the SCIM group.
@@ -3911,6 +3912,7 @@ paths:
         members away, and one that names somebody who is no member changes nothing. The description and `externalId`
         may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused
         whatever the operation. A membership change revokes no token and takes effect at the member's next request.
+        A repeated request answers 204 and changes nothing.
       operationId: patchScimGroup
       parameters:
       - description: Required path parameter. Name of the SCIM group.
@@ -3978,7 +3980,8 @@ paths:
         administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is
         removed, whoever added it, and a body without `members` empties the group. The description and `externalId`
         change only when the body carries them; automatic joining, administrator privileges and role flags never
-        change. A group cannot be renamed, and a group with administrator privileges is refused.
+        change. A group cannot be renamed, and a group with administrator privileges is refused. A repeated request
+        answers 200 with the same group and changes nothing.
       operationId: updateScimGroup
       parameters:
       - description: Required path parameter. Name of the SCIM group.
@@ -4427,7 +4430,8 @@ paths:
         `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a
         group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and
         answer 403. Deactivating or deleting a user
-        deletes its tokens and ends its browser sessions.
+        deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and
+        changes nothing.
       operationId: patchScimUser
       parameters:
       - description: Required path parameter. Username the operation applies to.
@@ -4496,7 +4500,8 @@ paths:
         name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member
         of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed
         here and answer 403. Deactivating or deleting a user
-        deletes its tokens and ends its browser sessions.
+        deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and
+        changes nothing.
       operationId: updateScimUser
       parameters:
       - description: Required path parameter. Username the operation applies to.

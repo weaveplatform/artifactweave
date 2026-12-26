@@ -1031,6 +1031,58 @@ bounded so.
 transaction, one `group.changed` for each group the user was in, with the user as
 removed (P22 ruling R24) **[I]**.
 
+## Replay, concurrency and conflicts
+
+A provisioning client repeats a write when its answer was lost, and sends several at
+once. Each SCIM write is declared `natural` on the name it addresses (decision 0043,
+"Idempotency classes"): a repeat converges on the state one request gives, though the
+answer may differ. The answers are those of SR-08, SR-09, SR-10, SR-11, SR-15 and
+SR-19; this section adds the stored state and the rules under concurrency.
+
+| Write | First answer | Identical repeat | Stored after the first | Stored after a repeat |
+|---|---|---|---|---|
+| `POST Users` | 201 | 409 `uniqueness`, in any letter case of the name | one user, pending its first sign-in, in the auto-join groups | unchanged: the creation time, the groups and the pending mark are not written, and a mark the first sign-in has cleared stays cleared |
+| `PUT Users/{username}` | 200 | 200 | the email and the status the body carries | unchanged |
+| `PATCH Users/{username}` | 200 | 200 | the result of all its operations | unchanged; `active` true on an enabled or a locked user changes nothing (SR-07), and `active` false on a disabled one deletes nothing more (SR-41) |
+| `DELETE Users/{username}` | 204 | 404 | no user, membership or token of the name | unchanged |
+| `POST Groups` | 201 | 409 `uniqueness`, for the exact name only | one group with the listed members | unchanged |
+| `PUT Groups/{groupName}` | 200 | 200 | exactly the listed members | unchanged |
+| `PATCH Groups/{groupName}` | 204 | 204 | the result of all its operations | unchanged: a member added twice is a member once, and removing somebody who is no member removes nobody |
+| `DELETE Groups/{groupName}` | 204 | 404 | no group, membership or grant of the name | unchanged |
+
+**One name, one identity (SR-55).** A user name is one identity in any letter case: it
+is folded to lower case before it is stored, so `Alice` and `alice` address one user
+(research 05). A group name is exact: `Team` and `team` are two groups. Of several
+concurrent creates of one user name, in any mix of letter case, or of one group name,
+exactly one answers 201 and every other answers 409; none answers a server error and
+one row is stored **[I]**. The name is the primary key of its table, so the store
+refuses the second insert whatever the order, and that refusal is the 409: a create
+does not look the name up first.
+
+**Members are a set (SR-56).** A member add and a member remove are set operations
+**[I]**. Adding a member who is one already changes nothing and is not an error.
+Removing somebody who is no member changes nothing and answers as any member PATCH
+does, 204, never `noTarget` (SR-19); `noTarget` answers only a `remove` with no path
+and no value. A user is a member of a group once, however many requests added it.
+
+**All or none (SR-57).** A PATCH applies all of its operations or none, as RFC 7644
+§3.5.2 requires: they are applied to the resource in memory, and the result is stored
+in one transaction.
+A request whose second operation is refused stores nothing of its first.
+
+**A serial order (SR-58).** Concurrent writes to one resource take effect in some
+serial order **[I]**. Each write holds the administration guard from before its first
+read of the resource to its last write, so no write computes from a state another has
+since changed: concurrent adds of different members lose none. No conditional request
+is offered (P22 ruling R2), so the last write in that order wins: a PUT replaces what
+an earlier PATCH added and leaves what a later one adds (P22 owner decision 42).
+Concurrent deactivations of one user all succeed, and no token of the user is left.
+
+**No idempotency key (SR-59).** No provisioning client sends `Idempotency-Key` to a
+SCIM operation and no 7.x source documents one, so none is declared. A SCIM request
+that carries the header answers 400 before it is authenticated and writes nothing
+(decision 0043, "A key where none is accepted") **[I]**.
+
 ## Decision register
 
 | ID | Question | Answer | Class | Source | Consumer |
@@ -1085,6 +1137,11 @@ removed (P22 ruling R24) **[I]**.
 | SR-52 | Netting within one transaction | At most one event per group: a member added and removed is in neither list; created and deleted stages nothing; created wins over updated; deleted wins over everything and lists the members the group had; deleted and created again is `updated`; a write that stores what is stored stages nothing | Choice | [I] P22 owner decision 51 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03b, LIFE-04 |
 | SR-53 | The payload bound | The encoded payload stays under three quarters of the outbox bound of 64 KiB: names are dropped from the end of the removed list, then of the added list, and `truncated` is set; the counts are always true; the quarter is a margin chosen here | Choice | [I] internal/platform/outbox, P22 owner decision 51 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03b |
 | SR-54 | A user's deletion | Stages `user.deleted` and, in the same transaction, one `group.changed` for each group the user was in | Choice | [I] P22 ruling R24 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03b |
+| SR-55 | One name, one identity, under concurrency | A user name is one identity in any letter case and a group name is exact; of several concurrent creates of one name exactly one answers 201 and every other 409, none a server error, and one row is stored | Choice | [I] P22 owner decision 41, P22 owner decision 47 (https://github.com/weaveplatform/artifactweave/issues/2679); docs/research/05-platform-identity-and-security-apis.md; internal/access/adapters/sql/migrations | LIFE-04 |
+| SR-56 | Member add and remove | Set operations: adding a member twice changes nothing and is not an error; removing somebody who is no member changes nothing and answers 204 as SR-19 records, never `noTarget` | Choice | [I] P22 owner decision 42 (https://github.com/weaveplatform/artifactweave/issues/2679); RFC 7644 §3.5.2.1, §3.5.2.2 | LIFE-04 |
+| SR-57 | A PATCH with several operations | Applies all of its operations or none | RFC | RFC 7644 §3.5.2; internal/access/core/scim | LIFE-04 |
+| SR-58 | Concurrent writes to one resource | Take effect in some serial order under the administration guard; no add is lost; the last write wins, so a PUT replaces what an earlier PATCH added | Choice | [I] P22 owner decision 42, P22 ruling R2 (https://github.com/weaveplatform/artifactweave/issues/2679); internal/access/adapters/sql/project_authority.go | LIFE-04 |
+| SR-59 | `Idempotency-Key` | Not declared for any SCIM operation; a request that carries one answers 400 before authentication and writes nothing | Choice | [I] docs/research/decisions/0043-api-reliability.md | LIFE-04 |
 
 **Reserved rows.** SR-01 to SR-29 SCIM-01; SR-30 to SR-34 LIFE-01a; SR-35 to SR-39 LIFE-01b; SR-40 to SR-44 LIFE-02; SR-45 to SR-49 LIFE-03a; SR-50 to SR-54 LIFE-03b; SR-55 to SR-59 LIFE-04; SR-60 to SR-64 QUA-01; SR-65 to SR-69 QUA-02; SR-70 to SR-74 QUA-03. A ticket adds rows only in its own range, in number order, and a new `##` section of its own before `## Decision register` (LIFE-03b extends LIFE-03a's section instead). Rows are never renumbered.
 
