@@ -19,18 +19,18 @@ require (
 	github.com/aws/aws-sdk-go-v2/credentials v1.22.3
 	github.com/aws/aws-sdk-go-v2/feature/cloudfront/sign v1.12.20
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.3
-	github.com/aws/smithy-go v1.32.0
+	github.com/aws/smithy-go v1.32.1
 	github.com/beevik/etree v1.8.1
 	github.com/containerd/errdefs v1.0.0
 	github.com/coreos/go-oidc/v3 v3.22.0
 	// A pseudo-version because v0.6.3, the latest tag, has no x/samlidp or
 	// x/samlsp (ruling R7, revised). The accesstest SAML IdP and the SAML
 	// service provider share this one pin; the module graph allows only one.
-	github.com/crewjam/saml v0.6.4-0.20261113124236-7dcc89e61df7
+	github.com/crewjam/saml v0.6.5
 	github.com/cucumber/gherkin/go/v42 v42.0.1
 	github.com/cucumber/godog v0.16.0
 	github.com/cucumber/messages/go/v34 v34.2.1
-	github.com/dop251/goja v0.0.0-20261220122146-9812e7653544
+	github.com/dop251/goja v0.0.0-20261224144934-61795315d335
 	github.com/dsnet/compress v0.0.1
 	github.com/evanw/esbuild v0.28.2
 	github.com/getkin/kin-openapi v0.154.0
@@ -41,13 +41,13 @@ require (
 	github.com/go-ldap/ldap/v3 v3.4.15
 	github.com/google/go-cmp v0.7.0
 	github.com/hashicorp/hcl/v2 v2.26.0
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.0
 	github.com/jonboulle/clockwork v0.5.0
 	github.com/klauspost/compress v1.21.0
 	github.com/moby/moby/client v0.6.4
-	github.com/oapi-codegen/runtime v1.10.0
+	github.com/oapi-codegen/runtime v1.10.1
 	github.com/pierrec/lz4/v4 v4.2.0
-	github.com/prometheus/common v0.74.0
+	github.com/prometheus/common v0.75.0
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/russellhaering/goxmldsig v1.6.1
 	github.com/scim2/filter-parser/v2 v2.3.1
@@ -126,7 +126,7 @@ require (
 	github.com/cpuguy83/dockercfg v0.3.2 // indirect
 	github.com/cyphar/filepath-securejoin v0.7.0 // indirect
 	github.com/distribution/reference v0.6.0 // indirect
-	github.com/dlclark/regexp2/v2 v2.16.0 // indirect
+	github.com/dlclark/regexp2/v2 v2.16.2 // indirect
 	github.com/docker/go-connections v0.8.2 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
@@ -222,7 +222,7 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261221170044-6871568f69e5 // indirect
 	google.golang.org/grpc v1.86.0 // indirect
 	gopkg.in/warnings.v0 v0.1.2 // indirect
-	modernc.org/libc v1.83.4 // indirect
+	modernc.org/libc v1.83.5 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.13.2 // indirect
 )
