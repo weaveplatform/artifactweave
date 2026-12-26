@@ -52,6 +52,10 @@
 //
 // # Status
 //
+// #2711: the FederationConfigStamps case holds the configuration stamp to
+// compare-and-set, and FederationConfigStampRace lets exactly one of the
+// transactions that compared against one stamp replace it.
+//
 // REC-04: The snapshot contract checks stream identity and reset checkpoints
 // across pages and verifies lookup by receiver and stream after replacement and pruning.
 //

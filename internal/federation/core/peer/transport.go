@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -54,6 +55,16 @@ var (
 	ErrReplay = errors.New("the request nonce was already used")
 )
 
+// The stamp a federated repository's configuration is sent under (decision
+// 0022, "Configuration order"), on PUT /repositories/{repoKey}, and whether
+// the send is forced. The answer to a forced send that was declined carries
+// the receiver's stamp in the first two.
+const (
+	HeaderConfigCounter = "Artifactweave-Config-Counter"
+	HeaderConfigOrigin  = "Artifactweave-Config-Origin"
+	HeaderConfigForce   = "Artifactweave-Config-Force"
+)
+
 // RequestComponents are what a peer request's signature covers: the
 // method, the target URI and Date, and Content-Digest exactly when the
 // request has a body (decision 0021, Wire contract).
@@ -61,6 +72,26 @@ func RequestComponents(hasBody bool) []Component {
 	c := []Component{{Name: "@method"}, {Name: "@target-uri"}, {Name: "date"}}
 	if hasBody {
 		c = append(c, Component{Name: "content-digest"})
+	}
+	return c
+}
+
+// stampComponents are the configuration stamp fields h carries, which the
+// signature of a request or an answer covers whenever they are sent. They
+// decide whether the receiver keeps its configuration or the sender's, and
+// they travel outside the body Content-Digest covers: left out of the
+// signature, anything on the path could raise a counter and make an old
+// configuration win on every member, lower one and have a change dropped
+// without a trace, or, in an answer, have a forcing sender stamp its
+// configuration above a counter no member holds. A receiver that predates
+// them verifies whatever a signature lists, so covering them refuses no
+// request there.
+func stampComponents(h http.Header) []Component {
+	var c []Component
+	for _, name := range []string{HeaderConfigCounter, HeaderConfigOrigin, HeaderConfigForce} {
+		if len(h.Values(name)) > 0 {
+			c = append(c, Component{Name: strings.ToLower(name)})
+		}
 	}
 	return c
 }
@@ -125,7 +156,8 @@ func (s Signer) SignRequest(method, targetURI string, h http.Header, body []byte
 	if len(body) > 0 {
 		h.Set(HeaderContentDigest, ContentDigest(body))
 	}
-	return s.sign(Message{Method: method, TargetURI: targetURI, Header: h}, RequestComponents(len(body) > 0), now)
+	covered := append(RequestComponents(len(body) > 0), stampComponents(h)...)
+	return s.sign(Message{Method: method, TargetURI: targetURI, Header: h}, covered, now)
 }
 
 // SignResponse signs an answer with status to req. h must already carry the
@@ -139,7 +171,7 @@ func (s Signer) SignResponse(status int, h http.Header, req Message) error {
 	now := s.now()
 	h.Set(HeaderProtocol, CurrentVersion.String())
 	h.Set(HeaderDate, now.UTC().Format(http.TimeFormat))
-	return s.sign(Message{Status: status, Header: h, Request: &req}, ResponseComponents(), now)
+	return s.sign(Message{Status: status, Header: h, Request: &req}, append(ResponseComponents(), stampComponents(h)...), now)
 }
 
 func (s Signer) sign(m Message, covered []Component, now time.Time) error {
@@ -210,7 +242,7 @@ func (v *Verifier) VerifyRequest(ctx context.Context, r Request) (model.Peer, er
 		return model.Peer{}, err
 	}
 	hasBody := len(r.Body) > 0 || r.Header.Get(HeaderContentDigest) != ""
-	if err := requireCoverage(sig, RequestComponents(hasBody)); err != nil {
+	if err := requireCoverage(sig, append(RequestComponents(hasBody), stampComponents(r.Header)...)); err != nil {
 		return model.Peer{}, err
 	}
 	if sig.Params.Nonce == "" || len(sig.Params.Nonce) > maxNonce {
@@ -318,7 +350,7 @@ func VerifyResponseFields(resp Message, keyID string, key ed25519.PublicKey, now
 	if err != nil {
 		return err
 	}
-	if err := requireCoverage(sig, ResponseComponents()); err != nil {
+	if err := requireCoverage(sig, append(ResponseComponents(), stampComponents(resp.Header)...)); err != nil {
 		return err
 	}
 	if err := checkTimes(sig, resp.Header, now); err != nil {

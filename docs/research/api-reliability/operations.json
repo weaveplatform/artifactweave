@@ -19862,7 +19862,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "synchronizeFederatedMemberConfiguration",
     "state": "implemented",
-    "contract": "Sends this member's configuration of a federated repository to every other member, repairing drift left by a network failure, and answers \"Configuration sync executed successfully\" once the sends are queued (7.x's FederatedRepoResource). Each member keeps its own repository key. A member that cannot be reached is logged as unavailable and retried until it receives the configuration. Administrators only.",
+    "contract": "Sends this member's configuration of a federated repository to every other member, repairing drift left by a network failure, and answers \"Configuration sync executed successfully\" once the sends are queued (7.x's FederatedRepoResource). Each member keeps its own repository key. A member that cannot be reached is logged as unavailable and retried until it receives the configuration. The sends are forced, so a member that holds a newer configuration of its own takes this one, where a configuration change sent late would be declined as older. Administrators only.",
     "handler": "internal/federation/adapters/http/federated.go: FederatedAPI.SynchronizeFederatedMemberConfiguration",
     "direct_calls": [
       "a.ops",
@@ -28285,7 +28285,7 @@
     "spec": "peer.openapi.yaml",
     "operation_id": "putRepositoryConfiguration",
     "state": "partial: handwritten override of generated operation",
-    "contract": "Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on.",
+    "contract": "Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on. The configuration is stored only when it is newer than the one this instance holds, by the stamp in `Artifactweave-Config-Counter` and `Artifactweave-Config-Origin`: the higher counter is newer, and between equal counters the origin that sorts higher. An older configuration is answered 204 with nothing stored, since sending it again could never succeed, and this instance then sends its own configuration to the caller. The same stamp as the one held is the same change and is answered 204 without storing it again. A request without the two headers is counter 0: it is stored only where this instance holds no stamped configuration. A request with `Artifactweave-Config-Force` is the sender's administrator asking for its configuration on every member: the same stamp is stored again, and an older one is answered 204 with nothing stored and the stamp this instance holds in the two headers, so the sender can stamp its configuration above it and send it again; this instance then sends nothing back.",
     "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "content-and-configuration",
     "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",

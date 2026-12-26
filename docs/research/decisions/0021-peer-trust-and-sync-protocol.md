@@ -203,7 +203,8 @@ As implemented (PEER-03, `internal/federation/core/peer` and
 - A request carries one signature, labelled `peer`, with `created`, `keyid` (the
   sender's `instance_id`), `alg="ed25519"` and a `nonce` of 24 random bytes. It covers
   `@method`, `@target-uri`, `date` and, with a body, `content-digest` (RFC 9530,
-  `sha-256` required, `sha-512` checked when present). Both `created` and `Date` must
+  `sha-256` required, `sha-512` checked when present). A message that carries a
+  configuration stamp field (Wire contract) has it covered too. Both `created` and `Date` must
   be within five minutes of the receiver's clock.
 - The answer is signed with the same parameters over `@status`, `date`,
   `content-digest` and the request's `@method`, `@target-uri` and `signature-input`
@@ -244,7 +245,7 @@ leaves it out. Its operations:
 | `GET /streams/{stream}/snapshot` | The first request reports the receiver’s `after`, `stream_id` and `after_id`. Later requests use the opaque page cursor. Every page names the same `stream_id`, `sequence` and `sequence_id`. Every authorized reset page also carries the one-time `receipt` and `reset_forced`. A refused or expired reset answers 409 `DIVERGED`. An expired ordinary snapshot answers 410. |
 | `POST /streams/{stream}/resync` | Ask the receiver to start a full sync of the stream from the caller, `{forced}`; 204 once started, or when one is already running, which `forced` makes forced. The caller's operator ran `fullSync` or `forceFullSync` ([0022](0022-federated-repositories.md)). |
 | `GET /blobs/{sha256}` | Pull one blob. |
-| `PUT /repositories/{repoKey}` | configSync ([0022](0022-federated-repositories.md)): the member creates or updates its copy. |
+| `PUT /repositories/{repoKey}` | configSync ([0022](0022-federated-repositories.md)): the member creates or updates its copy, unless the copy it holds is newer by the stamp in `Artifactweave-Config-Counter` and `Artifactweave-Config-Origin` (0022, Configuration order). `Artifactweave-Config-Force: true` marks the administrator's configSync; a member that declines it answers 204 with its own stamp in the first two headers. |
 | `GET /status` | The signed liveness and version read behind a peer's status and clock skew. 1.2: a caller holding `distribution` sends its report of its distribution settings in the signed query, and the answer carries the receiver's. |
 
 | `POST /repositories/{repoKey}/downloads` | FED-07 read-only observation of at most 64 logical versions. Current reciprocal membership and package type bind the fresh challenge and signed answer to repository lifetime, grant generation and recorded downloads; unavailable evidence retains content. |
@@ -266,7 +267,13 @@ publication and member-redirect boundaries.
 Every request declares `Artifactweave-Peer-Protocol`, `Date`, `Signature` and
 `Signature-Input`, and `Content-Digest` when it has a body; the signature covers
 `@method`, `@target-uri`, `date` and, with a body, `content-digest`, with the sender's
-`instance_id` as `keyid`. Responses are signed by the peer middleware (PEER-03), so no
+`instance_id` as `keyid`. The signature of a request or an answer also covers
+`Artifactweave-Config-Counter`, `Artifactweave-Config-Origin` and `Artifactweave-Config-Force`
+whenever the message carries them, and a message that carries one the signature does not
+cover is refused (401 for a request; the caller refuses the answer): they decide which
+configuration every member keeps and travel outside the body, so nothing on the path may
+raise, lower, add or remove one. A receiver that predates them verifies whatever a
+signature lists, so the added coverage refuses no request there. Responses are signed by the peer middleware (PEER-03), so no
 response object declares those headers. User authentication skips the prefix: a peer
 carries no user credential, and the signature is its authentication. Errors use
 `/grid`'s flat envelope (`apierror.ProfileGrid`), `{code, message, details}` with

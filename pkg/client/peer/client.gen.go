@@ -662,6 +662,15 @@ type PutRepositoryConfigurationParams struct {
 
 	// ContentDigest Required header parameter. The SHA-256 digest of the request body (RFC 9530), for example `sha-256=:<base64>:`, covered by the signature. A digest that does not match the body answers 401.
 	ContentDigest PeerContentDigest `json:"Content-Digest"`
+
+	// ArtifactweaveConfigCounter Optional header parameter. How many changes the configuration has been through: each change made on a member is one more than the counter that member held. Absent is 0, a configuration no member has stamped. When sent, the signature covers it, and `Artifactweave-Config-Origin` is required with any value above 0.
+	ArtifactweaveConfigCounter *int64 `json:"Artifactweave-Config-Counter,omitempty"`
+
+	// ArtifactweaveConfigOrigin Optional header parameter. The instance id of the member that made the configuration's last change, which orders two configurations with the same counter. Sent only with a counter above 0. When sent, the signature covers it.
+	ArtifactweaveConfigOrigin *string `json:"Artifactweave-Config-Origin,omitempty"`
+
+	// ArtifactweaveConfigForce Optional header parameter. `true` when the sender's administrator asked for this configuration on every member (`POST /artifactory/api/federation/configSync/{repoKey}`). Absent is `false`. When sent, the signature covers it.
+	ArtifactweaveConfigForce *bool `json:"Artifactweave-Config-Force,omitempty"`
 }
 
 // CoordinateRepositoryCleanupParams defines parameters for CoordinateRepositoryCleanup.
@@ -998,7 +1007,7 @@ type ClientInterface interface {
 
 	// PutRepositoryConfigurationWithBody Send a federated repository's configuration
 	//
-	// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on.
+	// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on. The configuration is stored only when it is newer than the one this instance holds, by the stamp in `Artifactweave-Config-Counter` and `Artifactweave-Config-Origin`: the higher counter is newer, and between equal counters the origin that sorts higher. An older configuration is answered 204 with nothing stored, since sending it again could never succeed, and this instance then sends its own configuration to the caller. The same stamp as the one held is the same change and is answered 204 without storing it again. A request without the two headers is counter 0: it is stored only where this instance holds no stamped configuration. A request with `Artifactweave-Config-Force` is the sender's administrator asking for its configuration on every member: the same stamp is stored again, and an older one is answered 204 with nothing stored and the stamp this instance holds in the two headers, so the sender can stamp its configuration above it and send it again; this instance then sends nothing back.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1007,7 +1016,7 @@ type ClientInterface interface {
 
 	// PutRepositoryConfiguration Send a federated repository's configuration
 	//
-	// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on.
+	// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on. The configuration is stored only when it is newer than the one this instance holds, by the stamp in `Artifactweave-Config-Counter` and `Artifactweave-Config-Origin`: the higher counter is newer, and between equal counters the origin that sorts higher. An older configuration is answered 204 with nothing stored, since sending it again could never succeed, and this instance then sends its own configuration to the caller. The same stamp as the one held is the same change and is answered 204 without storing it again. A request without the two headers is counter 0: it is stored only where this instance holds no stamped configuration. A request with `Artifactweave-Config-Force` is the sender's administrator asking for its configuration on every member: the same stamp is stored again, and an older one is answered 204 with nothing stored and the stamp this instance holds in the two headers, so the sender can stamp its configuration above it and send it again; this instance then sends nothing back.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1235,7 +1244,7 @@ func (c *Client) GetRepositoryConfiguration(ctx context.Context, repoKey string,
 
 // PutRepositoryConfigurationWithBody Send a federated repository's configuration
 //
-// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on.
+// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on. The configuration is stored only when it is newer than the one this instance holds, by the stamp in `Artifactweave-Config-Counter` and `Artifactweave-Config-Origin`: the higher counter is newer, and between equal counters the origin that sorts higher. An older configuration is answered 204 with nothing stored, since sending it again could never succeed, and this instance then sends its own configuration to the caller. The same stamp as the one held is the same change and is answered 204 without storing it again. A request without the two headers is counter 0: it is stored only where this instance holds no stamped configuration. A request with `Artifactweave-Config-Force` is the sender's administrator asking for its configuration on every member: the same stamp is stored again, and an older one is answered 204 with nothing stored and the stamp this instance holds in the two headers, so the sender can stamp its configuration above it and send it again; this instance then sends nothing back.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1254,7 +1263,7 @@ func (c *Client) PutRepositoryConfigurationWithBody(ctx context.Context, repoKey
 
 // PutRepositoryConfiguration Send a federated repository's configuration
 //
-// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on.
+// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on. The configuration is stored only when it is newer than the one this instance holds, by the stamp in `Artifactweave-Config-Counter` and `Artifactweave-Config-Origin`: the higher counter is newer, and between equal counters the origin that sorts higher. An older configuration is answered 204 with nothing stored, since sending it again could never succeed, and this instance then sends its own configuration to the caller. The same stamp as the one held is the same change and is answered 204 without storing it again. A request without the two headers is counter 0: it is stored only where this instance holds no stamped configuration. A request with `Artifactweave-Config-Force` is the sender's administrator asking for its configuration on every member: the same stamp is stored again, and an older one is answered 204 with nothing stored and the stamp this instance holds in the two headers, so the sender can stamp its configuration above it and send it again; this instance then sends nothing back.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1967,6 +1976,39 @@ func NewPutRepositoryConfigurationRequestWithBody(server string, repoKey string,
 		}
 
 		req.Header.Set("Content-Digest", headerParam4)
+
+		if params.ArtifactweaveConfigCounter != nil {
+			var headerParam5 string
+
+			headerParam5, err = runtime.StyleParamWithOptions("simple", false, "Artifactweave-Config-Counter", *params.ArtifactweaveConfigCounter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: "int64"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Artifactweave-Config-Counter", headerParam5)
+		}
+
+		if params.ArtifactweaveConfigOrigin != nil {
+			var headerParam6 string
+
+			headerParam6, err = runtime.StyleParamWithOptions("simple", false, "Artifactweave-Config-Origin", *params.ArtifactweaveConfigOrigin, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Artifactweave-Config-Origin", headerParam6)
+		}
+
+		if params.ArtifactweaveConfigForce != nil {
+			var headerParam7 string
+
+			headerParam7, err = runtime.StyleParamWithOptions("simple", false, "Artifactweave-Config-Force", *params.ArtifactweaveConfigForce, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "boolean", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Artifactweave-Config-Force", headerParam7)
+		}
 
 	}
 
@@ -3054,7 +3096,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutRepositoryConfigurationWithBodyWithResponse Send a federated repository's configuration
 	//
-	// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on.
+	// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on. The configuration is stored only when it is newer than the one this instance holds, by the stamp in `Artifactweave-Config-Counter` and `Artifactweave-Config-Origin`: the higher counter is newer, and between equal counters the origin that sorts higher. An older configuration is answered 204 with nothing stored, since sending it again could never succeed, and this instance then sends its own configuration to the caller. The same stamp as the one held is the same change and is answered 204 without storing it again. A request without the two headers is counter 0: it is stored only where this instance holds no stamped configuration. A request with `Artifactweave-Config-Force` is the sender's administrator asking for its configuration on every member: the same stamp is stored again, and an older one is answered 204 with nothing stored and the stamp this instance holds in the two headers, so the sender can stamp its configuration above it and send it again; this instance then sends nothing back.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3063,7 +3105,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutRepositoryConfigurationWithResponse Send a federated repository's configuration
 	//
-	// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on.
+	// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on. The configuration is stored only when it is newer than the one this instance holds, by the stamp in `Artifactweave-Config-Counter` and `Artifactweave-Config-Origin`: the higher counter is newer, and between equal counters the origin that sorts higher. An older configuration is answered 204 with nothing stored, since sending it again could never succeed, and this instance then sends its own configuration to the caller. The same stamp as the one held is the same change and is answered 204 without storing it again. A request without the two headers is counter 0: it is stored only where this instance holds no stamped configuration. A request with `Artifactweave-Config-Force` is the sender's administrator asking for its configuration on every member: the same stamp is stored again, and an older one is answered 204 with nothing stored and the stamp this instance holds in the two headers, so the sender can stamp its configuration above it and send it again; this instance then sends nothing back.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3596,6 +3638,12 @@ func (r GetRepositoryConfigurationResponse) ContentType() string {
 	return ""
 }
 
+// PutRepositoryConfigurationResponse204Headers the declared response headers of an HTTP 204 response for PutRepositoryConfiguration
+type PutRepositoryConfigurationResponse204Headers struct {
+	ArtifactweaveConfigCounter *int64
+	ArtifactweaveConfigOrigin  *string
+}
+
 // PutRepositoryConfigurationResponse429Headers the declared response headers of an HTTP 429 response for PutRepositoryConfiguration
 type PutRepositoryConfigurationResponse429Headers struct {
 	RateLimit       *string
@@ -3627,6 +3675,8 @@ type PutRepositoryConfigurationResponse struct {
 	JSON500 *PeerInternalError
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
+	// Headers204 the parsed response headers for an HTTP 204 response
+	Headers204 *PutRepositoryConfigurationResponse204Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *PutRepositoryConfigurationResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -4795,7 +4845,7 @@ func (c *ClientWithResponses) GetRepositoryConfigurationWithResponse(ctx context
 
 // PutRepositoryConfigurationWithBodyWithResponse Send a federated repository's configuration
 //
-// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on.
+// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on. The configuration is stored only when it is newer than the one this instance holds, by the stamp in `Artifactweave-Config-Counter` and `Artifactweave-Config-Origin`: the higher counter is newer, and between equal counters the origin that sorts higher. An older configuration is answered 204 with nothing stored, since sending it again could never succeed, and this instance then sends its own configuration to the caller. The same stamp as the one held is the same change and is answered 204 without storing it again. A request without the two headers is counter 0: it is stored only where this instance holds no stamped configuration. A request with `Artifactweave-Config-Force` is the sender's administrator asking for its configuration on every member: the same stamp is stored again, and an older one is answered 204 with nothing stored and the stamp this instance holds in the two headers, so the sender can stamp its configuration above it and send it again; this instance then sends nothing back.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4810,7 +4860,7 @@ func (c *ClientWithResponses) PutRepositoryConfigurationWithBodyWithResponse(ctx
 
 // PutRepositoryConfigurationWithResponse Send a federated repository's configuration
 //
-// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on.
+// Creates or updates this instance's copy of a federated repository the caller is a member of. The configuration is validated against this instance's own peers before it is stored, and nothing is stored when it is refused. Its members must name this instance, at its own federated base URL with the key in the path, and the caller; this instance does not send the configuration on. The configuration is stored only when it is newer than the one this instance holds, by the stamp in `Artifactweave-Config-Counter` and `Artifactweave-Config-Origin`: the higher counter is newer, and between equal counters the origin that sorts higher. An older configuration is answered 204 with nothing stored, since sending it again could never succeed, and this instance then sends its own configuration to the caller. The same stamp as the one held is the same change and is answered 204 without storing it again. A request without the two headers is counter 0: it is stored only where this instance holds no stamped configuration. A request with `Artifactweave-Config-Force` is the sender's administrator asking for its configuration on every member: the same stamp is stored again, and an older one is answered 204 with nothing stored and the stamp this instance holds in the two headers, so the sender can stamp its configuration above it and send it again; this instance then sends nothing back.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5582,6 +5632,23 @@ func ParsePutRepositoryConfigurationResponse(rsp *http.Response) (*PutRepository
 	}
 
 	switch {
+	case rsp.StatusCode == 204:
+		var headers PutRepositoryConfigurationResponse204Headers
+		if values := rsp.Header.Values("Artifactweave-Config-Counter"); len(values) > 0 {
+			var value int64
+			if err := runtime.BindStyledParameterWithOptions("simple", "Artifactweave-Config-Counter", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			}
+			headers.ArtifactweaveConfigCounter = &value
+		}
+		if values := rsp.Header.Values("Artifactweave-Config-Origin"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Artifactweave-Config-Origin", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ArtifactweaveConfigOrigin = &value
+		}
+		response.Headers204 = &headers
 	case rsp.StatusCode == 429:
 		var headers PutRepositoryConfigurationResponse429Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {

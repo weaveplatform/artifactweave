@@ -2,6 +2,7 @@ package federation_test
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
@@ -48,5 +49,25 @@ func TestUnitMonitoringResolvesItsTransportAtReadTime(t *testing.T) {
 	}
 	if cfg, err := remote.Configuration(t.Context(), model.Peer{}, "fed"); err != nil || cfg["key"] != "fed" {
 		t.Fatalf("configuration = %v, %v", cfg, err)
+	}
+}
+
+// TestUnitReceiverLogsWhereConfigSyncDoes: a configuration declined as older
+// is answered with success, so the log is the only record of it; it goes to
+// the logger configSync was opened with, as the sender's refusals do.
+func TestUnitReceiverLogsWhereConfigSyncDoes(t *testing.T) {
+	m, err := federation.New(federation.Deps{Store: inmem.New()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := m.Receiver()
+	if err != nil || before.Log != nil {
+		t.Fatalf("receiver before OpenConfigSync logs to %v, %v", before.Log, err)
+	}
+	log := slog.New(slog.DiscardHandler)
+	m.OpenConfigSync(configRemote{}, log)
+	after, err := m.Receiver()
+	if err != nil || after.Log != log {
+		t.Fatalf("receiver after OpenConfigSync logs to %v, %v", after.Log, err)
 	}
 }

@@ -167,7 +167,7 @@ func TestUnitReceiverReadsSourceConfiguration(t *testing.T) {
 			}
 		}
 	})
-	if err := r.Apply(t.Context(), p, "fed", cfg); err != nil {
+	if err := apply(r, t.Context(), p, "fed", cfg); err != nil {
 		t.Fatal(err)
 	}
 	if len(s.queued(t)) != 0 {
@@ -394,7 +394,7 @@ func TestUnitReceiverConversionAndTrustRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	receiver := federated.Receiver{Membership: ops.Membership, Repositories: f.repos}
-	if err := receiver.Apply(ctx, p, "fed", sent(t, nil)); !errors.Is(err, kernel.ErrForbidden) {
+	if err := apply(receiver, ctx, p, "fed", sent(t, nil)); !errors.Is(err, kernel.ErrForbidden) {
 		t.Fatalf("revoked source updated configuration: %v", err)
 	}
 }

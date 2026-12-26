@@ -334,7 +334,9 @@ paths:
       description: Sends this member's configuration of a federated repository to every other member, repairing
         drift left by a network failure, and answers "Configuration sync executed successfully" once the sends are
         queued (7.x's FederatedRepoResource). Each member keeps its own repository key. A member that cannot be
-        reached is logged as unavailable and retried until it receives the configuration. Administrators only.
+        reached is logged as unavailable and retried until it receives the configuration. The sends are forced, so a
+        member that holds a newer configuration of its own takes this one, where a configuration change sent late
+        would be declined as older. Administrators only.
       operationId: synchronizeFederatedMemberConfiguration
       parameters:
       - description: Required path parameter. Key of the federated repository.

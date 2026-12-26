@@ -37,8 +37,10 @@ var cloneDiscards = []struct{ table, label string }{
 // PrepareClone is the federation module's clone hook, in the transaction
 // ctx carries: it empties the cloneDiscards tables, and switches off every
 // enabled replication with its cron schedule, naming each in the report.
-// Repositories, replication run history and federation_item_stamps, the
-// local conflict history, stay as they are.
+// Repositories, replication run history, federation_item_stamps, the
+// local conflict history, and federation_config_stamps stay as they are: a
+// clone keeps its repositories, and each one's place in the order of its
+// configurations with them.
 func (s *Store) PrepareClone(ctx context.Context, _ instance.Clone, r *instance.CloneReport) error {
 	for _, d := range cloneDiscards {
 		n, err := s.Exec(ctx, "clone: discard "+d.table, "DELETE FROM "+d.table)

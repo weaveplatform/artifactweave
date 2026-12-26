@@ -390,6 +390,11 @@ type remote struct {
 	cfg  map[string]any
 	// asked lists the full syncs asked for, as "<peer> <stream> <forced>".
 	asked []string
+	// stamp and forced are what the last configuration was sent under;
+	// held is the stamp the member answers.
+	stamp  model.ConfigStamp
+	forced bool
+	held   model.ConfigStamp
 }
 
 func (r *remote) RequestResync(_ context.Context, p model.Peer, stream string, forced bool) error {
@@ -397,10 +402,18 @@ func (r *remote) RequestResync(_ context.Context, p model.Peer, stream string, f
 	return r.err
 }
 
-func (r *remote) PutConfiguration(_ context.Context, p model.Peer, key, stream string, cfg map[string]any) error {
+func (r *remote) PutConfiguration(
+	_ context.Context, p model.Peer, key, stream string, cfg map[string]any, stamp model.ConfigStamp, forced bool,
+) (model.ConfigStamp, error) {
 	r.sent = append(r.sent, p.InstanceID+" "+key+" "+stream)
-	r.cfg = cfg
-	return r.err
+	r.cfg, r.stamp, r.forced = cfg, stamp, forced
+	return r.held, r.err
+}
+
+// apply delivers cfg to rcv as a member that sends no stamp does, unforced.
+func apply(rcv federated.Receiver, ctx context.Context, caller model.Peer, key string, cfg map[string]any) error {
+	_, err := rcv.Apply(ctx, caller, key, cfg, model.ConfigStamp{}, false)
+	return err
 }
 
 func TestUnitSenderSend(t *testing.T) {
@@ -499,7 +512,7 @@ func TestUnitReceiverApply(t *testing.T) {
 	s := newStore(t)
 	repos := newRepositories()
 	rcv := federated.Receiver{Membership: membership(s), Repositories: repos}
-	if err := rcv.Apply(t.Context(), caller(model.UseFederatedRepo), "fed", sent(t, nil)); err != nil {
+	if err := apply(rcv, t.Context(), caller(model.UseFederatedRepo), "fed", sent(t, nil)); err != nil {
 		t.Fatal(err)
 	}
 	got := repos.values["fed"]
@@ -515,7 +528,7 @@ func TestUnitReceiverApply(t *testing.T) {
 		t.Fatalf("queued = %v", q)
 	}
 	// An update merges onto this instance's copy and keeps its key.
-	if err := rcv.Apply(t.Context(), caller(model.UseFederatedRepo), "fed", sent(t, func(m map[string]any) {
+	if err := apply(rcv, t.Context(), caller(model.UseFederatedRepo), "fed", sent(t, func(m map[string]any) {
 		m["description"] = "changed"
 	})); err != nil {
 		t.Fatal(err)
@@ -530,7 +543,7 @@ func TestUnitReceiverRefusals(t *testing.T) {
 	repos := newRepositories(repo.Config{Key: "local", Class: repo.Local, PackageType: repo.Generic})
 	rcv := federated.Receiver{Membership: membership(s), Repositories: repos}
 	use := caller(model.UseFederatedRepo)
-	if err := rcv.Apply(t.Context(), caller(model.UseFederatedRepoRead), "fed", sent(t, nil)); !errors.Is(err, kernel.ErrForbidden) {
+	if err := apply(rcv, t.Context(), caller(model.UseFederatedRepoRead), "fed", sent(t, nil)); !errors.Is(err, kernel.ErrForbidden) {
 		t.Fatalf("read-only caller: %v", err)
 	}
 	for _, tc := range []struct {
@@ -550,7 +563,7 @@ func TestUnitReceiverRefusals(t *testing.T) {
 		}, "is not a paired peer"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			refusal(t, rcv.Apply(t.Context(), use, tc.key, sent(t, tc.mutate)), tc.want)
+			refusal(t, apply(rcv, t.Context(), use, tc.key, sent(t, tc.mutate)), tc.want)
 		})
 	}
 	if _, ok := repos.values["fed"]; ok {
@@ -559,33 +572,33 @@ func TestUnitReceiverRefusals(t *testing.T) {
 	local := sent(t, func(m map[string]any) {
 		m["members"] = []any{map[string]any{"url": bBase + "/fedb"}, map[string]any{"url": selfBase + "/artifactory/local"}}
 	})
-	if err := rcv.Apply(t.Context(), use, "local", local); !errors.Is(err, federated.ErrOtherRepository) {
+	if err := apply(rcv, t.Context(), use, "local", local); !errors.Is(err, federated.ErrOtherRepository) {
 		t.Fatalf("local repository: %v", err)
 	}
 	repos.prepErr = apierror.New(http.StatusBadRequest, "bad key")
-	refusal(t, rcv.Apply(t.Context(), use, "fed", sent(t, nil)), "bad key")
+	refusal(t, apply(rcv, t.Context(), use, "fed", sent(t, nil)), "bad key")
 	repos.prepErr = kernel.ErrStore
-	if err := rcv.Apply(t.Context(), use, "fed", sent(t, nil)); !errors.Is(err, kernel.ErrStore) {
+	if err := apply(rcv, t.Context(), use, "fed", sent(t, nil)); !errors.Is(err, kernel.ErrStore) {
 		t.Fatalf("prepare failure: %v", err)
 	}
 	repos.prepErr = nil
 	repos.listErr = kernel.ErrStore
-	if err := rcv.Apply(t.Context(), use, "fed", sent(t, nil)); !errors.Is(err, kernel.ErrStore) {
+	if err := apply(rcv, t.Context(), use, "fed", sent(t, nil)); !errors.Is(err, kernel.ErrStore) {
 		t.Fatalf("list failure: %v", err)
 	}
 	repos.getErr = kernel.ErrStore
-	if err := rcv.Apply(t.Context(), use, "fed", sent(t, nil)); !errors.Is(err, kernel.ErrStore) {
+	if err := apply(rcv, t.Context(), use, "fed", sent(t, nil)); !errors.Is(err, kernel.ErrStore) {
 		t.Fatalf("get failure: %v", err)
 	}
 	// An update that does not merge is refused.
 	repos.getErr, repos.listErr = nil, nil
-	if err := rcv.Apply(t.Context(), use, "fed", sent(t, nil)); err != nil {
+	if err := apply(rcv, t.Context(), use, "fed", sent(t, nil)); err != nil {
 		t.Fatal(err)
 	}
 	repos.mergeErr = repo.ErrInvalid
-	refusal(t, rcv.Apply(t.Context(), use, "fed", sent(t, nil)), repo.ErrInvalid.Error())
+	refusal(t, apply(rcv, t.Context(), use, "fed", sent(t, nil)), repo.ErrInvalid.Error())
 	repos.mergeErr, repos.updErr = nil, kernel.ErrStore
-	if err := rcv.Apply(t.Context(), use, "fed", sent(t, nil)); !errors.Is(err, kernel.ErrStore) {
+	if err := apply(rcv, t.Context(), use, "fed", sent(t, nil)); !errors.Is(err, kernel.ErrStore) {
 		t.Fatalf("update failure: %v", err)
 	}
 }

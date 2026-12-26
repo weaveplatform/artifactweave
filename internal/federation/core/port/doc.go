@@ -48,7 +48,8 @@
 //     table, so a replay is refused across a restart and across nodes that
 //     share the database.
 //   - FederationStore: SetMembers, Members, MembersWithPeer and
-//     MemberRepositories;
+//     MemberRepositories; ConfigStamp and its compare-and-set
+//     ReplaceConfigStamp (decision 0022, "Configuration order");
 //     CreateFullSync, FullSync, UpdateFullSync and FullSyncs.
 //   - PlatformStore: PutAccessTarget, AccessTarget, AccessTargets and
 //     DeleteAccessTarget; PutFederation (a federation name is unique),
