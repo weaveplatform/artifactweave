@@ -1114,7 +1114,12 @@ func (s SecurityAPI) revokeLegacyToken(w http.ResponseWriter, r *http.Request) {
 // password it is the same on every call and lasts until the password is set
 // or expired, which revokes it; it is also revocable through the token API.
 // A token-authenticated caller is refused: the encrypted password stands
-// for a password, which only a password login proves.
+// for a password, which only a password login proves. So is every other
+// caller no user name and password authenticated, such as one HTTP SSO's
+// header signed in (decision 0005; 7.x: "The request needs to be
+// authenticated using a clear-text password"). An empty TokenID does not
+// say that: without this refusal a user with no password was issued a
+// value that Basic then refused, a stored secret nothing could use (#2733).
 func (s SecurityAPI) GetUserEncryptedPassword(
 	ctx context.Context,
 	_ artgen.GetUserEncryptedPasswordRequestObject,
@@ -1132,6 +1137,9 @@ func (s SecurityAPI) GetUserEncryptedPassword(
 		return nil, httpkit.BadRequestf(
 			"The encrypted password needs a password login, not an access token",
 		)
+	}
+	if !p.Password {
+		return nil, httpkit.BadRequestf("The encrypted password needs a password login")
 	}
 	secret, err := svc.EncryptedPassword(ctx, p.Name)
 	if err != nil {

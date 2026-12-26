@@ -14311,7 +14311,7 @@ paths:
   /api/security/encryptedPassword:
     get:
       deprecated: true
-      description: Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials; token authentication is a 400.
+      description: Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials, its user name and password; token authentication is a 400, and so is any other sign-in, such as a single sign-on header.
       operationId: getUserEncryptedPassword
       responses:
         '200':
