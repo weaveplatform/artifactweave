@@ -225,6 +225,10 @@
 // IdentityApplier, IdentityChange and the Federated* payload types the
 // federation module streams between instances, with the API's
 // IdentityApplier field.
+// P22 LIFE-01a (#2689) adds Settings.SCIMSignInProvider (the
+// scim.sign_in_provider key) and FederatedUser.SignInPending, the
+// first-sign-in mark a provisioned user carries between instances (research
+// 45, "First sign-in of a provisioned user").
 // P15 KEY-01 (#2080) adds trusted_keys.go: TrustedKeys and TrustedKey, with
 // the API's TrustedKeys field, which KEY-04 (#2096) writes propagated keys
 // through and DIST-03 (#2095) verifies received manifests through.

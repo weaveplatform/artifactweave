@@ -143,6 +143,11 @@ type FederatedUser struct {
 	Created                  time.Time          `json:"created,omitzero"`
 	PasswordChanged          time.Time          `json:"password_changed,omitzero"`
 	PasswordExpired          bool               `json:"password_expired"`
+	// SignInPending is the mark of a user SCIM created who has not signed
+	// in on the sending instance (P22 owner decision 55). A receiver stores
+	// it for a user it creates and never sets it on a user whose mark it
+	// has cleared; each instance applies its own scim.sign_in_provider.
+	SignInPending bool `json:"sign_in_pending,omitempty"`
 }
 
 // FederatedGroup is a group without its members, which travel with each

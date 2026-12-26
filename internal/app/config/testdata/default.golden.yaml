@@ -162,6 +162,8 @@ native_login:
     origin: ""
     session_idle: 30m0s
     session_lifetime: 8h0m0s
+scim:
+    sign_in_provider: ""
 token:
     allow_basic_auth: false
 mfa:

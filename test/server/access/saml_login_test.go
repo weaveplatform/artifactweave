@@ -21,6 +21,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	nativeloginhttp "github.com/weaveplatform/artifactweave/internal/access/adapters/http/login"
 	"github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/app"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -69,6 +70,11 @@ type samlWorld struct {
 	wrap func(nativeloginhttp.Source) nativeloginhttp.Source
 	// ldapCA, when set, is the roots the LDAP client trusts.
 	ldapCA *x509.CertPool
+	// tuneOpts and tuneRouter, when set, adjust the runtime's options and
+	// the router's configuration at every start, for a world that runs the
+	// other provider kinds beside SAML (scim_first_signin_test.go).
+	tuneOpts   func(*app.RuntimeOptions)
+	tuneRouter func(*harness.Config)
 }
 
 func newSAMLWorld(t *testing.T, backend string, tune ...func(*samlWorld)) *samlWorld {
@@ -128,6 +134,9 @@ func (w *samlWorld) start() {
 	w.t.Helper()
 	opts := harness.AppOptions()
 	opts.LDAPRootCAs = w.ldapCA
+	if w.tuneOpts != nil {
+		w.tuneOpts(&opts)
+	}
 	w.rt = harness.OpenAppLogged(w.t, w.cfg, opts, slog.New(slog.NewJSONHandler(w.log, nil)))
 	w.open = true
 	s := w.cfg.Access()
@@ -135,14 +144,18 @@ func (w *samlWorld) start() {
 	if w.wrap != nil {
 		providers = w.wrap(providers)
 	}
-	w.h = harness.Router(harness.Config{
+	c := harness.Config{
 		Store: w.rt.Store, Auth: w.rt.Auth, Tokens: w.rt.Tokens, Blobs: w.rt.Blobs, Keys: w.rt.Keys, LDAP: w.rt.LDAP,
 		PasswordHash: testHash, Logger: slog.New(slog.NewJSONHandler(w.log, nil)), AllowBasicAuthTokens: true,
 		NativeLoginEnabled: s.NativeLoginEnabled, NativeLoginOrigin: s.NativeLoginOrigin,
 		NativeLoginSessionIdle: s.NativeLoginSessionIdle, NativeLoginSessionLifetime: s.NativeLoginSessionLifetime,
 		NPMLoginTokenExpiry: s.NativeLoginTokenExpiry,
 		External:            w.rt.External, SignInProviders: providers, SignInAdapters: w.rt.SignInAdapters,
-	})
+	}
+	if w.tuneRouter != nil {
+		w.tuneRouter(&c)
+	}
+	w.h = harness.Router(c)
 }
 
 // restart closes the runtime and opens another on the same database after

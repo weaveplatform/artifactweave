@@ -204,6 +204,7 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 		NativeLogin: NativeLogin{
 			Enabled: true, Origin: "https://login.example.com", SessionIdle: 45 * time.Minute, SessionLifetime: 12 * time.Hour,
 		},
+		SCIM:         SCIM{SignInProvider: "saml:corp"},
 		Token:        Token{AllowBasicAuth: true},
 		MFA:          MFA{Enabled: true},
 		Deploy:       Deploy{EnforceIdenticalChecksumDeploy: true},
@@ -307,6 +308,7 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 		!cfg.Webhooks.AllowPrivateTargets || !cfg.Webhooks.TroubleshootingEnabled ||
 		cfg.NPM.MaxPublishSize != 8<<20 || cfg.NPM.LoginTokenExpiry != 45*time.Second ||
 		cfg.XZ.DictionaryBudget != 8<<20 ||
+		cfg.SCIM.SignInProvider != "true" ||
 		cfg.Database.MaxOpenConns != 3 || cfg.Database.MaxIdleConns != 3 ||
 		cfg.Database.ConnMaxLifetime != 45*time.Second ||
 		cfg.Database.ConnMaxIdleTime != 45*time.Second || cfg.Virtual.MetadataCache.MaxEntries != 3 ||

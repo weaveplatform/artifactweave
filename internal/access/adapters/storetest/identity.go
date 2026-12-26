@@ -128,6 +128,29 @@ func testUsers(t *testing.T, s port.Store) {
 	alice.FailedLogins, alice.PasswordChanged, alice.PasswordExpired = 2, storekit.At(3), true
 	storekit.Must(t, us.Update(ctx, alice))
 	storekit.Same(t, "Update", alice, storekit.Get[model.User](t)(us.Get(ctx, "alice")))
+
+	// The sign-in mark is stored as given by Create and by Update, and no
+	// other user's is touched (P22 owner decision 47).
+	pending := user(3, "pending")
+	pending.SignInPending = true
+	storekit.Must(t, us.Create(ctx, pending))
+	storekit.Same(t, "Get pending", pending, storekit.Get[model.User](t)(us.Get(ctx, "pending")))
+	storekit.Same(t, "Update leaves the mark", alice, storekit.Get[model.User](t)(us.Get(ctx, "alice")))
+	pending.SignInPending = false
+	storekit.Must(t, us.Update(ctx, pending))
+	storekit.Same(t, "Update clears the mark", pending, storekit.Get[model.User](t)(us.Get(ctx, "pending")))
+	pending.SignInPending = true
+	storekit.Must(t, us.Update(ctx, pending))
+	storekit.Same(t, "Update sets the mark", pending, storekit.Get[model.User](t)(us.Get(ctx, "pending")))
+	listed, _, err := us.List(ctx, kernel.Page{})
+	storekit.Must(t, err)
+	for _, u := range listed {
+		if u.SignInPending != (u.Name == "pending") {
+			t.Fatalf("List: user %q SignInPending = %v", u.Name, u.SignInPending)
+		}
+	}
+	storekit.Must(t, us.Delete(ctx, "pending"))
+
 	bad := alice
 	bad.Email, bad.Groups = "bad", []string{"nope"}
 	storekit.WantErr(t, us.Update(ctx, bad), kernel.ErrNotFound)

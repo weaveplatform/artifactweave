@@ -28,7 +28,10 @@
 //     and its Digest* constants; KeyStore; ProjectStore; and
 //     APIRestrictionStore; ExternalMembershipStore and ExternalSubjectStore,
 //     the provider-added memberships and stable subjects of external
-//     sign-ins (P21, research 44).
+//     sign-ins (P21, research 44). ExternalMembershipStore.Release drops
+//     every provider's record of one membership and keeps the membership,
+//     for the members a SCIM write lists (P22 LIFE-01b, #2690; research
+//     45, "Linking provisioned users").
 //   - IdentityFilter, IdentityResource, UserFilter, UserSummary,
 //     TokenFilter, and APIRestriction with Validate.
 //   - Store: tx.Runner, Users, Groups, Permissions, Tokens, Keys, Projects

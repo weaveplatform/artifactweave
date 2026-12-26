@@ -51,6 +51,7 @@ func TestUnitModuleSettingsFromConfig(t *testing.T) {
 			NativeLoginEnabled:     true,
 			NativeLoginOrigin:      "https://login.example.com",
 			NativeLoginSessionIdle: 45 * time.Minute, NativeLoginSessionLifetime: 12 * time.Hour,
+			SCIMSignInProvider: "saml:corp",
 		},
 		cfg.Access(),
 	); diff != "" {

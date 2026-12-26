@@ -606,3 +606,91 @@ func TestUnitApplierKeepsLocalMFA(t *testing.T) {
 		t.Fatalf("enrolment after a peer's update = %+v, %v", e, err)
 	}
 }
+
+// TestUnitApplyKeepsClearedSignInPending: the sign-in mark travels with the
+// user (P22 owner decision 55). A receiver stores it for a user it creates,
+// takes a clearing from the source, and never sets a cleared mark again,
+// whatever a peer sends.
+func TestUnitApplyKeepsClearedSignInPending(t *testing.T) {
+	ctx := context.Background()
+	theirs := func(name string, pending bool) api.IdentityApply {
+		return api.IdentityApply{Origin: peer, Change: api.IdentityChange{
+			Entity: api.IdentityUsers, Key: name, Operation: api.IdentityUpsert,
+			Payload: api.IdentityPayload{User: &api.FederatedUser{
+				Name: name, Email: name + "@example.com", Status: string(model.UserEnabled), Realm: model.RealmInternal,
+				InternalPasswordDisabled: true, SignInPending: pending,
+			}},
+		}}
+	}
+	pending := func(t *testing.T, db *inmem.Store, name string) bool {
+		t.Helper()
+		u, err := db.Users().Get(ctx, name)
+		must(t, err)
+		return u.SignInPending
+	}
+	t.Run("the_source_sends_the_mark", func(t *testing.T) {
+		src := inmem.New()
+		must(t, src.Users().Create(ctx, model.User{Name: "bob", Status: model.UserEnabled, SignInPending: true}))
+		must(t, src.Users().Create(ctx, model.User{Name: "carol", Status: model.UserEnabled}))
+		for name, want := range map[string]bool{"bob": true, "carol": false} {
+			c, federable, err := identitysync.State(ctx, src, port.IdentityRef{Entity: api.IdentityUsers, Key: name})
+			must(t, err)
+			if !federable || c.Payload.User.SignInPending != want {
+				t.Fatalf("%s is sent with SignInPending %v, want %v", name, c.Payload.User.SignInPending, want)
+			}
+		}
+	})
+	t.Run("created_as_sent", func(t *testing.T) {
+		dst := inmem.New()
+		target := identitysync.Applier{Store: dst}
+		must(t, target.Apply(ctx, theirs("bob", true)))
+		must(t, target.Apply(ctx, theirs("carol", false)))
+		if !pending(t, dst, "bob") || pending(t, dst, "carol") {
+			t.Fatal("a created user's mark is not the one the source sent")
+		}
+	})
+	t.Run("cleared_by_the_source", func(t *testing.T) {
+		dst := inmem.New()
+		target := identitysync.Applier{Store: dst}
+		must(t, target.Apply(ctx, theirs("bob", true)))
+		must(t, target.Apply(ctx, theirs("bob", false)))
+		if pending(t, dst, "bob") {
+			t.Fatal("the source's first sign-in did not clear the mark here")
+		}
+	})
+	t.Run("cleared_here_stays_cleared", func(t *testing.T) {
+		dst := inmem.New()
+		target := identitysync.Applier{Store: dst}
+		must(t, target.Apply(ctx, theirs("bob", true)))
+		// The first sign-in on this instance, under its own setting.
+		u, err := dst.Users().Get(ctx, "bob")
+		must(t, err)
+		u.SignInPending = false
+		must(t, dst.Users().Update(ctx, u))
+		// The source has not learned of it and publishes another change.
+		again := theirs("bob", true)
+		again.Change.Payload.User.Email = "bob@new.example.com"
+		must(t, target.Apply(ctx, again))
+		got, err := dst.Users().Get(ctx, "bob")
+		must(t, err)
+		if got.SignInPending || got.Email != "bob@new.example.com" {
+			t.Fatalf("after the source's later change = %+v", got)
+		}
+		// Not through an override either, nor a reconcile's repeat.
+		again.Override = true
+		must(t, target.Apply(ctx, again))
+		must(t, target.Apply(ctx, again))
+		if pending(t, dst, "bob") {
+			t.Fatal("an override set a cleared mark again")
+		}
+	})
+	t.Run("never_set_on_a_user_never_marked", func(t *testing.T) {
+		dst := inmem.New()
+		target := identitysync.Applier{Store: dst}
+		must(t, target.Apply(ctx, theirs("carol", false)))
+		must(t, target.Apply(ctx, theirs("carol", true)))
+		if pending(t, dst, "carol") {
+			t.Fatal("a peer marked a user that was never pending here")
+		}
+	})
+}

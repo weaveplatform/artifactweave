@@ -162,6 +162,8 @@ native_login:
     origin: https://login.example.com
     session_idle: 45m0s
     session_lifetime: 12h0m0s
+scim:
+    sign_in_provider: saml:corp
 token:
     allow_basic_auth: true
 mfa:

@@ -68,7 +68,8 @@ const (
 //
 //   - Create holds the only call of the identity service's CreateUser in
 //     this package, and Replace and Patch never create or put a user, so
-//     LIFE-01a's sign-in marker is set in one place and no update clears it.
+//     the sign-in marker (model.User.SignInPending, SR-31) is set in one
+//     place and no update clears it.
 //   - A status changes only through Identity.SetUserActive, any other field
 //     through Identity.PatchUser, and a user goes only through
 //     Identity.DeleteUser. Nothing here writes the user store's update,
@@ -283,9 +284,12 @@ func (s Users) Create(ctx context.Context, r Resource) (Resource, error) {
 	}
 	var out Resource
 	err = write(ctx, s.Store, s.Authority, kernel.ScopeWrite, func(ctx context.Context) error {
-		// The user as SCIM creates it, built here and nowhere else:
-		// LIFE-01a adds its sign-in marker to this literal.
-		u := model.User{Name: *in.userName, Email: *in.email, InternalPasswordDisabled: true}
+		// The user as SCIM creates it, built here and nowhere else. It has
+		// never proven who it is, so it is stored pending: until its first
+		// sign-in only the provider scim.sign_in_provider names may link it
+		// (P22 owner decision 47, SR-31). Without the mark any enabled
+		// provider that asserts the name would take the account.
+		u := model.User{Name: *in.userName, Email: *in.email, InternalPasswordDisabled: true, SignInPending: true}
 		if err := s.Identity.CreateUser(ctx, u, ""); err != nil {
 			return refusal(err, "a user named "+echo(*in.userName))
 		}

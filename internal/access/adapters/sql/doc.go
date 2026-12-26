@@ -112,6 +112,11 @@
 // membership keeps the external_memberships row that cascades from it.
 // P21 ID-04 (#2631) adds user_mfa (migration 0014) and its store
 // (user_mfa.go), whose Advance is the TOTP replay guard.
+// P22 LIFE-01a (#2689) adds users.sign_in_pending (migration 0015), false
+// for every user stored before it (research 45, "First sign-in of a
+// provisioned user"). P22 LIFE-01b (#2690) adds the external membership
+// store's Release (external.go), one DELETE over external_memberships that
+// leaves group_members alone.
 //
 // P37 CLONE-01 (#2395): PrepareClone deletes the token records whose origin is
 // a peer, and TokenFilter.Subjects lists the tokens of any of several
@@ -135,7 +140,10 @@
 //   - identity_query_test.go: TestAccIdentityPagingAtScale (first and late
 //     pages over 5000 users, and an index seek for the late page, on SQLite
 //     and on PostgreSQL) and TestAccIdentitySearchUpgrade (AfterMigrate
-//     fills missing search names, and a second run changes nothing).
+//     fills missing search names, and a second run changes nothing) and
+//     TestAccSignInPendingUpgrade (users stored before migration 0015 are
+//     not pending, the column round-trips, and the migration rolls back,
+//     on SQLite and on PostgreSQL).
 //   - list_pages_test.go: TestAccAccessListsAtScale (first and late pages
 //     of the v2 permissions, every one and one user's, of the group names
 //     and of the API restriction audit, each over 5000 rows, with their
