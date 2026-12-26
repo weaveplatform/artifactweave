@@ -33,3 +33,29 @@ type EventUser struct {
 	Realm                    string    `json:"realm"`
 	Status                   string    `json:"status"`
 }
+
+// The durable transitions of a user's active state and existence (research
+// 45, "Events and federation"). They are staged by access/core/lifecycle in
+// the transaction of the write, whatever wrote it, and are not webhook
+// event types (P22 ruling R12).
+const (
+	UserDeactivated = "user.deactivated"
+	UserReactivated = "user.reactivated"
+	UserDeleted     = "user.deleted"
+)
+
+// UserLifecycleEvent is the payload of the three topics above: the user
+// name and a sanitized actor, and nothing else of the user. No email, group
+// list, token identifier or secret is an event fact.
+type UserLifecycleEvent struct {
+	Version int          `json:"version"`
+	Outcome string       `json:"outcome"`
+	Actor   outbox.Actor `json:"actor"`
+	User    string       `json:"user"`
+	// AppliedFrom is the instance whose change this write applied, empty
+	// for a write that started here (P22 ruling R26). Each instance stages
+	// its own event, so a consumer that forwards events must forward only
+	// those with it empty, or two instances would pass one change back and
+	// forth.
+	AppliedFrom string `json:"applied_from,omitempty"`
+}

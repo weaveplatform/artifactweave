@@ -69,7 +69,9 @@
 // (identity_origins.go). P15 KEY-02 (#2085) added the bundle signing key
 // cases (bundle_keys.go) and dropped the signing key default. P21 ID-02
 // (#2629) added the external membership and subject cases
-// (external_memberships.go).
+// (external_memberships.go). P22 LIFE-03a (#2692) added the lifecycle
+// report cases (lifecycle_reports.go): what each user write reports to the
+// lifecycle stager, with and without an applied origin.
 //
 // # Testing
 //

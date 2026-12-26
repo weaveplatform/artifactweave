@@ -4788,7 +4788,7 @@ type ClientInterface interface {
 
 	// DeleteScimUser Delete a SCIM user
 	//
-	// Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404.
+	// Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404. Deleting a user deletes its tokens and ends its browser sessions.
 	//
 	// Corresponds with DELETE /api/v1/scim/v2/Users/{username} (the `DeleteScimUser` operationId).
 	DeleteScimUser(ctx context.Context, username string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4802,7 +4802,7 @@ type ClientInterface interface {
 
 	// PatchScimUserWithBody Patch a SCIM user
 	//
-	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4811,7 +4811,7 @@ type ClientInterface interface {
 
 	// PatchScimUserWithApplicationScimPlusJSONBody Patch a SCIM user
 	//
-	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
@@ -4820,7 +4820,7 @@ type ClientInterface interface {
 
 	// UpdateScimUserWithBody Replace a SCIM user
 	//
-	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4829,7 +4829,7 @@ type ClientInterface interface {
 
 	// UpdateScimUserWithApplicationScimPlusJSONBody Replace a SCIM user
 	//
-	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
@@ -7989,7 +7989,7 @@ func (c *Client) CreateScimUserWithApplicationScimPlusJSONBody(ctx context.Conte
 
 // DeleteScimUser Delete a SCIM user
 //
-// Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404.
+// Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404. Deleting a user deletes its tokens and ends its browser sessions.
 //
 // Corresponds with DELETE /api/v1/scim/v2/Users/{username} (the `DeleteScimUser` operationId).
 func (c *Client) DeleteScimUser(ctx context.Context, username string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8023,7 +8023,7 @@ func (c *Client) GetScimUserByUsername(ctx context.Context, username string, par
 
 // PatchScimUserWithBody Patch a SCIM user
 //
-// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 //
 // Takes any type of body and a specified content type.
 //
@@ -8042,7 +8042,7 @@ func (c *Client) PatchScimUserWithBody(ctx context.Context, username string, con
 
 // PatchScimUserWithApplicationScimPlusJSONBody Patch a SCIM user
 //
-// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -8061,7 +8061,7 @@ func (c *Client) PatchScimUserWithApplicationScimPlusJSONBody(ctx context.Contex
 
 // UpdateScimUserWithBody Replace a SCIM user
 //
-// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 //
 // Takes any type of body and a specified content type.
 //
@@ -8080,7 +8080,7 @@ func (c *Client) UpdateScimUserWithBody(ctx context.Context, username string, co
 
 // UpdateScimUserWithApplicationScimPlusJSONBody Replace a SCIM user
 //
-// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -17183,7 +17183,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteScimUserWithResponse Delete a SCIM user
 	//
-	// Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404.
+	// Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404. Deleting a user deletes its tokens and ends its browser sessions.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17201,7 +17201,7 @@ type ClientWithResponsesInterface interface {
 
 	// PatchScimUserWithBodyWithResponse Patch a SCIM user
 	//
-	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17210,7 +17210,7 @@ type ClientWithResponsesInterface interface {
 
 	// PatchScimUserWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM user
 	//
-	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17219,7 +17219,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScimUserWithBodyWithResponse Replace a SCIM user
 	//
-	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17228,7 +17228,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScimUserWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM user
 	//
-	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -34370,7 +34370,7 @@ func (c *ClientWithResponses) CreateScimUserWithApplicationScimPlusJSONBodyWithR
 
 // DeleteScimUserWithResponse Delete a SCIM user
 //
-// Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404.
+// Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404. Deleting a user deletes its tokens and ends its browser sessions.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34400,7 +34400,7 @@ func (c *ClientWithResponses) GetScimUserByUsernameWithResponse(ctx context.Cont
 
 // PatchScimUserWithBodyWithResponse Patch a SCIM user
 //
-// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34415,7 +34415,7 @@ func (c *ClientWithResponses) PatchScimUserWithBodyWithResponse(ctx context.Cont
 
 // PatchScimUserWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM user
 //
-// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34430,7 +34430,7 @@ func (c *ClientWithResponses) PatchScimUserWithApplicationScimPlusJSONBodyWithRe
 
 // UpdateScimUserWithBodyWithResponse Replace a SCIM user
 //
-// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34445,7 +34445,7 @@ func (c *ClientWithResponses) UpdateScimUserWithBodyWithResponse(ctx context.Con
 
 // UpdateScimUserWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM user
 //
-// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403.
+// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //

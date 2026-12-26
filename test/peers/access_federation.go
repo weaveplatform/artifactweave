@@ -1,12 +1,18 @@
 package peers
 
 import (
+	"encoding/json"
 	"errors"
+	"net/http"
+	"slices"
 	"testing"
 
+	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/accessfed"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
 
@@ -78,4 +84,67 @@ func (in *Instance) HeldIdentityChanges(t testing.TB, origin string) []model.Hel
 		t.Fatal(err)
 	}
 	return held
+}
+
+// AccessEvents reads the instance's module events of the named topics, in
+// the order they committed, as DeploymentHistory reads deployments: through
+// the consumer Start registers before the scenario writes, which nothing
+// acknowledges, so every event of the scenario stays readable.
+func (in *Instance) AccessEvents(t testing.TB, topics ...string) []outbox.Event {
+	t.Helper()
+	origin := in.Identity(t).InstanceID
+	events, _, err := in.openStore(t).Events().Next(t.Context(), origin, bundleEventsConsumer, kernel.MaxLimit)
+	if err != nil || len(events) == kernel.MaxLimit {
+		t.Fatalf("peers: incomplete module events of %s: %v", in.Name, err)
+	}
+	var out []outbox.Event
+	for _, e := range events {
+		if slices.Contains(topics, e.Topic) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// MintFor issues a token for user through the instance's own server, as
+// its administrator does, and returns the token's id and value. The server
+// writes the record, so the write runs in the instance's process with its
+// feed and its root middleware, which a token issued through the
+// scenario's own store handle would bypass.
+func (in *Instance) MintFor(t testing.TB, user string) (id, value string) {
+	t.Helper()
+	// A password mints no token over the Access API while
+	// token.allow_basic_auth is off, its default.
+	admin, err := in.Access(t).API().Tokens.Issue(t.Context(), accessapi.TokenRequest{Username: AdminUser})
+	if err != nil {
+		t.Fatalf("peers: %s issues its administrator a token: %v", in.Name, err)
+	}
+	body, err := json.Marshal(map[string]string{"username": user, "scope": "applied-permissions/user"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, _, data := in.DoHeader(t, http.MethodPost, "/access/api/v1/tokens", string(body),
+		http.Header{"Authorization": {"Bearer " + admin.AccessToken}, "Content-Type": {"application/json"}})
+	var out struct {
+		ID    string `json:"token_id"`
+		Value string `json:"access_token"`
+	}
+	if err := json.Unmarshal([]byte(data), &out); status != http.StatusOK || err != nil || out.ID == "" || out.Value == "" {
+		t.Fatalf("peers: %s mints a token for %s: status %d", in.Name, user, status)
+	}
+	return out.ID, out.Value
+}
+
+// User reads the instance's stored user name; ok is false while it holds
+// none.
+func (in *Instance) User(t testing.TB, name string) (accesstest.User, bool) {
+	t.Helper()
+	u, err := in.openStore(t).Users().Get(t.Context(), name)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return accesstest.User{}, false
+	case err != nil:
+		t.Fatalf("peers: read %s's user %s: %v", in.Name, name, err)
+	}
+	return u, true
 }

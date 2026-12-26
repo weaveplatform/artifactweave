@@ -39,7 +39,9 @@
 // Redirects are never followed (DV-219). Errors and records never carry a
 // secret: the auth header, secret values and rendered secrets are masked.
 // Every topic delivers a pair the model accepts
-// (TestUnitEveryTopicDeliversAnAcceptedPair).
+// (TestUnitEveryTopicDeliversAnAcceptedPair), and the access module's
+// user.deactivated, user.reactivated and user.deleted deliver nothing
+// (TestUnitIdentityLifecycleTopicsAreInternal).
 //
 // # References
 //

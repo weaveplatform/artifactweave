@@ -20,7 +20,9 @@ var _ api.IdentityApplier = Applier{}
 
 // Applier applies identity changes from another instance with it as the
 // authority (api.IdentityApplier). Every write runs with
-// port.QuietIdentityChanges, so nothing it applies is published again.
+// port.QuietIdentityChanges, so nothing it applies is published again, and
+// with port.WithAppliedFrom, so the lifecycle event this instance stages
+// for it names the source.
 type Applier struct {
 	Store port.Store
 }
@@ -35,7 +37,12 @@ func (ap Applier) Apply(ctx context.Context, a api.IdentityApply) error {
 		// replacing the administrator would lock its operators out.
 		return nil
 	}
-	ctx = port.QuietIdentityChanges(ctx)
+	// Quiet toward the identity feed, so nothing applied is published back;
+	// named toward the lifecycle collector, which an applied write still
+	// reports to (port.LifecycleChanges). The origin is the sender's, not
+	// the stored owner apply reads: an override applies another peer's
+	// change to an entity the first one owned.
+	ctx = port.WithAppliedFrom(port.QuietIdentityChanges(ctx), a.Origin)
 	// The refusals are answers the caller acts on, so they are found by a
 	// pass that writes nothing, before the transaction: returned from inside
 	// it they would fail a caller's SQL transaction this call joined. The
@@ -231,7 +238,12 @@ func (ap Applier) remove(ctx context.Context, ref port.IdentityRef) error {
 	var err error
 	switch ref.Entity {
 	case api.IdentityUsers:
-		err = ap.Store.Users().Delete(ctx, ref.Key)
+		// The tokens this instance issued for the user are its own records,
+		// which no change from the source deletes: left behind, they would
+		// act for the next user of the name (P22 owner decision 48).
+		if err = port.DeleteUserTokens(ctx, ap.Store.Tokens(), ref.Key); err == nil {
+			err = ap.Store.Users().Delete(ctx, ref.Key)
+		}
 	case api.IdentityGroups:
 		err = ap.Store.Groups().Delete(ctx, ref.Key)
 	case api.IdentityPermissions:
@@ -316,7 +328,19 @@ func (ap Applier) writeUser(ctx context.Context, u api.FederatedUser, exists, dr
 	if err != nil {
 		return err //nolint:wrapcheck // write names the entity
 	}
-	return ap.Store.Users().Update(ctx, userFrom(u, have)) //nolint:wrapcheck // write names the entity
+	next := userFrom(u, have)
+	if next.Status == model.UserDisabled && have.Status != model.UserDisabled {
+		// As on the instance that took the write (identity.SetUserActive):
+		// on the transition only, so a token an administrator here mints
+		// for the disabled user afterwards stays, and in this transaction,
+		// so the user is never disabled here with a token left working
+		// (P22 owner decision 48). The source's own token deletions arrive
+		// as changes of their own; this instance's tokens it never sees.
+		if err := port.DeleteUserTokens(ctx, ap.Store.Tokens(), u.Name); err != nil {
+			return err //nolint:wrapcheck // write names the entity
+		}
+	}
+	return ap.Store.Users().Update(ctx, next) //nolint:wrapcheck // write names the entity
 }
 
 func (ap Applier) writeGroup(ctx context.Context, g api.FederatedGroup, exists, dry bool) error {
@@ -598,7 +622,7 @@ func (ap Applier) Reconcile(ctx context.Context, r api.IdentityReconcile) ([]str
 		keep[k] = true
 	}
 	var removed []string
-	err := ap.Store.Tx(port.QuietIdentityChanges(ctx), func(ctx context.Context) error {
+	err := ap.Store.Tx(port.WithAppliedFrom(port.QuietIdentityChanges(ctx), r.Origin), func(ctx context.Context) error {
 		keys, err := ap.Store.Origins().Keys(ctx, r.Entity, r.Origin)
 		if err != nil {
 			return fmt.Errorf("list %s from %s: %w", r.Entity, r.Origin, err)

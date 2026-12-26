@@ -314,6 +314,8 @@ internal/
 │   │   │                                  sealed secrets, as ldap/ holds LDAP's; the protocol stays in adapters/
 │   │   ├── login/ trusted/ identitysync/  (as built) login-failure transitions; trusted release-bundle keys;
 │   │   │                                  the access half of Access Federation (decision 0025)
+│   │   ├── lifecycle/                     (as built, P22) the user lifecycle events, staged on every root
+│   │   │                                  transaction from what the stores report
 │   │   └── scim/                          reconciliation, conflict rules, deprovisioning (P22)
 │   └── adapters/
 │       ├── http/                          access spec and artifactory-spec security operations

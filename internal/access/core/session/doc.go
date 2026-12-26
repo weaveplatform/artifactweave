@@ -25,7 +25,9 @@
 // and MFAPolicy (policy.go) are the policies the module root binds into
 // Deps: the session lifetimes' defaults, the refusal of a disable_ui_access
 // user or a user of a realm that may not approve, and the MFA policy's
-// status as the session's MFAState.
+// status as the session's MFAState. EndUserSessions ends every session and
+// deletes every approval of one user, approved ones included, for a write
+// that deactivated or deleted that user.
 //
 // # Invariants
 //
@@ -42,6 +44,10 @@
 //   - A refusal of an SSO session's principal or of its provider ends the
 //     session and signs its unapproved approvals out; a guard or store
 //     failure ends nothing.
+//   - A session of a disabled or deleted user never signs an approval in,
+//     and an approval of one never redeems a token, whether or not
+//     EndUserSessions ran: every use rechecks the user. EndUserSessions
+//     asks no provider and does no I/O.
 //
 // # References
 //
@@ -72,5 +78,9 @@
 // The session lifetimes, the approval realms, the browser eligibility check
 // and the MFA policy adapter (policy.go) moved here from the module root
 // (DRIFT-03f); MFAPolicy takes federated.MFA.Required as a function, so this
-// package does not import core/federated.
+// package does not import core/federated. P22 LIFE-02 (#2691) added
+// EndUserSessions (research 45, "Deactivation, deletion and membership
+// change"); sso_test.go's TestUnitEndUserSessions and
+// TestUnitSessionRefusesDisabledUserWithoutEnding test it and the recheck
+// it does not replace.
 package session

@@ -50,8 +50,8 @@ internal/
                                # permissions, roles, OIDC
     api/ accesstest/           # api/accessapitest holds the fakes of the published contracts
     core/                      # rules: authn, authz, token, identity, permission, roles, project, oidc,
-                               # idtoken, session, federated, login, trusted, identitysync, and the
-                               # provider settings ldap, saml, oauth, crowd, httpsso
+                               # idtoken, session, federated, login, trusted, identitysync, lifecycle,
+                               # and the provider settings ldap, saml, oauth, crowd, httpsso
       scim/                    # SCIM reconciliation, filters, PATCH and deprovisioning (P22)
     adapters/                  # wire protocols: http (with login), sql, inmem, storetest, ldap, saml,
                                # oidcidp, crowd, httpsso

@@ -95,6 +95,14 @@
 // P37 CLONE-01 (#2395): TokenFilter.Subjects selects the tokens of any of
 // several subjects, for a clone's owner checks.
 //
+// P22 LIFE-03a (#2692) adds lifecycle_changes.go: what the user stores
+// report to the lifecycle stager (UserStatusChanged, UserDeleted, with
+// LifecycleChanges, which nets one root transaction, and WithAppliedFrom,
+// which marks an applied write; QuietIdentityChanges does not silence
+// them), and DeleteUserTokens, the deletion of a user's tokens that the
+// identity service and the applier of another instance's changes share
+// (research 45, "Events and federation").
+//
 // # Testing
 //
 // The package declares only ports, so it has no tests of its own. The

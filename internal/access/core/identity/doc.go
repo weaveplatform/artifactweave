@@ -36,6 +36,10 @@
 //     transaction that also unlocks every user when locking is turned off.
 //     A refusal is an *accessapi.SecurityPolicyInvalid naming the
 //     descriptor's section; store errors come back unwrapped.
+//   - SetUserActive and DeleteUser: on the transition to disabled, and on
+//     delete, the user's tokens deleted in the same transaction, and
+//     Service.EndSessions queued for the commit of the outermost transaction
+//     (research 45, "Deactivation, deletion and membership change").
 //   - ErrInvalid (with ErrProtected for a change to a built-in principal)
 //     and ErrExists for a refused request; store errors, kernel.ErrNotFound
 //     among them, come back for the handlers to map. The service words an
@@ -66,6 +70,11 @@
 //     admin and anonymous users cannot be deleted.
 //   - A changed or expired password revokes the user's encrypted password,
 //     so a value issued for the old password stops working.
+//   - Tokens are deleted only on the transition to disabled and on delete,
+//     never by a write that leaves the status as it was or enables the
+//     user, and enabling restores none. EndSessions runs once, after the
+//     outermost transaction commits, and never for a write that rolls
+//     back: the sessions it ends are memory and cannot roll back.
 //
 // # References
 //
@@ -94,10 +103,14 @@
 // 1200, its LDAP import (ImportGroup) with LDAP-03 (#1834), and the user name rule and the service's wording of an unknown group
 // or member with issues 1432 and 1433. The descriptor's security policy
 // check and write (security_policy.go) moved here from the module root
-// (DRIFT-03f).
+// (DRIFT-03f). P22 LIFE-02 (#2691) added the token deletion on
+// deactivation and the EndSessions field.
 //
 // # Testing
 //
+//   - active_test.go: TestUnitSetUserActive and
+//     TestUnitDeactivateRevokesOnTransitionOnly (which writes delete
+//     tokens, and when EndSessions runs).
 //   - identity_test.go: TestUnitPutUser, TestUnitPatchUser,
 //     TestUnitLastAdminAndDeletion, TestUnitGroups, TestUnitLocksAndExpiry,
 //     TestUnitPolicies, TestUnitAccessLockPolicy,

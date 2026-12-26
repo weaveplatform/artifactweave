@@ -206,6 +206,15 @@ func (us users) Update(ctx context.Context, u model.User) error {
 		if err := us.s.requireRows(ctx, "user_groups", "name", "group", groups); err != nil {
 			return err
 		}
+		// Read before the UPDATE, in its transaction: the lifecycle
+		// report below is the difference, and a status read after or
+		// outside could miss a concurrent writer's change.
+		var before string
+		err := us.s.Q(ctx).QueryRowContext(ctx,
+			us.s.Dialect().Rebind("SELECT status FROM users WHERE name = ?"), u.Name).Scan(&before)
+		if err != nil {
+			return us.s.Wrap(fmt.Sprintf("update user %q", u.Name), err)
+		}
 		cols := strings.Split(userCols, ", ")[1:]
 		if err := us.s.ExecOne(ctx, fmt.Sprintf("update user %q", u.Name),
 			"UPDATE users SET "+strings.Join(cols, " = ?, ")+" = ? WHERE name = ?",
@@ -215,11 +224,11 @@ func (us users) Update(ctx context.Context, u model.User) error {
 		// Only the memberships that change are written: a kept membership's
 		// row must survive, or the external_memberships row that cascades
 		// from it would go with it on every update.
-		before, err := us.s.memberships(ctx, "user_name", "group_name", []string{u.Name})
+		held, err := us.s.memberships(ctx, "user_name", "group_name", []string{u.Name})
 		if err != nil {
 			return err
 		}
-		for _, g := range before[u.Name] {
+		for _, g := range held[u.Name] {
 			if slices.Contains(groups, g) {
 				continue
 			}
@@ -235,6 +244,7 @@ func (us users) Update(ctx context.Context, u model.User) error {
 				return err
 			}
 		}
+		port.UserStatusChanged(ctx, u.Name, model.UserStatus(before), u.Status)
 		return us.s.changed(ctx, api.IdentityUsers, u.Name, false)
 	})
 }
@@ -257,6 +267,9 @@ func (us users) Delete(ctx context.Context, name string) error {
 		); err != nil {
 			return err
 		}
+		// ExecOne failed above unless a row went, so this reports a
+		// deletion that happened.
+		port.UserDeleted(ctx, name)
 		return us.s.changed(ctx, api.IdentityUsers, name, true)
 	})
 }

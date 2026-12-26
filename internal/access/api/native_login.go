@@ -186,6 +186,17 @@ type NativeLogin interface {
 	// the end (OIDC back-channel logout, research 44 XR-12). match runs under
 	// the service's mutex, so it must do no I/O. It returns how many ended.
 	EndProviderSessions(provider ExternalProvider, match func(SSOSession) bool) int
+	// EndUserSessions ends every browser SSO session of user and deletes
+	// every approval user is signed in to or is entering an MFA code for,
+	// approved ones included: unlike a logout (research 44, XR-12), a
+	// deactivated or deleted user redeems nothing (research 45,
+	// "Deactivation, deletion and membership change"). It asks no provider
+	// to sign out and does no I/O, so the write that calls it never waits
+	// on an identity provider. Names match in any letter case. It returns
+	// how many sessions and approvals it ended. Security does not rest on
+	// it: every use rechecks the user, so a call that never ran leaves
+	// nothing usable.
+	EndUserSessions(user string) int
 	// Poll redeems poll only for its original npm repository. A valid unapproved
 	// request, including concurrent browser work, returns ErrNativePending and is
 	// safe to poll again. Successful redemption rechecks current authority and

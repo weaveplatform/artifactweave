@@ -7,6 +7,7 @@ import (
 	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -510,6 +511,42 @@ func (s *Service) EndSession(ctx context.Context, browser, cookie, csrf, ssoCook
 	// nothing alive here. The adapter logs the failure without provider state.
 	_ = s.d.SSO.SignOut(ctx, snap)
 	return s.d.SSO.LogoutURL(ctx, snap), true, nil
+}
+
+// EndUserSessions implements accessapi.NativeLogin. An approval that is
+// busy is deleted too: its transition in flight then finds the entry gone
+// and answers ErrNativeLogin, as it does when a logout removed it.
+func (s *Service) EndUserSessions(user string) int {
+	if user == "" {
+		// An approval nobody has signed in to has an empty principal.
+		return 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	// Approvals first, so that each is counted once: end cancels the
+	// pending ones of a session and would leave the approved ones, which
+	// stay redeemable after a logout but not here.
+	for d, a := range s.entries {
+		if model.SameUsername(a.principal.Name, user) || model.SameUsername(a.pending.Name, user) {
+			delete(s.entries, d)
+			n++
+		}
+	}
+	for key, bs := range s.sessions {
+		if model.SameUsername(bs.sso.User, user) {
+			s.end(key, true)
+			n++
+		}
+	}
+	// A completion is a sign-in already published and not yet finished in
+	// the browser; finishing it would open a new session.
+	for key, c := range s.completions {
+		if model.SameUsername(c.principal.Name, user) {
+			delete(s.completions, key)
+		}
+	}
+	return n
 }
 
 // EndProviderSessions implements accessapi.NativeLogin.

@@ -35,7 +35,7 @@ const (
 )
 
 func (s SecurityAPI) identity(st Store) *identity.Service {
-	return &identity.Service{Store: st, Hash: s.deps.PasswordHash}
+	return &identity.Service{Store: st, Hash: s.deps.PasswordHash, EndSessions: endSessions(s.deps)}
 }
 
 // plusPrefixes are the security API paths whose user, group and permission

@@ -116,7 +116,10 @@
 // for every user stored before it (research 45, "First sign-in of a
 // provisioned user"). P22 LIFE-01b (#2690) adds the external membership
 // store's Release (external.go), one DELETE over external_memberships that
-// leaves group_members alone.
+// leaves group_members alone. P22 LIFE-03a (#2692): users.Update reads the
+// stored status before its UPDATE and reports a change of it, and
+// users.Delete reports the deletion (port.UserStatusChanged,
+// port.UserDeleted); a lock and an unlock report neither.
 //
 // P37 CLONE-01 (#2395): PrepareClone deletes the token records whose origin is
 // a peer, and TokenFilter.Subjects lists the tokens of any of several

@@ -229,6 +229,11 @@
 // scim.sign_in_provider key) and FederatedUser.SignInPending, the
 // first-sign-in mark a provisioned user carries between instances (research
 // 45, "First sign-in of a provisioned user").
+// P22 LIFE-02 (#2691) adds NativeLogin.EndUserSessions, which ends one
+// user's browser sessions and approvals after a deactivation or a deletion
+// commits; a session of a disabled or deleted user never signs an approval
+// in, whether or not EndUserSessions ran (research 45, "Deactivation,
+// deletion and membership change").
 // P15 KEY-01 (#2080) adds trusted_keys.go: TrustedKeys and TrustedKey, with
 // the API's TrustedKeys field, which KEY-04 (#2096) writes propagated keys
 // through and DIST-03 (#2095) verifies received manifests through.
@@ -244,6 +249,9 @@
 // (#2087) signs bundles and serves keys/pgp through. The module root's
 // TestUnitBundleSigningKeysBinding, TestUnitBundleSigningKeysRefuse and
 // TestUnitBundleSigningKeyJSON test the binding.
+// P22 LIFE-03a (#2692) adds to events.go the topics UserDeactivated,
+// UserReactivated and UserDeleted and their payload UserLifecycleEvent,
+// staged by access/core/lifecycle and delivered by no webhook.
 //
 // # Testing
 //
