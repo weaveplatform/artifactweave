@@ -976,6 +976,61 @@ deletion through the Access or legacy API on the source is covered as a SCIM one
 before this rule a peer kept its own tokens for a deleted user, and they acted for the
 next user of the name.
 
+**The group event (SR-50).** Every write that creates, changes or deletes a group, or
+adds or removes a member, stages one durable module event, `group.changed`, in the
+transaction of the write (P22 owner decision 51) **[I]**. It is keyed by the group name.
+Its payload holds a version, the outcome `committed`, the actor, the group name, the
+change (`created`, `updated`, `deleted`, or `members` for a change of members alone),
+the folded user names added and removed, each list sorted, their counts and, for an
+applied change, the source instance (`applied_from`). It holds no email, description,
+realm attribute, token identifier or secret. Like the user events it is staged by the
+one root-transaction middleware from what the stores report, is not a webhook event
+type, is not federated, and fails the write when it cannot be staged (SR-45 to SR-47).
+A membership change deletes no token and ends no session (SR-43): the event is for
+later consumers and nothing depends on it.
+
+**The writers (SR-51).** Five sources write a group or a membership, and the event
+covers each because the stores report it, not the callers **[I]**:
+
+| Source | Code | Store calls |
+|---|---|---|
+| The Access and legacy APIs, and SCIM | `internal/access/core/identity`: `CreateGroup`, `ReplaceGroup`, `UpdateGroupMembers`, `UpdateUserGroups`, `ImportGroup`, `PutGroup`, `PatchGroup`, `DeleteGroup`, and the user writes `PutUser`, `CreateUser`, `PatchUser`, `DeleteUser`, whose user row carries its groups | group create, update, delete, add and remove members; user create, update, delete |
+| Sign-in group mapping (SAML, OAuth, Crowd, HTTP SSO) | `internal/access/core/federated/mapping.go`, `PublishGroups` | add and remove members |
+| Sign-in user creation, which joins the auto-join groups | `internal/access/core/authn/external.go`, `newExternalUser`; `internal/access/core/authn/directory.go`, `directoryUser` | user create |
+| LDAP group import and synchronisation | `internal/access/core/ldap/sync.go` | group create and update; add and remove members |
+| A change applied from a federated peer | `internal/access/core/identitysync/applier.go`, `writeGroup`, `writeUser`, `remove` | group create, update, delete; user create, update, delete |
+
+The one exclusion is the seed of a new installation (`internal/access/core/authn/seed.go`),
+which creates the group `readers` and the built-in users and stages nothing (P22 ruling
+R25): that is the installation's starting state, not a change to it. No other writer is
+quiet, an applied one included. A user created through the identity service joins every
+auto-join group, the seeded `readers` among them, and so stages one event for each.
+
+**One net event per group (SR-52).** One root transaction stages at most one
+`group.changed` per group, with the net change **[I]**. A member added and removed, or
+removed and added, is in neither list. A group created and deleted stages nothing. A
+group created is `created` whatever else the transaction wrote to it. A group deleted
+is `deleted`, with the members it had before the transaction as removed. A group
+deleted and created again is `updated`, with the difference of its members. An update
+that stores the fields and the members it found stages nothing, so a replayed SCIM or
+legacy PUT is silent; the stores compare the stored fields before they report an
+update, and report only the member rows they inserted or deleted.
+
+**The payload bound (SR-53).** The outbox refuses an event whose payload is over
+64 KiB, and a refused event rolls back its write, so a large group would become
+unwritable. The stager keeps the encoded payload under three quarters of that bound
+**[I]**: when it would be larger, names are dropped from the end of the sorted removed
+list and then from the end of the added list until it fits, and `truncated` is set.
+`added_count` and `removed_count` are always the true counts, and a consumer that
+needs every name reads the group. The outbox bound already applies to the payload
+before its storage envelope, so the quarter left free is a margin chosen here, not a
+need. A synchronisation that changes many groups stages one event per group, each
+bounded so.
+
+**A user's deletion (SR-54).** Deleting a user stages `user.deleted` and, in the same
+transaction, one `group.changed` for each group the user was in, with the user as
+removed (P22 ruling R24) **[I]**.
+
 ## Decision register
 
 | ID | Question | Answer | Class | Source | Consumer |
@@ -1025,6 +1080,11 @@ next user of the name.
 | SR-47 | Who receives them | Internal: not webhook event types, and not federated; each instance stages its own, and an applied write's event names the source instance in `applied_from`, which a forwarding consumer must find empty | Choice | [I] P22 rulings R12 and R26 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03a, LIFE-03b |
 | SR-48 | When removed access stops on a federated peer | No request that starts after the peer has applied the change is served with the removed access; a change held as a conflict is not applied and stages nothing | Choice | [I] P22 ruling R14 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03a, QUA-03 |
 | SR-49 | A peer's own tokens for a user it is told is disabled or deleted | Deleted in the applying transaction with every other token whose subject names the user, on the transition to disabled or on delete, whichever API made the change on the source; a reactivation restores none | Choice | [I] P22 owner decision 48 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03a, QUA-03 |
+| SR-50 | The group event | `group.changed` is staged in the write's transaction, keyed by the group name, with a payload of version, outcome, actor, group name, change (`created`, `updated`, `deleted`, `members`), the sorted folded user names added and removed, their counts, `truncated` and `applied_from`, and no email, description, token identifier or secret; internal and not federated, as the user events are | Choice | [I] P22 owner decision 51, P22 ruling R12 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03b |
+| SR-51 | Which writes stage it | Every write that creates, changes or deletes a group or adds or removes a member, from each of the five sources (the Access and legacy APIs and SCIM; sign-in group mapping; sign-in user creation; LDAP import and synchronisation; a change applied from a peer), because the stores report it; the seed of a new installation alone stages nothing | Choice | [I] P22 owner decision 51, P22 ruling R25 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03b |
+| SR-52 | Netting within one transaction | At most one event per group: a member added and removed is in neither list; created and deleted stages nothing; created wins over updated; deleted wins over everything and lists the members the group had; deleted and created again is `updated`; a write that stores what is stored stages nothing | Choice | [I] P22 owner decision 51 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03b, LIFE-04 |
+| SR-53 | The payload bound | The encoded payload stays under three quarters of the outbox bound of 64 KiB: names are dropped from the end of the removed list, then of the added list, and `truncated` is set; the counts are always true; the quarter is a margin chosen here | Choice | [I] internal/platform/outbox, P22 owner decision 51 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03b |
+| SR-54 | A user's deletion | Stages `user.deleted` and, in the same transaction, one `group.changed` for each group the user was in | Choice | [I] P22 ruling R24 (https://github.com/weaveplatform/artifactweave/issues/2679) | LIFE-03b |
 
 **Reserved rows.** SR-01 to SR-29 SCIM-01; SR-30 to SR-34 LIFE-01a; SR-35 to SR-39 LIFE-01b; SR-40 to SR-44 LIFE-02; SR-45 to SR-49 LIFE-03a; SR-50 to SR-54 LIFE-03b; SR-55 to SR-59 LIFE-04; SR-60 to SR-64 QUA-01; SR-65 to SR-69 QUA-02; SR-70 to SR-74 QUA-03. A ticket adds rows only in its own range, in number order, and a new `##` section of its own before `## Decision register` (LIFE-03b extends LIFE-03a's section instead). Rows are never renumbered.
 

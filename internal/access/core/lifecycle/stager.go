@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
@@ -33,8 +34,9 @@ var _ tx.Middleware = Stager{}.Middleware
 
 // Middleware is a tx.Middleware. It binds a collector to the root
 // transaction, lets the stores report into it while next runs
-// (port.UserStatusChanged, port.UserDeleted), and once next has succeeded
-// stages one event per user, still inside the transaction: a rolled-back
+// (port.UserStatusChanged, port.UserDeleted, port.GroupWritten,
+// port.MembersChanged), and once next has succeeded stages one event per
+// user and one per group, still inside the transaction: a rolled-back
 // transaction stages nothing because next's error returns first, and a
 // staging failure fails the transaction, so no deactivation commits without
 // its event.
@@ -47,8 +49,8 @@ func (s Stager) Middleware(ctx context.Context, next func(context.Context) error
 	if err := next(port.WithLifecycleChanges(ctx, changes)); err != nil {
 		return err
 	}
-	users := changes.Users()
-	if len(users) == 0 {
+	users, groups := changes.Users(), changes.Groups()
+	if len(users)+len(groups) == 0 {
 		return nil
 	}
 	origin, err := instance.EnsureID(ctx, s.Store)
@@ -76,7 +78,62 @@ func (s Stager) Middleware(ctx context.Context, next func(context.Context) error
 			return fmt.Errorf("lifecycle: stage %s for %q: %w", topic, u.User, err)
 		}
 	}
+	// One event per group, never one for several: a consumer keys on the
+	// group, and a large directory synchronisation stays a row per group,
+	// each under the bound below.
+	for _, g := range groups {
+		e := api.GroupChangedEvent{
+			Version: 1, Outcome: "committed", Actor: outbox.ActorFrom(ctx, ""), Group: g.Group, Change: g.Change,
+			Added: g.Added, Removed: g.Removed, AppliedFrom: g.AppliedFrom,
+		}
+		boundMembers(&e)
+		raw, err := json.Marshal(e)
+		if err != nil {
+			return fmt.Errorf("lifecycle: encode %s for %q: %w", api.GroupChanged, g.Group, err)
+		}
+		if err := outbox.Stage(ctx, s.Store.Events(), outbox.Event{Origin: origin, Topic: api.GroupChanged, Key: g.Group, At: at, Payload: raw}); err != nil {
+			return fmt.Errorf("lifecycle: stage %s for %q: %w", api.GroupChanged, g.Group, err)
+		}
+	}
 	return nil
+}
+
+// maxGroupPayload is the encoded size a group.changed payload is kept
+// under. outbox.MaxEventPayload already bounds the payload before its
+// storage envelope, so the quarter left free is a margin and not a need
+// (research 45, SR-53): an event over the outbox bound fails staging and
+// rolls back the write, and no group may become unwritable for its size.
+const maxGroupPayload = outbox.MaxEventPayload * 3 / 4
+
+// boundMembers sets the true counts and, when e would encode over
+// maxGroupPayload, drops names from the end of Removed and then from the
+// end of Added until it fits, setting Truncated. Each list keeps its first
+// names in order.
+func boundMembers(e *api.GroupChangedEvent) {
+	e.AddedCount, e.RemovedCount = len(e.Added), len(e.Removed)
+	if fits(e) {
+		return
+	}
+	added, removed := e.Added, e.Removed
+	e.Truncated = true
+	// keep leaves the first n names, Added's before Removed's, which is the
+	// order the rule above drops them in, reversed.
+	keep := func(n int) {
+		e.Added = added[:min(n, len(added))]
+		e.Removed = removed[:max(0, n-len(added))]
+	}
+	// The size grows with n, and every name does not fit, so the search is
+	// over the counts short of all of them.
+	n := sort.Search(len(added)+len(removed), func(n int) bool {
+		keep(n)
+		return !fits(e)
+	})
+	keep(max(0, n-1))
+}
+
+func fits(e *api.GroupChangedEvent) bool {
+	raw, err := json.Marshal(e)
+	return err == nil && len(raw) <= maxGroupPayload
 }
 
 // userTopic is the event a user's net change stages, empty for none. Only

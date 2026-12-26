@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -180,9 +181,11 @@ func (us users) Create(ctx context.Context, u model.User) error {
 			return err
 		}
 		for _, g := range groups {
-			if _, err := us.s.addMembers(ctx, g, []string{u.Name}); err != nil {
+			added, err := us.s.addMembers(ctx, g, []string{u.Name})
+			if err != nil {
 				return err
 			}
+			port.MembersChanged(ctx, g, added, nil)
 		}
 		return us.s.changed(ctx, api.IdentityUsers, u.Name, false)
 	})
@@ -235,14 +238,17 @@ func (us users) Update(ctx context.Context, u model.User) error {
 			if err := us.s.removeMember(ctx, g, u.Name); err != nil {
 				return err
 			}
+			port.MembersChanged(ctx, g, nil, []string{u.Name})
 		}
 		if err := us.s.writeIdentitySearch(ctx, "users", u.Name); err != nil {
 			return err
 		}
 		for _, g := range groups {
-			if _, err := us.s.addMembers(ctx, g, []string{u.Name}); err != nil {
+			added, err := us.s.addMembers(ctx, g, []string{u.Name})
+			if err != nil {
 				return err
 			}
+			port.MembersChanged(ctx, g, added, nil)
 		}
 		port.UserStatusChanged(ctx, u.Name, model.UserStatus(before), u.Status)
 		return us.s.changed(ctx, api.IdentityUsers, u.Name, false)
@@ -251,6 +257,12 @@ func (us users) Update(ctx context.Context, u model.User) error {
 
 func (us users) Delete(ctx context.Context, name string) error {
 	return projectStore(us).tx(ctx, func(ctx context.Context) error {
+		// Read before the DELETE that takes them: the groups the user
+		// leaves are what the lifecycle report below names.
+		held, err := us.s.memberships(ctx, "user_name", "group_name", []string{name})
+		if err != nil {
+			return err
+		}
 		if _, err := us.s.Exec(
 			ctx,
 			"delete memberships",
@@ -270,6 +282,9 @@ func (us users) Delete(ctx context.Context, name string) error {
 		// ExecOne failed above unless a row went, so this reports a
 		// deletion that happened.
 		port.UserDeleted(ctx, name)
+		for _, g := range held[name] {
+			port.MembersChanged(ctx, g, nil, []string{name})
+		}
 		return us.s.changed(ctx, api.IdentityUsers, name, true)
 	})
 }
@@ -510,11 +525,21 @@ func (gs groups) Create(ctx context.Context, g model.Group) error {
 		if err := gs.s.writeIdentitySearch(ctx, "user_groups", g.Name); err != nil {
 			return err
 		}
-		if _, err := gs.s.addMembers(ctx, g.Name, members); err != nil {
+		added, err := gs.s.addMembers(ctx, g.Name, members)
+		if err != nil {
 			return err
 		}
+		port.GroupWritten(ctx, g.Name, port.GroupCreated)
+		port.MembersChanged(ctx, g.Name, added, nil)
 		return gs.s.groupChanged(ctx, g.Name, false, members)
 	})
+}
+
+// sameGroupFields reports whether a and b store the same row: every field
+// but the members, which are rows of their own.
+func sameGroupFields(a, b model.Group) bool {
+	a.Members, b.Members = nil, nil
+	return reflect.DeepEqual(a, b)
 }
 
 // groupChanged reports a change to the group and to the users whose
@@ -568,6 +593,14 @@ func (gs groups) Update(ctx context.Context, g model.Group) error {
 		if err := gs.s.requireRows(ctx, "users", "name", "user", members); err != nil {
 			return err
 		}
+		// Read before the UPDATE, in its transaction: the UPDATE rewrites
+		// every column whether or not it differs, and a replayed PUT must
+		// report no change of fields.
+		stored, err := scanGroup(gs.s.Q(ctx).QueryRowContext(ctx,
+			gs.s.Dialect().Rebind("SELECT "+groupCols+" FROM user_groups WHERE name = ?"), g.Name))
+		if err != nil {
+			return gs.s.Wrap(fmt.Sprintf("update group %q", g.Name), err)
+		}
 		cols := strings.Split(groupCols, ", ")[1:]
 		if err := gs.s.ExecOne(ctx, fmt.Sprintf("update group %q", g.Name),
 			"UPDATE user_groups SET "+strings.Join(cols, " = ?, ")+" = ? WHERE name = ?",
@@ -579,6 +612,7 @@ func (gs groups) Update(ctx context.Context, g model.Group) error {
 			return err
 		}
 		// Kept memberships stay, as in users.Update.
+		var removed []string
 		for _, u := range before[g.Name] {
 			if slices.Contains(members, u) {
 				continue
@@ -586,13 +620,19 @@ func (gs groups) Update(ctx context.Context, g model.Group) error {
 			if err := gs.s.removeMember(ctx, g.Name, u); err != nil {
 				return err
 			}
+			removed = append(removed, u)
 		}
 		if err := gs.s.writeIdentitySearch(ctx, "user_groups", g.Name); err != nil {
 			return err
 		}
-		if _, err := gs.s.addMembers(ctx, g.Name, members); err != nil {
+		added, err := gs.s.addMembers(ctx, g.Name, members)
+		if err != nil {
 			return err
 		}
+		if !sameGroupFields(stored, g) {
+			port.GroupWritten(ctx, g.Name, port.GroupUpdated)
+		}
+		port.MembersChanged(ctx, g.Name, added, removed)
 		return gs.s.groupChanged(ctx, g.Name, false, symmetricDifference(before[g.Name], members))
 	})
 }
@@ -619,6 +659,8 @@ func (gs groups) Delete(ctx context.Context, name string) error {
 		); err != nil {
 			return err
 		}
+		port.GroupWritten(ctx, name, port.GroupDeleted)
+		port.MembersChanged(ctx, name, nil, members[name])
 		return gs.s.groupChanged(ctx, name, true, members[name])
 	})
 }
@@ -683,6 +725,7 @@ func (gs groups) AddMembers(ctx context.Context, group string, users ...string) 
 		if err != nil {
 			return err
 		}
+		port.MembersChanged(ctx, group, added, nil)
 		for _, u := range added {
 			if err := gs.s.changed(ctx, api.IdentityUsers, u, false); err != nil {
 				return err
@@ -715,6 +758,7 @@ func (gs groups) RemoveMembers(ctx context.Context, group string, users ...strin
 				return err
 			}
 			if n > 0 {
+				port.MembersChanged(ctx, group, nil, []string{u})
 				if err := gs.s.changed(ctx, api.IdentityUsers, u, false); err != nil {
 					return err
 				}
