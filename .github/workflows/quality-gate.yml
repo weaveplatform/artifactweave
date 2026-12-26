@@ -301,7 +301,7 @@ jobs:
     if: (needs.impact.outputs.profile == 'full' || needs.impact.outputs.profile == 'format') && needs.impact.outputs.has_acceptance == 'true'
     runs-on: ubuntu-latest
     # Full coverage compilation and the growing SQL/server acceptance matrix
-    # need headroom; each Go test package still has its own 15-minute deadline.
+    # need headroom; each Go test package still has its own 25-minute deadline.
     # 40 minutes cancelled passing runs on slower runners (#2030), and so did
     # 60: the job takes 34 to 47 minutes on a normal runner and about twice
     # that on a slow one, where it reached the limit with every package passing.
