@@ -10168,7 +10168,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getUserEncryptedPassword",
     "state": "implemented",
-    "contract": "Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials; token authentication is a 400.",
+    "contract": "Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials, its user name and password; token authentication is a 400, and so is any other sign-in, such as a single sign-on header.",
     "handler": "internal/access/adapters/http/tokens.go: SecurityAPI.GetUserEncryptedPassword",
     "direct_calls": [
       "artgen.GetUserEncryptedPassword200TextResponse",

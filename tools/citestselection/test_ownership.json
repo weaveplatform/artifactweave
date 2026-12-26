@@ -450,6 +450,7 @@
       "crowd_login_test.go",
       "crowd_sso_test.go",
       "crowd_test.go",
+      "encrypted_password_test.go",
       "fixture_test.go",
       "gpg_instance_key_test.go",
       "group_events_test.go",
