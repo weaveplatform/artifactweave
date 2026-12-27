@@ -193,6 +193,18 @@ the destroy, `--deleted` requires SAML to answer 404, OAuth to read disabled wit
 provider, and Crowd and HTTP SSO, whose deletes send nothing, to read back as updated, and
 `--secrets` scans the driver's log, the server log and the data directory for either secret.
 
+The required `scim` reference manages two `platform_scim_user` resources and one
+`platform_scim_group`: it proves their lifecycle, not sign-in. The driver applies, then
+applies again with `update` set (the first user's e-mail address changes, which the provider
+answers by replacing the user; the second user is deactivated; the group keeps the first
+user alone), and after each `check-scim.py --check created|updated` reads both users and the
+group through `/access/api/v1/scim/v2` and the Access API, requiring `internal_password_disabled`
+on both users. After an empty plan it imports the users by `username` and the group by `id`
+into a separate state (`-state`, so the default state stays for the shared plan and destroy);
+that plan must exit 0, since neither resource has a write-only attribute. After the destroy,
+`--deleted` requires all six reads to answer 404 and `terraform state list` to print nothing.
+The driver's log `scim.log` holds the checker's output.
+
 The required `trashcan` reference applies pinned `artifactory_trashcan_config` in two
 revisions (off with 3 days, on with 0 days), and after each requires an empty refreshed plan
 and runs `check-trashcan.py`. That script reads the XML descriptor back and checks what a

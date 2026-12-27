@@ -484,6 +484,16 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   reads disabled with no provider, and Crowd and HTTP SSO keep their values, as their
   providers send nothing on delete; no response, log or data file holds either secret.
   This proves the settings, not sign-in, which the tickets above prove.
+- P22 SCIM resource lifecycle, proven with the real Terraform CLI and the pinned provider
+  ([QUA-02](https://github.com/weaveplatform/artifactweave/issues/2696)): the `scim`
+  scenario applies two `platform_scim_user` resources and one `platform_scim_group`,
+  changes them in a second apply (the first user's e-mail address, the second user
+  deactivated, the group reduced to one member), plans empty, imports each by its
+  documented ID (a user by `username`, the group by `id`) into a separate state whose
+  plan is empty, and destroys them, in the Terraform provider conformance job. Each phase
+  reads every resource through the SCIM API and the Access API, and both users have no
+  internal password (owner decision 40). After the destroy every read answers 404 and the
+  state is empty. This proves the stored identities, not sign-in or revocation.
 - SCIM-02: `TestAccSCIMDiscovery` (the four discovery documents against their golden
   copies, on SQLite and PostgreSQL), `TestAccSCIMDiscoveryRefusals` and
   `TestUnitSCIMAuthority` (the `system:identities` check for each of read, write and
@@ -523,8 +533,23 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   `TestAccSCIMGroupsAuthorization` and `TestUnitSCIMGroupsWritesAreAtomic`; and
   `TestAccSCIMProvisioningEndToEnd`, one token across discovery, users and groups
   ([SCIM-05](https://github.com/weaveplatform/artifactweave/issues/2688)).
-- P22: real SCIM provider create/update/group-sync/deactivate flows and resulting access
-  and token revocation checks.
+- P22: the scripted Okta and Microsoft Entra ID provisioning sequences, replays of the
+  requests each provider documents and not evidence from either service (owner decision
+  38), and the access and token revocation that follow them:
+  `TestUnitSCIMStepsCiteTheirSource`, `TestUnitSCIMClientSendsTheSteps` and
+  `TestUnitSCIMClientFailsOnMisuse` (the sequences and the scripted clients),
+  `TestAccSCIMClientUserLifecycle`, `TestAccSCIMClientActiveMapping`,
+  `TestAccSCIMClientGroupPush`, `TestAccSCIMClientGroupIsAuthoritative`,
+  `TestAccSCIMClientRetries`, `TestAccSCIMClientPartialFailure`,
+  `TestAccSCIMClientAdministratorRecovery`, `TestAccSCIMClientAdministratorGroups` and
+  `TestAccSCIMClientScopes` (each scripted client against the server on both stores),
+  and `TestAccSCIMExitProvisionToDeactivate` (exit criterion 1: a scripted client
+  provisions a user and a group, the user signs in through the designated provider and
+  uses a token, a removal from the group ends the group's access on the next request and
+  deletes no token, and a deactivation or deletion refuses the token, the session, the
+  pending approval and a new sign-in on the next request), with `scim.feature`'s scripted
+  scenarios against the running binary
+  ([QUA-01](https://github.com/weaveplatform/artifactweave/issues/2695)).
 
 ## References
 

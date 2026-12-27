@@ -101,6 +101,14 @@
 //     Adapter the router takes, and the settings and optional
 //     Revalidator and SignOuter a test toggles (SetRevision, SetEnabled,
 //     SetAutoCreate, SetUser, SetRevalidator, SetSignOuter, Counts).
+//   - OktaUserSteps, OktaGroupSteps, EntraUserSteps and EntraGroupSteps: the
+//     SCIM requests each provider documents, one SCIMStep per request with
+//     the URL of the page that shows it, and SCIMStepNames and SCIMStepNamed.
+//     Okta documents no user delete and Entra no replacement of a group's
+//     members, so those two sequences lack that step.
+//   - NewOktaSCIM and NewEntraSCIM: a SCIMClient that sends a sequence to a
+//     server with a bearer token and the headers its provider documents
+//     (Do, Run, Requests), and returns each SCIMAnswer unjudged.
 //   - Every fixture but the proxy and the sign-in model: URL, CAPEM,
 //     CertPool and Calls.
 //
@@ -130,6 +138,12 @@
 //     trusted key, so only the issuer check can refuse it.
 //   - The fixtures expose plain types, so test packages import accesstest
 //     and no access internals (decision 0044).
+//   - The SCIM sequences and clients are scripted: replays of the requests
+//     Okta and Microsoft document, not Okta, not Microsoft Entra ID and not
+//     evidence from either service (owner decision 38). A step is written only
+//     if research 45's "Provisioning clients" table records it for that
+//     provider, and a client never validates an answer, retries or sends a
+//     request the table does not show.
 //
 // # References
 //
@@ -153,6 +167,9 @@
 //     https://github.com/weaveplatform/artifactweave/issues/2628, ruling R8
 //     (the SAML hardening the faults cover) and decision 0015
 //     ("Verification"): protocol models stand in for vendor IdPs.
+//   - The SCIM sequences: docs/research/45-scim-provisioning.md, "Provisioning
+//     clients", which records each request with the page it was read from and
+//     the read date (2026-12-23), and owner decision 38.
 //   - The OAuth models' paths: JFrog's OAuth SSO page,
 //     docs.jfrog.com/administration/docs/oauth-sso, "Add a New OAuth
 //     Provider" (read 2026-12-21). Crowd's shapes: Atlassian's "Crowd REST
@@ -244,4 +261,18 @@
 //   - TestUnitFixturesTLS: a client from each fixture's CertPool or CAPEM
 //     verifies it, a client trusting another fixture is refused, and the
 //     request is counted.
+//
+// The scripted SCIM sequences and clients' own tests:
+//
+//   - TestUnitSCIMStepsCiteTheirSource: every step of the four sequences
+//     names an https page on its provider's documentation host, has a method
+//     and a path, uses only the five placeholders and is JSON once they are
+//     substituted; step names are unique and each sequence's names equal the
+//     list written in the test.
+//   - TestUnitSCIMClientSendsTheSteps: each client runs its sequences against
+//     a recording chi server over TLS, and the method, path, query, body and
+//     headers received equal the step after substitution, byte for byte.
+//   - TestUnitSCIMClientFailsOnMisuse: an unsubstituted placeholder, an
+//     unknown variable, a value that needs escaping and a transport error
+//     fail the test, and a status never does.
 package accesstest
