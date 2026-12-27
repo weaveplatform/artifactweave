@@ -993,15 +993,15 @@ No other module changes. Nothing outside `internal/artifacts`, the tests and the
 4. `internal/evidence/api/evidence.go`: `Evidence` (Attach, List, Verify) for governance and the OneModel gateway; `api/events.go`: `EvidenceAttached`.
 5. `internal/evidence/core/model/`: Evidence, Subject, Signer.
 6. `internal/evidence/core/attest.go`, `verify.go` (DSSE), `signers.go`, `subject.go`, `policy.go` (retention, deletion, copy and promotion rules).
-7. `internal/evidence/core/subscribe.go`: subscribes to `artifacts.ItemCopied`, `ItemDeleted`, `releases.Promoted` to apply the evidence policy.
-8. `internal/evidence/core/port/store.go`, `adapters/sql/` with `migrations/{sqlite,postgres,mysql}/0001_evidence.sql`, `adapters/inmem/`, `adapters/storetest/`.
+7. `internal/evidence/core/subscribe.go`: subscribes to the `artifact.copied`, `artifact.moved`, `artifact.deleted`, `artifact.deployed`, `build.deleted` and `repository.deleted` topics of `internal/artifacts/api/events.go` to apply the evidence policy.
+8. `internal/evidence/core/port/store.go`, `adapters/sql/` with `migrations/{sqlite,postgres}/0001_evidence.sql`, `adapters/inmem/`, `adapters/storetest/`.
 9. `internal/evidence/adapters/http/strict_evidence.go`: implements the generated interface.
 10. `internal/app/modules.go`: construct the module; `internal/app/router.go`: mount its strict server.
-11. `internal/layout/layout_test.go`: add `evidence` to `modules`.
-12. `internal/gateway/onemodel/evidence.go` (when P26 lands): the evidence subgraph resolver over `evidence/api`.
+11. `internal/layout/imports_test.go`: `modules` already lists `evidence`.
+12. `internal/gateway/onemodel/evidence.go`: the evidence queries over `evidence/api`; P26 adds the other services.
 13. `test/server/evidence/`, `test/acceptance/features/evidence.feature`, inventory and ownership files.
 
-No existing module's `core/` changes. `artifacts` gains nothing; evidence
+`artifacts/api` gains a port that writes and removes the files under `.evidence/`; evidence
 hears about copies and deletes through events.
 
 ## Package mapping

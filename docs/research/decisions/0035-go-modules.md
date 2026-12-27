@@ -4,7 +4,7 @@ Status: Accepted (2026-12-14)
 
 Implementation status (2026-12-14): **implemented in P7 (Done 2026-10-19)** ([Build status](../../implementation/plan.md#build-status)).
 Remote source reads were implemented in P9 (Done 2026-10-22, [P9 sign-off](../../testing/phase9-signoff.md)). For virtual behaviour delivered in P10, the Build status reads “Implementation delivered; qualification in progress” ([P10 sign-off](../../testing/phase10-signoff.md)).
-P19 owns the outstanding Artifactory comparisons on [#216](https://github.com/weaveplatform/artifactweave/issues/216), and P28 owns checksum-database proxying and VCS-backed resolution, with P33 sharing the VCS transport.
+P19 owns the outstanding Artifactory comparisons on [#216](https://github.com/weaveplatform/artifactweave/issues/216), and P23 owns checksum-database proxying and P28 VCS-backed resolution, with P33 sharing the VCS transport.
 
 Checked against: **Artifactory 7.161.32** on 2026-10-17 ([research 26 section 8](../26-go-modules.md#8-artifactory-7x-check), [#341](https://github.com/weaveplatform/artifactweave/issues/341)); audited against KB, Jira and client sources on 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
 
@@ -222,7 +222,8 @@ any JFrog source says so, so the claim is **[I]**. Departing from it is DV-039 i
 **Plain-text errors.** The go command shows an error's body only when it is plain text
 (R26 1.1).
 
-**The checksum database.** The sumdb proxy remains planned in P28. The go command
+**The checksum database.** The sumdb proxy remains planned, in P23
+([research 46](../46-evidence.md)). The go command
 takes any answer other than 200, 404 or 410 to its probe as the database being unavailable
 and fails (R26 2), so a 401 to an anonymous probe would break every lookup.
 
@@ -296,7 +297,7 @@ behavior and direct remote class gates in this ADR are unchanged.
 
 ## Owned follow-up
 
-P28 owns sumdb supported/lookup/latest/tile proxying and caching, and VCS-backed
+P23 owns sumdb supported/lookup/latest/tile proxying and caching, and P28 VCS-backed
 module resolution, including `go-import` policy and private-provider/subgroup
 handling. These depend on P9/P10; VCS machinery is shared with P33. Native exits
 must verify modules with a trusted checksum database, immutable archives, private

@@ -183,7 +183,7 @@ REST operation it calls. A recommended replacement does not erase the original
 | Contract | Phase | Plan |
 |---|---|---|
 | OneModel gateway, and the `catalog`, `stored-packages` and `platform-federation` subgraphs | P26 | [plan](../implementation/plan.md) § P26, task 4 |
-| `evidence` subgraph | P23, with the P26 gateway | plan § P23 |
+| `evidence` queries, and the endpoint that serves them | P23; P26 extends the endpoint into the gateway | plan § P23; [research 46](46-evidence.md) |
 | `release-lifecycle-management` subgraph | P24, with the P26 gateway | plan § P24 |
 | `apptrust` subgraph | P25, with the P26 gateway | plan § P25 |
 | JFrog MCP Server toolsets and tools | P40 | plan § P40; a tool's underlying product keeps its own phase |

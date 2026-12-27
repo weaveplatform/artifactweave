@@ -53,7 +53,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P20 Contract coverage | Skipped (2026-12-21) | No further work is planned. Merged before the skip: OpenAPI 3.1.0 specs with oapi-codegen v2.9.0 clients, every flat operation driven through its generated client, and five product fixes; the capability inventory was built and then removed (#2607) |
 | P21 Browser and enterprise authentication | Qualified on merged main | Every ID, SAML, OAUTH, CRWD, HSSO and QUA task is merged. [Qualification record](p21-qualification.md) · [run 51380579662](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662) on `main` at `06899ba6f`, accepted by the maintainer in place of the local `make gate` |
 | P22 SCIM and identity lifecycle | Implemented | Every task but QUA-03 is merged: the sixteen SCIM operations, group reconciliation, deactivation and revocation, and the scripted Okta and Entra clients and the Terraform resources that prove them. The maintainer dropped QUA-03, so there is no qualification record or dispatched full run. [Operator guide](../operations/scim.md) · baseline [#2679](https://github.com/weaveplatform/artifactweave/issues/2679) |
-| P23 Evidence and provenance | Not started | Attestations, verification, signing-key APIs and subject lifecycle |
+| P23 Evidence and provenance | Not started | Attestations, verification, evidence queries over GraphQL, signing-key APIs, npm, Go and PyPI signature data, and subject lifecycle |
 | P24 Lifecycle and release bundles v2 | Not started | Stages, immutable releases, promotion, v2 distribution and cleanup |
 | P25 AppTrust and policy governance | Not started | Applications, versions, binding, approvals and Unified Policy |
 | P26 Security scanning and intelligence | Not started | Xray, SBOM, vulnerability/license analysis, Catalog/OneModel and reports |
@@ -2100,8 +2100,13 @@ The backlog's baseline issue records the owner decisions and rulings in full.
    builds, packages, releases and applications; define immutable payloads and allowed mutation.
 2. Implement attestation upload/retrieval/query, DSSE/signature verification, trusted signer
    policy, key publication/rotation and the package-signing administration APIs still stubbed.
+   Serve the evidence queries of the OneModel GraphQL endpoint, which `jf evd get`, `jf evd
+   verify` and the Skills and Agent Plugins installs read; P26 adds the other services.
 3. Define permission filtering, retention, deletion, replication and archive behavior, and
-   capture native JFrog evidence and standards-based provenance workflows.
+   capture native JFrog evidence and standards-based provenance workflows. [Research
+   46](../research/46-evidence.md) holds the captures.
+4. Serve npm attestations through local, remote and virtual repositories, the Go checksum
+   database through remotes, and PyPI provenance from remotes. P28 owns the other formats.
 
 **Exit criteria**
 - A signed attestation is published, verified and retrieved for its exact subject; tampered
@@ -2163,7 +2168,8 @@ integration closes; scanning foundations can proceed independently.
    license analysis, scan jobs, policies/watches/violations, ignore decisions and reports.
 3. Integrate artifact/build/release scanning, `trigger_xray_scan`, native `jf scan`/`audit`
    workflows, Terraform resources and the AppTrust security-input contract.
-4. Implement the OneModel GraphQL gateway and subject/subgraph contracts for stored packages,
+4. Extend the OneModel GraphQL endpoint, whose evidence queries P23 serves, into the gateway
+   and subject/subgraph contracts for stored packages,
    Catalog, Evidence, releases, AppTrust and Grid, with schema-version, permission and
    partial-error behavior. Keep the service-specific data owners and client/MCP consumers explicit.
 
@@ -2206,7 +2212,8 @@ requires P26/P27. Independent client and signing work may land earlier.
 
 **Tasks**
 1. Complete npm ECDSA signing/key discovery and native signature verification (#362), npm
-   audit proxy/API behavior, Go checksum-database proxying and VCS-backed module remotes.
+   audit proxy/API behavior and VCS-backed module remotes. P23 owns Go checksum-database
+   proxying.
 2. Inventory and implement remaining NuGet v2/client queries and private-index PyPI XML-RPC
    search, and capture/implement the legacy `/api/pypi/<repo>/packages/<path>` alias or
    prove its replacement and migration. Add native nuget.exe/JFrog/Chocolatey/PowerShell coverage, and resolve or retain
@@ -2221,7 +2228,8 @@ requires P26/P27. Independent client and signing work may land earlier.
    system-property surface (#1904), and P36 migration support. P9/P10 retain remote NuGet signatures
    and other upstream/class behavior; these must be checked in their own exits.
 5. Research and deliver the target npm stage/token/profile/legacy-search contracts and
-   trusted-publishing/provenance integration with P21/P23. Implement Terraform state-version
+   trusted-publishing integration with P21/P23. Decide on demand which of RubyGems, Conda, Pub,
+   Swift, Ansible, p2 and Conan signatures and attestations to serve. Implement Terraform state-version
    outputs and registry details/latest-download/search/listing contracts, and resolve the
    explicitly owned cloud/runs/configuration/variables/projects/tags
    contracts, including a named execution-service dependency for any retained remote-run
