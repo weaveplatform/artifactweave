@@ -1120,6 +1120,12 @@ func (s SecurityAPI) revokeLegacyToken(w http.ResponseWriter, r *http.Request) {
 // authenticated using a clear-text password"). An empty TokenID does not
 // say that: without this refusal a user with no password was issued a
 // value that Basic then refused, a stored secret nothing could use (#2733).
+//
+// A password login is not enough either. A directory proves an LDAP or
+// Crowd user's password, and such a user stores none: Basic accepts an
+// encrypted password only for a user whose internal password is set and
+// in use, so the same test decides here whether one is issued. 7.x
+// documents nothing for a directory user [I].
 func (s SecurityAPI) GetUserEncryptedPassword(
 	ctx context.Context,
 	_ artgen.GetUserEncryptedPasswordRequestObject,
@@ -1140,6 +1146,14 @@ func (s SecurityAPI) GetUserEncryptedPassword(
 	}
 	if !p.Password {
 		return nil, httpkit.BadRequestf("The encrypted password needs a password login")
+	}
+	u, err := t.deps.Store.Users().Get(ctx, model.FoldUsername(p.Name))
+	switch {
+	case errors.Is(err, kernel.ErrNotFound), err == nil && (len(u.PasswordHash) == 0 || u.InternalPasswordDisabled):
+		// Not found: a transient directory user, who stores nothing at all.
+		return nil, httpkit.BadRequestf("The encrypted password needs a user with an internal password")
+	case err != nil:
+		return nil, t.internalError(ctx, "encrypted password user", err)
 	}
 	secret, err := svc.EncryptedPassword(ctx, p.Name)
 	if err != nil {

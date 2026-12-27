@@ -12555,7 +12555,7 @@ type ClientInterface interface {
 
 	// GetUserEncryptedPassword Get an encrypted form of the caller's password
 	//
-	// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials, its user name and password; token authentication is a 400, and so is any other sign-in, such as a single sign-on header.
+	// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials, its user name and password; token authentication is a 400, and so is any other sign-in, such as a single sign-on header. A user whose password a directory proves (LDAP or Crowd) and who has no internal password is a 400 as well.
 	//
 	// Corresponds with GET /api/security/encryptedPassword (the `GetUserEncryptedPassword` operationId).
 	//
@@ -19478,7 +19478,7 @@ func (c *Client) SetPasswordExpirationPolicy(ctx context.Context, body SetPasswo
 
 // GetUserEncryptedPassword Get an encrypted form of the caller's password
 //
-// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials, its user name and password; token authentication is a 400, and so is any other sign-in, such as a single sign-on header.
+// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials, its user name and password; token authentication is a 400, and so is any other sign-in, such as a single sign-on header. A user whose password a directory proves (LDAP or Crowd) and who has no internal password is a 400 as well.
 //
 // Corresponds with GET /api/security/encryptedPassword (the `GetUserEncryptedPassword` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -43657,7 +43657,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetUserEncryptedPasswordWithResponse Get an encrypted form of the caller's password
 	//
-	// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials, its user name and password; token authentication is a 400, and so is any other sign-in, such as a single sign-on header.
+	// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials, its user name and password; token authentication is a 400, and so is any other sign-in, such as a single sign-on header. A user whose password a directory proves (LDAP or Crowd) and who has no internal password is a 400 as well.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -87948,7 +87948,7 @@ func (c *ClientWithResponses) SetPasswordExpirationPolicyWithResponse(ctx contex
 
 // GetUserEncryptedPasswordWithResponse Get an encrypted form of the caller's password
 //
-// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials, its user name and password; token authentication is a 400, and so is any other sign-in, such as a single sign-on header.
+// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials, its user name and password; token authentication is a 400, and so is any other sign-in, such as a single sign-on header. A user whose password a directory proves (LDAP or Crowd) and who has no internal password is a 400 as well.
 //
 // Returns a wrapper object for the known response body format(s).
 //

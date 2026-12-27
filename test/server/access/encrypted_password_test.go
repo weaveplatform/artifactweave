@@ -7,6 +7,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/pkg/containertest"
 )
 
 // TestAccEncryptedPasswordNeedsPasswordLogin: a user with no password, whom
@@ -49,6 +50,51 @@ func TestAccEncryptedPasswordNeedsPasswordLogin(t *testing.T) {
 		// The user is still signed in by the header afterwards.
 		if again := w.proxied(name, "/artifactory/api/repositories"); again.Code != http.StatusOK {
 			t.Fatalf("after the refusal the header signs in %d", again.Code)
+		}
+	})
+}
+
+// TestAccEncryptedPasswordNeedsInternalPassword: a user whose password a
+// directory proves, LDAP's or Crowd's, signs in with a user name and
+// password and is still refused an encrypted password, and none is stored
+// (#2733). Such a user stores no password, and Basic accepts an encrypted
+// password only for a user whose internal password is set, so the value
+// could never be used. The sign-in itself keeps working afterwards.
+func TestAccEncryptedPasswordNeedsInternalPassword(t *testing.T) {
+	ep := containertest.OpenLDAP(t)
+	accesstest.SeedDirectory(t, ep)
+	eachBackend(t, func(t *testing.T, backend string) {
+		for name, tc := range map[string]struct{ provider, password string }{
+			"ldap":  {firstLDAP, accesstest.Alice.Password},
+			"crowd": {firstCrowd, firstCrowdPassword},
+		} {
+			t.Run(name, func(t *testing.T) {
+				w := newFirstSignIn(t, backend, tc.provider, &ep, tc.provider)
+				w.provision(firstUser)
+				if !w.signIn(tc.provider, firstUser) {
+					t.Fatalf("the directory did not sign the provisioned user in: %d %s", w.last.Code, w.last.Body)
+				}
+				if u := w.stored(firstUser); len(u.PasswordHash) != 0 {
+					t.Fatalf("the user stores a password: %+v", u)
+				}
+				creds := basic(firstUser, tc.password)
+				rec := do(t, w.h, http.MethodGet, encryptedPath, creds, "")
+				if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "needs a user with an internal password") {
+					t.Fatalf("encryptedPassword for a directory user: %d %s", rec.Code, rec.Body)
+				}
+				stored, _, err := w.rt.Store.Tokens().List(
+					t.Context(), accesstest.TokenFilter{Purpose: "encrypted_password"}, kernel.Page{Limit: 100},
+				)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(stored) != 0 {
+					t.Fatalf("the refused request stored the encrypted passwords %+v", stored)
+				}
+				if again := do(t, w.h, http.MethodGet, "/artifactory/api/repositories", creds, ""); again.Code != http.StatusOK {
+					t.Fatalf("after the refusal the directory signs in %d", again.Code)
+				}
+			})
 		}
 	})
 }
