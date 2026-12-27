@@ -48,22 +48,37 @@ type staged struct {
 	Raw        string
 }
 
-// take returns the user lifecycle events staged since the last take.
-func (w *world) take() []staged {
+// fresh returns the events staged since the last read, of every topic.
+func (w *world) fresh() []outbox.Event {
 	w.t.Helper()
 	events, _, err := w.db.Events().Next(w.t.Context(), w.origin, consumer, kernel.MaxLimit)
 	if err != nil {
 		w.t.Fatal(err)
 	}
+	if len(events) == kernel.MaxLimit {
+		w.t.Fatal("the event stream is longer than one read")
+	}
+	out := events[w.read:]
+	w.read = len(events)
+	return out
+}
+
+// take returns the user lifecycle events staged since the last read. A
+// group.changed is passed over: a user in a group stages those too, and
+// they are takeGroups' to judge.
+func (w *world) take() []staged {
+	w.t.Helper()
 	var out []staged
-	for _, e := range events[w.read:] {
+	for _, e := range w.fresh() {
+		if e.Topic == api.GroupChanged {
+			continue
+		}
 		s := staged{Topic: e.Topic, Key: e.Key, Raw: string(e.Payload)}
 		if err := json.Unmarshal(e.Payload, &s.Facts); err != nil {
 			w.t.Fatal(err)
 		}
 		out = append(out, s)
 	}
-	w.read = len(events)
 	return out
 }
 

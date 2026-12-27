@@ -140,6 +140,10 @@ func TestUnitCrowdClientFaults(t *testing.T) {
 	})
 
 	t.Run("unavailable", func(t *testing.T) {
+		// The later subtests share this model: a failure under a fault must
+		// not leave it faulty for them and bury the first failure under
+		// their timeouts (#2729).
+		defer m.Fault(accesstest.CrowdHealthy)
 		wrongApp := snap
 		wrongApp.Password, wrongApp.Revision = "not-the-application-password", "r-wrong"
 		calls := map[string]func(crowd.Snapshot) error{
@@ -182,7 +186,6 @@ func TestUnitCrowdClientFaults(t *testing.T) {
 			unavailableErr(t, "malformed "+name, err)
 			errs = append(errs, err)
 		}
-		m.Fault(accesstest.CrowdHealthy)
 	})
 
 	t.Run("bounds", func(t *testing.T) {

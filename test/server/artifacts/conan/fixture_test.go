@@ -22,7 +22,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
-	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	"github.com/weaveplatform/artifactweave/test/server/support"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
@@ -105,18 +104,14 @@ func conanTestArchiveEntries(t *testing.T, entries map[string]string) string {
 	return support.TarGz(t, entries)
 }
 
-// seedTokens gives db an instance identity and returns a token service over
-// it. The root fixture of the same name also seeds the token records that
+// seedTokens makes sure db has an instance identity and returns a token
+// service over it. The root fixture of the same name also seeds the token records that
 // the status tables address and returns their secrets; no test here reads
 // them, so the second result is always nil.
 func seedTokens(t *testing.T, db harness.Store) (*token.Service, map[string]string) {
 	t.Helper()
 	ctx := context.Background()
-	if err := db.Instance().Init(ctx, instance.InstanceIdentity{
-		InstanceID: "jfrt@01234567-89ab-4cde-8f01-23456789abcd", ProtocolVersion: 1,
-	}); err != nil {
-		t.Fatal(err)
-	}
+	support.SeedIdentity(t, db)
 	tokens, err := token.New(ctx, db, token.Options{KeyBits: 1024})
 	if err != nil {
 		t.Fatal(err)

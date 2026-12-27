@@ -21,6 +21,14 @@ type lifecycle struct {
 	session *ssoBrowser
 	token   map[string]string
 	never   int
+	// sent is every SCIM request the steps sent, in order, for the replay.
+	sent []lifecycleRequest
+}
+
+// lifecycleRequest is one SCIM request of the scenario and its answer.
+type lifecycleRequest struct {
+	method, path, body string
+	status             int
 }
 
 // send is the one place a step sends a SCIM request, so a caller that
@@ -28,6 +36,37 @@ type lifecycle struct {
 func (l *lifecycle) send(method, path, body string, want int) {
 	l.t.Helper()
 	scimOK(l.t, l.h, method, path, l.scim, body, want)
+	l.sent = append(l.sent, lifecycleRequest{method, path, body, want})
+}
+
+// replayed is step 6: a provisioning client that lost every answer sends
+// each request of steps 1 to 5 again, in order. A create answers 409 now
+// and every other request as it did (research 45, "Replay, concurrency and
+// conflicts"), and the users, the group and its members end as the first
+// pass left them: one user of each name, signed in once and not pending
+// again, in the group it was in.
+func (l *lifecycle) replayed(t *testing.T) {
+	t.Helper()
+	if len(l.sent) != 8 {
+		t.Fatalf("steps 1 to 5 sent %d SCIM requests, want the 8 the replay repeats", len(l.sent))
+	}
+	users, groups := []string{lifeUser, lifeOther}, []string{lifeReaders, "readers"}
+	first := scimStored(t, l.rt, users, groups)
+	for _, r := range l.sent {
+		want := r.status
+		if r.method == http.MethodPost {
+			want = http.StatusConflict
+		}
+		if rec := scimCall(t, l.h, r.method, r.path, l.scim, r.body); rec.Code != want {
+			t.Fatalf("the repeat of %s %s answered %d, want %d: %s", r.method, r.path, rec.Code, want, rec.Body)
+		}
+	}
+	if second := scimStored(t, l.rt, users, groups); second != first {
+		t.Fatalf("the second pass left:\n%s\nthe first:\n%s", second, first)
+	}
+	if u, err := l.rt.Store.Users().Get(t.Context(), lifeUser); err != nil || u.SignInPending || u.LastLoggedIn.IsZero() {
+		t.Fatalf("after the replay the user is %+v, %v", u, err)
+	}
 }
 
 func (l *lifecycle) read() int {
@@ -129,9 +168,9 @@ func (l *lifecycle) reactivated() {
 }
 
 // TestAccSCIMLifecycleEndToEnd is the integrated scenario of the lifecycle
-// epic, steps 1 to 5, on one server: it can fail after every proof of one
+// epic, steps 1 to 6, on one server: it can fail after every proof of one
 // rule passes alone (research 45, "Deactivation, deletion and membership
-// change").
+// change"). Step 6, the replay, is a subtest so its result is named.
 func TestAccSCIMLifecycleEndToEnd(t *testing.T) {
 	eachBackend(t, func(t *testing.T, backend string) {
 		l := &lifecycle{firstSignIn: newFirstSignInWith(t, backend, firstOptions{setting: firstSAML, kinds: []string{firstSAML, firstOAuth}})}
@@ -140,5 +179,6 @@ func TestAccSCIMLifecycleEndToEnd(t *testing.T) {
 		l.removedFromGroup()
 		l.deactivated()
 		l.reactivated()
+		t.Run("replay", l.replayed)
 	})
 }

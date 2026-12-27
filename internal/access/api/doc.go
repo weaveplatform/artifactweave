@@ -252,6 +252,8 @@
 // P22 LIFE-03a (#2692) adds to events.go the topics UserDeactivated,
 // UserReactivated and UserDeleted and their payload UserLifecycleEvent,
 // staged by access/core/lifecycle and delivered by no webhook.
+// P22 LIFE-03b (#2693) adds the topic GroupChanged, its payload
+// GroupChangedEvent and the GroupChange* values of its Change field.
 //
 // # Testing
 //

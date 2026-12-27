@@ -2,10 +2,13 @@ package accesstest
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -210,5 +213,53 @@ func TestUnitCrowdModel(t *testing.T) {
 	// again on a fresh connection.
 	if got := c.Calls("config/cookie"); got < 8 || got > 9 {
 		t.Errorf("Calls(config/cookie) = %d, want 8 or 9", got)
+	}
+}
+
+// TestUnitCrowdSlowNeverAnswersAClientThatLeft: a client that gives up on
+// a slow Crowd is answered nothing. The client here ends its side of the
+// TLS connection and keeps reading, which is the moment between a real
+// client's close alert and its socket close, held open: an empty 200
+// written then would be read as Crowd's success by a call that needs no
+// body, such as a session validation (#2729).
+func TestUnitCrowdSlowNeverAnswersAClientThatLeft(t *testing.T) {
+	c := StartCrowd(t, CrowdOptions{AppName: "artifactweave", AppPassword: "app-secret"})
+	c.Fault(CrowdSlow)
+	u, err := url.Parse(c.URL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, request := range []string{
+		"DELETE /crowd" + crowdBase + "session/any HTTP/1.1\r\nHost: " + u.Host + "\r\n\r\n",
+		"POST /crowd" + crowdBase + "session/any HTTP/1.1\r\nHost: " + u.Host + "\r\nContent-Length: 2\r\n\r\n{}",
+	} {
+		dialer := tls.Dialer{Config: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: c.CertPool()}}
+		conn, err := dialer.DialContext(t.Context(), "tcp", u.Host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		secure := conn.(*tls.Conn) //nolint:forcetypeassert // tls.Dialer's documented type
+		if _, err := io.WriteString(secure, request); err != nil {
+			t.Fatal(err)
+		}
+		if err := secure.CloseWrite(); err != nil {
+			t.Fatal(err)
+		}
+		// Far below CrowdSlowDelay: a model that still held the request
+		// would fail here and not after a minute.
+		if err := secure.SetReadDeadline(time.Now().Add(20 * time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		answer, err := io.ReadAll(secure)
+		_ = secure.Close()
+		if len(answer) != 0 {
+			t.Fatalf("a client that left was answered %q", answer)
+		}
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Fatal("the model held the connection of a client that left")
+		}
+	}
+	if got := c.Calls("session/{token}"); got != 2 {
+		t.Fatalf("Calls(session/{token}) = %d, want 2", got)
 	}
 }

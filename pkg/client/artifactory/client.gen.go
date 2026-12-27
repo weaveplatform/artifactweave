@@ -12555,7 +12555,7 @@ type ClientInterface interface {
 
 	// GetUserEncryptedPassword Get an encrypted form of the caller's password
 	//
-	// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials; token authentication is a 400.
+	// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must sign in with its user name and internal password. Token authentication is a 400, and so is a sign-in that a directory (LDAP or Crowd) or a single sign-on provider proved.
 	//
 	// Corresponds with GET /api/security/encryptedPassword (the `GetUserEncryptedPassword` operationId).
 	//
@@ -19478,7 +19478,7 @@ func (c *Client) SetPasswordExpirationPolicy(ctx context.Context, body SetPasswo
 
 // GetUserEncryptedPassword Get an encrypted form of the caller's password
 //
-// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials; token authentication is a 400.
+// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must sign in with its user name and internal password. Token authentication is a 400, and so is a sign-in that a directory (LDAP or Crowd) or a single sign-on provider proved.
 //
 // Corresponds with GET /api/security/encryptedPassword (the `GetUserEncryptedPassword` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -43657,7 +43657,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetUserEncryptedPasswordWithResponse Get an encrypted form of the caller's password
 	//
-	// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials; token authentication is a 400.
+	// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must sign in with its user name and internal password. Token authentication is a 400, and so is a sign-in that a directory (LDAP or Crowd) or a single sign-on provider proved.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -87948,7 +87948,7 @@ func (c *ClientWithResponses) SetPasswordExpirationPolicyWithResponse(ctx contex
 
 // GetUserEncryptedPasswordWithResponse Get an encrypted form of the caller's password
 //
-// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials; token authentication is a 400.
+// Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must sign in with its user name and internal password. Token authentication is a 400, and so is a sign-in that a directory (LDAP or Crowd) or a single sign-on provider proved.
 //
 // Returns a wrapper object for the known response body format(s).
 //
