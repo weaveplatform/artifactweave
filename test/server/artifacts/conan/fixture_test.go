@@ -105,16 +105,18 @@ func conanTestArchiveEntries(t *testing.T, entries map[string]string) string {
 	return support.TarGz(t, entries)
 }
 
-// seedTokens gives db an instance identity and returns a token service over
-// it. The root fixture of the same name also seeds the token records that
+// seedTokens makes sure db has an instance identity and returns a token
+// service over it. The root fixture of the same name also seeds the token records that
 // the status tables address and returns their secrets; no test here reads
 // them, so the second result is always nil.
 func seedTokens(t *testing.T, db harness.Store) (*token.Service, map[string]string) {
 	t.Helper()
 	ctx := context.Background()
-	if err := db.Instance().Init(ctx, instance.InstanceIdentity{
-		InstanceID: "jfrt@01234567-89ab-4cde-8f01-23456789abcd", ProtocolVersion: 1,
-	}); err != nil {
+	// The item world has already written a group membership, and that
+	// write staged group.changed under an identity created for it (#2693):
+	// a fixed identity set here would conflict with it. Keep whichever the
+	// store holds, as startup does; no test here reads the identifier.
+	if err := instance.EnsureInstance(ctx, db); err != nil {
 		t.Fatal(err)
 	}
 	tokens, err := token.New(ctx, db, token.Options{KeyBits: 1024})

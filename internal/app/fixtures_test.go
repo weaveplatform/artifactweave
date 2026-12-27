@@ -106,6 +106,10 @@ func newItemWorld(t *testing.T, anonymous bool, tune ...func(*RouterConfig)) *it
 	ctx := context.Background()
 	db := inmem.New()
 	cheapSeed(t, db)
+	// Before reader joins a group below: that write stages group.changed,
+	// which would otherwise create an identity of its own and leave a tune
+	// that seeds the fixture's no identity to set (#2693).
+	seedFixtureIdentity(t, db)
 	hash := cheapHash
 	for _, u := range []accesstest.User{
 		{Name: "reader", PasswordHash: hash, Groups: []string{authn.ReadersGroup}},
