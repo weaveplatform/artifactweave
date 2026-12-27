@@ -17,7 +17,7 @@ Claims not confirmed against a primary source are marked *(unverified)*.
 P4 and the OIDC follow-up implement the local identity, token and permission flows
 described here. P12 implements LDAP connections, bind and group synchronization
 (#1832–#1834) and the broader system descriptor. Human/browser login,
-SAML, Crowd, HTTP-SSO and MFA belong to P21; SCIM provisioning and lifecycle belong to P22.
+SAML, Crowd, HTTP-SSO and MFA belong to P21; P22 delivered SCIM provisioning and lifecycle.
 Their wire inventories below describe target contracts, not working handlers. Current
 stub responses and all remaining owners are tracked in the
 [capability roadmap](../implementation/capability-roadmap.md) and the
@@ -1544,7 +1544,7 @@ Commercial tier and hosting restrictions do not remove capabilities from scope. 
 Federation and Grid/topology belong to P14, with external adapters in P37; release-bundle
 permissions belong to P15/P24; log shipping belongs to P38; Mission Control, MyJFrog and
 bridge integrations belong to P40; Curation belongs to P27. Their current stub or absent
-routes remain unfinished work. SAML, Crowd and HTTP-SSO are P21, and SCIM is P22. Provider
+routes remain unfinished work. P21 delivered SAML, Crowd and HTTP-SSO, and P22 delivered SCIM. Provider
 access needed to prove a hosted integration is a recorded phase dependency, never a
 successful local imitation of a vendor-owned operation.
 

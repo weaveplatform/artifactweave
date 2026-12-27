@@ -74,9 +74,9 @@ when its first implementation is in an earlier phase.
 
 | Capability / gap | Current boundary | Owning phase |
 |---|---|---|
-| Browser approval, npm web login, Terraform `login.v1` and PKCE (#262) | Delivered in P21: local password, SAML, OAuth and Crowd sign-in approve both clients ([record](p21-qualification.md)); qualification pending the dispatched run | P21 |
-| SAML, human OIDC/OAuth, Crowd, HTTP-SSO, session/MFA and trusted-proxy policy | Delivered in P21 through native-login approval; groups are add-only and OAuth maps permissions only. Qualification pending the dispatched run ([record](p21-qualification.md)) | P21 |
-| SCIM user/group provisioning, lifecycle, deactivation and session/token revocation | Generated endpoints remain unimplemented; SCIM is useful independently of a web UI | P22 |
+| Browser approval, npm web login, Terraform `login.v1` and PKCE (#262) | Delivered in P21: local password, SAML, OAuth and Crowd sign-in approve both clients; qualified on merged main ([record](p21-qualification.md)) | P21 |
+| SAML, human OIDC/OAuth, Crowd, HTTP-SSO, session/MFA and trusted-proxy policy | Delivered in P21 through native-login approval; groups are add-only and OAuth maps permissions only. Qualified on merged main ([record](p21-qualification.md)) | P21 |
+| SCIM user/group provisioning, lifecycle, deactivation and session/token revocation | Delivered in P22: the sixteen SCIM operations, group reconciliation, and revocation of tokens, sessions and approvals on deactivation and deletion. Okta and Entra client evidence is scripted, not from either hosted service; the Terraform provider runs for real. No separate qualification was run ([operator guide](../operations/scim.md)) | P22 |
 | Evidence, attestations, provenance, signature verification and signing-key APIs | Key storage and some package signing exist; full Evidence service does not | P23 |
 | Lifecycle, stages, release bundles v2, promotion, distribution and bundle cleanup | Product prefix/selected generated stubs; stages/lifecycle Access resources lack routes | P24 |
 | AppTrust applications/versions/package binding, Application Admin roles, Unified Policy, approvals and evaluations | Prefix stub or absent contract; no working governance engine | P25 |
