@@ -1084,10 +1084,40 @@ func (in *Instance) proxyThroughEgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	descriptor := fmt.Sprintf("proxies:\n  %s:\n    host: %s\n    port: %s\n    platformDefault: true\n", EgressProxy, host, port)
-	status, body, err := in.cluster.send(in.cluster.client, in.URL, AdminUser, in.AdminPassword, "application/yaml",
-		http.MethodPatch, "/artifactory/api/system/configuration", descriptor)
+	status, body, err := retryAdmission(t.Logf, time.Second, func() (int, string, error) {
+		return in.cluster.send(in.cluster.client, in.URL, AdminUser, in.AdminPassword, "application/yaml",
+			http.MethodPatch, "/artifactory/api/system/configuration", descriptor)
+	})
 	if err != nil || status != http.StatusOK {
 		t.Fatalf("peers: make %s's egress its platform default proxy: %d %s (%v)", in.Name, status, body, err)
+	}
+}
+
+// admissionAttempts bounds retryAdmission. A server that keeps refusing is
+// a failure of admission, not a slow moment, and must still fail the test.
+const admissionAttempts = 3
+
+// retryAdmission sends a cluster's own setup request again, after pause,
+// while the server answers that it could not admit it: the 503 with
+// Retry-After: 1 of a request budget charge that missed api.budget_timeout,
+// which a loaded host causes on PostgreSQL (#2744). That refusal comes
+// before the handler, so nothing ran and sending again is safe; any other
+// answer, another 503 included, is returned at once.
+//
+// Only setup uses it. A scenario's request must see the refusal, and each
+// retry is logged, so that admission getting slower stays visible.
+func retryAdmission(
+	logf func(string, ...any), pause time.Duration, send func() (int, string, error),
+) (status int, body string, err error) {
+	for attempt := 1; ; attempt++ {
+		status, body, err = send()
+		refused := err == nil && status == http.StatusServiceUnavailable &&
+			strings.Contains(body, "API admission is temporarily unavailable")
+		if !refused || attempt == admissionAttempts {
+			return status, body, err
+		}
+		logf("peers: admission refused a setup request, attempt %d of %d", attempt, admissionAttempts)
+		time.Sleep(pause)
 	}
 }
 
