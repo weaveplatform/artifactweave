@@ -22,7 +22,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
-	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	"github.com/weaveplatform/artifactweave/test/server/support"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
@@ -112,13 +111,7 @@ func conanTestArchiveEntries(t *testing.T, entries map[string]string) string {
 func seedTokens(t *testing.T, db harness.Store) (*token.Service, map[string]string) {
 	t.Helper()
 	ctx := context.Background()
-	// The item world has already written a group membership, and that
-	// write staged group.changed under an identity created for it (#2693):
-	// a fixed identity set here would conflict with it. Keep whichever the
-	// store holds, as startup does; no test here reads the identifier.
-	if err := instance.EnsureInstance(ctx, db); err != nil {
-		t.Fatal(err)
-	}
+	support.SeedIdentity(t, db)
 	tokens, err := token.New(ctx, db, token.Options{KeyBits: 1024})
 	if err != nil {
 		t.Fatal(err)

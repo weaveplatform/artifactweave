@@ -349,11 +349,7 @@ type statusSecrets map[string]string
 func seedTokens(t *testing.T, db harness.Store) (*token.Service, statusSecrets) {
 	t.Helper()
 	ctx := context.Background()
-	if err := db.Instance().Init(ctx, instance.InstanceIdentity{
-		InstanceID: "jfrt@01234567-89ab-4cde-8f01-23456789abcd", ProtocolVersion: 1,
-	}); err != nil {
-		t.Fatal(err)
-	}
+	support.SeedIdentity(t, db)
 	tokens, err := token.New(ctx, db, token.Options{KeyBits: 1024})
 	if err != nil {
 		t.Fatal(err)

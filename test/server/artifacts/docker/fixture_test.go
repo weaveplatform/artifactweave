@@ -18,7 +18,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
-	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
 	"github.com/weaveplatform/artifactweave/test/server/support"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
@@ -115,11 +114,7 @@ func newStatusFixture(
 	setup := func(c *Config) {
 		ctx := t.Context()
 		c.BaseURL = "http://example.com"
-		if err := c.Store.Instance().Init(ctx, instance.InstanceIdentity{
-			InstanceID: "jfrt@01234567-89ab-4cde-8f01-23456789abcd", ProtocolVersion: 1,
-		}); err != nil {
-			t.Fatal(err)
-		}
+		support.SeedIdentity(t, c.Store)
 		tokens, err := token.New(ctx, c.Store, token.Options{KeyBits: 1024})
 		if err != nil {
 			t.Fatal(err)
