@@ -1149,9 +1149,9 @@ paths:
     get:
       deprecated: true
       description: Returns a reference token bound to the caller, usable in place of the clear-text password wherever
-        an encrypted password is accepted. The caller must authenticate with Basic credentials, its user name and
-        password; token authentication is a 400, and so is any other sign-in, such as a single sign-on header.
-        A user whose password a directory proves (LDAP or Crowd) and who has no internal password is a 400 as well.
+        an encrypted password is accepted. The caller must sign in with
+        its user name and internal password. Token authentication is a 400, and so is a sign-in that a directory (LDAP
+        or Crowd) or a single sign-on provider proved.
       operationId: getUserEncryptedPassword
       responses:
         '200':

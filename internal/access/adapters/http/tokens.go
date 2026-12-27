@@ -2,6 +2,7 @@ package accesshttp
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/http"
@@ -1113,19 +1114,15 @@ func (s SecurityAPI) revokeLegacyToken(w http.ResponseWriter, r *http.Request) {
 // the encrypted password accepts it as a password. Like the encrypted
 // password it is the same on every call and lasts until the password is set
 // or expired, which revokes it; it is also revocable through the token API.
-// A token-authenticated caller is refused: the encrypted password stands
-// for a password, which only a password login proves. So is every other
-// caller no user name and password authenticated, such as one HTTP SSO's
-// header signed in (decision 0005; 7.x: "The request needs to be
-// authenticated using a clear-text password"). An empty TokenID does not
-// say that: without this refusal a user with no password was issued a
-// value that Basic then refused, a stored secret nothing could use (#2733).
 //
-// A password login is not enough either. A directory proves an LDAP or
-// Crowd user's password, and such a user stores none: Basic accepts an
-// encrypted password only for a user whose internal password is set and
-// in use, so the same test decides here whether one is issued. 7.x
-// documents nothing for a directory user [I].
+// It stands for the internal password, so only a login that password proved
+// may ask for one (decision 0005; 7.x: "The request needs to be
+// authenticated using a clear-text password"). Principal.Password does not
+// say that: it is also set for a login that a directory or an external
+// provider proved, HTTP SSO's header included, whose PasswordRevision is
+// that provider's proof and not the stored hash's digest. Such a user has
+// no internal password as a rule, and was issued a value Basic then refused
+// (#2733). 7.x documents nothing for a directory user [I].
 func (s SecurityAPI) GetUserEncryptedPassword(
 	ctx context.Context,
 	_ artgen.GetUserEncryptedPasswordRequestObject,
@@ -1144,16 +1141,14 @@ func (s SecurityAPI) GetUserEncryptedPassword(
 			"The encrypted password needs a password login, not an access token",
 		)
 	}
-	if !p.Password {
-		return nil, httpkit.BadRequestf("The encrypted password needs a password login")
-	}
 	u, err := t.deps.Store.Users().Get(ctx, model.FoldUsername(p.Name))
-	switch {
-	case errors.Is(err, kernel.ErrNotFound), err == nil && (len(u.PasswordHash) == 0 || u.InternalPasswordDisabled):
-		// Not found: a transient directory user, who stores nothing at all.
-		return nil, httpkit.BadRequestf("The encrypted password needs a user with an internal password")
-	case err != nil:
+	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
 		return nil, t.internalError(ctx, "encrypted password user", err)
+	}
+	// Not found is a transient external user, who stores nothing at all.
+	if err != nil || len(u.PasswordHash) == 0 || u.InternalPasswordDisabled ||
+		p.PasswordRevision != sha256.Sum256(u.PasswordHash) {
+		return nil, httpkit.BadRequestf("The encrypted password needs a login with the internal password")
 	}
 	secret, err := svc.EncryptedPassword(ctx, p.Name)
 	if err != nil {

@@ -32,7 +32,7 @@ func TestAccEncryptedPasswordNeedsPasswordLogin(t *testing.T) {
 		// The header signs the user in on this route as on any other, so
 		// the refusal below is the route's and not the sign-in's.
 		rec := w.proxied(name, encryptedPath)
-		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "needs a password login") {
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "needs a login with the internal password") {
 			t.Fatalf("encryptedPassword for a user HTTP SSO signed in: %d %s", rec.Code, rec.Body)
 		}
 		stored, _, err := w.rt.Store.Tokens().List(t.Context(), accesstest.TokenFilter{Purpose: "encrypted_password"}, kernel.Page{Limit: 100})
@@ -50,6 +50,18 @@ func TestAccEncryptedPasswordNeedsPasswordLogin(t *testing.T) {
 		// The user is still signed in by the header afterwards.
 		if again := w.proxied(name, "/artifactory/api/repositories"); again.Code != http.StatusOK {
 			t.Fatalf("after the refusal the header signs in %d", again.Code)
+		}
+
+		// With an internal password too, the header still proves only the
+		// proxy's word: the password itself must be presented.
+		w.adminCall(http.MethodPut, internalSwitch, `{"enabled":true}`, http.StatusOK)
+		w.adminCall(http.MethodPatch, "/access/api/v2/users/"+name,
+			`{"password":"`+revPassword+`","internal_password_disabled":false}`, http.StatusOK)
+		if rec := w.proxied(name, encryptedPath); rec.Code != http.StatusBadRequest {
+			t.Fatalf("encryptedPassword for the header of a user with a password: %d %s", rec.Code, rec.Body)
+		}
+		if rec := do(t, w.h, http.MethodGet, encryptedPath, basic(name, revPassword), ""); rec.Code != http.StatusOK {
+			t.Fatalf("encryptedPassword for that password: %d %s", rec.Code, rec.Body)
 		}
 	})
 }
@@ -79,7 +91,7 @@ func TestAccEncryptedPasswordNeedsInternalPassword(t *testing.T) {
 				}
 				creds := basic(firstUser, tc.password)
 				rec := do(t, w.h, http.MethodGet, encryptedPath, creds, "")
-				if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "needs a user with an internal password") {
+				if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "needs a login with the internal password") {
 					t.Fatalf("encryptedPassword for a directory user: %d %s", rec.Code, rec.Body)
 				}
 				stored, _, err := w.rt.Store.Tokens().List(
