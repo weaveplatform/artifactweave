@@ -31,6 +31,7 @@ empty plan and destroys it, so a reference that stops working fails the build (s
 | [distribution-keys](terraform/distribution-keys/README.md) | Public keys trusted for verifying release bundle signatures (`artifactory_distribution_public_key`), one with tab-indented armour | `url`, `access_token`, `public_key`, `indented_public_key` |
 | [workers](terraform/workers/README.md) | Three worker definitions (`platform_workers_service`): a before-download gate with an artifact filter and sealed secrets, a disabled scheduled job and an after-build-save hook without a filter | `url`, `access_token`, `secret_value` |
 | [enterprise-authentication](terraform/enterprise-authentication/README.md) | The four enterprise sign-in settings, all disabled: a SAML identity provider (`platform_saml_settings`), the OAuth integration with one provider (`artifactory_oauth_settings`), the Crowd connection (`platform_crowd_settings`) and HTTP SSO (`platform_http_sso_settings`) | `url`, `access_token`, `saml_certificate`, `oauth_client_secret`, `crowd_password` |
+| [scim](terraform/scim/README.md) | Two users (`platform_scim_user`), one deactivated by the second revision, and a group with its members (`platform_scim_group`), through the SCIM API | `url`, `access_token` |
 
 Every name a reference creates (repository keys, users, groups, permissions, OIDC providers)
 is an input with a default you can keep or change. Each README follows

@@ -140,7 +140,8 @@ TERRAFORM_SCENARIOS ?= deploy/artifactweave/terraform/repositories \
 	deploy/artifactweave/terraform/federated-repositories \
 	deploy/artifactweave/terraform/distribution-keys \
 	deploy/artifactweave/terraform/workers \
-	deploy/artifactweave/terraform/enterprise-authentication
+	deploy/artifactweave/terraform/enterprise-authentication \
+	deploy/artifactweave/terraform/scim
 
 ## terraform: validate the Terraform scenarios against the pinned providers from a filesystem mirror (TERRAFORM_MODE=apply also applies, plans and destroys each against one -cover server or a local TERRAFORM_IMAGE on Linux)
 # Apply writes the server's coverage to cover/terraform for make cover; CI

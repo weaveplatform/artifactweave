@@ -74,6 +74,7 @@ type (
 // The account statuses and the role type those tests set.
 const (
 	UserEnabled      = model.UserEnabled
+	UserInvited      = model.UserInvited
 	UserDisabled     = model.UserDisabled
 	UserLocked       = model.UserLocked
 	RoleCustomGlobal = model.RoleCustomGlobal

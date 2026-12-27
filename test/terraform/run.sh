@@ -51,6 +51,7 @@ python3 -I "$here/check-cleanup.py" --inventory "$root"
 python3 -I "$here/check-general-security.py" --inventory "$root"
 python3 -I "$here/check-ldap-groups.py" --inventory "$root"
 python3 -I "$here/check-enterprise-authentication.py" --inventory "$root" >/dev/null
+python3 -I "$here/check-scim.py" --inventory "$root" >/dev/null
 python3 -I "$here/check-p12.py" --inventory "$root"
 python3 -I "$here/check-p13.py" --inventory "$root"
 python3 -I "$here/check-p15.py" --inventory "$root"
@@ -918,6 +919,27 @@ apply_enterprise_authentication() {
 	rm -f "$plan" "$plan.json"
 }
 
+# Two SCIM users and one SCIM group: their lifecycle, not sign-in. As above,
+# the apply, the update and the empty plans run on the default state and the
+# import runs on a separate one, so the shared tail's plan and destroy still
+# see the applied resources. The checker's output goes to the log too, which
+# is where the run's proof is read. Neither resource has a write-only
+# attribute, so the import state's plan must be empty and any difference is a
+# defect in the routes, not an allowance.
+apply_scim() {
+	local log="$work/scim.log" state="$work/scim-import.tfstate"
+	tf apply -auto-approve 2>&1 | tee "$log"
+	python3 -I "$here/check-scim.py" --check created 2>&1 | tee -a "$log"
+	export TF_VAR_update=true
+	tf apply -auto-approve 2>&1 | tee -a "$log"
+	python3 -I "$here/check-scim.py" --check updated 2>&1 | tee -a "$log"
+	tf plan -detailed-exitcode 2>&1 | tee -a "$log"
+	tf import -state="$state" platform_scim_user.first tf-scim-alice 2>&1 | tee -a "$log"
+	tf import -state="$state" platform_scim_user.second tf-scim-bob 2>&1 | tee -a "$log"
+	tf import -state="$state" platform_scim_group.this tf-scim-developers 2>&1 | tee -a "$log"
+	tf plan -state="$state" -detailed-exitcode 2>&1 | tee -a "$log"
+}
+
 for scenario in "${scenarios[@]}"; do
 	dir="$work/scenarios/$scenario"
 	case $scenario in
@@ -941,6 +963,7 @@ for scenario in "${scenarios[@]}"; do
 	deploy/artifactweave/terraform/distribution-keys) apply_distribution_keys ;;
 	deploy/artifactweave/terraform/workers) apply_workers ;;
 	deploy/artifactweave/terraform/enterprise-authentication) apply_enterprise_authentication ;;
+	deploy/artifactweave/terraform/scim) apply_scim ;;
 	*)
 		echo "run.sh has no apply steps for $scenario" >&2
 		exit 1
@@ -1007,6 +1030,12 @@ for scenario in "${scenarios[@]}"; do
 		tf state list >"$work/enterprise-authentication-remaining-resources.txt"
 		test ! -s "$work/enterprise-authentication-remaining-resources.txt"
 		unset TF_VAR_crowd_password TF_VAR_oauth_client_secret TF_VAR_saml_certificate TF_VAR_update
+	fi
+	if [ "$scenario" = deploy/artifactweave/terraform/scim ]; then
+		python3 -I "$here/check-scim.py" --deleted 2>&1 | tee -a "$work/scim.log"
+		tf state list >"$work/scim-remaining-resources.txt"
+		test ! -s "$work/scim-remaining-resources.txt"
+		unset TF_VAR_update
 	fi
 	if [ "$scenario" = deploy/artifactweave/terraform/remote-repositories ]; then
 		python3 -I "$here/check-remotes.py" --remove-proxy
