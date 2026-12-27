@@ -481,6 +481,62 @@ func TestAccHTTPSSOLoginInternalPasswordDefault(t *testing.T) {
 	})
 }
 
+// TestAccHTTPSSOAdministratorBasicSuspension pins how an administrator's Basic
+// GET of /access/api/v2/users/... comes to answer 403 after HTTP SSO is
+// enabled, the likely cause of issue 2745's one sighting, whose answer was not
+// recorded. It is not the switch's answer: with the switch off an
+// internal password is refused 401, like any wrong password, and that
+// refusal counts toward the name's temporary login suspension (decision
+// 0005, "The temporary login suspension"). From the second refusal in a row
+// every Basic request with that name answers 403, the right password
+// included, whatever the switch says by then, and a token still gets in. The
+// state is per node, so a second member of a cluster answers 401 or 403
+// from its own count. The lock policy's long delay keeps the test off the
+// clock: no request waits for a suspension to end.
+func TestAccHTTPSSOAdministratorBasicSuspension(t *testing.T) {
+	const (
+		route   = "/access/api/v2/users/admin"
+		blocked = "This request is blocked due to recurrent login failures"
+	)
+	adminBasic := with(http.Header{}, basic("admin", "pw"))
+	forBackends(t, func(t *testing.T, backend string) {
+		w := newProxyWorld(t, backend, trustedProxies, nil)
+		w.call(http.MethodPut, "/access/api/v1/config/security/user_lock_policy", "application/json",
+			`{"clientLoginSuspensionEnabled":true,"maxLoginDelayIncorrectAttempts":2,`+
+				`"baseLoginDelayMillis":600000,"maxLoginDelayMillis":600000}`, http.StatusOK)
+		w.putSSO(`{"http_sso_proxied":true}`, http.StatusOK)
+		if w.internalSwitchOn() {
+			t.Fatal("enabling left the switch on")
+		}
+		read := func(what string, h http.Header, want int) answer {
+			t.Helper()
+			a := w.send(w.untrusted, http.MethodGet, route, h, "")
+			if a.status != want {
+				t.Fatalf("%s: %d, want %d: %s", what, a.status, want, a.body)
+			}
+			return a
+		}
+		// The switch's own refusal is a 401, twice, and each counts.
+		for i := range 2 {
+			if a := read(fmt.Sprintf("internal password %d with the switch off", i+1), adminBasic, http.StatusUnauthorized); strings.Contains(a.body, blocked) {
+				t.Fatalf("refusal %d is already the suspension: %s", i+1, a.body)
+			}
+		}
+		if a := read("the third", adminBasic, http.StatusForbidden); !strings.Contains(a.body, blocked) {
+			t.Fatalf("the 403 is not the suspension's: %s", a.body)
+		}
+		// A name that never failed is refused 401: the 403 is the name's.
+		read("another name", with(http.Header{}, basic("someone", "pw")), http.StatusUnauthorized)
+		// The administrator's token is the documented way in and is never
+		// suspended; with the switch written on, the suspension still holds.
+		read("the administrator's token", with(http.Header{}, w.adminToken), http.StatusOK)
+		w.call(http.MethodPut, internalSwitch, "application/json", `{"enabled":true}`, http.StatusOK)
+		if a := read("the right password after the switch is on", adminBasic, http.StatusForbidden); !strings.Contains(a.body, blocked) {
+			t.Fatalf("the 403 is not the suspension's: %s", a.body)
+		}
+	})
+}
+
 // TestAccHTTPSSOLoginRepublishesOnSettingsChange: a sign-in is remembered
 // under the settings revision, so the next request with unchanged settings
 // publishes nothing (a user deleted meanwhile is refused), and a settings
