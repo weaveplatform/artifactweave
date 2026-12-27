@@ -11,6 +11,12 @@ import (
 	"testing"
 )
 
+// contractBudgetMinutes is the accept-go -timeout the adapter's package was
+// measured under. The -timeout has been raised since for test/server/access
+// (#2731, #2750), and a bound that followed it would accept the slow store
+// factory this test exists to refuse: 900s is only 60% of 25 minutes.
+const contractBudgetMinutes = 15
+
 // acceptGoTimeout finds the -timeout of the accept-go target's TestAcc run,
 // the deadline each package of "Go acceptance tests (Linux packages)" has.
 var acceptGoTimeout = regexp.MustCompile(`(?m)^accept-go:[^\n]*\n(?:\t[^\n]*\n)*?\t\$\(GO\) test -timeout=(\d+)m [^\n]*-run '\$\(ACC_RUN\)'`)
@@ -19,8 +25,9 @@ var acceptGoTimeout = regexp.MustCompile(`(?m)^accept-go:[^\n]*\n(?:\t[^\n]*\n)*
 // TestAccContract is nearly all of internal/app/adapters/sql/postgres's time
 // (184.1s of 196.3s locally), and that time follows how its store factory
 // gets a database. The factory's sqltest helper is read from the source and
-// its measured worst case on the packages job must stay at most 75% of the
-// accept-go -timeout, so a slow runner still finishes.
+// its measured worst case on the packages job must stay at most 75% of
+// contractBudgetMinutes, or of the accept-go -timeout if that is ever lower,
+// so a slow runner still finishes.
 //
 // ScratchDSN gives every one of the contract's 222 top-level cases, and the
 // subtests that ask for a store of their own, an empty schema that Open
@@ -46,6 +53,7 @@ func TestUnitPostgresAdapterContractWithinItsTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	minutes = min(minutes, contractBudgetMinutes)
 	timeout := float64(minutes * 60)
 	// Worst case seconds on the packages job by the helper the factory calls.
 	worst := map[string]float64{
@@ -65,7 +73,7 @@ func TestUnitPostgresAdapterContractWithinItsTimeout(t *testing.T) {
 	}
 	got := worst[known[0]]
 	if got > 0.75*timeout {
-		t.Errorf("TestAccContract's stores come from sqltest.%s: worst case %.1fs is %.0f%% of the %dm timeout, want at most 75%%",
+		t.Errorf("TestAccContract's stores come from sqltest.%s: worst case %.1fs is %.0f%% of its %dm budget, want at most 75%%",
 			known[0], got, 100*got/timeout, minutes)
 	}
 }
