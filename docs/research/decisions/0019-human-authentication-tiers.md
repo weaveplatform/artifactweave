@@ -523,8 +523,23 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   `TestAccSCIMGroupsAuthorization` and `TestUnitSCIMGroupsWritesAreAtomic`; and
   `TestAccSCIMProvisioningEndToEnd`, one token across discovery, users and groups
   ([SCIM-05](https://github.com/weaveplatform/artifactweave/issues/2688)).
-- P22: real SCIM provider create/update/group-sync/deactivate flows and resulting access
-  and token revocation checks.
+- P22: the scripted Okta and Microsoft Entra ID provisioning sequences, replays of the
+  requests each provider documents and not evidence from either service (owner decision
+  38), and the access and token revocation that follow them:
+  `TestUnitSCIMStepsCiteTheirSource`, `TestUnitSCIMClientSendsTheSteps` and
+  `TestUnitSCIMClientFailsOnMisuse` (the sequences and the scripted clients),
+  `TestAccSCIMClientUserLifecycle`, `TestAccSCIMClientActiveMapping`,
+  `TestAccSCIMClientGroupPush`, `TestAccSCIMClientGroupIsAuthoritative`,
+  `TestAccSCIMClientRetries`, `TestAccSCIMClientPartialFailure`,
+  `TestAccSCIMClientAdministratorRecovery`, `TestAccSCIMClientAdministratorGroups` and
+  `TestAccSCIMClientScopes` (each scripted client against the server on both stores),
+  and `TestAccSCIMExitProvisionToDeactivate` (exit criterion 1: a scripted client
+  provisions a user and a group, the user signs in through the designated provider and
+  uses a token, a removal from the group ends the group's access on the next request and
+  deletes no token, and a deactivation or deletion refuses the token, the session, the
+  pending approval and a new sign-in on the next request), with `scim.feature`'s scripted
+  scenarios against the running binary
+  ([QUA-01](https://github.com/weaveplatform/artifactweave/issues/2695)).
 
 ## References
 
