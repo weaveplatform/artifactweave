@@ -436,6 +436,11 @@ Terraform federated scenario that reuses them (QUA-02):
   ([#2045](https://github.com/weaveplatform/artifactweave/issues/2045)), and
   `TestAccPeerFixtureAdmissionWithMetadataWriter` shows a request admitted
   behind a writer held for six seconds.
+  On PostgreSQL a loaded host can still make a charge miss the deadline, which
+  answers 503 with `Retry-After: 1`. The harness sends its own setup request
+  again then, at most three times in all, and logs each retry
+  ([#2744](https://github.com/weaveplatform/artifactweave/issues/2744)); a
+  scenario's requests are never retried.
 - **Identity.** Each instance creates its own instance identity on its first
   start, so `GET /api/system/service_id` differs between them; each seeds
   `admin` with a password of its own.
