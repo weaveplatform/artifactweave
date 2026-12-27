@@ -484,6 +484,16 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   reads disabled with no provider, and Crowd and HTTP SSO keep their values, as their
   providers send nothing on delete; no response, log or data file holds either secret.
   This proves the settings, not sign-in, which the tickets above prove.
+- P22 SCIM resource lifecycle, proven with the real Terraform CLI and the pinned provider
+  ([QUA-02](https://github.com/weaveplatform/artifactweave/issues/2696)): the `scim`
+  scenario applies two `platform_scim_user` resources and one `platform_scim_group`,
+  changes them in a second apply (the first user's e-mail address, the second user
+  deactivated, the group reduced to one member), plans empty, imports each by its
+  documented ID (a user by `username`, the group by `id`) into a separate state whose
+  plan is empty, and destroys them, in the Terraform provider conformance job. Each phase
+  reads every resource through the SCIM API and the Access API, and both users have no
+  internal password (owner decision 40). After the destroy every read answers 404 and the
+  state is empty. This proves the stored identities, not sign-in or revocation.
 - SCIM-02: `TestAccSCIMDiscovery` (the four discovery documents against their golden
   copies, on SQLite and PostgreSQL), `TestAccSCIMDiscoveryRefusals` and
   `TestUnitSCIMAuthority` (the `system:identities` check for each of read, write and
