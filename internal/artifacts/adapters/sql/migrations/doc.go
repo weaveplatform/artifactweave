@@ -35,14 +35,17 @@
 //     (TestAccSchemaGolden, on SQLite and PostgreSQL).
 //   - No foreign key leaves the stream (decision 0044, "No cross-module foreign
 //     keys"), so the stream migrates up and down on its own.
-//   - The stream owns 30 tables, which no other stream creates or references:
+//   - The stream owns 36 tables, which no other stream creates or references:
 //     blobs, repositories, repository_secrets, repository_members,
 //     repository_keypairs, repository_header_secrets, items, item_properties,
 //     item_stats, trash, packages, package_versions, package_version_files,
 //     blob_replicas, cold_blobs, cold_blob_replicas, archived_items, builds,
 //     build_modules, build_properties, build_artifacts, build_dependencies,
 //     build_promotions, build_retention, build_reports, remote_sources,
-//     remote_cache, gitlfs_locks, bower_registrations and upload_digests.
+//     remote_cache, gitlfs_locks, bower_registrations, upload_digests,
+//     virtual_copies (0006), npm_externals (0007),
+//     artifact_cleanup_admissions, artifact_cleanup_admission_versions,
+//     artifact_cleanup_reservations and artifact_cleanup_state (0009).
 //
 // # References
 //

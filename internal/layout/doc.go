@@ -81,4 +81,9 @@
 //     removing each finding; a permanent exemption carries a reason. An
 //     entry of either that no finding uses fails; the second proves each
 //     rule can fail.
+//   - TestUnitMigrationDocsListTheirTables,
+//     TestUnitMigrationDocsRuleDetectsViolations: the package comment of
+//     every migration stream counts and names the tables its migrations
+//     leave on each store, and no other; the second proves each rule can
+//     fail.
 package layout
