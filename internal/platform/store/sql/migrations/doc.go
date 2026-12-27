@@ -31,12 +31,12 @@
 //     (TestAccSchemaGolden, on SQLite and PostgreSQL).
 //   - No foreign key leaves the stream (decision 0044, "No cross-module foreign
 //     keys"), so the stream migrates up and down on its own.
-//   - The stream owns 15 tables on PostgreSQL and 13 on SQLite, which lacks
+//   - The stream owns 17 tables on PostgreSQL and 15 on SQLite, which lacks
 //     the last two, and no other stream creates or references them:
 //     settings, leases, work_items, config_documents, config_secrets, instance,
-//     outbox_sequences, outbox, peer_cursors, applied_markers,
-//     failed_blob_fetches, uploads, api_replays, request_budget_capacity and
-//     request_budgets. On PostgreSQL it also owns the function
+//     outbox_sequences, outbox, outbox_consumers, peer_cursors,
+//     applied_markers, failed_blob_fetches, uploads, api_replays, schedules,
+//     request_budget_capacity and request_budgets. On PostgreSQL it also owns the function
 //     request_budget_take.
 //
 // # References
