@@ -59,3 +59,40 @@ type UserLifecycleEvent struct {
 	// forth.
 	AppliedFrom string `json:"applied_from,omitempty"`
 }
+
+// GroupChanged is staged for every write that creates, changes or deletes
+// a group or adds or removes a member, whatever wrote it, the seed of a new
+// installation excepted (research 45, "Events and federation"; P22 owner
+// decision 51, P22 ruling R25). Like the user topics above it is staged by
+// access/core/lifecycle and is not a webhook event type.
+const GroupChanged = "group.changed"
+
+// The values of GroupChangedEvent.Change.
+const (
+	GroupChangeCreated = "created"
+	GroupChangeUpdated = "updated"
+	GroupChangeDeleted = "deleted"
+	// GroupChangeMembers is a change of members alone.
+	GroupChangeMembers = "members"
+)
+
+// GroupChangedEvent is the payload of GroupChanged: one group's net change
+// in one transaction. It names users and nothing else of them.
+type GroupChangedEvent struct {
+	Version int          `json:"version"`
+	Outcome string       `json:"outcome"`
+	Actor   outbox.Actor `json:"actor"`
+	Group   string       `json:"group"`
+	Change  string       `json:"change"`
+	// Added and Removed are folded user names, sorted. They are complete
+	// unless Truncated is set: then each holds its first names in order,
+	// and a consumer that needs every name reads the group.
+	Added   []string `json:"added,omitempty"`
+	Removed []string `json:"removed,omitempty"`
+	// AddedCount and RemovedCount are the true counts, truncated or not.
+	AddedCount   int  `json:"added_count"`
+	RemovedCount int  `json:"removed_count"`
+	Truncated    bool `json:"truncated,omitempty"`
+	// AppliedFrom is as UserLifecycleEvent's.
+	AppliedFrom string `json:"applied_from,omitempty"`
+}

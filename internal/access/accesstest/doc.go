@@ -60,9 +60,9 @@
 //   - ProjectAdministration: real project lifecycle operations over a composite
 //     store and canonical repository API for SQL rollback/concurrency proofs.
 //   - The access records a test stores (User, Group, Permission, Token,
-//     Project, Role and the rest), the store ports a fake wraps (UserStore,
-//     PermissionStore with PermissionQuery, TokenStore with TokenFilter,
-//     and APIRestriction) and
+//     Project, Role and the rest), the store ports a fake wraps (UserStore
+//     with UserFilter, PermissionStore with PermissionQuery, TokenStore
+//     with TokenFilter, and APIRestriction) and
 //     the constants a test sets (UserDisabled, UserLocked and
 //     RoleCustomGlobal): aliases of access/core/model and access/core/port,
 //     which a test outside access may not import.

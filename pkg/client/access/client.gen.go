@@ -4685,7 +4685,7 @@ type ClientInterface interface {
 
 	// DeleteScimGroup Delete a SCIM group
 	//
-	// Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays.
+	// Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays. A repeated delete answers 404.
 	//
 	// Corresponds with DELETE /api/v1/scim/v2/Groups/{groupName} (the `DeleteScimGroup` operationId).
 	DeleteScimGroup(ctx context.Context, groupName string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4699,7 +4699,7 @@ type ClientInterface interface {
 
 	// PatchScimGroupWithBody Patch a SCIM group
 	//
-	// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
+	// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request. A repeated request answers 204 and changes nothing.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4708,7 +4708,7 @@ type ClientInterface interface {
 
 	// PatchScimGroupWithApplicationScimPlusJSONBody Patch a SCIM group
 	//
-	// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
+	// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request. A repeated request answers 204 and changes nothing.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
@@ -4717,7 +4717,7 @@ type ClientInterface interface {
 
 	// UpdateScimGroupWithBody Replace a SCIM group
 	//
-	// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
+	// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused. A repeated request answers 200 with the same group and changes nothing.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4726,7 +4726,7 @@ type ClientInterface interface {
 
 	// UpdateScimGroupWithApplicationScimPlusJSONBody Replace a SCIM group
 	//
-	// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
+	// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused. A repeated request answers 200 with the same group and changes nothing.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
@@ -4802,7 +4802,7 @@ type ClientInterface interface {
 
 	// PatchScimUserWithBody Patch a SCIM user
 	//
-	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4811,7 +4811,7 @@ type ClientInterface interface {
 
 	// PatchScimUserWithApplicationScimPlusJSONBody Patch a SCIM user
 	//
-	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
@@ -4820,7 +4820,7 @@ type ClientInterface interface {
 
 	// UpdateScimUserWithBody Replace a SCIM user
 	//
-	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4829,7 +4829,7 @@ type ClientInterface interface {
 
 	// UpdateScimUserWithApplicationScimPlusJSONBody Replace a SCIM user
 	//
-	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
@@ -7756,7 +7756,7 @@ func (c *Client) CreateScimGroupWithApplicationScimPlusJSONBody(ctx context.Cont
 
 // DeleteScimGroup Delete a SCIM group
 //
-// Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays.
+// Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays. A repeated delete answers 404.
 //
 // Corresponds with DELETE /api/v1/scim/v2/Groups/{groupName} (the `DeleteScimGroup` operationId).
 func (c *Client) DeleteScimGroup(ctx context.Context, groupName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7790,7 +7790,7 @@ func (c *Client) GetScimGroupByName(ctx context.Context, groupName string, param
 
 // PatchScimGroupWithBody Patch a SCIM group
 //
-// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
+// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request. A repeated request answers 204 and changes nothing.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7809,7 +7809,7 @@ func (c *Client) PatchScimGroupWithBody(ctx context.Context, groupName string, c
 
 // PatchScimGroupWithApplicationScimPlusJSONBody Patch a SCIM group
 //
-// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
+// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request. A repeated request answers 204 and changes nothing.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -7828,7 +7828,7 @@ func (c *Client) PatchScimGroupWithApplicationScimPlusJSONBody(ctx context.Conte
 
 // UpdateScimGroupWithBody Replace a SCIM group
 //
-// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
+// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused. A repeated request answers 200 with the same group and changes nothing.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7847,7 +7847,7 @@ func (c *Client) UpdateScimGroupWithBody(ctx context.Context, groupName string, 
 
 // UpdateScimGroupWithApplicationScimPlusJSONBody Replace a SCIM group
 //
-// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
+// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused. A repeated request answers 200 with the same group and changes nothing.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -8023,7 +8023,7 @@ func (c *Client) GetScimUserByUsername(ctx context.Context, username string, par
 
 // PatchScimUserWithBody Patch a SCIM user
 //
-// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 //
 // Takes any type of body and a specified content type.
 //
@@ -8042,7 +8042,7 @@ func (c *Client) PatchScimUserWithBody(ctx context.Context, username string, con
 
 // PatchScimUserWithApplicationScimPlusJSONBody Patch a SCIM user
 //
-// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -8061,7 +8061,7 @@ func (c *Client) PatchScimUserWithApplicationScimPlusJSONBody(ctx context.Contex
 
 // UpdateScimUserWithBody Replace a SCIM user
 //
-// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 //
 // Takes any type of body and a specified content type.
 //
@@ -8080,7 +8080,7 @@ func (c *Client) UpdateScimUserWithBody(ctx context.Context, username string, co
 
 // UpdateScimUserWithApplicationScimPlusJSONBody Replace a SCIM user
 //
-// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -17066,7 +17066,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteScimGroupWithResponse Delete a SCIM group
 	//
-	// Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays.
+	// Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays. A repeated delete answers 404.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17084,7 +17084,7 @@ type ClientWithResponsesInterface interface {
 
 	// PatchScimGroupWithBodyWithResponse Patch a SCIM group
 	//
-	// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
+	// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request. A repeated request answers 204 and changes nothing.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17093,7 +17093,7 @@ type ClientWithResponsesInterface interface {
 
 	// PatchScimGroupWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM group
 	//
-	// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
+	// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request. A repeated request answers 204 and changes nothing.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17102,7 +17102,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScimGroupWithBodyWithResponse Replace a SCIM group
 	//
-	// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
+	// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused. A repeated request answers 200 with the same group and changes nothing.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17111,7 +17111,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScimGroupWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM group
 	//
-	// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
+	// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused. A repeated request answers 200 with the same group and changes nothing.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17201,7 +17201,7 @@ type ClientWithResponsesInterface interface {
 
 	// PatchScimUserWithBodyWithResponse Patch a SCIM user
 	//
-	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17210,7 +17210,7 @@ type ClientWithResponsesInterface interface {
 
 	// PatchScimUserWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM user
 	//
-	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+	// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17219,7 +17219,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScimUserWithBodyWithResponse Replace a SCIM user
 	//
-	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17228,7 +17228,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScimUserWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM user
 	//
-	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+	// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -34175,7 +34175,7 @@ func (c *ClientWithResponses) CreateScimGroupWithApplicationScimPlusJSONBodyWith
 
 // DeleteScimGroupWithResponse Delete a SCIM group
 //
-// Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays.
+// Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays. A repeated delete answers 404.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34205,7 +34205,7 @@ func (c *ClientWithResponses) GetScimGroupByNameWithResponse(ctx context.Context
 
 // PatchScimGroupWithBodyWithResponse Patch a SCIM group
 //
-// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
+// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request. A repeated request answers 204 and changes nothing.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34220,7 +34220,7 @@ func (c *ClientWithResponses) PatchScimGroupWithBodyWithResponse(ctx context.Con
 
 // PatchScimGroupWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM group
 //
-// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.
+// Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request. A repeated request answers 204 and changes nothing.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34235,7 +34235,7 @@ func (c *ClientWithResponses) PatchScimGroupWithApplicationScimPlusJSONBodyWithR
 
 // UpdateScimGroupWithBodyWithResponse Replace a SCIM group
 //
-// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
+// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused. A repeated request answers 200 with the same group and changes nothing.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34250,7 +34250,7 @@ func (c *ClientWithResponses) UpdateScimGroupWithBodyWithResponse(ctx context.Co
 
 // UpdateScimGroupWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM group
 //
-// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.
+// Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused. A repeated request answers 200 with the same group and changes nothing.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34400,7 +34400,7 @@ func (c *ClientWithResponses) GetScimUserByUsernameWithResponse(ctx context.Cont
 
 // PatchScimUserWithBodyWithResponse Patch a SCIM user
 //
-// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34415,7 +34415,7 @@ func (c *ClientWithResponses) PatchScimUserWithBodyWithResponse(ctx context.Cont
 
 // PatchScimUserWithApplicationScimPlusJSONBodyWithResponse Patch a SCIM user
 //
-// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+// Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34430,7 +34430,7 @@ func (c *ClientWithResponses) PatchScimUserWithApplicationScimPlusJSONBodyWithRe
 
 // UpdateScimUserWithBodyWithResponse Replace a SCIM user
 //
-// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34445,7 +34445,7 @@ func (c *ClientWithResponses) UpdateScimUserWithBodyWithResponse(ctx context.Con
 
 // UpdateScimUserWithApplicationScimPlusJSONBodyWithResponse Replace a SCIM user
 //
-// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.
+// Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //

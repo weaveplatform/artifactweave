@@ -76,6 +76,10 @@
 //     wrong answer takes does not tell which user names exist.
 //   - The seed writes everything or nothing, and an instance that loses
 //     the race to seed a shared database reports false, not an error.
+//   - The seed stages no lifecycle event: it writes under
+//     port.QuietLifecycleChanges, because the group and users it creates
+//     are an installation's starting state and not a change to it (research
+//     45, SR-51; P22 ruling R25). Nothing else may use that marker.
 //   - The internal password is checked before any directory, so the local
 //     administrator logs in while every directory is unreachable [I]. No
 //     directory I/O runs inside a transaction: Directory.Login answers
@@ -241,6 +245,9 @@
 //     tests check the real one). The two acceptance tests seed the
 //     metadata store's SQLite and PostgreSQL stores; the PostgreSQL test
 //     needs Docker and skips without it.
+//   - seed_lifecycle_test.go: TestUnitSeedStagesNoLifecycleEvent (the seed
+//     reports nothing to a collector bound around it, a group write after
+//     it does, and a seeded in-memory store's outbox is empty).
 //   - anonymous_test.go: TestUnitSetAnonymousAccess (the switch written in
 //     the caller's transaction, and nothing behind a refusing guard).
 //

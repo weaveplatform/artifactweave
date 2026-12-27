@@ -64,6 +64,8 @@ type (
 	TokenStore = port.TokenStore
 	// TokenFilter narrows TokenStore's listings.
 	TokenFilter = port.TokenFilter
+	// UserFilter narrows UserStore's summary listing.
+	UserFilter = port.UserFilter
 	// APIRestriction is an administrator's temporary restriction of one
 	// user's API calls.
 	APIRestriction = port.APIRestriction

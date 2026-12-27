@@ -34,8 +34,8 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
-	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // The file anonymous may read while anonymous access is on and "user" may
@@ -84,11 +84,7 @@ func newIgnoredBasicWorld(t *testing.T, anonymous bool) (*itemWorld, string) {
 	var tokens *token.Service
 	w := newItemWorld(t, anonymous, func(c *Config) {
 		ctx := t.Context()
-		if err := c.Store.Instance().Init(ctx, instance.InstanceIdentity{
-			InstanceID: "jfrt@01234567-89ab-4cde-8f01-23456789abcd", ProtocolVersion: 1,
-		}); err != nil {
-			t.Fatal(err)
-		}
+		support.SeedIdentity(t, c.Store)
 		var err error
 		if tokens, err = token.New(ctx, c.Store, token.Options{KeyBits: 1024}); err != nil {
 			t.Fatal(err)

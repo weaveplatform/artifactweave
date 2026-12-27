@@ -799,34 +799,11 @@
     "spec": "access.openapi.yaml",
     "operation_id": "deleteScimGroup",
     "state": "partial: handwritten override of generated operation",
-    "contract": "Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays.",
+    "contract": "Deletes the group, its memberships in projects and its grants in every permission, so a group created again under the same name starts with no permissions. An administrator or a token scoped `system:identities:d` may call it. A group with administrator privileges is refused and stays. A repeated delete answers 404.",
     "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
     "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
-    "retry": "natural on path:groupName: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "not a collection",
-    "evidence": [
-      "internal/access/adapters/http/access_identity.go",
-      "internal/access/adapters/http/tokens.go",
-      "internal/access/core/identity/identity.go",
-      "internal/access/core/token/token.go",
-      "internal/access/adapters/sql/identity.go",
-      "internal/access/adapters/sql/projects.go",
-      "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
-    ]
-  },
-  {
-    "route": "DELETE /access/api/v1/scim/v2/Users/{username}",
-    "spec": "access.openapi.yaml",
-    "operation_id": "deleteScimUser",
-    "state": "partial: handwritten override of generated operation",
-    "contract": "Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404. Deleting a user deletes its tokens and ends its browser sessions.",
-    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
-    "review_family": "identity",
-    "effects": "guarded delete of the user with its memberships; deletes the user's tokens in the same transaction and ends its browser sessions and approvals once that transaction commits",
-    "retry": "natural on path:username: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "retry": "natural on path:groupName: a repeat answers 404 and changes nothing; concurrent writes to one resource take effect in a serial order; do not send Idempotency-Key, which answers 400",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "pagination_execution": "not a collection",
     "evidence": [
@@ -838,6 +815,33 @@
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go",
+      "test/server/access/scim_replay_test.go",
+      "test/server/access/scim_concurrency_test.go"
+    ]
+  },
+  {
+    "route": "DELETE /access/api/v1/scim/v2/Users/{username}",
+    "spec": "access.openapi.yaml",
+    "operation_id": "deleteScimUser",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Deletes the user with its group and project memberships and its access tokens. An administrator or a token scoped `system:identities:d` may call it. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never deleted here and answer 403. A repeated delete answers 404. Deleting a user deletes its tokens and ends its browser sessions.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
+    "review_family": "identity",
+    "effects": "guarded delete of the user with its memberships; deletes the user's tokens in the same transaction and ends its browser sessions and approvals once that transaction commits",
+    "retry": "natural on path:username: a repeat answers 404 and changes nothing; concurrent writes to one resource take effect in a serial order; do not send Idempotency-Key, which answers 400",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "not a collection",
+    "evidence": [
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "test/server/access/scim_replay_test.go",
+      "test/server/access/scim_concurrency_test.go",
       "internal/access/core/session/sso.go",
       "test/server/access/scim_revocation_test.go"
     ]
@@ -10164,14 +10168,19 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getUserEncryptedPassword",
     "state": "implemented",
-    "contract": "Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must authenticate with Basic credentials; token authentication is a 400.",
+    "contract": "Returns a reference token bound to the caller, usable in place of the clear-text password wherever an encrypted password is accepted. The caller must sign in with its user name and internal password. Token authentication is a 400, and so is a sign-in that a directory (LDAP or Crowd) or a single sign-on provider proved.",
     "handler": "internal/access/adapters/http/tokens.go: SecurityAPI.GetUserEncryptedPassword",
     "direct_calls": [
       "artgen.GetUserEncryptedPassword200TextResponse",
+      "errors.Is",
       "fmt.Errorf",
       "httpkit.BadRequestf",
       "kernel.RequireAuthenticated",
+      "model.FoldUsername",
+      "sha256.Sum256",
       "svc.EncryptedPassword",
+      "t.deps.Store.Users",
+      "t.deps.Store.Users().Get",
       "t.internalError",
       "t.service"
     ],
@@ -16853,11 +16862,11 @@
     "spec": "access.openapi.yaml",
     "operation_id": "patchScimGroup",
     "state": "partial: handwritten override of generated operation",
-    "contract": "Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request.",
+    "contract": "Applies the operations to the group, all or none, and answers 204 without a body on every success. An administrator or a token scoped `system:identities:w` may call it. An `add` of `members` adds the listed users and removes nobody; a `replace` of `members` sets the member list exactly; a `remove` takes the named members away, and one that names somebody who is no member changes nothing. The description and `externalId` may be set or removed. A group cannot be renamed, and a group with administrator privileges is refused whatever the operation. A membership change revokes no token and takes effect at the member's next request. A repeated request answers 204 and changes nothing.",
     "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
     "effects": "resource mutation/action; see served contract and handler calls",
-    "retry": "natural on path:groupName: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "retry": "natural on path:groupName: a repeat answers 204 and changes nothing: a member is added once, and removing one who is no member removes nobody; concurrent writes to one resource take effect in a serial order; do not send Idempotency-Key, which answers 400",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/scim+json.members[]",
@@ -16872,7 +16881,9 @@
       "internal/access/adapters/sql/identity.go",
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
+      "internal/app/limits.go",
+      "test/server/access/scim_replay_test.go",
+      "test/server/access/scim_concurrency_test.go"
     ]
   },
   {
@@ -16880,11 +16891,11 @@
     "spec": "access.openapi.yaml",
     "operation_id": "patchScimUser",
     "state": "partial: handwritten override of generated operation",
-    "contract": "Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq \"work\"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.",
+    "contract": "Applies the operations in order, all or none, and returns the user. An administrator or a token scoped `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value path such as `emails[type eq \"work\"].value`, or without a path by an object of attributes; `userName` and `id` accept only the user's own name; an attribute the resource does not store is accepted and changes nothing. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.",
     "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
     "effects": "guarded user write, all or none; a change to inactive deletes the user's tokens in the same transaction and ends its browser sessions and approvals once that transaction commits; a change back to active restores none",
-    "retry": "natural on path:username: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "retry": "natural on path:username: a repeat answers 200 with the same user and changes nothing; concurrent writes to one resource take effect in a serial order; do not send Idempotency-Key, which answers 400",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/scim+json.emails[]",
@@ -16901,6 +16912,8 @@
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go",
+      "test/server/access/scim_replay_test.go",
+      "test/server/access/scim_concurrency_test.go",
       "internal/access/core/session/sso.go",
       "test/server/access/scim_revocation_test.go"
     ]
@@ -18128,7 +18141,7 @@
     "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
     "effects": "resource mutation/action; see served contract and handler calls",
-    "retry": "natural on body:/displayName: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "retry": "natural on body:/displayName: a repeat answers 409 and changes nothing; of concurrent creates of one name exactly one answers 201; concurrent writes to one resource take effect in a serial order; do not send Idempotency-Key, which answers 400",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "201 application/scim+json.members[]",
@@ -18143,7 +18156,9 @@
       "internal/access/adapters/sql/identity.go",
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
+      "internal/app/limits.go",
+      "test/server/access/scim_replay_test.go",
+      "test/server/access/scim_concurrency_test.go"
     ]
   },
   {
@@ -18155,7 +18170,7 @@
     "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
     "effects": "resource mutation/action; see served contract and handler calls",
-    "retry": "natural on body:/userName: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "retry": "natural on body:/userName: a repeat answers 409 and changes nothing, in any letter case of the name; of concurrent creates of one name exactly one answers 201; concurrent writes to one resource take effect in a serial order; do not send Idempotency-Key, which answers 400",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "201 application/scim+json.emails[]",
@@ -18171,7 +18186,9 @@
       "internal/access/adapters/sql/identity.go",
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
+      "internal/app/limits.go",
+      "test/server/access/scim_replay_test.go",
+      "test/server/access/scim_concurrency_test.go"
     ]
   },
   {
@@ -25950,11 +25967,11 @@
     "spec": "access.openapi.yaml",
     "operation_id": "updateScimGroup",
     "state": "partial: handwritten override of generated operation",
-    "contract": "Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused.",
+    "contract": "Sets the member list of the group to exactly the members the body lists and returns the group. An administrator or a token scoped `system:identities:w` may call it. Every member the body does not list is removed, whoever added it, and a body without `members` empties the group. The description and `externalId` change only when the body carries them; automatic joining, administrator privileges and role flags never change. A group cannot be renamed, and a group with administrator privileges is refused. A repeated request answers 200 with the same group and changes nothing.",
     "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
     "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
-    "retry": "natural on path:groupName: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "retry": "natural on path:groupName: a repeat answers 200 with the same members and changes nothing; concurrent writes to one resource take effect in a serial order; do not send Idempotency-Key, which answers 400",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/scim+json.members[]",
@@ -25969,7 +25986,9 @@
       "internal/access/adapters/sql/identity.go",
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
+      "internal/app/limits.go",
+      "test/server/access/scim_replay_test.go",
+      "test/server/access/scim_concurrency_test.go"
     ]
   },
   {
@@ -25977,11 +25996,11 @@
     "spec": "access.openapi.yaml",
     "operation_id": "updateScimUser",
     "state": "partial: handwritten override of generated operation",
-    "contract": "Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions.",
+    "contract": "Changes the user's address and status, each only when the body carries it, and returns the user. An administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a group with administrator privileges and the built-in users `admin` and `anonymous` are never changed here and answer 403. Deactivating or deleting a user deletes its tokens and ends its browser sessions. A repeated request answers 200 with the same user and changes nothing.",
     "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
     "effects": "guarded user write, all or none; a change to inactive deletes the user's tokens in the same transaction and ends its browser sessions and approvals once that transaction commits; a change back to active restores none",
-    "retry": "natural on path:username: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "retry": "natural on path:username: a repeat answers 200 with the same user and changes nothing; concurrent writes to one resource take effect in a serial order; do not send Idempotency-Key, which answers 400",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/scim+json.emails[]",
@@ -25998,6 +26017,8 @@
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go",
+      "test/server/access/scim_replay_test.go",
+      "test/server/access/scim_concurrency_test.go",
       "internal/access/core/session/sso.go",
       "test/server/access/scim_revocation_test.go"
     ]
