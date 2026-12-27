@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -30,6 +31,57 @@ type FederationMember struct {
 
 // Receiver reports whether the member only receives (decision 0022).
 func (m FederationMember) Receiver() bool { return m.Mode == repo.ModeReceiver }
+
+// MaxConfigCounter bounds the counter a member may send. Next adds one to
+// whatever is stored, so a counter near the integer's limit, adopted from a
+// faulty member, would wrap on the next change here and make every later
+// configuration of this repository the oldest. 2^53 also survives a JSON
+// number, should the stamp ever travel in a body.
+const MaxConfigCounter = int64(1) << 53
+
+// MaxConfigOrigin bounds an origin's length; instance ids are far shorter.
+const MaxConfigOrigin = 128
+
+// ConfigStamp orders the configurations of one federated repository
+// (decision 0022, "Configuration order"): Counter counts the changes the
+// configuration has been through, and Origin is the instance that made the
+// last of them. The zero value is a configuration nothing has stamped: one
+// stored before stamps existed, or sent by a member that does not send them.
+type ConfigStamp struct {
+	Counter int64
+	Origin  string
+}
+
+// Stamped reports a configuration that a change has stamped.
+func (s ConfigStamp) Stamped() bool { return s.Counter > 0 }
+
+// Compare is negative when s is older than o, zero when they are the same
+// change and positive when s is newer: the higher counter, and between equal
+// counters the origin that sorts higher. Two members that change a
+// configuration without hearing of each other reach the same counter; the
+// origin settles it the same way on every member, which is what makes them
+// converge whatever order the two arrive in.
+func (s ConfigStamp) Compare(o ConfigStamp) int {
+	if c := cmp.Compare(s.Counter, o.Counter); c != 0 {
+		return c
+	}
+	return strings.Compare(s.Origin, o.Origin)
+}
+
+// Next is the stamp of a change made on instance self to a configuration
+// stamped s.
+func (s ConfigStamp) Next(self string) ConfigStamp {
+	return ConfigStamp{Counter: s.Counter + 1, Origin: self}
+}
+
+// Valid reports a stamp a member may send: unstamped with no origin, or a
+// counter within MaxConfigCounter with an origin within MaxConfigOrigin.
+func (s ConfigStamp) Valid() bool {
+	if s.Counter == 0 {
+		return s.Origin == ""
+	}
+	return s.Counter > 0 && s.Counter <= MaxConfigCounter && s.Origin != "" && len(s.Origin) <= MaxConfigOrigin
+}
 
 // ParseMemberURL splits a member URL into its base URL, normalized by 7.x's
 // rule (trailing slashes trimmed, /artifactory appended when missing), and

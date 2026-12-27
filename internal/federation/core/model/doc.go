@@ -55,7 +55,9 @@
 //   - Stamp with After; StreamKind with RepositoryStream, AccessStream,
 //     DistributionStream and ParseStream, and the sentinel ErrInvalidStream.
 //   - FederationMember with ParseMemberURL, MembersOf and the sentinel
-//     ErrInvalidMemberURL; FederationSettings, FederationPriority,
+//     ErrInvalidMemberURL; ConfigStamp, the order of a federated
+//     repository's configurations, with Compare, Next, Stamped and Valid and
+//     the bounds MaxConfigCounter and MaxConfigOrigin; FederationSettings, FederationPriority,
 //     SyncStatus with DeriveSyncStatus, and FullSyncRun.
 //   - AccessFederationTarget with Streams, FederatedEntity and
 //     PatternFilter; PlatformFederation; Topology and TopologySite.
@@ -106,6 +108,9 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/1053
 //
 // # Status
+//
+// ConfigStamp orders a federated repository's configurations (#2711,
+// decision 0022, "Configuration order").
 //
 // REC-04: Stream snapshots identify the source stream and checkpoint and carry the authorized reset receipt.
 //

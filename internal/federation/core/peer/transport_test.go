@@ -534,3 +534,118 @@ func TestUnitCallerContext(t *testing.T) {
 		t.Errorf("Caller = %+v, %v", p, ok)
 	}
 }
+
+// stamped returns a signed PUT of a configuration under a stamp, forced.
+func (w *world) stamped(t *testing.T) corepeer.Request {
+	t.Helper()
+	body := []byte(`{"stream":"repo:fed","configuration":{}}`)
+	h := http.Header{}
+	h.Set(corepeer.HeaderConfigCounter, "7")
+	h.Set(corepeer.HeaderConfigOrigin, callerID)
+	h.Set(corepeer.HeaderConfigForce, "true")
+	if err := w.signer.SignRequest(http.MethodPut, target, h, body); err != nil {
+		t.Fatal(err)
+	}
+	return corepeer.Request{Method: http.MethodPut, TargetURI: target, Header: h, Body: body}
+}
+
+// TestUnitConfigStampIsSigned holds the configuration stamp to the
+// signature (#2711): the fields decide which configuration every member
+// keeps and travel outside the body, so a request that carries one the
+// signature does not cover is refused, as is one changed on the way.
+func TestUnitConfigStampIsSigned(t *testing.T) {
+	w := newWorld(t)
+	r := w.stamped(t)
+	in := r.Header.Get(corepeer.HeaderSignatureInput)
+	for _, want := range []string{`"artifactweave-config-counter"`, `"artifactweave-config-origin"`, `"artifactweave-config-force"`} {
+		if !strings.Contains(in, want) {
+			t.Errorf("Signature-Input %s lacks %s", in, want)
+		}
+	}
+	if _, err := w.verifier.VerifyRequest(t.Context(), r); err != nil {
+		t.Fatalf("a signed stamp was refused: %v", err)
+	}
+	// A request without a stamp is signed as it always was, so a member
+	// that predates stamps is still served.
+	if in := w.signed(t, http.MethodPut, []byte(`{}`)).Header.Get(corepeer.HeaderSignatureInput); strings.Contains(in, "artifactweave-config") {
+		t.Errorf("Signature-Input %s covers a stamp that was not sent", in)
+	}
+
+	for name, tc := range map[string]struct {
+		mutate func(*corepeer.Request)
+		want   error
+	}{
+		"a raised counter": {func(r *corepeer.Request) { r.Header.Set(corepeer.HeaderConfigCounter, "8") }, corepeer.ErrBadSignature},
+		"another origin":   {func(r *corepeer.Request) { r.Header.Set(corepeer.HeaderConfigOrigin, "jfrt@z") }, corepeer.ErrBadSignature},
+		"force withdrawn":  {func(r *corepeer.Request) { r.Header.Set(corepeer.HeaderConfigForce, "false") }, corepeer.ErrBadSignature},
+		"a second counter": {func(r *corepeer.Request) { r.Header.Add(corepeer.HeaderConfigCounter, "9") }, corepeer.ErrBadSignature},
+		"a stamp added to a request signed without one": {func(r *corepeer.Request) {
+			*r = w.signed(t, http.MethodPut, r.Body)
+			r.Header.Set(corepeer.HeaderConfigCounter, "9")
+			r.Header.Set(corepeer.HeaderConfigOrigin, "jfrt@z")
+		}, corepeer.ErrCoverage},
+		"force added to a request signed without it": {func(r *corepeer.Request) {
+			*r = w.signed(t, http.MethodPut, r.Body)
+			r.Header.Set(corepeer.HeaderConfigForce, "true")
+		}, corepeer.ErrCoverage},
+		"a signature that leaves the origin out": {func(r *corepeer.Request) {
+			covered := append(corepeer.RequestComponents(true), corepeer.Component{Name: "artifactweave-config-counter"})
+			in, sig, err := corepeer.Sign(corepeer.Message{Method: r.Method, TargetURI: r.TargetURI, Header: r.Header}, "peer", covered,
+				corepeer.Params{Created: w.clock.Now(), KeyID: callerID, Nonce: testNonce}, w.signer.Key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.Header.Set(corepeer.HeaderSignatureInput, in)
+			r.Header.Set(corepeer.HeaderSignature, sig)
+		}, corepeer.ErrCoverage},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := w.stamped(t)
+			tc.mutate(&r)
+			if _, err := w.verifier.VerifyRequest(t.Context(), r); !errors.Is(err, tc.want) {
+				t.Errorf("VerifyRequest: %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestUnitConfigStampAnswerIsSigned holds the stamp a member answers a
+// forced configuration with to the answer's signature: the sender stamps
+// its own configuration above it, so one a party on the path could set
+// would let that party raise the counter of every member.
+func TestUnitConfigStampAnswerIsSigned(t *testing.T) {
+	w := newWorld(t)
+	answerPub, answerPriv := key(2)
+	answerer := corepeer.Signer{KeyID: "jfrt@a", Key: answerPriv, Now: w.clock.Now}
+	req := w.stamped(t)
+	reqMsg := corepeer.Message{Method: req.Method, TargetURI: req.TargetURI, Header: req.Header}
+	answer := func(stamped bool) corepeer.Message {
+		h := http.Header{}
+		h.Set(corepeer.HeaderContentDigest, corepeer.ContentDigest(nil))
+		if stamped {
+			h.Set(corepeer.HeaderConfigCounter, "9")
+			h.Set(corepeer.HeaderConfigOrigin, "jfrt@a")
+		}
+		if err := answerer.SignResponse(http.StatusNoContent, h, reqMsg); err != nil {
+			t.Fatal(err)
+		}
+		return corepeer.Message{Status: http.StatusNoContent, Header: h, Request: &reqMsg}
+	}
+	verify := func(m corepeer.Message) error {
+		return corepeer.VerifyResponse(m, nil, "jfrt@a", answerPub, w.clock.Now())
+	}
+	if err := verify(answer(true)); err != nil {
+		t.Fatalf("a signed stamp was refused: %v", err)
+	}
+	raised := answer(true)
+	raised.Header.Set(corepeer.HeaderConfigCounter, "9007199254740991")
+	if err := verify(raised); !errors.Is(err, corepeer.ErrBadSignature) {
+		t.Errorf("a raised counter: %v", err)
+	}
+	added := answer(false)
+	added.Header.Set(corepeer.HeaderConfigCounter, "9007199254740991")
+	added.Header.Set(corepeer.HeaderConfigOrigin, "jfrt@a")
+	if err := verify(added); !errors.Is(err, corepeer.ErrCoverage) {
+		t.Errorf("a stamp added to an answer signed without one: %v", err)
+	}
+}

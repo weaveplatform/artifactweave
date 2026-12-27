@@ -36,6 +36,8 @@ func runPeers(t *testing.T, newStore Factory) {
 	t.Run("RequestNonces", func(t *testing.T) { testRequestNonces(t, newStore(t)) })
 	t.Run("RequestNoncesConcurrent", func(t *testing.T) { testRequestNoncesConcurrent(t, newStore(t)) })
 	t.Run("FederationMembers", func(t *testing.T) { testFederationMembers(t, newStore(t)) })
+	t.Run("FederationConfigStamps", func(t *testing.T) { testFederationConfigStamps(t, newStore(t)) })
+	t.Run("FederationConfigStampRace", func(t *testing.T) { testFederationConfigStampRace(t, newStore(t)) })
 	t.Run("FullSyncs", func(t *testing.T) { testFullSyncs(t, newStore(t)) })
 	t.Run("AccessTargets", func(t *testing.T) { testAccessTargets(t, newStore(t)) })
 	t.Run("AccessTargetPause", func(t *testing.T) { testAccessTargetPause(t, newStore(t)) })
@@ -626,6 +628,98 @@ func testFederationMembers(t *testing.T, s port.Store) {
 		storekit.Get[[]model.FederationMember](t)(fs.MembersWithPeer(ctx, peerID(1))))
 	storekit.Same(t, "MemberRepositories after clearing", []string{"r2"},
 		storekit.Get[[]string](t)(fs.MemberRepositories(ctx)))
+}
+
+// testFederationConfigStamps holds ReplaceConfigStamp to compare-and-set:
+// a caller whose comparison was made against a stamp since replaced must be
+// told, or it stores an older configuration over a newer one (#2711).
+func testFederationConfigStamps(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	fs := s.Federation()
+	var none model.ConfigStamp
+	first, second := model.ConfigStamp{Counter: 1, Origin: peerID(1)}, model.ConfigStamp{Counter: 2, Origin: peerID(2)}
+	replace := func(name string, prev, next model.ConfigStamp, want bool, held model.ConfigStamp) {
+		t.Helper()
+		storekit.Same(t, name, want, storekit.Get[bool](t)(fs.ReplaceConfigStamp(ctx, "r1", prev, next)))
+		storekit.Same(t, name+": stamp held", held, storekit.Get[model.ConfigStamp](t)(fs.ConfigStamp(ctx, "r1")))
+	}
+	storekit.Same(t, "ConfigStamp of a repository never stamped", none,
+		storekit.Get[model.ConfigStamp](t)(fs.ConfigStamp(ctx, "r1")))
+	replace("a stamp that was never held", first, second, false, none)
+	replace("the first stamp", none, first, true, first)
+	replace("a second first stamp", none, second, false, first)
+	replace("the stamp held", first, second, true, second)
+	replace("the stamp replaced", first, none, false, second)
+	replace("the same counter from another origin", model.ConfigStamp{Counter: 2, Origin: peerID(1)}, first, false, second)
+	// A repository created anew from an unstamped member's configuration
+	// goes back to no stamp, and is stamped again from there.
+	replace("back to no stamp", second, none, true, none)
+	replace("stamped again", none, first, true, first)
+	storekit.Same(t, "ConfigStamp of another repository", none,
+		storekit.Get[model.ConfigStamp](t)(fs.ConfigStamp(ctx, "r2")))
+	// Members are replaced without the stamp: it orders the configuration,
+	// whoever its members are.
+	storekit.Must(t, fs.SetMembers(ctx, "r1", nil))
+	storekit.Same(t, "ConfigStamp after clearing members", first,
+		storekit.Get[model.ConfigStamp](t)(fs.ConfigStamp(ctx, "r1")))
+	failsCancelled(t, map[string]func(context.Context) error{
+		"ConfigStamp": func(ctx context.Context) error { _, err := fs.ConfigStamp(ctx, "r1"); return err }, //nolint:wrapcheck // the error is the subject
+		"ReplaceConfigStamp": func(ctx context.Context) error {
+			_, err := fs.ReplaceConfigStamp(ctx, "r1", first, second)
+			return err //nolint:wrapcheck // the error is the subject
+		},
+	})
+}
+
+// testFederationConfigStampRace races the two writers the compare-and-set
+// exists for: several transactions that all compared against the same stamp
+// and each store a configuration over it. Exactly one may, first on a
+// repository never stamped and then on one that is; the rest are told the
+// stamp moved and compare again.
+func testFederationConfigStampRace(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	fs := s.Federation()
+	const racers = 8
+	for _, prev := range []model.ConfigStamp{{}, {Counter: 1, Origin: peerID(0)}} {
+		if prev.Stamped() {
+			storekit.Must(t, s.Tx(ctx, func(ctx context.Context) error {
+				held, err := fs.ConfigStamp(ctx, "raced")
+				if err != nil {
+					return err //nolint:wrapcheck // the error is the subject
+				}
+				_, err = fs.ReplaceConfigStamp(ctx, "raced", held, prev)
+				return err //nolint:wrapcheck // the error is the subject
+			}))
+		}
+		won := make(chan int, racers)
+		var wg sync.WaitGroup
+		for i := range racers {
+			wg.Go(func() {
+				next := model.ConfigStamp{Counter: prev.Counter + 1, Origin: peerID(i + 1)}
+				err := s.Tx(ctx, func(ctx context.Context) error {
+					ok, err := fs.ReplaceConfigStamp(ctx, "raced", prev, next)
+					if ok {
+						won <- i + 1
+					}
+					return err //nolint:wrapcheck // the error is the subject
+				})
+				if err != nil {
+					t.Errorf("racer %d: %v", i, err)
+				}
+			})
+		}
+		wg.Wait()
+		close(won)
+		var winners []int
+		for w := range won {
+			winners = append(winners, w)
+		}
+		if len(winners) != 1 {
+			t.Fatalf("over %+v: %d racers replaced the stamp, want exactly 1", prev, len(winners))
+		}
+		storekit.Same(t, "the stamp held is the winner's", model.ConfigStamp{Counter: prev.Counter + 1, Origin: peerID(winners[0])},
+			storekit.Get[model.ConfigStamp](t)(fs.ConfigStamp(ctx, "raced")))
+	}
 }
 
 func testFullSyncs(t *testing.T, s port.Store) {

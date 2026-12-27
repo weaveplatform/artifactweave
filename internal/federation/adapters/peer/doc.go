@@ -80,6 +80,11 @@
 //
 // # Status
 //
+// #2711: PUT /repositories/{repoKey} carries the configuration's stamp and
+// whether the send is forced in signed request headers, and answers a forced
+// configuration it declined with the stamp held (ConfigRemote,
+// RepositoryServer; decision 0022, "Configuration order").
+//
 // Implemented in P18 (SEC-06). Peer and pairing clients enforce the shared outbound CRL policy.
 //
 // SEC-08 requires a verified HTTPS destination for peer grants and exchanges.

@@ -54,7 +54,7 @@ func TestUnitOperationsEdgeRefusesFederation(t *testing.T) {
 
 	s := newStore(t)
 	rcv := federated.Receiver{Membership: membership(s), Repositories: newRepositories(), EdgeRole: true}
-	refusal(t, rcv.Apply(ctx, caller(model.UseFederatedRepo), "fed", sent(t, nil)), artifactsapi.MsgEdgeFederation)
+	refusal(t, apply(rcv, ctx, caller(model.UseFederatedRepo), "fed", sent(t, nil)), artifactsapi.MsgEdgeFederation)
 	if _, err := rcv.Repositories.Get(ctx, "fed"); !errors.Is(err, kernel.ErrNotFound) {
 		t.Fatalf("an edge stored a member's configuration: %v", err)
 	}

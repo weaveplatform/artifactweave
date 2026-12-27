@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/federated"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
+	corepeer "github.com/weaveplatform/artifactweave/internal/federation/core/peer"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbound"
 	peerclient "github.com/weaveplatform/artifactweave/pkg/client/peer"
 )
@@ -18,8 +20,12 @@ type ConfigRemote struct{ Factory *Factory }
 
 var _ federated.Remote = ConfigRemote{}
 
-// PutConfiguration sends cfg for the member's repository remoteKey. Its
-// answer is verified with the key recorded for peer. No verified answer,
+// PutConfiguration sends cfg for the member's repository remoteKey under
+// stamp, in the two headers the signature covers (corepeer.HeaderConfigCounter);
+// an unstamped configuration sends neither, as a member that predates stamps
+// does. forced sends corepeer.HeaderConfigForce, and the stamp of a member
+// that declined it is returned. Its answer is verified with the key recorded
+// for peer. No verified answer,
 // whether the network failed or an answer did not verify, is
 // federated.ErrUnavailable; a verified status other than 204 is the
 // member's refusal.
@@ -28,26 +34,36 @@ func (r ConfigRemote) PutConfiguration(
 	peer model.Peer,
 	remoteKey, stream string,
 	cfg map[string]any,
-) error {
+	stamp model.ConfigStamp,
+	forced bool,
+) (model.ConfigStamp, error) {
+	var none model.ConfigStamp
 	c, err := r.Factory.Client(ctx, peer)
 	if err != nil {
-		return fmt.Errorf("%w: %w", federated.ErrUnavailable, err)
+		return none, fmt.Errorf("%w: %w", federated.ErrUnavailable, err)
 	}
 	defer c.Close()
 	api, err := c.API()
 	if err != nil {
-		return fmt.Errorf("%w: %w", federated.ErrUnavailable, err)
+		return none, fmt.Errorf("%w: %w", federated.ErrUnavailable, err)
 	}
-	resp, err := api.PutRepositoryConfigurationWithResponse(ctx, remoteKey, &peerclient.PutRepositoryConfigurationParams{},
+	params := &peerclient.PutRepositoryConfigurationParams{}
+	if stamp.Stamped() {
+		params.ArtifactweaveConfigCounter, params.ArtifactweaveConfigOrigin = &stamp.Counter, &stamp.Origin
+	}
+	if forced {
+		params.ArtifactweaveConfigForce = &forced
+	}
+	resp, err := api.PutRepositoryConfigurationWithResponse(ctx, remoteKey, params,
 		peerclient.RepositoryConfiguration{Stream: stream, Configuration: cfg})
 	if err != nil {
 		if errors.Is(err, outbound.ErrConfiguration) || errors.Is(err, ErrTooLarge) {
-			return fmt.Errorf("peer call: %w", err)
+			return none, fmt.Errorf("peer call: %w", err)
 		}
-		return fmt.Errorf("%w: %w", federated.ErrUnavailable, err)
+		return none, fmt.Errorf("%w: %w", federated.ErrUnavailable, err)
 	}
 	if resp.StatusCode() == http.StatusNoContent {
-		return nil
+		return heldStamp(resp.HTTPResponse.Header), nil
 	}
 	refusal := &federated.RemoteRefusal{Status: resp.StatusCode()}
 	for _, e := range []*peerclient.ErrorResponse{resp.JSON400, resp.JSON403, resp.JSON409} {
@@ -55,7 +71,21 @@ func (r ConfigRemote) PutConfiguration(
 			refusal.Message = e.Message
 		}
 	}
-	return refusal
+	return none, refusal
+}
+
+// heldStamp reads the stamp a member answers a forced send it declined
+// with, from an answer whose signature the client has verified and which
+// covers the two fields whenever they are present. Anything that is not a
+// stamp reads as none: the sender then treats the send as delivered, which
+// is what a member that predates forcing answers.
+func heldStamp(h http.Header) model.ConfigStamp {
+	counter, err := strconv.ParseInt(h.Get(corepeer.HeaderConfigCounter), 10, 64)
+	held := model.ConfigStamp{Counter: counter, Origin: h.Get(corepeer.HeaderConfigOrigin)}
+	if err != nil || !held.Stamped() || !held.Valid() {
+		return model.ConfigStamp{}
+	}
+	return held
 }
 
 // RequestResync asks the member to resynchronise stream from this

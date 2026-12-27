@@ -44,10 +44,15 @@ func newAdoption(t *testing.T) adoption {
 	}
 }
 
-// adopt applies the configuration B sends, as the peer API does.
+// adopt applies the configuration B sends, as the peer API does. B's is a
+// change made after the one A holds, so it arrives one counter above it.
 func (a adoption) adopt(t *testing.T) {
 	t.Helper()
-	if err := a.rcv.Apply(t.Context(), caller(model.UseFederatedRepo), "fed", sent(t, nil)); err != nil {
+	held, err := a.s.Federation().ConfigStamp(t.Context(), "fed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.rcv.Apply(t.Context(), caller(model.UseFederatedRepo), "fed", sent(t, nil), held.Next("b"), false); err != nil {
 		t.Fatal(err)
 	}
 	if got := a.repos.values["fed"].Description; got != "from b" {

@@ -64,7 +64,10 @@ func (m *Module) Receiver() (federated.Receiver, error) {
 	if err != nil {
 		return federated.Receiver{}, err
 	}
-	return federated.Receiver{Membership: ms, Repositories: m.deps.Repositories, EdgeRole: m.deps.Distribution.EdgeRole}, nil
+	m.pushMu.Lock()
+	log := m.configLog
+	m.pushMu.Unlock()
+	return federated.Receiver{Membership: ms, Repositories: m.deps.Repositories, EdgeRole: m.deps.Distribution.EdgeRole, Log: log}, nil
 }
 
 // OpenConfigSync gives the module the transport configSync sends members

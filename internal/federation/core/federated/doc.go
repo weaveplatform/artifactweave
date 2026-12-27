@@ -20,7 +20,15 @@
 //
 // Members checked and stored in the federation_members table, configSync
 // work that sends each member the configuration and retries an unreachable
-// one, and the migrate, convertToLocal and member URL operations. A
+// one, and the migrate, convertToLocal and member URL operations. Each
+// configuration is stored under a stamp (model.ConfigStamp), advanced by
+// every change made here and sent with it: Receiver.Apply keeps a
+// configuration only when its stamp is newer than the one held, declines an
+// older one with success and queues the one it kept back to the sender, so
+// members converge whatever order deliveries arrive in. The configSync
+// operation forces: a member that declines it answers its stamp, and Sender
+// stamps this instance's configuration above it once and sends it again
+// (decision 0022, "Configuration order"). A
 // gridTopologyId naming no topology is refused on any class; a linked
 // federated repository's members are the topology's sites other than this
 // instance, and the configuration sent to members leaves the link out.
@@ -95,6 +103,10 @@
 //     "Placeholders".
 //
 // # Status
+//
+// #2711: configurations are ordered by a stamp, compared by the receiver in
+// the transaction that stores them, with a compare-and-set against a stamp
+// replaced meanwhile; configSync forces.
 //
 // REC-04: Operator full syncs authorize resets for selected members and
 // preserve the requested mode for pullers. Monitoring records divergence on either side.

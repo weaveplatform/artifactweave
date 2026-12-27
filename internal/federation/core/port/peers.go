@@ -142,6 +142,16 @@ type FederationStore interface {
 	// whose peer record is gone still names its repository.
 	MemberRepositories(ctx context.Context) ([]string, error)
 
+	// ConfigStamp returns the stamp of repoKey's stored configuration; the
+	// zero stamp when none was ever recorded.
+	ConfigStamp(ctx context.Context, repoKey string) (model.ConfigStamp, error)
+	// ReplaceConfigStamp is a compare-and-set: it records next only while
+	// the stamp is still prev, and reports whether it did. Transactions run
+	// at read committed on PostgreSQL, so a stamp read earlier in one may
+	// have been replaced by another since; the caller that compared against
+	// prev must not store over what it never saw.
+	ReplaceConfigStamp(ctx context.Context, repoKey string, prev, next model.ConfigStamp) (bool, error)
+
 	// CreateFullSync stores r and returns it with its assigned ID.
 	CreateFullSync(ctx context.Context, r model.FullSyncRun) (model.FullSyncRun, error)
 	// FullSync returns the run with id.
