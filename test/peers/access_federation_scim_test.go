@@ -23,8 +23,9 @@ func TestAccAccessFederationSCIMLifecyclePostgres(t *testing.T) {
 }
 
 const (
-	scimUsersPath = "/access/api/v1/scim/v2/Users"
-	scimPatchOp   = `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"active","value":%t}]}`
+	scimUsersPath  = "/access/api/v1/scim/v2/Users"
+	scimGroupsPath = "/access/api/v1/scim/v2/Groups"
+	scimPatchOp    = `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"active","value":%t}]}`
 )
 
 // userTopics are the three user lifecycle topics.
@@ -110,6 +111,45 @@ func (w *scimLifecycle) awaitEvents(in *peers.Instance, name string, want ...str
 	})
 }
 
+// setGroup creates group through SCIM on A when create is set, and
+// otherwise replaces it; either way its members become exactly members.
+func (w *scimLifecycle) setGroup(group string, create bool, members ...string) {
+	w.t.Helper()
+	list := make([]string, len(members))
+	for i, m := range members {
+		list[i] = fmt.Sprintf(`{"value":%q,"display":%q}`, m, m)
+	}
+	body := fmt.Sprintf(`{"schemas":["urn:ietf:params:scim:schemas:core:2.0:Group"],"displayName":%q,"members":[%s]}`,
+		group, strings.Join(list, ","))
+	if create {
+		w.scim(w.a, http.MethodPost, scimGroupsPath, body, http.StatusCreated)
+		return
+	}
+	w.scim(w.a, http.MethodPut, scimGroupsPath+"/"+group, body, http.StatusOK)
+}
+
+// groupEvents are in's group.changed events for group, as
+// "change +added -removed from origin".
+func (w *scimLifecycle) groupEvents(in *peers.Instance, group string) []string {
+	w.t.Helper()
+	var out []string
+	for _, e := range in.AccessEvents(w.t, accessapi.GroupChanged) {
+		var facts accessapi.GroupChangedEvent
+		if err := json.Unmarshal(e.Payload, &facts); err != nil {
+			w.t.Fatalf("%s's %s payload: %v", in.Name, e.Topic, err)
+		}
+		if e.Key != group {
+			continue
+		}
+		if facts.Group != group || facts.Version != 1 || facts.Outcome != "committed" || facts.Truncated ||
+			facts.AddedCount != len(facts.Added) || facts.RemovedCount != len(facts.Removed) {
+			w.t.Fatalf("%s's %s for %s holds the facts %+v", in.Name, e.Topic, group, facts)
+		}
+		out = append(out, fmt.Sprintf("%s +%v -%v from %s", facts.Change, facts.Added, facts.Removed, facts.AppliedFrom))
+	}
+	return out
+}
+
 // minted is a token B issued for a user, and proof that it works there.
 func (w *scimLifecycle) mint(name string) issued {
 	w.t.Helper()
@@ -149,6 +189,9 @@ func (w *scimLifecycle) quiet(what string) {
 // federation"): B's own tokens for the user go with the change it applies
 // (P22 owner decision 48), B stages its own event naming A, a conflicting
 // user on B is held and kept, and nothing B applied is published again.
+// A SCIM membership change reaches B too: the group's grant holds for the
+// member's next request there and stops with the removal, the token still
+// authenticating, and B stages group.changed naming A.
 // The subtests share the cluster and run in order; no-echo reads what the
 // others left and proves nothing alone.
 func testAccessFederationSCIMLifecycle(t *testing.T, driver peers.Driver) {
@@ -256,6 +299,74 @@ func testAccessFederationSCIMLifecycle(t *testing.T, driver peers.Driver) {
 		w.quiet("a conflict held")
 	})
 
+	// A membership change is the user's change on the stream, and B's
+	// group.changed comes from what B's own store reports when it applies
+	// it (research 45, SR-50; P22 owner decision 51).
+	t.Run("membership", func(t *testing.T) {
+		w.t = t
+		const u, g, file = "scim-member", "scim-team", "/artifactory/team-libs/only-the-team.txt"
+		w.provision(u)
+		w.setGroup(g, true)
+		w.await(w.b, "/access/api/v2/groups/"+g, http.StatusOK)
+
+		// On B: a repository only the group may read. B's seeded Anything
+		// permission gives the auto-join readers group, which every
+		// provisioned user is in, read on every repository, so it goes.
+		w.must(w.b, http.MethodPut, "/artifactory/api/repositories/team-libs", `{"rclass":"local","packageType":"generic"}`, http.StatusOK)
+		w.must(w.b, http.MethodPut, file, "for the team", http.StatusCreated)
+		w.must(w.b, http.MethodDelete, permissionsV2+"Anything", "", http.StatusOK)
+		w.must(w.b, http.MethodPost, permissionsV2+"team-read",
+			`{"name":"team-read","repo":{"repositories":["team-libs"],"actions":{"groups":{"`+g+`":["read"]}}}}`, http.StatusCreated)
+		tok := w.mint(u)
+		read := func() int {
+			status, _, _ := w.b.DoHeader(t, http.MethodGet, file, "", http.Header{"Authorization": {"Bearer " + tok.Value}})
+			return status
+		}
+		never := read()
+		if never == http.StatusOK || never == http.StatusUnauthorized {
+			t.Fatalf("outside the group the token reads %d on B", never)
+		}
+
+		w.setGroup(g, false, u)
+		eventually(t, w.b, "the member's read", func() (bool, string) {
+			got := read()
+			return got == http.StatusOK, http.StatusText(got)
+		})
+		w.setGroup(g, false)
+		eventually(t, w.b, "the removed member's refusal", func() (bool, string) {
+			got := read()
+			return got == never, http.StatusText(got)
+		})
+		// The token is refused the group's grant and nothing else: no
+		// membership change deletes a token (P22 owner decision 45).
+		if got := bearer(t, w.b, tok); got != http.StatusOK {
+			t.Fatalf("after the removal B's token answers %d on B, want it to authenticate", got)
+		}
+		if _, ok := w.b.Token(t, tok.ID); !ok {
+			t.Fatal("after the removal B no longer holds the token's record")
+		}
+
+		from := " from " + w.aid
+		eventually(t, w.b, "the group's events", func() (bool, string) {
+			got := strings.Join(w.groupEvents(w.b, g), "|")
+			want := strings.Join([]string{
+				accessapi.GroupChangeCreated + " +[] -[]" + from,
+				accessapi.GroupChangeMembers + " +[" + u + "] -[]" + from,
+				accessapi.GroupChangeMembers + " +[] -[" + u + "]" + from,
+			}, "|")
+			return got == want, got
+		})
+		// A gained nothing from what B applied: its events for the group
+		// are its own three, and it holds no change from B.
+		if got := w.groupEvents(w.a, g); len(got) != 3 {
+			t.Errorf("A's events for %s = %q, want the three its own writes staged", g, got)
+		}
+		if held := w.a.HeldIdentityChanges(t, w.bid); len(held) != 0 {
+			t.Errorf("A holds %d changes from B, which sends it none", len(held))
+		}
+		w.quiet("a membership added and removed")
+	})
+
 	t.Run("no-echo", func(t *testing.T) {
 		w.t = t
 		// A holds the events of its own writes and no other: B sent
@@ -276,6 +387,20 @@ func testAccessFederationSCIMLifecycle(t *testing.T, driver peers.Driver) {
 		}
 		if len(all) != total {
 			t.Errorf("A holds %d user events, want the %d its own writes staged", len(all), total)
+		}
+		// Every group.changed A holds is of a write made on A.
+		groups := w.a.AccessEvents(t, accessapi.GroupChanged)
+		for _, e := range groups {
+			var facts accessapi.GroupChangedEvent
+			if err := json.Unmarshal(e.Payload, &facts); err != nil {
+				t.Fatalf("A's %s payload: %v", e.Topic, err)
+			}
+			if facts.AppliedFrom != "" {
+				t.Errorf("A's group.changed for %s names the source %q", e.Key, facts.AppliedFrom)
+			}
+		}
+		if len(w.groupEvents(w.a, "scim-team")) == 0 {
+			t.Error("A holds no group.changed for scim-team: the check above read nothing of the membership subtest")
 		}
 		if held := w.a.HeldIdentityChanges(t, w.bid); len(held) != 0 {
 			t.Errorf("A holds %d changes from B, which sends it none", len(held))

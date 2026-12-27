@@ -703,6 +703,7 @@ func apiReviewPolicy(e *apiReviewOperation) {
 // membership change"): the generic PUT and DELETE text would hide that a
 // deactivation is a revocation.
 func apiReviewSCIM(e *apiReviewOperation) {
+	apiReviewSCIMRetry(e)
 	switch e.OperationID {
 	case "patchScimUser", "updateScimUser":
 		e.Effects = "guarded user write, all or none; a change to inactive deletes the user's tokens in the same transaction and ends " +
@@ -717,6 +718,32 @@ func apiReviewSCIM(e *apiReviewOperation) {
 		"internal/access/core/session/sso.go",
 		"test/server/access/scim_revocation_test.go",
 	)
+}
+
+// apiReviewSCIMRetry states, for each SCIM write, what an identical repeat
+// answers (research 45, "Replay, concurrency and conflicts"): the class
+// text says only that the answer may differ, and a provisioning client's
+// retry needs to know that a 409 or a 404 is its own first request having
+// succeeded. The identifier is the declared x-idempotency-natural one.
+func apiReviewSCIMRetry(e *apiReviewOperation) {
+	repeat, ok := map[string]string{
+		"createScimUser": "a repeat answers 409 and changes nothing, in any letter case of the name; of concurrent creates of one name " +
+			"exactly one answers 201",
+		"createScimGroup": "a repeat answers 409 and changes nothing; of concurrent creates of one name exactly one answers 201",
+		"updateScimUser":  "a repeat answers 200 with the same user and changes nothing",
+		"patchScimUser":   "a repeat answers 200 with the same user and changes nothing",
+		"deleteScimUser":  "a repeat answers 404 and changes nothing",
+		"updateScimGroup": "a repeat answers 200 with the same members and changes nothing",
+		"patchScimGroup": "a repeat answers 204 and changes nothing: a member is added once, and removing one who is no member " +
+			"removes nobody",
+		"deleteScimGroup": "a repeat answers 404 and changes nothing",
+	}[e.OperationID]
+	if !ok || e.classes == nil {
+		return
+	}
+	e.Retry = e.classes.retryClass() + ": " + repeat +
+		"; concurrent writes to one resource take effect in a serial order; do not send Idempotency-Key, which answers 400"
+	e.Evidence = append(e.Evidence, "test/server/access/scim_replay_test.go", "test/server/access/scim_concurrency_test.go")
 }
 
 func apiReviewArchiveAdministration(e *apiReviewOperation, method string) {

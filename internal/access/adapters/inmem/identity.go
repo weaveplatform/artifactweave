@@ -2,6 +2,7 @@ package inmem
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -96,7 +97,7 @@ func (us users) Create(ctx context.Context, u model.User) error {
 		if us.s.usersT().Has(u.Name) {
 			return memtx.Conflict("user", u.Name)
 		}
-		if err := us.write(u); err != nil {
+		if err := us.write(ctx, u); err != nil {
 			return err
 		}
 		us.s.changed(ctx, api.IdentityUsers, u.Name, false)
@@ -105,16 +106,27 @@ func (us users) Create(ctx context.Context, u model.User) error {
 }
 
 // write stores u and replaces its memberships, after checking its groups.
-func (us users) write(u model.User) error {
+func (us users) write(ctx context.Context, u model.User) error {
 	groups := sortedUnique(u.Groups)
 	if err := requireKeys(us.s.groupsT(), "group", groups); err != nil {
 		return err
 	}
+	held := us.s.groupsOf(u.Name)
 	u.Groups = nil
 	us.s.usersT().Put(u.Name, u)
 	us.s.membersT().DeleteWhere(func(m membership, _ struct{}) bool { return m.User == u.Name })
+	// Removals are reported before additions, as the SQL store makes them,
+	// so both stores stage a user's group events in one order.
+	for _, g := range held {
+		if !slices.Contains(groups, g) {
+			port.MembersChanged(ctx, g, nil, []string{u.Name})
+		}
+	}
 	for _, g := range groups {
 		us.s.membersT().Put(membership{g, u.Name}, struct{}{})
+		if !slices.Contains(held, g) {
+			port.MembersChanged(ctx, g, []string{u.Name}, nil)
+		}
 	}
 	us.s.pruneExternal()
 	return nil
@@ -140,7 +152,7 @@ func (us users) Update(ctx context.Context, u model.User) error {
 		if !ok {
 			return memtx.NotFound("user", u.Name)
 		}
-		if err := us.write(u); err != nil {
+		if err := us.write(ctx, u); err != nil {
 			return err
 		}
 		port.UserStatusChanged(ctx, u.Name, before.Status, u.Status)
@@ -151,6 +163,7 @@ func (us users) Update(ctx context.Context, u model.User) error {
 
 func (us users) Delete(ctx context.Context, name string) error {
 	return us.s.projectWrite(ctx, func(ctx context.Context) error {
+		held := us.s.groupsOf(name)
 		if !us.s.usersT().Del(name) {
 			return memtx.NotFound("user", name)
 		}
@@ -158,6 +171,9 @@ func (us users) Delete(ctx context.Context, name string) error {
 		us.s.pruneExternal()
 		apiRestrictions(us).current().Del(name)
 		port.UserDeleted(ctx, name)
+		for _, g := range held {
+			port.MembersChanged(ctx, g, nil, []string{name})
+		}
 		us.s.changed(ctx, api.IdentityUsers, name, true)
 		return nil
 	})
@@ -298,6 +314,7 @@ func (gs groups) Create(ctx context.Context, g model.Group) error {
 		if gs.s.groupsT().Has(g.Name) {
 			return memtx.Conflict("group", g.Name)
 		}
+		port.GroupWritten(ctx, g.Name, port.GroupCreated)
 		return gs.write(ctx, g)
 	})
 }
@@ -319,16 +336,20 @@ func (gs groups) write(ctx context.Context, g model.Group) error {
 	}
 	gs.s.pruneExternal()
 	gs.s.changed(ctx, api.IdentityGroups, g.Name, false)
+	var added, removed []string
 	for _, u := range members {
 		if !slices.Contains(before, u) {
+			added = append(added, u)
 			gs.s.changed(ctx, api.IdentityUsers, u, false)
 		}
 	}
 	for _, u := range before {
 		if !slices.Contains(members, u) {
+			removed = append(removed, u)
 			gs.s.changed(ctx, api.IdentityUsers, u, false)
 		}
 	}
+	port.MembersChanged(ctx, g.Name, added, removed)
 	return nil
 }
 
@@ -348,8 +369,16 @@ func (gs groups) Get(ctx context.Context, name string) (model.Group, error) {
 
 func (gs groups) Update(ctx context.Context, g model.Group) error {
 	return gs.s.projectWrite(ctx, func(ctx context.Context) error {
-		if !gs.s.groupsT().Has(g.Name) {
+		stored, ok := gs.s.groupsT().Get(g.Name)
+		if !ok {
 			return memtx.NotFound("group", g.Name)
+		}
+		// A replayed PUT stores the fields it finds and must report no
+		// change of them; the row holds no members, so they are left out.
+		fields := g
+		fields.Members = nil
+		if !reflect.DeepEqual(stored, fields) {
+			port.GroupWritten(ctx, g.Name, port.GroupUpdated)
 		}
 		return gs.write(ctx, g)
 	})
@@ -363,6 +392,8 @@ func (gs groups) Delete(ctx context.Context, name string) error {
 		}
 		gs.s.membersT().DeleteWhere(func(m membership, _ struct{}) bool { return m.Group == name })
 		gs.s.pruneExternal()
+		port.GroupWritten(ctx, name, port.GroupDeleted)
+		port.MembersChanged(ctx, name, nil, members)
 		gs.s.changed(ctx, api.IdentityGroups, name, true)
 		for _, u := range members {
 			gs.s.changed(ctx, api.IdentityUsers, u, false)
@@ -407,6 +438,7 @@ func (gs groups) AddMembers(ctx context.Context, group string, users ...string) 
 				continue
 			}
 			gs.s.membersT().Put(membership{group, u}, struct{}{})
+			port.MembersChanged(ctx, group, []string{u}, nil)
 			gs.s.changed(ctx, api.IdentityUsers, u, false)
 		}
 		return nil
@@ -420,6 +452,7 @@ func (gs groups) RemoveMembers(ctx context.Context, group string, users ...strin
 		}
 		for _, u := range users {
 			if gs.s.membersT().Del(membership{group, u}) {
+				port.MembersChanged(ctx, group, nil, []string{u})
 				gs.s.changed(ctx, api.IdentityUsers, u, false)
 			}
 		}

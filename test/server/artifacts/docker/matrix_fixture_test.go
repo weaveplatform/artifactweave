@@ -16,7 +16,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
-	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 	"github.com/weaveplatform/artifactweave/test/server/support/registryfixture"
@@ -82,11 +81,6 @@ func newMatrixFixture(t *testing.T) *matrixFixture {
 				}},
 			}))
 		}
-		// Seed the token issuer before deployments can lazily create an event origin.
-		must(cfg.Store.Instance().Init(ctx, instance.InstanceIdentity{
-			InstanceID:      "jfrt@01234567-89ab-4cde-8f01-23456789abcd",
-			ProtocolVersion: 1,
-		}))
 		seedMatrixRegistry(t, f)
 		seedMatrixManifests(t, f)
 		tokens, err := token.New(ctx, cfg.Store, token.Options{KeyBits: 1024})

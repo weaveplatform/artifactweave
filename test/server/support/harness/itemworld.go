@@ -89,6 +89,7 @@ func NewItemWorld(t *testing.T, anonymous bool, tune ...Tune) *ItemWorld {
 	ctx := context.Background()
 	db := inmem.New()
 	support.Seed(t, db)
+	support.SeedIdentity(t, db)
 	hash := support.CheapHash
 	for _, u := range []accesstest.User{
 		{Name: "reader", PasswordHash: hash, Groups: []string{authn.ReadersGroup}},

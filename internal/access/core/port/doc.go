@@ -101,7 +101,10 @@
 // which marks an applied write; QuietIdentityChanges does not silence
 // them), and DeleteUserTokens, the deletion of a user's tokens that the
 // identity service and the applier of another instance's changes share
-// (research 45, "Events and federation").
+// (research 45, "Events and federation"). P22 LIFE-03b (#2693) adds to it
+// the group reports GroupWritten and MembersChanged, netted per group by
+// LifecycleChanges.Groups, and QuietLifecycleChanges, which only the seed
+// of a new installation uses.
 //
 // # Testing
 //

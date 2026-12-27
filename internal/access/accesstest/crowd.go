@@ -54,8 +54,8 @@ const (
 	CrowdDown CrowdFault = "down"
 	// CrowdServerError answers every request 500.
 	CrowdServerError CrowdFault = "5xx"
-	// CrowdSlow withholds every answer for CrowdSlowDelay, or until the
-	// client goes away.
+	// CrowdSlow withholds every answer for CrowdSlowDelay. A client that
+	// goes away first has its connection closed without an answer.
 	CrowdSlow CrowdFault = "slow"
 	// CrowdRedirect answers every request 302 to another path of the
 	// model, which a Crowd client must not follow.
@@ -190,14 +190,21 @@ func (c *Crowd) faults(next http.Handler) http.Handler {
 			// request body is read; without this, a POST's handler would
 			// hold its connection, and the test server's Close, for the
 			// whole delay.
+			//
+			// A client that went away gets no answer at all. Returning
+			// here would have net/http write an empty 200, and a TLS
+			// client that gives up sends its close alert before it closes
+			// the socket: the server sees the alert, ends the request's
+			// context, and that 200 can still reach a client which reads
+			// it as Crowd's success (#2729).
 			body, err := io.ReadAll(r.Body)
 			if err != nil {
-				return
+				panic(http.ErrAbortHandler)
 			}
 			r.Body = io.NopCloser(bytes.NewReader(body))
 			select {
 			case <-r.Context().Done():
-				return
+				panic(http.ErrAbortHandler)
 			case <-time.After(CrowdSlowDelay):
 			}
 		}

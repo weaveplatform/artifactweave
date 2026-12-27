@@ -56,6 +56,7 @@ func New(t *testing.T, anonymous bool, tune ...harness.Tune) *World {
 	ctx := t.Context()
 	db := inmem.New()
 	support.Seed(t, db)
+	support.SeedIdentity(t, db)
 	for _, user := range []accesstest.User{
 		{Name: "reader", PasswordHash: support.CheapHash, Groups: []string{authn.ReadersGroup}},
 		{Name: "deployer", PasswordHash: support.CheapHash},

@@ -71,7 +71,9 @@
 // (#2629) added the external membership and subject cases
 // (external_memberships.go). P22 LIFE-03a (#2692) added the lifecycle
 // report cases (lifecycle_reports.go): what each user write reports to the
-// lifecycle stager, with and without an applied origin.
+// lifecycle stager, with and without an applied origin. P22 LIFE-03b
+// (#2693) added the group cases there: every group and membership write of
+// both stores, reported and under port.QuietLifecycleChanges.
 //
 // # Testing
 //

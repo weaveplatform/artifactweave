@@ -18,7 +18,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/fs"
-	"github.com/weaveplatform/artifactweave/internal/platform/instance"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // oidcWorld is a server with a fake OIDC provider registered as ci, and two
@@ -40,13 +40,11 @@ func newOIDCWorld(t *testing.T) oidcWorld {
 			t.Fatal(err)
 		}
 	}
+	support.SeedIdentity(t, db)
 	must(db.Groups().Create(ctx, accesstest.Group{Name: "ci-team"}))
 	must(db.Groups().Create(ctx, accesstest.Group{Name: "everyone", AutoJoin: true}))
 	blobs, err := fs.New(t.TempDir())
 	must(err)
-	must(db.Instance().Init(ctx, instance.InstanceIdentity{
-		InstanceID: "jfrt@01234567-89ab-4cde-8f01-23456789abcd", ProtocolVersion: 1,
-	}))
 	items := &item.Service{Store: db, Blobs: blobs, Formats: ecosystem.For}
 	for key, group := range map[string]string{"team-local": "ci-team", "open-local": "everyone"} {
 		c := repo.Defaults(&repo.Config{Key: key, Class: repo.Local})
