@@ -13,7 +13,7 @@ records the choices.
 **Roadmap ownership (2026-10-21).** P28 owns ECDSA registry signatures (#362), audit
 proxying and the staged-publication, token/profile and legacy-search contract checks.
 P21 owns browser login (#262); P21/P23 supply trusted-publishing identity and
-provenance foundations. Decision [0034](decisions/0034-npm.md#owned-follow-up)
+provenance foundations, and P23 serves npm attestations ([research 46](46-evidence.md)). Decision [0034](decisions/0034-npm.md#owned-follow-up)
 records current refusals separately from these planned capabilities.
 
 Each claim is labelled:

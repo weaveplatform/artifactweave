@@ -13,8 +13,8 @@ choices.
 
 **Roadmap ownership (2026-10-21).** P28 owns private-index XML-RPC search, with P10
 virtual aggregation; PyPI.org retiring its search does not retire Artifactory
-local/virtual search. P23/P28 own the attestation and signature contract investigation
-and implementation. Decision [0037](decisions/0037-pypi.md#owned-follow-up) keeps
+local/virtual search. P23 passes on provenance from remotes ([research 46](46-evidence.md));
+P28 owns attestations and signatures uploaded to a local repository. Decision [0037](decisions/0037-pypi.md#owned-follow-up) keeps
 those gaps distinct from current upload behavior and client-side limitations.
 
 Each claim is labelled:

@@ -58,8 +58,8 @@ cache, outage and offline behavior follows the [retrieval contract](../implement
 With the referenced metadata and distributions cached, pip and uv can install into
 fresh environments with their client caches disabled while the upstream is offline.
 
-Private-index XML-RPC search remains assigned to P28. Index-hosted attestation and
-provenance endpoints remain assigned to P23; remote responses do not advertise an
+Private-index XML-RPC search remains assigned to P28. Passing on the upstream's
+provenance is assigned to P23, and uploaded attestations to P28; remote responses do not advertise an
 unimplemented provenance endpoint. These capabilities remain in scope in the
 [capability roadmap](../implementation/capability-roadmap.md).
 

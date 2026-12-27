@@ -187,7 +187,7 @@ is 1–100, fingerprint is 64 lowercase hex, and scan statuses include
 `APPROVED`, `BLOCKED`. Only discovery is anonymously accessible; every other
 Skills endpoint requires credentials. `jf agent skills` supports publish,
 install, search, update, list and delete (JFrog CLI 2.98.0+; old namespace
-`jf skills`). [P23] owns evidence signing; [P26] owns semantic/Xray scanning.
+`jf skills`). [P23] owns evidence signing and the queries that read it; [P26] owns semantic/Xray scanning.
 P9b should expose the documented status read and avoid claiming to perform a
 scan unless the later security integration is installed.
 
