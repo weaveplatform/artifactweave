@@ -52,7 +52,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P19a Observation-dependent compatibility | Implemented; qualification #1771 pending | Project-scoped remotes #487, webhook delivery, test and troubleshooting #1766-#1769, cleanup path criteria and default ages #1770, the bundle v1 archive flag #2146 and Smart Archive search and restore #2230/#2231, built from the 7.161.26 source and docs with the remaining live items [I] on #216; #1771 qualifies them on merged main |
 | P20 Contract coverage | Skipped (2026-12-21) | No further work is planned. Merged before the skip: OpenAPI 3.1.0 specs with oapi-codegen v2.9.0 clients, every flat operation driven through its generated client, and five product fixes; the capability inventory was built and then removed (#2607) |
 | P21 Browser and enterprise authentication | Qualified on merged main | Every ID, SAML, OAUTH, CRWD, HSSO and QUA task is merged. [Qualification record](p21-qualification.md) · [run 51380579662](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662) on `main` at `06899ba6f`, accepted by the maintainer in place of the local `make gate` |
-| P22 SCIM and identity lifecycle | Not started | Provisioning, group reconciliation, deactivation and revocation. Planned on 2026-12-23: the [task breakdown](#p22-scim-and-identity-lifecycle) is agreed and its backlog is not yet published |
+| P22 SCIM and identity lifecycle | Implemented | Every task but QUA-03 is merged: the sixteen SCIM operations, group reconciliation, deactivation and revocation, and the scripted Okta and Entra clients and the Terraform resources that prove them. The maintainer dropped QUA-03, so there is no qualification record or dispatched full run. [Operator guide](../operations/scim.md) · baseline [#2679](https://github.com/weaveplatform/artifactweave/issues/2679) |
 | P23 Evidence and provenance | Not started | Attestations, verification, signing-key APIs and subject lifecycle |
 | P24 Lifecycle and release bundles v2 | Not started | Stages, immutable releases, promotion, v2 distribution and cleanup |
 | P25 AppTrust and policy governance | Not started | Applications, versions, binding, approvals and Unified Policy |
@@ -2040,11 +2040,13 @@ one callback path, the flow record naming the provider (research 44, XR-15; #267
   a documented bound. Replay and concurrent reconciliation do not duplicate identities.
 - SCIM works through its API independently of whether the general web console is deployed.
 
-**Planning (2026-12-23).** No SCIM code exists: the sixteen operations under
-`/access/api/v1/scim/v2` answer 501, and `access/core/scim` and `access/adapters/http/scim`
-are placeholders. The phase builds on P21's `external_subjects` and `external_memberships`
-tables and on `identity.Service`. P21's owner decision 19 already gives SCIM every removal
-of a membership that a sign-in does not own, and deprovisioning. Five decisions are taken:
+**Built (2026-12-27).** The thirteen build and proof tasks are merged; the maintainer dropped QUA-03. The sixteen operations under
+`/access/api/v1/scim/v2` read and change real identities, in `access/core/scim` and
+`access/adapters/http/scim`, bound in `internal/access/bind_scim.go`. The phase builds on P21's
+`external_subjects` and `external_memberships` tables and on `identity.Service`. P21's owner
+decision 19 already gives SCIM every removal of a membership that a sign-in does not own, and
+deprovisioning. The [operator guide](../operations/scim.md) tells an operator how to connect a
+provisioning client. Five decisions were taken:
 
 - **Module.** The filter and PATCH-path grammar of RFC 7644 is parsed by
   `github.com/scim2/filter-parser/v2`. Resources, filter evaluation, PATCH and discovery are
@@ -2072,20 +2074,20 @@ of a membership that a sign-in does not own, and deprovisioning. Five decisions 
 
 | Task | Outcome | After |
 |---|---|---|
-| SCIM-01 | The 7.x SCIM contract as a research page: the sixteen operations, user and group names as resource ids, the `system:identities` scopes, and each inferred answer on #216; typed schemas replace the untyped `ScimResource` in the spec | |
-| SCIM-02 | Discovery (`ServiceProviderConfig`, `ResourceTypes`, `Schemas`), `application/scim+json`, the SCIM error body and scope authorization | SCIM-01 |
-| SCIM-03 | The filter and PATCH-path engine in `access/core/scim`, fuzzed | SCIM-01 |
-| SCIM-04 | Users: list with `filter`, `startIndex`, `count` and `excludedAttributes`; create, read, replace, patch and delete | SCIM-02, SCIM-03 |
-| SCIM-05 | Groups: the same, with member add, remove and replace as the authoritative membership source | SCIM-02, SCIM-03 |
-| LIFE-01a | Only the designated provider links a provisioned user's first sign-in | SCIM-04 |
-| LIFE-01b | A provisioned identity is linked to its external subject, with no password copied and no takeover of an existing or administrator account | LIFE-01a, SCIM-05 |
-| LIFE-02 | Deactivation and deletion remove effective access at once: tokens, browser sessions and pending approvals; a membership removal holds from the next request | SCIM-04, LIFE-01b |
-| LIFE-03a | User lifecycle events on every path, Access Federation propagation proven, and a peer's tokens deleted for a removed user | LIFE-02 |
-| LIFE-03b | `group.changed` for every group and membership write, whatever its source | LIFE-03a, SCIM-05 |
-| LIFE-04 | Idempotent reconciliation: a replay or a concurrent create never duplicates an identity; the conflict rules | SCIM-04, SCIM-05, LIFE-01a, LIFE-02 |
-| QUA-01 | The scripted Okta and Entra sequences against the assembled server | SCIM-04, SCIM-05, LIFE-01a, LIFE-02 |
-| QUA-02 | The Terraform scenario applies, imports and destroys both SCIM resources | SCIM-04, SCIM-05 |
-| QUA-03 | The qualification record, the operator guide and the merged-main gate | every other task |
+| SCIM-01 ([#2684](https://github.com/weaveplatform/artifactweave/issues/2684)) | The 7.x SCIM contract as a research page: the sixteen operations, user and group names as resource ids, the `system:identities` scopes, and each inferred answer on #216; typed schemas replace the untyped `ScimResource` in the spec | |
+| SCIM-02 ([#2685](https://github.com/weaveplatform/artifactweave/issues/2685)) | Discovery (`ServiceProviderConfig`, `ResourceTypes`, `Schemas`), `application/scim+json`, the SCIM error body and scope authorization | SCIM-01 |
+| SCIM-03 ([#2686](https://github.com/weaveplatform/artifactweave/issues/2686)) | The filter and PATCH-path engine in `access/core/scim`, fuzzed | SCIM-01 |
+| SCIM-04 ([#2687](https://github.com/weaveplatform/artifactweave/issues/2687)) | Users: list with `filter`, `startIndex`, `count` and `excludedAttributes`; create, read, replace, patch and delete | SCIM-02, SCIM-03 |
+| SCIM-05 ([#2688](https://github.com/weaveplatform/artifactweave/issues/2688)) | Groups: the same, with member add, remove and replace as the authoritative membership source | SCIM-02, SCIM-03 |
+| LIFE-01a ([#2689](https://github.com/weaveplatform/artifactweave/issues/2689)) | Only the designated provider links a provisioned user's first sign-in | SCIM-04 |
+| LIFE-01b ([#2690](https://github.com/weaveplatform/artifactweave/issues/2690)) | A provisioned identity is linked to its external subject, with no password copied and no takeover of an existing or administrator account | LIFE-01a, SCIM-05 |
+| LIFE-02 ([#2691](https://github.com/weaveplatform/artifactweave/issues/2691)) | Deactivation and deletion remove effective access at once: tokens, browser sessions and pending approvals; a membership removal holds from the next request | SCIM-04, LIFE-01b |
+| LIFE-03a ([#2692](https://github.com/weaveplatform/artifactweave/issues/2692)) | User lifecycle events on every path, Access Federation propagation proven, and a peer's tokens deleted for a removed user | LIFE-02 |
+| LIFE-03b ([#2693](https://github.com/weaveplatform/artifactweave/issues/2693)) | `group.changed` for every group and membership write, whatever its source | LIFE-03a, SCIM-05 |
+| LIFE-04 ([#2694](https://github.com/weaveplatform/artifactweave/issues/2694)) | Idempotent reconciliation: a replay or a concurrent create never duplicates an identity; the conflict rules | SCIM-04, SCIM-05, LIFE-01a, LIFE-02 |
+| QUA-01 ([#2695](https://github.com/weaveplatform/artifactweave/issues/2695)) | The scripted Okta and Entra sequences against the assembled server | SCIM-04, SCIM-05, LIFE-01a, LIFE-02 |
+| QUA-02 ([#2696](https://github.com/weaveplatform/artifactweave/issues/2696)) | The Terraform scenario applies, imports and destroys both SCIM resources | SCIM-04, SCIM-05 |
+| QUA-03 ([#2697](https://github.com/weaveplatform/artifactweave/issues/2697)) | Dropped: the qualification record and the merged-main gate. The operator guide was written | every other task |
 
 The backlog's baseline issue records the owner decisions and rulings in full.
 
