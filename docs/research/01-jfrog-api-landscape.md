@@ -217,6 +217,25 @@ site index could not be read. The remedy is to add a row to `api/oracle-sources.
 `fetched` row with the index added to `Indexes` in `tools/specoracle/main.go`, followed
 by `make oracle-fetch`, `make oracle-inventory` and `make parity-baseline`.
 
+A `withdrawn` row records a family JFrog took down, with the operations it held. Neither
+check lets one return unnoticed: a withdrawn index the site lists again fails
+`CheckListed`, and a withdrawn operation found in any family fails `CheckWithdrawn`. Three
+families were withdrawn by 2026-12-28 ([#2788](https://github.com/weaveplatform/artifactweave/issues/2788)):
+LDAP (settings reorder), Permissions (effective permissions) and System Configuration (the
+Access user lock policy). The reorder and lock policy routes stay served; the parity report
+lists them as ours only.
+
+On the same day the crawl found six operations the baseline did not hold:
+
+| Operation | Owner |
+|---|---|
+| `GET /evaluation/api/v1/repositories/{}/evaluations/{}` | P25, with the other evaluation read |
+| `POST /apptrust/api/v1/applications/{}/versions/{}/distributions/{}/retry` | P25, with the other version distribution operations |
+| `POST /xray/api/v1/component/issueDetails` | P26, component intelligence, with the component reads and searches |
+| `POST /xray/api/v1/historyScan` | P26, watch scanning, with `applyWatch` |
+| `POST /xray/api/v2/ci/build/scanResult` | P26, build scanning; the POST form of `GET /xray/api/v2/ci/build/{}/{}` |
+| `GET /access/api/v2/groups/zz-dummy-test` | None. JFrog's own test entry in the full Groups definition, which its summary says to delete after the test. It is an accepted gap that no phase implements, and it is not filtered out in code, so the parity report says when JFrog removes it and `make parity-baseline` then drops it |
+
 `make oracle-fetch` fills the cache with the families `var Indexes` in
 `tools/specoracle/main.go` lists; the first line of
 [research 14](14-data-model-inventory.md) gives the page, operation and schema counts of

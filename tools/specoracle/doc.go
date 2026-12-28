@@ -24,8 +24,9 @@
 // prefixes of the inventory's operations. fetch also reads the site index,
 // https://docs.jfrog.com/llms.txt, and records the family indexes it lists;
 // fetch and report then run CheckListed against the catalogue and print
-// "uncatalogued family: <index>; add a row to api/oracle-sources.json" for
-// each listed family without a row. baseline is unaffected: an uncatalogued
+// "uncatalogued family: <index>; add a row to api/oracle-sources.json, or make
+// its withdrawn row fetched" for each listed family without a row in use. They
+// also print each operation of a withdrawn row the cache holds. baseline is unaffected: an uncatalogued
 // family does not make the cache incomplete. The subcommands:
 //
 //	specoracle fetch    [-cache .specoracle]            download the documented blocks
@@ -67,8 +68,9 @@
 //     Indexes, every inventory family is a fetched row, and every operation
 //     is under exactly one longest catalogued prefix.
 //   - TestUnitFetchAndReportNameUncataloguedFamilies: checkListed and the
-//     report command name a listed family the catalogue lacks, are silent
-//     once the row exists, and say so when there is no catalogue to check.
+//     report command name a listed family the catalogue lacks or calls
+//     withdrawn, and a withdrawn operation that is back, are silent once the
+//     row exists, and say so when there is no catalogue to check.
 //   - TestAccFetchReadsKnownPagesFromTheCommittedInventory,
 //     TestUnitCommandsRefuseACacheMissingAFamily,
 //     TestUnitFetchProblemsNotesVerifiedDefinitions: the fetch fallback and

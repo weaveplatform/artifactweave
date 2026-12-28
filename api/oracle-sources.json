@@ -47,14 +47,18 @@
       "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-groups-api/llms.txt",
       "project": "administration",
       "status": "fetched",
-      "checked": "2026-12-19"
+      "checked": "2026-12-28"
     },
     {
       "slug": "administration-jfrog-platform-ldap-api",
       "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-ldap-api/llms.txt",
       "project": "administration",
-      "status": "fetched",
-      "checked": "2026-12-19"
+      "status": "withdrawn",
+      "reason": "its index and page answer 404, and the definition the live LDAP pages name lacks the operation",
+      "operations": [
+        "POST /access/api/v1/ldap/settings/reorder"
+      ],
+      "checked": "2026-12-28"
     },
     {
       "slug": "administration-jfrog-platform-mission-control-api",
@@ -69,8 +73,12 @@
       "slug": "administration-jfrog-platform-permissions-api",
       "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-permissions-api/llms.txt",
       "project": "administration",
-      "status": "fetched",
-      "checked": "2026-12-19"
+      "status": "withdrawn",
+      "reason": "its index and page answer 404, and the definition the live Permissions pages name lacks the operation",
+      "operations": [
+        "GET /access/api/v2/permissions/effective_permissions"
+      ],
+      "checked": "2026-12-28"
     },
     {
       "slug": "administration-jfrog-platform-rest-apis",
@@ -83,15 +91,22 @@
       "slug": "administration-jfrog-platform-system-configuration-api",
       "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-system-configuration-api/llms.txt",
       "project": "administration",
-      "status": "fetched",
-      "checked": "2026-12-19"
+      "status": "withdrawn",
+      "reason": "its index and both pages answer 404, and no index of the site lists either operation",
+      "operations": [
+        "GET /access/api/v1/config/security/user_lock_policy",
+        "PUT /access/api/v1/config/security/user_lock_policy"
+      ],
+      "checked": "2026-12-28"
     },
     {
       "slug": "administration-jfrog-platform-workers-api",
       "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-workers-api/llms.txt",
       "project": "administration",
-      "status": "fetched",
-      "checked": "2026-12-19"
+      "status": "duplicate",
+      "covered_by": "administration-jfrog-platform-rest-apis",
+      "reason": "its index answers 404 and its one inventoried operation, List Code Samples, is a page of that family",
+      "checked": "2026-12-28"
     },
     {
       "slug": "administration-storage-and-archive",

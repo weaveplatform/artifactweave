@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-19T21:15:17.583232Z",
-  "pages": 1021,
+  "generated_at": "2026-12-28T06:18:59.197492Z",
+  "pages": 1022,
   "schemas": [
     {
       "family": "administration-jfrog-artifactory-import-export-api",
@@ -1186,48 +1186,8 @@
       "used_by": 1
     },
     {
-      "family": "administration-jfrog-platform-permissions-api",
-      "name": "Actions",
-      "type": "object",
-      "fields": [
-        {
-          "name": "groups",
-          "type": "object"
-        },
-        {
-          "name": "users",
-          "type": "object"
-        }
-      ],
-      "variants": 1,
-      "used_by": 1
-    },
-    {
-      "family": "administration-jfrog-platform-permissions-api",
-      "name": "EffectivePermission",
-      "type": "object",
-      "fields": [
-        {
-          "name": "actions",
-          "type": "object",
-          "ref": "Actions"
-        },
-        {
-          "name": "name",
-          "type": "string"
-        },
-        {
-          "name": "resources",
-          "type": "array",
-          "items": "string"
-        }
-      ],
-      "variants": 1,
-      "used_by": 1
-    },
-    {
-      "family": "administration-jfrog-platform-permissions-api",
-      "name": "EffectivePermissionsResponse",
+      "family": "administration-jfrog-platform-groups-api",
+      "name": "GroupListResponse",
       "type": "object",
       "fields": [
         {
@@ -1237,78 +1197,73 @@
         {
           "name": "groups",
           "type": "array",
-          "items": "EffectivePrincipal"
-        },
-        {
-          "name": "path",
-          "type": "string"
-        },
-        {
-          "name": "permissions",
-          "type": "array",
-          "items": "EffectivePermission"
-        },
-        {
-          "name": "resource_type",
-          "type": "string"
-        },
-        {
-          "name": "roles",
-          "type": "array",
-          "items": "EffectiveRole"
-        },
-        {
-          "name": "target",
-          "type": "string"
-        },
-        {
-          "name": "users",
-          "type": "array",
-          "items": "EffectivePrincipal"
+          "items": "GroupRecordResponse"
         }
       ],
       "variants": 1,
       "used_by": 1
     },
     {
-      "family": "administration-jfrog-platform-permissions-api",
-      "name": "EffectivePrincipal",
+      "family": "administration-jfrog-platform-groups-api",
+      "name": "GroupRecordResponse",
       "type": "object",
       "fields": [
         {
-          "name": "actions",
-          "type": "array",
-          "items": "string"
+          "name": "group_name",
+          "type": "string"
         },
         {
-          "name": "admin",
+          "name": "uri",
+          "type": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-groups-api",
+      "name": "GroupUpdateRequest",
+      "type": "object",
+      "fields": [
+        {
+          "name": "admin_privileges",
           "type": "boolean"
         },
         {
-          "name": "name",
-          "type": "string"
-        }
-      ],
-      "variants": 1,
-      "used_by": 1
-    },
-    {
-      "family": "administration-jfrog-platform-permissions-api",
-      "name": "EffectiveRole",
-      "type": "object",
-      "fields": [
-        {
-          "name": "actions",
-          "type": "object",
-          "ref": "Actions"
+          "name": "auto_join",
+          "type": "boolean"
         },
         {
-          "name": "name",
+          "name": "description",
           "type": "string"
         },
         {
-          "name": "project_key",
+          "name": "external_id",
           "type": "string"
+        },
+        {
+          "name": "manage_resources",
+          "type": "boolean"
+        },
+        {
+          "name": "manage_webhook",
+          "type": "boolean"
+        },
+        {
+          "name": "policy_manager",
+          "type": "boolean"
+        },
+        {
+          "name": "policy_viewer",
+          "type": "boolean"
+        },
+        {
+          "name": "reports_manager",
+          "type": "boolean"
+        },
+        {
+          "name": "watch_manager",
+          "type": "boolean"
         }
       ],
       "variants": 1,
@@ -1838,6 +1793,81 @@
         {
           "name": "target_usage",
           "type": "object"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-rest-apis",
+      "name": "CodeSampleSummary",
+      "type": "object",
+      "fields": [
+        {
+          "name": "action",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "readmeUrl",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "service",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "triggerType",
+          "type": "string",
+          "enum": [
+            "EVENT",
+            "HTTP",
+            "SCHEDULED"
+          ],
+          "required": true
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-rest-apis",
+      "name": "CodeSamplesList",
+      "type": "object",
+      "fields": [
+        {
+          "name": "data",
+          "type": "array",
+          "items": "CodeSampleSummary",
+          "required": true
+        },
+        {
+          "name": "dataStatus",
+          "type": "string",
+          "enum": [
+            "error",
+            "fresh",
+            "outdated",
+            "unavailable"
+          ],
+          "required": true
+        },
+        {
+          "name": "repoUrl",
+          "type": "string",
+          "required": true
         }
       ],
       "variants": 1,
@@ -3702,11 +3732,6 @@
           "type": "string"
         },
         {
-          "name": "organization",
-          "type": "string",
-          "write_only": true
-        },
-        {
           "name": "provider_type",
           "type": "string"
         },
@@ -5133,12 +5158,6 @@
           "type": "string"
         },
         {
-          "name": "groups_patterns",
-          "type": "array",
-          "items": "string",
-          "nullable": true
-        },
-        {
           "name": "scope",
           "type": "string"
         },
@@ -5810,124 +5829,6 @@
         {
           "name": "sourceCode",
           "type": "string"
-        }
-      ],
-      "variants": 1,
-      "used_by": 1
-    },
-    {
-      "family": "administration-jfrog-platform-system-configuration-api",
-      "name": "UserLockPolicyConfig",
-      "type": "object",
-      "fields": [
-        {
-          "name": "adminPasswordExpirable",
-          "type": "boolean"
-        },
-        {
-          "name": "attempts",
-          "type": "integer"
-        },
-        {
-          "name": "baseLoginDelayMillis",
-          "type": "integer",
-          "format": "int64"
-        },
-        {
-          "name": "clientLoginSuspensionEnabled",
-          "type": "boolean"
-        },
-        {
-          "name": "maxLoginDelayIncorrectAttempts",
-          "type": "integer"
-        },
-        {
-          "name": "maxLoginDelayMillis",
-          "type": "integer",
-          "format": "int64"
-        },
-        {
-          "name": "passwordExpiryDays",
-          "type": "integer"
-        },
-        {
-          "name": "secondsToUnlock",
-          "type": "integer"
-        }
-      ],
-      "variants": 1,
-      "used_by": 2
-    },
-    {
-      "family": "administration-jfrog-platform-workers-api",
-      "name": "CodeSampleSummary",
-      "type": "object",
-      "fields": [
-        {
-          "name": "action",
-          "type": "string",
-          "required": true
-        },
-        {
-          "name": "description",
-          "type": "string",
-          "required": true
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "required": true
-        },
-        {
-          "name": "readmeUrl",
-          "type": "string",
-          "required": true
-        },
-        {
-          "name": "service",
-          "type": "string",
-          "required": true
-        },
-        {
-          "name": "triggerType",
-          "type": "string",
-          "enum": [
-            "EVENT",
-            "HTTP",
-            "SCHEDULED"
-          ],
-          "required": true
-        }
-      ],
-      "variants": 1,
-      "used_by": 1
-    },
-    {
-      "family": "administration-jfrog-platform-workers-api",
-      "name": "CodeSamplesList",
-      "type": "object",
-      "fields": [
-        {
-          "name": "data",
-          "type": "array",
-          "items": "CodeSampleSummary",
-          "required": true
-        },
-        {
-          "name": "dataStatus",
-          "type": "string",
-          "enum": [
-            "error",
-            "fresh",
-            "outdated",
-            "unavailable"
-          ],
-          "required": true
-        },
-        {
-          "name": "repoUrl",
-          "type": "string",
-          "required": true
         }
       ],
       "variants": 1,
@@ -11709,7 +11610,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 48
+      "used_by": 49
     },
     {
       "family": "governance-apptrust-service-api",
@@ -11723,7 +11624,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 48
+      "used_by": 49
     },
     {
       "family": "governance-apptrust-service-api",
@@ -12401,6 +12302,10 @@
             "low",
             "medium"
           ]
+        },
+        {
+          "name": "signing_key_name",
+          "type": "string"
         }
       ],
       "variants": 1,
@@ -12706,6 +12611,28 @@
           "type": "array",
           "items": "request.DistributionRule"
         },
+        {
+          "name": "dry_run",
+          "type": "boolean"
+        },
+        {
+          "name": "priority",
+          "type": "string",
+          "enum": [
+            "high",
+            "low",
+            "medium"
+          ]
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "governance-apptrust-service-api",
+      "name": "request.RetryDistributionRequest",
+      "type": "object",
+      "fields": [
         {
           "name": "dry_run",
           "type": "boolean"
@@ -13119,6 +13046,10 @@
             "low",
             "medium"
           ]
+        },
+        {
+          "name": "signing_key_name",
+          "type": "string"
         },
         {
           "name": "sites",
@@ -13551,7 +13482,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 1
+      "used_by": 2
     },
     {
       "family": "governance-apptrust-service-api",
@@ -13647,7 +13578,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 4
+      "used_by": 5
     },
     {
       "family": "governance-apptrust-service-api",
@@ -14676,6 +14607,40 @@
     },
     {
       "family": "governance-evaluation-service-api",
+      "name": "dto.ArtifactData",
+      "type": "object",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "package",
+          "type": "object",
+          "ref": "dto.Package"
+        },
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "repo_key",
+          "type": "string"
+        },
+        {
+          "name": "repo_type",
+          "type": "string"
+        },
+        {
+          "name": "sha256",
+          "type": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 2
+    },
+    {
+      "family": "governance-evaluation-service-api",
       "name": "dto.EvaluationPublicListItem",
       "type": "object",
       "fields": [
@@ -14715,6 +14680,59 @@
     },
     {
       "family": "governance-evaluation-service-api",
+      "name": "dto.GetEvaluationDetailResponse",
+      "type": "object",
+      "fields": [
+        {
+          "name": "action",
+          "type": "object",
+          "ref": "dto.PublicAction"
+        },
+        {
+          "name": "created_by",
+          "type": "string"
+        },
+        {
+          "name": "decision",
+          "type": "string"
+        },
+        {
+          "name": "decision_breakdown",
+          "type": "array",
+          "items": "dto.PublicBreakdown"
+        },
+        {
+          "name": "explanation",
+          "type": "string"
+        },
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "policies",
+          "type": "array",
+          "items": "dto.PublicPolicy"
+        },
+        {
+          "name": "resource",
+          "type": "object",
+          "ref": "dto.PublicResource"
+        },
+        {
+          "name": "timestamp",
+          "type": "string"
+        },
+        {
+          "name": "waivers",
+          "type": "object"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "governance-evaluation-service-api",
       "name": "dto.ListEvaluationsPublicResponse",
       "type": "object",
       "fields": [
@@ -14745,6 +14763,23 @@
     },
     {
       "family": "governance-evaluation-service-api",
+      "name": "dto.Package",
+      "type": "object",
+      "fields": [
+        {
+          "name": "type",
+          "type": "string"
+        },
+        {
+          "name": "version",
+          "type": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 2
+    },
+    {
+      "family": "governance-evaluation-service-api",
       "name": "dto.PublicAction",
       "type": "object",
       "fields": [
@@ -14759,7 +14794,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 1
+      "used_by": 2
     },
     {
       "family": "governance-evaluation-service-api",
@@ -14773,6 +14808,67 @@
         {
           "name": "value",
           "type": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 2
+    },
+    {
+      "family": "governance-evaluation-service-api",
+      "name": "dto.PublicBreakdown",
+      "type": "object",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "input",
+          "type": "object"
+        },
+        {
+          "name": "output",
+          "type": "object",
+          "ref": "dto.PublicBreakdownOutput"
+        },
+        {
+          "name": "policy_id",
+          "type": "string"
+        },
+        {
+          "name": "resource",
+          "type": "object",
+          "ref": "dto.PublicResourceIdentifier"
+        },
+        {
+          "name": "rule_id",
+          "type": "string"
+        },
+        {
+          "name": "timestamp",
+          "type": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "governance-evaluation-service-api",
+      "name": "dto.PublicBreakdownOutput",
+      "type": "object",
+      "fields": [
+        {
+          "name": "decision",
+          "type": "string"
+        },
+        {
+          "name": "explanation",
+          "type": "string"
+        },
+        {
+          "name": "violated_findings",
+          "type": "array",
+          "items": "string"
         }
       ],
       "variants": 1,
@@ -14794,7 +14890,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 1
+      "used_by": 2
     },
     {
       "family": "governance-evaluation-service-api",
@@ -14807,7 +14903,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 1
+      "used_by": 2
     },
     {
       "family": "governance-evaluation-service-api",
@@ -14816,6 +14912,104 @@
       "fields": [
         {
           "name": "key",
+          "type": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 2
+    },
+    {
+      "family": "governance-evaluation-service-api",
+      "name": "dto.PublicPolicy",
+      "type": "object",
+      "fields": [
+        {
+          "name": "action",
+          "type": "object",
+          "ref": "dto.PublicAction"
+        },
+        {
+          "name": "created_at",
+          "type": "string"
+        },
+        {
+          "name": "created_by",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "enabled",
+          "type": "boolean"
+        },
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "mode",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "rule_ids",
+          "type": "array",
+          "items": "string"
+        },
+        {
+          "name": "rules",
+          "type": "array",
+          "items": "dto.PublicRule"
+        },
+        {
+          "name": "scope",
+          "type": "object",
+          "ref": "dto.PublicPolicyScope"
+        },
+        {
+          "name": "updated_at",
+          "type": "string"
+        },
+        {
+          "name": "updated_by",
+          "type": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "governance-evaluation-service-api",
+      "name": "dto.PublicPolicyScope",
+      "type": "object",
+      "fields": [
+        {
+          "name": "application_keys",
+          "type": "array",
+          "items": "string"
+        },
+        {
+          "name": "application_labels",
+          "type": "array",
+          "items": "dto.PublicAppLabel"
+        },
+        {
+          "name": "project_keys",
+          "type": "array",
+          "items": "string"
+        },
+        {
+          "name": "repository_keys",
+          "type": "array",
+          "items": "string"
+        },
+        {
+          "name": "type",
           "type": "string"
         }
       ],
@@ -14843,7 +15037,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 1
+      "used_by": 2
     },
     {
       "family": "governance-evaluation-service-api",
@@ -14867,13 +15061,18 @@
         }
       ],
       "variants": 1,
-      "used_by": 1
+      "used_by": 2
     },
     {
       "family": "governance-evaluation-service-api",
       "name": "dto.PublicResourceIdentifier",
       "type": "object",
       "fields": [
+        {
+          "name": "data",
+          "type": "object",
+          "ref": "dto.ArtifactData"
+        },
         {
           "name": "key",
           "type": "string"
@@ -14884,6 +15083,60 @@
         },
         {
           "name": "version",
+          "type": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 2
+    },
+    {
+      "family": "governance-evaluation-service-api",
+      "name": "dto.PublicRule",
+      "type": "object",
+      "fields": [
+        {
+          "name": "created_at",
+          "type": "string"
+        },
+        {
+          "name": "created_by",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "is_custom",
+          "type": "boolean"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "parameters",
+          "type": "object"
+        },
+        {
+          "name": "template",
+          "type": "object",
+          "ref": "dto.PublicTemplate"
+        },
+        {
+          "name": "template_id",
+          "type": "string"
+        },
+        {
+          "name": "updated_at",
+          "type": "string"
+        },
+        {
+          "name": "updated_by",
           "type": "string"
         }
       ],
@@ -14901,6 +15154,71 @@
         },
         {
           "name": "key",
+          "type": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 2
+    },
+    {
+      "family": "governance-evaluation-service-api",
+      "name": "dto.PublicTemplate",
+      "type": "object",
+      "fields": [
+        {
+          "name": "category",
+          "type": "string"
+        },
+        {
+          "name": "created_at",
+          "type": "string"
+        },
+        {
+          "name": "created_by",
+          "type": "string"
+        },
+        {
+          "name": "data_source_type",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "is_custom",
+          "type": "boolean"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "parameters",
+          "type": "object"
+        },
+        {
+          "name": "rego",
+          "type": "string"
+        },
+        {
+          "name": "scanners",
+          "type": "object"
+        },
+        {
+          "name": "updated_at",
+          "type": "string"
+        },
+        {
+          "name": "updated_by",
+          "type": "string"
+        },
+        {
+          "name": "version",
           "type": "string"
         }
       ],
@@ -14927,7 +15245,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 1
+      "used_by": 2
     },
     {
       "family": "governance-evaluation-service-api",
@@ -14941,7 +15259,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 1
+      "used_by": 2
     },
     {
       "family": "governance-jfrog-artifactory-evidence-api",
@@ -21464,6 +21782,30 @@
         },
         {
           "name": "repo_key",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "rules",
+          "type": "array",
+          "items": "RerouteRule"
+        }
+      ],
+      "variants": 1,
+      "used_by": 3
+    },
+    {
+      "family": "security-jfrog-curation-api",
+      "name": "RerouteRule",
+      "type": "object",
+      "fields": [
+        {
+          "name": "repo_key",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "tag",
           "type": "string",
           "required": true
         }
@@ -34470,13 +34812,453 @@
       }
     },
     {
+      "key": "DELETE /access/api/v2/groups/{}",
+      "family": "administration-jfrog-platform-groups-api",
+      "tag": "Groups",
+      "id": "deleteGroup",
+      "method": "DELETE",
+      "path": "/access/api/v2/groups/{name}",
+      "source": "https://dash.readme.com/api/v1/api-registry/62a4225f338a503a597343eb8e1ead2b",
+      "params": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "204": null,
+        "401": null,
+        "403": null,
+        "404": null
+      }
+    },
+    {
+      "key": "DELETE /access/api/v2/groups/{}",
+      "family": "administration-jfrog-platform-groups-api",
+      "tag": "Groups",
+      "id": "deleteGroup",
+      "method": "DELETE",
+      "path": "/access/api/v2/groups/{name}",
+      "source": "https://docs.jfrog.com/administration/reference/deletegroup.md",
+      "params": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "204": null,
+        "401": null,
+        "403": null,
+        "404": null
+      }
+    },
+    {
+      "key": "GET /access/api/v2/groups",
+      "family": "administration-jfrog-platform-groups-api",
+      "tag": "Groups",
+      "id": "getGroupList",
+      "method": "GET",
+      "path": "/access/api/v2/groups",
+      "source": "https://dash.readme.com/api/v1/api-registry/62a4225f338a503a597343eb8e1ead2b",
+      "params": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "descendingOrder",
+          "in": "query",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "groupName",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "type": "integer",
+          "default": 1000
+        },
+        {
+          "name": "projectKey",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "resourceName",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "resourceType",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "role",
+          "in": "query",
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "GroupListResponse"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null
+      }
+    },
+    {
+      "key": "GET /access/api/v2/groups",
+      "family": "administration-jfrog-platform-groups-api",
+      "tag": "Groups",
+      "id": "getGroupList",
+      "method": "GET",
+      "path": "/access/api/v2/groups",
+      "source": "https://docs.jfrog.com/administration/reference/getgrouplist.md",
+      "params": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "descendingOrder",
+          "in": "query",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "groupName",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "type": "integer",
+          "default": 1000
+        },
+        {
+          "name": "projectKey",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "resourceName",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "resourceType",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "role",
+          "in": "query",
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "GroupListResponse"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null
+      }
+    },
+    {
+      "key": "GET /access/api/v2/groups/zz-dummy-test",
+      "family": "administration-jfrog-platform-groups-api",
+      "tag": "Groups",
+      "id": "dummyGroupsTestEndpoint",
+      "method": "GET",
+      "path": "/access/api/v2/groups/zz-dummy-test",
+      "source": "https://dash.readme.com/api/v1/api-registry/62a4225f338a503a597343eb8e1ead2b",
+      "responses": {
+        "200": null,
+        "401": null,
+        "403": null
+      }
+    },
+    {
+      "key": "GET /access/api/v2/groups/{}",
+      "family": "administration-jfrog-platform-groups-api",
+      "tag": "Groups",
+      "id": "getGroupDetails",
+      "method": "GET",
+      "path": "/access/api/v2/groups/{name}",
+      "source": "https://dash.readme.com/api/v1/api-registry/62a4225f338a503a597343eb8e1ead2b",
+      "params": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "GroupDetails"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
+        "404": null
+      }
+    },
+    {
+      "key": "GET /access/api/v2/groups/{}",
+      "family": "administration-jfrog-platform-groups-api",
+      "tag": "Groups",
+      "id": "getGroupDetails",
+      "method": "GET",
+      "path": "/access/api/v2/groups/{name}",
+      "source": "https://docs.jfrog.com/administration/reference/getgroupdetails.md",
+      "params": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "GroupDetails"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
+        "404": null
+      }
+    },
+    {
+      "key": "PATCH /access/api/v2/groups/{}",
+      "family": "administration-jfrog-platform-groups-api",
+      "tag": "Groups",
+      "id": "updateGroup",
+      "method": "PATCH",
+      "path": "/access/api/v2/groups/{name}",
+      "source": "https://dash.readme.com/api/v1/api-registry/62a4225f338a503a597343eb8e1ead2b",
+      "params": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "GroupUpdateRequest"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "GroupDetails"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
+        "404": null
+      }
+    },
+    {
+      "key": "PATCH /access/api/v2/groups/{}",
+      "family": "administration-jfrog-platform-groups-api",
+      "tag": "Groups",
+      "id": "updateGroup",
+      "method": "PATCH",
+      "path": "/access/api/v2/groups/{name}",
+      "source": "https://docs.jfrog.com/administration/reference/updategroup.md",
+      "params": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "GroupUpdateRequest"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "GroupDetails"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
+        "404": null
+      }
+    },
+    {
+      "key": "PATCH /access/api/v2/groups/{}/members",
+      "family": "administration-jfrog-platform-groups-api",
+      "tag": "Groups",
+      "id": "updateGroupMembers",
+      "method": "PATCH",
+      "path": "/access/api/v2/groups/{name}/members",
+      "source": "https://dash.readme.com/api/v1/api-registry/62a4225f338a503a597343eb8e1ead2b",
+      "params": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "object"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "401": null,
+        "403": null,
+        "404": null
+      }
+    },
+    {
+      "key": "PATCH /access/api/v2/groups/{}/members",
+      "family": "administration-jfrog-platform-groups-api",
+      "tag": "Groups",
+      "id": "updateGroupMembers",
+      "method": "PATCH",
+      "path": "/access/api/v2/groups/{name}/members",
+      "source": "https://docs.jfrog.com/administration/reference/updategroupmembers.md",
+      "params": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "object"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "401": null,
+        "403": null,
+        "404": null
+      }
+    },
+    {
+      "key": "POST /access/api/v2/groups",
+      "family": "administration-jfrog-platform-groups-api",
+      "tag": "Groups",
+      "id": "createGroup",
+      "method": "POST",
+      "path": "/access/api/v2/groups",
+      "source": "https://dash.readme.com/api/v1/api-registry/62a4225f338a503a597343eb8e1ead2b",
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "GroupCreateRequest"
+        }
+      ],
+      "responses": {
+        "201": [
+          {
+            "media": "application/json",
+            "schema": "GroupDetails"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
+        "404": null,
+        "409": null
+      }
+    },
+    {
+      "key": "POST /access/api/v2/groups",
+      "family": "administration-jfrog-platform-groups-api",
+      "tag": "Groups",
+      "id": "createGroup",
+      "method": "POST",
+      "path": "/access/api/v2/groups",
+      "source": "https://docs.jfrog.com/administration/reference/creategroup.md",
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "GroupCreateRequest"
+        }
+      ],
+      "responses": {
+        "201": [
+          {
+            "media": "application/json",
+            "schema": "GroupDetails"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
+        "404": null,
+        "409": null
+      }
+    },
+    {
       "key": "PUT /access/api/v2/groups/{}",
       "family": "administration-jfrog-platform-groups-api",
       "tag": "Groups",
       "id": "replaceGroup",
       "method": "PUT",
       "path": "/access/api/v2/groups/{name}",
-      "source": "https://docs.jfrog.com/administration/reference/replacegroup.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/62a4225f338a503a597343eb8e1ead2b",
       "params": [
         {
           "name": "name",
@@ -34508,102 +35290,6 @@
         "401": null,
         "403": null,
         "404": null
-      }
-    },
-    {
-      "key": "POST /access/api/v1/ldap/settings/reorder",
-      "family": "administration-jfrog-platform-ldap-api",
-      "tag": "LDAP",
-      "id": "reorderLdapSettings",
-      "method": "POST",
-      "path": "/access/api/v1/ldap/settings/reorder",
-      "source": "https://docs.jfrog.com/administration/reference/reorderldapsettings.md",
-      "request": [
-        {
-          "media": "application/json",
-          "schema": "[]string"
-        }
-      ],
-      "responses": {
-        "204": null,
-        "400": null,
-        "401": null,
-        "403": null,
-        "404": null
-      }
-    },
-    {
-      "key": "GET /access/api/v2/permissions/effective_permissions",
-      "family": "administration-jfrog-platform-permissions-api",
-      "tag": "Permissions",
-      "id": "getEffectivePermissions",
-      "method": "GET",
-      "path": "/access/api/v2/permissions/effective_permissions",
-      "source": "https://docs.jfrog.com/administration/reference/geteffectivepermissions.md",
-      "params": [
-        {
-          "name": "cursor",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "limit",
-          "in": "query",
-          "type": "integer",
-          "default": 100
-        },
-        {
-          "name": "path",
-          "in": "query",
-          "type": "string",
-          "default": "*"
-        },
-        {
-          "name": "principal_type",
-          "in": "query",
-          "type": "string",
-          "enum": [
-            "group",
-            "user"
-          ]
-        },
-        {
-          "name": "repo_type",
-          "in": "query",
-          "type": "string",
-          "enum": [
-            "local",
-            "remote"
-          ]
-        },
-        {
-          "name": "resource_type",
-          "in": "query",
-          "required": true,
-          "type": "string",
-          "enum": [
-            "artifact",
-            "build",
-            "release_bundle"
-          ]
-        },
-        {
-          "name": "target",
-          "in": "query",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "EffectivePermissionsResponse"
-          }
-        ],
-        "400": null,
-        "401": null,
-        "403": null
       }
     },
     {
@@ -34906,29 +35592,6 @@
       "params": [
         {
           "name": "vault_key",
-          "in": "path",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "responses": {
-        "204": null,
-        "401": null,
-        "403": null,
-        "404": null
-      }
-    },
-    {
-      "key": "DELETE /access/api/v2/groups/{}",
-      "family": "administration-jfrog-platform-rest-apis",
-      "tag": "Groups",
-      "id": "deleteGroup",
-      "method": "DELETE",
-      "path": "/access/api/v2/groups/{name}",
-      "source": "https://docs.jfrog.com/administration/reference/deletegroup.md",
-      "params": [
-        {
-          "name": "name",
           "in": "path",
           "required": true,
           "type": "string"
@@ -36323,99 +36986,6 @@
         ],
         "401": null,
         "403": null
-      }
-    },
-    {
-      "key": "GET /access/api/v2/groups",
-      "family": "administration-jfrog-platform-rest-apis",
-      "tag": "Groups",
-      "id": "getGroupList",
-      "method": "GET",
-      "path": "/access/api/v2/groups",
-      "source": "https://docs.jfrog.com/administration/reference/getgrouplist.md",
-      "params": [
-        {
-          "name": "cursor",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "descendingOrder",
-          "in": "query",
-          "type": "boolean",
-          "default": false
-        },
-        {
-          "name": "groupName",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "limit",
-          "in": "query",
-          "type": "integer",
-          "default": 1000
-        },
-        {
-          "name": "projectKey",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "resourceName",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "resourceType",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "role",
-          "in": "query",
-          "type": "string"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "GroupListResponse"
-          }
-        ],
-        "400": null,
-        "401": null,
-        "403": null
-      }
-    },
-    {
-      "key": "GET /access/api/v2/groups/{}",
-      "family": "administration-jfrog-platform-rest-apis",
-      "tag": "Groups",
-      "id": "getGroupDetails",
-      "method": "GET",
-      "path": "/access/api/v2/groups/{name}",
-      "source": "https://docs.jfrog.com/administration/reference/getgroupdetails.md",
-      "params": [
-        {
-          "name": "name",
-          "in": "path",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "GroupDetails"
-          }
-        ],
-        "400": null,
-        "401": null,
-        "403": null,
-        "404": null
       }
     },
     {
@@ -38254,6 +38824,32 @@
       }
     },
     {
+      "key": "GET /worker/api/v1/code-samples",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "Workers",
+      "id": "listWorkerCodeSamples",
+      "method": "GET",
+      "path": "/worker/api/v1/code-samples",
+      "source": "https://docs.jfrog.com/administration/reference/listworkercodesamples.md",
+      "params": [
+        {
+          "name": "projectKey",
+          "in": "query",
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "CodeSamplesList"
+          }
+        ],
+        "401": null,
+        "403": null
+      }
+    },
+    {
       "key": "GET /worker/api/v1/execution_history",
       "family": "administration-jfrog-platform-rest-apis",
       "tag": "Workers",
@@ -38509,75 +39105,6 @@
         ],
         "400": null,
         "401": null,
-        "404": null
-      }
-    },
-    {
-      "key": "PATCH /access/api/v2/groups/{}",
-      "family": "administration-jfrog-platform-rest-apis",
-      "tag": "Groups",
-      "id": "updateGroup",
-      "method": "PATCH",
-      "path": "/access/api/v2/groups/{name}",
-      "source": "https://docs.jfrog.com/administration/reference/updategroup.md",
-      "params": [
-        {
-          "name": "name",
-          "in": "path",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "request": [
-        {
-          "media": "application/json",
-          "schema": "GroupUpdateRequest"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "GroupDetails"
-          }
-        ],
-        "400": null,
-        "401": null,
-        "403": null,
-        "404": null
-      }
-    },
-    {
-      "key": "PATCH /access/api/v2/groups/{}/members",
-      "family": "administration-jfrog-platform-rest-apis",
-      "tag": "Groups",
-      "id": "updateGroupMembers",
-      "method": "PATCH",
-      "path": "/access/api/v2/groups/{name}/members",
-      "source": "https://docs.jfrog.com/administration/reference/updategroupmembers.md",
-      "params": [
-        {
-          "name": "name",
-          "in": "path",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "request": [
-        {
-          "media": "application/json",
-          "schema": "object"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "object"
-          }
-        ],
-        "401": null,
-        "403": null,
         "404": null
       }
     },
@@ -39430,34 +39957,6 @@
         "403": null,
         "415": null,
         "500": null
-      }
-    },
-    {
-      "key": "POST /access/api/v2/groups",
-      "family": "administration-jfrog-platform-rest-apis",
-      "tag": "Groups",
-      "id": "createGroup",
-      "method": "POST",
-      "path": "/access/api/v2/groups",
-      "source": "https://docs.jfrog.com/administration/reference/creategroup.md",
-      "request": [
-        {
-          "media": "application/json",
-          "schema": "GroupCreateRequest"
-        }
-      ],
-      "responses": {
-        "201": [
-          {
-            "media": "application/json",
-            "schema": "GroupDetails"
-          }
-        ],
-        "400": null,
-        "401": null,
-        "403": null,
-        "404": null,
-        "409": null
       }
     },
     {
@@ -41452,77 +41951,6 @@
         "401": null,
         "403": null,
         "404": null
-      }
-    },
-    {
-      "key": "GET /access/api/v1/config/security/user_lock_policy",
-      "family": "administration-jfrog-platform-system-configuration-api",
-      "tag": "System Config",
-      "id": "getAccessUserLockPolicy",
-      "method": "GET",
-      "path": "/access/api/v1/config/security/user_lock_policy",
-      "source": "https://docs.jfrog.com/administration/reference/getaccessuserlockpolicy.md",
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "UserLockPolicyConfig"
-          }
-        ],
-        "401": null,
-        "403": null
-      }
-    },
-    {
-      "key": "PUT /access/api/v1/config/security/user_lock_policy",
-      "family": "administration-jfrog-platform-system-configuration-api",
-      "tag": "System Config",
-      "id": "configureAccessUserLockPolicy",
-      "method": "PUT",
-      "path": "/access/api/v1/config/security/user_lock_policy",
-      "source": "https://docs.jfrog.com/administration/reference/configureaccessuserlockpolicy.md",
-      "request": [
-        {
-          "media": "application/json",
-          "schema": "UserLockPolicyConfig"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "UserLockPolicyConfig"
-          }
-        ],
-        "400": null,
-        "401": null,
-        "403": null
-      }
-    },
-    {
-      "key": "GET /worker/api/v1/code-samples",
-      "family": "administration-jfrog-platform-workers-api",
-      "tag": "Workers",
-      "id": "listWorkerCodeSamples",
-      "method": "GET",
-      "path": "/worker/api/v1/code-samples",
-      "source": "https://docs.jfrog.com/administration/reference/listworkercodesamples.md",
-      "params": [
-        {
-          "name": "projectKey",
-          "in": "query",
-          "type": "string"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "CodeSamplesList"
-          }
-        ],
-        "401": null,
-        "403": null
       }
     },
     {
@@ -58637,6 +59065,85 @@
       }
     },
     {
+      "key": "POST /apptrust/api/v1/applications/{}/versions/{}/distributions/{}/retry",
+      "family": "governance-apptrust-service-api",
+      "tag": "Application version distribution",
+      "id": "retryApplicationVersionDistribution",
+      "method": "POST",
+      "path": "/apptrust/api/v1/applications/{application_key}/versions/{version}/distributions/{distribution_id}/retry",
+      "source": "https://docs.jfrog.com/governance/reference/retryapplicationversiondistribution.md",
+      "params": [
+        {
+          "name": "application_key",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "distribution_id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "version",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "request.RetryDistributionRequest"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "response.DistributeAppVersionResponse"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "errors.Errors"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "errors.Errors"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "errors.Errors"
+          }
+        ],
+        "404": [
+          {
+            "media": "application/json",
+            "schema": "errors.Errors"
+          }
+        ],
+        "409": [
+          {
+            "media": "application/json",
+            "schema": "errors.Errors"
+          }
+        ],
+        "502": [
+          {
+            "media": "application/json",
+            "schema": "errors.Errors"
+          }
+        ]
+      }
+    },
+    {
       "key": "POST /apptrust/api/v1/applications/{}/versions/{}/export",
       "family": "governance-apptrust-service-api",
       "tag": "Application version export",
@@ -58684,6 +59191,12 @@
           }
         ],
         "404": [
+          {
+            "media": "application/json",
+            "schema": "errors.Errors"
+          }
+        ],
+        "424": [
           {
             "media": "application/json",
             "schema": "errors.Errors"
@@ -59226,6 +59739,11 @@
           "default": 100
         },
         {
+          "name": "name",
+          "in": "query",
+          "type": "string"
+        },
+        {
           "name": "offset",
           "in": "query",
           "type": "integer",
@@ -59235,6 +59753,16 @@
           "name": "project_key",
           "in": "query",
           "type": "string"
+        },
+        {
+          "name": "repo_type",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "repository_key",
+          "in": "query",
+          "type": "array"
         },
         {
           "name": "resource_type",
@@ -59288,6 +59816,85 @@
           }
         ],
         "403": [
+          {
+            "media": "application/json",
+            "schema": "errors.Errors"
+          }
+        ],
+        "422": [
+          {
+            "media": "application/json",
+            "schema": "errors.Errors"
+          }
+        ],
+        "503": [
+          {
+            "media": "application/json",
+            "schema": "errors.Errors"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /evaluation/api/v1/repositories/{}/evaluations/{}",
+      "family": "governance-evaluation-service-api",
+      "tag": "Evaluation",
+      "id": "getRepositoryEvaluation",
+      "method": "GET",
+      "path": "/evaluation/api/v1/repositories/{repo_key}/evaluations/{evaluation_id}",
+      "source": "https://docs.jfrog.com/governance/reference/getrepositoryevaluation.md",
+      "params": [
+        {
+          "name": "evaluation_id",
+          "in": "path",
+          "required": true,
+          "type": "integer"
+        },
+        {
+          "name": "repo_key",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "dto.GetEvaluationDetailResponse"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "errors.Errors"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "errors.Errors"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "errors.Errors"
+          }
+        ],
+        "404": [
+          {
+            "media": "application/json",
+            "schema": "errors.Errors"
+          }
+        ],
+        "500": [
+          {
+            "media": "application/json",
+            "schema": "errors.Errors"
+          }
+        ],
+        "503": [
           {
             "media": "application/json",
             "schema": "errors.Errors"
@@ -72360,6 +72967,12 @@
           "type": "string"
         },
         {
+          "name": "include_ignored",
+          "in": "query",
+          "type": "boolean",
+          "default": false
+        },
+        {
           "name": "include_vulnerabilities",
           "in": "query",
           "type": "boolean"
@@ -72654,6 +73267,11 @@
           "type": "string"
         },
         {
+          "name": "q",
+          "in": "query",
+          "type": "string"
+        },
+        {
           "name": "type",
           "in": "query",
           "type": "string"
@@ -72689,6 +73307,18 @@
           }
         ],
         "403": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "422": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "424": [
           {
             "media": "application/json",
             "schema": "object"
@@ -73279,6 +73909,47 @@
       }
     },
     {
+      "key": "POST /xray/api/v1/component/issueDetails",
+      "family": "security-xray-rest-apis",
+      "tag": "Components V1",
+      "id": "get-component-issue-details",
+      "method": "POST",
+      "path": "/xray/api/v1/component/issueDetails",
+      "source": "https://docs.jfrog.com/security/reference/get-component-issue-details.md",
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "object"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "404": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "500": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ]
+      }
+    },
+    {
       "key": "POST /xray/api/v1/component/searchByCves",
       "family": "security-xray-rest-apis",
       "tag": "Search V1",
@@ -73701,6 +74372,53 @@
           }
         ],
         "415": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "500": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ]
+      }
+    },
+    {
+      "key": "POST /xray/api/v1/historyScan",
+      "family": "security-xray-rest-apis",
+      "tag": "Scanning V1",
+      "id": "history-scan",
+      "method": "POST",
+      "path": "/xray/api/v1/historyScan",
+      "source": "https://docs.jfrog.com/security/reference/history-scan.md",
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "object"
+        }
+      ],
+      "responses": {
+        "202": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "404": [
           {
             "media": "application/json",
             "schema": "object"
@@ -75538,6 +76256,66 @@
           }
         ],
         "415": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ]
+      }
+    },
+    {
+      "key": "POST /xray/api/v2/ci/build/scanResult",
+      "family": "security-xray-rest-apis",
+      "tag": "Scanning V2",
+      "id": "get-builds-scan-results-post",
+      "method": "POST",
+      "path": "/xray/api/v2/ci/build/scanResult",
+      "source": "https://docs.jfrog.com/security/reference/get-builds-scan-results-post.md",
+      "params": [
+        {
+          "name": "include_ignored",
+          "in": "query",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "include_vulnerabilities",
+          "in": "query",
+          "type": "boolean"
+        }
+      ],
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "object"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "404": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "409": [
           {
             "media": "application/json",
             "schema": "object"
