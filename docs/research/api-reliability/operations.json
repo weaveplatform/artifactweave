@@ -7533,6 +7533,25 @@
     ]
   },
   {
+    "route": "GET /artifactory/api/go/{repoKey}/sumdb/*",
+    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
+    "handler": "internal/app/router.go: internal/artifacts/ecosystem/golang/http.sumDB.serve-fm",
+    "review_family": "native-go",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "pagination_execution": "native wire contract retained: complete indexes, catalog/offset/cursor variants and streaming files differ by route; see family review for exact execution and limits",
+    "evidence": [
+      "docs/research/api-reliability/README.md#native-protocols",
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/pkgroute/pkgroute.go",
+      "internal/artifacts/core/item/item.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
+    ]
+  },
+  {
     "route": "GET /artifactory/api/gpg/key/public",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getGpgPublicKey",
@@ -15616,6 +15635,25 @@
     "route": "HEAD /artifactory/api/go/{repoKey}/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
     "handler": "internal/app/router.go: internal/artifacts/ecosystem/golang/http.reads.serve-fm",
+    "review_family": "native-go",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "pagination_execution": "native wire contract retained: complete indexes, catalog/offset/cursor variants and streaming files differ by route; see family review for exact execution and limits",
+    "evidence": [
+      "docs/research/api-reliability/README.md#native-protocols",
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/pkgroute/pkgroute.go",
+      "internal/artifacts/core/item/item.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "HEAD /artifactory/api/go/{repoKey}/sumdb/*",
+    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
+    "handler": "internal/app/router.go: internal/artifacts/ecosystem/golang/http.sumDB.serve-fm",
     "review_family": "native-go",
     "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
     "retry": "bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",

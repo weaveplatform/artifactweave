@@ -38,7 +38,7 @@ func testFormat(sources map[repo.Class]pkgroute.Source) pkgroute.Protocol {
 		Types:        []repo.PackageType{repo.Generic},
 		ErrorProfile: apierror.ProfileNPM,
 		Reserved:     []string{"auth", "{repoKey}/reindex"},
-		Absent:       []string{"hidden/"},
+		DirectPaths:  []string{"direct/"},
 		Sources:      sources,
 		Routes: func(r chi.Router, k *pkgroute.Kit) {
 			files := func(r *http.Request) (pkgroute.Path, error) {
@@ -79,6 +79,10 @@ func testFormat(sources map[repo.Class]pkgroute.Source) pkgroute.Protocol {
 				_ = json.NewEncoder(w).Encode(map[string]any{
 					"raw": raw, "segments": p.Segments, "repo": pkgroute.RequestFrom(r).Repo.Key,
 				})
+			})
+			r.Get("/direct/*", func(w http.ResponseWriter, r *http.Request) {
+				q := pkgroute.RequestFrom(r)
+				_, _ = io.WriteString(w, "direct "+q.Repo.Key+" "+q.Rest)
 			})
 			r.Get("/fault", func(w http.ResponseWriter, r *http.Request) {
 				k.Error(w, r, errors.New("boom"))
@@ -326,30 +330,39 @@ func TestAccReservedOperations(t *testing.T) {
 	}
 }
 
-// TestAccAbsent: an absent path answers 404 to anyone before its repository
-// is looked up, so a repository that does not exist answers it the same.
-func TestAccAbsent(t *testing.T) {
+// TestAccDirectPaths: a direct path reaches the protocol in a repository of a
+// MemberOnly class, whose other paths stay unserved, and a repository the
+// protocol cannot serve answers there as a missing one.
+func TestAccDirectPaths(t *testing.T) {
 	f := newKitFixture(t, nil)
-	for _, path := range []string{
-		base + local + "/hidden/a", base + "nope/hidden/a", base + "gen-remote/hidden",
-	} {
-		rec := f.do(http.MethodPost, path, "", "")
-		if rec.Code != http.StatusNotFound ||
-			!strings.Contains(npmError(t, rec), "does not serve") {
-			t.Errorf("%s: %d %s", path, rec.Code, rec.Body)
+	p := testFormat(map[repo.Class]pkgroute.Source{
+		repo.Local: pkgroute.Local{}, repo.Remote: pkgroute.Local{},
+	})
+	p.MemberOnly = []repo.Class{repo.Remote}
+	f.h = f.router(t, f.o, p)
+	for _, path := range []string{local + "/direct/a", "gen-remote/direct/a"} {
+		rec := f.do(http.MethodGet, base+path, "reader", "")
+		want := "direct " + strings.Replace(path, "/", " ", 1)
+		if rec.Code != http.StatusOK || rec.Body.String() != want {
+			t.Errorf("%s: %d %s, want 200 %s", path, rec.Code, rec.Body, want)
 		}
 	}
-	p := testFormat(nil)
-	for path, want := range map[string]bool{
-		base + local + "/hidden/a":   true,
-		base + local + "/hidden":     true,
-		base + local + "/hiddenx":    false,
-		base + local + "/files/a":    false,
-		base + local:                 false,
-		"/artifactory/api/x/hidden/": false,
+	// A missing one, one of another type, and one of a class with no source.
+	for _, key := range []string{"nope", "img-local", "gen-virtual"} {
+		rec := f.do(http.MethodGet, base+key+"/direct/a", "reader", "")
+		if want := "Repository '" + key + "' does not exist"; rec.Code != http.StatusNotFound ||
+			npmError(t, rec) != want {
+			t.Errorf("%s: %d %s, want 404 %s", key, rec.Code, rec.Body, want)
+		}
+	}
+	for path, message := range map[string]string{
+		"gen-remote/files/a":   "is a remote repository",
+		"gen-remote/direct":    "is a remote repository",
+		"gen-virtual/directly": "is a virtual repository",
 	} {
-		if got := p.IsAbsent(path); got != want {
-			t.Errorf("IsAbsent(%s) = %v, want %v", path, got, want)
+		rec := f.do(http.MethodGet, base+path, "reader", "")
+		if rec.Code != http.StatusNotImplemented || !strings.Contains(npmError(t, rec), message) {
+			t.Errorf("%s: %d %s, want 501 %s", path, rec.Code, rec.Body, message)
 		}
 	}
 }

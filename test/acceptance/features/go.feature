@@ -3,8 +3,9 @@ Feature: Go module repositories answer the GOPROXY protocol
   A local Go repository's reads at /artifactory/api/go/{repo} (decision
   0035): a version is listed with its time, served and resolved once both
   its .mod and its .zip are stored, its .info is synthesised when none was
-  deployed, and the checksum database answers 404 to anyone, so the go
-  command consults sum.golang.org itself. The scenarios tagged @jf are the P7 Go exit checks:
+  deployed, and a local repository relays no checksum database: its
+  sumdb paths answer 404, on which the go command consults
+  sum.golang.org itself. The scenarios tagged @jf are the P7 Go exit checks:
   the JFrog CLI publishes and the go command consumes, as a team using a
   local Go repository would.
 
@@ -68,6 +69,8 @@ Feature: Go module repositories answer the GOPROXY protocol
     When I GET "/artifactory/api/go/go-local/example.com/acme/lib/@v/v1.0.0.zip"
     Then the response status is 401
     When I GET "/artifactory/api/go/go-local/sumdb/sum.golang.org/supported"
+    Then the response status is 401
+    When I GET "/artifactory/api/go/go-local/sumdb/sum.golang.org/supported" as admin
     Then the response status is 404
 
   @go
@@ -308,14 +311,12 @@ Feature: Go module repositories answer the GOPROXY protocol
     And the server answered no request with 500 since the last command
     And the server answered 409 to PUT "/artifactory/api/go/go-local/example.com/acme/greet/@v/v1.0.0.zip"
 
-  Scenario: The checksum database answers 404 to everyone
-    When I GET "/artifactory/api/go/go-local/sumdb/sum.golang.org/supported"
-    Then the response status is 404
+  Scenario: A local repository relays no checksum database
     When I GET "/artifactory/api/go/go-local/sumdb/sum.golang.org/supported" as admin
     Then the response status is 404
     When I GET "/artifactory/api/go/go-local/sumdb/sum.golang.org/lookup/example.com/acme/greet@v1.0.0" as admin
     Then the response status is 404
-    When I GET "/artifactory/api/go/go-local/sumdb/sum.golang.org/latest"
+    When I GET "/artifactory/api/go/go-local/sumdb/sum.golang.org/latest" as admin
     Then the response status is 404
 
   @go @jf

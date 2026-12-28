@@ -374,15 +374,12 @@ func TestAccHostRoutes(t *testing.T) {
 		t.Fatalf("second route: %d", rec.Code)
 	}
 	p := encodedFormat()
-	p.Absent = []string{"hidden/"}
 	p.Signed = func(r *http.Request) bool { return r.URL.Query().Has("sig") }
 	for path, want := range map[string]bool{
 		"/.well-known/testfmt.json":             true,
 		"/.well-known/testfmt.json/x":           false,
 		"/.well-known/private.json":             false,
-		"/artifactory/api/testfmt/r/hidden/x":   true,
 		"/artifactory/api/testfmt/r/v1/x":       false,
-		"/artifactory/api/other/r/hidden/x":     false,
 		"/artifactory/.well-known/testfmt.json": false,
 		// A signed request skips it under the protocol's prefix alone.
 		"/artifactory/api/testfmt/r/v1/x?sig=t": true,

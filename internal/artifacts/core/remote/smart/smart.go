@@ -152,14 +152,15 @@ func smartPropertyPath(
 // policyAlone reports whether Read hands q to the policy unchanged: a read
 // that may not reach the upstream (cache-only, without network permission,
 // or of an offline repository), a read of a repository with neither Smart
-// Remote nor property synchronisation on, and a file read while the
-// upstream is assumed offline. 7.x asks a remote assumed offline nothing,
+// Remote nor property synchronisation on, a read of another host than the
+// upstream (Resource.SeparateHost), and a file read while the upstream is
+// assumed offline. 7.x asks a remote assumed offline nothing,
 // a Smart Remote's peer included, and answers from its cache
 // (RemoteRepoBase.isOffline, internalGetInfo), which the policy does
 // without discovery (#1601).
 func (s *Smart) policyAlone(ctx context.Context, q source.Request, permit source.Permit) bool {
 	if permit.Intent == source.RetrievalIntentCacheOnly || !permit.UpstreamNetworkAllowed ||
-		enabled(q.Repo.Offline) ||
+		enabled(q.Repo.Offline) || q.Resource.SeparateHost ||
 		!q.Resource.RequireSmart && !smartEnabled(q.Repo) &&
 			!enabled(q.Repo.SynchronizeProperties) {
 		return true
@@ -289,7 +290,9 @@ func (s *Smart) prepareUpload(
 	opts remote.Options,
 	u *item.CacheUpload,
 ) error {
-	if !smartPropertyPath(s.registryPath, q) ||
+	// The upstream holds no properties for another host's file, and such a
+	// read has no Smart session to ask it with.
+	if q.Resource.SeparateHost || !smartPropertyPath(s.registryPath, q) ||
 		!enabled(q.Repo.SynchronizeProperties) && !smartProperties(q.Repo) ||
 		u.NoStore ||
 		q.Repo.StoreArtifactsLocally != nil && !*q.Repo.StoreArtifactsLocally {

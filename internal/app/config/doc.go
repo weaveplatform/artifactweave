@@ -37,7 +37,7 @@
 //     scim.sign_in_provider),
 //     Artifacts (the download, search, aql_timeout, build, deploy, npm,
 //     cran, huggingface, maven, nuget, remote, gc, virtual, conda, debian,
-//     helm and pypi sections), Configuration (docker.subdomain_match) and
+//     go, helm and pypi sections), Configuration (docker.subdomain_match) and
 //     DistributionSite, federation's report of the distribution section,
 //     and WorkerLimits, the workers section as workersapi.Limits.
 //     The platform's keys (listen, base_url, data_dir, compat, database,
