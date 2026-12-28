@@ -53,7 +53,7 @@ func virtualRouteAllowed(r *http.Request) bool {
 		return true
 	}
 	read := r.Method == http.MethodGet || r.Method == http.MethodHead
-	if read && virtualDocumentPath(p, keysPath) {
+	if read && (virtualDocumentPath(p, keysPath) || virtualAttestationsPath(p)) {
 		return true
 	}
 	mutate := r.Method == http.MethodPut || r.Method == http.MethodDelete
@@ -79,6 +79,13 @@ func virtualDocumentPath(p pkgroute.Path, segments []string) bool {
 	return !p.Folder && len(p.Props) == 0 && slices.Equal(p.Segments, segments)
 }
 
+// virtualAttestationsPath keeps the attestations route as exact. A path that
+// names no version is allowed, and answers its own 404 as in a local
+// repository.
+func virtualAttestationsPath(p pkgroute.Path) bool {
+	return isAttestations(p) && !p.Folder && len(p.Props) == 0
+}
+
 func (h handler) virtualRead(w http.ResponseWriter, r *http.Request) {
 	p, err := pkgroute.ParsePath(pkgroute.RequestFrom(r).Rest)
 	if err != nil {
@@ -87,6 +94,10 @@ func (h handler) virtualRead(w http.ResponseWriter, r *http.Request) {
 	}
 	if slices.Equal(p.Segments, keysPath) {
 		h.virtualKeys(w, r)
+		return
+	}
+	if name, version, ok := attestationsOf(p); ok {
+		h.virtualAttestations(w, r, name, version)
 		return
 	}
 	if len(p.Segments) == 2 && p.Segments[0] == "_external" && !p.Folder && len(p.Props) == 0 {
@@ -361,6 +372,7 @@ func virtualVersion(name, number string, v npmfmt.VirtualVersion, base string, s
 	if v.ExternalTarball != "" {
 		dist["tarball"] = jsonString(base + v.ExternalTarball)
 	}
+	rewriteAttestations(dist, base, name, number)
 	fields["version"], fields["dist"] = jsonString(number), encode(dist)
 	return fields, nil
 }

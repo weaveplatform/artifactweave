@@ -1,0 +1,86 @@
+{
+  "_id": "abbrev",
+  "name": "abbrev",
+  "dist-tags": {
+    "latest": "3.0.0"
+  },
+  "versions": {
+    "3.0.0": {
+      "name": "abbrev",
+      "version": "3.0.0",
+      "author": {
+        "name": "GitHub Inc."
+      },
+      "license": "ISC",
+      "_id": "abbrev@3.0.0",
+      "homepage": "https://github.com/npm/abbrev-js#readme",
+      "bugs": {
+        "url": "https://github.com/npm/abbrev-js/issues"
+      },
+      "tap": {
+        "nyc-arg": [
+          "--exclude",
+          "tap-snapshots/**"
+        ]
+      },
+      "dist": {
+        "shasum": "c29a6337e167ac61a84b41b80461b29c5c271a27",
+        "tarball": "https://registry.npmjs.org/abbrev/-/abbrev-3.0.0.tgz",
+        "fileCount": 4,
+        "integrity": "sha512-+/kfrslGQ7TNV2ecmQwMJj/B65g5KVq1/L3SGVZ3tCYGqlzFuFCGBZJtMP99wH3NpEUyAjn0zPdPUg0D+DwrOA==",
+        "signatures": [
+          {
+            "sig": "MEUCIQDlbGvGlGAD7SWzkgrlTWH2/YR/vy/HJmmsvNCONQaPDQIgEtgNm0m2mLoBk+NHNRuuUH7UANu1T9ie99I+aCGNl54=",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA"
+          }
+        ],
+        "attestations": {
+          "url": "https://registry.npmjs.org/-/npm/v1/attestations/abbrev@3.0.0",
+          "provenance": {
+            "predicateType": "https://slsa.dev/provenance/v1"
+          }
+        },
+        "unpackedSize": 4897
+      },
+      "main": "lib/index.js",
+      "engines": {
+        "node": "^18.17.0 || >=20.5.0"
+      },
+      "gitHead": "89e72e322083708922f259dc5f3635237527c41e",
+      "scripts": {
+        "lint": "npm run eslint",
+        "snap": "tap",
+        "test": "tap",
+        "eslint": "eslint \"**/*.{js,cjs,ts,mjs,jsx,tsx}\"",
+        "lintfix": "npm run eslint -- --fix",
+        "postlint": "template-oss-check",
+        "posttest": "npm run lint",
+        "template-oss-apply": "template-oss-apply --force"
+      },
+      "repository": {
+        "url": "git+https://github.com/npm/abbrev-js.git",
+        "type": "git"
+      },
+      "_npmVersion": "10.8.3",
+      "description": "Like ruby's abbrev module, but in js",
+      "directories": {},
+      "templateOSS": {
+        "publish": true,
+        "version": "4.23.3",
+        "//@npmcli/template-oss": "This file is partially managed by @npmcli/template-oss. Edits may be overwritten."
+      },
+      "_nodeVersion": "22.9.0",
+      "_hasShrinkwrap": false,
+      "devDependencies": {
+        "tap": "^16.3.0",
+        "@npmcli/template-oss": "4.23.3",
+        "@npmcli/eslint-config": "^5.0.0"
+      }
+    }
+  },
+  "time": {
+    "3.0.0": "2024-09-24T19:01:56.100Z"
+  },
+  "license": "ISC",
+  "description": "Like ruby's abbrev module, but in js"
+}

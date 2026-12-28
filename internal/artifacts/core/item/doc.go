@@ -143,11 +143,15 @@
 // P15 DIST-02 (#2094) adds EdgeGate (edge.go): on an edge a client's write
 // into a local or federated repository other than artifactory-edge-uploads
 // is a 403.
+// NAT-01 (#2775) adds DeployWithCompanion (companion.go), which stores a
+// published file and its companion in one transaction.
 //
 // # Testing
 //
 //   - item_test.go, format_test.go, admit_test.go and overwrite_test.go:
 //     deploys, checksums and the format hooks around every write.
+//   - companion_test.go: a file and its companion stored together or not at
+//     all.
 //   - transfer*_test.go, archive_test.go and sidecar_test.go: copy and move,
 //     explode and checksum sidecars.
 //   - cache_test.go, cache_check_test.go, cache_fault_test.go,

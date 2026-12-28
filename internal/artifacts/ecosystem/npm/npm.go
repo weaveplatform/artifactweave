@@ -60,17 +60,27 @@ type inspection struct {
 	// tarball is the content as a package tarball, nil when the format
 	// cannot index it.
 	tarball *Tarball
+	// attestation is the content as a provenance bundle, nil when it is
+	// none.
+	attestation *Attestation
 }
 
 // Inspect reads a tarball written at a path that could be canonical, or
-// one npm.enforce_path checks, before the write's transaction. Other
-// content needs no reading.
+// one npm.enforce_path checks, and a provenance bundle written beside such a
+// path, before the write's transaction. Other content needs no reading.
 func (h Handler) Inspect(
 	ctx context.Context,
 	env format.Env,
 	c repo.Config,
 	w format.Write,
 ) (any, error) {
+	if _, ok := attested(w.Path); ok && w.Checksums.SHA256 != "" {
+		a, err := readAttestation(ctx, env.Blobs, w.Checksums.SHA256, w.Size)
+		if err != nil {
+			return nil, err
+		}
+		return &inspection{sha256: w.Checksums.SHA256, attestation: a}, nil
+	}
 	if w.Checksums.SHA256 == "" || !candidate(w.Path) && !h.Settings.enforces(c, w) {
 		return nil, nil //nolint:nilnil // nothing to read is no failure
 	}
@@ -83,8 +93,9 @@ func (h Handler) Inspect(
 
 // Deployed indexes a tarball stored at its canonical path, and drops the
 // version of a file that no longer is one, such as a tarball overwritten
-// with another version's content. A tarball stored anywhere but where the
-// index reads (pkgindex.Stored) is not indexed.
+// with another version's content. A provenance bundle changes only what the
+// index records of the tarball beside it. A file stored anywhere but where
+// the index reads (pkgindex.Stored) is not indexed.
 func (h Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it model.Item) error {
 	if it.Cached != pkgindex.Stored(c).Cached {
 		return nil
@@ -92,6 +103,9 @@ func (h Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it
 	in, err := inspectionOf(ctx, env, it)
 	if err != nil {
 		return err
+	}
+	if p, ok := attested(it.FullPath()); ok {
+		return settleAttestation(ctx, env.Store, c, p, in.attestation)
 	}
 	if t := in.tarball; t != nil && it.FullPath() == CanonicalPath(t.Name, t.Version) {
 		return h.index(ctx, env, c, it, t)
@@ -109,7 +123,8 @@ func (h Handler) ArchiveDeleted(ctx context.Context, env format.Env, c repo.Conf
 // file, and with them, perhaps, the version that carried latest. The
 // removed tarballs' versions are gone by now, so their packages are found
 // by the names their paths give; a package with no version left is gone
-// too, and a stray tarball's package keeps its latest.
+// too, and a stray tarball's package keeps its latest. A provenance bundle
+// removed without its tarball leaves the version without an attestation.
 func (h Handler) Deleted(
 	ctx context.Context,
 	env format.Env,
@@ -119,6 +134,12 @@ func (h Handler) Deleted(
 	stored := pkgindex.Stored(c).Cached
 	seen := map[string]bool{}
 	for _, it := range removed {
+		if p, ok := attested(it.FullPath()); ok && !it.Folder && it.Cached == stored {
+			if err := settleAttestation(ctx, env.Store, c, p, nil); err != nil {
+				return err
+			}
+			continue
+		}
 		name, _, ok := canonicalParts(it.FullPath())
 		if it.Folder || it.Cached != stored || !ok || seen[name] {
 			continue
@@ -142,11 +163,19 @@ func (h Handler) Deleted(
 // was one of this content, or else a read of the content, as a restore
 // needs.
 func inspectionOf(ctx context.Context, env format.Env, it model.Item) (*inspection, error) {
-	if !candidate(it.FullPath()) {
+	_, bundle := attested(it.FullPath())
+	if !bundle && !candidate(it.FullPath()) {
 		return &inspection{}, nil
 	}
 	if in, ok := env.Inspection.(*inspection); ok && in.sha256 == it.Actual.SHA256 {
 		return in, nil
+	}
+	if bundle {
+		a, err := readAttestation(ctx, env.Blobs, it.Actual.SHA256, it.Size)
+		if err != nil {
+			return nil, err
+		}
+		return &inspection{sha256: it.Actual.SHA256, attestation: a}, nil
 	}
 	t, _, err := ReadStored(ctx, env.Blobs, it.Actual.SHA256)
 	if err != nil {
@@ -204,10 +233,11 @@ func nonEmpty(values []string) []string {
 	return slices.DeleteFunc(slices.Clone(values), func(v string) bool { return v == "" })
 }
 
-// Reindex rebuilds the repository's npm index from its tarballs and their
-// properties, a remote repository's from its cache. Which repositories the
-// JFrog reindex operation accepts is the API's rule, not the index's: decision
-// 0034's local-only 400 is answered in artifacts/adapters/http.
+// Reindex rebuilds the repository's npm index from its tarballs, their
+// properties and the provenance bundles beside them, a remote repository's
+// from its cache. Which repositories the JFrog reindex operation accepts is
+// the API's rule, not the index's: decision 0034's local-only 400 is answered
+// in artifacts/adapters/http.
 func (h Handler) Reindex(ctx context.Context, env format.Env, c repo.Config) error {
 	return h.reindex(ctx, env, c)
 }
