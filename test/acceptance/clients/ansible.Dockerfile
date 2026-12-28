@@ -11,7 +11,7 @@
 # Cython hashed in ansible.build-requirements.txt. pip then installs the build
 # requirements in hash-checking mode too, and refuses one the file does not
 # list, which a build left to fetch its own requirements would not.
-FROM python:3.15.3-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f
+FROM python:3.15.3-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 COPY ansible.requirements.txt ansible.build-requirements.txt /tmp/
 RUN for index in https://pypi.org/simple https://pypi.tuna.tsinghua.edu.cn/simple; do \
       pip install --no-cache-dir --root-user-action=ignore --require-hashes \
