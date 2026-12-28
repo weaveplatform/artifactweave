@@ -111,7 +111,7 @@ func TestAccFetchReadsKnownPagesFromTheCommittedInventory(t *testing.T) {
 		t.Fatalf("the family's page should be cached from the parent index: %v", err)
 	}
 	if want := "uncatalogued family: " + base + "/security/reference/new-api/llms.txt; " +
-		"add a row to api/oracle-sources.json\n"; printed.String() != want {
+		"add a row to api/oracle-sources.json, or make its withdrawn row fetched\n"; printed.String() != want {
 		t.Errorf("fetch printed %q, want %q", printed.String(), want)
 	}
 	if err := specoracle.CheckFamilies(cache); err != nil {
@@ -298,14 +298,23 @@ func TestUnitSourceCatalogue(t *testing.T) {
 		status[s.Slug] = s.Status
 	}
 	families := map[string]bool{}
+	keys := map[string]bool{}
 	for _, op := range inv.Operations {
 		families[op.Family] = true
+		keys[op.Key] = true
 		if status[op.Family] != "fetched" {
 			t.Errorf("inventory family %s (%s) is not a fetched row", op.Family, op.Key)
 		}
 	}
 	for _, s := range cat.Sources {
 		checkSourceRow(t, s, status, families)
+		// An inventory regenerated from a crawl that has a withdrawn
+		// operation back must take it out of its row too.
+		for _, key := range s.Operations {
+			if keys[key] {
+				t.Errorf("source %s: withdrawn operation %s is in the inventory", s.Slug, key)
+			}
+		}
 	}
 
 	bases, err := serviceBases(filepath.Join(root, "api", "src"))
@@ -352,6 +361,10 @@ func TestUnitSourceCatalogue(t *testing.T) {
 		{"governance-governance-lifecycle-api-reference", "prose-only", nil},
 		{"integrations-jfrog-platform-onemodel-api", "fetched", []string{"P26"}},
 		{"integrations-jfrog-artifactory-plugins-api", "fetched", []string{"P40"}},
+		{"administration-jfrog-platform-ldap-api", "withdrawn", nil},
+		{"administration-jfrog-platform-permissions-api", "withdrawn", nil},
+		{"administration-jfrog-platform-system-configuration-api", "withdrawn", nil},
+		{"administration-jfrog-platform-workers-api", "duplicate", nil},
 		{"catalog", "unpublished", []string{"P26"}},
 		{"pipelines", "unpublished", []string{"P40"}},
 	} {
@@ -563,7 +576,7 @@ func TestUnitFetchAndReportNameUncataloguedFamilies(t *testing.T) {
 		Slug: "artifactory-a", Index: have, Project: "artifactory",
 		Status: "fetched", Checked: "2026-12-19",
 	}
-	const line = "uncatalogued family: " + lack + "; add a row to api/oracle-sources.json\n"
+	const line = "uncatalogued family: " + lack + "; add a row to api/oracle-sources.json, or make its withdrawn row fetched\n"
 
 	catalogue(t, rowA)
 	err = checkListed(cache, api)
@@ -583,6 +596,30 @@ func TestUnitFetchAndReportNameUncataloguedFamilies(t *testing.T) {
 	}
 	if got := report(t); got != "" {
 		t.Errorf("report with the row added printed %q, want nothing", got)
+	}
+
+	// A withdrawn row does not answer for an index the site lists again, and
+	// report names its operation, back in another family.
+	withdrawn := specoracle.Source{
+		Slug: "security-new-api", Index: lack, Project: "security",
+		Status: "withdrawn", Reason: "gone", Checked: "2026-12-28",
+		Operations: []string{"GET /xray/api/v1/gone"},
+	}
+	catalogue(t, rowA, withdrawn)
+	if got := report(t); got != line {
+		t.Errorf("report with a withdrawn row printed %q, want %q", got, line)
+	}
+	theirs, err := specoracle.Load(cache)
+	if err != nil || len(theirs.Ops) != 1 {
+		t.Fatalf("the cache holds %d operations (%v), want one", len(theirs.Ops), err)
+	}
+	for key := range theirs.Ops {
+		withdrawn.Operations = []string{key}
+	}
+	catalogue(t, rowA, withdrawn)
+	if got := report(t); !strings.HasPrefix(got, line) ||
+		!strings.Contains(got, withdrawn.Operations[0]+" of source security-new-api is in family artifactory-a") {
+		t.Errorf("report with a withdrawn operation back printed %q", got)
 	}
 
 	// Without a catalogue the list cannot be checked, and the command says

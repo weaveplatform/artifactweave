@@ -37,7 +37,9 @@ func TestAccSpecParity(t *testing.T) {
 	// JFrog adds API families without notice, and a family that is in
 	// neither the index list nor the catalogue is compared by nothing. Add a
 	// row to api/oracle-sources.json, and the index to tools/specoracle's
-	// Indexes if a page of it has a definition (docs/testing/ci.md).
+	// Indexes if a page of it has a definition (docs/testing/ci.md). A
+	// withdrawn family the site lists again fails here too: make its row
+	// fetched.
 	cat, err := specoracle.ReadSources(filepath.Join(root, "api", "oracle-sources.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -48,6 +50,14 @@ func TestAccSpecParity(t *testing.T) {
 	theirs, err := specoracle.Load(cache)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// This fails rather than logs: a passing job's log is not read, and an
+	// operation our specs define would otherwise match again in silence
+	// while its row still called it withdrawn. The remedy is one edit: take
+	// the operation, or the whole row, out of api/oracle-sources.json.
+	if err := cat.CheckWithdrawn(theirs); err != nil {
+		t.Errorf("api/oracle-sources.json has a stale withdrawn row; correct it, then run "+
+			"make oracle-inventory and make parity-baseline:\n%v", err)
 	}
 	paths := make([]string, 0, len(specFiles))
 	for _, f := range specFiles {

@@ -13,9 +13,10 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
 )
 
-// These are the six current wire operations, not vendor prose or schemas.
+// These are the six current wire operations, not vendor prose or schemas. The
+// definition's title differs from its pages', as JFrog's does (#2788).
 const currentGroupsDefinition = `{
- "openapi":"3.1.0", "info":{"title":"JFrog Platform - Groups API","version":"1.0.0"},
+ "openapi":"3.1.0", "info":{"title":"JFrog Platform REST APIs","version":"1.0.0"},
  "paths":{
   "/access/api/v2/groups/{name}":{
    "get":{"operationId":"getGroupDetails","responses":{"200":{"description":"test"}}},
@@ -49,6 +50,35 @@ func (tr currentRegistryTransport) RoundTrip(req *http.Request) (*http.Response,
 	return http.DefaultTransport.RoundTrip(copy)
 }
 
+// currentGroupsHTML is the live Groups page: its props name the definition
+// and the pages of the Groups section.
+func currentGroupsHTML(t *testing.T) string {
+	t.Helper()
+	children := []map[string]string{}
+	for _, page := range groupPages {
+		children = append(children, map[string]string{"slug": page.slug, "api_method": page.method, "type": "endpoint"})
+	}
+	props := map[string]any{
+		"oasPublicUrl": "@administration/v1.0#currentgroups",
+		"document": map[string]any{
+			"parent": map[string]string{"uri": "/branches/1.0/reference/groups"},
+			"api": map[string]any{
+				"uri": "/branches/1.0/apis/groups-openapi.yml", "method": "get", "path": "/access/api/v2/groups/{name}",
+				"schema": map[string]any{
+					"openapi": "3.1.0", "info": map[string]string{"title": "JFrog Platform - Groups API"},
+					"paths": map[string]any{"/access/api/v2/groups/{name}": map[string]any{"get": map[string]string{"operationId": "getGroupDetails"}}},
+				},
+			},
+		},
+		"sidebar": []any{map[string]any{"pages": []any{map[string]any{"slug": "groups", "pages": children}}}},
+	}
+	raw, err := json.Marshal(props)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return `<script id="ssr-props" type="application/x-ssr-props">` + string(raw) + `</script>`
+}
+
 func currentGroupsSite(t *testing.T, definition string) *docsSite {
 	t.Helper()
 	pages := map[string]string{"storage": theirRepoPage}
@@ -74,10 +104,8 @@ func currentGroupsSite(t *testing.T, definition string) *docsSite {
 	site := newDocsSite(t, pages)
 	var links strings.Builder
 	links.WriteString("## API Reference: JFrog Platform REST APIs\n- Groups\n")
-	children := []map[string]string{}
 	for _, page := range groupPages {
 		links.WriteString("  - [" + page.id + "]({URL}/administration/reference/" + page.slug + ".md)\n")
-		children = append(children, map[string]string{"slug": page.slug, "api_method": page.method, "type": "endpoint"})
 	}
 	links.WriteString("\n## API Reference: Storage and Archive\n  - [Storage]({URL}/administration/reference/storage.md)\n")
 	site.parent("/administration/reference/llms.txt", http.StatusOK, links.String())
@@ -85,26 +113,7 @@ func currentGroupsSite(t *testing.T, definition string) *docsSite {
 	site.index("/administration/reference/jfrog-platform-rest-apis/llms.txt", http.StatusOK, links.String())
 	site.index("/administration/reference/storage-and-archive/llms.txt", http.StatusOK,
 		"- [Storage]({URL}/administration/reference/storage.md)\n")
-	props := map[string]any{
-		"oasPublicUrl": "@administration/v1.0#currentgroups",
-		"document": map[string]any{
-			"parent": map[string]string{"uri": "/branches/1.0/reference/groups"},
-			"api": map[string]any{
-				"uri": "/branches/1.0/apis/groups-openapi.yml", "method": "get", "path": "/access/api/v2/groups/{name}",
-				"schema": map[string]any{
-					"openapi": "3.1.0", "info": map[string]string{"title": "JFrog Platform - Groups API"},
-					"paths": map[string]any{"/access/api/v2/groups/{name}": map[string]any{"get": map[string]string{"operationId": "getGroupDetails"}}},
-				},
-			},
-		},
-		"sidebar": []any{map[string]any{"pages": []any{map[string]any{"slug": "groups", "pages": children}}}},
-	}
-	raw, err := json.Marshal(props)
-	if err != nil {
-		t.Fatal(err)
-	}
-	site.index("/administration/reference/groups", http.StatusOK,
-		`<script id="ssr-props" type="application/x-ssr-props">`+string(raw)+`</script>`)
+	site.index("/administration/reference/groups", http.StatusOK, currentGroupsHTML(t))
 	site.router.Get("/api/v1/api-registry/currentgroups", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(definition))
 	})
@@ -196,12 +205,28 @@ func TestAccFetchCurrentGroupsUsesCompletePublishedDefinition(t *testing.T) {
 }
 
 func TestAccFetchCurrentGroupsRejectsUnverifiedSources(t *testing.T) {
+	// page is the live Groups page with one fact of it changed.
+	page := func(old, changed string) string {
+		html := currentGroupsHTML(t)
+		if strings.Count(html, old) != 1 {
+			t.Fatalf("the page model holds %q %d times, want once", old, strings.Count(html, old))
+		}
+		return strings.Replace(html, old, changed, 1)
+	}
 	cases := []struct {
 		name, definition, html string
 	}{
-		{"wrong family", strings.Replace(currentGroupsDefinition, "JFrog Platform - Groups API", "JFrog Platform - Workers API", 1), ""},
+		{"wrong family", strings.Replace(currentGroupsDefinition, "JFrog Platform REST APIs", "JFrog Platform - Workers API", 1), ""},
 		{"malformed definition", "{bad", ""},
-		{"no operations", `{"openapi":"3.1.0","info":{"title":"JFrog Platform - Groups API"},"paths":{}}`, ""},
+		{"no operations", `{"openapi":"3.1.0","info":{"title":"JFrog Platform REST APIs"},"paths":{}}`, ""},
+		{"definition under the page's title", strings.Replace(currentGroupsDefinition, "JFrog Platform REST APIs", "JFrog Platform - Groups API", 1), ""},
+		{"definition not OpenAPI 3", strings.Replace(currentGroupsDefinition, `"openapi":"3.1.0"`, `"openapi":"2.0"`, 1), ""},
+		{"another ID for the page's operation", strings.Replace(currentGroupsDefinition, "getGroupDetails", "getUserDetails", 1), ""},
+		{"no entry for the page's operation", strings.Replace(currentGroupsDefinition, `"get":{"operationId":"getGroupDetails"`, `"head":{"operationId":"getGroupDetails"`, 1), ""},
+		{"page under the definition's title", currentGroupsDefinition, page("JFrog Platform - Groups API", "JFrog Platform REST APIs")},
+		{"page of another schema file", currentGroupsDefinition, page("groups-openapi.yml", "users-openapi.yml")},
+		{"page outside the Groups section", currentGroupsDefinition, page("/reference/groups", "/reference/users")},
+		{"sidebar without Groups", currentGroupsDefinition, page(`"slug":"groups"`, `"slug":"users"`)},
 		{
 			"missing advertised operation",
 			strings.Replace(currentGroupsDefinition, `"post":{"operationId":"createGroup","responses":{"201":{"description":"test"}}}`, `"parameters":[]`, 1),

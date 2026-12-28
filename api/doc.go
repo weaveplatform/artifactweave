@@ -61,5 +61,6 @@
 //     the oracle cache; the parity job in CI fetches it. It also calls
 //     specoracle.CheckListed, and fails while docs.jfrog.com lists an API
 //     family oracle-sources.json has no row for, or while the site index
-//     could not be read.
+//     could not be read. Sources.CheckWithdrawn fails it while JFrog documents
+//     an operation that file calls withdrawn.
 package api

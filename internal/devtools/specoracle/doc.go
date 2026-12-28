@@ -96,6 +96,9 @@
 //     wrapping ErrSiteIndex when the manifest cannot show what the site
 //     lists. It checks one direction: the catalogue keeps retired indexes
 //     the site no longer lists. A failed site index does not fail Fetch.
+//   - A withdrawn family never returns without a failure: its row does not
+//     answer for its index in CheckListed, and CheckWithdrawn returns an
+//     error for each of its operations the crawl holds in any family.
 //   - A missing baseline file reads as an empty baseline, so a repository
 //     that forgot to commit it fails on every gap instead of passing.
 //   - TestAccSpecParity treats a cache without manifest.json as no cache and
@@ -122,7 +125,8 @@
 // scaffold). Moved here in P9d. P20 added the source catalogue and the
 // Runtime Security base-path correction (#2533), then the site-index record
 // and CheckListed (#2542). The scaffold writes OpenAPI 3.1.0 fragments since
-// the spec migration (#2543).
+// the spec migration (#2543). The withdrawn status and CheckWithdrawn came
+// with JFrog's removal of three administration families (#2788).
 //
 // # Testing
 //
@@ -167,7 +171,9 @@
 //     error per family that is not, and ErrSiteIndex for a failed or absent
 //     listing.
 //   - TestUnitReadSources: a valid catalogue round-trips and each
-//     file-local mistake is refused with its row. TestUnitFamilyBasePath:
+//     file-local mistake is refused with its row. TestUnitCheckWithdrawn:
+//     a withdrawn operation back in any family, and a withdrawn index listed
+//     again, are errors. TestUnitFamilyBasePath:
 //     Load, BuildInventory and Scaffold key a Runtime Security block under
 //     /runtime/api/v1, and any other URL or family keeps what it declares.
 //   - TestUnitBuildInventory, TestUnitManifestSourcesDegrades,
