@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream/fakeupstream"
@@ -13,7 +14,7 @@ import (
 
 // TestAccSmartSeparateHostAsksThePeerNothing: a read of another host than the
 // peer needs no discovery and no properties, so it succeeds while the peer
-// fails, and the other host sees no Smart Remote header.
+// fails, and the other host sees no Smart Remote trace.
 func TestAccSmartSeparateHostAsksThePeerNothing(t *testing.T) {
 	for name, tune := range map[string]func(*repo.Config){
 		"content synchronisation": func(*repo.Config) {},
@@ -55,8 +56,10 @@ func TestAccSmartSeparateHostAsksThePeerNothing(t *testing.T) {
 				t.Errorf("%d requests to the peer", n)
 			}
 			for _, r := range other.Requests() {
-				if _, sent := r.Header[http.CanonicalHeaderKey(SmartOriginHeader)]; sent {
-					t.Errorf("%s sent to the other host", SmartOriginHeader)
+				// The transport marks every upstream request with this process; Smart
+				// Remote would add a node for the repository.
+				if got := r.Header.Values(SmartOriginHeader); !slices.Equal(got, []string{remote.OriginHostID()}) {
+					t.Errorf("%s %q sent to the other host, want the transport's marker alone", SmartOriginHeader, got)
 				}
 			}
 		})
