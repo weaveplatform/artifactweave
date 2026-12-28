@@ -741,6 +741,9 @@ timestamps are UTC; identifiers are the wire identities above.
 | `worker_chain_members` | `worker_key PK, chain_key` | | a worker is in one chain at most; Delete Worker of a member is 409 |
 | `worker_chain_properties` | `chain_key, key, value`; PK `(chain_key, key)` | | shared with every member, under its own |
 | `worker_chain_secrets` | `chain_key, name, value (sealed)`; PK `(chain_key, name)` | | as `worker_secrets` |
+| `evidence_records` | `id PK, subject_type, subject_repo, subject_path, subject_sha256, subject_name, subject_version, entity_type, entity_id, subject_project, subject_application, name, path, sha256, size, predicate_type, predicate_slug, predicate_category, provider_id, stage, created_at, created_by, revoked_at, revoked_by`; indexed by `(subject_repo, subject_path, subject_sha256)` and `(created_at, id)` | | one signed document about a subject ([research 46](46-evidence.md), P23 FND-02, #2762). `subject_repo` is a name, not a reference: the record outlives the repository and the reader hides it. Listed newest first, then by `id` |
+| `evidence_verdicts` | `evidence_id PK, signature, key_alias, key_fingerprint, signer_rule, certificate_issuer, certificate_subject, trust_root_digest, reason, decided_at` | | what the server decided about the signature, once, at upload; a row of its own so no update of a record can touch it. `key_alias` is the name the document gave and proves nothing |
+| `evidence_attachments` | `evidence_id, ordinal, name, sha256, kind, path`; PK `(evidence_id, ordinal)` | | files stored beside the signed document, in the order given |
 | `descriptor_*` | `proxies (key PK, host, port, username, password sealed, …)`, `property_sets (name PK, document)`, `layouts (name PK, patterns)`, `backups (key PK, document)`, `mail_server (singleton)` | | the YAML descriptor sections that are not repositories or security |
 
 Notes:

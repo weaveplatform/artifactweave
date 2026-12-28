@@ -662,7 +662,8 @@
       "streams_test.go"
     ],
     "test/server/evidence": [
-      "evidence_test.go"
+      "evidence_test.go",
+      "module_test.go"
     ],
     "test/server/notifications": [
       "subscriptions_test.go"

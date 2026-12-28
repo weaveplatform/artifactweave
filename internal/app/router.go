@@ -73,6 +73,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/configuration"
 	configurationhttp "github.com/weaveplatform/artifactweave/internal/configuration/adapters/http"
 	configapi "github.com/weaveplatform/artifactweave/internal/configuration/api"
+	"github.com/weaveplatform/artifactweave/internal/evidence"
 	evidencehttp "github.com/weaveplatform/artifactweave/internal/evidence/adapters/http"
 	"github.com/weaveplatform/artifactweave/internal/federation"
 	federationhttp "github.com/weaveplatform/artifactweave/internal/federation/adapters/http"
@@ -313,6 +314,11 @@ type RouterConfig struct {
 	// tsconfig and options. Nil, as in a router built for routing alone,
 	// leaves every Workers operation answering 501.
 	Workers *workers.Module
+	// Evidence is the evidence module, whose adapter serves the Evidence
+	// version and configuration. Nil, as in a router built for routing
+	// alone, serves the same two from an adapter of the router's own: both
+	// are constants of the build and need no module.
+	Evidence *evidence.Module
 	// ReleaseBundles reads the release bundle versions the AQL releases and
 	// release_artifacts domains answer over: the artifacts module's
 	// Deps.Releases. Nil reads them through Releases when it is set, and
@@ -1264,7 +1270,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			ResponseErrorHandlerFunc: middleware.BindingError(http.StatusInternalServerError),
 		}
 		evidencegen.HandlerWithOptions(
-			evidencegen.NewStrictHandlerWithOptions(evidenceService{}, keyed.evidence(), evidenceOpts),
+			evidencegen.NewStrictHandlerWithOptions(evidenceService{EvidenceAPI: evidenceAPI(cfg)}, keyed.evidence(), evidenceOpts),
 			evidencegen.ChiServerOptions{
 				BaseURL:          "/evidence",
 				BaseRouter:       g,
@@ -1955,6 +1961,15 @@ type (
 		status  federationpeer.StatusServer
 	}
 )
+
+// evidenceAPI returns the evidence module's partial, or, without the
+// module, the adapter's zero value, which serves the same operations.
+func evidenceAPI(cfg RouterConfig) evidencehttp.EvidenceAPI {
+	if cfg.Evidence == nil {
+		return evidencehttp.EvidenceAPI{}
+	}
+	return *cfg.Evidence.HTTP()
+}
 
 // evidenceStubs keeps the generated 501 for the Evidence operations later
 // P23 tickets serve; its extra depth lets EvidenceAPI's handlers win
