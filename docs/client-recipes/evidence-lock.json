@@ -39,7 +39,7 @@
   "test/acceptance/clients/dotnet-10/Dockerfile": "c965596c1962d6314fe25c51b0831185d06be8a2e62888c1a5fdb5e27bef0054",
   "test/acceptance/clients/dotnet.Dockerfile": "6cae9395eef8d2df44749908bfff590b4a4726728aaa0635fada4e31aac8c460",
   "test/acceptance/clients/fedora.Dockerfile": "306ae4f4df207ae4d4489ef7db74bbe127c400a1db989c355dba7775a29d30dc",
-  "test/acceptance/clients/frogml/Dockerfile": "c8ddd859426c1d734ba85b4d6342fe394c6928a4099c0b4959570474bbdd1025",
+  "test/acceptance/clients/frogml/Dockerfile": "15eb6597950a50cd6f4953d573ba6b5d2da0336d400ee8c7e9bde0015688c888",
   "test/acceptance/clients/git-lfs.Dockerfile": "d1f569fa5d3318406b82d8e92bf5dd85cb010c42ff59f21a33b6a0e75a37f0a0",
   "test/acceptance/clients/hex.Dockerfile": "0107bf14290fe8f796fab7085e3bd2a167170887f53c7ad0d72f14dcbf188487",
   "test/acceptance/clients/jetbrains.Dockerfile": "e3cc6c70d1437c09f17bb6fc2b475122a5ce995a7bb6c509cf793b3a6f86e6ea",
