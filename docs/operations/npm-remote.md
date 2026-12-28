@@ -56,6 +56,15 @@ packages installed through a remote of a signing upstream; virtuals now merge ke
 empty-success response. P21/#262 owns browser login;
 legacy authentication remains available.
 
+A remote also answers `/-/npm/v1/attestations/<name>@<version>` with its upstream's
+document, and each version's `dist.attestations.url` names that route under the remote, so
+`npm audit signatures` verifies provenance and publish attestations as well (#2775,
+decision 0034, "Attestations"). Attestations need npm 11.11 or later: earlier versions
+append the whole path of `dist.attestations.url` to the registry's own, so the
+`/artifactory/api/npm/<repository>` part is doubled and the audit of an attested package
+fails with 404. npm verifies the bundles against Sigstore's public roots; the server
+relays them without judging them.
+
 `npm_remote.feature` runs npm 11 and npm 12: cold scoped/unscoped install, lockfile URLs
 and integrity, then `npm ci` from a second empty client cache with upstream stopped and
 the server offline. The fixture demonstrates artifactweave behavior. Artifactory
@@ -66,7 +75,8 @@ shows [I].
 ## Virtual repositories
 
 One virtual registry serves full/abbreviated packuments, version documents,
-dist-tags, search, signing keys and tarballs. Member/version winners retain raw
+dist-tags, search, signing keys, attestations and tarballs. A version's attestations come
+from the member that supplies the version, and from no other. Member/version winners retain raw
 manifest fields and signatures; public tarball URLs remain virtual. npm 11/12
 install/ci scenarios cover scoped/unscoped local plus remote dependency trees.
 Publish, tag, deprecate and unpublish use the DDR's actual permissions;

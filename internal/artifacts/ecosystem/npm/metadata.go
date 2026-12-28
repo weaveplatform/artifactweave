@@ -42,6 +42,10 @@ type Dist struct {
 	Shasum string `json:"shasum"`
 	// Integrity is the stored SHA-512 in Subresource Integrity form.
 	Integrity string `json:"integrity"`
+	// Attestation is the predicate type of the provenance bundle stored
+	// beside the tarball, when that bundle attests this tarball. A version
+	// without one stores nothing, so its Metadata keeps the bytes it had.
+	Attestation string `json:"attestation,omitempty"`
 	// Signatures are the repository's signatures of the version, made when
 	// it was indexed (SignerFor). A repository that signs nothing stores
 	// none, so its Metadata keeps the bytes it had before signing existed.

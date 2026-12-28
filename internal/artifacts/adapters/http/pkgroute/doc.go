@@ -88,7 +88,8 @@
 //     repository's merged document, or a member's part of it, in
 //     Options.Cache for its virtualRetrievalCachePeriodSecs and drop it
 //     (decision 0008, R8).
-//   - Deploy helpers: Store, StoreOnce, StoreNew, StoreResolved, Upload,
+//   - Deploy helpers: Store, StoreOnce, StoreNew, StoreNewWith (a file and
+//     its companion in one transaction), StoreResolved, Upload,
 //     Deploy, DeployItem, Created, Annotate, Delete and DeleteTree.
 //   - Multipart helpers: ReadForm, ReadFormLimited and ReadFormWith; path
 //     and header helpers: ParsePath, SplitValues, DeclaredChecksums and
@@ -277,6 +278,8 @@
 // deletes in its own transaction (npm unpublish, NuGet delete), and
 // DeleteTree asks it, after its permission checks, before its transaction
 // (https://github.com/weaveplatform/artifactweave/issues/2259).
+// NAT-01 added StoreNewWith
+// (https://github.com/weaveplatform/artifactweave/issues/2775).
 //
 // # Testing
 //

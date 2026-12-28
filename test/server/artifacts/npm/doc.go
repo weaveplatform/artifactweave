@@ -43,6 +43,10 @@
 //     502 for a packument whose tarball lies outside its registry, on its
 //     host or another, unless its externalDependencies fields allow it, or
 //     sends its credentials to that other host (issue 1574).
+//   - TestAccNPMRemoteAttestations, TestAccNPMVirtualAttestations and
+//     TestAccNPMLocalAttestationLifecycle fail while a repository class
+//     answers another version's attestations or loses its own, on SQLite and
+//     PostgreSQL (issue 2775).
 //
 // # References
 //

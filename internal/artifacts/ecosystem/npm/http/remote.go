@@ -33,6 +33,10 @@ func (h handler) remoteRead(w http.ResponseWriter, r *http.Request) {
 		h.remoteKeys(w, r)
 		return
 	}
+	if name, version, ok := attestationsOf(p); ok {
+		h.remoteAttestations(w, r, name, version)
+		return
+	}
 	name, rest, ok := splitName(p.Segments)
 	switch {
 	case !ok:
@@ -179,6 +183,7 @@ func (h handler) rewriteVersions(
 			return nil, err
 		}
 		dist.fields["tarball"] = jsonString(tarballBase(r) + "/" + escapePath(path))
+		rewriteAttestations(dist.fields, tarballBase(r), name, v)
 		manifest["dist"] = encode(dist.fields)
 	}
 	if len(versions) == 0 {

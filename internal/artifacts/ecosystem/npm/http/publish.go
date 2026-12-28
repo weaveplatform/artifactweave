@@ -57,8 +57,10 @@ func (h handler) write(w http.ResponseWriter, r *http.Request) {
 // publish stores the one version a publish body carries as its tarball at
 // the canonical path, through the item service, whose npm format indexes
 // it. The tarball streams from the body into the blob store, and is
-// checked against the body before anything is stored at the path. A body
-// without attachments is a packument update instead (update).
+// checked against the body before anything is stored at the path. A
+// provenance bundle in the body is checked against the tarball and stored
+// beside it in the same transaction. A body without attachments is a
+// packument update instead (update).
 func (h handler) publish(w http.ResponseWriter, r *http.Request, name string) {
 	// Refused before the body is read, so a caller who may change nothing
 	// in the package uploads no tarball first. Only the body tells a
@@ -109,23 +111,69 @@ func (h handler) publish(w http.ResponseWriter, r *http.Request, name string) {
 			t.Name, t.Version, name, v.number)))
 		return
 	}
+	if err := b.checkBundle(t); err != nil {
+		h.k.Error(w, r, err)
+		return
+	}
 	// [I] Artifactory's message is unknown (research 25 section 10); this
 	// is the public registry's.
 	exists := func() error {
 		return apierror.New(http.StatusForbidden, fmt.Sprintf(
 			"You cannot publish over the previously published versions: %s.", t.Version))
 	}
-	if !h.require(w, r, npmfmt.CanonicalPath(t.Name, t.Version), api.ActionWrite) {
+	if !h.require(w, r, npmfmt.CanonicalPath(t.Name, t.Version), api.ActionWrite) ||
+		b.hasBundle &&
+			!h.require(w, r, npmfmt.AttestationPath(t.Name, t.Version), api.ActionWrite) {
 		return
 	}
-	if _, err := h.k.StoreNew(r, npmfmt.CanonicalPath(t.Name, t.Version), b.info,
-		v.props(t.Version), v.declared, exists); err != nil {
+	if err := h.storeVersion(r, b, t, v, exists); err != nil {
 		h.k.Error(w, r, err)
 		return
 	}
 	// 201 as 7.x answers (RTFACT-24072, KB 000004147). [I] Its body is
 	// unknown (#216); npm reads none.
 	writeJSON(w, http.StatusCreated, jsonType, map[string]bool{"ok": true})
+}
+
+// storeVersion stores b's tarball, read as t, at its canonical path, with
+// b's provenance bundle beside it when it has one.
+func (h handler) storeVersion(
+	r *http.Request, b publishBody, t *npmfmt.Tarball, v published, exists func() error,
+) error {
+	path, props := npmfmt.CanonicalPath(t.Name, t.Version), v.props(t.Version)
+	if !b.hasBundle {
+		_, err := h.k.StoreNew(r, path, b.info, props, v.declared, exists)
+		return err //nolint:wrapcheck // the kit's own answer
+	}
+	info, err := h.k.Upload(r, bytes.NewReader(b.bundle))
+	if err != nil {
+		return err //nolint:wrapcheck // the kit's own answer
+	}
+	_, err = h.k.StoreNewWith(r, pkgroute.Uploaded{Path: path, Info: b.info}, props, v.declared,
+		pkgroute.Uploaded{Path: npmfmt.AttestationPath(t.Name, t.Version), Info: info}, exists)
+	return err //nolint:wrapcheck // the kit's own answer
+}
+
+// checkBundle refuses a provenance bundle that is not about t, the tarball
+// published with it: stored, it could never be served, and the publisher
+// would learn so only from a consumer's failed audit. npm makes the same
+// checks of a --provenance-file before it sends one. The signature is not
+// checked (npmfmt.Attestation). [I] 7.x's checks, statuses and messages are
+// unknown, since it serves no attestation from a local repository (research
+// 46; #216).
+func (b publishBody) checkBundle(t *npmfmt.Tarball) error {
+	if !b.hasBundle {
+		return nil
+	}
+	a, err := npmfmt.ParseAttestation(b.bundle)
+	if err == nil {
+		err = a.Attests(t.Name, t.Version, b.info.Digests.SHA512)
+	}
+	if err != nil {
+		return badRequest(fmt.Sprintf(
+			"the .sigstore attachment does not attest %s@%s: %v", t.Name, t.Version, err))
+	}
+	return nil
 }
 
 // published is the version a publish body names, with the dist-tags it
