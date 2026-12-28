@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.0](https://github.com/weaveplatform/artifactweave/compare/v0.8.0...v0.9.0) (2026-12-27)
+
+
+### Features
+
+* **access:** gate and link a provisioned user's first sign-in ([#2738](https://github.com/weaveplatform/artifactweave/issues/2738)) ([f82fcae](https://github.com/weaveplatform/artifactweave/commit/f82fcaede7f14e54e899cca05c6eca68bfb12f9c))
+* **access:** publish group.changed and prove SCIM reconciliation under replay and concurrency ([#2742](https://github.com/weaveplatform/artifactweave/issues/2742)) ([bc6940b](https://github.com/weaveplatform/artifactweave/commit/bc6940bbbed1da6fe597fc98fd9d5eeed33ef501))
+* **access:** revoke access and publish lifecycle events when a user is deactivated or deleted ([#2741](https://github.com/weaveplatform/artifactweave/issues/2741)) ([dd428f1](https://github.com/weaveplatform/artifactweave/commit/dd428f1a91f27b6315e09c4107a25d6d255d3ede))
+* **access:** serve the SCIM 2.0 provisioning API ([#2728](https://github.com/weaveplatform/artifactweave/issues/2728)) ([00b49ee](https://github.com/weaveplatform/artifactweave/commit/00b49ee37a56131d0bf92646bb69f2d29f8881b5))
+
+
+### Bug Fixes
+
+* **deps:** move docutils to 0.23.2 in the Python client image ([#2739](https://github.com/weaveplatform/artifactweave/issues/2739)) ([c93c3ed](https://github.com/weaveplatform/artifactweave/commit/c93c3ed261263a005b934367d60e2fb90dd68d48))
+* **federation:** keep the newer of two repository configurations ([#2740](https://github.com/weaveplatform/artifactweave/issues/2740)) ([275358e](https://github.com/weaveplatform/artifactweave/commit/275358e326db84f4efd2926c74aba4571fb82d50))
+
 ## [0.8.0](https://github.com/weaveplatform/artifactweave/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 
