@@ -126,4 +126,11 @@
 // decision 0043 in P9c. P9d moved the router-level tests out of the server
 // root (TST-05); the tests that call unexported router code stay beside the
 // router in internal/app as <name>_internal_test.go.
+//
+// P23 FND-03 (#2763) adds evidence_folder_test.go, over the in-memory store,
+// SQLite and PostgreSQL: the .evidence folder of a repository read as any
+// other path, every client write to it refused with 7.x's 403 and nothing
+// stored, the operations on a whole repository passing it over, and no
+// search or build operation finding it. Its files are stored through the
+// artifacts module's evidence files port, as the evidence module does.
 package artifacts

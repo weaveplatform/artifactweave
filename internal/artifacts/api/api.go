@@ -22,6 +22,9 @@ type API struct {
 	// BundleItems places and removes release bundle content, for the
 	// releases module's signing and distribution.
 	BundleItems BundleItems
+	// EvidenceFiles reads evidence subjects and keeps the files below
+	// EvidenceFolder, for the evidence module.
+	EvidenceFiles EvidenceFiles
 	// BundleQueries resolves release bundle queries through AQL as the
 	// caller, which the releases module freezes into a bundle.
 	BundleQueries BundleQueries

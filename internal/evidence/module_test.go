@@ -1,0 +1,92 @@
+package evidence
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	evidencehttp "github.com/weaveplatform/artifactweave/internal/evidence/adapters/http"
+	evinmem "github.com/weaveplatform/artifactweave/internal/evidence/adapters/inmem"
+	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/authority"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+	evidencegen "github.com/weaveplatform/artifactweave/internal/platform/gen/evidence"
+	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
+)
+
+// nothingStore is a Store whose every call panics, because its embedded
+// Store is nil: New over it succeeding shows construction does no I/O.
+type nothingStore struct{ Store }
+
+// nothingRepositories is likewise a Repositories that cannot be called.
+type nothingRepositories struct{ artifactsapi.Repositories }
+
+// localRepositories answers every key with a local repository.
+type localRepositories struct{ artifactsapi.Repositories }
+
+func (localRepositories) ProjectRepository(_ context.Context, key string) (artifactsapi.ProjectRepository, error) {
+	return artifactsapi.ProjectRepository{Key: key, Class: repo.Local}, nil
+}
+
+func TestUnitNewRefusesMissingDepsAndDoesNoIO(t *testing.T) {
+	if _, err := New(Deps{Repositories: nothingRepositories{}}); !errors.Is(err, errNoStore) {
+		t.Fatalf("New without a store = %v", err)
+	}
+	if _, err := New(Deps{Store: nothingStore{}}); !errors.Is(err, errNoRepositories) {
+		t.Fatalf("New without repositories = %v", err)
+	}
+	m, err := New(Deps{Store: nothingStore{}, Repositories: nothingRepositories{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.API().Reader == nil {
+		t.Fatal("the module publishes no reader")
+	}
+	// The adapter the router mounts is the module's, and serves the
+	// version without a store.
+	got, err := m.HTTP().GetEvidenceServiceVersion(t.Context(), evidencegen.GetEvidenceServiceVersionRequestObject{})
+	if err != nil || got != evidencegen.GetEvidenceServiceVersion200TextResponse(evidencehttp.ServiceVersion) {
+		t.Fatalf("version through the module = %v, %v", got, err)
+	}
+}
+
+// TestUnitModuleBindsItsStoreAndAccess: the published reader reads the
+// module's store as the caller in the context, and the authority asks the
+// access contracts the module was given.
+func TestUnitModuleBindsItsStoreAndAccess(t *testing.T) {
+	st := evinmem.New(memtx.New())
+	asked := 0
+	m, err := New(Deps{
+		Store: st, Repositories: localRepositories{},
+		Access: accessapi.API{
+			Authenticator: &accessapitest.Authenticator{},
+			Authorizer: &accessapitest.Authorizer{DecideFunc: func(context.Context, accessapi.Subject, bool) (accessapi.Decider, error) {
+				asked++
+				return &accessapitest.Decider{}, nil
+			}},
+			Projects: &accessapitest.Projects{},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.EvidenceRecords().Create(t.Context(), evidenceapi.Evidence{
+		ID: "ev", Subject: evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, Repository: "libs-local", Path: "a.bin"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	admin := accessapi.WithCaller(t.Context(), kernel.Principal{Name: "admin"}, &accessapitest.Decider{Admin: true})
+	if e, err := m.API().Reader.ByID(admin, "ev", false); err != nil || e.ID != "ev" {
+		t.Fatalf("the reader over the module's store = %+v, %v", e, err)
+	}
+	// The current evaluation holds nothing, whatever the request's decider.
+	err = m.Authority().AllowCurrent(admin, accessapi.ResourceArtifact,
+		accessapi.Repo{Key: "libs-local", Class: "local"}, "a.bin", authority.Read)
+	if !errors.Is(err, kernel.ErrForbidden) || asked != 1 {
+		t.Fatalf("AllowCurrent = %v after %d evaluations, want forbidden after one", err, asked)
+	}
+}

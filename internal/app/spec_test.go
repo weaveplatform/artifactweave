@@ -22,6 +22,7 @@ import (
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
 	distributiongen "github.com/weaveplatform/artifactweave/internal/platform/gen/distribution"
 	eventgen "github.com/weaveplatform/artifactweave/internal/platform/gen/event"
+	evidencegen "github.com/weaveplatform/artifactweave/internal/platform/gen/evidence"
 	gridgen "github.com/weaveplatform/artifactweave/internal/platform/gen/grid"
 	peergen "github.com/weaveplatform/artifactweave/internal/platform/gen/peer"
 	pfedgen "github.com/weaveplatform/artifactweave/internal/platform/gen/pfed"
@@ -210,6 +211,12 @@ func generatedMuxes() []generatedMux {
 			gridgen.HandlerWithOptions(
 				gridgen.NewStrictHandler(gridService{}, nil),
 				gridgen.ChiServerOptions{BaseRouter: r},
+			)
+		}},
+		{"evidence.openapi.yaml", func(r chi.Router) {
+			evidencegen.HandlerWithOptions(
+				evidencegen.NewStrictHandler(evidenceService{}, nil),
+				evidencegen.ChiServerOptions{BaseRouter: r},
 			)
 		}},
 		{peerSpec, func(r chi.Router) {

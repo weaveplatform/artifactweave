@@ -190,25 +190,6 @@
     ]
   },
   {
-    "route": "CONNECT /evidence/*",
-    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
-    "review_family": "content-and-configuration",
-    "effects": "resource mutation/action; see served contract and handler calls",
-    "retry": "no key support; reconcile ambiguous completion before retrying",
-    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
-    "evidence": [
-      "internal/app/router.go",
-      "internal/artifacts/adapters/http/items.go",
-      "internal/artifacts/adapters/http/storage.go",
-      "internal/artifacts/adapters/sql/content_items.go",
-      "internal/access/adapters/sql/projects.go",
-      "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
-    ]
-  },
-  {
     "route": "CONNECT /lifecycle/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
     "handler": "internal/app/router.go: internal/app.notSupported.func1",
@@ -2746,22 +2727,65 @@
     ]
   },
   {
-    "route": "DELETE /evidence/*",
-    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
+    "route": "DELETE /evidence/api/v1/entity/{type}/{id}/*",
+    "state": "stub: 501",
+    "handler": "internal/app/router.go: handwrittenStub",
     "review_family": "content-and-configuration",
-    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
-    "retry": "reconcile the addressed resource; verb alone is not proof of safe retry for every mode",
-    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes",
+    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
     "evidence": [
-      "internal/app/router.go",
-      "internal/artifacts/adapters/http/items.go",
-      "internal/artifacts/adapters/http/storage.go",
-      "internal/artifacts/adapters/sql/content_items.go",
-      "internal/access/adapters/sql/projects.go",
-      "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
+      "internal/app/router.go: handwrittenStub",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "DELETE /evidence/api/v1/entity/{type}/{id}/{evidenceName}",
+    "spec": "evidence.openapi.yaml",
+    "operation_id": "deleteEvidenceByEntity",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would revoke one evidence of an entity, keeping the document. The last path segment is the evidence name; the segments between the type and it form the id.",
+    "handler": "internal/app/router.go: handwrittenStub",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:type, path:id, path:evidenceName, query:repo, query:project, query:application",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/app/router.go: handwrittenStub",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "DELETE /evidence/api/v1/evidence/*",
+    "state": "stub: 501",
+    "handler": "internal/app/router.go: handwrittenStub",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes",
+    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/app/router.go: handwrittenStub",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "DELETE /evidence/api/v1/evidence/{selector}",
+    "spec": "evidence.openapi.yaml",
+    "operation_id": "deleteEvidence",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would revoke one evidence, keeping the document, its attachments and its verification result, and hiding it from reads that do not ask for revoked evidence.",
+    "handler": "internal/app/router.go: handwrittenStub",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:selector",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/app/router.go: handwrittenStub",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
     ]
   },
   {
@@ -14024,14 +14048,158 @@
     ]
   },
   {
-    "route": "GET /evidence/*",
-    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
+    "route": "GET /evidence/api/v1/config",
+    "spec": "evidence.openapi.yaml",
+    "operation_id": "getEvidenceServiceConfig",
+    "state": "implemented",
+    "contract": "Returns the limits and capabilities a client reads before it uploads evidence. Requires credentials, whether or not anonymous access is enabled. The same answer is given at `/api/v1/config/`.",
+    "handler": "internal/evidence/adapters/http/evidence.go: EvidenceAPI.GetEvidenceServiceConfig",
+    "direct_calls": [
+      "kernel.RequireAuthenticated"
+    ],
     "review_family": "content-and-configuration",
     "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
-    "retry": "bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "pagination_execution": "not a collection",
+    "evidence": [
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "GET /evidence/api/v1/entity/{type}/*",
+    "state": "stub: 501",
+    "handler": "internal/app/router.go: handwrittenStub",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes",
     "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/app/router.go: handwrittenStub",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /evidence/api/v1/entity/{type}/{id}",
+    "spec": "evidence.openapi.yaml",
+    "operation_id": "getEvidenceByEntity",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would return the evidence of one entity, whether an entity of a reserved type, which resolves to a file in a repository, or any other, which the server keeps a placeholder for.",
+    "handler": "internal/app/router.go: handwrittenStub",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.evidence[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "evidence": [
+      "internal/app/router.go: handwrittenStub",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /evidence/api/v1/evidence-by-id/{id}",
+    "spec": "evidence.openapi.yaml",
+    "operation_id": "getEvidenceById",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would return one evidence record by its identifier.",
+    "handler": "internal/platform/gen/evidence/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.attachments[]",
+      "200 application/json.signatures[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/evidence/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /evidence/api/v1/evidence-search",
+    "spec": "evidence.openapi.yaml",
+    "operation_id": "searchEvidence",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would return one page of the evidence records that match the subject filters.",
+    "handler": "internal/platform/gen/evidence/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "declared_page_controls": [
+      "query limit: Optional query parameter. Most records to return.",
+      "query offset: Optional query parameter. Number of records to skip."
+    ],
+    "response_collections": [
+      "200 application/json.evidence[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "evidence": [
+      "internal/platform/gen/evidence/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /evidence/api/v1/subject/*",
+    "state": "stub: 501",
+    "handler": "internal/app/router.go: handwrittenStub",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes",
+    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/app/router.go: handwrittenStub",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /evidence/api/v1/subject/{subjectRepoPath}",
+    "spec": "evidence.openapi.yaml",
+    "operation_id": "getEvidenceBySubject",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would return the evidence of the subject at a repository path.",
+    "handler": "internal/app/router.go: handwrittenStub",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.evidence[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "evidence": [
+      "internal/app/router.go: handwrittenStub",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /evidence/api/v1/system/version",
+    "spec": "evidence.openapi.yaml",
+    "operation_id": "getEvidenceServiceVersion",
+    "state": "implemented",
+    "contract": "Returns the version of the evidence service as `major.minor.patch`, the version of the service whose contract this API follows. Clients compare it with the least version a feature needs. No credentials are required.",
+    "handler": "internal/evidence/adapters/http/evidence.go: EvidenceAPI.GetEvidenceServiceVersion",
+    "direct_calls": [
+      "evidencegen.GetEvidenceServiceVersion200TextResponse"
+    ],
+    "review_family": "content-and-configuration",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "pagination_execution": "not a collection",
     "evidence": [
       "internal/app/router.go",
       "internal/artifacts/adapters/http/items.go",
@@ -16392,25 +16560,6 @@
     ]
   },
   {
-    "route": "HEAD /evidence/*",
-    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
-    "review_family": "content-and-configuration",
-    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
-    "retry": "bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
-    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
-    "evidence": [
-      "internal/app/router.go",
-      "internal/artifacts/adapters/http/items.go",
-      "internal/artifacts/adapters/http/storage.go",
-      "internal/artifacts/adapters/sql/content_items.go",
-      "internal/access/adapters/sql/projects.go",
-      "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
-    ]
-  },
-  {
     "route": "HEAD /lifecycle/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
     "handler": "internal/app/router.go: internal/app.notSupported.func1",
@@ -16691,25 +16840,6 @@
       "internal/artifacts/adapters/http/pkgroute/pkgroute.go",
       "internal/artifacts/core/item/item.go",
       "internal/artifacts/adapters/sql/content_items.go",
-      "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
-    ]
-  },
-  {
-    "route": "OPTIONS /evidence/*",
-    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
-    "review_family": "content-and-configuration",
-    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
-    "retry": "bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
-    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
-    "evidence": [
-      "internal/app/router.go",
-      "internal/artifacts/adapters/http/items.go",
-      "internal/artifacts/adapters/http/storage.go",
-      "internal/artifacts/adapters/sql/content_items.go",
-      "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
     ]
@@ -17370,25 +17500,6 @@
       "internal/artifacts/adapters/http/pkgroute/pkgroute.go",
       "internal/artifacts/core/item/item.go",
       "internal/artifacts/adapters/sql/content_items.go",
-      "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
-    ]
-  },
-  {
-    "route": "PATCH /evidence/*",
-    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
-    "review_family": "content-and-configuration",
-    "effects": "resource mutation/action; see served contract and handler calls",
-    "retry": "no key support; reconcile ambiguous completion before retrying",
-    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
-    "evidence": [
-      "internal/app/router.go",
-      "internal/artifacts/adapters/http/items.go",
-      "internal/artifacts/adapters/http/storage.go",
-      "internal/artifacts/adapters/sql/content_items.go",
-      "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
     ]
@@ -24715,22 +24826,93 @@
     ]
   },
   {
-    "route": "POST /evidence/*",
-    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
+    "route": "POST /evidence/api/v1/entity/{type}/*",
+    "state": "stub: 501",
+    "handler": "internal/app/router.go: handwrittenStub",
     "review_family": "content-and-configuration",
-    "effects": "resource mutation/action; see served contract and handler calls",
-    "retry": "no key support; reconcile ambiguous completion before retrying",
-    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes",
+    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
     "evidence": [
-      "internal/app/router.go",
-      "internal/artifacts/adapters/http/items.go",
-      "internal/artifacts/adapters/http/storage.go",
-      "internal/artifacts/adapters/sql/content_items.go",
-      "internal/access/adapters/sql/projects.go",
-      "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
+      "internal/app/router.go: handwrittenStub",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /evidence/api/v1/entity/{type}/{id}",
+    "spec": "evidence.openapi.yaml",
+    "operation_id": "deployEvidenceByEntity",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would store a signed evidence document for an entity addressed by type and id.",
+    "handler": "internal/app/router.go: handwrittenStub",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:type, path:id, query:repo, query:project, query:application, body:",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "201 application/json.attachments[]",
+      "201 application/json.signatures[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/app/router.go: handwrittenStub",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /evidence/api/v1/evidence/prepare",
+    "spec": "evidence.openapi.yaml",
+    "operation_id": "prepareEvidence",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.",
+    "handler": "internal/platform/gen/evidence/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "200 application/json.attachments[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/evidence/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /evidence/api/v1/subject/*",
+    "state": "stub: 501",
+    "handler": "internal/app/router.go: handwrittenStub",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes",
+    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/app/router.go: handwrittenStub",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /evidence/api/v1/subject/{subjectRepoPath}",
+    "spec": "evidence.openapi.yaml",
+    "operation_id": "deployEvidence",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would store a signed evidence document for the subject at a repository path.",
+    "handler": "internal/app/router.go: handwrittenStub",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:subjectRepoPath, body:",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "201 application/json.attachments[]",
+      "201 application/json.signatures[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/app/router.go: handwrittenStub",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
     ]
   },
   {
@@ -28609,25 +28791,6 @@
     ]
   },
   {
-    "route": "PUT /evidence/*",
-    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
-    "review_family": "content-and-configuration",
-    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
-    "retry": "reconcile the addressed resource; verb alone is not proof of safe retry for every mode",
-    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
-    "evidence": [
-      "internal/app/router.go",
-      "internal/artifacts/adapters/http/items.go",
-      "internal/artifacts/adapters/http/storage.go",
-      "internal/artifacts/adapters/sql/content_items.go",
-      "internal/access/adapters/sql/projects.go",
-      "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
-    ]
-  },
-  {
     "route": "PUT /lifecycle/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
     "handler": "internal/app/router.go: internal/app.notSupported.func1",
@@ -29027,25 +29190,6 @@
     ]
   },
   {
-    "route": "QUERY /evidence/*",
-    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
-    "review_family": "content-and-configuration",
-    "effects": "resource mutation/action; see served contract and handler calls",
-    "retry": "no key support; reconcile ambiguous completion before retrying",
-    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
-    "evidence": [
-      "internal/app/router.go",
-      "internal/artifacts/adapters/http/items.go",
-      "internal/artifacts/adapters/http/storage.go",
-      "internal/artifacts/adapters/sql/content_items.go",
-      "internal/access/adapters/sql/projects.go",
-      "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
-    ]
-  },
-  {
     "route": "QUERY /lifecycle/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
     "handler": "internal/app/router.go: internal/app.notSupported.func1",
@@ -29326,25 +29470,6 @@
       "internal/artifacts/adapters/http/pkgroute/pkgroute.go",
       "internal/artifacts/core/item/item.go",
       "internal/artifacts/adapters/sql/content_items.go",
-      "docs/research/decisions/0043-api-reliability.md",
-      "internal/app/limits.go"
-    ]
-  },
-  {
-    "route": "TRACE /evidence/*",
-    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
-    "review_family": "content-and-configuration",
-    "effects": "resource mutation/action; see served contract and handler calls",
-    "retry": "no key support; reconcile ambiguous completion before retrying",
-    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
-    "evidence": [
-      "internal/app/router.go",
-      "internal/artifacts/adapters/http/items.go",
-      "internal/artifacts/adapters/http/storage.go",
-      "internal/artifacts/adapters/sql/content_items.go",
-      "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
     ]

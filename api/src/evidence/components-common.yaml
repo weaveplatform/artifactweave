@@ -1,0 +1,31 @@
+# Shared schemas for this service: the error envelope.
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      description: The error envelope used by /evidence. An error carries its message and no status.
+      required: [errors]
+      properties:
+        errors:
+          type: array
+          description: Required within this object. One entry per error.
+          items:
+            $ref: '#/components/schemas/EvidenceError'
+    EvidenceError:
+      type: object
+      description: One error of the /evidence envelope.
+      required: [message]
+      properties:
+        message:
+          type: string
+          description: Required within this object. Human readable explanation.
+        code:
+          type: string
+          description: Optional within this object. A symbolic code. Sent only with a 503 that a revocation
+            answers, as `REVOCATION_NOT_PROPAGATED`.
+        details:
+          type: array
+          description: Optional within this object. Additional detail, one string each. Never sent.
+          items:
+            type: string
+            description: One detail.

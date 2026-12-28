@@ -36,6 +36,9 @@ func (s *Service) DeployWithCompanion(
 		if err := s.EdgeGate(ctx, d.Repo, d.Cached); err != nil {
 			return model.Item{}, err
 		}
+		if err := s.EvidenceGate(ctx, d.Repo, d.Cached, d.Path); err != nil {
+			return model.Item{}, err
+		}
 		var err error
 		if declared[i], err = ParseChecksums(d.Declared); err != nil {
 			return model.Item{}, err

@@ -144,6 +144,9 @@ func (s *Service) Explode(ctx context.Context, d Explode) (model.Item, error) {
 	if err := s.EdgeGate(ctx, d.Repo, d.Cached); err != nil {
 		return model.Item{}, err
 	}
+	if err := s.EvidenceGate(ctx, d.Repo, d.Cached, d.Path); err != nil {
+		return model.Item{}, err
+	}
 	// BEFORE_UPLOAD asks once, for the archive's own path, before it is
 	// spooled. Its entries land beside that path, so a modifiedRepoPath
 	// cannot move them one by one and refuses the explode [I].
@@ -287,6 +290,11 @@ func (s *Service) validateEntries(
 			return err //nolint:wrapcheck // archive's own ErrUnusable
 		}
 		target := join(dir, rel)
+		// An entry names its own path: one below the evidence folder
+		// refuses the whole archive in this pass, before anything is stored.
+		if err := s.EvidenceGate(ctx, d.Repo, d.Cached, target); err != nil {
+			return err
+		}
 		entry := d.Deploy
 		entry.Path = target
 		if e.Dir {

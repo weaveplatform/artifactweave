@@ -513,6 +513,11 @@ func TestAccHeadAnswersHandwrittenGets(t *testing.T) {
 		{path: "/artifactory/api/pypi/pypi-local/pypi/foo/1.0/json"},
 		{path: "/artifactory/api/v1/service_trust/pairings/artifactory-cold"},
 		{path: "/artifactory/api/v1/service_trust/pairings/federated-repo/*"},
+		// One segment reaches the {param} pattern and several the wildcard.
+		{path: "/evidence/api/v1/subject/libs-local"},
+		{path: "/evidence/api/v1/subject/libs-local/fixture/get.txt"},
+		{path: "/evidence/api/v1/entity/service/checkout"},
+		{path: "/evidence/api/v1/entity/service/team/checkout"},
 	}
 	router, ok := w.h.(chi.Routes)
 	if !ok {

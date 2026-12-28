@@ -43,7 +43,7 @@ func FirstKey(k []string) string { return k[0] }
 // rather than the engine to fold text (decision 0043). The module SQL
 // adapters register each module once, in the canonical module order
 // (decision 0044, "Persistence"): platform, artifacts, access,
-// notifications, retention, federation, releases, workers. Migrate,
+// notifications, retention, federation, releases, workers, evidence. Migrate,
 // Rollback, Version and Reseal take the modules in that order.
 type Module struct {
 	Name         string

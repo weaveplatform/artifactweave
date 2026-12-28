@@ -303,6 +303,9 @@ func (s *Service) upload(ctx context.Context, d *Deploy, retarget bool) (blob.In
 	if err := s.EdgeGate(ctx, d.Repo, d.Cached); err != nil {
 		return blob.Info{}, err
 	}
+	if err := s.EvidenceGate(ctx, d.Repo, d.Cached, d.Path); err != nil {
+		return blob.Info{}, err
+	}
 	// After the edge's refusal, which needs no worker, and before the
 	// checksums are read or anything streamed, so a refusal stores nothing.
 	if err := s.beforeUpload(ctx, d, retarget); err != nil {
@@ -357,6 +360,9 @@ func (s *Service) DeployCommitted(
 	info blob.Info,
 ) (model.Item, error) {
 	if err := s.EdgeGate(ctx, d.Repo, d.Cached); err != nil {
+		return model.Item{}, err
+	}
+	if err := s.EvidenceGate(ctx, d.Repo, d.Cached, d.Path); err != nil {
 		return model.Item{}, err
 	}
 	declared, err := ParseChecksums(d.Declared)
@@ -416,6 +422,9 @@ func (s *Service) finishCollection(ctx context.Context, sha string) {
 // content is gone, ErrNoBlob.
 func (s *Service) DeployByChecksum(ctx context.Context, d Deploy) (model.Item, error) {
 	if err := s.EdgeGate(ctx, d.Repo, d.Cached); err != nil {
+		return model.Item{}, err
+	}
+	if err := s.EvidenceGate(ctx, d.Repo, d.Cached, d.Path); err != nil {
 		return model.Item{}, err
 	}
 	// A checksum deploy is a client's deploy request, so BEFORE_UPLOAD runs
@@ -535,6 +544,11 @@ func (s *Service) putFile(
 	if err := d.checkCurrent(ctx, d.Path, false, accessapi.ActionWrite); err != nil {
 		return model.Item{}, err
 	}
+	// Asked here too, for the callers that reach putFile with a path of
+	// their own: an archive's entry, and a path read from the content.
+	if err := s.EvidenceGate(ctx, d.Repo, d.Cached, d.Path); err != nil {
+		return model.Item{}, err
+	}
 	h := s.format(d.Repo.PackageType)
 	// Only properties the client sent replace the file's: those a format
 	// adds in Admit, such as Maven's plugin mark, join the file's, as
@@ -554,6 +568,10 @@ func (s *Service) putFile(
 	}
 	if w.Path != d.Path {
 		if err := d.checkCurrent(ctx, w.Path, false, accessapi.ActionWrite); err != nil {
+			return model.Item{}, err
+		}
+		// A format may rename the path it admits.
+		if err := s.EvidenceGate(ctx, d.Repo, d.Cached, w.Path); err != nil {
 			return model.Item{}, err
 		}
 	}
@@ -834,6 +852,9 @@ func (s *Service) makeFolder(
 	if err := s.EdgeGate(ctx, t.Repo, t.Cached); err != nil {
 		return model.Item{}, err
 	}
+	if err := s.EvidenceGate(ctx, t.Repo, t.Cached, t.Path); err != nil {
+		return model.Item{}, err
+	}
 	if gate {
 		if err := s.beforeFolders(ctx, Deploy{Target: t}, strings.Trim(t.Path, "/")); err != nil {
 			return model.Item{}, err
@@ -1056,6 +1077,9 @@ func (s *Service) RecordSidecar(
 	if err := s.EdgeGate(ctx, t.Repo, t.Cached); err != nil {
 		return model.Item{}, err
 	}
+	if err := s.EvidenceGate(ctx, t.Repo, t.Cached, t.Path); err != nil {
+		return model.Item{}, err
+	}
 	received := value
 	var stored model.Item
 	err := s.Store.Tx(ctx, func(ctx context.Context) error {
@@ -1072,6 +1096,9 @@ func (s *Service) RecordSidecar(
 		}
 		if w.Path != t.Path {
 			if err := t.checkCurrent(ctx, w.Path, false, accessapi.ActionWrite); err != nil {
+				return err
+			}
+			if err := s.EvidenceGate(ctx, t.Repo, t.Cached, w.Path); err != nil {
 				return err
 			}
 		}
@@ -1137,6 +1164,9 @@ func (s *Service) Delete(ctx context.Context, t Target, by string) (port.DeleteR
 	if err := s.EdgeGate(ctx, t.Repo, t.Cached); err != nil {
 		return port.DeleteResult{}, err
 	}
+	if err := s.EvidenceGate(ctx, t.Repo, t.Cached, t.Path); err != nil {
+		return port.DeleteResult{}, err
+	}
 	trash := !t.Cached
 	if trash {
 		on, err := TrashEnabled(ctx, s.Store)
@@ -1156,6 +1186,46 @@ func (s *Service) Delete(ctx context.Context, t Target, by string) (port.DeleteR
 // document (decision 0014), which a restore would bring back without its run.
 func (s *Service) Purge(ctx context.Context, t Target) (port.DeleteResult, error) {
 	return s.remove(ctx, t, "", false)
+}
+
+// aroundEvidence returns removed, the items a delete of full affects,
+// without those of the evidence folder when full is the repository's root:
+// a delete of everything in a repository leaves the folder. keep reports
+// that the folder is there to leave, and top is then the root's other
+// children, which are deleted one by one in place of the root.
+func (*Service) aroundEvidence(
+	ctx context.Context, t Target, full string, removed []model.Item,
+) (rest, top []model.Item, keep bool) {
+	if full != "" {
+		return removed, nil, false
+	}
+	rest = withoutEvidence(ctx, t.Repo, t.Cached, removed)
+	if len(rest) == len(removed) {
+		return rest, nil, false
+	}
+	for _, it := range rest {
+		if !strings.Contains(it.FullPath(), "/") {
+			top = append(top, it)
+		}
+	}
+	return rest, top, true
+}
+
+// deleteAround deletes full with everything below it, or, when the
+// evidence folder is kept (aroundEvidence), each of top in its place.
+func (s *Service) deleteAround(
+	ctx context.Context, t Target, full string, top []model.Item, keepEvidence bool,
+) (port.DeleteResult, error) {
+	if keepEvidence {
+		// deleteSidecars deletes each path it is given and adds up what
+		// went, which is what the root's children need too.
+		return s.deleteSidecars(ctx, t, top, port.DeleteResult{})
+	}
+	res, err := s.Store.Items().Delete(ctx, t.Repo.Key, t.Cached, full)
+	if err != nil {
+		return res, fmt.Errorf("item: delete %s: %w", full, err)
+	}
+	return res, nil
 }
 
 // remove deletes the item at t.Path and everything below it, moving files to
@@ -1185,6 +1255,7 @@ func (s *Service) remove(
 		if err != nil {
 			return err
 		}
+		removed, top, keepEvidence := s.aroundEvidence(ctx, t, full, removed)
 		// A file's sidecars go with it (format.SidecarKeeper), through the
 		// same hooks and into the trash can at the same moment, which is
 		// how a restore of the file finds them again.
@@ -1236,8 +1307,8 @@ func (s *Service) remove(
 				return fmt.Errorf("item: trash %s: %w", it.FullPath(), err)
 			}
 		}
-		if res, err = s.Store.Items().Delete(ctx, t.Repo.Key, t.Cached, full); err != nil {
-			return fmt.Errorf("item: delete %s: %w", full, err)
+		if res, err = s.deleteAround(ctx, t, full, top, keepEvidence); err != nil {
+			return err
 		}
 		if res, err = s.deleteSidecars(ctx, t, sidecars, res); err != nil {
 			return err

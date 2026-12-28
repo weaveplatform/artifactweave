@@ -11,6 +11,7 @@ import (
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
 	distributiongen "github.com/weaveplatform/artifactweave/internal/platform/gen/distribution"
 	eventgen "github.com/weaveplatform/artifactweave/internal/platform/gen/event"
+	evidencegen "github.com/weaveplatform/artifactweave/internal/platform/gen/evidence"
 	gridgen "github.com/weaveplatform/artifactweave/internal/platform/gen/grid"
 	"github.com/weaveplatform/artifactweave/internal/platform/gen/operations"
 	peergen "github.com/weaveplatform/artifactweave/internal/platform/gen/peer"
@@ -108,6 +109,10 @@ func (k keyedOperations) pfed() []pfedgen.StrictMiddlewareFunc {
 
 func (k keyedOperations) grid() []gridgen.StrictMiddlewareFunc {
 	return strictKeyed[gridgen.StrictHandlerFunc, gridgen.StrictMiddlewareFunc](k, "grid")
+}
+
+func (k keyedOperations) evidence() []evidencegen.StrictMiddlewareFunc {
+	return strictKeyed[evidencegen.StrictHandlerFunc, evidencegen.StrictMiddlewareFunc](k, "evidence")
 }
 
 func (k keyedOperations) peer() []peergen.StrictMiddlewareFunc {
