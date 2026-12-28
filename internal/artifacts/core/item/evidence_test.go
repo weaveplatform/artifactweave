@@ -149,6 +149,13 @@ func TestUnitEvidenceGateRefusesClientWrites(t *testing.T) {
 			_, err := w.svc.DeployCommitted(ctx, Deploy{Target: at(".evidence/forged.json")}, blob.Info{Size: held.Size})
 			return err
 		},
+		"deploy of a companion": func() error {
+			info := blob.Info{Size: held.Size}
+			_, err := w.svc.DeployWithCompanion(ctx,
+				CommittedDeploy{Deploy: Deploy{Target: at("pkg.tgz")}, Info: info},
+				CommittedDeploy{Deploy: Deploy{Target: at(".evidence/forged.json")}, Info: info})
+			return err
+		},
 		"checksum deploy": func() error {
 			_, err := w.svc.DeployByChecksum(ctx, Deploy{
 				Target: at(".evidence/forged.json"), Declared: kernel.Checksums{SHA256: held.Actual.SHA256},
