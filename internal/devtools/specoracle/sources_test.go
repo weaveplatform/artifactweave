@@ -1,6 +1,7 @@
 package specoracle
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,7 +18,8 @@ const validSources = `{
     {"slug": "catalog", "project": "security", "status": "unpublished", "reason": "no reference family", "reference": "https://docs.jfrog.com/security/docs/catalog", "phases": ["P26"], "checked": "2026-12-19"},
     {"slug": "security-b", "index": "https://docs.jfrog.com/security/reference/b/llms.txt", "project": "security", "status": "fetched", "phases": ["P26", "P9b"], "checked": "2026-12-19"},
     {"slug": "security-c", "index": "https://docs.jfrog.com/security/reference/c/llms.txt", "project": "security", "status": "prose-only", "reason": "lists one overview page", "checked": "2026-12-19"},
-    {"slug": "security-d", "index": "https://docs.jfrog.com/security/reference/d/llms.txt", "project": "security", "status": "duplicate", "covered_by": "security-b", "reason": "every operation is another family's", "checked": "2026-12-19"}
+    {"slug": "security-d", "index": "https://docs.jfrog.com/security/reference/d/llms.txt", "project": "security", "status": "duplicate", "covered_by": "security-b", "reason": "every operation is another family's", "checked": "2026-12-19"},
+    {"slug": "security-e", "index": "https://docs.jfrog.com/security/reference/e/llms.txt", "project": "security", "status": "withdrawn", "reason": "its index and pages answer 404", "operations": ["GET /xray/api/v1/e", "GET /xray/api/v1/e/{}"], "checked": "2026-12-28"}
   ],
   "roots": [
     {"prefix": "/artifactory", "product": "Artifactory", "spec": "artifactory"},
@@ -75,6 +77,14 @@ func TestUnitReadSources(t *testing.T) {
 				Project: "security", Status: "duplicate", CoveredBy: "security-b",
 				Reason: "every operation is another family's", Checked: "2026-12-19",
 			},
+			{
+				Slug:    "security-e",
+				Index:   "https://docs.jfrog.com/security/reference/e/llms.txt",
+				Project: "security", Status: "withdrawn",
+				Reason:     "its index and pages answer 404",
+				Operations: []string{"GET /xray/api/v1/e", "GET /xray/api/v1/e/{}"},
+				Checked:    "2026-12-28",
+			},
 		},
 		Roots: []Root{
 			{Prefix: "/artifactory", Product: "Artifactory", Spec: "artifactory"},
@@ -97,8 +107,9 @@ func TestUnitReadSources(t *testing.T) {
 		t.Errorf("Indexes(unpublished) = %v, want none: such a row has no index", got)
 	}
 
-	// Catalogued is every row with an index, whatever its status: a
-	// prose-only or duplicate row also answers for a family the site lists.
+	// Catalogued is every row with an index but the withdrawn one: a
+	// prose-only or duplicate row also answers for a family the site lists,
+	// while a withdrawn family that is listed again must fail CheckListed.
 	if diff := cmp.Diff(
 		[]string{
 			"https://docs.jfrog.com/artifactory/reference/a/llms.txt",
@@ -119,6 +130,7 @@ func TestUnitReadSources(t *testing.T) {
 	const (
 		rowA = `{"slug": "artifactory-a", "index": "https://docs.jfrog.com/artifactory/reference/a/llms.txt", "project": "artifactory", "status": "fetched", "checked": "2026-12-19"}`
 		rowB = `{"slug": "security-b", "index": "https://docs.jfrog.com/security/reference/b/llms.txt", "project": "security", "status": "fetched", "checked": "2026-12-19"}`
+		gone = `{"slug": "security-e", "index": "https://docs.jfrog.com/security/reference/e/llms.txt", "project": "security", "status": "withdrawn", "reason": "gone", "operations": ["GET /xray/api/v1/e", "GET /xray/api/v1/f"], "checked": "2026-12-28"}`
 		root = `{"prefix": "/artifactory", "product": "Artifactory", "spec": "artifactory"}`
 		xray = `{"prefix": "/xray", "product": "Xray", "phases": ["P26"]}`
 	)
@@ -193,6 +205,46 @@ func TestUnitReadSources(t *testing.T) {
 			file(strings.Replace(rowA, `"project": "artifactory"`, `"project": "security"`, 1), root),
 			`artifactory-a: project "security"`,
 		},
+		{
+			"a withdrawn row without a date",
+			file(strings.Replace(gone, `, "checked": "2026-12-28"`, "", 1), root),
+			`security-e: checked ""`,
+		},
+		{
+			"a withdrawn row without a reason",
+			file(strings.Replace(gone, `"reason": "gone", `, "", 1), root),
+			`security-e: reason is required`,
+		},
+		{
+			"a withdrawn row without operations",
+			file(strings.Replace(gone, `"operations": ["GET /xray/api/v1/e", "GET /xray/api/v1/f"], `, "", 1), root),
+			`security-e: operations is required`,
+		},
+		{
+			"a withdrawn row without an index",
+			file(strings.Replace(gone, `"index": "https://docs.jfrog.com/security/reference/e/llms.txt", `, "", 1), root),
+			`security-e: index is required`,
+		},
+		{
+			"withdrawn operations out of order",
+			file(strings.Replace(gone, `"GET /xray/api/v1/e", "GET /xray/api/v1/f"`, `"GET /xray/api/v1/f", "GET /xray/api/v1/e"`, 1), root),
+			`security-e: operation "GET /xray/api/v1/e"`,
+		},
+		{
+			"a withdrawn operation with a named parameter",
+			file(strings.Replace(gone, "/xray/api/v1/f", "/xray/api/v1/{id}", 1), root),
+			`security-e: operation "GET /xray/api/v1/{id}"`,
+		},
+		{
+			"a withdrawn operation without a method",
+			file(strings.Replace(gone, `"GET /xray/api/v1/f"`, `"/xray/api/v1/f"`, 1), root),
+			`security-e: operation "/xray/api/v1/f"`,
+		},
+		{
+			"operations on a row that is not withdrawn",
+			file(strings.Replace(rowA, `"checked"`, `"operations": ["GET /a"], "checked"`, 1), root),
+			`artifactory-a: operations is not allowed`,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := ReadSources(write(t, tc.body))
@@ -200,5 +252,47 @@ func TestUnitReadSources(t *testing.T) {
 				t.Errorf("ReadSources = %v, want an error containing %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// TestUnitCheckWithdrawn: an operation of a withdrawn row is an error naming
+// the row and the family it is back in, whichever family that is; and a
+// withdrawn index the site lists again is not covered by its own row.
+func TestUnitCheckWithdrawn(t *testing.T) {
+	const index = "https://docs.jfrog.com/security/reference/e/llms.txt"
+	cat := Sources{Sources: []Source{
+		{Slug: "security-b", Status: SourceFetched},
+		{
+			Slug: "security-e", Index: index, Status: SourceWithdrawn,
+			Operations: []string{"GET /xray/api/v1/e", "PUT /xray/api/v1/e"},
+		},
+	}}
+	theirs := Oracle{Ops: map[string]Operation{"GET /xray/api/v1/b": {Family: "security-b"}}}
+	if err := cat.CheckWithdrawn(theirs); err != nil {
+		t.Errorf("no withdrawn operation is back: %v", err)
+	}
+
+	theirs.Ops["PUT /xray/api/v1/e"] = Operation{Family: "security-b"}
+	err := cat.CheckWithdrawn(theirs)
+	if !errors.Is(err, ErrWithdrawnOperation) {
+		t.Fatalf("CheckWithdrawn = %v, want ErrWithdrawnOperation", err)
+	}
+	for _, want := range []string{"PUT /xray/api/v1/e", "source security-e", "family security-b"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("CheckWithdrawn = %v, want it to name %q", err, want)
+		}
+	}
+	if strings.Contains(err.Error(), "GET /xray/api/v1/e") {
+		t.Errorf("an operation that is still gone is named: %v", err)
+	}
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ManifestFile),
+		[]byte(`{"listed": ["`+index+`"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var u *UncataloguedError
+	if err := CheckListed(dir, cat.Catalogued()); !errors.As(err, &u) || u.Index != index {
+		t.Errorf("a withdrawn index listed again = %v, want an UncataloguedError naming it", err)
 	}
 }

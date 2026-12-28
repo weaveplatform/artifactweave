@@ -47,6 +47,8 @@ var Indexes = []string{
 	// Its current llms.txt is absent: fetch follows the live Groups hierarchy
 	// and endorsed full current definition (#1988). A historical URL is not
 	// perpetual family membership; existing server PUT contracts stay intact.
+	// By 2026-12-28 the operation's own page was gone too, and only that
+	// definition still gave it (#2788).
 	"https://docs.jfrog.com/administration/reference/jfrog-platform-groups-api/llms.txt",
 	"https://docs.jfrog.com/administration/reference/storage-and-archive/llms.txt",
 	"https://docs.jfrog.com/administration/reference/jfrog-artifactory-security-api/llms.txt",
@@ -60,11 +62,6 @@ var Indexes = []string{
 	"https://docs.jfrog.com/administration/reference/jfrog-platform-artifactory-system-api/llms.txt",
 	"https://docs.jfrog.com/administration/reference/jfrog-platform-aws-iam-api/llms.txt",
 	"https://docs.jfrog.com/administration/reference/jfrog-platform-access-federation-api/llms.txt",
-	// JFrog gave Workers a family of its own on 2026-12-08 with Chains and
-	// List Code Samples, and left every other Workers page in the REST APIs
-	// index above. On 2026-12-08 the two indexes shared no page, so each
-	// operation had one family (#2312).
-	"https://docs.jfrog.com/administration/reference/jfrog-platform-workers-api/llms.txt",
 	"https://docs.jfrog.com/projects/reference/jfrog-platform-projects-api/llms.txt",
 	"https://docs.jfrog.com/integrations/reference/jfrog-platform-webhooks-api/llms.txt",
 	"https://docs.jfrog.com/integrations/reference/jfrog-artifactory-live-logs-api/llms.txt",
@@ -106,14 +103,15 @@ var Indexes = []string{
 	// P40: user plugins (execute, retrieve, reload, build staging and
 	// promotion).
 	"https://docs.jfrog.com/integrations/reference/jfrog-artifactory-plugins-api/llms.txt",
-	// JFrog listed three more administration families between 2026-12-18
-	// and 2026-12-19 (#2542). Get and Configure User Lock Policy moved out
-	// of the REST APIs index into System Configuration, so without that
-	// index the two operations leave the comparison; Reorder LDAP Settings
-	// and Get Effective Permissions are pages no index listed before.
-	"https://docs.jfrog.com/administration/reference/jfrog-platform-ldap-api/llms.txt",
-	"https://docs.jfrog.com/administration/reference/jfrog-platform-permissions-api/llms.txt",
-	"https://docs.jfrog.com/administration/reference/jfrog-platform-system-configuration-api/llms.txt",
+	// jfrog-platform-ldap-api, jfrog-platform-permissions-api and
+	// jfrog-platform-system-configuration-api are left out: by 2026-12-28
+	// JFrog had taken down their indexes and every page they listed, so they
+	// are withdrawn rows of the catalogue (#2788). The parity test fails if
+	// JFrog lists one again or documents one of their operations anywhere.
+	// jfrog-platform-workers-api is left out too: its index went the same
+	// day and its one inventoried operation, List Code Samples, moved to the
+	// REST APIs index above, so it is a duplicate row. Fetching it would
+	// take the whole REST APIs section from the parent index a second time.
 	// jfrog-platform-mission-control-api is left out: on 2026-12-19 each of
 	// its 19 pages repeated, under a slug ending -1, an operation the REST
 	// APIs index above already gives. It is a duplicate row of the
@@ -172,13 +170,36 @@ func listedProblems(cache, api string) int {
 	for _, e := range errs {
 		var u *specoracle.UncataloguedError
 		if errors.As(e, &u) {
-			fmt.Fprintf(findings, "uncatalogued family: %s; add a row to api/%s\n",
+			fmt.Fprintf(findings, "uncatalogued family: %s; add a row to api/%s, or make its withdrawn row fetched\n",
 				u.Index, SourcesFile)
 			continue
 		}
 		fmt.Fprintf(findings, "%v\n", e)
 	}
 	return len(errs)
+}
+
+// withdrawnProblems writes to findings each operation the catalogue calls
+// withdrawn that the cache holds, and returns their number. A catalogue or
+// cache that cannot be read is left to listedProblems and compare, which
+// report it.
+func withdrawnProblems(cache, api string) int {
+	cat, err := specoracle.ReadSources(filepath.Join(api, SourcesFile))
+	if err != nil {
+		return 0
+	}
+	theirs, err := specoracle.Load(cache)
+	if err != nil {
+		return 0
+	}
+	joined, ok := cat.CheckWithdrawn(theirs).(interface{ Unwrap() []error })
+	if !ok {
+		return 0
+	}
+	for _, e := range joined.Unwrap() {
+		fmt.Fprintf(findings, "%v; correct its row in api/%s\n", e, SourcesFile)
+	}
+	return len(joined.Unwrap())
 }
 
 // serviceBases maps each service under srcDir (one directory per service,
@@ -336,7 +357,8 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		failed := fetchProblems(os.Stderr, m) + listedProblems(*cache, *api)
+		failed := fetchProblems(os.Stderr, m) + listedProblems(*cache, *api) +
+			withdrawnProblems(*cache, *api)
 		fmt.Printf(
 			"fetched %d pages, %d OpenAPI blocks, %d failures, cache %s\n",
 			len(m.Entries),
@@ -361,6 +383,7 @@ func run(args []string) error {
 				fmt.Fprintf(os.Stderr, "%v\n%v\n", errIncompleteCache, families)
 			}
 			listedProblems(*cache, *api)
+			withdrawnProblems(*cache, *api)
 			fmt.Print(report.String())
 			return nil
 		}

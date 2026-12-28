@@ -56,9 +56,9 @@ var (
 	// which cannot show whether one is missing.
 	ErrNoFamilies = errors.New("specoracle: manifest records no API families")
 	// ErrUncataloguedFamily is wrapped once for each family index the docs
-	// site lists that the source catalogue has no row for.
+	// site lists that the source catalogue has no row for, or a withdrawn one.
 	ErrUncataloguedFamily = errors.New(
-		"specoracle: the docs site lists an API family the source catalogue lacks",
+		"specoracle: the docs site lists an API family the source catalogue lacks or calls withdrawn",
 	)
 	// ErrSiteIndex marks a manifest that cannot show what the docs site
 	// lists: the site index failed, or the fetch did not read one.
@@ -114,7 +114,7 @@ func CheckFamilies(cacheDir string) error {
 }
 
 // UncataloguedError names one family index the docs site lists and the
-// source catalogue lacks. It unwraps to ErrUncataloguedFamily.
+// source catalogue lacks or records as withdrawn. It unwraps to ErrUncataloguedFamily.
 type UncataloguedError struct {
 	// Index is the family's llms.txt as the site index links it.
 	Index string
@@ -128,7 +128,7 @@ func (e *UncataloguedError) Unwrap() error { return ErrUncataloguedFamily }
 
 // CheckListed returns an error for each family index the docs site listed
 // at the last fetch into cacheDir that is not among catalogued, the index
-// URLs of the source catalogue's rows. It checks one direction only: the
+// URLs Sources.Catalogued returns. It checks one direction only: the
 // catalogue also keeps retired indexes the site no longer lists. A manifest
 // that cannot show what the site lists is an error wrapping ErrSiteIndex,
 // never a pass: otherwise a failed site index, or a cache fetched before
