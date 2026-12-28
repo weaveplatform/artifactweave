@@ -296,7 +296,7 @@ func TestAccPublishRefusals(t *testing.T) {
 			d["versions"].(map[string]any)["2.0.0"] = map[string]any{}
 		}, "exactly one version"},
 		{"no tarball", func(d map[string]any) {
-			d["_attachments"] = map[string]any{"acme-1.0.0.sigstore": map[string]any{"data": "e30="}}
+			d["_attachments"] = map[string]any{"acme-1.0.0.sigstore": map[string]any{"data": "{}"}}
 		}, "exactly one attachment"},
 		{"two tarballs", func(d map[string]any) {
 			d["_attachments"].(map[string]any)["acme-2.0.0.tgz"] = map[string]any{"data": "AAAA"}
@@ -434,6 +434,10 @@ func TestAccPublishMalformedBodies(t *testing.T) {
 		{"bad \\u escape", body(versions, attachment(`"AA\u00zz"`)), `malformed \u escape`},
 		{"short \\u escape", `{"_attachments":{"a.tgz":{"data":"\u00`, "it ends early"},
 		{"short escape", `{"_attachments":{"a.tgz":{"data":"\`, "it ends early"},
+		{"half a pair", `{"_attachments":{"a.sigstore":{"data":"\ud83d\`, "it ends early"},
+		{"half a pair before a bad escape", `{"_attachments":{"a.sigstore":{"data":"\ud83d\u00zz"}}}`, `malformed \u escape`},
+		{"two bundle data fields", `{"_attachments":{"a.sigstore":{"data":"{}","data":"{}"}}}`, "two data fields"},
+		{"bundle data not a string", `{"_attachments":{"a.sigstore":{"data":{}}}}`, `found '{' where '"'`},
 		{
 			"two data fields", body(versions,
 				`"_attachments":{"acme-1.0.0.tgz":{"data":"`+data+`","data":"`+data+`"}}`),
@@ -453,11 +457,15 @@ func TestAccPublishBodyForms(t *testing.T) {
 	data := base64.StdEncoding.EncodeToString(tgz)
 	escaped := strings.ReplaceAll(data, "/", `\/`)
 	escaped = `\u00` + hex.EncodeToString([]byte{escaped[0]}) + escaped[1:]
+	bundle := encodeDoc(t, map[string]any{
+		"data": bundleOf(t, statementOf("acme", "1.0.0", tgz)), "content_type": "application/json",
+	})
 	body := `{
 	  "name": "acme", "_id": "acme", "dist-tags": {"next": "1.0.0", "odd": 5},
 	  "versions": {"1.0.0": {"name": "acme", "version": "1.0.0", "readme": "a \"quoted\" [readme] {}"}},
 	  "_attachments": {
-	    "acme-1.0.0.sigstore": {"content_type": "application/json", "data": "e30=", "length": 2},
+	    "acme-1.0.0.sigstore": ` + string(bundle) + `,
+	    "notes.txt": {"data": "read past"},
 	    "acme-1.0.0.tgz": {"content_type": "application/octet-stream", "data": "` + escaped + `",
 	      "length": ` + fmt.Sprint(len(tgz)) + `}
 	  },
@@ -474,10 +482,10 @@ func TestAccPublishBodyForms(t *testing.T) {
 	) {
 		t.Fatalf("dist-tags %v", got)
 	}
-	// Only the tarball is stored.
+	// The tarball and its provenance bundle are stored, and nothing else is.
 	children, _, err := f.db.Items().Children(context.Background(), "npm-local", false, "acme/-",
 		kernel.Page{})
-	if err != nil || len(children) != 1 {
+	if err != nil || len(children) != 2 {
 		t.Fatalf("stored %v %v", children, err)
 	}
 	// Integrity of several algorithms: those the server computes are

@@ -287,6 +287,9 @@ func TestAccRemoteNativeWritesRemainRefused(t *testing.T) {
 				_, err = k.StoreOnce(r, "a", r.Body, nil, kernel.Checksums{}, nil)
 			case "new":
 				_, err = k.StoreNew(r, "a", blob.Info{}, nil, kernel.Checksums{}, nil)
+			case "with":
+				_, err = k.StoreNewWith(r, pkgroute.Uploaded{Path: "a"}, nil, kernel.Checksums{},
+					pkgroute.Uploaded{Path: "b"}, nil)
 			case "upload":
 				_, err = k.Upload(r, r.Body)
 			}
@@ -294,7 +297,7 @@ func TestAccRemoteNativeWritesRemainRefused(t *testing.T) {
 		})
 	}
 	f.h = f.router(t, f.o, p)
-	for _, operation := range []string{"store", "once", "new", "upload"} {
+	for _, operation := range []string{"store", "once", "new", "with", "upload"} {
 		if res := f.do(
 			http.MethodPut,
 			base+"gen-remote/"+operation,

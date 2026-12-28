@@ -45,6 +45,11 @@ func (h Handler) index(
 	if err != nil {
 		return err
 	}
+	a, err := StoredAttestation(ctx, st, env.Blobs, it, t.Name, t.Version)
+	if err != nil {
+		return err
+	}
+	meta.Dist.Attestation = predicateType(a, it, t.Name, t.Version)
 	at := published(it)
 	p, err := st.Packages().Ensure(ctx, model.Package{
 		RepoKey: c.Key, Name: t.Name, Type: c.PackageType, Created: at,
@@ -260,11 +265,14 @@ func refresh(ctx context.Context, st format.Store, pv model.PackageVersion, id i
 
 // tarballQuery finds the .tgz files c's index reads, a remote repository's
 // in its cache (pkgindex.Stored), with their properties when props is set.
-func tarballQuery(c repo.Config, props bool) *aql.Query {
+func tarballQuery(c repo.Config, props bool) *aql.Query { return fileQuery(c, "*.tgz", props) }
+
+// fileQuery is tarballQuery for the files whose names match pattern.
+func fileQuery(c repo.Config, pattern string, props bool) *aql.Query {
 	q := &aql.Query{Criteria: aql.And{
 		aql.RepoSet{Refs: []aql.RepoRef{pkgindex.Stored(c)}},
 		&aql.FieldCriterion{Field: aql.FieldType, Op: aql.OpEq, Text: "file"},
-		&aql.FieldCriterion{Field: aql.FieldName, Op: aql.OpMatch, Text: "*.tgz"},
+		&aql.FieldCriterion{Field: aql.FieldName, Op: aql.OpMatch, Text: pattern},
 	}}
 	if props {
 		q.Include = []string{"property"}
@@ -273,9 +281,10 @@ func tarballQuery(c repo.Config, props bool) *aql.Query {
 }
 
 // reindex brings the index of c in line with its tarballs and their
-// properties. The tarballs are read first, outside any transaction, so no
-// decompression holds the store's write lock; the transaction then reads
-// the tree again and reads only content that changed in between.
+// properties and the bundles beside them. Both are read first, outside any
+// transaction, so no decompression holds the store's write lock; the
+// transaction then reads the tree again and reads only content that changed
+// in between.
 func (h Handler) reindex(ctx context.Context, env format.Env, c repo.Config) error {
 	st := env.Store
 	hits, err := st.Items().Search(ctx, tarballQuery(c, false), aql.Options{})
@@ -288,6 +297,10 @@ func (h Handler) reindex(ctx context.Context, env format.Env, c repo.Config) err
 			return err
 		}
 	}
+	readBundles := map[string]*Attestation{}
+	if _, err := attestations(ctx, env, c, readBundles); err != nil {
+		return err
+	}
 	err = st.Tx(ctx, func(ctx context.Context) error {
 		// A reindex signs every version with the primary pair as it now
 		// is: 7.x signs a repository's existing packages by reindexing it
@@ -299,6 +312,10 @@ func (h Handler) reindex(ctx context.Context, env format.Env, c repo.Config) err
 		hits, err := st.Items().Search(ctx, tarballQuery(c, true), aql.Options{})
 		if err != nil {
 			return fmt.Errorf("npm: tarballs of %s: %w", c.Key, err)
+		}
+		bundles, err := attestations(ctx, env, c, readBundles)
+		if err != nil {
+			return err
 		}
 		byName := map[string]*pkgindex.Indexed{}
 		for _, h := range hits {
@@ -320,6 +337,7 @@ func (h Handler) reindex(ctx context.Context, env format.Env, c repo.Config) err
 			if err != nil {
 				return err
 			}
+			meta.Dist.Attestation = predicateType(bundles[h.Item.FullPath()], h.Item, t.Name, t.Version)
 			p.Versions = append(p.Versions, pkgindex.IndexedVersion{
 				Version: t.Version, Created: at,
 				Metadata: meta.encode(), Files: []int64{h.Item.ID},

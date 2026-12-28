@@ -10,8 +10,10 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 
+	npmfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/npm"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
@@ -39,13 +41,18 @@ type publishBody struct {
 	info             blob.Info
 	// length is the tarball attachment's declared length, if it has one.
 	length json.RawMessage
+	// hasBundle is whether an attachment's name ends in .sigstore, and
+	// bundle its data, nil while it has none.
+	hasBundle bool
+	bundle    []byte
 }
 
 // readPublish reads a publish body from r, whatever order its fields come
 // in. The data of the attachment whose name ends in .tgz is decoded from
-// base64 into upload as it arrives; the data of any other attachment, such
-// as a provenance bundle, is read past and dropped. upload reads its
-// reader to the end. Every error is an *apierror.Error or a read error of
+// base64 into upload as it arrives; that of the one whose name ends in
+// .sigstore, a provenance bundle, is held, up to npmfmt.MaxAttestationSize;
+// the data of any other attachment is read past and dropped. upload reads
+// its reader to the end. Every error is an *apierror.Error or a read error of
 // r, so a caller answers it as it is.
 func readPublish(r io.Reader, upload func(io.Reader) (blob.Info, error)) (publishBody, error) {
 	s := &scanner{r: bufio.NewReaderSize(r, 64<<10)}
@@ -58,6 +65,13 @@ func readPublish(r io.Reader, upload func(io.Reader) (blob.Info, error)) (publis
 		}
 		b.hasAttachments = true
 		return s.object(func(name string) error {
+			bundle := strings.HasSuffix(name, npmfmt.AttestationSuffix)
+			if bundle {
+				if b.hasBundle {
+					return badRequest("only one attachment may be a .sigstore provenance bundle")
+				}
+				b.hasBundle = true
+			}
 			tarball := strings.HasSuffix(name, ".tgz")
 			if tarball {
 				b.tarballs++
@@ -70,6 +84,8 @@ func readPublish(r io.Reader, upload func(io.Reader) (blob.Info, error)) (publis
 				switch {
 				case field == "data" && tarball:
 					return b.store(s, upload)
+				case field == "data" && bundle:
+					return b.holdBundle(s)
 				case field == "data":
 					return s.skipString()
 				}
@@ -104,6 +120,29 @@ func (b *publishBody) store(s *scanner, upload func(io.Reader) (blob.Info, error
 	// A decoder may stop at the padding with the closing quote unread.
 	_, err = io.Copy(io.Discard, data)
 	return err //nolint:wrapcheck // the scanner's own errors
+}
+
+// holdBundle reads the provenance bundle's data at the scanner's reader.
+// npm sends it as the bundle's own JSON text and not in base64, unlike the
+// tarball's (libnpmpublish's buildMetadata).
+func (b *publishBody) holdBundle(s *scanner) error {
+	if b.bundle != nil {
+		return badRequest("the provenance bundle has two data fields")
+	}
+	data, err := s.string()
+	if err != nil {
+		return err
+	}
+	b.bundle, err = io.ReadAll(io.LimitReader(data, npmfmt.MaxAttestationSize+1))
+	if err != nil {
+		return err //nolint:wrapcheck // the scanner's own errors
+	}
+	if len(b.bundle) > npmfmt.MaxAttestationSize {
+		return badRequest(fmt.Sprintf(
+			"the provenance bundle is larger than the %d bytes this registry accepts",
+			npmfmt.MaxAttestationSize))
+	}
+	return nil
 }
 
 // base64Data answers data that is not base64 as the client's fault, and
@@ -420,6 +459,30 @@ func (j *streamed) escape() error {
 	if err != nil {
 		return malformed("a string holds a malformed \\u escape")
 	}
-	j.pend = utf8.AppendRune(j.pend[:0], rune(v))
+	r := rune(v)
+	if utf16.IsSurrogate(r) {
+		r = j.surrogatePair(r)
+	}
+	j.pend = utf8.AppendRune(j.pend[:0], r)
 	return nil
+}
+
+// surrogatePair joins hi with the \u escape after it, reading past that
+// escape, when the two are one character, and is U+FFFD otherwise, leaving
+// what follows to be read on its own, as encoding/json does. Decoded one by
+// one, the halves would change the text of a stored provenance bundle.
+func (j *streamed) surrogatePair(hi rune) rune {
+	next, _ := j.s.r.Peek(6)
+	if len(next) < 6 || next[0] != '\\' || next[1] != 'u' {
+		return utf8.RuneError
+	}
+	lo, err := strconv.ParseUint(string(next[2:]), 16, 16)
+	if err != nil {
+		return utf8.RuneError
+	}
+	joined := utf16.DecodeRune(hi, rune(lo))
+	if joined != utf8.RuneError {
+		_, _ = j.s.r.Discard(len(next))
+	}
+	return joined
 }

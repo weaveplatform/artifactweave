@@ -13,7 +13,8 @@ records the choices.
 **Roadmap ownership (2026-10-21).** P28 owns ECDSA registry signatures (#362), audit
 proxying and the staged-publication, token/profile and legacy-search contract checks.
 P21 owns browser login (#262); P21/P23 supply trusted-publishing identity and
-provenance foundations, and P23 serves npm attestations ([research 46](46-evidence.md)). Decision [0034](decisions/0034-npm.md#owned-follow-up)
+provenance foundations. Every repository class serves npm attestations (#2775,
+[research 46](46-evidence.md)). Decision [0034](decisions/0034-npm.md#owned-follow-up)
 records current refusals separately from these planned capabilities.
 
 Each claim is labelled:
@@ -90,7 +91,7 @@ Sources:
 | The body is `{_id, name, description, "dist-tags": {<tag>: <version>}, versions: {<version>: <manifest>}, access, _attachments: {"<name>-<version>.tgz": {content_type: "application/octet-stream", data: <base64>, length}}}` | [S] `publish.js:103-142` |
 | The version manifest gets `_id: "<name>@<version>"`, `dist.integrity` (SHA-512, SRI form), `dist.shasum` (SHA-1, hex) and `dist.tarball`, which the client forces to `http://` | [S] `publish.js:118-136` |
 | The tarball path the client names is `<name>/-/<name>-<version>.tgz`, so a scoped package's is `@scope/pkg/-/@scope/pkg-<version>.tgz` | [S] `publish.js:118-120`; build-info-go `GetDeployPath` (`npm.go:778-785`) gives the same |
-| With provenance, a second attachment, `<name>-<version>.sigstore`, carries the sigstore bundle | [S] `publish.js:145-186` |
+| With provenance, a second attachment, `<name>-<version>.sigstore`, carries the sigstore bundle. Its `data` is the bundle's JSON as plain text, not base64, and its `content_type` the bundle's media type. artifactweave stores it beside the tarball and serves it (decision 0034, "Attestations") | [S] `publish.js:145-186` |
 | Before publishing, npm 11 and later fetch the packument and refuse a version that already exists, and an implicit `latest` below the highest version, unless `--force` | [S] `lib/commands/publish.js:181-191` |
 | Overwriting an existing npm package answers 403 on Artifactory, for every caller, administrators included: JFrog's 7.x request log shows `admin PUT /api/npm/davidfa-npm-local/davidfa-test 403`, and the remedy it gives is to delete the existing package first, "provided you have the appropriate permissions" | [KB] 000005823 |
 | A successful publish answers 201 | [J] RTFACT-24072 (JFrog's test log, fixed in 7.22.0): `npm http fetch PUT 201`; [KB] 000004147: `admin PUT /api/npm/npm/test-package HTTP/1.1 201` |
@@ -396,7 +397,7 @@ issue that fixes it.
   repository, whose `deprecated` is the `npm.deprecated` message (section 5).
 - pnpm and Yarn Modern support ([7.133.3](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71333-self-managed)), npm audit on remote repositories
   ([7.125.4](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71254-self-managed)), npm provenance and attestations in remote and virtual repositories
-  ([7.146.7](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71467-self-managed)), FHIR remotes ([SaaS 7.166.0](https://docs.jfrog.com/releases/docs/artifactory-saas-releases#artifactory-71660-saas)) and a two-hour default metadata
+  ([7.146.7](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71467-self-managed); served since #2775, and by local repositories too, DV-222), FHIR remotes ([SaaS 7.166.0](https://docs.jfrog.com/releases/docs/artifactory-saas-releases#artifactory-71660-saas)) and a two-hour default metadata
   retrieval cache for npm virtual repositories ([SaaS 7.165.0](https://docs.jfrog.com/releases/docs/artifactory-saas-releases#artifactory-71650-saas)): inputs for P9 and P10.
 
 **Unconfirmed for 7.x:** the **[S]** claims from the 6.20 source on `NpmMetadataInterceptor`'s

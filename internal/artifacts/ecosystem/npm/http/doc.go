@@ -66,8 +66,9 @@
 //   - Answers: for a local or federated repository, packuments and
 //     manifests built from the package index, with what the caller may not
 //     read left out; for a remote repository, the upstream metadata with
-//     only the tarball URLs rewritten and its signatures kept, and checked
-//     tarballs.
+//     only the tarball and attestations URLs rewritten and its signatures
+//     kept, and checked tarballs. A version's attestations are the bundle
+//     published with it, or the upstream's document unchanged.
 //
 // # Invariants
 //
@@ -87,7 +88,8 @@
 //     answers, as 6.20's searchers do not check the blackout (decision
 //     0032).
 //   - Remote metadata is cached as the upstream sent it; an answer
-//     rewrites only its tarball URLs and keeps its signature fields, and a
+//     rewrites only its tarball and attestations URLs and keeps its
+//     signature fields, and a
 //     tarball's integrity is checked before it is published or served from
 //     the cache.
 //   - A write to a remote repository answers 405, and statuses and error
@@ -99,8 +101,8 @@
 // # References
 //
 //   - Decision 0034: docs/research/decisions/0034-npm.md (routes,
-//     packuments, publishing, dist-tags, login and tokens, and "P9 shared
-//     retrieval contract").
+//     packuments, publishing, "Attestations", dist-tags, login and tokens,
+//     and "P9 shared retrieval contract").
 //   - Decision 0033: docs/research/decisions/0033-persistent-work-queue.md;
 //     decision 0032: docs/research/decisions/0032-package-format-handlers.md
 //     (the router kit).
@@ -138,6 +140,8 @@
 // See docs/operations/virtual-repositories.md for family evidence and limits.
 // A token worker's refusal of npm login or logout answers 403 with its
 // message (HOOK-08, #2263).
+// NAT-01 (#2775) serves attestations through every repository class, and a
+// virtual repository answers from the member that supplies the version.
 //
 // # Testing
 //
@@ -147,6 +151,8 @@
 //   - search_page_test.go: a late search page of 5,000 packages reads the
 //     index a page of candidates at a time, and only its page for a caller
 //     who may read the whole repository.
+//   - attestations_test.go: publishing a bundle with its refusals, the
+//     attestations URL in every packument, and the route's faults.
 //   - user_test.go: login and logout with the real authenticator and token
 //     service, built by the access test kit (access/accesstest).
 //   - remote_test.go, remote_dist_test.go and remote_integrity_test.go:
