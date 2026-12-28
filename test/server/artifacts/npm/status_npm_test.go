@@ -33,8 +33,11 @@ const (
 	npmManifest    = "GET " + npmBase + "{repoKey}/{package}/{version}"
 	npmTarball     = "GET " + npmBase + "{repoKey}/{package}/-/{tarball}"
 	npmTarballHead = "HEAD " + npmBase + "{repoKey}/{package}/-/{tarball}"
-	npmPing        = "GET " + npmBase + "{repoKey}/-/ping"
-	npmWhoami      = "GET " + npmBase + "{repoKey}/-/whoami"
+	// The attestations of a version published with provenance (#2775).
+	npmAttestations     = "GET " + npmBase + "{repoKey}/-/npm/v1/attestations/{package}@{version}"
+	npmAttestationsHead = "HEAD " + npmBase + "{repoKey}/-/npm/v1/attestations/{package}@{version}"
+	npmPing             = "GET " + npmBase + "{repoKey}/-/ping"
+	npmWhoami           = "GET " + npmBase + "{repoKey}/-/whoami"
 	// npmPublish is npm publish (#288).
 	npmPublish = "PUT " + npmBase + "{repoKey}/{package}"
 	// npmDeploy is the item routes' deploy, which jf npm publish uploads a
@@ -48,6 +51,7 @@ var npmStatusPart = statusPart{
 	handwritten: map[string]bool{
 		npmPackument: true, npmManifest: true, npmTarball: true, npmTarballHead: true,
 		npmPing: true, npmWhoami: true, npmPublish: true,
+		npmAttestations: true, npmAttestationsHead: true,
 	},
 	generated: map[string]bool{npmReindex: true},
 	rows: func() []statusCase {
@@ -55,6 +59,8 @@ var npmStatusPart = statusPart{
 		releases := npmBase + "npm-releases/"
 		deployed := "/artifactory/npm-releases/status-pkg/-/"
 		tarball := local + "status-pkg/-/status-pkg-1.0.0.tgz"
+		attestations := local + "-/npm/v1/attestations/"
+		virtualAttestations := npmBase + "npm-virtual/-/npm/v1/attestations/"
 		return []statusCase{
 			{npmReindex, local + "reindex", "admin", "", 200},
 			{npmReindex, local + "reindex", "user", "", 403},
@@ -111,6 +117,33 @@ var npmStatusPart = statusPart{
 			{npmTarball, tarball, "", "", 401},
 			{npmTarballHead, tarball, "admin", "", 200},
 			{npmTarballHead, tarball, "user", "", 403},
+
+			// status-pkg 1.0.0 and @acme/scoped were published with a bundle,
+			// status-pkg 1.1.0 without; a refusal does not tell them apart.
+			{npmAttestations, attestations + "status-pkg@1.0.0", "admin", "", 200},
+			{npmAttestations, attestations + "@acme%2fscoped@1.0.0", "admin", "", 200},
+			{npmAttestations, attestations + "@acme/scoped@1.0.0", "admin", "", 200},
+			{npmAttestations, attestations + "status-pkg@1.1.0", "admin", "", 404},
+			{npmAttestations, attestations + "status-pkg@9.9.9", "admin", "", 404},
+			{npmAttestations, attestations + "status-pkg@latest", "admin", "", 404},
+			{npmAttestations, attestations + "status-pkg", "admin", "", 404},
+			{npmAttestations, attestations + "status-pkg@1.0.0", "user", "", 403},
+			{npmAttestations, attestations + "status-pkg@1.1.0", "user", "", 403},
+			{npmAttestations, attestations + "status-pkg@1.0.0", "anonymous", "", 401},
+			{npmAttestations, attestations + "status-pkg@1.0.0", "", "", 401},
+			{npmAttestations, npmBase + "missing/-/npm/v1/attestations/status-pkg@1.0.0", "admin", "", 404},
+			{npmAttestations, npmBase + "libs-local/-/npm/v1/attestations/status-pkg@1.0.0", "admin", "", 404},
+			{npmAttestations, npmBase + "npm-remote/-/npm/v1/attestations/status-pkg@1.0.0", "admin", "", 501},
+			{npmAttestations, virtualAttestations + "status-pkg@1.0.0", "admin", "", 200},
+			{npmAttestations, virtualAttestations + "status-pkg@1.1.0", "admin", "", 404},
+			{npmAttestations, virtualAttestations + "status-pkg", "admin", "", 404},
+			{npmAttestations, virtualAttestations + "status-pkg@1.0.0", "user", "", 403},
+			{npmAttestations, virtualAttestations + "status-pkg@1.1.0", "user", "", 403},
+			{npmAttestations, virtualAttestations + "status-pkg@1.0.0", "", "", 401},
+			{npmAttestationsHead, attestations + "status-pkg@1.0.0", "admin", "", 200},
+			{npmAttestationsHead, attestations + "status-pkg@1.1.0", "admin", "", 404},
+			{npmAttestationsHead, attestations + "status-pkg@1.0.0", "user", "", 403},
+			{npmAttestationsHead, virtualAttestations + "status-pkg@1.0.0", "admin", "", 200},
 
 			{npmPing, local + "-/ping", "admin", "", 200},
 			{npmPing, local + "-/ping", "user", "", 200},
@@ -195,6 +228,9 @@ var npmStatusPart = statusPart{
 		deployNPM(t, items, "npm-local", "status-pkg", "1.1.0", nil)
 		deployNPM(t, items, "npm-local", "status-pkg", "2.0.0-rc.1", next)
 		deployNPM(t, items, "npm-local", "@acme/scoped", "1.0.0", nil)
+		for _, name := range []string{"status-pkg", "@acme/scoped"} {
+			deployNPMBundle(t, items, "npm-local", name, "1.0.0")
+		}
 	},
 }
 
@@ -207,15 +243,28 @@ func deployNPM(
 	props model.Properties,
 ) {
 	t.Helper()
+	deployNPMFile(t, items, key, npmfmt.CanonicalPath(name, version), npmTarballOf(name, version), props)
+}
+
+// deployNPMBundle deploys a provenance bundle of name at version beside the
+// tarball deployNPM stores.
+func deployNPMBundle(t *testing.T, items *item.Service, key, name, version string) {
+	t.Helper()
+	bundle := npmBundle(name, version, npmTarballOf(name, version), "seeded")
+	deployNPMFile(t, items, key, npmfmt.AttestationPath(name, version), []byte(bundle), nil)
+}
+
+func deployNPMFile(
+	t *testing.T, items *item.Service, key, path string, body []byte, props model.Properties,
+) {
+	t.Helper()
 	ctx := context.Background()
 	c, err := items.Store.Repos().Get(ctx, key)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := items.Deploy(ctx, item.Deploy{
-		Target:     item.Target{Repo: c, Path: npmfmt.CanonicalPath(name, version)},
-		Body:       bytes.NewReader(npmTarballOf(name, version)),
-		Properties: props,
+		Target: item.Target{Repo: c, Path: path}, Body: bytes.NewReader(body), Properties: props,
 	}); err != nil {
 		t.Fatal(err)
 	}

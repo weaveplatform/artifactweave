@@ -154,7 +154,7 @@ func (i faultyItems) Get(
 	cached bool,
 	p string,
 ) (model.Item, error) {
-	if i.f.fail("ItemGet") {
+	if i.f.fail("ItemGet") || i.f.fail("ItemGet:"+p) {
 		return model.Item{}, errFault
 	}
 	return i.ItemStore.Get(ctx, key, cached, p)
@@ -200,6 +200,12 @@ func TestUnitStoreFaults(t *testing.T) {
 		w.deploy(p2, pkg("left-pad", "2.0.0", ""), nil)
 	}
 	one := func(w *world) { w.deploy(p1, pkg("left-pad", "1.0.0", ""), nil) }
+	attested := func(w *world) {
+		one(w)
+		if err := attest(w); err != nil {
+			w.t.Fatal(err)
+		}
+	}
 	// pass counts the calls the item service makes itself before the
 	// format's: an annotation writes its own properties first.
 	for _, c := range []struct {
@@ -225,7 +231,9 @@ func TestUnitStoreFaults(t *testing.T) {
 		{"annotate reads properties", "Properties", 0, one, tag},
 		{"annotate updates the version", "PutVersion", 0, one, tag},
 		{"reindex lists tarballs", "Search", 0, one, reindex},
-		{"reindex lists them again", "Search", 1, one, reindex},
+		{"reindex lists bundles", "Search", 1, one, reindex},
+		{"reindex lists tarballs again", "Search", 2, one, reindex},
+		{"reindex lists bundles again", "Search", 3, one, reindex},
 		{"reindex finds the package to settle", "Find", 0, one, reindex},
 		{"deploy finds the version", "Version", 0, nil, deployOne},
 		{"deploy reads the versions for latest", "Versions", 0, nil, deployOne},
@@ -236,6 +244,16 @@ func TestUnitStoreFaults(t *testing.T) {
 		{"overwrite settles latest", "Versions", 1, two, overwriteGarbage},
 		{"annotate settles latest", "Versions", 0, one, deprecate},
 		{"delete finds the package", "Find", 0, two, deleteOne},
+		{
+			"deploy reads the bundle beside it",
+			"ItemGet:" + npm.AttestationPath("left-pad", "1.0.0"),
+			0, nil, deployOne,
+		},
+		{"attest reads the tarball", "ItemGet:" + p1, 0, one, attest},
+		{"attest finds the version", "VersionOf", 0, one, attest},
+		{"attest updates the version", "PutVersion", 0, one, attest},
+		{"delete a bundle finds the version", "VersionOf", 0, attested, deleteBundle},
+		{"delete a bundle updates the version", "PutVersion", 0, attested, deleteBundle},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := &faults{pass: map[string]int{}}
@@ -259,6 +277,20 @@ func deployOne(w *world) error {
 func deleteOne(w *world) error {
 	_, err := w.items.Delete(w.ctx, item.Target{Repo: w.c, Path: "left-pad/-/left-pad-1.0.0.tgz"},
 		"tester")
+	return err //nolint:wrapcheck // test helper
+}
+
+// attest stores the bundle of 1.0.0 beside its tarball.
+func attest(w *world) error {
+	_, err := w.tryDeploy(npm.AttestationPath("left-pad", "1.0.0"),
+		bundleOf("left-pad", "1.0.0", pkg("left-pad", "1.0.0", "")), nil)
+	return err
+}
+
+func deleteBundle(w *world) error {
+	_, err := w.items.Delete(w.ctx, item.Target{
+		Repo: w.c, Path: npm.AttestationPath("left-pad", "1.0.0"),
+	}, "tester")
 	return err //nolint:wrapcheck // test helper
 }
 
@@ -335,6 +367,9 @@ func TestUnitCorruptMetadata(t *testing.T) {
 	if _, err := w.tryDeploy("left-pad/-/left-pad-3.0.0.tgz", pkg("left-pad", "3.0.0", ""),
 		nil); err == nil {
 		t.Fatal("deployed beside corrupt metadata")
+	}
+	if err := attest(w); err == nil {
+		t.Fatal("attested over corrupt metadata")
 	}
 	if err := reindex(w); err != nil {
 		t.Fatal(err)

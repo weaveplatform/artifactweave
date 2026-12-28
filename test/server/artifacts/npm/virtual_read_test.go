@@ -328,6 +328,9 @@ func TestAccNPMVirtualDeferredRoutes(t *testing.T) {
 		{"PUT", "-/npm/v1/keys", "{bad"},
 		{"GET", "-/npm/v1/keys/", ""},
 		{"GET", "-/npm/v1/keys;property=value", ""},
+		{"POST", "-/npm/v1/attestations/pkg@1.0.0", "{bad"},
+		{"GET", "-/npm/v1/attestations/pkg@1.0.0/", ""},
+		{"GET", "-/npm/v1/attestations/pkg@1.0.0;property=value", ""},
 		{"GET", "-/package/pkg/not-dist-tags", ""},
 	} {
 		r := w.Request(tc.method, npmBase+"virtual/"+tc.path, "reader", tc.body)

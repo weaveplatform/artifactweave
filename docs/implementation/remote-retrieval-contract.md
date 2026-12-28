@@ -772,6 +772,14 @@ a registry without keys, and a source failure answers its source error, so
 `npm audit signatures` through a remote of a signing upstream verifies what it relays
 (decision 0034, "Signatures"; the answers no source names are [I]).
 
+A version's `/-/npm/v1/attestations/<name>@<version>` is the upstream's own document,
+fetched the same way and relayed byte for byte (#2775). It is cached under the tarball's
+path with a representation variant of its own, so one permission and one pattern cover the
+two entries, and Read and the download policy are the tarball's. Only its shape is
+validated: an object whose `attestations` is an array of objects. The raw packument keeps
+the upstream's `dist.attestations.url`, which each response rewrites as it does
+`dist.tarball` (decision 0034, "Attestations").
+
 P10 NPM-05 serves virtual external dependency-spec rewriting through its selected
 cache remote, with persisted URL/tag/digest bindings and the shared guarded source
 read ([research and inferences](../research/p10-npm-external.md), #1568). The normal

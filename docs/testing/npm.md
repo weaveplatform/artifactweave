@@ -69,6 +69,29 @@ a registry signature, rather than treating the whole registry as unsupported.
 An absent upstream keys document contributes nothing; genuine source errors
 retain the direct remote answer. See [research](../research/p10-npm-keys.md).
 
+## Attestations
+
+`npm audit signatures` also verifies each installed version's attestations, which it reads
+at `/-/npm/v1/attestations/<name>@<version>` below the registry
+([decision 0034, "Attestations"](../research/decisions/0034-npm.md#attestations), #2775).
+npm trusts only Sigstore's public roots, so no bundle a test makes would verify. The
+[attestations scenarios](../../test/acceptance/features/npm_attestations.feature)
+(tag `@npm_attestations`) therefore use a genuine package, `abbrev` 3.0.0, with npm's
+publish attestation and its SLSA provenance bundle, kept in
+[testdata/npm-attested](../../test/acceptance/testdata/npm-attested/README.md):
+
+- the fake upstream serves the package, and npm verifies it through a remote and through a
+  virtual;
+- npm publishes the tarball with `--provenance-file` to a local repository and verifies it
+  there;
+- a second local repository gets the same package with one bit of the bundle's signature
+  changed, by a direct `PUT` since npm refuses to send one, and npm reports an invalid
+  attestation.
+
+`npm publish --provenance-file` verifies the bundle before it sends it, so that step needs
+the Sigstore host too. npm must be 11.11 or later
+([npm remote repositories](../operations/npm-remote.md)).
+
 ## The Sigstore dependency
 
 Before it asks the registry, `npm audit signatures` initialises npm's Sigstore TUF
@@ -96,7 +119,7 @@ ARTIFACTWEAVE_REQUIRE_DOCKER=1 ARTIFACTWEAVE_ACCEPT_TAGS=@npm \
   go test ./test/acceptance -run '^TestAccFeatures$' -count=1
 ```
 
-`@npm` runs the remote scenario too. The npm clients reach the binary over the host
+`@npm` runs the remote and attestations scenarios too. The npm clients reach the binary over the host
 network, so the scenarios run on a Linux Docker host. The local scenario audits a
 repository with no pair (npm finds no keys), then
 after a PEM pair is named, then after a rotation to a pair given as gpg's armored

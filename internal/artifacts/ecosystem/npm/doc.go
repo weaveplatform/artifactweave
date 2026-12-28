@@ -40,11 +40,14 @@
 //     release and snapshot handling and npm.enforce_path to the generic
 //     policy), index a tarball, follow its dist-tags and deprecation
 //     (Annotated), settle latest after a delete, and rebuild the index or
-//     convert a repository to strict layout as queued work.
+//     convert a repository to strict layout as queued work. A provenance
+//     bundle stored beside a tarball follows it (Sidecars) and is recorded
+//     with its version (Dist.Attestation).
 //   - The npm.* properties (PropName to PropDeprecated) and each version's
 //     Metadata in the package index.
 //   - The rules the registry protocol shares: Tarball, ReadTarball and
-//     ReadStored; CanonicalPath, CleanVersion, ValidName and Keywords; and
+//     ReadStored; CanonicalPath, CleanVersion, ValidName and Keywords;
+//     Attestation, ParseAttestation, StoredAttestation and AttestationPath; and
 //     Settings, Candidate and Outranks, which decide latest.
 //
 // # Invariants
@@ -54,6 +57,9 @@
 //     the tarballs.
 //   - Only a tarball at its canonical path is indexed; KindConvert moves
 //     the others there, as 7.x's background conversion does.
+//   - A version records an attestation only while the bundle beside its
+//     tarball names the version and the tarball's SHA-512, whichever file
+//     was written last. The bundle's signature is npm's to check.
 //   - A read waits for no queued work (Owed is empty): the deploys keep
 //     the index current, as 7.x's reads assume.
 //   - Statuses and messages a client sees stay byte-identical.
@@ -62,7 +68,7 @@
 //
 //   - Decision 0034: docs/research/decisions/0034-npm.md ("Storage and
 //     properties", "Dist-tags and latest", "Strict layout, conversion and
-//     reindex").
+//     reindex", "Attestations").
 //   - Decision 0033: docs/research/decisions/0033-persistent-work-queue.md
 //     (the conversion and reindex as queued work).
 //   - Decision 0032: docs/research/decisions/0032-package-format-handlers.md
@@ -88,6 +94,7 @@
 // live virtual search and guarded external-dependency rewriting (#1561, #1566,
 // #1567, #1319, #1568). Vulnerability audit proxying remains P28; browser login
 // remains P21. See docs/operations/virtual-repositories.md and npm-remote.md.
+// NAT-01 (#2775) keeps and indexes provenance bundles.
 //
 // # Testing
 //
@@ -96,6 +103,8 @@
 //     overwrites, transfers and reindexes.
 //   - tarball_test.go and enforce_test.go: reading a tarball, names,
 //     versions and canonical paths, and npm.enforce_path.
+//   - attestation_test.go: reading a bundle, and the index's record of one
+//     across every order of writes and deletes.
 //   - work_test.go and fault_test.go: the queued reindex and conversion,
 //     store faults and corrupt metadata.
 //   - contract_test.go: the format contract suite (artifacts/core/formattest).

@@ -33,6 +33,13 @@ var npmMatrixPart = matrixPart{
 			row(npmTarball, local+"work/-/work-1.0.0.tgz", "", reads("work"), 200),
 			row(npmTarball, local+"lib/-/lib-1.0.0.tgz", "", reads("lib"), 200),
 			row(npmTarballHead, local+"lib/-/lib-1.0.0.tgz", "", reads("lib"), 200),
+			// The tarball's rule decides, whether or not a bundle exists.
+			row(npmAttestations, local+"-/npm/v1/attestations/work@1.0.0", "", reads("work"), 200),
+			row(npmAttestations, local+"-/npm/v1/attestations/lib@1.0.0", "", reads("lib"), 200),
+			row(npmAttestations, local+"-/npm/v1/attestations/lib@9.9.9", "", reads("lib"), 404),
+			row(npmAttestations, npmBase+"npm-virtual/-/npm/v1/attestations/lib@1.0.0", "", reads("lib"), 200),
+			row(npmAttestations, npmBase+"npm-virtual/-/npm/v1/attestations/lib@9.9.9", "", reads("lib"), 404),
+			row(npmAttestationsHead, local+"-/npm/v1/attestations/lib@1.0.0", "", reads("lib"), 200),
 			row(npmPing, local+"-/ping", "", anyone, 200),
 			row(npmWhoami, local+"-/whoami", "", signedIn, 200),
 			// Each principal publishes to a fixture of its own: the
@@ -52,6 +59,8 @@ var npmMatrixPart = matrixPart{
 		for _, name := range []string{"work", "lib"} {
 			f.deploy(t, "npm-local", npmfmt.CanonicalPath(name, "1.0.0"),
 				npmTarballOf(name, "1.0.0"))
+			f.deploy(t, "npm-local", npmfmt.AttestationPath(name, "1.0.0"),
+				[]byte(npmBundle(name, "1.0.0", npmTarballOf(name, "1.0.0"), "seeded")))
 		}
 	},
 }

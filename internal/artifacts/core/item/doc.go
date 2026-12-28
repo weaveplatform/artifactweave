@@ -156,11 +156,15 @@
 // DeleteEvidence are the writes behind artifacts/api.EvidenceFiles: no
 // hook, gate, event or trash can, and a report to the item feed.
 // EvidenceSubject and LocateEvidenceSubject find the file evidence is about.
+// NAT-01 (#2775) adds DeployWithCompanion (companion.go), which stores a
+// published file and its companion in one transaction.
 //
 // # Testing
 //
 //   - item_test.go, format_test.go, admit_test.go and overwrite_test.go:
 //     deploys, checksums and the format hooks around every write.
+//   - companion_test.go: a file and its companion stored together or not at
+//     all.
 //   - transfer*_test.go, archive_test.go and sidecar_test.go: copy and move,
 //     explode and checksum sidecars.
 //   - cache_test.go, cache_check_test.go, cache_fault_test.go,

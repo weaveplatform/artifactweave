@@ -143,6 +143,10 @@ func (h handler) read(w http.ResponseWriter, r *http.Request) {
 	if slices.Equal(p.Segments, keysPath) && h.keys(w, r) {
 		return
 	}
+	if name, version, ok := attestationsOf(p); ok {
+		h.attestations(w, r, name, version)
+		return
+	}
 	name, rest, ok := splitName(p.Segments)
 	switch {
 	case !ok:
