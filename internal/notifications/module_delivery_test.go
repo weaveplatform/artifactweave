@@ -168,7 +168,9 @@ func TestUnitNotificationsRetriesAFailedRunAfterTheConfiguredWait(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	before := time.Now()
+	// The queue keeps microseconds: a finer start would make a retry recorded in
+	// the same microsecond look shorter than the wait.
+	before := time.Now().Truncate(time.Microsecond)
 	if err := st.WorkQueue().Enqueue(t.Context(), delivery.Kind, "hook", nil, before); err != nil {
 		t.Fatal(err)
 	}
