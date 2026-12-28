@@ -226,6 +226,8 @@ func TestUnitEvidenceGateRefusesClientWrites(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// That deploy fed the item feed too; only the refused writes count below.
+	f.heard()
 	beforeOther, begun := w.tree(other), blobs.begun
 	for name, write := range writes {
 		wantEvidenceRefusal(t, name, write())
