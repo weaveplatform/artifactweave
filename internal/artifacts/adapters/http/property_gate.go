@@ -49,6 +49,11 @@ func gateEdit(
 			return fmt.Errorf("descendants: %w", err)
 		}
 		for _, it := range batch {
+			// The edit passes the evidence folder over (editProperties),
+			// so no worker is asked about it.
+			if target.IsRoot() && item.InEvidenceFolder(v.repo, cached, it) {
+				continue
+			}
 			if err := items.GateAnnotate(ctx, v.repo, it, edit.set, edit.remove); err != nil {
 				return err //nolint:wrapcheck // as above
 			}

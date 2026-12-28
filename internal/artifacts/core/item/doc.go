@@ -143,6 +143,19 @@
 // P15 DIST-02 (#2094) adds EdgeGate (edge.go): on an edge a client's write
 // into a local or federated repository other than artifactory-edge-uploads
 // is a 403.
+// P23 FND-03 (#2763) reserves the folder .evidence at the root of a local or
+// federated repository (evidence.go). EvidenceGate refuses a client's write
+// to it with 7.x's 403, asked wherever EdgeGate is and again of every path a
+// write chooses for itself: an archive's entries, a transfer's planned
+// destinations, the path a format admits, a worker's modifiedRepoPath, a
+// trash restore's destinations and an archive restore's records. A
+// federated member's change passes; a release bundle write does not. A
+// client's delete, copy, move or recursive property change of a whole
+// repository passes the folder over, and Resolve returns its paths without
+// asking the format. PutEvidence, OpenEvidence, SetEvidenceProperties and
+// DeleteEvidence are the writes behind artifacts/api.EvidenceFiles: no
+// hook, gate, event or trash can, and a report to the item feed.
+// EvidenceSubject and LocateEvidenceSubject find the file evidence is about.
 //
 // # Testing
 //
@@ -168,4 +181,9 @@
 //     and exempt.
 //   - snapshot_parity_test.go (package item_test): the item service's
 //     non-unique snapshot rule matches the Maven slice's.
+//   - evidence_test.go: the evidence gate's matrix; every client write
+//     refused with nothing stored, begun or reported; the paths a format, a
+//     worker and an archive restore choose; a whole repository deleted,
+//     copied and moved around the folder; and the port's writes, refusals,
+//     faults and subject lookups.
 package item

@@ -124,3 +124,18 @@ Feature: Storage API: item information, listings and properties
     Then the JSON field "properties.env" equals "[prod]"
     When I GET "/artifactory/api/storage/props-local/dir/a.txt?properties=team" as admin
     Then the response status is 404
+
+  Scenario: The .evidence folder at a repository's root is read-only
+    When I PUT "/artifactory/props-local/.evidence/aa/forged.json" as admin with body:
+      """
+      {"forged": true}
+      """
+    Then the response status is 403
+    And the response body contains "The .evidence directory is read-only: skipping the operation on: 'props-local/.evidence/'"
+    When I GET "/artifactory/props-local/.evidence/aa/forged.json" as admin
+    Then the response status is 404
+    When I PUT "/artifactory/props-local/dir/.evidence/ordinary.json" as admin with body:
+      """
+      {"ordinary": true}
+      """
+    Then the response status is 201

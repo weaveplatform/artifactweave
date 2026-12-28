@@ -17,12 +17,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/app"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/test/server/support"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
@@ -95,7 +97,7 @@ func TestAccSinglePushTargetProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal("listen on owned target loopback")
 	}
-	server := &http.Server{Handler: pushRuntimeRouter(runtime), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{Handler: pushTargetRouter(runtime), ReadHeaderTimeout: 5 * time.Second}
 	served := make(chan error, 1)
 	go func() { served <- server.Serve(listener) }()
 	if _, err := fmt.Fprintln(os.Stdout, pushProcessReady+"http://"+listener.Addr().String()); err != nil {
@@ -110,6 +112,41 @@ func TestAccSinglePushTargetProcess(t *testing.T) {
 	if err := <-served; !errors.Is(err, http.ErrServerClosed) {
 		t.Error("target server terminated unexpectedly")
 	}
+}
+
+// pushEvidenceFixture is the route of the target process that stores an
+// evidence file, at pushEvidenceFixture/<repository>/<path>. The target is
+// another process, so its owner cannot call the evidence files port, and
+// no client request writes that folder.
+const pushEvidenceFixture = "/fixture/evidence/"
+
+// pushTargetRouter is the target's production router, with the fixture's
+// evidence route beside it. The production router sees every other request
+// as it arrived: it is not mounted below another router, which would route
+// an escaped path by its decoded form.
+func pushTargetRouter(runtime *app.Runtime) http.Handler {
+	production := pushRuntimeRouter(runtime)
+	fixture := chi.NewRouter()
+	fixture.Put(pushEvidenceFixture+"{repository}/*", func(w http.ResponseWriter, r *http.Request) {
+		content, err := io.ReadAll(r.Body)
+		if err == nil {
+			err = runtime.Artifacts.API().EvidenceFiles.Put(r.Context(), artifactsapi.EvidenceFile{
+				Repository: chi.URLParam(r, "repository"), Path: chi.URLParam(r, "*"), Content: content, CreatedBy: "evidence",
+			})
+		}
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, pushEvidenceFixture) {
+			fixture.ServeHTTP(w, r)
+			return
+		}
+		production.ServeHTTP(w, r)
+	})
 }
 
 func pushRuntimeRouter(runtime *app.Runtime) http.Handler {

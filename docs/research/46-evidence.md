@@ -60,6 +60,11 @@ All **Captured**, from one release bundle promotion, which creates one record.
 - 30 seconds after the bundle version was deleted, the record was gone from the by-id
   read (404) and the search. An empty `.evidence/<A>` folder remained.
 
+What artifactweave makes of the folder, including each write it refuses and what it does
+where 7.x was not captured, is in
+[research 15, § 2.2](15-data-model.md#22-item-artifactory-artifacts-storage-api), "The
+reserved `.evidence` folder".
+
 ## REST reads
 
 | Request | Captured answer |

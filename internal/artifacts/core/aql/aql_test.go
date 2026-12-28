@@ -243,6 +243,8 @@ func TestUnitCompile(t *testing.T) {
 		"NOT EXISTS (SELECT 1 FROM item_properties p WHERE p.item_id = items.id AND p.key = ? " +
 		"AND p.value = ?) AND EXISTS (SELECT 1 FROM item_properties p WHERE p.item_id = items.id) " +
 		"AND items.created_at > ? AND items.size > ? AND items.type = ?)"
+	// Every items search also leaves the evidence folder out.
+	wantWhere = "(" + wantWhere + ") AND " + evidenceExcluded
 	if lite.Where != wantWhere {
 		t.Fatalf("where:\n%s\nwant\n%s", lite.Where, wantWhere)
 	}
@@ -270,7 +272,7 @@ func TestUnitCompile(t *testing.T) {
 	}
 	// Without criteria the compiler still writes a valid WHERE; a nil
 	// criteria tree only comes from hand-built queries.
-	if c, _ := (&Query{}).Compile(SQLite, Options{Max: 5}); c.Where != "1=1" ||
+	if c, _ := (&Query{}).Compile(SQLite, Options{Max: 5}); c.Where != "(1=1) AND "+evidenceExcluded ||
 		c.Tail != " ORDER BY items.id ASC LIMIT ? OFFSET ?" {
 		t.Fatalf("empty query %+v", c)
 	}
@@ -305,7 +307,7 @@ func TestUnitMatchEdges(t *testing.T) {
 		t.Fatal(`type $ne "any" matched`)
 	}
 	c, _ := q.Compile(SQLite, Options{})
-	if c.Where != "(1=0)" {
+	if c.Where != "((1=0)) AND "+evidenceExcluded {
 		t.Fatalf("where %s", c.Where)
 	}
 }

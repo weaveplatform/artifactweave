@@ -322,6 +322,42 @@ Guide](https://jfrog.com/help/r/artifactory-artifactory-garbage-collection))
 ([decision 0010](decisions/0010-retention-trash-and-gc.md#artifactory-7x-check),
 [#490](https://github.com/weaveplatform/artifactweave/issues/490)).
 
+**The reserved `.evidence` folder.** The folder `.evidence` at the root of a local or
+federated repository belongs to the server, which keeps its evidence files there
+([research 46](46-evidence.md#storage-and-generated-evidence)). Only that folder is
+reserved: `libs/.evidence/x` and `.Evidence/x` are ordinary paths, and a remote repository's
+cache keeps whatever `.evidence` its upstream served.
+
+- **Reads are ordinary.** A download, the storage API's item information and the folder
+  listings answer as for any path, with the path's own Read permission (captured for the
+  download, the information and the listing). The format's download resolver is not asked
+  about an evidence path [I]. Storage totals count the files.
+- **No client request writes it.** An upload, a checksum deploy, a folder creation, a
+  checksum sidecar, a property or statistics change, an exploded archive or one of its
+  entries, a delete, a trash restore, an archive restore, the target of a copy or move and
+  the source of a move answer 403 `The .evidence directory is read-only: skipping the
+  operation on: '<repo>/.evidence/'` (captured for `PUT`; the same answer for the other
+  writes is [I]). The check is made on the path written, which a format, a layout
+  translation, a folder's name or a worker's `modifiedRepoPath` may choose, and one refused
+  path fails the whole request with nothing stored. A release bundle write is refused too
+  [I]; a federated member's change is applied, since the member that made it was the server.
+  Copying a file out of the folder is a read and is allowed [I].
+- **A whole repository's operations pass it over [I].** A delete, copy or move of a
+  repository's root, and a recursive property change on it, act on everything else and
+  leave the folder as it was; nothing of it reaches the destination or the trash can.
+  Deleting the repository itself removes it with everything else.
+- **No search finds it.** AQL, the property, name, checksum, pattern, date and usage
+  searches, cleanup and archive selection and the walks that rebuild package indexes never
+  return an item of the folder, an administrator's query that names the path included
+  (captured for AQL; the rest [I]). A build's promotion and the delete of its artifacts
+  pass over a file there that has an artifact's checksum and build properties [I].
+- **Push replication carries none of it [I]** (7.x documents none): the source lists no
+  evidence path, and a `syncDeletes` run leaves the target's own. A federated repository's
+  members do exchange it, in the stream and in a full synchronisation.
+- **Files a client stored there before the folder was reserved** stay where they are and
+  stay readable. They become read-only to clients and leave every search result, as the
+  server's own files do; an administrator who wants one elsewhere copies it out.
+
 ### 2.3 Search results (`artifactory-searches-api`)
 
 All GET searches return a `results` array of small records whose `uri` is the storage API

@@ -272,6 +272,9 @@ func (s *Service) Annotate(
 	if err := s.EdgeGate(ctx, c, it.Cached); err != nil {
 		return err
 	}
+	if err := s.EvidenceGate(ctx, c, it.Cached, it.FullPath()); err != nil {
+		return err
+	}
 	return s.annotate(ctx, c, it, set, remove, true)
 }
 
@@ -323,6 +326,12 @@ func (s *Service) annotate(
 // virtual, reads: the format's resolution of it, or d.Path itself. The
 // derived work the format owes that path is done first (EnsureFresh).
 func (s *Service) Resolve(ctx context.Context, c repo.Config, d format.Download) (string, error) {
+	// An evidence file is read at the path it was written to: a format's
+	// resolver knows nothing of the folder and could rewrite the path to
+	// one of its own, and the format owes it no derived work.
+	if ReservesEvidence(c, d.Cached) && artapi.IsEvidencePath(d.Path) {
+		return strings.Trim(d.Path, "/"), nil
+	}
 	h := s.format(c.PackageType)
 	out := d.Path
 	if r, ok := h.(format.Resolver); ok {
