@@ -24,6 +24,10 @@ const (
 	SourceDuplicate = "duplicate"
 	// SourceUnpublished: the product has no reference family at all.
 	SourceUnpublished = "unpublished"
+	// SourceWithdrawn: JFrog took down the family's index and the pages of
+	// every operation in Operations, and no other family gives them. It is
+	// for a verified withdrawal, never for a family a crawl could not read.
+	SourceWithdrawn = "withdrawn"
 )
 
 // Sources is the committed source catalogue, api/oracle-sources.json: every
@@ -52,7 +56,11 @@ type Source struct {
 	Reference string `json:"reference,omitempty"`
 	// Phases are the plan phases that own the family's operations.
 	Phases []string `json:"phases,omitempty"`
+	// Operations are the keys a withdrawn row's family held, in ascending
+	// order, so CheckWithdrawn can tell when JFrog publishes one again.
+	Operations []string `json:"operations,omitempty"`
 	// Checked is the date of the fetch or page read the row's facts come from.
+	// For a withdrawn row it is the day the withdrawal was verified.
 	Checked string `json:"checked"`
 }
 
@@ -110,22 +118,52 @@ func (s Sources) Indexes(status string) []string {
 	return out
 }
 
-// Catalogued returns the index URL of every row that has one, whatever its
-// status: what CheckListed compares the docs site's list with.
+// Catalogued returns the index URL of every row that has one, except the
+// withdrawn rows: what CheckListed compares the docs site's list with. A
+// withdrawn family the site lists again must fail that check, because
+// nothing fetches it.
 func (s Sources) Catalogued() []string {
 	var out []string
 	for _, row := range s.Sources {
-		if row.Index != "" {
+		if row.Index != "" && row.Status != SourceWithdrawn {
 			out = append(out, row.Index)
 		}
 	}
 	return out
 }
 
+// ErrWithdrawnOperation is wrapped once for each operation of a withdrawn
+// row that the crawl found again.
+var ErrWithdrawnOperation = errors.New(
+	"specoracle: JFrog documents an operation the source catalogue records as withdrawn",
+)
+
+// CheckWithdrawn returns an error for each operation of a withdrawn row that
+// theirs, the loaded crawl, holds in any family. CheckListed sees only the
+// family's own index, and JFrog may republish the page in another family. An
+// operation our specs define would then match again without a word, and the
+// row would go on saying it is gone.
+func (s Sources) CheckWithdrawn(theirs Oracle) error {
+	var errs []error
+	for _, row := range s.Sources {
+		if row.Status != SourceWithdrawn {
+			continue
+		}
+		for _, key := range row.Operations {
+			if op, ok := theirs.Ops[key]; ok {
+				errs = append(errs, fmt.Errorf("%w: %s of source %s is in family %s",
+					ErrWithdrawnOperation, key, row.Slug, op.Family))
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
 var (
 	errSourceOrder    = errors.New("is not after the row before it; rows are in ascending byte order")
 	errSourceRepeated = errors.New("is repeated")
 	errSourceValue    = errors.New("is not allowed")
+	errSourceRequired = errors.New("is required for a withdrawn row")
 )
 
 func (s Sources) check() error {
@@ -163,7 +201,7 @@ func (s Sources) check() error {
 
 func (row Source) check() error {
 	switch row.Status {
-	case SourceFetched, SourceProseOnly, SourceDuplicate, SourceUnpublished:
+	case SourceFetched, SourceProseOnly, SourceDuplicate, SourceUnpublished, SourceWithdrawn:
 	default:
 		return fmt.Errorf("status %q %w", row.Status, errSourceValue)
 	}
@@ -172,6 +210,9 @@ func (row Source) check() error {
 		return fmt.Errorf("checked %q %w: want YYYY-MM-DD", row.Checked, errSourceValue)
 	}
 	if err := checkPhases(row.Phases); err != nil {
+		return err
+	}
+	if err := row.checkWithdrawal(); err != nil {
 		return err
 	}
 	if !sourceProject.MatchString(row.Project) {
@@ -186,6 +227,36 @@ func (row Source) check() error {
 	if want := indexProject(row.Index); row.Project != want {
 		return fmt.Errorf("project %q %w: its index %s is in the project %q",
 			row.Project, errSourceValue, row.Index, want)
+	}
+	return nil
+}
+
+func (row Source) checkWithdrawal() error {
+	if row.Status != SourceWithdrawn {
+		if len(row.Operations) != 0 {
+			return fmt.Errorf("operations %w: the status is %s", errSourceValue, row.Status)
+		}
+		return nil
+	}
+	switch {
+	case row.Index == "":
+		return fmt.Errorf("index %w", errSourceRequired)
+	case row.Reason == "":
+		return fmt.Errorf("reason %w", errSourceRequired)
+	case len(row.Operations) == 0:
+		return fmt.Errorf("operations %w", errSourceRequired)
+	}
+	for i, key := range row.Operations {
+		// A key in any other form matches no crawled operation, so
+		// CheckWithdrawn would pass over its return.
+		method, path, _ := strings.Cut(key, " ")
+		if !isMethod(strings.ToLower(method)) || method != strings.ToUpper(method) ||
+			!strings.HasPrefix(path, "/") || path != NormalisePath(path) {
+			return fmt.Errorf("operation %q %w: want a key of the inventory", key, errSourceValue)
+		}
+		if i > 0 && key <= row.Operations[i-1] {
+			return fmt.Errorf("operation %q %w", key, errSourceOrder)
+		}
 	}
 	return nil
 }

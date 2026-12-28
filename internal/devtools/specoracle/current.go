@@ -24,7 +24,13 @@ var (
 	readmeHandle     = regexp.MustCompile(`^@administration/v([a-zA-Z0-9._-]+)#([a-zA-Z0-9_-]+)$`)
 )
 
-type currentFamilySource struct{ page, schema, title string }
+// currentFamilySource pins one publication. title is what the current page's
+// schema calls itself and definition what the registry's full definition does.
+// They differ for Groups: by 2026-12-28 JFrog had retitled that definition to
+// the REST APIs family's name while its pages kept the old title (#2788). The
+// definition's title alone therefore proves little; the page's handle, schema
+// file and operation ID, and the operations its sidebar lists, still must match.
+type currentFamilySource struct{ page, schema, title, definition string }
 
 // These are evidenced current publications, not guessed replacements for any
 // failed index. Resolve the live handle each time; registry IDs may change.
@@ -33,10 +39,20 @@ type currentFamilySource struct{ page, schema, title string }
 // artifactory-system-api.yaml to artifactory-system-openapi.yml by
 // 2026-12-07, keeping its title, registry ID and operations (#2270).
 var currentFamilySources = map[string]currentFamilySource{
-	groupsFamily: {"groups", "groups-openapi.yml", "JFrog Platform - Groups API"},
-	"administration-jfrog-platform-artifactory-system-api": {"getclusterlocks", "artifactory-system-openapi.yml", "JFrog Platform - Artifactory System API"},
-	"administration-jfrog-platform-aws-iam-api":            {"getawsiamrole", "aws-iam-openapi.yml", "JFrog Platform - AWS IAM API"},
-	"administration-jfrog-platform-access-federation-api":  {"getallaccessfederations", "federation-openapi.yml", "JFrog Platform - Access Federation API"},
+	groupsFamily: {"groups", "groups-openapi.yml", "JFrog Platform - Groups API", "JFrog Platform REST APIs"},
+	"administration-jfrog-platform-artifactory-system-api": {
+		"getclusterlocks",
+		"artifactory-system-openapi.yml",
+		"JFrog Platform - Artifactory System API",
+		"JFrog Platform - Artifactory System API",
+	},
+	"administration-jfrog-platform-aws-iam-api": {"getawsiamrole", "aws-iam-openapi.yml", "JFrog Platform - AWS IAM API", "JFrog Platform - AWS IAM API"},
+	"administration-jfrog-platform-access-federation-api": {
+		"getallaccessfederations",
+		"federation-openapi.yml",
+		"JFrog Platform - Access Federation API",
+		"JFrog Platform - Access Federation API",
+	},
 }
 
 type readmePage struct {
@@ -105,7 +121,7 @@ func (f *fetcher) fetchCurrentFamily(ctx context.Context, rec FamilyRecord, sour
 		rec.Error += "; current definition: " + err.Error()
 		return rec, nil
 	}
-	rec.Source, rec.Section, rec.Discovery = registry, source.title, pageURL
+	rec.Source, rec.Section, rec.Discovery = registry, source.definition, pageURL
 	entry := ManifestEntry{Index: rec.Index, Family: rec.Family, Title: rec.Section, URL: registry, Status: status, Canonical: true}
 	entry.File = rec.Family + "/definition.json"
 	sum := sha256.Sum256(body)
@@ -164,7 +180,7 @@ func verifyCurrentFamily(body []byte, source currentFamilySource, endorsement re
 	}
 	info, _ := doc["info"].(map[string]any)
 	version, _ := doc["openapi"].(string)
-	if info["title"] != source.title || !strings.HasPrefix(version, "3.") {
+	if info["title"] != source.definition || !strings.HasPrefix(version, "3.") {
 		return errCurrentSource
 	}
 	o := Oracle{Ops: map[string]Operation{}}
