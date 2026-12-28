@@ -73,6 +73,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/configuration"
 	configurationhttp "github.com/weaveplatform/artifactweave/internal/configuration/adapters/http"
 	configapi "github.com/weaveplatform/artifactweave/internal/configuration/api"
+	evidencehttp "github.com/weaveplatform/artifactweave/internal/evidence/adapters/http"
 	"github.com/weaveplatform/artifactweave/internal/federation"
 	federationhttp "github.com/weaveplatform/artifactweave/internal/federation/adapters/http"
 	federationpeer "github.com/weaveplatform/artifactweave/internal/federation/adapters/peer"
@@ -91,6 +92,7 @@ import (
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
 	distributiongen "github.com/weaveplatform/artifactweave/internal/platform/gen/distribution"
 	eventgen "github.com/weaveplatform/artifactweave/internal/platform/gen/event"
+	evidencegen "github.com/weaveplatform/artifactweave/internal/platform/gen/evidence"
 	gridgen "github.com/weaveplatform/artifactweave/internal/platform/gen/grid"
 	"github.com/weaveplatform/artifactweave/internal/platform/gen/operations"
 	peergen "github.com/weaveplatform/artifactweave/internal/platform/gen/peer"
@@ -949,9 +951,11 @@ func NewRouter(cfg RouterConfig) http.Handler {
 
 		HTTPSSOTrustedProxies: httpSSOCount(cfg), HTTPSSOChanged: cfg.HTTPSSO.Invalidate,
 	})
-	// The artifacts repositories collection, and access's key pairs.
+	// The artifacts repositories collection, access's key pairs, and
+	// evidence's configuration.
 	slashes := artifactshttp.SlashCollections()
 	maps.Copy(slashes, accesshttp.SlashCollections())
+	maps.Copy(slashes, evidencehttp.SlashCollections())
 	// The registry exists before the middleware, whose challenge it writes.
 	registry := newRegistry(cfg, kit)
 	dockerOps.Registry = registry
@@ -1115,13 +1119,13 @@ func NewRouter(cfg RouterConfig) http.Handler {
 
 	// Products artifactweave does not implement. 501 names the product;
 	// Mission Control is a plain 404 because clients treat an absent service
-	// as "not installed" (research 10). Distribution, Workers, federation and
-	// topology are in scope (research 16): they have specs, and every
-	// operation is routed individually below, answering 501 until built.
+	// as "not installed" (research 10). Distribution, Workers, federation,
+	// topology (research 16) and Evidence (research 46) are in scope: they
+	// have specs, and every operation is routed individually below,
+	// answering 501 until built, so a path none of them names is a 404.
 	r.HandleFunc("/xray/*", notSupported("Xray"))
 	r.HandleFunc("/lifecycle/*", notSupported("Release Lifecycle Management"))
 	r.HandleFunc("/apptrust/*", notSupported("AppTrust"))
-	r.HandleFunc("/evidence/*", notSupported("Evidence"))
 	r.HandleFunc("/mc/*", notFound)
 
 	// Generated strict servers, one per spec, each under its service prefix
@@ -1251,6 +1255,22 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				ErrorHandlerFunc: middleware.BindingError(http.StatusBadRequest),
 			},
 		)
+		// The two system reads are served; prepare, read by id and search
+		// keep their generated 501, and the six operations whose path
+		// parameter spans segments get theirs from registerHandwrittenStubs,
+		// each until its own P23 ticket.
+		evidenceOpts := evidencegen.StrictHTTPServerOptions{
+			RequestErrorHandlerFunc:  middleware.BindingError(http.StatusBadRequest),
+			ResponseErrorHandlerFunc: middleware.BindingError(http.StatusInternalServerError),
+		}
+		evidencegen.HandlerWithOptions(
+			evidencegen.NewStrictHandlerWithOptions(evidenceService{}, keyed.evidence(), evidenceOpts),
+			evidencegen.ChiServerOptions{
+				BaseURL:          "/evidence",
+				BaseRouter:       g,
+				ErrorHandlerFunc: middleware.BindingError(http.StatusBadRequest),
+			},
+		)
 		// artifactweave's own peer protocol (decision 0021), beside the
 		// JFrog prefixes and outside the parity oracle; peerGuard verifies
 		// every request first. Every operation is served: /pair and
@@ -1339,9 +1359,10 @@ func redactLoggedPath(path string) string {
 // skipped before the skips the caller adds, the registry decides where a
 // registry token is good and which paths challenge anonymous requests,
 // npm's configuration operations keep their credential, Access's, the
-// system's and Distribution's token public routes answer anyone, and the
+// system's and Distribution's token public routes answer anyone, the
 // Workers probes skip authentication as Access's probes, mounted outside
-// it, do.
+// it, do, and so does Evidence's version read, which 7.x answers without
+// credentials.
 func newAuthnOptions(
 	a *authn.Authenticator,
 	st accesshttp.Store,
@@ -1354,11 +1375,14 @@ func newAuthnOptions(
 	maps.Copy(public, operationshttp.HealthPublicRoutes())
 	maps.Copy(public, releaseshttp.PublicRoutes())
 	return accesshttp.AuthnOptions{
-		Auth:               a,
-		Store:              st,
-		Authorizer:         authorizer,
-		SelfAuthenticated:  artifactshttp.SelfAuthenticated(),
-		Skip:               append([]func(*http.Request) bool{npmhttp.NPMUserRequest, workershttp.ProbeRequest}, skip...),
+		Auth:              a,
+		Store:             st,
+		Authorizer:        authorizer,
+		SelfAuthenticated: artifactshttp.SelfAuthenticated(),
+		Skip: append(
+			[]func(*http.Request) bool{npmhttp.NPMUserRequest, workershttp.ProbeRequest, evidencehttp.VersionRequest},
+			skip...,
+		),
 		RegistryPath:       dockerhttp.IsRegistryPath,
 		ChallengeAnonymous: dockerhttp.ChallengesAnonymous,
 		CredentialKeepers: []func(context.Context, *http.Request, kernel.Principal) context.Context{
@@ -1673,6 +1697,9 @@ var errorProfileRules = []httpkit.ProfileRule{
 	{Match: pathPrefix("/distribution/"), Profile: apierror.ProfileJFrogDistribution},
 	{Match: pathPrefix("/pfed/"), Profile: apierror.ProfilePlatformFederation},
 	{Match: pathPrefix("/grid/"), Profile: apierror.ProfileGrid},
+	// Evidence errors carry a message and no status (research 46, "REST
+	// reads"); jf prints the body.
+	{Match: pathPrefix("/evidence/"), Profile: apierror.ProfileEvidence},
 	// The peer API takes the same flat envelope as /grid: a symbolic code
 	// that peers branch on, which /pfed's integer code would only repeat
 	// from the status. The spec's ErrorResponse records it.
@@ -1750,7 +1777,7 @@ func pathPrefix(prefixes ...string) func(path string) bool {
 }
 
 // notSupported answers for JFrog products artifactweave deliberately does not
-// implement (Xray, Lifecycle, AppTrust, Evidence, Workers, Federation). 501 with
+// implement (Xray, Lifecycle, AppTrust). 501 with
 // a product name tells a Terraform or jf user the feature is absent, not broken
 // (research 10).
 func notSupported(product string) http.HandlerFunc {
@@ -1928,6 +1955,20 @@ type (
 		status  federationpeer.StatusServer
 	}
 )
+
+// evidenceStubs keeps the generated 501 for the Evidence operations later
+// P23 tickets serve; its extra depth lets EvidenceAPI's handlers win
+// promotion.
+type evidenceStubs struct {
+	evidencegen.UnimplementedStrict
+}
+
+// evidenceService is /evidence: the evidence module's operations over the
+// stubs.
+type evidenceService struct {
+	evidencehttp.EvidenceAPI
+	evidenceStubs
+}
 
 // gridStubs keeps the generated 501 for the Grid operations later P14
 // tickets serve; its extra depth lets GridAPI's handlers win promotion.
@@ -2198,6 +2239,7 @@ var (
 	_ workergen.StrictServerInterface       = workerService{WorkersAPI: &workershttp.WorkersAPI{}}
 	_ pfedgen.StrictServerInterface         = pfedService{}
 	_ gridgen.StrictServerInterface         = gridService{}
+	_ evidencegen.StrictServerInterface     = evidenceService{}
 	_ peergen.StrictServerInterface         = peerService{}
 )
 

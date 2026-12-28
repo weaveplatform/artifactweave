@@ -50,7 +50,9 @@
 // TestAccSpecParity does not compare. P20 added oracle-sources.json, the
 // parity test's check that it covers every family the docs site lists, and
 // moved every document from OpenAPI 3.0.3 to
-// 3.1.0 (#2543), which TestUnitSpecsDeclareOpenAPI31 holds.
+// 3.1.0 (#2543), which TestUnitSpecsDeclareOpenAPI31 holds. P23 added
+// evidence.openapi.yaml (#2761), the Evidence service's nine documented
+// operations and the two reads JFrog's reference omits.
 //
 // # Testing
 //

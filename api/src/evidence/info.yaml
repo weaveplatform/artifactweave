@@ -1,0 +1,13 @@
+openapi: 3.1.0
+info:
+  title: Evidence REST API
+  version: 0.1.0
+  description: >-
+    The evidence surface: signed statements attached to artifacts, packages, builds and entities, their
+    preparation, search and revocation, served under /evidence.
+servers:
+  - url: /evidence
+    description: The evidence service prefix on the single listener.
+tags:
+  - name: handwritten
+    description: Marker tag. Operations with this tag are implemented by hand and excluded from generation.

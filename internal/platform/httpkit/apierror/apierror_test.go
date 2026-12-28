@@ -491,3 +491,63 @@ func TestUnitSCIMProfile(t *testing.T) {
 		t.Errorf("headers %v, want the Basic challenge and Retry-After: 7", rec.Header())
 	}
 }
+
+// TestUnitEvidenceProfile: ProfileEvidence writes the Evidence service's
+// envelope, a message with no status (research 46, "REST reads"). Only a 503
+// that names a code of its own carries it, as the documented
+// REVOCATION_NOT_PROPAGATED does: the status's own symbol, which New gives
+// the request limiter's 503, and a code on any other status are left out.
+// A detail is never sent, and the 401 keeps the challenge.
+func TestUnitEvidenceProfile(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{
+			"a 404 is its message", New(http.StatusNotFound, "evidence not found: abc"),
+			`{"errors":[{"message":"evidence not found: abc"}]}`,
+		},
+		{"a 501 is its message", ErrNotImplemented, `{"errors":[{"message":"not implemented by artifactweave yet"}]}`},
+		{
+			"a 503 with its own code carries it",
+			&Error{Status: http.StatusServiceUnavailable, Code: "REVOCATION_NOT_PROPAGATED", Message: "retry"},
+			`{"errors":[{"code":"REVOCATION_NOT_PROPAGATED","message":"retry"}]}`,
+		},
+		{
+			"a 503 with the status's symbol carries none", New(http.StatusServiceUnavailable, "busy"),
+			`{"errors":[{"message":"busy"}]}`,
+		},
+		{
+			"a 503 without a code carries none", &Error{Status: http.StatusServiceUnavailable, Message: "busy"},
+			`{"errors":[{"message":"busy"}]}`,
+		},
+		{
+			"a code on another status is left out",
+			&Error{Status: http.StatusConflict, Code: "REVOCATION_NOT_PROPAGATED", Message: "exists"},
+			`{"errors":[{"message":"exists"}]}`,
+		},
+		{
+			"a detail is never sent",
+			&Error{Status: http.StatusBadRequest, Message: "bad", Detail: []string{"field"}},
+			`{"errors":[{"message":"bad"}]}`,
+		},
+		{"any other error is a 500", errors.New("store: disk"), `{"errors":[{"message":"internal error"}]}`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			Write(rec, ProfileEvidence, c.err)
+			if got := rec.Header().Get("Content-Type"); got != "application/json" {
+				t.Errorf("Content-Type %q, want application/json", got)
+			}
+			if got := strings.TrimSpace(rec.Body.String()); got != c.want {
+				t.Errorf("body %s, want %s", got, c.want)
+			}
+		})
+	}
+	rec := httptest.NewRecorder()
+	Write(rec, ProfileEvidence, New(http.StatusUnauthorized, "Authentication is required"))
+	if rec.Code != http.StatusUnauthorized || rec.Header().Get("WWW-Authenticate") != BasicChallenge {
+		t.Errorf("%d %v, want 401 with the Basic challenge", rec.Code, rec.Header())
+	}
+}

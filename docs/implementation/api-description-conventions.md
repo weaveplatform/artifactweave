@@ -3,8 +3,8 @@
 The editable fragments in `api/src/<service>/*.yaml` are the API source of truth for
 the management surface (decision
 [0002](../research/decisions/0002-spec-first-flat-crud-handwritten-item-paths.md)).
-The service families are `artifactory`, `access`, `event`, `distribution`, `grid`,
-`pfed` and `worker`, and `peer`, the peer API of decision
+The service families are `artifactory`, `access`, `event`, `distribution`, `evidence`,
+`grid`, `pfed` and `worker`, and `peer`, the peer API of decision
 [0021](../research/decisions/0021-peer-trust-and-sync-protocol.md); `make generate` first
 bundles each into `api/<service>.openapi.yaml`. The peer API has no JFrog counterpart, so
 its descriptions are written from that decision with no oracle page, and its operations
