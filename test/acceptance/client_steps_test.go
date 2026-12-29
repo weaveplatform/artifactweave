@@ -532,7 +532,8 @@ func (w *world) setGoProxy(proxy string) error {
 
 // runGo runs the runner's go command against the scenario's proxy, with
 // every cache under the scenario's files and nothing reaching the public
-// checksum database or a newer toolchain.
+// checksum database or a newer toolchain. Modules are verified only in a
+// scenario with a checksum database of its own.
 func (w *world) runGo(args string) error { return w.runGoIn(args, "") }
 
 // runGoIn runs the go command in a directory of the scenario's files, such
@@ -559,6 +560,9 @@ func (w *world) runGoIn(args, sub string) error {
 		"GOMODCACHE="+filepath.Join(cache, "mod"),
 		"GOCACHE="+filepath.Join(cache, "build"),
 	)
+	if w.goSumDB != nil {
+		cmd.Env = append(cmd.Env, "GONOSUMDB=", "GOSUMDB="+w.goSumDB.key)
+	}
 	if w.tlsCA != "" {
 		cmd.Env = append(cmd.Env, "SSL_CERT_FILE="+w.tlsCA)
 	}

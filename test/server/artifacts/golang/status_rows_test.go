@@ -30,10 +30,9 @@ const (
 	goLatest     = "GET " + goBase + "{repoKey}/{module}/@latest"
 	goLatestHead = "HEAD " + goBase + "{repoKey}/{module}/@latest"
 	goLatestInfo = "GET " + goBase + "{repoKey}/{module}/@v/latest.info"
-	// goSumDB is the checksum database's 404, answered before
-	// authentication. It is no route the guards hold to the matrix, which
-	// answers credentials that do not verify 401 everywhere.
-	goSumDB = "GET " + goBase + "{repoKey}/sumdb/*"
+	// goSumDB is the checksum database proxy.
+	goSumDB     = "GET " + goBase + "{repoKey}/sumdb/*"
+	goSumDBHead = "HEAD " + goBase + "{repoKey}/sumdb/*"
 	// goPut is jf go-publish's deploy of a version's .zip, .mod or .info
 	// (#274).
 	goPut = "PUT " + goBase + "{repoKey}/{module}/@v/{version}.{ext}"
@@ -75,7 +74,7 @@ var goStatusPart = statusPart{
 	handwritten: map[string]bool{
 		goList: true, goListHead: true, goInfo: true, goInfoHead: true, goMod: true,
 		goModHead: true, goZip: true, goZipHead: true, goLatest: true, goLatestHead: true,
-		goLatestInfo: true, goPut: true,
+		goLatestInfo: true, goPut: true, goSumDB: true, goSumDBHead: true,
 	},
 	seed: func(t *testing.T, db harness.Store, blobs blob.Store) {
 		t.Helper()
@@ -92,7 +91,7 @@ var goStatusPart = statusPart{
 func goStatusRows() []statusCase {
 	m := goBase + "go-local/" + goModule
 	v := m + "/@v/"
-	sumdb := goBase + "go-local/sumdb/sum.golang.org/supported"
+	sumdb := goBase + "go-remote/" + sumDBSupported
 	return []statusCase{
 		{goList, v + "list", "admin", "", 200},
 		// A caller who may read no version finds none.
@@ -154,14 +153,23 @@ func goStatusRows() []statusCase {
 			405,
 		},
 
-		// The checksum database is 404 before authentication, to anyone
-		// and whatever they present, so the go command consults
-		// sum.golang.org itself (decision 0035).
-		{goSumDB, sumdb, "", "", 404},
+		// The checksum database is authenticated as a module read is. A
+		// repository that does not serve it, or that the caller may not
+		// read, is 404, so the go command consults sum.golang.org itself
+		// (decision 0035).
+		{goSumDB, sumdb, "admin", "", 200},
+		{goSumDB, sumdb, "", "", 401},
+		{goSumDB, sumdb, "forged", "", 401},
+		{goSumDB, sumdb, "expired", "", 401},
+		{goSumDB, sumdb, "user", "", 404},
 		{goSumDB, sumdb, "anonymous", "", 404},
-		{goSumDB, sumdb, "admin", "", 404},
-		{goSumDB, sumdb, "forged", "", 404},
-		{goSumDB, goBase + "missing/sumdb/sum.golang.org/lookup/x@v1.0.0", "", "", 404},
+		{goSumDB, goBase + "go-local/" + sumDBSupported, "admin", "", 404},
+		{goSumDB, goBase + "go-virtual/" + sumDBSupported, "admin", "", 404},
+		{goSumDB, goBase + "npm-local/" + sumDBSupported, "admin", "", 404},
+		{goSumDB, goBase + "missing/" + sumDBSupported, "admin", "", 404},
+		{goSumDB, goBase + "missing/" + sumDBSupported, "", "", 401},
+		{goSumDB, goBase + "go-remote/sumdb/other.example/supported", "admin", "", 404},
+		{goSumDBHead, sumdb, "admin", "", 200},
 	}
 }
 

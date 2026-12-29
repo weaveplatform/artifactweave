@@ -2213,8 +2213,8 @@ requires P26/P27. Independent client and signing work may land earlier.
 
 **Tasks**
 1. Complete npm ECDSA signing/key discovery and native signature verification (#362), npm
-   audit proxy/API behavior and VCS-backed module remotes. P23 owns Go checksum-database
-   proxying.
+   audit proxy/API behavior and VCS-backed module remotes. The Go checksum
+   database proxy was delivered in P23 (#2776).
 2. Inventory and implement remaining NuGet v2/client queries and private-index PyPI XML-RPC
    search, and capture/implement the legacy `/api/pypi/<repo>/packages/<path>` alias or
    prove its replacement and migration. Add native nuget.exe/JFrog/Chocolatey/PowerShell coverage, and resolve or retain

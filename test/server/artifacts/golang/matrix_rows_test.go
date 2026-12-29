@@ -33,6 +33,9 @@ var goMatrixPart = matrixPart{
 			row(goLatest, m+"/@latest", "", listsGo("go-local", file("v1.1.0.mod")), 200),
 			row(goLatestHead, m+"/@latest", "", listsGo("go-local", file("v1.1.0.mod")), 200),
 			row(goLatestInfo, v+"latest.info", "", listsGo("go-local", file("v1.1.0.mod")), 200),
+			// A remote the caller may not read answers as a missing one.
+			row(goSumDB, goBase+"go-remote/"+sumDBSupported, "", listsGo("go-remote", sumDBSupported), 200),
+			row(goSumDBHead, goBase+"go-remote/"+sumDBSupported, "", listsGo("go-remote", sumDBSupported), 200),
 		}, goPublishMatrixRows()...)
 	},
 }
@@ -48,6 +51,9 @@ func goPublishMatrixRows() []matrixRow {
 			holds("go-local", v+".info", api.ActionWrite), 201),
 	}
 }
+
+// sumDBSupported is the go command's probe for the checksum database.
+const sumDBSupported = "sumdb/sum.golang.org/supported"
 
 // listsGo: @v/list and @latest consider only the versions whose .mod the
 // caller may read, so a caller who may read none finds no module, 404,
