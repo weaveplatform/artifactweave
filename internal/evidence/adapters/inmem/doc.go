@@ -49,7 +49,8 @@
 // # Status
 //
 // Implemented P23: Store, New and the record store (FND-02, #2762); the
-// search's further filters and orders (EVD-04, #2772).
+// search's further filters and orders (EVD-04, #2772); Reactivate (EVD-05,
+// #2773).
 //
 // # Testing
 //

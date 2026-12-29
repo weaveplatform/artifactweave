@@ -390,6 +390,7 @@
     ],
     "internal/evidence/adapters/http": [
       "evidence_test.go",
+      "revoke_test.go",
       "search_test.go",
       "subject_test.go"
     ],
@@ -676,6 +677,7 @@
     "test/server/evidence": [
       "evidence_test.go",
       "module_test.go",
+      "revoke_test.go",
       "search_test.go",
       "subject_test.go"
     ],

@@ -4,7 +4,8 @@ Feature: Evidence
   jf compares with the least version a feature needs. Signed evidence is
   attached to a file and read back by the file's path, by a search of its
   repository and by its id, for as long as the file holds the content the
-  evidence is about. The documented operations that are not served yet are
+  evidence is about. Revoked evidence is kept and leaves the reads that do
+  not ask for it. The documented operations that are not served yet are
   specified and answer 501.
 
   Background:
@@ -91,6 +92,76 @@ Feature: Evidence
     Then the response status is 404
     And the JSON field "errors.0.message" equals "evidence not found: 0123abcd"
     And the JSON field "errors.0.status" does not exist
+
+  Scenario: Revoked evidence leaves every default read and comes back when it is posted again
+    When I PUT "/artifactory/api/repositories/evd-revoke" as admin with body:
+      """
+      {"rclass": "local", "packageType": "generic"}
+      """
+    Then the response status is 200
+    When I PUT "/artifactory/evd-revoke/app/app.txt" as admin with body:
+      """
+      the application
+      """
+    Then the response status is 201
+    And the JSON field "checksums.sha256" equals "59b33147eed775afbd220ad5c1d10dfd17c401cb664c3c05a2e877c208d45bfb"
+    # No trusted key signed it: it is stored, and not verified.
+    When I POST "/evidence/api/v1/subject/evd-revoke/app/app.txt" as admin with body:
+      """
+      {"payload":"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiNTliMzMxNDdlZWQ3NzVhZmJkMjIwYWQ1YzFkMTBkZmQxN2M0MDFjYjY2NGMzYzA1YTJlODc3YzIwOGQ0NWJmYiJ9fV0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL2V4YW1wbGUudGVzdC9hcHByb3ZhbC92MSIsInByZWRpY2F0ZSI6eyJhcHByb3ZlZCI6dHJ1ZX19","payloadType":"application/vnd.in-toto+json","signatures":[{"keyid":"nobody","sig":"c2ln"}]}
+      """
+    Then the response status is 201
+    And the JSON field "verified" equals "false"
+    And I keep the JSON field "id" of the response as "revoke-id"
+    And I keep the JSON field "name" of the response as "revoke-name"
+    When I DELETE "/evidence/api/v1/evidence/evd-revoke/app/app.txt/{revoke-name}" as admin
+    Then the response status is 204
+    When I GET "/evidence/api/v1/subject/evd-revoke/app/app.txt" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 0 entries
+    When I GET "/evidence/api/v1/evidence-search?repository_key=evd-revoke" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 0 entries
+    When I GET "/evidence/api/v1/evidence-by-id/{revoke-id}" as admin
+    Then the response status is 404
+    When I GET "/evidence/api/v1/evidence-by-id/{revoke-id}?include_revoked=true" as admin
+    Then the response status is 200
+    And the JSON field "revoked" equals "true"
+    And the JSON field "revoked_by" equals "admin"
+    And the JSON field "revoked_at" is not empty
+    When I GET "/evidence/api/v1/subject/evd-revoke/app/app.txt?include_revoked=true" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    # Again, and for a name that names nothing: the same answer.
+    When I DELETE "/evidence/api/v1/evidence/evd-revoke/app/app.txt/{revoke-name}" as admin
+    Then the response status is 204
+    When I DELETE "/evidence/api/v1/evidence/evd-revoke/app/app.txt/none.json" as admin
+    Then the response status is 204
+    When I DELETE "/evidence/api/v1/evidence/evd-revoke/none.json" as admin
+    Then the response status is 400
+    And the JSON field "errors.0.message" equals "the selector is not a repository key, a subject path and an evidence file name"
+    And the JSON field "errors.0.status" does not exist
+    When I DELETE "/evidence/api/v1/evidence/no-such-repository/app/app.txt/none.json" as admin
+    Then the response status is 404
+    And the JSON field "errors.0.message" equals "Repository no-such-repository not found"
+    # The same bytes again: the same record, active.
+    When I POST "/evidence/api/v1/subject/evd-revoke/app/app.txt" as admin with body:
+      """
+      {"payload":"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiNTliMzMxNDdlZWQ3NzVhZmJkMjIwYWQ1YzFkMTBkZmQxN2M0MDFjYjY2NGMzYzA1YTJlODc3YzIwOGQ0NWJmYiJ9fV0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL2V4YW1wbGUudGVzdC9hcHByb3ZhbC92MSIsInByZWRpY2F0ZSI6eyJhcHByb3ZlZCI6dHJ1ZX19","payloadType":"application/vnd.in-toto+json","signatures":[{"keyid":"nobody","sig":"c2ln"}]}
+      """
+    Then the response status is 201
+    And the JSON field "revoked" does not exist
+    When I GET "/evidence/api/v1/evidence-by-id/{revoke-id}" as admin
+    Then the response status is 200
+    And the JSON field "revoked" does not exist
+    When I GET "/evidence/api/v1/subject/evd-revoke/app/app.txt" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    When I POST "/evidence/api/v1/subject/evd-revoke/app/app.txt" as admin with body:
+      """
+      {"payload":"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiNTliMzMxNDdlZWQ3NzVhZmJkMjIwYWQ1YzFkMTBkZmQxN2M0MDFjYjY2NGMzYzA1YTJlODc3YzIwOGQ0NWJmYiJ9fV0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL2V4YW1wbGUudGVzdC9hcHByb3ZhbC92MSIsInByZWRpY2F0ZSI6eyJhcHByb3ZlZCI6dHJ1ZX19","payloadType":"application/vnd.in-toto+json","signatures":[{"keyid":"nobody","sig":"c2ln"}]}
+      """
+    Then the response status is 409
 
   @jf
   Scenario: jf evd create attaches evidence signed with an uploaded key

@@ -222,8 +222,6 @@ func TestAccEvidenceStubsIgnoreRequestBody(t *testing.T) {
 		for _, c := range []struct{ method, path, pattern string }{
 			{http.MethodPost, "/entity/artifact/example", "/entity/{type}/{id}"},
 			{http.MethodPost, "/entity/artifact/example/a/b.txt", "/entity/{type}/*"},
-			{http.MethodDelete, "/evidence/example", "/evidence/{selector}"},
-			{http.MethodDelete, "/evidence/example/a/b.txt", "/evidence/*"},
 			{http.MethodDelete, "/entity/artifact/example/e.json", "/entity/{type}/{id}/{evidenceName}"},
 			{http.MethodDelete, "/entity/artifact/example/a/b.txt/e.json", "/entity/{type}/{id}/*"},
 		} {

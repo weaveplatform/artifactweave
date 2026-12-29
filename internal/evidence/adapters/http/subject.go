@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -20,6 +21,8 @@ import (
 
 const (
 	subjectPrefix = "/evidence/api/v1/subject/"
+	// selectorPrefix is what a revocation's selector follows.
+	selectorPrefix = "/evidence/api/v1/evidence/"
 	// maxBody is the largest create request, FileSizeLimitMB in bytes.
 	maxBody = FileSizeLimitMB << 20
 )
@@ -34,6 +37,9 @@ func (a EvidenceAPI) RegisterRoutes(r chi.Router) {
 	for _, p := range httpkit.ChiPatterns(subjectPrefix + "{subjectRepoPath}") {
 		r.Get(p, a.GetEvidenceBySubject)
 		r.With(middleware.BodyLimit(maxBody)).Post(p, a.DeployEvidence)
+	}
+	for _, p := range httpkit.ChiPatterns(selectorPrefix + "{selector}") {
+		r.Delete(p, a.DeleteEvidence)
 	}
 }
 
@@ -58,6 +64,21 @@ func repoPath(r *http.Request, prefix string) (key, p string, err error) {
 		return "", "", httpkit.BadRequestf("the path is not a repository key and a path")
 	}
 	return key, p, nil
+}
+
+// selector splits what follows selectorPrefix in the request's path: the
+// first segment is the repository key, the last the evidence file's name
+// and what lies between the subject's path. Fewer than three segments
+// name no evidence [I]. Like repoPath it reads the decoded path.
+func selector(r *http.Request) (key, subject, name string, err error) {
+	key, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, selectorPrefix), "/")
+	if i := strings.LastIndex(rest, "/"); i >= 0 {
+		subject, name = strings.Trim(rest[:i], "/"), rest[i+1:]
+	}
+	if key == "" || subject == "" || name == "" {
+		return "", "", "", httpkit.BadRequestf("the selector is not a repository key, a subject path and an evidence file name")
+	}
+	return key, subject, name, nil
 }
 
 // boolQuery reads a query parameter that is a boolean, false when absent.
@@ -115,6 +136,29 @@ func (a EvidenceAPI) DeployEvidence(w http.ResponseWriter, r *http.Request) {
 	httpkit.WriteJSON(w, http.StatusCreated, view(e))
 }
 
+// DeleteEvidence answers DELETE evidence/{selector}: the evidence the
+// selector names is revoked, and 204 is the answer whether it was active,
+// already revoked or never there.
+func (a EvidenceAPI) DeleteEvidence(w http.ResponseWriter, r *http.Request) {
+	if !a.served(w, r) {
+		return
+	}
+	key, subject, name, err := selector(r)
+	if err == nil {
+		err = a.Service.Revoke(r.Context(), key, subject, name)
+	}
+	if err != nil {
+		if errors.Is(err, service.ErrNotPropagated) {
+			// The 503 is a typed answer, which WriteErr does not log: the
+			// store's failure behind it would reach no log.
+			httpkit.NoteCause(r.Context(), err)
+		}
+		httpkit.WriteErr(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // GetEvidenceBySubject answers GET subject/{subjectRepoPath}: the evidence
 // of the file the path names, newest first.
 func (a EvidenceAPI) GetEvidenceBySubject(w http.ResponseWriter, r *http.Request) {
@@ -155,7 +199,9 @@ func (a EvidenceAPI) GetEvidenceBySubject(w http.ResponseWriter, r *http.Request
 // view is e as the API returns it. verified is derived from the verdict,
 // which is the only place it is decided. subject's name and version are
 // e's: empty in a create's answer, as 7.x's are, emptied by unnamed for a
-// list, and filled by the reader for a read by id.
+// list, and filled by the reader for a read by id. The three revocation
+// members are written for revoked evidence alone, which a read returns
+// only when asked.
 func view(e evidenceapi.Evidence) evidencegen.EvidenceView {
 	attachments := make([]evidencegen.AttachmentView, 0, len(e.Attachments))
 	for _, a := range e.Attachments {
@@ -167,7 +213,17 @@ func view(e evidenceapi.Evidence) evidencegen.EvidenceView {
 	uri := e.Subject.Repository + "/" + e.Path
 	verified := e.Verdict.Verified()
 	created := e.CreatedAt.UTC()
+	var (
+		revoked   *bool
+		revokedAt *time.Time
+		revokedBy *string
+	)
+	if !e.RevokedAt.IsZero() {
+		at := e.RevokedAt.UTC()
+		revoked, revokedAt, revokedBy = httpkit.PtrTo(true), &at, &e.RevokedBy
+	}
 	return evidencegen.EvidenceView{
+		Revoked: revoked, RevokedAt: revokedAt, RevokedBy: revokedBy,
 		Id: &e.ID, Name: &e.Name, Uri: &uri, Sha256: &e.SHA256,
 		Repository: &e.Subject.Repository, Path: &e.Subject.Path,
 		Subject:       &evidencegen.SubjectView{Name: &e.Subject.Name, Version: &e.Subject.Version},

@@ -1,6 +1,7 @@
 // Package service carries out the evidence operations: storing a signed
 // document about a file, reading a file's evidence, searching a
-// repository's evidence and reading one record by its id.
+// repository's evidence, reading one record by its id, and revoking
+// evidence and making it active again.
 //
 // # Role
 //
@@ -18,9 +19,10 @@
 //
 // # Outputs
 //
-// Service, with Create, BySubject, Search, ByID and Documents. A refusal a client caused is an
-// *apierror.Error with the status and the text to answer; any other error
-// is a fault of the server.
+// Service, with Create, BySubject, Search, ByID, Documents and Revoke. A
+// refusal a client caused is an *apierror.Error with the status and the
+// text to answer; any other error is a fault of the server.
+// ErrNotPropagated, the 503 of a revocation that was not written.
 //
 // # Invariants
 //
@@ -39,6 +41,20 @@
 //   - A byte-identical, unrevoked document on the same subject is refused
 //     with 409 (P23 ruling R6). No unique index decides it: two federation
 //     members may each accept the same document before they synchronise.
+//   - A revoked copy of the document posted again is made active under
+//     its id with the verdict of this upload, inside the create's
+//     transaction and under the subject's lock; nothing is stored twice.
+//     While the subject holds a copy, active or revoked, the request's
+//     attachment is not read: its source may be gone.
+//   - A revocation marks the record and writes the revocation onto the
+//     evidence file in one transaction, after asking the caller's
+//     authority again inside it. It removes nothing and leaves the verdict
+//     alone. Every failure inside the transaction that is not a refusal
+//     is ErrNotPropagated, and nothing is changed.
+//   - A revocation selects by the subject's path and the file's name,
+//     never by the subject's content, and its refusal is given before
+//     anything is looked up. Evidence already revoked keeps its first
+//     revocation; no evidence at all is no error.
 //   - A permission refusal in a local or federated repository is given
 //     before the file is looked up, so it does not say whether the file
 //     exists. A virtual repository is never asked for a permission; its
@@ -70,12 +86,14 @@
 //   - Decision 0006: docs/research/decisions/0006-authorization-native-permission-model.md.
 //   - https://github.com/weaveplatform/artifactweave/issues/2767
 //   - https://github.com/weaveplatform/artifactweave/issues/2772
+//   - https://github.com/weaveplatform/artifactweave/issues/2773
 //
 // # Status
 //
 // P23 EVD-01 (#2767): create and read by subject, for files of local,
 // federated and virtual repositories. EVD-04 (#2772): search, read by id
-// and the documents of found records.
+// and the documents of found records. EVD-05 (#2773): revoke, and
+// reactivation by a create.
 //
 // # Testing
 //
@@ -86,6 +104,10 @@
 // failures inside the transaction. read_test.go: TestUnitBySubject.
 // search_test.go: TestUnitSearch, the filters, the page and the caller's
 // share; TestUnitSearchPassesOverTheOffset; TestUnitByID;
-// TestUnitDocuments. The evidence files there are a fake that does not roll back;
+// TestUnitDocuments. revoke_test.go: TestUnitRevoke, the record, the
+// file's property and what stays; TestUnitRevokeRefusals;
+// TestUnitRevokeNotPropagated, each failure inside the transaction;
+// TestUnitRevokePages; TestUnitReactivate; TestUnitReactivateFailures.
+// The evidence files there are a fake that does not roll back;
 // test/server/evidence proves the transaction over SQLite and PostgreSQL.
 package service

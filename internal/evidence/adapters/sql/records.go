@@ -309,6 +309,39 @@ func (e evidenceStore) Revoke(ctx context.Context, id, by string, at time.Time) 
 	})
 }
 
+func (e evidenceStore) Reactivate(ctx context.Context, id string, v evidenceapi.Verdict) error {
+	op := "reactivate evidence " + id
+	//nolint:wrapcheck // the statements' errors come through Wrap
+	return e.s.Tx(ctx, func(ctx context.Context) error {
+		// The condition decides it in one statement, which also locks the
+		// row: of two reactivations one changes it and the other finds it
+		// active. No statement here fails for a record in either state, so
+		// the caller's transaction goes on in PostgreSQL too.
+		n, err := e.s.Exec(ctx, op,
+			"UPDATE evidence_records SET revoked_at = NULL, revoked_by = '' WHERE id = ? AND revoked_at IS NOT NULL", id)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			known, err := e.s.Exists(ctx, op, "SELECT 1 FROM evidence_records WHERE id = ?", id)
+			if err == nil {
+				err = fmt.Errorf("%s: it is not revoked: %w", op, kernel.ErrConflict)
+				if !known {
+					err = fmt.Errorf("%s: %w", op, kernel.ErrNotFound)
+				}
+			}
+			return err
+		}
+		_, err = e.s.Exec(ctx, op,
+			"UPDATE evidence_verdicts SET signature = ?, key_alias = ?, key_fingerprint = ?, signer_rule = ?, "+
+				"certificate_issuer = ?, certificate_subject = ?, trust_root_digest = ?, reason = ?, decided_at = ? "+
+				"WHERE evidence_id = ?",
+			string(v.Signature), v.KeyAlias, v.KeyFingerprint, v.SignerRule, v.CertificateIssuer,
+			v.CertificateSubject, v.TrustRootDigest, string(v.Reason), dialect.Micros(v.DecidedAt), id)
+		return err
+	})
+}
+
 func (e evidenceStore) Delete(ctx context.Context, id string) error {
 	// The verdict and the attachments go with the record: ON DELETE CASCADE.
 	return e.s.ExecOne(ctx, "delete evidence "+id, "DELETE FROM evidence_records WHERE id = ?", id)

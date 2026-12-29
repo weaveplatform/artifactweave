@@ -101,6 +101,21 @@ signatures to each record of all three reads. The predicate's numbers are writte
 client signed them, and a signature is written in standard base64 whichever alphabet the
 client used. What no capture or reference settles is in the register below.
 
+It serves the revocation (EVD-05): `DELETE evidence/{selector}`, where the selector is the
+subject's repository key and path followed by the evidence file's name. Nothing is deleted.
+The record gets the caller's name and the time, the evidence file gets the property
+`evidence.revocation` with the same two facts, and both are written in one transaction, so
+a failure leaves neither and answers the 503. From then on the three reads show the record
+only with `include_revoked=true`, marked `revoked`, `revoked_at` and `revoked_by`; active
+evidence carries none of the three. The answer is 204 whether the evidence was active,
+already revoked or never there, and a second revocation keeps the first one's name and
+time. The subject's content is not asked for, so evidence of overwritten content can be
+revoked and stays revoked when that content returns. The byte-identical document posted to
+the subject again makes the record active under its id and judges it as an upload of that
+moment: `verified` follows the trusted keys as they are then, not as they were. The
+licence hid all of this in 7.x, so every answer beyond the reference page is in the
+register below.
+
 ## Prepare
 
 `POST /evidence/api/v1/evidence/prepare` works on the Enterprise licence. **Captured:**
@@ -415,7 +430,7 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | Attachment refusals | One 400 text for a file that does not exist, one the caller may not read and one with another digest, so the answer discloses nothing about a file. More than one attachment is 400 | [I] |
 | Verdict of several failing signatures | The reason and alias of the one that came furthest: `signature_mismatch`, then `unsupported_key`, `unknown_key`, `no_key_id`; the first in the document on a tie. An OpenPGP trusted key is `unsupported_key` | [I] |
 | Bundle verdict before SIG-04 | `unchecked` with the reason `bundle_unchecked`; `signing_key.alias` is the hint the bundle gives its key | [I] |
-| Evidence file properties | `evidence.subject` (the subject's path), `evidence.record` and `evidence.verdict` (JSON) on the evidence file, and `evidence.subject` on an attachment: the facts the record is rebuilt from. `evidence.revocation` is written by a revocation. No client writes them | [I] |
+| Evidence file properties | `evidence.subject` (the subject's path), `evidence.record` and `evidence.verdict` (JSON) on the evidence file, and `evidence.subject` on an attachment: the facts the record is rebuilt from. `evidence.revocation` (JSON: who and when) is written by a revocation and removed by a reactivation, which also rewrites `evidence.verdict`; a record rebuilt from the file is revoked when the file carries it. No client writes them | [I] |
 | Read by subject: no file | 200 with an empty list for a readable path with no file or a folder, for a virtual repository when no member holds the file or the caller may not read it there, and for a remote repository. 403 without Read on the path in a local or federated repository, whether or not a file is there | The empty list: captured. The rest: [I] |
 | Read by subject: path | A path that is no repository key and path is 400. `include_revoked` that is no boolean is 400 | [I] |
 | Search: `path` and `name` | `path` is the subject's folder and matches the files directly in it; empty, `/` and `.` are the repository's root. `name` is the subject's file name in any folder. Each narrows the search alone, and both together name one file. `sha256` is compared in lower case | Parameters: [searchEvidence](https://docs.jfrog.com/governance/reference/searchevidence). Their meaning: [I] |
@@ -429,6 +444,15 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | `include` | A comma-separated list of `predicates` and `signatures`, on the search, the read by id and the read by subject. Any other value is 400 `include takes predicates and signatures`. A record whose file is gone is returned without the members | Values: [searchEvidence](https://docs.jfrog.com/governance/reference/searchevidence). The refusal and the missing file: [I] |
 | `signatures` | Each signature of the document's envelope, a bundle's from the envelope inside it, with `sig` in standard base64 with padding | [I] |
 | Overwritten content (ruling 62) | Decided when a record is read: it is shown only while the file at the subject's path has the record's subject digest. Nothing is stored to hide it, so it shows again the moment the same content is back | [I] |
+| Revoke: selector | The first segment is the repository key, the last the evidence file's name and what lies between the subject's path. Fewer than three segments is 400 `the selector is not a repository key, a subject path and an evidence file name` | Form: [deleteEvidence](https://docs.jfrog.com/governance/reference/deleteevidence.md). The refusal: [I] |
+| Revoke: what is revoked | Every active record with that file name among the evidence of the path, whatever content it is about: evidence of overwritten content too, or it would come back active with that content. A record whose evidence file is gone is revoked without the property | [I] |
+| Revoke: refusals | 404 for an unknown repository and 400 `evidence of a file of the remote repository <key> cannot be revoked`, both before the permission; then 403 `Forbidden` without Read and Delete on the subject's path, 401 for the anonymous user, the same whether or not the file or the evidence exists. A build's document is judged in the build section. 403 `Evidence cannot be changed on an edge node` before anything else | Permissions: [deleteEvidence](https://docs.jfrog.com/governance/reference/deleteevidence.md). The rest: [I] |
+| Revoke: virtual repository | The first local or federated member that holds a file at the path is asked for the permission and its records are revoked. A path no member holds a file at answers 403, for every caller: a 404 would tell a caller without rights which paths hold files | [I] |
+| Revoke: 503 | `REVOCATION_NOT_PROPAGATED` with the message `The revocation was not stored; try again.` and `Retry-After: 1`, for every failure inside the transaction that is not a refusal. Nothing is changed. A failure before the transaction, reading the repository or the permission, is a 500 | Code and status: [deleteEvidence](https://docs.jfrog.com/governance/reference/deleteevidence.md). Message, header and scope: [I] |
+| Revoke: repeated | Evidence already revoked keeps the user and time of its first revocation, also when two revocations run at once: the file's property is written from the stored record | [I] |
+| Revoked record in a read | `revoked: true`, `revoked_at` and `revoked_by`, only on a revoked record; `verified` stays what the last upload decided | Members: [searchEvidence](https://docs.jfrog.com/governance/reference/searchevidence). Absent on active evidence, and `verified`: [I] |
+| Reactivation | The record keeps its id, file, `created_at`, `created_by`, provider and attachment; only the revocation is cleared and the verdict replaced by this upload's (R6). The caller needs what a create needs. The request's attachment is not read when the subject already holds the document, active or revoked: a client deletes the source after its first upload, so an active duplicate answers 409 and a revoked one 201 without it | Reactivation: [deleteEvidence](https://docs.jfrog.com/governance/reference/deleteevidence.md). What is kept and the attachment: [I] |
+| Reactivation: the document changed under it | The revoked or active copy that the create found is looked for again under the subject's lock. Gone by then, the create answers 409 `The subject changed during the request; send it again` | [I] |
 | `config/` without credentials | 401, with anonymous access on or off. Only the answer without credentials was captured | [I] |
 | Trusted key fingerprint | For a PEM key (RSA, ECDSA, Ed25519): the SHA-256, in hexadecimal, of its DER SubjectPublicKeyInfo. 7.x's was hidden by the licence | [I] |
 | Trusted key `type` | `GPG`, `RSA`, `ECDSA` or `Ed25519`, the spellings of the key pair API. 7.x's values were hidden by the licence; only the member name is known | Member: `jfrog-client-go` `artifactory/services/trustedkeys.go`. Values: [I] |

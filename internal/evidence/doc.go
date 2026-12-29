@@ -34,7 +34,8 @@
 //   - Module.HTTP: the module's part of the Evidence API, which app mounts
 //     over the generated and the hand-written stubs: the service version,
 //     the configuration and, over Files, the create, the read by
-//     subject, the search and the read by id (core/service).
+//     subject, the search, the read by id and the revocation
+//     (core/service).
 //
 // # Invariants
 //
@@ -65,7 +66,8 @@
 // these. SIG-03 (#2766) adds Deps.TrustRoots, which SIG-04 (#2768) reads
 // when it verifies an uploaded bundle. EVD-01 (#2767): the create for a
 // file and the read by subject, over Deps.Files. EVD-04 (#2772): the
-// search and the read by id, and Deps.Packages.
+// search and the read by id, and Deps.Packages. EVD-05 (#2773): the
+// revocation and the reactivation.
 //
 // # Testing
 //

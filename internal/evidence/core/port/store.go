@@ -43,6 +43,12 @@ type EvidenceStore interface {
 	// record keeps the first time and name and is no error.
 	// kernel.ErrNotFound for an unknown id.
 	Revoke(ctx context.Context, id, by string, at time.Time) error
+	// Reactivate clears the record's revocation and replaces its verdict
+	// with v: the one change of a stored verdict, made when the revoked
+	// document is uploaded again and judged again (P23 ruling R6).
+	// kernel.ErrNotFound for an unknown id; kernel.ErrConflict for a
+	// record that is not revoked, whose verdict nothing replaces.
+	Reactivate(ctx context.Context, id string, v evidenceapi.Verdict) error
 	// Delete removes the record with its verdict and attachments.
 	// kernel.ErrNotFound for an unknown id.
 	Delete(ctx context.Context, id string) error

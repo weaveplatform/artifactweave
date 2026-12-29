@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -64,6 +65,9 @@ type files struct {
 	// beforeLock runs before LockSubject reads, as an overwrite that lands
 	// between a create's first read and its transaction does.
 	beforeLock func()
+	// onLock runs there too, inside the create's transaction, which the
+	// in-memory store lets no other context into.
+	onLock func(context.Context)
 }
 
 func newFiles() *files {
@@ -98,9 +102,12 @@ func (f *files) Locate(_ context.Context, repository, p string) (artifactsapi.Ev
 	return f.find("locate", repository, p, true)
 }
 
-func (f *files) LockSubject(_ context.Context, repository, p string) (artifactsapi.EvidenceSubject, error) {
+func (f *files) LockSubject(ctx context.Context, repository, p string) (artifactsapi.EvidenceSubject, error) {
 	if f.beforeLock != nil {
 		f.beforeLock()
+	}
+	if f.onLock != nil {
+		f.onLock(ctx)
 	}
 	return f.find("lock", repository, p, false)
 }
@@ -146,7 +153,30 @@ func (f *files) CurrentDigests(_ context.Context, repository string, paths []str
 	return out, nil
 }
 
-func (*files) SetProperties(context.Context, string, string, map[string][]string) error { return nil }
+// SetProperties changes the stored file's properties as the port says: a
+// value replaces the property, and an empty list removes it.
+func (f *files) SetProperties(_ context.Context, repository, p string, set map[string][]string) error {
+	if err := f.fail["properties"]; err != nil {
+		return err
+	}
+	key := repository + "/" + p
+	file, ok := f.stored[key]
+	if !ok {
+		return fmt.Errorf("%s: %w", key, kernel.ErrNotFound)
+	}
+	props := map[string][]string{}
+	maps.Copy(props, file.Properties)
+	for name, values := range set {
+		if len(values) == 0 {
+			delete(props, name)
+			continue
+		}
+		props[name] = values
+	}
+	file.Properties = props
+	f.stored[key] = file
+	return nil
+}
 
 func (*files) Delete(context.Context, string, string) error { return nil }
 
@@ -213,6 +243,7 @@ func decider(grants ...grant) *accessapitest.Decider {
 const (
 	read   = accessapi.ActionRead
 	create = accessapi.ActionRead | accessapi.ActionAnnotate
+	revoke = accessapi.ActionRead | accessapi.ActionDelete
 )
 
 type world struct {

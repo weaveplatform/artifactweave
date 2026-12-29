@@ -33,7 +33,8 @@ func TestAccContract(t *testing.T) {
 // the store's own failure (kernel.ErrStore), at each of the three tables a
 // record is written to and read from, never a missing record or a
 // half-written one. The tables are dropped from the last a write reaches to
-// the first, so each run fails at a different statement.
+// the first, so each run fails at a different statement. A reactivation
+// whose verdict cannot be written leaves the record revoked.
 func TestAccStoreFailuresAreStoreErrors(t *testing.T) {
 	record := func(id string) evidenceapi.Evidence {
 		return evidenceapi.Evidence{
@@ -66,9 +67,21 @@ func TestAccStoreFailuresAreStoreErrors(t *testing.T) {
 					if err != nil || known {
 						t.Fatalf("a create that failed part of the way left its record: %v, %v", known, err)
 					}
+					if tables[dropped-1] == "evidence_verdicts" {
+						// A revocation touches the record's table alone, so it
+						// still succeeds; the reactivation fails at the verdict.
+						storekit.Must(t, recs.Revoke(ctx, "kept", "bob", time.Unix(2, 0)))
+						storekit.WantErr(t, recs.Reactivate(ctx, "kept", evidenceapi.Verdict{}), kernel.ErrStore)
+						revoked, err := s.Exists(ctx, "probe",
+							"SELECT 1 FROM evidence_records WHERE id = ? AND revoked_at IS NOT NULL AND revoked_by = ?", "kept", "bob")
+						if err != nil || !revoked {
+							t.Fatalf("a reactivation that failed at the verdict cleared the revocation: %v, %v", revoked, err)
+						}
+					}
 					return
 				}
 				storekit.WantErr(t, recs.Revoke(ctx, "kept", "bob", time.Unix(2, 0)), kernel.ErrStore)
+				storekit.WantErr(t, recs.Reactivate(ctx, "kept", evidenceapi.Verdict{}), kernel.ErrStore)
 				storekit.WantErr(t, recs.Delete(ctx, "kept"), kernel.ErrStore)
 			})
 		}

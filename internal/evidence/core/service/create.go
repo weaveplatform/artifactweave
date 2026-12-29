@@ -210,9 +210,21 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (evidenceapi.Ev
 	if !matches(doc, found.subject) {
 		return evidenceapi.Evidence{}, errDigest
 	}
-	att, err := s.attachment(ctx, doc)
+	// Before the attachment is checked: a client deletes the attachment's
+	// source once its first upload is stored, and the same post, sent again
+	// to reactivate the evidence, must not be refused for it.
+	// A copy the subject holds active is answered as the duplicate it is,
+	// not as a missing attachment.
+	active, revoked, err := s.copies(ctx, found.subject, doc.sha256)
 	if err != nil {
 		return evidenceapi.Evidence{}, err
+	}
+	held := active || revoked != nil
+	var att *evidenceapi.Attachment
+	if !held {
+		if att, err = s.attachment(ctx, doc); err != nil {
+			return evidenceapi.Evidence{}, err
+		}
 	}
 	at := s.now()
 	v, err := s.verdict(ctx, doc, at)
@@ -235,7 +247,7 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (evidenceapi.Ev
 	}
 	err = s.Store.Tx(ctx, func(ctx context.Context) error {
 		var err error
-		e, err = s.write(ctx, found, doc, e)
+		e, err = s.write(ctx, found, doc, e, !held)
 		return err
 	})
 	if err != nil {
@@ -250,12 +262,67 @@ func matches(doc document, subject artifactsapi.EvidenceSubject) bool {
 	return strings.EqualFold(doc.statement.Subject[0].Digest["sha256"], subject.SHA256)
 }
 
+// copies looks among the subject's evidence, of its present content, for
+// the document with the SHA-256 sha256: whether an unrevoked record holds
+// it, and the newest revoked record that does, nil when there is none.
+func (s *Service) copies(
+	ctx context.Context, subject artifactsapi.EvidenceSubject, sha256 string,
+) (active bool, revoked *evidenceapi.Evidence, err error) {
+	q := evidenceapi.Query{
+		Repository: subject.Repository, Path: subject.Path, SHA256: subject.SHA256,
+		DocumentSHA256: sha256, IncludeRevoked: true,
+	}
+	page := kernel.Page{Limit: kernel.MaxLimit}
+	for {
+		found, next, err := s.Store.EvidenceRecords().Search(ctx, q, page)
+		if err != nil {
+			return false, nil, fmt.Errorf("find the document among the subject's evidence: %w", err)
+		}
+		for _, e := range found {
+			switch {
+			case e.RevokedAt.IsZero():
+				active = true
+			case revoked == nil:
+				revoked = &e
+			}
+		}
+		if next == "" {
+			return active, revoked, nil
+		}
+		page.After = next
+	}
+}
+
+// reactivate makes old, a revoked record of the document a create just
+// posted again, active under its id, with the verdict v of this upload
+// (P23 ruling R6). The record's other facts, its creation time, creator
+// and attachment among them, stay as they were stored [I].
+//
+// The old verdict is not restored: a key that has since stopped being
+// trusted would read as verified.
+func (s *Service) reactivate(ctx context.Context, old evidenceapi.Evidence, v evidenceapi.Verdict) (evidenceapi.Evidence, error) {
+	if err := s.Store.EvidenceRecords().Reactivate(ctx, old.ID, v); err != nil {
+		return old, fmt.Errorf("reactivate the evidence record: %w", err)
+	}
+	old.RevokedAt, old.RevokedBy, old.Verdict = time.Time{}, "", v
+	if err := s.Files.SetProperties(ctx, old.Subject.Repository, old.Path, facts.OfReactivation(v)); err != nil {
+		return old, fmt.Errorf("record the reactivation on the evidence file: %w", err)
+	}
+	return old, nil
+}
+
 // write is Create's transaction. Nothing in it may fail a statement and
 // go on: PostgreSQL aborts the transaction at the first failure, and a
 // nested transaction's error fails this one even if it is dropped. So a
 // duplicate and an attachment already stored are found by reading, under
 // the subject's lock, never by a write that conflicts.
-func (s *Service) write(ctx context.Context, found resolved, doc document, e evidenceapi.Evidence) (evidenceapi.Evidence, error) {
+//
+// checked says the request's attachment was checked before the
+// transaction, which Create leaves out when it found a copy of the
+// document among the subject's evidence.
+func (s *Service) write(
+	ctx context.Context, found resolved, doc document, e evidenceapi.Evidence, checked bool,
+) (evidenceapi.Evidence, error) {
 	subject := found.subject
 	// First, before any other lock: it takes the authority guard.
 	if err := s.Authority.AllowCurrent(
@@ -274,14 +341,20 @@ func (s *Service) write(ctx context.Context, found resolved, doc document, e evi
 		return e, errDigest
 	}
 	records := s.Store.EvidenceRecords()
-	same, _, err := records.Search(ctx, evidenceapi.Query{
-		Repository: subject.Repository, Path: subject.Path, SHA256: subject.SHA256, DocumentSHA256: e.SHA256,
-	}, kernel.Page{Limit: 1})
-	if err != nil {
-		return e, fmt.Errorf("find the document among the subject's evidence: %w", err)
-	}
-	if len(same) > 0 {
+	// Decided again under the lock: a revocation or another create of the
+	// document may have committed since Create looked.
+	active, revoked, err := s.copies(ctx, subject, e.SHA256)
+	switch {
+	case err != nil:
+		return e, err
+	case active:
 		return e, errDuplicate
+	case revoked != nil:
+		return s.reactivate(ctx, *revoked, e.Verdict)
+	case !checked:
+		// The copy Create found is gone, and the attachment of a new record
+		// was never checked.
+		return e, errSubjectBusy
 	}
 	folder := register.Folder(subject.Path, subject.SHA256)
 	for i, a := range e.Attachments {

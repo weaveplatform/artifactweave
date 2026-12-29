@@ -74,13 +74,10 @@ func (w *fileWorld) insert(e evidenceapi.Evidence) {
 	}
 }
 
-// revoke marks the record revoked in the store; the operation that does
-// it over REST is EVD-05's.
+// revoke revokes the record over REST, as the administrator.
 func (w *fileWorld) revoke(id string) {
 	w.t.Helper()
-	if err := w.evidenceStore().Revoke(w.t.Context(), id, "admin", time.Now()); err != nil {
-		w.t.Fatal(err)
-	}
+	w.must(w.send(http.MethodDelete, w.selector(id), "admin", ""), http.StatusNoContent)
 }
 
 // subjectOf is the subject of a record about the file at p of libs-local

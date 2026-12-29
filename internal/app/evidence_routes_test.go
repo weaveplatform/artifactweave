@@ -21,7 +21,9 @@ import (
 // by subject, which are served (#2767, EVD-01), give both spellings the
 // same answer about the same file. The search and the read by id are
 // served too (#2772, EVD-04) and answer their own refusals; an id holds no
-// slash, so a path with one below evidence-by-id names no operation.
+// slash, so a path with one below evidence-by-id names no operation. The
+// revocation is served (#2773, EVD-05) and splits both spellings of its
+// selector alike.
 func TestAccEvidenceWildcardRoutes(t *testing.T) {
 	h := statusFixture(t, false)
 	const (
@@ -46,8 +48,9 @@ func TestAccEvidenceWildcardRoutes(t *testing.T) {
 		{"getEvidenceById", "GET", "/evidence-by-id/0123abcd", "", 404, "evidence not found: 0123abcd"},
 		{"getEvidenceById, a slash in the id", "GET", "/evidence-by-id/0123/abcd", "", 404, "not found: GET " + base + "/evidence-by-id/0123/abcd"},
 		{"searchEvidence, no repository", "GET", "/evidence-search", "", 400, "repoKey is empty"},
-		{"deleteEvidence, escaped", "DELETE", "/evidence/libs-local%2Fa%2Fb%2Fc.txt", "", 501, handwritten("DELETE", "/evidence/{selector}")},
-		{"deleteEvidence, unescaped", "DELETE", "/evidence/libs-local/a/b/c.txt", "", 501, handwritten("DELETE", "/evidence/{selector}")},
+		{"deleteEvidence, two segments", "DELETE", "/evidence/libs-local/c.json", "", 400, "the selector is not a repository key, a subject path and an evidence file name"},
+		{"deleteEvidence, escaped", "DELETE", "/evidence/no-such-repo%2Fa%2Fb.txt%2Fc.json", "", 404, "Repository no-such-repo not found"},
+		{"deleteEvidence, unescaped", "DELETE", "/evidence/no-such-repo/a/b.txt/c.json", "", 404, "Repository no-such-repo not found"},
 		{"deployEvidenceByEntity, escaped", "POST", "/entity/artifact/libs-local%2Fa%2Fc.txt", "{}", 501, handwritten("POST", "/entity/{type}/{id}")},
 		{"deployEvidenceByEntity, unescaped", "POST", "/entity/artifact/libs-local/a/c.txt", "{}", 501, handwritten("POST", "/entity/{type}/{id}")},
 		{"getEvidenceByEntity, escaped", "GET", "/entity/artifact/libs-local%2Fa%2Fc.txt", "", 501, handwritten("GET", "/entity/{type}/{id}")},

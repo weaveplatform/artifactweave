@@ -8,7 +8,8 @@
 // envelopes signed in the test. So do the suites of the search and the
 // read by id (search_test.go), which also ask the module's reader, built
 // over the same store and blob store, for what REST does not offer: an
-// order, a time bound, a count and the documents of many records.
+// order, a time bound, a count and the documents of many records. The
+// suites of the revocation (revoke_test.go) use the same world.
 //
 // # Role
 //
@@ -22,7 +23,9 @@
 // switched on and off. For the create and the read by subject: local,
 // federated, remote and virtual repositories, a published build, and
 // stores that overwrite a subject during a create or fail the record's
-// write.
+// write. For the revocation: a user who may revoke and not attach, a key
+// that becomes trusted and is removed between uploads, and a store that
+// fails a revocation before and after the record is written.
 //
 // # Outputs
 //
@@ -36,7 +39,10 @@
 // the one 404 of a record that is not shown, the subject's name and
 // version, what an overwrite hides and the return of the content shows,
 // every order with its cursors, and the predicate and signatures include
-// adds. For the module: a write judged by the caller's authority inside
+// adds. For the revocation: what every read shows before and after, the
+// record, file, attachment and properties it leaves, the same 204 for a
+// repeated and an empty one, each refusal, the verdict a reactivation
+// decides, and the 503 that changes nothing. For the module: a write judged by the caller's authority inside
 // its transaction, and the reader's pages, counts and by-id reads for
 // callers with different permissions.
 //
@@ -48,13 +54,15 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2762.
 //   - https://github.com/weaveplatform/artifactweave/issues/2767.
 //   - https://github.com/weaveplatform/artifactweave/issues/2772.
+//   - https://github.com/weaveplatform/artifactweave/issues/2773.
 //
 // # Status
 //
 // P23 FND-01: the version and configuration reads are served; the
 // documented operations answer 501 until their own tickets. P23 FND-02:
 // the module's authority and reader. P23 EVD-01: the create for a file and
-// the read by subject. P23 EVD-04: the search and the read by id.
+// the read by subject. P23 EVD-04: the search and the read by id. P23
+// EVD-05: the revocation and the reactivation.
 //
 // # Testing
 //
@@ -73,5 +81,8 @@
 // TestAccEvidenceByIDHidesTheReason, TestAccEvidenceByIDSubjectNames,
 // TestAccEvidenceSearchAfterOverwrite,
 // TestAccEvidenceSearchOrdersAndCursors, TestAccEvidenceByIDDocuments and
-// TestAccEvidenceSearchInclude.
+// TestAccEvidenceSearchInclude; and revoke_test.go's:
+// TestAccRevokeHidesAndKeeps, TestAccRevokeIsRepeatable,
+// TestAccRevokeRights, TestAccReactivateJudgesAgain and
+// TestAccRevokeStoreFailure.
 package evidence

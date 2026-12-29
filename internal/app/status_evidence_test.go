@@ -30,6 +30,7 @@ const (
 	stEvdDeploy      = "POST /evidence/api/v1/subject/{subjectRepoPath}"
 	stEvdSearch      = "GET /evidence/api/v1/evidence-search"
 	stEvdByID        = "GET /evidence/api/v1/evidence-by-id/{id}"
+	stEvdRevoke      = "DELETE /evidence/api/v1/evidence/{selector}"
 	evdSubject       = "/evidence/api/v1/subject/"
 	// evdContent is what the files the evidence rows are about hold.
 	evdContent = "evidence"
@@ -47,7 +48,7 @@ func evidenceEnvelope() string {
 
 var evidenceStatusPart = statusPart{
 	generated:   map[string]bool{stEvdVersion: true, stEvdConfig: true, stEvdSearch: true, stEvdByID: true},
-	handwritten: map[string]bool{stEvdBySubject: true, stEvdDeploy: true},
+	handwritten: map[string]bool{stEvdBySubject: true, stEvdDeploy: true, stEvdRevoke: true},
 	rows: func() []statusCase {
 		const (
 			version, config = "/evidence/api/v1/system/version", "/evidence/api/v1/config"
@@ -58,6 +59,11 @@ var evidenceStatusPart = statusPart{
 			// No evidence has the id: the rows that create some run after
 			// these, and an id is not known before its record is stored.
 			byID = "/evidence/api/v1/evidence-by-id/0123abcd"
+			// A selector: the subject's repository and path, then the
+			// evidence file's name. None of the rows names stored
+			// evidence, which a revocation answers as it answers one that
+			// does; test/server/evidence revokes stored evidence.
+			revoke = "/evidence/api/v1/evidence/"
 		)
 		body := evidenceEnvelope()
 		return []statusCase{
@@ -133,6 +139,17 @@ var evidenceStatusPart = statusPart{
 			{stEvdDeploy, stored, "", body, 401},
 			{stEvdDeploy, stored, "anonymous", body, 401},
 			{stEvdDeploy, stored, "forged", body, 401},
+
+			{stEvdRevoke, revoke + "libs-local/evidence/app.bin/none.json", "admin", "", 204},
+			{stEvdRevoke, revoke + "libs-local%2Fevidence%2Fapp.bin%2Fnone.json", "admin-token", "", 204},
+			{stEvdRevoke, revoke + "libs-local/evidence/none.bin/none.json", "admin", "", 204},
+			{stEvdRevoke, revoke + "libs-local/none.json", "admin", "", 400},
+			{stEvdRevoke, revoke + "no-such-repo/evidence/app.bin/none.json", "admin", "", 404},
+			{stEvdRevoke, revoke + "libs-local/evidence/app.bin/none.json", "user", "", 403},
+			{stEvdRevoke, revoke + "libs-local/evidence/none.bin/none.json", "user", "", 403},
+			{stEvdRevoke, revoke + "libs-local/evidence/app.bin/none.json", "", "", 401},
+			{stEvdRevoke, revoke + "libs-local/evidence/app.bin/none.json", "anonymous", "", 401},
+			{stEvdRevoke, revoke + "libs-local/evidence/app.bin/none.json", "forged", "", 401},
 		}
 	},
 	seed: func(t *testing.T, db *inmem.Store, blobs blob.Store) {
@@ -167,6 +184,10 @@ var evidenceMatrixPart = matrixPart{
 			// of subjects it may read: a search lists nothing to a caller
 			// who reads none, and no caller is shown the unknown id.
 			// test/server/evidence proves the filter record by record.
+			// Read and Delete there revoke it, and the answer is the same
+			// for a name that names no evidence.
+			row(stEvdRevoke, "/evidence/api/v1/evidence/libs-local/"+file+"/none.json", "",
+				holds("libs-local", "work/evidence/app.bin", api.ActionRead|api.ActionDelete), 204),
 			row(stEvdSearch, "/evidence/api/v1/evidence-search?repository_key=libs-local", "", anyone, 200),
 			row(stEvdByID, "/evidence/api/v1/evidence-by-id/0123abcd", "", anyone, 404),
 		}

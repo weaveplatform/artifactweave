@@ -29,7 +29,9 @@
 //     another order), EvidenceSearchVerified (the filter and the order
 //     against Verdict.Verified for every combination of the verdict's
 //     columns), EvidenceRevoke (the first revocation is kept, the
-//     verdict untouched), EvidenceDelete (the verdict and attachments go
+//     verdict untouched), EvidenceReactivate (the revocation cleared and
+//     the verdict replaced, an active record refused and unchanged, an
+//     unknown id), EvidenceDelete (the verdict and attachments go
 //     with the record) and EvidenceUnitOfWork (commit and rollback with the
 //     caller's transaction, the event stream, a cancelled context).
 //
@@ -52,7 +54,7 @@
 // # Status
 //
 // Implemented P23: Factory and Run (FND-02, #2762); the filters, orders
-// and verified cases (EVD-04, #2772).
+// and verified cases (EVD-04, #2772); the reactivation (EVD-05, #2773).
 //
 // # Testing
 //

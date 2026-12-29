@@ -1,6 +1,6 @@
 // Package evidencehttp serves the evidence endpoints: the service version,
 // the configuration, the create for a file, the read by subject, the
-// search and the read by id.
+// search, the read by id and the revocation.
 //
 // # Role
 //
@@ -21,8 +21,9 @@
 // VersionRequest, the one request the router's authentication skips, and
 // SlashCollections, the trailing-slash spelling the router maps to the
 // configuration. ServiceVersion and FileSizeLimitMB, the two constants the
-// reads answer. RegisterRoutes, which mounts the create and the read by
-// subject at the {param} and the wildcard form of their path.
+// reads answer. RegisterRoutes, which mounts the create, the read by
+// subject and the revocation at the {param} and the wildcard form of
+// their path.
 // KeepsSearchQuery, the request whose raw query the router keeps for the
 // search's next link.
 //
@@ -43,7 +44,14 @@
 //     are served, a module with evidence files: setup-jfrog-cli uploads
 //     GitHub attestations when it is true.
 //   - Without the service, a module built with no evidence files, the
-//     create and the three reads of evidence answer 501 and read nothing.
+//     create, the three reads of evidence and the revocation answer 501
+//     and read nothing.
+//   - A revocation answers 204 with no body and never reads the
+//     request's. Its 503 carries the code REVOCATION_NOT_PROPAGATED and a
+//     Retry-After, and leaves the store's failure for the access log,
+//     which a typed answer would otherwise keep from every log.
+//   - A record's view carries revoked, revoked_at and revoked_by only when
+//     it is revoked [I].
 //   - A search names its next page in a Link header (decision 0043), which
 //     repeats the query as sent with offset alone changed, and sends it
 //     only while a record the caller is shown follows. No answer carries a
@@ -78,12 +86,14 @@
 //     "Composition and HTTP".
 //   - https://github.com/weaveplatform/artifactweave/issues/2761
 //   - https://github.com/weaveplatform/artifactweave/issues/2772
+//   - https://github.com/weaveplatform/artifactweave/issues/2773
 //
 // # Status
 //
 // P23 FND-01 (#2761): the version and the configuration. EVD-01 (#2767):
 // the create for a file and the read by subject. EVD-04 (#2772): the
-// search, the read by id and include. The other documented
+// search, the read by id and include. EVD-05 (#2773): the revocation and
+// the revoked members of a view. The other documented
 // operations answer 501 from the generated stubs and the router's
 // hand-written stubs until their own P23 tickets.
 //
@@ -97,6 +107,9 @@
 // limit; TestUnitEvidenceView. search_test.go: TestUnitSearchRoute, the
 // parameters, the Link header and include; TestUnitByIDRoute;
 // TestUnitSearchWithoutAService; TestUnitKeepsSearchQuery.
+// revoke_test.go: TestUnitRevokeRoute, both spellings of the selector, the
+// revoked view and the document posted again; TestUnitRevokeRouteRefusals,
+// the selector, the 503 and its cause; TestUnitRevokedView.
 // test/server/evidence drives all of them
 // through the assembled router on every store.
 package evidencehttp

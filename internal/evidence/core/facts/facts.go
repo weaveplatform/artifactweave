@@ -18,9 +18,16 @@ const (
 	Subject = "evidence.subject"
 	Record  = "evidence.record"
 	Verdict = "evidence.verdict"
-	// Revocation is written when the evidence is revoked (EVD-05, #2773).
+	// Revocation is written when the evidence is revoked and removed when
+	// it is reactivated (EVD-05, #2773).
 	Revocation = "evidence.revocation"
 )
+
+// revocation is the JSON of the Revocation property.
+type revocation struct {
+	RevokedBy string    `json:"revoked_by,omitempty"`
+	RevokedAt time.Time `json:"revoked_at"`
+}
 
 // record is the JSON of the Record property.
 type record struct {
@@ -75,6 +82,19 @@ func Of(e evidenceapi.Evidence) map[string][]string {
 			Name: a.Name, SHA256: a.SHA256, Type: a.Type, FileName: path.Base(a.Path),
 		})
 	}
+	props := map[string][]string{
+		Subject: {s.Path},
+		Record:  {encode(rec)},
+		Verdict: {verdictOf(v)},
+	}
+	if !e.RevokedAt.IsZero() {
+		props[Revocation] = OfRevocation(e.RevokedBy, e.RevokedAt)[Revocation]
+	}
+	return props
+}
+
+// verdictOf is the Verdict property's value for v.
+func verdictOf(v evidenceapi.Verdict) string {
 	ver := verdict{
 		Signature: string(v.Signature), KeyAlias: v.KeyAlias, KeyFingerprint: v.KeyFingerprint,
 		SignerRule: v.SignerRule, CertificateIssuer: v.CertificateIssuer, CertificateSubject: v.CertificateSubject,
@@ -84,14 +104,23 @@ func Of(e evidenceapi.Evidence) map[string][]string {
 		at := v.DecidedAt.UTC()
 		ver.DecidedAt = &at
 	}
-	return map[string][]string{
-		Subject: {s.Path},
-		Record:  {encode(rec)},
-		Verdict: {encode(ver)},
-	}
+	return encode(ver)
 }
 
-// encode is v as JSON. The two types it is given hold only text and times,
+// OfRevocation returns the property a revocation by the user by at the
+// time at sets on the document.
+func OfRevocation(by string, at time.Time) map[string][]string {
+	return map[string][]string{Revocation: {encode(revocation{RevokedBy: by, RevokedAt: at.UTC()})}}
+}
+
+// OfReactivation returns the properties a reactivation sets on the
+// document: the verdict of the new upload, and no revocation. The empty
+// list removes the property (artifacts/api.EvidenceFiles.SetProperties).
+func OfReactivation(v evidenceapi.Verdict) map[string][]string {
+	return map[string][]string{Verdict: {verdictOf(v)}, Revocation: {}}
+}
+
+// encode is v as JSON. The types it is given hold only text and times,
 // which always encode.
 func encode(v any) string {
 	out, _ := json.Marshal(v) //nolint:errchkjson // strings and times cannot fail to encode
@@ -149,6 +178,18 @@ func RecordOf(
 	}
 	if ver.DecidedAt != nil {
 		e.Verdict.DecidedAt = ver.DecidedAt.UTC()
+	}
+	if len(props[Revocation]) > 0 {
+		var rev revocation
+		if err := decode(props, Revocation, &rev); err != nil {
+			return evidenceapi.Evidence{}, fmt.Errorf("%s: %w", documentPath, err)
+		}
+		if rev.RevokedAt.IsZero() {
+			// The zero time is what evidence that was never revoked holds.
+			return evidenceapi.Evidence{}, fmt.Errorf("%w: %s: the %s property names no time",
+				kernel.ErrInvalid, documentPath, Revocation)
+		}
+		e.RevokedAt, e.RevokedBy = rev.RevokedAt.UTC(), rev.RevokedBy
 	}
 	for _, a := range rec.Attachments {
 		e.Attachments = append(e.Attachments, evidenceapi.Attachment{

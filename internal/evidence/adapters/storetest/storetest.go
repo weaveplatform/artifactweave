@@ -30,6 +30,7 @@ func Run(t *testing.T, newStore Factory) {
 	t.Run("EvidenceSearchOrders", func(t *testing.T) { testOrders(t, newStore(t)) })
 	t.Run("EvidenceSearchVerified", func(t *testing.T) { testVerified(t, newStore(t)) })
 	t.Run("EvidenceRevoke", func(t *testing.T) { testRevoke(t, newStore(t)) })
+	t.Run("EvidenceReactivate", func(t *testing.T) { testReactivate(t, newStore(t)) })
 	t.Run("EvidenceDelete", func(t *testing.T) { testDelete(t, newStore(t)) })
 	t.Run("EvidenceUnitOfWork", func(t *testing.T) { testUnitOfWork(t, newStore(t)) })
 }
@@ -448,6 +449,57 @@ func testRevoke(t *testing.T, s port.Store) {
 	storekit.Same(t, "revoked evidence", want, storekit.Get[evidenceapi.Evidence](t)(recs.ByID(ctx, "ev")))
 
 	storekit.WantErr(t, recs.Revoke(ctx, "missing", "bob", storekit.At(7)), kernel.ErrNotFound)
+}
+
+// testReactivate: a reactivation clears who revoked the record and when,
+// replaces every member of the verdict and nothing else, and shows the
+// record to a search that leaves revoked evidence out. A record that is
+// not revoked keeps its verdict, and an unknown id is not found.
+func testReactivate(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	recs := s.EvidenceRecords()
+	storekit.Must(t, recs.Create(ctx, full("ev")))
+	seed(t, s, "active", nil)
+	before := storekit.Get[evidenceapi.Evidence](t)(recs.ByID(ctx, "ev"))
+	if before.RevokedAt.IsZero() || before.RevokedBy == "" {
+		t.Fatalf("the fixture is not revoked: %+v", before)
+	}
+	again := evidenceapi.Verdict{
+		Signature: evidenceapi.SignatureValid, KeyAlias: "new-alias", KeyFingerprint: "new-fingerprint",
+		DecidedAt: storekit.At(20),
+	}
+	storekit.Must(t, recs.Reactivate(ctx, "ev", again))
+	want := before
+	want.RevokedAt, want.RevokedBy, want.Verdict = time.Time{}, "", again
+	got := storekit.Get[evidenceapi.Evidence](t)(recs.ByID(ctx, "ev"))
+	storekit.Same(t, "reactivated evidence", want, got)
+	if !got.Verdict.Verified() {
+		t.Errorf("the reactivated verdict = %+v, want the new one, verified", got.Verdict)
+	}
+	found, _, err := recs.Search(ctx, evidenceapi.Query{DocumentSHA256: before.SHA256}, kernel.Page{})
+	if err != nil || len(found) != 1 || found[0].ID != "ev" {
+		t.Errorf("a search without revoked evidence after the reactivation = %+v, %v", found, err)
+	}
+
+	// A second reactivation, and one of a record never revoked, change
+	// nothing: only a revoked document's upload replaces a verdict.
+	other := evidenceapi.Verdict{Signature: evidenceapi.SignatureInvalid, Reason: evidenceapi.ReasonSignatureMismatch}
+	storekit.WantErr(t, recs.Reactivate(ctx, "ev", other), kernel.ErrConflict)
+	storekit.Same(t, "evidence reactivated twice", want, storekit.Get[evidenceapi.Evidence](t)(recs.ByID(ctx, "ev")))
+	active := storekit.Get[evidenceapi.Evidence](t)(recs.ByID(ctx, "active"))
+	storekit.WantErr(t, recs.Reactivate(ctx, "active", other), kernel.ErrConflict)
+	storekit.Same(t, "active evidence", active, storekit.Get[evidenceapi.Evidence](t)(recs.ByID(ctx, "active")))
+	storekit.WantErr(t, recs.Reactivate(ctx, "missing", again), kernel.ErrNotFound)
+
+	// It can be revoked and reactivated again, and the revocation is new.
+	storekit.Must(t, recs.Revoke(ctx, "ev", "dana", storekit.At(30)))
+	revoked := storekit.Get[evidenceapi.Evidence](t)(recs.ByID(ctx, "ev"))
+	if !revoked.RevokedAt.Equal(storekit.At(30)) || revoked.RevokedBy != "dana" {
+		t.Errorf("revoked again: %v by %q", revoked.RevokedAt, revoked.RevokedBy)
+	}
+	storekit.Must(t, recs.Reactivate(ctx, "ev", other))
+	want.Verdict = other
+	storekit.Same(t, "evidence reactivated again", want, storekit.Get[evidenceapi.Evidence](t)(recs.ByID(ctx, "ev")))
 }
 
 // testDelete: a delete takes the verdict and the attachments with the

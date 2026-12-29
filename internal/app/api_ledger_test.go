@@ -717,6 +717,15 @@ func apiReviewEvidenceBySubject(e *apiReviewOperation) {
 		}
 		return
 	}
+	if method == http.MethodDelete && strings.HasPrefix(path, "/evidence/api/v1/evidence/") {
+		// The revocation (#2773): a DELETE that deletes nothing, which
+		// the generic row would call a removal.
+		e.Effects = "one transaction: the caller's authority read again, then each active record the selector names marked " +
+			"revoked and the revocation written onto its evidence file, together or not at all; no file, attachment or record is removed"
+		e.Retry = "safe to repeat: evidence already revoked keeps its first revocation and the answer is 204 again; " +
+			"the 503 REVOCATION_NOT_PROPAGATED changed nothing and names a Retry-After"
+		return
+	}
 	if !strings.HasPrefix(path, "/evidence/api/v1/subject/") {
 		return
 	}
@@ -726,7 +735,8 @@ func apiReviewEvidenceBySubject(e *apiReviewOperation) {
 	case http.MethodPost:
 		e.Effects = "one transaction: the caller's authority read again, the subject's row locked and its digest " +
 			"compared, then the evidence file, a copied attachment and the record written together or not at all; a byte-identical " +
-			"document on the subject answers 409"
+			"document on the subject answers 409 while it is active and, once revoked, is made active again with this upload's verdict " +
+			"and nothing stored twice"
 		e.Admission += "; request body bounded by the 16 MiB evidence limit, not the management limit"
 	}
 }
@@ -1593,6 +1603,17 @@ func apiReviewPersistence(path string) (string, string, []string) {
 			"internal/evidence/adapters/sql/migrations/postgres/0002_evidence_search.sql",
 			"internal/artifacts/core/item/evidence.go",
 			"test/server/evidence/search_test.go",
+		}
+	}
+	// Not the prefix: the statement preparation's path lies below it.
+	if path == "/evidence/api/v1/evidence/{selector}" || path == "/evidence/api/v1/evidence/*" {
+		return "evidence-revoke", "the records of one subject path with one file name, whatever the digest, read through the subject " +
+			"index in pages of 1000 until none is left; each active one costs one record update, one record read, one item read and " +
+			"one property write, all in the request's transaction", []string{
+			"internal/evidence/adapters/http/subject.go",
+			"internal/evidence/core/service/revoke.go",
+			"internal/evidence/adapters/sql/records.go",
+			"test/server/evidence/revoke_test.go",
 		}
 	}
 	if strings.HasPrefix(path, "/evidence/api/v1/subject/") {

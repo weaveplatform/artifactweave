@@ -136,6 +136,22 @@ func (e evidenceStore) Revoke(ctx context.Context, id, by string, at time.Time) 
 	})
 }
 
+func (e evidenceStore) Reactivate(ctx context.Context, id string, v evidenceapi.Verdict) error {
+	//nolint:wrapcheck // NotFound's error wraps kernel.ErrNotFound
+	return e.s.Do(ctx, func() error {
+		ev, ok := e.table().Get(id)
+		if !ok {
+			return memtx.NotFound("reactivate evidence", id)
+		}
+		if ev.RevokedAt.IsZero() {
+			return fmt.Errorf("reactivate evidence %s: it is not revoked: %w", id, kernel.ErrConflict)
+		}
+		ev.RevokedAt, ev.RevokedBy, ev.Verdict = time.Time{}, "", v
+		e.table().Put(id, ev)
+		return nil
+	})
+}
+
 func (e evidenceStore) Delete(ctx context.Context, id string) error {
 	//nolint:wrapcheck // NotFound's error wraps kernel.ErrNotFound
 	return e.s.Do(ctx, func() error {

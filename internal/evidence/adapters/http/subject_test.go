@@ -35,6 +35,9 @@ import (
 
 const subjectContent = "content"
 
+// serviceClock is the time of every write subjectAPI's service makes.
+var serviceClock = time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+
 func hexSHA(content string) string {
 	sum := sha256.Sum256([]byte(content))
 	return hex.EncodeToString(sum[:])
@@ -44,7 +47,8 @@ func hexSHA(content string) string {
 // org/app.jar, and whatever evidence files are put.
 type oneFile struct {
 	artifactsapi.EvidenceFiles
-	stored map[string][]byte
+	stored     map[string][]byte
+	properties map[string]map[string][]string
 }
 
 func (f *oneFile) Subject(_ context.Context, repository, p string) (artifactsapi.EvidenceSubject, error) {
@@ -72,6 +76,15 @@ func (f *oneFile) LockSubject(ctx context.Context, repository, p string) (artifa
 
 func (f *oneFile) Put(_ context.Context, file artifactsapi.EvidenceFile) error {
 	f.stored[file.Path] = file.Content
+	return nil
+}
+
+// SetProperties keeps the last properties set on each file.
+func (f *oneFile) SetProperties(_ context.Context, _, p string, set map[string][]string) error {
+	if f.properties == nil {
+		f.properties = map[string]map[string][]string{}
+	}
+	f.properties[p] = set
 	return nil
 }
 
@@ -116,7 +129,7 @@ func subjectAPI(t *testing.T) (api EvidenceAPI, files *oneFile, admin func(conte
 	api = EvidenceAPI{Service: &service.Service{
 		Store: st, Files: files, Repositories: localRepos{}, Authority: auth,
 		Reader: reader.Reader{Store: st, Repositories: localRepos{}, Authority: auth, Files: files},
-		Now:    func() time.Time { return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC) },
+		Now:    func() time.Time { return serviceClock },
 	}}
 	admin = func(ctx context.Context) context.Context {
 		ctx = accessapi.WithCaller(ctx, kernel.Principal{Name: "admin", Admin: true}, decider)

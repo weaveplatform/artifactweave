@@ -37,8 +37,11 @@
 //   - A record, its verdict and its attachments are written in one
 //     transaction and read together: a record without a verdict does not
 //     exist. Deleting a record deletes both with it (ON DELETE CASCADE).
-//   - Revoke is the only statement that updates a stored record, and it
-//     touches evidence_records alone; nothing updates evidence_verdicts.
+//   - Revoke and Reactivate are the only statements that update a stored
+//     record. Revoke touches evidence_records alone. Reactivate clears the
+//     revocation and replaces the row of evidence_verdicts in one
+//     transaction, so a record is never active under the verdict of an
+//     earlier upload.
 //   - The list is in the query's order, by default created_at descending,
 //     and then id ascending, and its cursor is port.Cursor's, the same in
 //     the in-memory store. Text is ordered and compared COLLATE "C" on
@@ -70,7 +73,7 @@
 //
 // Implemented P23: Store, New, Module and the record store (FND-02, #2762);
 // the search's further filters and orders, and migration 0002 (EVD-04,
-// #2772).
+// #2772); Reactivate (EVD-05, #2773).
 //
 // # Testing
 //
@@ -79,7 +82,8 @@
 //     PostgreSQL through sqltest.RunModule, and
 //     TestAccStoreFailuresAreStoreErrors drops the stream's tables one by
 //     one to show a refused statement is kernel.ErrStore and a create that
-//     fails part of the way leaves no record.
+//     fails part of the way leaves no record, and a reactivation that
+//     cannot write the verdict leaves the record revoked.
 //     TestAccSearchMigrationFillsStoredRecords stores records under the
 //     baseline, applies migration 0002 and finds them by folder and by
 //     file name beside records stored after it.

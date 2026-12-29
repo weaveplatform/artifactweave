@@ -18,13 +18,17 @@
 // # Outputs
 //
 // The property names; Of, the properties of a document; OfAttachment, the
-// property of an attachment; Record, the evidence a document's properties
-// describe.
+// property of an attachment; OfRevocation and OfReactivation, the
+// properties a revocation and a reactivation set; RecordOf, the evidence a
+// document's properties describe.
 //
 // # Invariants
 //
-//   - Record(Of(e)) over e's own file gives e again, for evidence that is
-//     not revoked: the two are tested against each other.
+//   - RecordOf(Of(e)) over e's own file gives e again, revoked or not: the
+//     two are tested against each other.
+//   - A revocation is a property of its own, so revoking and reactivating
+//     rewrite neither the record nor, for a revocation, the verdict. A
+//     document without it is not revoked.
 //   - evidence.subject holds the subject's path and nothing else, so the
 //     artifacts module can rewrite it when the subject is copied or moved
 //     without parsing JSON.
@@ -44,11 +48,14 @@
 //
 // # Status
 //
-// P23 EVD-01 (#2767): the subject, the record and the verdict.
+// P23 EVD-01 (#2767): the subject, the record and the verdict. EVD-05
+// (#2773): the revocation.
 //
 // # Testing
 //
 // facts_test.go: TestUnitFactsRoundTrip, a record with every field and one
 // with few; TestUnitFactsRefusals, each property missing or malformed and a
-// path that is no document's.
+// path that is no document's; TestUnitFactsRevocation, a revoked record
+// read back, the properties of a revocation and a reactivation applied to
+// a document's, and a revocation that does not parse or names no time.
 package facts

@@ -12,13 +12,13 @@
 //
 // # Inputs
 //
-//   - Records to store, ids to look up, revoke and delete, and an
+//   - Records to store, ids to look up, revoke, reactivate and delete, and an
 //     evidenceapi.Query with a kernel.Page to list.
 //   - The context of the caller's transaction, which every store call joins.
 //
 // # Outputs
 //
-//   - EvidenceStore: Create, ByID, Search, Revoke and Delete.
+//   - EvidenceStore: Create, ByID, Search, Revoke, Reactivate and Delete.
 //   - Store: tx.Runner, EvidenceRecords and Events, the platform's module
 //     event stream.
 //   - Cursor, After, Position and Compare: the list's orders and cursors,
@@ -38,6 +38,10 @@
 //   - ByID returns revoked records too; the caller decides whether to show
 //     one.
 //   - Revoking a revoked record keeps the first time and name.
+//   - Reactivate clears a revocation and replaces the verdict in one
+//     step, and touches nothing else of the record. A record that is not
+//     revoked is kernel.ErrConflict and keeps its verdict: only an upload
+//     that found the record revoked may judge it again.
 //   - The list is in the query's order: by its field in its direction and
 //     then by id, ascending, text byte by byte on every engine. The zero
 //     order is newest first.
@@ -64,7 +68,7 @@
 //
 // Implemented P23: Store, EvidenceStore, Cursor and After (FND-02, #2762);
 // the orders, a cursor of any record, and the folder and file name of a
-// subject (EVD-04, #2772).
+// subject (EVD-04, #2772); Reactivate (EVD-05, #2773).
 //
 // # Testing
 //

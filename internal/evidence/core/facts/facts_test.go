@@ -103,3 +103,75 @@ func TestUnitFactsRefusals(t *testing.T) {
 		}
 	}
 }
+
+// TestUnitFactsRevocation: a revoked record's properties carry who revoked
+// it and when, and read back as the record; a revocation set on a
+// document's properties revokes what they describe and changes neither
+// the record nor the verdict; a reactivation replaces the verdict and
+// removes the revocation; and a revocation that does not parse, is
+// repeated or names no time is refused.
+func TestUnitFactsRevocation(t *testing.T) {
+	active := full()
+	at := time.Date(2026, 4, 2, 8, 30, 0, 0, time.FixedZone("east", 3600))
+	revoked := full()
+	revoked.RevokedAt, revoked.RevokedBy = at.UTC(), "bob"
+
+	props := facts.Of(revoked)
+	if len(props) != 4 || len(props[facts.Revocation]) != 1 {
+		t.Fatalf("a revoked record's properties: %v", props)
+	}
+	got, err := facts.RecordOf("libs-local", revoked.Path, revoked.SHA256, revoked.Size, props)
+	if err != nil || !reflect.DeepEqual(got, revoked) {
+		t.Errorf("rebuilt\n%+v, %v; want\n%+v", got, err, revoked)
+	}
+
+	// What a revocation writes onto the document of active evidence.
+	set := facts.OfRevocation("bob", at)
+	if len(set) != 1 || !reflect.DeepEqual(set[facts.Revocation], props[facts.Revocation]) {
+		t.Errorf("OfRevocation = %v, want only %v", set, props[facts.Revocation])
+	}
+	stored := facts.Of(active)
+	maps.Copy(stored, set)
+	got, err = facts.RecordOf("libs-local", active.Path, active.SHA256, active.Size, stored)
+	if err != nil || !reflect.DeepEqual(got, revoked) {
+		t.Errorf("after a revocation: rebuilt\n%+v, %v; want\n%+v", got, err, revoked)
+	}
+	// A revocation by no one named still revokes.
+	maps.Copy(stored, facts.OfRevocation("", at))
+	if got, err := facts.RecordOf("libs-local", active.Path, active.SHA256, active.Size, stored); err != nil ||
+		!got.RevokedAt.Equal(at) || got.RevokedBy != "" {
+		t.Errorf("a revocation without a name: %+v, %v", got, err)
+	}
+
+	// What a reactivation writes: the new verdict, and an empty list,
+	// which removes the revocation.
+	again := evidenceapi.Verdict{
+		Signature: evidenceapi.SignatureUnchecked, KeyAlias: "other", Reason: evidenceapi.ReasonUnknownKey,
+		DecidedAt: at.UTC().Add(time.Hour),
+	}
+	set = facts.OfReactivation(again)
+	if len(set) != 2 || len(set[facts.Verdict]) != 1 || set[facts.Revocation] == nil || len(set[facts.Revocation]) != 0 {
+		t.Fatalf("OfReactivation = %#v, want a verdict and an empty revocation", set)
+	}
+	maps.Copy(stored, set)
+	want := full()
+	want.Verdict = again
+	got, err = facts.RecordOf("libs-local", active.Path, active.SHA256, active.Size, stored)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("after a reactivation: rebuilt\n%+v, %v; want\n%+v", got, err, want)
+	}
+
+	for name, value := range map[string][]string{
+		"malformed":  {"{"},
+		"repeated":   {`{"revoked_at":"2026-04-02T07:30:00Z"}`, `{"revoked_at":"2026-04-02T07:30:00Z"}`},
+		"empty":      {""},
+		"no time":    {`{"revoked_by":"bob"}`},
+		"not a time": {`{"revoked_by":"bob","revoked_at":7}`},
+	} {
+		bad := facts.Of(active)
+		bad[facts.Revocation] = value
+		if _, err := facts.RecordOf("libs-local", active.Path, active.SHA256, active.Size, bad); !errors.Is(err, kernel.ErrInvalid) {
+			t.Errorf("a %s revocation: %v, want kernel.ErrInvalid", name, err)
+		}
+	}
+}
