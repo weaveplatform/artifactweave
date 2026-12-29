@@ -3,6 +3,7 @@ package golang
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,20 +19,23 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 )
 
-// GoSource is the GOPROXY reader for the P10 virtual resolver. It deliberately
-// installs no native remote HTTP route and never falls back to a VCS or sumdb.
+// GoSource is the GOPROXY reader for the P10 virtual resolver and the reader
+// of the checksum database. It never falls back to a VCS.
 // Source must be the application's authority-fenced source service, not a raw
 // transport or cache backend. Callers retain the result's delivery/usage hooks.
 type GoSource struct {
 	Source interface {
 		Read(context.Context, source.Request) (source.Result, error)
 	}
+	// SumDB says where the checksum database is, and whether it is relayed.
+	SumDB SumDB
 }
 
 // Read fetches the GOPROXY resource that q.Resource.Path names (a module's
 // @v/list or @latest, or a version's .info, .mod or .zip, with the module
-// path case-escaped or not) from the remote repository q.Repo through
-// Source. GoResource rebuilds the resource from the path and method alone,
+// path case-escaped or not), or the checksum database path below
+// SumDBPrefix, from the remote repository q.Repo through Source.
+// GoResource, or SumDB.Resource, rebuilds the resource from the path and method alone,
 // keeping only the caller's range and conditional fields, so a caller
 // cannot choose the upstream target or validation. The rest of q (subject,
 // access, project, visited incarnations) passes through to Source's fences.
@@ -43,7 +47,7 @@ func (g GoSource) Read(ctx context.Context, q source.Request) (source.Result, er
 	if g.Source == nil || q.Repo.Class != repo.Remote || q.Repo.PackageType != repo.Go {
 		return source.Result{}, source.ErrUnsupported
 	}
-	resource, err := GoResource(q.Resource.Path, q.Resource.Method)
+	resource, err := g.resource(q.Resource.Path, q.Resource.Method)
 	if err != nil {
 		return source.Result{}, err
 	}
@@ -55,6 +59,17 @@ func (g GoSource) Read(ctx context.Context, q source.Request) (source.Result, er
 		return out, fmt.Errorf("go upstream source: %w", err)
 	}
 	return out, nil
+}
+
+func (g GoSource) resource(path, method string) (source.Resource, error) {
+	if !strings.HasPrefix(path, SumDBPrefix) {
+		return GoResource(path, method)
+	}
+	r, err := g.SumDB.Resource(path, method)
+	if errors.Is(err, ErrSumDBPath) {
+		return r, source.ErrInvalidRequest
+	}
+	return r, err
 }
 
 // GoResource separates the case-decoded storage/permission identity from the

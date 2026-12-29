@@ -112,6 +112,10 @@ nuget:
   snapshot_cleanup_interval: 3m
 debian:
   metadata_validation: false
+go:
+  sumdb:
+    enabled: false
+    url: https://sumdb.example.com
 api:
   enabled: false
   authentication_per_minute: 1000

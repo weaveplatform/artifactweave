@@ -544,12 +544,12 @@ func TestAccStubsAndEnvelopes(t *testing.T) {
 }
 
 func TestAccProtocolErrorProfiles404(t *testing.T) {
-	h := testHandler()
-	// Go's paths are the router kit's, which answers 501 without a store;
-	// its checksum database is 404 before any lookup. Go's is the only text
-	// surface: PyPI's 404 is p8Paths', in Artifactory's envelope.
+	// Go's paths are the router kit's, which looks the repository up. Go's
+	// is the only text surface: PyPI's 404 is p8Paths', in Artifactory's
+	// envelope.
+	h := statusFixture(t, false)
 	path := "/artifactory/api/go/nope/sumdb/sum.golang.org/supported"
-	rec := do(t, h, "GET", path, nil, "")
+	rec := do(t, h, "GET", path, basic("admin", "pw"), "")
 	if rec.Code != 404 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") {
 		t.Fatalf("%s: %d %q", path, rec.Code, rec.Header().Get("Content-Type"))
 	}

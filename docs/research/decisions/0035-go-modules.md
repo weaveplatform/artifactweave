@@ -4,7 +4,7 @@ Status: Accepted (2026-12-14)
 
 Implementation status (2026-12-14): **implemented in P7 (Done 2026-10-19)** ([Build status](../../implementation/plan.md#build-status)).
 Remote source reads were implemented in P9 (Done 2026-10-22, [P9 sign-off](../../testing/phase9-signoff.md)). For virtual behaviour delivered in P10, the Build status reads “Implementation delivered; qualification in progress” ([P10 sign-off](../../testing/phase10-signoff.md)).
-P19 owns the outstanding Artifactory comparisons on [#216](https://github.com/weaveplatform/artifactweave/issues/216), and P23 owns checksum-database proxying and P28 VCS-backed resolution, with P33 sharing the VCS transport.
+P19 owns the outstanding Artifactory comparisons on [#216](https://github.com/weaveplatform/artifactweave/issues/216), and P28 owns VCS-backed resolution, with P33 sharing the VCS transport. The checksum database proxy was delivered in P23 ([#2776](https://github.com/weaveplatform/artifactweave/issues/2776)).
 
 Checked against: **Artifactory 7.161.32** on 2026-10-17 ([research 26 section 8](../26-go-modules.md#8-artifactory-7x-check), [#341](https://github.com/weaveplatform/artifactweave/issues/341)); audited against KB, Jira and client sources on 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
 
@@ -39,7 +39,7 @@ cannot contain `@` (R26 1.2), so the split is unambiguous:
 | `GET`, `HEAD` | `<module>/@v/<version>.mod`, `.zip` | The stored file |
 | `GET`, `HEAD` | `<module>/@latest`, `<module>/@v/latest.info` | The latest version's `.info` |
 | `PUT` | `<module>/@v/<version>.zip`, `.mod`, `.info` | A deploy (below) |
-| any | `sumdb/...` | 404 (below) |
+| `GET`, `HEAD` | `sumdb/sum.golang.org/supported`, `latest`, `lookup/<module>@<version>`, `tile/8/<L>/<K>[.p/<W>]` | The checksum database, through a remote or virtual repository (below) |
 
 Any other path answers 404, and any other method on a listed path 405.
 
@@ -151,10 +151,10 @@ Every error under `/artifactory/api/go/` is plain text, `text/plain; charset=utf
 | 400 | a PUT fails its checks |
 | 401 | authentication is needed, with the challenge of decision [0005](0005-authentication-and-tokens.md) |
 | 403 | the caller lacks the permission |
-| 404 | an unknown repository, a repository of another package type, an unknown or invisible module or version, a path that is no Go operation, and `sumdb/` |
+| 404 | an unknown repository, a repository of another package type, an unknown or invisible module or version, a path that is no Go operation, and a `sumdb/` path nothing serves (below) |
 | 405 | another method on a Go path |
 | 409 | a `.zip` or `.mod` republished with different content |
-| 501 | a direct remote Go request, naming its class (decision 0003) |
+| 501 | a direct remote Go request outside `sumdb/`, naming its class (decision 0003) |
 
 ### Permissions
 
@@ -169,14 +169,39 @@ Every error under `/artifactory/api/go/` is plain text, `text/plain; charset=utf
 
 ### The checksum database
 
-Every request under `<repo>/sumdb/` answers 404 before authentication and before the
-repository is looked up, so the go command consults `sum.golang.org` directly, or nothing
-for modules matched by `GONOSUMDB` or `GOPRIVATE` (R26 2). The first element of a module path
-must contain a dot, so `sumdb` never names a module. Artifactory 7.x proxies
-`sum.golang.org` there unless `artifactory.go.sumdb.enabled=false`, as JFrog's current Go
-modules documentation says (checked against Artifactory 7.161.32). The proxy remains
-unimplemented and is owned by P28; what Artifactory answers with it switched off is
-on the live-capture list (#216).
+The first element of a module path must contain a dot, so `sumdb` never names a module. A
+remote repository relays `sum.golang.org` under `<repo>/sumdb/sum.golang.org/`, as
+Artifactory 7.x does (captured on 7.184.0, [research 46](../46-evidence.md)), and a virtual
+one does so through its first usable remote in resolution order **[I]** (#216). No other
+database is served.
+
+- `supported` answers an empty 200 without asking the database, which has no such path.
+  `latest`, `lookup/` and hash tiles of height 8 answer the database's bytes. Any other
+  path, data tiles included, answers 404 without a request upstream.
+- Requests are authenticated like module reads: 401 without credentials where anonymous
+  access is off. They then need Read at `sumdb/sum.golang.org/...` on the remote, and no
+  Deploy/Cache: the content is public and signed, so Read alone fills the cache **[I]**.
+- Every repository that cannot serve the database answers the 404 of a missing one, with the
+  same body: a local or federated one, one of another package type, a blacked-out or
+  project-scoped remote, a remote the caller may not read, and a virtual without a usable
+  remote. The go command then tries its next `GOPROXY` entry or the database itself. A
+  virtual passes over a blacked-out or project-scoped remote **[I]**; include and exclude
+  patterns refuse no `sumdb/` path. Another method on a served path answers 405.
+- The database is asked at its own host (`go.sumdb.url`), with the remote's proxy, timeout
+  and offline settings but without its credentials, unless the host is the remote's own
+  origin.
+- Lookups and tiles are immutable and `latest` is metadata, each fresh for the `max-age` the
+  database sends. If the database then cannot be reached, the kept copy is served, except on
+  a remote with `hardFail`, which refuses it **[I]**. An offline remote serves what it has
+  and answers 404 for the rest.
+- An answer is checked for its shape and size before it is kept. Its signature is not
+  checked: the go command does that with the key built into it.
+- The database's 404 or 410 becomes artifactweave's own 404. An outage is a source error,
+  never a 404, which the client would report as an unknown module. It leaves the remote's
+  assumed-offline state alone, and that state never stops these reads.
+- `go.sumdb.enabled=false` turns the proxy off: every `sumdb/` path then answers 404. The
+  keys stand for 7.x's `artifactory.go.sumdb.enabled` and
+  `artifactory.go.sumdb.url.override`; their names are **[I]**.
 
 ## Rationale
 
@@ -222,10 +247,14 @@ any JFrog source says so, so the claim is **[I]**. Departing from it is DV-039 i
 **Plain-text errors.** The go command shows an error's body only when it is plain text
 (R26 1.1).
 
-**The checksum database.** The sumdb proxy remains planned, in P23
-([research 46](../46-evidence.md)). The go command
-takes any answer other than 200, 404 or 410 to its probe as the database being unavailable
-and fails (R26 2), so a 401 to an anonymous probe would break every lookup.
+**The checksum database.** The go command takes any answer other than 200, 404 or 410 to its
+probe as the database being unavailable and fails (R26 2). A 403, or a 404 naming the reason,
+would also tell a caller which keys are remotes, so all refusals share one 404. A 401 to a
+request without credentials breaks no build that could read modules, since the go command
+sends the `GOPROXY` URL's credentials with the probe. The database is not asked below the
+remote's own URL, because a module proxy need not serve it: `proxy.golang.org` answers 404
+there. A virtual does not go on to a second remote after a failure, since every remote asks
+the same database.
 
 **Layout.** A fresh 7.x instance defines `go-default` with `v[baseRev]`, as JFrog's own
 7.38.8 export shows (R26 4.2). 6.20's `v[refs].zip`, which an instance upgraded from 6.x
@@ -252,7 +281,7 @@ The decision stands against 7.161.32. The 7.x Go notes concern remote repositori
 providers (P9), and the current documentation confirms what the decision takes from it:
 - publishing through `jf gp`;
 - resolution from local and virtual repositories only;
-- the sumdb properties
+- the checksum database properties
 ([research 26 section 8](../26-go-modules.md#8-artifactory-7x-check)).
 
 Jira and the 7.x descriptors settle two points (research 26 section 8):
@@ -288,7 +317,7 @@ behavior and direct remote class gates in this ADR are unchanged.
 - A version whose deploy stopped between PUTs stays invisible until its missing file is
   deployed or the version is deleted.
 - Direct remote Go routes retain 501 after the P9 source implementation; virtual Go
-  reads are served by GOV-01 and GOV-02 maps PUT to the default deployment repository; the sumdb proxy and
+  reads are served by GOV-01 and GOV-02 maps PUT to the default deployment repository;
   VCS-backed remotes belong to P28, with P33 sharing VCS transport. Artifactory 7.x deploys through a virtual
   Go repository to its default deployment repository (JFrog's Go Modules page), so a
   `PUT` now follows that mapping, with the local publisher's immutable `.zip`/`.mod` rule and `.info` overwrite permission. Without a default deployment repository, the Go API answers R6's 405 and `Allow: GET` [I], recorded for #216.
@@ -297,19 +326,14 @@ behavior and direct remote class gates in this ADR are unchanged.
 
 ## Owned follow-up
 
-P23 owns sumdb supported/lookup/latest/tile proxying and caching, and P28 VCS-backed
-module resolution, including `go-import` policy and private-provider/subgroup
-handling. These depend on P9/P10; VCS machinery is shared with P33. Native exits
-must verify modules with a trusted checksum database, immutable archives, private
-credentials, offline cache and upstream failures. Current local acceptance uses
-`GOSUMDB=off` and proves none of that proxy behavior.
-
-Both capabilities remain in [current Artifactory Go documentation](https://docs.jfrog.com/artifactory/docs/go-modules);
-they are not superseded by the existing local module implementation.
+P28 owns VCS-backed module resolution, including `go-import` policy and
+private-provider/subgroup handling. It depends on P9/P10; VCS machinery is shared with P33.
+It remains in [current Artifactory Go documentation](https://docs.jfrog.com/artifactory/docs/go-modules)
+and is not superseded by the existing module implementation.
 
 The [capability roadmap](../../implementation/capability-roadmap.md) records the
 phase boundaries under decision [0042](0042-capability-scope-and-supersession.md).
-These assignments describe planned work, not current runtime support.
+This assignment describes planned work, not current runtime support.
 
 ## Verification
 
@@ -321,7 +345,12 @@ These assignments describe planned work, not current runtime support.
 - `internal/artifacts/ecosystem/golang/http` tests in the per-format status table and route × principal
   matrix of decision 0032: every status in the table above, `text/plain` error bodies, the
   201's `X-Checksum-*` headers, the identical republish and the 409, replacing a `.info`
-  with and without Delete, and `sumdb/` answering 404 to an anonymous caller.
+  with and without Delete, and `sumdb/` answering a caller who may not read a remote as
+  it answers a missing repository. `TestAccSumDBVirtual` and `TestAccSumDBRepositories`
+  cover which repository answers.
+- `test/server/artifacts/golang` `TestAccGoSumDB*`: the checksum database's bytes, cache,
+  credentials, outages and switch; `test/acceptance/features/go_sumdb.feature`: go builds
+  verified through a virtual.
   `TestAccRepositoriesAndPaths` verifies that a version-list read answers 501 on a direct remote,
   200 on a virtual with a matching readable module, and 404 on a repository of another package type.
 - Acceptance (decision [0015](0015-testing-and-acceptance.md)): the runner's Go toolchain

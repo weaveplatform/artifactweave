@@ -14,15 +14,26 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
+// Options configures the Go module protocol.
+type Options struct {
+	// RemoteSources reads remote repositories. Without it none is served, as
+	// a virtual repository's member or for the checksum database.
+	RemoteSources *source.Service
+	// Format carries the go keys of the configuration.
+	Format goformat.Settings
+}
+
 // Protocol is the Go module protocol. Its errors are plain text: the go
 // command shows an error's body only when it is (research 26 section 1.1).
-func Protocol(remotes ...*source.Service) pkgroute.Protocol {
+func Protocol(o Options) pkgroute.Protocol {
 	sources := map[repo.Class]pkgroute.Source{
 		repo.Local: pkgroute.Local{}, repo.Federated: pkgroute.Local{},
 		repo.Virtual: pkgroute.Virtual{},
 	}
-	if len(remotes) > 0 && remotes[0] != nil {
-		sources[repo.Remote] = pkgroute.Remote{Service: goformat.GoSource{Source: remotes[0]}}
+	if o.RemoteSources != nil {
+		sources[repo.Remote] = pkgroute.Remote{Service: goformat.GoSource{
+			Source: o.RemoteSources, SumDB: o.Format.SumDB,
+		}}
 	}
 	return pkgroute.Protocol{
 		Name:         "go",
@@ -30,24 +41,28 @@ func Protocol(remotes ...*source.Service) pkgroute.Protocol {
 		ErrorProfile: apierror.ProfileText,
 		Sources:      sources,
 		MemberOnly:   []repo.Class{repo.Remote},
-		// The first element of a module path contains a dot, so "sumdb"
-		// never names a module.
-		Absent: []string{"sumdb/"},
+		DirectPaths:  []string{goformat.SumDBPrefix},
 		Routes: func(r chi.Router, k *pkgroute.Kit) {
 			reads := reads{k: k}
+			database := sumDB{k: k, config: o.Format.SumDB}
+			r.Get("/sumdb/*", database.serve)
+			r.Head("/sumdb/*", database.serve)
 			r.Get("/*", reads.serve)
 			r.Head("/*", reads.serve)
-			r.Put("/*", publisher{k}.publish)
+			r.Put("/*", publisher{k: k, database: database}.publish)
 			// A path that names no Go operation answers 404 to every
 			// method, and only one that does answers 405 to a method no
 			// route serves.
 			r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+				if isSumDB(r) {
+					database.refuse(w, r)
+					return
+				}
 				if _, err := operation(r); errors.Is(err, goformat.ErrNoOperation) {
 					k.Error(w, r, noOperation(r))
 					return
 				}
-				k.Error(w, r, apierror.New(http.StatusMethodNotAllowed,
-					fmt.Sprintf("Method %s is not allowed on %s.", r.Method, r.URL.Path)))
+				k.Error(w, r, notAllowed(r))
 			})
 		},
 	}

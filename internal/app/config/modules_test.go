@@ -12,6 +12,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/conda"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/debian"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/golang"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/helm"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/npm"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/pypi"
@@ -96,6 +97,8 @@ func TestUnitModuleSettingsFromConfig(t *testing.T) {
 			Conda: conda.Settings{ShardsEnabled: true},
 			// The file sets debian.metadata_validation to false.
 			Debian: debian.Settings{DisableMetadataValidation: true},
+			// The file sets go.sumdb.enabled to false.
+			Go: golang.Settings{SumDB: golang.SumDB{Disabled: true, URL: "https://sumdb.example.com"}},
 			// relative_urls: false, which only a non-nil pointer carries.
 			Helm: helm.Settings{RelativeURLs: &relativeURLs},
 			NPM:  npm.Settings{TagLatestByPublish: true, MergeDistTagsByVersion: true, ExternalDependenciesVersioning: true, EnforcePath: true},
