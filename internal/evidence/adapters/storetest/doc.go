@@ -22,7 +22,13 @@
 //     EvidenceRoundTrip (a record reads back with its verdict and its
 //     attachments in order, and a stored id is kernel.ErrConflict),
 //     EvidenceSearch (the order, each filter, pages of every size and
-//     refused cursors), EvidenceRevoke (the first revocation is kept, the
+//     refused cursors), EvidenceSearchFilters (the folder, the file name,
+//     the entity, the document, the predicate, the creator, the provider,
+//     the stage and both time bounds), EvidenceSearchOrders (every order
+//     and direction byte by byte, a cursor from every record, a cursor of
+//     another order), EvidenceSearchVerified (the filter and the order
+//     against Verdict.Verified for every combination of the verdict's
+//     columns), EvidenceRevoke (the first revocation is kept, the
 //     verdict untouched), EvidenceDelete (the verdict and attachments go
 //     with the record) and EvidenceUnitOfWork (commit and rollback with the
 //     caller's transaction, the event stream, a cancelled context).
@@ -45,7 +51,8 @@
 //
 // # Status
 //
-// Implemented P23: Factory and Run (FND-02, #2762).
+// Implemented P23: Factory and Run (FND-02, #2762); the filters, orders
+// and verified cases (EVD-04, #2772).
 //
 // # Testing
 //

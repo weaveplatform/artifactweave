@@ -55,14 +55,35 @@ func TestUnitNewRefusesMissingDepsAndDoesNoIO(t *testing.T) {
 	}
 }
 
+// heldFiles is evidence files whose every path holds content with the
+// digest "d1".
+type heldFiles struct{ artifactsapi.EvidenceFiles }
+
+func (heldFiles) CurrentDigests(_ context.Context, _ string, paths []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, p := range paths {
+		out[p] = "d1"
+	}
+	return out, nil
+}
+
+// oneVersion is a package index in which every file belongs to app 1.0.
+type oneVersion struct{ artifactsapi.PackageIndex }
+
+func (oneVersion) VersionsOfFile(context.Context, string, string) ([]artifactsapi.IndexVersion, error) {
+	return []artifactsapi.IndexVersion{{Package: artifactsapi.IndexPackage{Name: "app"}, Version: "1.0"}}, nil
+}
+
 // TestUnitModuleBindsItsStoreAndAccess: the published reader reads the
-// module's store as the caller in the context, and the authority asks the
-// access contracts the module was given.
+// module's store as the caller in the context, over the evidence files and
+// the package index the module was given, and the authority asks the
+// access contracts the module was given. Without evidence files the
+// reader shows no record, and without a package index it names no subject.
 func TestUnitModuleBindsItsStoreAndAccess(t *testing.T) {
 	st := evinmem.New(memtx.New())
 	asked := 0
 	m, err := New(Deps{
-		Store: st, Repositories: localRepositories{},
+		Store: st, Repositories: localRepositories{}, Files: heldFiles{}, Packages: oneVersion{},
 		Access: accessapi.API{
 			Authenticator: &accessapitest.Authenticator{},
 			Authorizer: &accessapitest.Authorizer{DecideFunc: func(context.Context, accessapi.Subject, bool) (accessapi.Decider, error) {
@@ -76,13 +97,30 @@ func TestUnitModuleBindsItsStoreAndAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := st.EvidenceRecords().Create(t.Context(), evidenceapi.Evidence{
-		ID: "ev", Subject: evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, Repository: "libs-local", Path: "a.bin"},
+		ID: "ev", Subject: evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, Repository: "libs-local", Path: "a.bin", SHA256: "d1"},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	admin := accessapi.WithCaller(t.Context(), kernel.Principal{Name: "admin"}, &accessapitest.Decider{Admin: true})
-	if e, err := m.API().Reader.ByID(admin, "ev", false); err != nil || e.ID != "ev" {
+	if e, err := m.API().Reader.ByID(admin, "ev", false); err != nil || e.ID != "ev" || e.Subject.Name != "app" || e.Subject.Version != "1.0" {
 		t.Fatalf("the reader over the module's store = %+v, %v", e, err)
+	}
+	unnamed, err := New(Deps{Store: st, Repositories: localRepositories{}, Files: heldFiles{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e, err := unnamed.API().Reader.ByID(admin, "ev", false); err != nil || e.Subject.Name != "" || e.Subject.Version != "" {
+		t.Fatalf("the reader of a module without a package index = %+v, %v", e, err)
+	}
+	fileless, err := New(Deps{Store: st, Repositories: localRepositories{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fileless.API().Reader.ByID(admin, "ev", false); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("the reader of a module without evidence files = %v, want not found", err)
+	}
+	if n, err := fileless.API().Reader.Count(admin, evidenceapi.Query{}); err != nil || n != 0 {
+		t.Fatalf("the reader of a module without evidence files counts %d, %v", n, err)
 	}
 	// The current evaluation holds nothing, whatever the request's decider.
 	err = m.Authority().AllowCurrent(admin, accessapi.ResourceArtifact,

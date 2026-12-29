@@ -732,8 +732,12 @@ column evidence_records.created_at bigint NOT NULL
 column evidence_records.created_by text NOT NULL DEFAULT ''::text
 column evidence_records.revoked_at bigint
 column evidence_records.revoked_by text NOT NULL DEFAULT ''::text
+column evidence_records.subject_folder text COLLATE "C" NOT NULL DEFAULT ''::text
+column evidence_records.subject_file text COLLATE "C" NOT NULL DEFAULT ''::text
 constraint evidence_records.evidence_records_pkey PRIMARY KEY (id)
 index evidence_records.evidence_records_created CREATE INDEX evidence_records_created ON evidence_records USING btree (created_at, id)
+index evidence_records.evidence_records_file CREATE INDEX evidence_records_file ON evidence_records USING btree (subject_repo, subject_file)
+index evidence_records.evidence_records_folder CREATE INDEX evidence_records_folder ON evidence_records USING btree (subject_repo, subject_folder, subject_file)
 index evidence_records.evidence_records_pkey CREATE UNIQUE INDEX evidence_records_pkey ON evidence_records USING btree (id)
 index evidence_records.evidence_records_subject CREATE INDEX evidence_records_subject ON evidence_records USING btree (subject_repo, subject_path, subject_sha256)
 table evidence_verdicts
@@ -750,6 +754,7 @@ column evidence_verdicts.decided_at bigint
 constraint evidence_verdicts.evidence_verdicts_evidence_id_fkey FOREIGN KEY (evidence_id) REFERENCES evidence_records(id) ON DELETE CASCADE
 constraint evidence_verdicts.evidence_verdicts_pkey PRIMARY KEY (evidence_id)
 index evidence_verdicts.evidence_verdicts_pkey CREATE UNIQUE INDEX evidence_verdicts_pkey ON evidence_verdicts USING btree (evidence_id)
+index evidence_verdicts.evidence_verdicts_verified CREATE INDEX evidence_verdicts_verified ON evidence_verdicts USING btree (signature, reason, key_fingerprint, signer_rule)
 table external_memberships
 column external_memberships.provider text COLLATE "C" NOT NULL
 column external_memberships.group_name text COLLATE "C" NOT NULL

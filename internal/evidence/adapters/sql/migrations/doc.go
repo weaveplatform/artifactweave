@@ -16,7 +16,8 @@
 //
 //   - FS: a directory per dialect, sqlite and postgres, named like the dialect,
 //     of NNNN_name.sql files with "-- +up" and "-- +down" sections. The stream
-//     starts at 0001_evidence.sql.
+//     starts at 0001_evidence.sql; 0002_evidence_search.sql adds what a
+//     search filters and orders by.
 //
 // # Invariants
 //
@@ -36,6 +37,11 @@
 //     can change what was decided about its signature (P23 ruling 64).
 //   - No column is sealed: nothing a record holds is a secret (decision
 //     0017).
+//   - subject_folder and subject_file are the subject path's folder and
+//     file name, so a search by either is an equality an index meets. 0002
+//     fills them for the records already stored with what the store
+//     writes for a new one (port.SubjectFolder, port.SubjectFile); the two
+//     must change together.
 //
 // # References
 //
@@ -53,7 +59,8 @@
 //
 // # Status
 //
-// Implemented P23: the baseline, 0001 (FND-02, #2762).
+// Implemented P23: the baseline, 0001 (FND-02, #2762); 0002, the subject's
+// folder and file name and the indexes of a search (EVD-04, #2772).
 //
 // # Testing
 //
@@ -61,5 +68,7 @@
 // TestAccSchemaGolden compares a fresh database with the goldens,
 // TestAccMigrationsUpDownUp rolls every stream back and applies it again on
 // SQLite, and TestAccStreamsMigrateAlone migrates each stream up and down alone
-// in an empty PostgreSQL schema.
+// in an empty PostgreSQL schema. adapters/sql's
+// TestAccSearchMigrationFillsStoredRecords holds 0002's backfill to the
+// store's own split of a path on both engines.
 package migrations

@@ -707,6 +707,16 @@ func apiReviewPolicy(e *apiReviewOperation) {
 // the create's three writes are one transaction.
 func apiReviewEvidenceBySubject(e *apiReviewOperation) {
 	method, path, _ := strings.Cut(e.Route, " ")
+	if path == "/evidence/api/v1/evidence-search" || strings.HasPrefix(path, "/evidence/api/v1/evidence-by-id/") {
+		if !strings.HasPrefix(e.State, "stub:") {
+			// The search and the read by id (#2772) read more than the
+			// records: what each shown subject's path holds now, and with
+			// include the signed files.
+			e.Effects = "read of the evidence records, of what each subject's path holds now and, with include, of the signed " +
+				"documents; no write, cache, statistics or upstream request"
+		}
+		return
+	}
 	if !strings.HasPrefix(path, "/evidence/api/v1/subject/") {
 		return
 	}
@@ -1568,6 +1578,21 @@ func apiReviewPersistence(path string) (string, string, []string) {
 				"internal/artifacts/core/item/item.go",
 				"internal/artifacts/adapters/sql/content_items.go",
 			}
+		}
+	}
+	if path == "/evidence/api/v1/evidence-search" || strings.HasPrefix(path, "/evidence/api/v1/evidence-by-id/") {
+		return "evidence-search", "one record by its primary key, or the records of one repository in keyset pages of the store, newest first, " +
+			"filtered in SQL by the indexed subject folder, file name and digest; each store page is then filtered by the caller's Read on the " +
+			"subject and by the subject's current content, one item read for each shown path; offset counts shown records, so the records " +
+			"before it are read and passed over, a cost that grows with the offset and that the limit of 1000 and the request deadline bound; " +
+			"no total is computed", []string{
+			"internal/evidence/adapters/http/search.go",
+			"internal/evidence/core/service/search.go",
+			"internal/evidence/core/reader/reader.go",
+			"internal/evidence/adapters/sql/records.go",
+			"internal/evidence/adapters/sql/migrations/postgres/0002_evidence_search.sql",
+			"internal/artifacts/core/item/evidence.go",
+			"test/server/evidence/search_test.go",
 		}
 	}
 	if strings.HasPrefix(path, "/evidence/api/v1/subject/") {

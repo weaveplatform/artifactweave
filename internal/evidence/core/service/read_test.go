@@ -21,7 +21,7 @@ type pages struct {
 	asked   []evidenceapi.Query
 }
 
-func (p *pages) Search(_ context.Context, q evidenceapi.Query, page kernel.Page) ([]evidenceapi.Evidence, string, error) {
+func (p *pages) Search(_ context.Context, q evidenceapi.Query, page kernel.Page) ([]evidenceapi.Match, string, error) {
 	p.asked = append(p.asked, q)
 	if p.err != nil {
 		return nil, "", p.err
@@ -34,7 +34,7 @@ func (p *pages) Search(_ context.Context, q evidenceapi.Query, page kernel.Page)
 	if at+1 < len(p.records) {
 		next = string(rune('0' + at + 1))
 	}
-	return p.records[at : at+1], next, nil
+	return []evidenceapi.Match{{Evidence: p.records[at]}}, next, nil
 }
 
 // TestUnitBySubject: the read answers for the file's content as it is, in

@@ -56,6 +56,16 @@ func (f *oneFile) Subject(_ context.Context, repository, p string) (artifactsapi
 	}, nil
 }
 
+func (f *oneFile) CurrentDigests(_ context.Context, _ string, paths []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, p := range paths {
+		if p == "org/app.jar" {
+			out[p] = hexSHA(subjectContent)
+		}
+	}
+	return out, nil
+}
+
 func (f *oneFile) LockSubject(ctx context.Context, repository, p string) (artifactsapi.EvidenceSubject, error) {
 	return f.Subject(ctx, repository, p)
 }
@@ -89,34 +99,43 @@ func (r localRepos) ProjectRepository(ctx context.Context, key string) (artifact
 	return artifactsapi.ProjectRepository{Key: c.Key, Class: c.Class}, err
 }
 
-// subjectRouter is the module's routes over a service whose caller, an
-// administrator, is put in each request's context as the router's
-// middleware does.
-func subjectRouter(t *testing.T) (http.Handler, *oneFile) {
+// subjectAPI is the module's API over a service on one file, and admin,
+// the context of the administrator who calls it.
+func subjectAPI(t *testing.T) (api EvidenceAPI, files *oneFile, admin func(context.Context) context.Context) {
 	t.Helper()
 	st := evinmem.New(memtx.New())
-	files := &oneFile{stored: map[string][]byte{}}
-	admin := &accessapitest.Decider{Admin: true}
+	files = &oneFile{stored: map[string][]byte{}}
+	decider := &accessapitest.Decider{Admin: true}
 	auth := authority.Authority{
 		Authenticator: &accessapitest.Authenticator{},
 		Authorizer: &accessapitest.Authorizer{DecideFunc: func(context.Context, accessapi.Subject, bool) (accessapi.Decider, error) {
-			return admin, nil
+			return decider, nil
 		}},
 		Projects: &accessapitest.Projects{},
 	}
-	api := EvidenceAPI{Service: &service.Service{
+	api = EvidenceAPI{Service: &service.Service{
 		Store: st, Files: files, Repositories: localRepos{}, Authority: auth,
-		Reader: reader.Reader{Store: st, Repositories: localRepos{}, Authority: auth},
+		Reader: reader.Reader{Store: st, Repositories: localRepos{}, Authority: auth, Files: files},
 		Now:    func() time.Time { return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC) },
 	}}
+	admin = func(ctx context.Context) context.Context {
+		ctx = accessapi.WithCaller(ctx, kernel.Principal{Name: "admin", Admin: true}, decider)
+		return httpkit.WithProfileRules(ctx, []httpkit.ProfileRule{
+			{Match: func(string) bool { return true }, Profile: apierror.ProfileEvidence},
+		})
+	}
+	return api, files, admin
+}
+
+// subjectRouter is the module's routes over subjectAPI, whose caller is
+// put in each request's context as the router's middleware does.
+func subjectRouter(t *testing.T) (http.Handler, *oneFile) {
+	t.Helper()
+	api, files, admin := subjectAPI(t)
 	r := chi.NewRouter()
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			ctx := accessapi.WithCaller(req.Context(), kernel.Principal{Name: "admin", Admin: true}, admin)
-			ctx = httpkit.WithProfileRules(ctx, []httpkit.ProfileRule{
-				{Match: func(string) bool { return true }, Profile: apierror.ProfileEvidence},
-			})
-			next.ServeHTTP(w, req.WithContext(ctx))
+			next.ServeHTTP(w, req.WithContext(admin(req.Context())))
 		})
 	})
 	api.RegisterRoutes(r)

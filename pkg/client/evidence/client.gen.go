@@ -347,7 +347,7 @@ type TooManyRequests = ErrorResponse
 
 // GetEvidenceByIdParams defines parameters for GetEvidenceById.
 type GetEvidenceByIdParams struct {
-	// Include Optional query parameter. Comma-separated additional members to return, `predicates` and `signatures`.
+	// Include Optional query parameter. Comma-separated additional members to return, `predicates` and `signatures`. Any other value answers 400.
 	Include *string `form:"include,omitempty" json:"include,omitempty"`
 
 	// IncludeRevoked Optional query parameter. Whether a revoked record is returned. Defaults to `false`. A value that is not a boolean answers 400.
@@ -359,20 +359,23 @@ type SearchEvidenceParams struct {
 	// RepositoryKey Optional query parameter. Key of the subject's repository. A search without it answers 400.
 	RepositoryKey *string `form:"repository_key,omitempty" json:"repository_key,omitempty"`
 
-	// Path Optional query parameter. Path of the subject within the repository.
+	// Path Optional query parameter. Folder of the subject within the repository; only subjects directly in it match. Empty or `.` is the repository's root.
 	Path *string `form:"path,omitempty" json:"path,omitempty"`
 
-	// Name Optional query parameter. File name of the subject.
+	// Name Optional query parameter. File name of the subject, in any folder.
 	Name *string `form:"name,omitempty" json:"name,omitempty"`
 
 	// Sha256 Optional query parameter. SHA-256 of the subject, in hexadecimal.
 	Sha256 *string `form:"sha256,omitempty" json:"sha256,omitempty"`
 
-	// Limit Optional query parameter. Most records to return.
+	// Limit Optional query parameter. Most records to return. Defaults to 100, which 0 also means; a larger value than 1000 means 1000. A negative value or one that is not a number answers 400.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Offset Optional query parameter. Number of records to skip.
+	// Offset Optional query parameter. Number of records the caller is shown to skip. Defaults to 0. A negative value or one that is not a number answers 400.
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// Include Optional query parameter. Comma-separated additional members to return, `predicates` and `signatures`. Any other value answers 400.
+	Include *string `form:"include,omitempty" json:"include,omitempty"`
 
 	// IncludeRevoked Optional query parameter. Whether revoked evidence is returned too. Defaults to `false`. A value that is not a boolean answers 400.
 	IncludeRevoked *bool `form:"include_revoked,omitempty" json:"include_revoked,omitempty"`
@@ -471,16 +474,16 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/config (the `GetEvidenceServiceConfig` operationId).
 	GetEvidenceServiceConfig(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetEvidenceById Get evidence by id (not implemented)
+	// GetEvidenceById Get evidence by id
 	//
-	// Not implemented; answers 501. It would return one evidence record by its identifier.
+	// Returns one evidence record by its identifier, with the name and version of its subject where they are known. An identifier that names no evidence, evidence about a subject the caller may not read, evidence about content that has since been overwritten and, unless `include_revoked` is `true`, revoked evidence all answer the same 404, so an identifier does not disclose that evidence exists.
 	//
 	// Corresponds with GET /api/v1/evidence-by-id/{id} (the `GetEvidenceById` operationId).
 	GetEvidenceById(ctx context.Context, id string, params *GetEvidenceByIdParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SearchEvidence Search evidence (not implemented)
+	// SearchEvidence Search evidence
 	//
-	// Not implemented; answers 501. It would return one page of the evidence records that match the subject filters.
+	// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual repository and a remote repository answer an empty list. `path` and `name` each narrow the search on their own, and together name one file.
 	//
 	// Corresponds with GET /api/v1/evidence-search (the `SearchEvidence` operationId).
 	SearchEvidence(ctx context.Context, params *SearchEvidenceParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -528,9 +531,9 @@ func (c *Client) GetEvidenceServiceConfig(ctx context.Context, reqEditors ...Req
 	return c.Client.Do(req)
 }
 
-// GetEvidenceById Get evidence by id (not implemented)
+// GetEvidenceById Get evidence by id
 //
-// Not implemented; answers 501. It would return one evidence record by its identifier.
+// Returns one evidence record by its identifier, with the name and version of its subject where they are known. An identifier that names no evidence, evidence about a subject the caller may not read, evidence about content that has since been overwritten and, unless `include_revoked` is `true`, revoked evidence all answer the same 404, so an identifier does not disclose that evidence exists.
 //
 // Corresponds with GET /api/v1/evidence-by-id/{id} (the `GetEvidenceById` operationId).
 func (c *Client) GetEvidenceById(ctx context.Context, id string, params *GetEvidenceByIdParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -545,9 +548,9 @@ func (c *Client) GetEvidenceById(ctx context.Context, id string, params *GetEvid
 	return c.Client.Do(req)
 }
 
-// SearchEvidence Search evidence (not implemented)
+// SearchEvidence Search evidence
 //
-// Not implemented; answers 501. It would return one page of the evidence records that match the subject filters.
+// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual repository and a remote repository answer an empty list. `path` and `name` each narrow the search on their own, and together name one file.
 //
 // Corresponds with GET /api/v1/evidence-search (the `SearchEvidence` operationId).
 func (c *Client) SearchEvidence(ctx context.Context, params *SearchEvidenceParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -817,6 +820,18 @@ func NewSearchEvidenceRequest(server string, params *SearchEvidenceParams) (*htt
 
 		}
 
+		if params.Include != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include", *params.Include, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.IncludeRevoked != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_revoked", *params.IncludeRevoked, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
@@ -990,18 +1005,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/config (the `GetEvidenceServiceConfig` operationId).
 	GetEvidenceServiceConfigWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetEvidenceServiceConfigResponse, error)
 
-	// GetEvidenceByIdWithResponse Get evidence by id (not implemented)
+	// GetEvidenceByIdWithResponse Get evidence by id
 	//
-	// Not implemented; answers 501. It would return one evidence record by its identifier.
+	// Returns one evidence record by its identifier, with the name and version of its subject where they are known. An identifier that names no evidence, evidence about a subject the caller may not read, evidence about content that has since been overwritten and, unless `include_revoked` is `true`, revoked evidence all answer the same 404, so an identifier does not disclose that evidence exists.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/evidence-by-id/{id} (the `GetEvidenceById` operationId).
 	GetEvidenceByIdWithResponse(ctx context.Context, id string, params *GetEvidenceByIdParams, reqEditors ...RequestEditorFn) (*GetEvidenceByIdResponse, error)
 
-	// SearchEvidenceWithResponse Search evidence (not implemented)
+	// SearchEvidenceWithResponse Search evidence
 	//
-	// Not implemented; answers 501. It would return one page of the evidence records that match the subject filters.
+	// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual repository and a remote repository answer an empty list. `path` and `name` each narrow the search on their own, and together name one file.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -1161,8 +1176,6 @@ type GetEvidenceByIdResponse struct {
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -1194,11 +1207,6 @@ func (r GetEvidenceByIdResponse) GetJSON404() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetEvidenceByIdResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetEvidenceByIdResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -1235,6 +1243,11 @@ func (r GetEvidenceByIdResponse) ContentType() string {
 	return ""
 }
 
+// SearchEvidenceResponse200Headers the declared response headers of an HTTP 200 response for SearchEvidence
+type SearchEvidenceResponse200Headers struct {
+	Link *string
+}
+
 // SearchEvidenceResponse429Headers the declared response headers of an HTTP 429 response for SearchEvidence
 type SearchEvidenceResponse429Headers struct {
 	RateLimit       *string
@@ -1260,10 +1273,10 @@ type SearchEvidenceResponse struct {
 	JSON401 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *SearchEvidenceResponse200Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *SearchEvidenceResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -1288,11 +1301,6 @@ func (r SearchEvidenceResponse) GetJSON401() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r SearchEvidenceResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r SearchEvidenceResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -1525,9 +1533,9 @@ func (c *ClientWithResponses) GetEvidenceServiceConfigWithResponse(ctx context.C
 	return ParseGetEvidenceServiceConfigResponse(rsp)
 }
 
-// GetEvidenceByIdWithResponse Get evidence by id (not implemented)
+// GetEvidenceByIdWithResponse Get evidence by id
 //
-// Not implemented; answers 501. It would return one evidence record by its identifier.
+// Returns one evidence record by its identifier, with the name and version of its subject where they are known. An identifier that names no evidence, evidence about a subject the caller may not read, evidence about content that has since been overwritten and, unless `include_revoked` is `true`, revoked evidence all answer the same 404, so an identifier does not disclose that evidence exists.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -1540,9 +1548,9 @@ func (c *ClientWithResponses) GetEvidenceByIdWithResponse(ctx context.Context, i
 	return ParseGetEvidenceByIdResponse(rsp)
 }
 
-// SearchEvidenceWithResponse Search evidence (not implemented)
+// SearchEvidenceWithResponse Search evidence
 //
-// Not implemented; answers 501. It would return one page of the evidence records that match the subject filters.
+// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual repository and a remote repository answer an empty list. `path` and `name` each narrow the search on their own, and together name one file.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -1756,13 +1764,6 @@ func ParseGetEvidenceByIdResponse(rsp *http.Response) (*GetEvidenceByIdResponse,
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -1868,13 +1869,6 @@ func ParseSearchEvidenceResponse(rsp *http.Response) (*SearchEvidenceResponse, e
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -1885,6 +1879,16 @@ func ParseSearchEvidenceResponse(rsp *http.Response) (*SearchEvidenceResponse, e
 	}
 
 	switch {
+	case rsp.StatusCode == 200:
+		var headers SearchEvidenceResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
+		response.Headers200 = &headers
 	case rsp.StatusCode == 429:
 		var headers SearchEvidenceResponse429Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {

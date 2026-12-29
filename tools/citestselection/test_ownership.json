@@ -390,6 +390,7 @@
     ],
     "internal/evidence/adapters/http": [
       "evidence_test.go",
+      "search_test.go",
       "subject_test.go"
     ],
     "internal/federation/adapters/http": [
@@ -675,6 +676,7 @@
     "test/server/evidence": [
       "evidence_test.go",
       "module_test.go",
+      "search_test.go",
       "subject_test.go"
     ],
     "test/server/notifications": [

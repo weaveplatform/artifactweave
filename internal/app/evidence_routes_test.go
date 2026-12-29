@@ -19,7 +19,9 @@ import (
 // reach the same operation. A stub names its operation in the message, so
 // no other route's 501 passes for it; the create for a file and the read
 // by subject, which are served (#2767, EVD-01), give both spellings the
-// same answer about the same file.
+// same answer about the same file. The search and the read by id are
+// served too (#2772, EVD-04) and answer their own refusals; an id holds no
+// slash, so a path with one below evidence-by-id names no operation.
 func TestAccEvidenceWildcardRoutes(t *testing.T) {
 	h := statusFixture(t, false)
 	const (
@@ -41,8 +43,9 @@ func TestAccEvidenceWildcardRoutes(t *testing.T) {
 		{"getEvidenceBySubject, escaped", "GET", "/subject/no-such-repo%2Fa%2Fb%2Fc.txt", "", 404, "Repository no-such-repo not found"},
 		{"getEvidenceBySubject, unescaped", "GET", "/subject/no-such-repo/a/b/c.txt", "", 404, "Repository no-such-repo not found"},
 		{"prepareEvidence", "POST", "/evidence/prepare", "{}", 501, generated},
-		{"getEvidenceById", "GET", "/evidence-by-id/0123abcd", "", 501, generated},
-		{"searchEvidence", "GET", "/evidence-search?repository_key=libs-local", "", 501, generated},
+		{"getEvidenceById", "GET", "/evidence-by-id/0123abcd", "", 404, "evidence not found: 0123abcd"},
+		{"getEvidenceById, a slash in the id", "GET", "/evidence-by-id/0123/abcd", "", 404, "not found: GET " + base + "/evidence-by-id/0123/abcd"},
+		{"searchEvidence, no repository", "GET", "/evidence-search", "", 400, "repoKey is empty"},
 		{"deleteEvidence, escaped", "DELETE", "/evidence/libs-local%2Fa%2Fb%2Fc.txt", "", 501, handwritten("DELETE", "/evidence/{selector}")},
 		{"deleteEvidence, unescaped", "DELETE", "/evidence/libs-local/a/b/c.txt", "", 501, handwritten("DELETE", "/evidence/{selector}")},
 		{"deployEvidenceByEntity, escaped", "POST", "/entity/artifact/libs-local%2Fa%2Fc.txt", "{}", 501, handwritten("POST", "/entity/{type}/{id}")},

@@ -61,6 +61,14 @@ func (e evidenceFiles) LockSubject(ctx context.Context, repository, path string)
 	return e.items.LockEvidenceSubject(ctx, c, path) //nolint:wrapcheck // the item service names the item
 }
 
+func (e evidenceFiles) CurrentDigests(ctx context.Context, repository string, paths []string) (map[string]string, error) {
+	c, err := e.repository(ctx, repository)
+	if err != nil {
+		return nil, err
+	}
+	return e.items.CurrentEvidenceDigests(ctx, c, paths) //nolint:wrapcheck // the item service names the item
+}
+
 func (e evidenceFiles) Put(ctx context.Context, f artifactsapi.EvidenceFile) error {
 	c, err := e.repository(ctx, f.Repository)
 	if err != nil {

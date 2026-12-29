@@ -733,10 +733,14 @@ paths:
       x-tier: stub
   /api/v1/evidence-by-id/{id}:
     get:
-      description: Not implemented; answers 501. It would return one evidence record by its identifier.
+      description: Returns one evidence record by its identifier, with the name and version of its subject where
+        they are known. An identifier that names no evidence, evidence about a subject the caller may not read,
+        evidence about content that has since been overwritten and, unless `include_revoked` is `true`, revoked
+        evidence all answer the same 404, so an identifier does not disclose that evidence exists.
       operationId: getEvidenceById
       parameters:
-        - description: Required path parameter. Identifier of the evidence, at most 64 characters.
+        - description: Required path parameter. Identifier of the evidence, at most 64 characters. A longer one
+            answers 400.
           in: path
           name: id
           required: true
@@ -744,7 +748,7 @@ paths:
             maxLength: 64
             type: string
         - description: Optional query parameter. Comma-separated additional members to return, `predicates` and
-            `signatures`.
+            `signatures`. Any other value answers 400.
           in: query
           name: include
           required: false
@@ -764,7 +768,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EvidenceView'
-          description: Not returned.
+          description: The evidence record.
         "400":
           content:
             application/json:
@@ -782,24 +786,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer an identifier that names no evidence the caller may read.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: the operation is not implemented.'
-      summary: Get evidence by id (not implemented)
+          description: The identifier names no evidence the caller is shown.
+      summary: Get evidence by id
       tags:
         - evidence
       x-cost: ordinary
       x-idempotency: safe
       x-oracle-source: https://docs.jfrog.com/governance/reference/getevidencebyid.md
-      x-tier: stub
   /api/v1/evidence-search:
     get:
-      description: Not implemented; answers 501. It would return one page of the evidence records that match the
-        subject filters.
+      description: Returns one page of the evidence of a repository's files, newest first, narrowed by the
+        subject filters. Only evidence about a subject the caller may read, and about the content the subject's
+        path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual
+        repository and a remote repository answer an empty list. `path` and `name` each narrow the search on
+        their own, and together name one file.
       operationId: searchEvidence
       parameters:
         - description: Optional query parameter. Key of the subject's repository. A search without it answers 400.
@@ -808,13 +808,14 @@ paths:
           required: false
           schema:
             type: string
-        - description: Optional query parameter. Path of the subject within the repository.
+        - description: Optional query parameter. Folder of the subject within the repository; only subjects
+            directly in it match. Empty or `.` is the repository's root.
           in: query
           name: path
           required: false
           schema:
             type: string
-        - description: Optional query parameter. File name of the subject.
+        - description: Optional query parameter. File name of the subject, in any folder.
           in: query
           name: name
           required: false
@@ -826,18 +827,27 @@ paths:
           required: false
           schema:
             type: string
-        - description: Optional query parameter. Most records to return.
+        - description: Optional query parameter. Most records to return. Defaults to 100, which 0 also means; a
+            larger value than 1000 means 1000. A negative value or one that is not a number answers 400.
           in: query
           name: limit
           required: false
           schema:
             type: integer
-        - description: Optional query parameter. Number of records to skip.
+        - description: Optional query parameter. Number of records the caller is shown to skip. Defaults to 0. A
+            negative value or one that is not a number answers 400.
           in: query
           name: offset
           required: false
           schema:
             type: integer
+        - description: Optional query parameter. Comma-separated additional members to return, `predicates` and
+            `signatures`. Any other value answers 400.
+          in: query
+          name: include
+          required: false
+          schema:
+            type: string
         - description: Optional query parameter. Whether revoked evidence is returned too. Defaults to `false`. A
             value that is not a boolean answers 400.
           in: query
@@ -852,26 +862,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EvidenceListResponse'
-          description: Not returned.
+          description: One page of evidence; an empty list when nothing matches.
+          headers:
+            Link:
+              $ref: '#/components/headers/LinkNext'
         "400":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: A query parameter is not valid.
+          description: The repository key is missing, or a query parameter is not valid.
         "401":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: No credentials or invalid credentials.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: the operation is not implemented.'
-      summary: Search evidence (not implemented)
+      summary: Search evidence
       tags:
         - evidence
       x-cost: ordinary
@@ -882,7 +889,6 @@ paths:
       x-pagination-parameters:
         position: offset
         size: limit
-      x-tier: stub
   /api/v1/evidence/prepare:
     post:
       description: Not implemented; answers 501. It would return the in-toto statement of an evidence for the
@@ -1033,7 +1039,7 @@ paths:
           schema:
             type: string
         - description: Optional query parameter. Comma-separated additional members to return, `predicates` and
-            `signatures`. Not implemented; ignored.
+            `signatures`. Any other value answers 400.
           in: query
           name: include
           required: false

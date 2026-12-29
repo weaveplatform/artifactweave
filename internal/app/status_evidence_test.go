@@ -14,9 +14,10 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 )
 
-// Evidence's served operations: the two reads of #2761 (FND-01), and the
-// create for a file and the read by subject of #2767 (EVD-01). Its other
-// operations are stubs, which TestAccEvidenceWildcardRoutes and
+// Evidence's served operations: the two reads of #2761 (FND-01), the
+// create for a file and the read by subject of #2767 (EVD-01), and the
+// search and the read by id of #2772 (EVD-04). Its other operations are
+// stubs, which TestAccEvidenceWildcardRoutes and
 // TestAccUnimplementedOperationsAnswer501 hold; test/server/evidence proves
 // what the served ones store and answer on SQLite and PostgreSQL.
 
@@ -27,6 +28,8 @@ const (
 	stEvdConfigSlash = "/evidence/api/v1/config/"
 	stEvdBySubject   = "GET /evidence/api/v1/subject/{subjectRepoPath}"
 	stEvdDeploy      = "POST /evidence/api/v1/subject/{subjectRepoPath}"
+	stEvdSearch      = "GET /evidence/api/v1/evidence-search"
+	stEvdByID        = "GET /evidence/api/v1/evidence-by-id/{id}"
 	evdSubject       = "/evidence/api/v1/subject/"
 	// evdContent is what the files the evidence rows are about hold.
 	evdContent = "evidence"
@@ -43,7 +46,7 @@ func evidenceEnvelope() string {
 }
 
 var evidenceStatusPart = statusPart{
-	generated:   map[string]bool{stEvdVersion: true, stEvdConfig: true},
+	generated:   map[string]bool{stEvdVersion: true, stEvdConfig: true, stEvdSearch: true, stEvdByID: true},
 	handwritten: map[string]bool{stEvdBySubject: true, stEvdDeploy: true},
 	rows: func() []statusCase {
 		const (
@@ -51,6 +54,10 @@ var evidenceStatusPart = statusPart{
 			stored          = evdSubject + "libs-local/evidence/app.bin"
 			escaped         = evdSubject + "libs-local%2Fevidence%2Fapp.bin"
 			missing         = evdSubject + "libs-local/evidence/none.bin"
+			search          = "/evidence/api/v1/evidence-search"
+			// No evidence has the id: the rows that create some run after
+			// these, and an id is not known before its record is stored.
+			byID = "/evidence/api/v1/evidence-by-id/0123abcd"
 		)
 		body := evidenceEnvelope()
 		return []statusCase{
@@ -86,6 +93,33 @@ var evidenceStatusPart = statusPart{
 			{stEvdBySubject, stored, "", "", 401},
 			{stEvdBySubject, stored, "anonymous", "", 401},
 			{stEvdBySubject, stored, "forged", "", 401},
+
+			{stEvdSearch, search + "?repository_key=libs-local", "admin", "", 200},
+			{stEvdSearch, search + "?repository_key=libs-local&path=evidence&name=app.bin&include=predicates,signatures", "admin-token", "", 200},
+			// A repository that does not exist has no evidence (captured).
+			{stEvdSearch, search + "?repository_key=no-such-repo", "admin", "", 200},
+			// A caller who may read no subject gets an empty list, as one
+			// who may read some gets theirs.
+			{stEvdSearch, search + "?repository_key=libs-local", "user", "", 200},
+			{stEvdSearch, search + "?repository_key=libs-local", "anonymous", "", 200},
+			{stEvdSearch, search, "admin", "", 400},
+			{stEvdSearch, search + "?repository_key=libs-local&limit=-1", "admin", "", 400},
+			{stEvdSearch, search + "?repository_key=libs-local&offset=x", "admin", "", 400},
+			{stEvdSearch, search + "?repository_key=libs-local&include=attachments", "admin", "", 400},
+			{stEvdSearch, search + "?repository_key=libs-local&include_revoked=maybe", "admin", "", 400},
+			{stEvdSearch, search + "?repository_key=libs-local", "", "", 401},
+			{stEvdSearch, search + "?repository_key=libs-local", "forged", "", 401},
+
+			// One answer for an id nobody is shown, whoever asks.
+			{stEvdByID, byID, "admin", "", 404},
+			{stEvdByID, byID + "?include_revoked=true", "admin-token", "", 404},
+			{stEvdByID, byID, "user", "", 404},
+			{stEvdByID, byID, "anonymous", "", 404},
+			{stEvdByID, "/evidence/api/v1/evidence-by-id/" + strings.Repeat("a", 65), "admin", "", 400},
+			{stEvdByID, byID + "?include=attachments", "admin", "", 400},
+			{stEvdByID, byID + "?include_revoked=maybe", "admin", "", 400},
+			{stEvdByID, byID, "", "", 401},
+			{stEvdByID, byID, "forged", "", 401},
 
 			{stEvdDeploy, stored, "admin", body, 201},
 			// The same bytes for the same subject (ruling R6).
@@ -129,6 +163,12 @@ var evidenceMatrixPart = matrixPart{
 			row(stEvdDeploy, evdSubject+"libs-local/"+file, evidenceEnvelope(),
 				holds("libs-local", "work/evidence/app.bin", api.ActionRead|api.ActionAnnotate), 201).
 				seeding(holding(file, evdContent)),
+			// Both reads answer any caller and show each only the evidence
+			// of subjects it may read: a search lists nothing to a caller
+			// who reads none, and no caller is shown the unknown id.
+			// test/server/evidence proves the filter record by record.
+			row(stEvdSearch, "/evidence/api/v1/evidence-search?repository_key=libs-local", "", anyone, 200),
+			row(stEvdByID, "/evidence/api/v1/evidence-by-id/0123abcd", "", anyone, 404),
 		}
 	},
 }

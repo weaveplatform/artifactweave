@@ -1,5 +1,6 @@
 // Package evidencehttp serves the evidence endpoints: the service version,
-// the configuration, the create for a file and the read by subject.
+// the configuration, the create for a file, the read by subject, the
+// search and the read by id.
 //
 // # Role
 //
@@ -22,6 +23,8 @@
 // configuration. ServiceVersion and FileSizeLimitMB, the two constants the
 // reads answer. RegisterRoutes, which mounts the create and the read by
 // subject at the {param} and the wildcard form of their path.
+// KeepsSearchQuery, the request whose raw query the router keeps for the
+// search's next link.
 //
 // # Invariants
 //
@@ -40,7 +43,17 @@
 //     are served, a module with evidence files: setup-jfrog-cli uploads
 //     GitHub attestations when it is true.
 //   - Without the service, a module built with no evidence files, the
-//     create and the read by subject answer 501 and read nothing.
+//     create and the three reads of evidence answer 501 and read nothing.
+//   - A search names its next page in a Link header (decision 0043), which
+//     repeats the query as sent with offset alone changed, and sends it
+//     only while a record the caller is shown follows. No answer carries a
+//     total.
+//   - include adds the predicate and the signatures to the records of the
+//     search, the read by id and the read by subject, and without it
+//     neither member is written. A predicate's numbers are written as the
+//     client signed them. A value that is neither is refused with 400 [I].
+//   - A list leaves the subject's name and version empty; the read by id
+//     fills them (research 46, "Storage and generated evidence").
 //   - A create's body is bounded by FileSizeLimitMB, not by the management
 //     limit, and refused with 413 before it is read when its declared
 //     length is larger.
@@ -64,11 +77,13 @@
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Composition and HTTP".
 //   - https://github.com/weaveplatform/artifactweave/issues/2761
+//   - https://github.com/weaveplatform/artifactweave/issues/2772
 //
 // # Status
 //
 // P23 FND-01 (#2761): the version and the configuration. EVD-01 (#2767):
-// the create for a file and the read by subject. The other documented
+// the create for a file and the read by subject. EVD-04 (#2772): the
+// search, the read by id and include. The other documented
 // operations answer 501 from the generated stubs and the router's
 // hand-written stubs until their own P23 tickets.
 //
@@ -79,6 +94,9 @@
 // refusals, the three members and the trailing-slash mapping.
 // subject_test.go: TestUnitSubjectRoutes, both spellings of the path and
 // the view; TestUnitSubjectRouteRefusals, the path, the query and the body
-// limit; TestUnitEvidenceView. test/server/evidence drives all of them
+// limit; TestUnitEvidenceView. search_test.go: TestUnitSearchRoute, the
+// parameters, the Link header and include; TestUnitByIDRoute;
+// TestUnitSearchWithoutAService; TestUnitKeepsSearchQuery.
+// test/server/evidence drives all of them
 // through the assembled router on every store.
 package evidencehttp

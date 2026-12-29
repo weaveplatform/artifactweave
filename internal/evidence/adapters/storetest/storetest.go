@@ -3,6 +3,7 @@ package storetest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -19,11 +20,15 @@ type Factory func(t *testing.T) port.Store
 
 // Run runs the evidence contract on stores from newStore, one subtest per
 // concern, each on a store of its own: EvidenceRoundTrip, EvidenceSearch,
+// EvidenceSearchFilters, EvidenceSearchOrders, EvidenceSearchVerified,
 // EvidenceRevoke, EvidenceDelete and EvidenceUnitOfWork.
 func Run(t *testing.T, newStore Factory) {
 	t.Helper()
 	t.Run("EvidenceRoundTrip", func(t *testing.T) { testRoundTrip(t, newStore(t)) })
 	t.Run("EvidenceSearch", func(t *testing.T) { testSearch(t, newStore(t)) })
+	t.Run("EvidenceSearchFilters", func(t *testing.T) { testFilters(t, newStore(t)) })
+	t.Run("EvidenceSearchOrders", func(t *testing.T) { testOrders(t, newStore(t)) })
+	t.Run("EvidenceSearchVerified", func(t *testing.T) { testVerified(t, newStore(t)) })
 	t.Run("EvidenceRevoke", func(t *testing.T) { testRevoke(t, newStore(t)) })
 	t.Run("EvidenceDelete", func(t *testing.T) { testDelete(t, newStore(t)) })
 	t.Run("EvidenceUnitOfWork", func(t *testing.T) { testUnitOfWork(t, newStore(t)) })
@@ -167,11 +172,260 @@ func testSearch(t *testing.T, s port.Store) {
 	if err != nil || len(page) != 5 || next != "" {
 		t.Fatalf("a page that ends the list = %v, next %q, %v", ids(page), next, err)
 	}
-	// Not base64, another list's one-part cursor, and a time that is no number.
-	for _, after := range []string{"%", kernel.Cursor("a"), kernel.Cursor("soon", "a")} {
+	// Not base64, another list's one-part cursor, the two-part cursor this
+	// list had before it had orders, and a time that is no number.
+	for _, after := range []string{
+		"%", kernel.Cursor("a"), kernel.Cursor("1", "a"), kernel.Cursor("created_at-", "soon", "a"),
+	} {
 		if _, _, err := recs.Search(ctx, evidenceapi.Query{}, kernel.Page{After: after}); !errors.Is(err, kernel.ErrInvalidCursor) {
 			t.Errorf("cursor %q = %v, want an invalid cursor", after, err)
 		}
+	}
+}
+
+// testFilters: each filter a search and the GraphQL inputs can ask for
+// narrows the list alone, the folder matches whole and one level deep, the
+// folder and the file name together name one file, and both time bounds
+// include the time they name.
+func testFilters(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	recs := s.EvidenceRecords()
+	seed(t, s, "f1", func(e *evidenceapi.Evidence) {
+		e.Subject.Path, e.Name, e.PredicateType, e.PredicateSlug = "org/app/1.0/app.jar", "sbom-1.json", "https://t.invalid/sbom", "sbom"
+		e.CreatedBy, e.ProviderID, e.Stage = "alice", "ci", "DEV"
+	})
+	seed(t, s, "f2", func(e *evidenceapi.Evidence) {
+		e.CreatedAt, e.Subject.Path, e.Name, e.PredicateSlug = storekit.At(2), "org/app/app.jar", "test-2.json", "test"
+		e.CreatedBy, e.Stage = "bob", "PROD"
+	})
+	seed(t, s, "f3", func(e *evidenceapi.Evidence) { e.CreatedAt, e.Subject.Path = storekit.At(3), "app.jar" })
+	seed(t, s, "f4", func(e *evidenceapi.Evidence) {
+		e.CreatedAt, e.Subject.Path = storekit.At(4), "org/app.jar"
+		e.Subject.EntityType, e.Subject.EntityID, e.Subject.Project = "service", "checkout", "proj"
+	})
+	seed(t, s, "f5", func(e *evidenceapi.Evidence) {
+		e.CreatedAt, e.Subject.Path, e.Subject.Application = storekit.At(5), "other/readme.md", "shop"
+	})
+	folder := func(name string) *string { return &name }
+	for _, c := range []struct {
+		name string
+		q    evidenceapi.Query
+		want []string
+	}{
+		{"any folder", evidenceapi.Query{}, []string{"f5", "f4", "f3", "f2", "f1"}},
+		{"the root", evidenceapi.Query{Folder: folder("")}, []string{"f3"}},
+		{"a folder, not what is below it", evidenceapi.Query{Folder: folder("org")}, []string{"f4"}},
+		{"a deeper folder", evidenceapi.Query{Folder: folder("org/app")}, []string{"f2"}},
+		{"the deepest folder", evidenceapi.Query{Folder: folder("org/app/1.0")}, []string{"f1"}},
+		{"the start of a folder's name", evidenceapi.Query{Folder: folder("org/ap")}, nil},
+		{"a file name in any folder", evidenceapi.Query{Name: "app.jar"}, []string{"f4", "f3", "f2", "f1"}},
+		{"the start of a file name", evidenceapi.Query{Name: "app"}, nil},
+		{"a folder and a file name", evidenceapi.Query{Folder: folder("org/app"), Name: "app.jar"}, []string{"f2"}},
+		{"a folder without that file", evidenceapi.Query{Folder: folder("org/app"), Name: "readme.md"}, nil},
+		{"a folder of another repository", evidenceapi.Query{Repository: "other-local", Folder: folder("org")}, nil},
+		{"entity type", evidenceapi.Query{EntityType: "service"}, []string{"f4"}},
+		{"entity id", evidenceapi.Query{EntityID: "checkout"}, []string{"f4"}},
+		{"another entity id", evidenceapi.Query{EntityType: "service", EntityID: "billing"}, nil},
+		{"project", evidenceapi.Query{Project: "proj"}, []string{"f4"}},
+		{"application", evidenceapi.Query{Application: "shop"}, []string{"f5"}},
+		{"document name", evidenceapi.Query{DocumentName: "test-2.json"}, []string{"f2"}},
+		{"predicate type", evidenceapi.Query{PredicateType: "https://t.invalid/sbom"}, []string{"f1"}},
+		{"predicate slug", evidenceapi.Query{PredicateSlug: "test"}, []string{"f2"}},
+		{"created by", evidenceapi.Query{CreatedBy: "alice"}, []string{"f1"}},
+		{"provider", evidenceapi.Query{ProviderID: "ci"}, []string{"f1"}},
+		{"stage", evidenceapi.Query{Stage: "PROD"}, []string{"f2"}},
+		{"stage and creator that never meet", evidenceapi.Query{Stage: "PROD", CreatedBy: "alice"}, nil},
+		{"from a time, included", evidenceapi.Query{CreatedAfter: storekit.At(2)}, []string{"f5", "f4", "f3", "f2"}},
+		{"just after a time", evidenceapi.Query{CreatedAfter: storekit.At(2).Add(time.Microsecond)}, []string{"f5", "f4", "f3"}},
+		{"to a time, included", evidenceapi.Query{CreatedBefore: storekit.At(2)}, []string{"f2", "f1"}},
+		{"just before a time", evidenceapi.Query{CreatedBefore: storekit.At(2).Add(-time.Microsecond)}, []string{"f1"}},
+		{"one instant", evidenceapi.Query{CreatedAfter: storekit.At(2), CreatedBefore: storekit.At(2)}, []string{"f2"}},
+		{"between two", evidenceapi.Query{CreatedAfter: storekit.At(2), CreatedBefore: storekit.At(4)}, []string{"f4", "f3", "f2"}},
+		{"bounds that cross", evidenceapi.Query{CreatedAfter: storekit.At(4), CreatedBefore: storekit.At(2)}, nil},
+	} {
+		for _, size := range []int{1, 100} {
+			got := ids(storekit.Pages(t, size, func(p kernel.Page) ([]evidenceapi.Evidence, string, error) {
+				return recs.Search(ctx, c.q, p)
+			}))
+			if !slices.Equal(got, c.want) {
+				t.Errorf("%s, pages of %d: %v, want %v", c.name, size, got, c.want)
+			}
+		}
+	}
+}
+
+// verified and unverified are a verdict of each kind.
+var (
+	verified   = evidenceapi.Verdict{Signature: evidenceapi.SignatureValid, KeyAlias: "release", KeyFingerprint: "fp:01"}
+	unverified = evidenceapi.Verdict{Signature: evidenceapi.SignatureUnchecked, Reason: evidenceapi.ReasonUnknownKey}
+)
+
+// orders are every order a search takes: the zero order, and each field in
+// both directions.
+func orders() []evidenceapi.Order {
+	fields := []evidenceapi.OrderField{
+		evidenceapi.OrderCreatedAt, evidenceapi.OrderName, evidenceapi.OrderPredicateCategory,
+		evidenceapi.OrderPredicateType, evidenceapi.OrderVerified,
+	}
+	out := make([]evidenceapi.Order, 1, 1+2*len(fields))
+	for _, f := range fields {
+		out = append(out, evidenceapi.Order{Field: f}, evidenceapi.Order{Field: f, Ascending: true})
+	}
+	return out
+}
+
+// testOrders: every order is by its field in its direction and then by id,
+// text byte by byte whatever the database's locale; pages of every size
+// give the same list; continuing from any record's cursor returns each
+// later record once; and a cursor made in another order is refused, as is
+// an order that names no field.
+//
+// The names differ in case and in punctuation, which a locale's collation
+// orders differently from bytes.
+func testOrders(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	recs := s.EvidenceRecords()
+	all := make([]evidenceapi.Evidence, 0, 8)
+	for _, r := range []struct {
+		id, name, category, kind string
+		verdict                  evidenceapi.Verdict
+		at                       int
+	}{
+		{"k1", "b.json", "Custom", "https://x.invalid/b", unverified, 3},
+		{"k2", "A.json", "", "https://x.invalid/a", verified, 1},
+		{"k3", "a.json", "Audit", "https://X.invalid/a", unverified, 2},
+		{"k4", "a_b", "audit", "https://x.invalid/a", verified, 2},
+		{"k5", "a-b", "Custom", "", unverified, 5},
+		{"k6", "aB", "Workflow", "https://x.invalid/a-b", verified, 4},
+		{"k7", "", "Custom", "https://x.invalid/a_b", unverified, 4},
+		{"k8", "Z.json", "Workflow", "https://x.invalid/aB", verified, 0},
+	} {
+		seed(t, s, r.id, func(e *evidenceapi.Evidence) {
+			e.Name, e.PredicateCategory, e.PredicateType = r.name, r.category, r.kind
+			e.Verdict, e.CreatedAt = r.verdict, storekit.At(r.at)
+		})
+		all = append(all, storekit.Get[evidenceapi.Evidence](t)(recs.ByID(ctx, r.id)))
+	}
+	// The rule itself, spelled out for one order of each kind, so that
+	// port.Compare is not its own witness below.
+	for _, c := range []struct {
+		order evidenceapi.Order
+		want  []string
+	}{
+		{evidenceapi.Order{}, []string{"k5", "k6", "k7", "k1", "k3", "k4", "k2", "k8"}},
+		{evidenceapi.Order{Field: evidenceapi.OrderCreatedAt, Ascending: true}, []string{"k8", "k2", "k3", "k4", "k1", "k6", "k7", "k5"}},
+		{evidenceapi.Order{Field: evidenceapi.OrderName, Ascending: true}, []string{"k7", "k2", "k8", "k5", "k3", "k6", "k4", "k1"}},
+		{evidenceapi.Order{Field: evidenceapi.OrderName}, []string{"k1", "k4", "k6", "k3", "k5", "k8", "k2", "k7"}},
+		{evidenceapi.Order{Field: evidenceapi.OrderPredicateCategory, Ascending: true}, []string{"k2", "k3", "k1", "k5", "k7", "k6", "k8", "k4"}},
+		{evidenceapi.Order{Field: evidenceapi.OrderVerified, Ascending: true}, []string{"k1", "k3", "k5", "k7", "k2", "k4", "k6", "k8"}},
+		{evidenceapi.Order{Field: evidenceapi.OrderVerified}, []string{"k2", "k4", "k6", "k8", "k1", "k3", "k5", "k7"}},
+	} {
+		got, _, err := recs.Search(ctx, evidenceapi.Query{Order: c.order}, kernel.Page{})
+		if err != nil || !slices.Equal(ids(got), c.want) {
+			t.Errorf("order %+v: %v, %v; want %v", c.order, ids(got), err, c.want)
+		}
+	}
+	for _, o := range orders() {
+		want := slices.Clone(all)
+		slices.SortFunc(want, func(a, b evidenceapi.Evidence) int { return port.Compare(o, a, b) })
+		q := evidenceapi.Query{Order: o}
+		for _, size := range []int{1, 3, 100} {
+			got := storekit.Pages(t, size, func(p kernel.Page) ([]evidenceapi.Evidence, string, error) {
+				return recs.Search(ctx, q, p)
+			})
+			if !slices.Equal(ids(got), ids(want)) {
+				t.Errorf("order %+v, pages of %d: %v, want %v", o, size, ids(got), ids(want))
+			}
+		}
+		for i, e := range want {
+			got, next, err := recs.Search(ctx, q, kernel.Page{After: port.Cursor(o, e)})
+			if err != nil || next != "" || !slices.Equal(ids(got), ids(want[i+1:])) {
+				t.Errorf("order %+v after %s: %v, next %q, %v; want %v", o, e.ID, ids(got), next, err, ids(want[i+1:]))
+			}
+		}
+		// The zero order and created_at descending are one order, so their
+		// cursors are one another's.
+		for _, other := range orders() {
+			same := port.Field(o) == port.Field(other) && o.Ascending == other.Ascending
+			_, _, err := recs.Search(ctx, q, kernel.Page{After: port.Cursor(other, want[0])})
+			if same != (err == nil) || !same && !errors.Is(err, kernel.ErrInvalidCursor) {
+				t.Errorf("order %+v continued by a cursor of %+v: %v", o, other, err)
+			}
+		}
+	}
+	// A text order's value that is not base64, and a verified that is no number.
+	for o, after := range map[evidenceapi.Order]string{
+		{Field: evidenceapi.OrderName, Ascending: true}: kernel.Cursor("name+", "%", "k1"),
+		{Field: evidenceapi.OrderVerified}:              kernel.Cursor("verified-", "yes", "k1"),
+	} {
+		if _, _, err := recs.Search(ctx, evidenceapi.Query{Order: o}, kernel.Page{After: after}); !errors.Is(err, kernel.ErrInvalidCursor) {
+			t.Errorf("order %+v with a malformed cursor: %v", o, err)
+		}
+	}
+	for _, f := range []evidenceapi.OrderField{"id", "NAME"} {
+		_, _, err := recs.Search(ctx, evidenceapi.Query{Order: evidenceapi.Order{Field: f}}, kernel.Page{})
+		storekit.WantErr(t, err, kernel.ErrInvalid)
+	}
+}
+
+// testVerified: a search's verified filter and order are Verdict.Verified,
+// for every combination of the four verdict columns the rule reads. The
+// store decides in its own terms, SQL or Go, and must not drift from the
+// rule that the API reports.
+func testVerified(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	recs := s.EvidenceRecords()
+	var yes, no []string
+	n := 0
+	for _, signature := range []evidenceapi.SignatureResult{
+		evidenceapi.SignatureValid, evidenceapi.SignatureInvalid, evidenceapi.SignatureUnchecked, "",
+	} {
+		for _, reason := range []evidenceapi.Reason{"", evidenceapi.ReasonSignatureMismatch} {
+			for _, fingerprint := range []string{"", "fp:01"} {
+				for _, rule := range []string{"", "rule-1"} {
+					n++
+					id := fmt.Sprintf("v%02d", n)
+					v := evidenceapi.Verdict{Signature: signature, Reason: reason, KeyFingerprint: fingerprint, SignerRule: rule}
+					seed(t, s, id, func(e *evidenceapi.Evidence) { e.Verdict = v })
+					if v.Verified() {
+						yes = append(yes, id)
+					} else {
+						no = append(no, id)
+					}
+				}
+			}
+		}
+	}
+	if len(yes) != 2 || len(no) != 30 {
+		t.Fatalf("%d verified and %d unverified verdicts, want 2 and 30", len(yes), len(no))
+	}
+	list := func(q evidenceapi.Query) []string {
+		t.Helper()
+		return ids(storekit.Pages(t, 7, func(p kernel.Page) ([]evidenceapi.Evidence, string, error) {
+			return recs.Search(ctx, q, p)
+		}))
+	}
+	is, not := true, false
+	// One creation time, so the id orders each list.
+	if got := list(evidenceapi.Query{Verified: &is}); !slices.Equal(got, yes) {
+		t.Errorf("verified: %v, want %v", got, yes)
+	}
+	if got := list(evidenceapi.Query{Verified: &not}); !slices.Equal(got, no) {
+		t.Errorf("unverified: %v, want %v", got, no)
+	}
+	if got := list(evidenceapi.Query{}); len(got) != 32 {
+		t.Errorf("either: %d records, want 32", len(got))
+	}
+	ascending := evidenceapi.Order{Field: evidenceapi.OrderVerified, Ascending: true}
+	if got, want := list(evidenceapi.Query{Order: ascending}), slices.Concat(no, yes); !slices.Equal(got, want) {
+		t.Errorf("unverified first: %v, want %v", got, want)
+	}
+	descending := evidenceapi.Order{Field: evidenceapi.OrderVerified}
+	if got, want := list(evidenceapi.Query{Order: descending}), slices.Concat(yes, no); !slices.Equal(got, want) {
+		t.Errorf("verified first: %v, want %v", got, want)
+	}
+	if got := list(evidenceapi.Query{Verified: &is, Order: descending}); !slices.Equal(got, yes) {
+		t.Errorf("verified, ordered by verified: %v, want %v", got, yes)
 	}
 }
 

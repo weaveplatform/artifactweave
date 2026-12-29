@@ -2,19 +2,24 @@ package reader
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
+	"slices"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
 // Reader is the module's evidenceapi.Reader: the store's records, less
-// those whose subject the caller may not read.
+// those whose subject the caller may not read and those about content the
+// subject's path no longer holds.
 type Reader struct {
 	// Store is asked for its records on each call, not when the reader is
 	// built: the module is constructed before its store may be used.
@@ -23,11 +28,30 @@ type Reader struct {
 	// permission target can name in place of a key ("ANY LOCAL").
 	Repositories artifactsapi.ProjectRepositoryLookup
 	Authority    authority.Authority
+	// Files tells what content a subject's path holds now and opens the
+	// signed documents. Nil is a server with no evidence files: no record
+	// can be shown to be about present content, so none is returned.
+	Files Files
+	// Packages names the package version a subject's file belongs to, for
+	// ByID. Nil leaves a file's name and version empty.
+	Packages Versions
 }
 
 // Records is the part of the module's store the reader reads.
 type Records interface {
 	EvidenceRecords() port.EvidenceStore
+}
+
+// Files is the part of artifactsapi.EvidenceFiles the reader uses.
+type Files interface {
+	CurrentDigests(ctx context.Context, repository string, paths []string) (map[string]string, error)
+	Open(ctx context.Context, repository, path string) (io.ReadCloser, error)
+}
+
+// Versions is artifactsapi.PackageIndex's read from a file to its package
+// versions.
+type Versions interface {
+	VersionsOfFile(ctx context.Context, repository, path string) ([]artifactsapi.IndexVersion, error)
 }
 
 var _ evidenceapi.Reader = Reader{}
@@ -77,21 +101,66 @@ func (v *view) readable(e evidenceapi.Evidence) (bool, error) {
 	return err == nil, nil
 }
 
-// each calls take with every readable record q selects, in order, from the
-// position p continues after, reading the store p.Limit records at a time.
-// It stops when take returns false.
+// shown returns the records of rows the caller is shown, in rows' order:
+// those it may read whose subject's path still holds the content the
+// record is about (P23 ruling 62). The digests are read once a repository
+// for the whole of rows, and only for the records the caller may read.
+func (v *view) shown(rows []evidenceapi.Evidence) ([]evidenceapi.Evidence, error) {
+	if v.r.Files == nil {
+		return nil, nil
+	}
+	var readable []evidenceapi.Evidence
+	paths := map[string][]string{}
+	for _, e := range rows {
+		ok, err := v.readable(e)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			readable = append(readable, e)
+			// A page is often many records about one file.
+			if list := paths[e.Subject.Repository]; !slices.Contains(list, e.Subject.Path) {
+				paths[e.Subject.Repository] = append(list, e.Subject.Path)
+			}
+		}
+	}
+	current := map[string]map[string]string{}
+	for key, list := range paths {
+		digests, err := v.r.Files.CurrentDigests(v.ctx, key, list)
+		switch {
+		case errors.Is(err, kernel.ErrNotFound), errors.Is(err, kernel.ErrInvalid):
+			// The repository went, or holds no files of its own, since it
+			// was looked up: nothing in it is current.
+		case err != nil:
+			return nil, fmt.Errorf("current content of evidence subjects in %s: %w", key, err)
+		}
+		current[key] = digests
+	}
+	out := readable[:0]
+	for _, e := range readable {
+		// A path that holds no file has no entry, which must not match a
+		// record without a digest.
+		if now, held := current[e.Subject.Repository][e.Subject.Path]; held && now == e.Subject.SHA256 {
+			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
+// each calls take with every record q selects that the caller is shown, in
+// order, from the position p continues after, reading the store p.Limit
+// records at a time. It stops when take returns false.
 func (v *view) each(q evidenceapi.Query, p kernel.Page, take func(evidenceapi.Evidence) bool) error {
 	for {
 		rows, next, err := v.r.Store.EvidenceRecords().Search(v.ctx, q, p)
 		if err != nil {
 			return fmt.Errorf("read evidence: %w", err)
 		}
+		if rows, err = v.shown(rows); err != nil {
+			return err
+		}
 		for _, e := range rows {
-			ok, err := v.readable(e)
-			if err != nil {
-				return err
-			}
-			if ok && !take(e) {
+			if !take(e) {
 				v.more = true
 				return nil
 			}
@@ -105,7 +174,8 @@ func (v *view) each(q evidenceapi.Query, p kernel.Page, take func(evidenceapi.Ev
 
 // ByID returns the record id names, or kernel.ErrNotFound, with the same
 // text, when there is none, when it is revoked and includeRevoked is not
-// set, and when the caller may not read it.
+// set, when the caller may not read it and when its subject's content was
+// overwritten.
 func (r Reader) ByID(ctx context.Context, id string, includeRevoked bool) (evidenceapi.Evidence, error) {
 	v, err := r.open(ctx)
 	if err != nil {
@@ -115,25 +185,53 @@ func (r Reader) ByID(ctx context.Context, id string, includeRevoked bool) (evide
 	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
 		return evidenceapi.Evidence{}, fmt.Errorf("read evidence: %w", err)
 	}
-	shown := err == nil && (includeRevoked || e.RevokedAt.IsZero())
-	if shown {
-		if shown, err = v.readable(e); err != nil {
+	var shown []evidenceapi.Evidence
+	if err == nil && (includeRevoked || e.RevokedAt.IsZero()) {
+		if shown, err = v.shown([]evidenceapi.Evidence{e}); err != nil {
 			return evidenceapi.Evidence{}, err
 		}
 	}
-	if !shown {
+	if len(shown) == 0 {
 		return evidenceapi.Evidence{}, fmt.Errorf("evidence %s: %w", id, kernel.ErrNotFound)
+	}
+	return v.named(e)
+}
+
+// named fills the subject's name and version where the record stores
+// none: a build's from the path of its document, any other file's from
+// the package index when the file belongs to exactly one version. A file
+// of no package, or of several, keeps them empty.
+func (v *view) named(e evidenceapi.Evidence) (evidenceapi.Evidence, error) {
+	s := &e.Subject
+	if s.Name != "" || s.Version != "" {
+		return e, nil
+	}
+	if s.Type == evidenceapi.SubjectBuild {
+		if name, number, ok := artifactsapi.BuildOfDocument(s.Path); ok {
+			s.Name, s.Version = name, number
+		}
+		return e, nil
+	}
+	if v.r.Packages == nil {
+		return e, nil
+	}
+	versions, err := v.r.Packages.VersionsOfFile(v.ctx, s.Repository, s.Path)
+	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
+		return evidenceapi.Evidence{}, fmt.Errorf("package of evidence %s: %w", e.ID, err)
+	}
+	if len(versions) == 1 {
+		s.Name, s.Version = versions[0].Package.Name, versions[0].Version
 	}
 	return e, nil
 }
 
 // Search fills the page from as many of the store's pages as it takes: a
-// record the caller may not read is passed over, not counted, so a page is
+// record the caller is not shown is passed over, not counted, so a page is
 // short only at the end of the list. It reads one record past the page to
-// learn whether another readable record follows.
+// learn whether another follows.
 func (r Reader) Search(
 	ctx context.Context, q evidenceapi.Query, p kernel.Page,
-) ([]evidenceapi.Evidence, string, error) {
+) ([]evidenceapi.Match, string, error) {
 	v, err := r.open(ctx)
 	if err != nil {
 		return nil, "", err
@@ -141,19 +239,19 @@ func (r Reader) Search(
 	if p, err = p.Normalize(); err != nil {
 		return nil, "", fmt.Errorf("evidence page: %w", err)
 	}
-	var out []evidenceapi.Evidence
+	var out []evidenceapi.Match
 	err = v.each(q, p, func(e evidenceapi.Evidence) bool {
 		if len(out) == p.Limit {
 			return false
 		}
-		out = append(out, e)
+		out = append(out, evidenceapi.Match{Evidence: e, Cursor: port.Cursor(q.Order, e)})
 		return true
 	})
 	if err != nil {
 		return nil, "", err
 	}
 	if v.more {
-		return out, port.Cursor(out[len(out)-1]), nil
+		return out, out[len(out)-1].Cursor, nil
 	}
 	return out, "", nil
 }
@@ -170,4 +268,90 @@ func (r Reader) Count(ctx context.Context, q evidenceapi.Query) (int, error) {
 		return true
 	})
 	return n, err
+}
+
+// Documents reads the signed file of each record ids names that ByID
+// would return with revoked evidence included: a caller that holds a
+// revoked record's id was shown the record.
+func (r Reader) Documents(ctx context.Context, ids []string) (map[string]evidenceapi.Document, error) {
+	if len(ids) > evidenceapi.MaxDocuments {
+		return nil, fmt.Errorf("%w: %d evidence documents asked for, at most %d at once",
+			kernel.ErrInvalid, len(ids), evidenceapi.MaxDocuments)
+	}
+	v, err := r.open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []evidenceapi.Evidence
+	asked := map[string]bool{}
+	for _, id := range ids {
+		if asked[id] {
+			continue
+		}
+		asked[id] = true
+		e, err := r.Store.EvidenceRecords().ByID(ctx, id)
+		switch {
+		case errors.Is(err, kernel.ErrNotFound):
+		case err != nil:
+			return nil, fmt.Errorf("read evidence: %w", err)
+		default:
+			rows = append(rows, e)
+		}
+	}
+	if rows, err = v.shown(rows); err != nil {
+		return nil, err
+	}
+	out := make(map[string]evidenceapi.Document, len(rows))
+	for _, e := range rows {
+		doc, err := v.document(e)
+		switch {
+		case errors.Is(err, kernel.ErrNotFound):
+			// The record outlived its file; there is nothing to return.
+		case err != nil:
+			return nil, err
+		default:
+			out[e.ID] = doc
+		}
+	}
+	return out, nil
+}
+
+// document reads e's signed file and takes from it what the record does
+// not hold. The file was parsed when it was stored, so one that does not
+// parse now is the store's fault, not the caller's.
+func (v *view) document(e evidenceapi.Evidence) (evidenceapi.Document, error) {
+	rc, err := v.r.Files.Open(v.ctx, e.Subject.Repository, e.Path)
+	if err != nil {
+		return evidenceapi.Document{}, fmt.Errorf("document of evidence %s: %w", e.ID, err)
+	}
+	raw, err := io.ReadAll(rc)
+	_ = rc.Close()
+	if err != nil {
+		return evidenceapi.Document{}, fmt.Errorf("%w: document of evidence %s: %s", kernel.ErrStore, e.ID, err.Error())
+	}
+	var env attest.Envelope
+	if attest.IsBundle(raw) {
+		var b attest.Bundle
+		if b, err = attest.ParseBundle(raw); err == nil {
+			env = b.Envelope()
+		}
+	} else {
+		env, err = attest.ParseEnvelope(raw)
+	}
+	var st attest.Statement
+	if err == nil {
+		st, err = attest.ParseStatement(env.Payload)
+	}
+	if err != nil {
+		return evidenceapi.Document{}, fmt.Errorf("%w: document of evidence %s does not parse: %s",
+			kernel.ErrStore, e.ID, err.Error())
+	}
+	doc := evidenceapi.Document{Predicate: st.Predicate}
+	for _, sig := range env.Signatures {
+		// The client may have sent URL-safe base64; attest decoded either.
+		doc.Signatures = append(doc.Signatures, evidenceapi.Signature{
+			KeyID: sig.KeyID, Sig: base64.StdEncoding.EncodeToString(sig.Sig),
+		})
+	}
+	return doc, nil
 }

@@ -2,8 +2,10 @@ Feature: Evidence
   A client reads the Evidence version and configuration before it uploads
   evidence. The version is the Evidence version of the 7.x contract, which
   jf compares with the least version a feature needs. Signed evidence is
-  attached to a file and read back by the file's path. The documented
-  operations that are not served yet are specified and answer 501.
+  attached to a file and read back by the file's path, by a search of its
+  repository and by its id, for as long as the file holds the content the
+  evidence is about. The documented operations that are not served yet are
+  specified and answer 501.
 
   Background:
     Given the registry is running
@@ -74,6 +76,22 @@ Feature: Evidence
     When I GET "/evidence/api/v1/subject/evd-rest/app/app.txt"
     Then the response status is 401
 
+  Scenario: A search needs a repository and finds nothing in one that does not exist
+    When I GET "/evidence/api/v1/evidence-search" as admin
+    Then the response status is 400
+    And the JSON field "errors.0.message" equals "repoKey is empty"
+    And the JSON field "errors.0.status" does not exist
+    When I GET "/evidence/api/v1/evidence-search?repository_key=no-such-repository" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 0 entries
+    When I GET "/evidence/api/v1/evidence-search?repository_key=no-such-repository&include=attachments" as admin
+    Then the response status is 400
+    And the JSON field "errors.0.message" equals "include takes predicates and signatures"
+    When I GET "/evidence/api/v1/evidence-by-id/0123abcd" as admin
+    Then the response status is 404
+    And the JSON field "errors.0.message" equals "evidence not found: 0123abcd"
+    And the JSON field "errors.0.status" does not exist
+
   @jf
   Scenario: jf evd create attaches evidence signed with an uploaded key
     The CLI reads the file's SHA-256 from the storage API, signs a statement
@@ -121,3 +139,31 @@ Feature: Evidence
     And the JSON field "evidence.0.repository" equals "evd-jf"
     And the JSON field "evidence.0.path" equals "app/app.txt"
     And the JSON field "evidence.0.created_by" equals "admin"
+    # The search and the read by id find the record the CLI created.
+    When I GET "/evidence/api/v1/evidence-search?repository_key=evd-jf&path=app&name=app.txt" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    And the JSON field "evidence.0.verified" equals "true"
+    And the JSON field "evidence.0.predicate" does not exist
+    # The first object that has an id is the record.
+    And I keep the JSON field "id" of the response as "evd-id"
+    When I GET "/evidence/api/v1/evidence-search?repository_key=evd-jf&path=other" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 0 entries
+    When I GET "/evidence/api/v1/evidence-by-id/{evd-id}?include=predicates,signatures" as admin
+    Then the response status is 200
+    And the JSON field "predicate_slug" equals "approval"
+    And the JSON field "predicate.approved" equals "true"
+    And the JSON field "signatures" has 1 entries
+    # The evidence is about the content it was signed for: other content at
+    # the path hides it from every read.
+    When I PUT "/artifactory/evd-jf/app/app.txt" as admin with body:
+      """
+      another application
+      """
+    Then the response status is 201
+    When I GET "/evidence/api/v1/evidence-search?repository_key=evd-jf" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 0 entries
+    When I GET "/evidence/api/v1/evidence-by-id/{evd-id}" as admin
+    Then the response status is 404

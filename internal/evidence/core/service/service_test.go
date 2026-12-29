@@ -133,6 +133,19 @@ func (f *files) Open(_ context.Context, repository, p string) (io.ReadCloser, er
 	return io.NopCloser(bytes.NewReader(file.Content)), nil
 }
 
+func (f *files) CurrentDigests(_ context.Context, repository string, paths []string) (map[string]string, error) {
+	if err := f.fail["digests"]; err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, p := range paths {
+		if s, ok := f.subjects[repository+"/"+p]; ok {
+			out[p] = s.SHA256
+		}
+	}
+	return out, nil
+}
+
 func (*files) SetProperties(context.Context, string, string, map[string][]string) error { return nil }
 
 func (*files) Delete(context.Context, string, string) error { return nil }
@@ -247,7 +260,7 @@ func newWorld(t *testing.T) *world {
 	w.svc = &service.Service{
 		Store: w.st, Files: w.files, Repositories: w.repos, Authority: auth,
 		Judge:  verify.Judge{Keys: keys{"signer": pub}},
-		Reader: reader.Reader{Store: w.st, Repositories: w.repos, Authority: auth},
+		Reader: reader.Reader{Store: w.st, Repositories: w.repos, Authority: auth, Files: w.files},
 		Now:    func() time.Time { return clock },
 	}
 	return w

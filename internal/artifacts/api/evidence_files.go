@@ -95,6 +95,12 @@ type EvidenceFiles interface {
 	// A file deleted or replaced by another item while the lock was taken is
 	// read again; one that keeps changing is kernel.ErrConflict.
 	LockSubject(ctx context.Context, repository, path string) (EvidenceSubject, error)
+	// CurrentDigests returns the SHA-256 of the file at each of paths that
+	// holds one, keyed by the path as given. A path with nothing, a folder
+	// or a path inside EvidenceFolder has no entry. It is how a reader
+	// tells evidence of a file's present content from evidence of content
+	// since overwritten, for a page of records at a time.
+	CurrentDigests(ctx context.Context, repository string, paths []string) (map[string]string, error)
 	// Put creates the file f.Path of f.Repository, with the folders above
 	// it, from f.Content or from the stored content f.SHA256 names. It is
 	// kernel.ErrConflict when anything is at the path: evidence files are

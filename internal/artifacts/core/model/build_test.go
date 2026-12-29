@@ -3,6 +3,8 @@ package model
 import (
 	"testing"
 	"time"
+
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 )
 
 func TestUnitEncodeBuildInfoSegment(t *testing.T) {
@@ -23,6 +25,25 @@ func TestUnitEncodeBuildInfoSegment(t *testing.T) {
 	} {
 		if got := EncodeBuildInfoSegment(in); got != want {
 			t.Errorf("EncodeBuildInfoSegment(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestUnitBuildDocumentPathReadsBack: artifacts/api's BuildOfDocument is
+// the reverse of the encoding DocumentItem writes, for every character the
+// encoding escapes, in the name and in the number.
+func TestUnitBuildDocumentPathReadsBack(t *testing.T) {
+	names := []string{
+		"app", "team/app", `a\b|c*d?e`, "it's", "a:b;c%d", "a / b", "two  words", "x /y", "x/ y",
+		"1.2.3-rc+build.4", "%2F", "-",
+	}
+	for _, name := range names {
+		for _, number := range names {
+			_, full := Build{Name: name, Number: number, Started: time.UnixMilli(1700000000123)}.DocumentItem()
+			gotName, gotNumber, ok := artapi.BuildOfDocument(full)
+			if !ok || gotName != name || gotNumber != number {
+				t.Errorf("BuildOfDocument(%q) = %q, %q, %v; want %q, %q", full, gotName, gotNumber, ok, name, number)
+			}
 		}
 	}
 }

@@ -1,9 +1,12 @@
 package reader_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -59,28 +62,120 @@ func (f failing) Search(context.Context, evidenceapi.Query, kernel.Page) ([]evid
 	return nil, "", f.err
 }
 
+// files is the content the subjects' paths hold and the signed documents.
+type files struct {
+	// digests is the SHA-256 at each path, by repository; a repository it
+	// does not hold answers kernel.ErrNotFound.
+	digests map[string]map[string]string
+	docs    map[string][]byte // by repository/path
+	err     error
+	// asked records each CurrentDigests call, as repository:paths; opened
+	// counts the reads of each document.
+	asked  []string
+	opened map[string]int
+	// broken is a document whose content cannot be read to its end.
+	broken map[string]bool
+}
+
+func (f *files) CurrentDigests(_ context.Context, repository string, paths []string) (map[string]string, error) {
+	f.asked = append(f.asked, repository+":"+strings.Join(paths, ","))
+	held, ok := f.digests[repository]
+	switch {
+	case f.err != nil:
+		return nil, f.err
+	case !ok:
+		return nil, fmt.Errorf("repository %s: %w", repository, kernel.ErrNotFound)
+	}
+	out := map[string]string{}
+	for _, p := range paths {
+		if d, ok := held[p]; ok {
+			out[p] = d
+		}
+	}
+	return out, nil
+}
+
+// cut is a reader that fails after its content.
+type cut struct{ io.Reader }
+
+func (c cut) Read(p []byte) (int, error) {
+	if n, err := c.Reader.Read(p); err == nil {
+		return n, nil
+	}
+	return 0, errBroken
+}
+
+func (f *files) Open(_ context.Context, repository, path string) (io.ReadCloser, error) {
+	name := repository + "/" + path
+	f.opened[name]++
+	content, ok := f.docs[name]
+	switch {
+	case f.err != nil:
+		return nil, f.err
+	case !ok:
+		return nil, fmt.Errorf("file %s: %w", name, kernel.ErrNotFound)
+	case f.broken[name]:
+		return io.NopCloser(cut{bytes.NewReader(content)}), nil
+	}
+	return io.NopCloser(bytes.NewReader(content)), nil
+}
+
+// versions is the package index's answer for each repository/path.
+type versions struct {
+	of  map[string][]artifactsapi.IndexVersion
+	err error
+}
+
+func (v *versions) VersionsOfFile(_ context.Context, repository, path string) ([]artifactsapi.IndexVersion, error) {
+	if v.err != nil {
+		return nil, v.err
+	}
+	return v.of[repository+"/"+path], nil
+}
+
 type world struct {
 	t     *testing.T
 	recs  port.EvidenceStore
 	repos *lookup
+	files *files
 	r     reader.Reader
 }
 
 func newWorld(t *testing.T) *world {
 	repos := &lookup{classes: map[string]string{"libs-local": "local", "builds": "local"}, asked: map[string]int{}}
 	st := evinmem.New(memtx.New())
-	return &world{t: t, recs: st.EvidenceRecords(), repos: repos, r: reader.Reader{Store: st, Repositories: repos}}
+	held := &files{
+		digests: map[string]map[string]string{}, docs: map[string][]byte{}, opened: map[string]int{}, broken: map[string]bool{},
+	}
+	return &world{
+		t: t, recs: st.EvidenceRecords(), repos: repos, files: held,
+		r: reader.Reader{Store: st, Repositories: repos, Files: held},
+	}
 }
 
-// add stores a record n minutes after the epoch about path in repo.
+// digestOf is the digest add gives the subject at path, and the file there.
+func digestOf(path string) string { return "sha256 of " + path }
+
+// add stores a record n minutes after the epoch about path in repo, whose
+// file holds the content the record is about.
 func (w *world) add(id string, n int, st evidenceapi.SubjectType, repository, path string) {
 	w.t.Helper()
-	if err := w.recs.Create(context.Background(), evidenceapi.Evidence{
-		ID: id, Subject: evidenceapi.Subject{Type: st, Repository: repository, Path: path},
-		CreatedAt: time.Unix(int64(n)*60, 0),
-	}); err != nil {
+	w.put(evidenceapi.Evidence{
+		ID: id, Subject: evidenceapi.Subject{Type: st, Repository: repository, Path: path, SHA256: digestOf(path)},
+		Path: ".evidence/" + id + ".json", CreatedAt: time.Unix(int64(n)*60, 0),
+	})
+}
+
+// put stores e and makes its subject's file hold the content e is about.
+func (w *world) put(e evidenceapi.Evidence) {
+	w.t.Helper()
+	if err := w.recs.Create(context.Background(), e); err != nil {
 		w.t.Fatal(err)
 	}
+	if w.files.digests[e.Subject.Repository] == nil {
+		w.files.digests[e.Subject.Repository] = map[string]string{}
+	}
+	w.files.digests[e.Subject.Repository][e.Subject.Path] = e.Subject.SHA256
 }
 
 // reads is a caller who may read the open/ folder of libs-local as
@@ -108,10 +203,10 @@ func admin() context.Context {
 		&accessapitest.Decider{Admin: true})
 }
 
-func ids(list []evidenceapi.Evidence) []string {
+func ids(list []evidenceapi.Match) []string {
 	out := make([]string, len(list))
-	for i, e := range list {
-		out[i] = e.ID
+	for i, m := range list {
+		out[i] = m.Evidence.ID
 	}
 	return out
 }
@@ -185,6 +280,17 @@ func TestUnitReaderShowsOnlyReadableEvidence(t *testing.T) {
 	if w.repos.asked["libs-local"] != 1 || w.repos.asked["deleted-local"] != 1 {
 		t.Errorf("repository reads in one call = %v", w.repos.asked)
 	}
+	// Twelve records are one page of the store: each repository's files
+	// are asked once, for each path of the records the caller may read
+	// once, and for no other.
+	w.files.asked = nil
+	if n, err := w.r.Count(reads(), evidenceapi.Query{}); err != nil || n != 5 {
+		t.Errorf("Count = %d, %v; want 5", n, err)
+	}
+	slices.Sort(w.files.asked)
+	if want := []string{"builds:app/1.json", "libs-local:open/a.bin"}; !slices.Equal(w.files.asked, want) {
+		t.Errorf("files asked in one call = %q, want %q", w.files.asked, want)
+	}
 	if n, err := w.r.Count(reads(), evidenceapi.Query{IncludeRevoked: true}); err != nil || n != 6 {
 		t.Errorf("Count with revoked = %d, %v; want 6", n, err)
 	}
@@ -232,7 +338,8 @@ func TestUnitReaderRefusesAndReportsFailures(t *testing.T) {
 		_, byID := r.ByID(ctx, "r1", true)
 		_, _, search := r.Search(ctx, evidenceapi.Query{}, kernel.Page{})
 		_, count := r.Count(ctx, evidenceapi.Query{})
-		return []error{byID, search, count}
+		_, documents := r.Documents(ctx, []string{"r1"})
+		return []error{byID, search, count, documents}
 	}
 	for name, ctx := range map[string]context.Context{
 		"no caller":  context.Background(),
@@ -244,8 +351,8 @@ func TestUnitReaderRefusesAndReportsFailures(t *testing.T) {
 			}
 		}
 	}
-	if len(w.repos.asked) != 0 {
-		t.Errorf("a refused caller reached the repositories: %v", w.repos.asked)
+	if len(w.repos.asked) != 0 || len(w.files.asked) != 0 {
+		t.Errorf("a refused caller reached the repositories: %v, %v", w.repos.asked, w.files.asked)
 	}
 
 	broken := w.r
@@ -262,10 +369,325 @@ func TestUnitReaderRefusesAndReportsFailures(t *testing.T) {
 		}
 	}
 	w.repos.err = nil
+	w.files.err = errBroken
+	for i, err := range calls(admin(), w.r) {
+		if !errors.Is(err, errBroken) {
+			t.Errorf("a failing read of the subjects' content, call %d = %v", i, err)
+		}
+	}
+	w.files.err = nil
 	if _, _, err := w.r.Search(admin(), evidenceapi.Query{}, kernel.Page{After: "%"}); !errors.Is(err, kernel.ErrInvalidCursor) {
 		t.Errorf("a malformed cursor = %v", err)
 	}
 	if _, _, err := w.r.Search(admin(), evidenceapi.Query{}, kernel.Page{After: kernel.Cursor("x")}); !errors.Is(err, kernel.ErrInvalidCursor) {
 		t.Errorf("another list's cursor = %v", err)
+	}
+	other := evidenceapi.Order{Field: evidenceapi.OrderName}
+	if _, _, err := w.r.Search(admin(), evidenceapi.Query{}, kernel.Page{After: port.Cursor(other, evidenceapi.Evidence{ID: "r1"})}); !errors.Is(err, kernel.ErrInvalidCursor) {
+		t.Errorf("a cursor of another order = %v", err)
+	}
+	if _, _, err := w.r.Search(admin(), evidenceapi.Query{Order: evidenceapi.Order{Field: "id"}}, kernel.Page{}); !errors.Is(err, kernel.ErrInvalid) {
+		t.Errorf("an order by no field = %v", err)
+	}
+	if _, err := w.r.Count(admin(), evidenceapi.Query{Order: evidenceapi.Order{Field: "id"}}); !errors.Is(err, kernel.ErrInvalid) {
+		t.Errorf("a count in an order by no field = %v", err)
+	}
+}
+
+// TestUnitReaderHidesEvidenceOfOverwrittenContent: a record is returned,
+// counted and read by id, and its document given, only while the file at
+// its subject's path holds the content the record is about. The moment the
+// file is overwritten or deleted the record is hidden from every method,
+// and the moment the same content is back it shows again (P23 ruling 62).
+func TestUnitReaderHidesEvidenceOfOverwrittenContent(t *testing.T) {
+	w := newWorld(t)
+	w.add("kept", 3, evidenceapi.SubjectArtifact, "libs-local", "open/kept.bin")
+	w.add("subject", 2, evidenceapi.SubjectArtifact, "libs-local", "open/app.bin")
+	// A record that names no digest is about no content a file can hold.
+	w.put(evidenceapi.Evidence{
+		ID: "undigested", Subject: evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, Repository: "libs-local", Path: "open/none.bin"},
+		CreatedAt: time.Unix(60, 0),
+	})
+	delete(w.files.digests["libs-local"], "open/none.bin")
+	for _, id := range []string{"kept", "subject", "undigested"} {
+		w.files.docs["libs-local/.evidence/"+id+".json"] = envelope("")
+	}
+	shown := func(when string, want ...string) {
+		t.Helper()
+		rows, next, err := w.r.Search(admin(), evidenceapi.Query{}, kernel.Page{})
+		if err != nil || next != "" || !slices.Equal(ids(rows), want) {
+			t.Errorf("%s: Search = %v, next %q, %v; want %v", when, ids(rows), next, err, want)
+		}
+		if n, err := w.r.Count(admin(), evidenceapi.Query{}); err != nil || n != len(want) {
+			t.Errorf("%s: Count = %d, %v; want %d", when, n, err, len(want))
+		}
+		docs, err := w.r.Documents(admin(), []string{"kept", "subject", "undigested"})
+		if err != nil || len(docs) != len(want) {
+			t.Errorf("%s: Documents = %d documents, %v; want %d", when, len(docs), err, len(want))
+		}
+		for _, id := range []string{"kept", "subject", "undigested"} {
+			_, err := w.r.ByID(admin(), id, true)
+			_, documented := docs[id]
+			if found := slices.Contains(want, id); found != (err == nil) || found != documented ||
+				!found && err.Error() != "evidence "+id+": "+kernel.ErrNotFound.Error() {
+				t.Errorf("%s: ByID(%s) = %v, document %v; want found %v", when, id, err, documented, found)
+			}
+		}
+	}
+	shown("at first", "kept", "subject")
+	w.files.digests["libs-local"]["open/app.bin"] = "sha256 of other content"
+	shown("after the subject is overwritten", "kept")
+	w.files.digests["libs-local"]["open/app.bin"] = digestOf("open/app.bin")
+	shown("after the same content returns", "kept", "subject")
+	delete(w.files.digests["libs-local"], "open/app.bin")
+	shown("after the subject is deleted", "kept")
+	w.files.digests["libs-local"]["open/app.bin"] = digestOf("open/app.bin")
+	shown("after the subject is deployed again", "kept", "subject")
+
+	// A repository that holds no files of its own, or that went after the
+	// caller's permission on it was read, has no current content.
+	held := w.files.digests["libs-local"]
+	delete(w.files.digests, "libs-local")
+	shown("with the repository's files gone")
+	w.files.digests["libs-local"] = held
+	w.files.err = fmt.Errorf("a remote repository: %w", kernel.ErrInvalid)
+	shown("with a repository that stores no subject")
+	w.files.err = nil
+
+	// Without evidence files nothing can be shown to be current.
+	w.r.Files = nil
+	shown("without evidence files")
+}
+
+// TestUnitReaderMatchesCarryTheirCursors: in every order, each match's
+// cursor continues the list after that record for the same caller, over
+// the records the caller is not shown, and the next cursor is the last
+// match's.
+func TestUnitReaderMatchesCarryTheirCursors(t *testing.T) {
+	w := newWorld(t)
+	for n := 1; n <= 12; n++ {
+		path := "closed/a.bin"
+		if n%3 != 0 {
+			path = "open/a.bin"
+		}
+		id := fmt.Sprintf("m%02d", n)
+		w.put(evidenceapi.Evidence{
+			ID: id, Name: fmt.Sprintf("doc-%d.json", n%4), PredicateType: fmt.Sprintf("https://t.invalid/%d", n%5),
+			PredicateCategory: []string{"", "Audit", "Workflow"}[n%3],
+			Subject:           evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, Repository: "libs-local", Path: path, SHA256: digestOf(path)},
+			CreatedAt:         time.Unix(int64(n%6)*60, 0),
+			Verdict:           evidenceapi.Verdict{Signature: evidenceapi.SignatureValid, KeyFingerprint: []string{"", "fp"}[n%2]},
+		})
+	}
+	fields := []evidenceapi.OrderField{
+		"", evidenceapi.OrderCreatedAt, evidenceapi.OrderName, evidenceapi.OrderPredicateCategory,
+		evidenceapi.OrderPredicateType, evidenceapi.OrderVerified,
+	}
+	for _, field := range fields {
+		for _, ascending := range []bool{false, true} {
+			q := evidenceapi.Query{Order: evidenceapi.Order{Field: field, Ascending: ascending}}
+			all, next, err := w.r.Search(reads(), q, kernel.Page{})
+			if err != nil || next != "" || len(all) != 8 {
+				t.Fatalf("order %+v: %d matches, next %q, %v; want the 8 readable", q.Order, len(all), next, err)
+			}
+			for i := 1; i < len(all); i++ {
+				if port.Compare(q.Order, all[i-1].Evidence, all[i].Evidence) >= 0 {
+					t.Errorf("order %+v: %s is not before %s", q.Order, all[i-1].Evidence.ID, all[i].Evidence.ID)
+				}
+			}
+			for i, m := range all {
+				rest, _, err := w.r.Search(reads(), q, kernel.Page{After: m.Cursor})
+				if err != nil || !slices.Equal(ids(rest), ids(all[i+1:])) {
+					t.Errorf("order %+v after %s: %v, %v; want %v", q.Order, m.Evidence.ID, ids(rest), err, ids(all[i+1:]))
+				}
+			}
+			page, next, err := w.r.Search(reads(), q, kernel.Page{Limit: 3})
+			if err != nil || len(page) != 3 || next != page[2].Cursor || next != all[2].Cursor {
+				t.Errorf("order %+v: a page of three ends with cursor %q, %v; want its last match's", q.Order, next, err)
+			}
+		}
+	}
+}
+
+// TestUnitReaderNamesSubjectsReadByID: a read by id fills the subject's
+// name and version, a build's from the path of its document and another
+// file's from the package index when it belongs to exactly one version; a
+// list leaves them as stored.
+func TestUnitReaderNamesSubjectsReadByID(t *testing.T) {
+	w := newWorld(t)
+	index := &versions{of: map[string][]artifactsapi.IndexVersion{}}
+	w.r.Packages = index
+	version := func(name, v string) artifactsapi.IndexVersion {
+		return artifactsapi.IndexVersion{Package: artifactsapi.IndexPackage{Name: name}, Version: v}
+	}
+	w.add("build", 1, evidenceapi.SubjectBuild, "builds", "team%2Fapp/1.0-rc-1-1700000000000.json")
+	w.add("no-document", 2, evidenceapi.SubjectBuild, "builds", "team/notes.txt")
+	w.add("one", 3, evidenceapi.SubjectArtifact, "libs-local", "org/app/1.0/app-1.0.jar")
+	index.of["libs-local/org/app/1.0/app-1.0.jar"] = []artifactsapi.IndexVersion{version("org:app", "1.0")}
+	w.add("shared", 4, evidenceapi.SubjectArtifact, "libs-local", "blobs/layer")
+	index.of["libs-local/blobs/layer"] = []artifactsapi.IndexVersion{version("img", "1"), version("img", "2")}
+	w.add("loose", 5, evidenceapi.SubjectArtifact, "libs-local", "notes.txt")
+	// A subject stored with its name keeps it: the index is not asked.
+	w.put(evidenceapi.Evidence{
+		ID: "stored", CreatedAt: time.Unix(360, 0),
+		Subject: evidenceapi.Subject{
+			Type: evidenceapi.SubjectPackage, Repository: "libs-local", Path: "org/app/1.0/app-1.0.jar",
+			SHA256: digestOf("org/app/1.0/app-1.0.jar"), Name: "as stored", Version: "9",
+		},
+	})
+	for id, want := range map[string][2]string{
+		"build": {"team/app", "1.0-rc-1"}, "no-document": {"", ""}, "one": {"org:app", "1.0"},
+		"shared": {"", ""}, "loose": {"", ""}, "stored": {"as stored", "9"},
+	} {
+		e, err := w.r.ByID(admin(), id, false)
+		if err != nil || e.Subject.Name != want[0] || e.Subject.Version != want[1] {
+			t.Errorf("ByID(%s) subject = %q %q, %v; want %q %q", id, e.Subject.Name, e.Subject.Version, err, want[0], want[1])
+		}
+	}
+	rows, _, err := w.r.Search(admin(), evidenceapi.Query{}, kernel.Page{})
+	if err != nil || len(rows) != 6 {
+		t.Fatalf("Search = %d matches, %v", len(rows), err)
+	}
+	for _, m := range rows {
+		if s := m.Evidence.Subject; m.Evidence.ID != "stored" && (s.Name != "" || s.Version != "") {
+			t.Errorf("Search named the subject of %s: %q %q", m.Evidence.ID, s.Name, s.Version)
+		}
+	}
+
+	// A repository the index does not know leaves the names empty; any
+	// other failure is the read's.
+	index.err = fmt.Errorf("repository: %w", kernel.ErrNotFound)
+	if e, err := w.r.ByID(admin(), "one", false); err != nil || e.Subject.Name != "" {
+		t.Errorf("ByID over an index without the repository = %q, %v", e.Subject.Name, err)
+	}
+	index.err = errBroken
+	if _, err := w.r.ByID(admin(), "one", false); !errors.Is(err, errBroken) {
+		t.Errorf("ByID over a failing index = %v", err)
+	}
+	if e, err := w.r.ByID(admin(), "build", false); err != nil || e.Subject.Name != "team/app" {
+		t.Errorf("a build's name needs no index: %q, %v", e.Subject.Name, err)
+	}
+	w.r.Packages = nil
+	if e, err := w.r.ByID(admin(), "one", false); err != nil || e.Subject.Name != "" || e.Subject.Version != "" {
+		t.Errorf("ByID without an index = %q %q, %v", e.Subject.Name, e.Subject.Version, err)
+	}
+}
+
+// statement is an in-toto statement whose predicate holds a number no
+// float64 keeps and text a JSON encoder would escape.
+const statement = `{"_type":"https://in-toto.io/Statement/v1","subject":[{"digest":{"sha256":"aa"}}],` +
+	`"predicateType":"https://t.invalid/approval/v1","predicate":{"count":12345678901234567890,"note":"<a&b>"}}`
+
+// signature is bytes whose base64 differs between the two alphabets and
+// needs padding.
+var signature = []byte{0xfb, 0xff, 0xbe, 0x01}
+
+// envelope is a DSSE envelope of statement with two signatures, the
+// first in the URL-safe alphabet without padding and the second in the
+// standard one, and extra as further members.
+func envelope(extra string) []byte {
+	return []byte(`{"payloadType":"application/vnd.in-toto+json","payload":"` +
+		base64.StdEncoding.EncodeToString([]byte(statement)) + `","signatures":[{"keyid":"first","sig":"` +
+		base64.RawURLEncoding.EncodeToString(signature) + `"},{"sig":"` +
+		base64.StdEncoding.EncodeToString([]byte("second")) + `"}]` + extra + `}`)
+}
+
+// bundle is a Sigstore bundle around an envelope of statement.
+func bundle() []byte {
+	return []byte(`{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json","verificationMaterial":{"publicKey":{"hint":"hinted"}},` +
+		`"dsseEnvelope":{"payload":"` + base64.StdEncoding.EncodeToString([]byte(statement)) +
+		`","payloadType":"application/vnd.in-toto+json","signatures":[{"sig":"` +
+		base64.URLEncoding.EncodeToString(signature) + `"}]}}`)
+}
+
+// TestUnitReaderDocuments: Documents returns each record's predicate as
+// uploaded and its signatures in standard base64, a bundle's from the
+// envelope inside it; leaves out what ByID would not return; reads each
+// file once; and refuses more ids than it takes.
+func TestUnitReaderDocuments(t *testing.T) {
+	w := newWorld(t)
+	w.add("envelope", 1, evidenceapi.SubjectArtifact, "libs-local", "open/a.bin")
+	w.add("bundle", 2, evidenceapi.SubjectArtifact, "libs-local", "open/b.bin")
+	w.add("closed", 3, evidenceapi.SubjectArtifact, "libs-local", "closed/a.bin")
+	w.add("revoked", 4, evidenceapi.SubjectArtifact, "libs-local", "open/c.bin")
+	w.add("overwritten", 5, evidenceapi.SubjectArtifact, "libs-local", "open/d.bin")
+	w.add("fileless", 6, evidenceapi.SubjectArtifact, "libs-local", "open/e.bin")
+	w.files.digests["libs-local"]["open/d.bin"] = "sha256 of other content"
+	if err := w.recs.Revoke(context.Background(), "revoked", "bob", time.Unix(9999, 0)); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"envelope", "closed", "revoked", "overwritten"} {
+		w.files.docs["libs-local/.evidence/"+id+".json"] = envelope(`,"attachments":[{"name":"a","sha256":"bb"}]`)
+	}
+	w.files.docs["libs-local/.evidence/bundle.json"] = bundle()
+
+	asked := []string{"envelope", "bundle", "closed", "revoked", "overwritten", "fileless", "missing", "envelope", "bundle"}
+	docs, err := w.r.Documents(reads(), asked)
+	if err != nil || len(docs) != 3 {
+		t.Fatalf("Documents = %d documents, %v; want envelope, bundle and revoked", len(docs), err)
+	}
+	std := base64.StdEncoding.EncodeToString(signature)
+	for id, want := range map[string][]evidenceapi.Signature{
+		"envelope": {{KeyID: "first", Sig: std}, {Sig: base64.StdEncoding.EncodeToString([]byte("second"))}},
+		"revoked":  {{KeyID: "first", Sig: std}, {Sig: base64.StdEncoding.EncodeToString([]byte("second"))}},
+		"bundle":   {{Sig: std}},
+	} {
+		doc, ok := docs[id]
+		if !ok || !slices.Equal(doc.Signatures, want) {
+			t.Errorf("signatures of %s = %+v, %v; want %+v", id, doc.Signatures, ok, want)
+		}
+		// Byte for byte what the statement holds.
+		if string(doc.Predicate) != `{"count":12345678901234567890,"note":"<a&b>"}` {
+			t.Errorf("predicate of %s = %s", id, doc.Predicate)
+		}
+	}
+	if strings.ContainsAny(std, "-_") || !strings.ContainsAny(std, "+/") || !strings.HasSuffix(std, "=") {
+		t.Fatalf("the signature's standard base64 %q does not tell the alphabets apart", std)
+	}
+	// Asked twice, opened once; never opened for a caller not shown the record.
+	for name, want := range map[string]int{
+		"libs-local/.evidence/envelope.json": 1, "libs-local/.evidence/bundle.json": 1,
+		"libs-local/.evidence/revoked.json": 1, "libs-local/.evidence/fileless.json": 1,
+		"libs-local/.evidence/closed.json": 0, "libs-local/.evidence/overwritten.json": 0,
+	} {
+		if w.files.opened[name] != want {
+			t.Errorf("%s opened %d times, want %d", name, w.files.opened[name], want)
+		}
+	}
+	if docs, err := w.r.Documents(reads(), nil); err != nil || len(docs) != 0 {
+		t.Errorf("Documents of no id = %v, %v", docs, err)
+	}
+
+	// The limit counts the ids as given.
+	many := make([]string, evidenceapi.MaxDocuments)
+	for i := range many {
+		many[i] = "envelope"
+	}
+	if docs, err := w.r.Documents(reads(), many); err != nil || len(docs) != 1 {
+		t.Errorf("Documents of %d ids = %d documents, %v", len(many), len(docs), err)
+	}
+	clear(w.files.opened)
+	if docs, err := w.r.Documents(reads(), append(many, "bundle")); !errors.Is(err, kernel.ErrInvalid) || docs != nil ||
+		len(w.files.opened) != 0 {
+		t.Errorf("Documents of %d ids = %v, %v; want kernel.ErrInvalid and no read", len(many)+1, docs, err)
+	}
+
+	// A stored file that no longer parses, or cannot be read to its end,
+	// is the store's failure, not a document the caller sent.
+	for name, content := range map[string][]byte{
+		"not JSON":               []byte("not JSON"),
+		"an envelope of nothing": []byte(`{"payloadType":"application/vnd.in-toto+json","payload":"e30=","signatures":[{"sig":"c2ln"}]}`),
+		"a broken bundle":        []byte(`{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json"}`),
+	} {
+		w.files.docs["libs-local/.evidence/envelope.json"] = content
+		_, err := w.r.Documents(reads(), []string{"envelope"})
+		if !errors.Is(err, kernel.ErrStore) || errors.Is(err, kernel.ErrInvalid) {
+			t.Errorf("%s: %v, want kernel.ErrStore alone", name, err)
+		}
+	}
+	w.files.docs["libs-local/.evidence/envelope.json"] = envelope("")
+	w.files.broken["libs-local/.evidence/envelope.json"] = true
+	if _, err := w.r.Documents(reads(), []string{"envelope"}); !errors.Is(err, kernel.ErrStore) {
+		t.Errorf("a file cut short: %v, want kernel.ErrStore", err)
 	}
 }

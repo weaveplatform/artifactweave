@@ -34,9 +34,13 @@ type Deps struct {
 	Repositories artifactsapi.Repositories
 	// Files are the artifacts module's evidence files: the subjects evidence
 	// is about, and the documents and attachments below a repository's
-	// evidence folder. Nil is a module that only reads its records: the
-	// operations that need files answer 501.
+	// evidence folder. Nil is a module without evidence files: its
+	// operations answer 501, and its Reader returns no record, since none
+	// can be shown to be about a file's present content.
 	Files artifactsapi.EvidenceFiles
+	// Packages names the package version a subject's file belongs to, for
+	// a read by id. Nil leaves a file's name and version empty.
+	Packages artifactsapi.PackageIndex
 	// EdgeRole is distribution.edge_role. The files port has no edge gate,
 	// since it makes the server's own writes, so every evidence write
 	// refuses an edge node itself.
@@ -71,7 +75,16 @@ func New(d Deps) (*Module, error) {
 		return nil, errNoRepositories
 	}
 	m := &Module{deps: d}
-	m.api.Reader = reader.Reader{Store: d.Store, Repositories: d.Repositories, Authority: m.Authority()}
+	read := reader.Reader{Store: d.Store, Repositories: d.Repositories, Authority: m.Authority()}
+	// Only when set: a nil contract in an interface would not be nil to
+	// the reader.
+	if d.Packages != nil {
+		read.Packages = d.Packages
+	}
+	if d.Files != nil {
+		read.Files = d.Files
+	}
+	m.api.Reader = read
 	if d.Files != nil {
 		svc := &service.Service{
 			Store: d.Store, Files: d.Files, Repositories: d.Repositories, Authority: m.Authority(),

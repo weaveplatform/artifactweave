@@ -27,8 +27,10 @@
 //     one row holding a record with its verdict and attachments, so every
 //     call joins the transaction that the caller's context carries,
 //     whichever module's store began it.
-//   - The list's order and cursor are the SQL store's: creation time
-//     descending, then id ascending, continued by port.Cursor.
+//   - The list's orders and cursors are the SQL store's: the query's
+//     field in its direction, by default the creation time descending,
+//     then id ascending, continued by port.Cursor. The filters are the
+//     SQL store's too, verified by Verdict.Verified itself.
 //   - A record without attachments reads back with none, nil, as the SQL
 //     store reads it.
 //
@@ -46,7 +48,8 @@
 //
 // # Status
 //
-// Implemented P23: Store, New and the record store (FND-02, #2762).
+// Implemented P23: Store, New and the record store (FND-02, #2762); the
+// search's further filters and orders (EVD-04, #2772).
 //
 // # Testing
 //

@@ -143,7 +143,9 @@
 // EVD-01 (#2767) adds LockSubject to that binding, the subject read that
 // holds the file's row lock for a create's transaction, and
 // EvidenceFilesOver, the same binding over a store, a blob store and the
-// formats alone, for a router built without the module.
+// formats alone, for a router built without the module. EVD-04 (#2772)
+// adds CurrentDigests to it, the read of what a repository's paths hold
+// now.
 //
 // DRIFT-03d (#2703) moved the root's rules into core: the caller authority,
 // the remote reads' fences and the remote policy key to

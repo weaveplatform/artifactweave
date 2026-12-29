@@ -2,6 +2,7 @@ package sql_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -70,6 +71,79 @@ func TestAccStoreFailuresAreStoreErrors(t *testing.T) {
 				storekit.WantErr(t, recs.Revoke(ctx, "kept", "bob", time.Unix(2, 0)), kernel.ErrStore)
 				storekit.WantErr(t, recs.Delete(ctx, "kept"), kernel.ErrStore)
 			})
+		}
+	}, sqltest.WithPostgres())
+}
+
+// TestAccSearchMigrationFillsStoredRecords: the migration that adds a
+// subject's folder and file name gives the records stored before it the
+// values the store writes with a new record, on both engines, so a search
+// by either finds old and new records alike.
+func TestAccSearchMigrationFillsStoredRecords(t *testing.T) {
+	paths := []string{"org/app/1.0/app.jar", "org/app/app.jar", "app.jar", "org/app.jar", "a b/c-d_e.tar.gz", ""}
+	sqltest.RunModule(t, streams, evsql.New, func(t *testing.T, newStore func(*testing.T) *evsql.Store) {
+		ctx := context.Background()
+		s := newStore(t)
+		back, err := dialect.Rollback(ctx, s.DB(), s.Dialect(), streams, evsql.Module.Name, 1)
+		if err != nil || len(back) != 1 {
+			t.Fatalf("rollback to the baseline = %v, %v", back, err)
+		}
+		// The baseline's columns alone: what a record stored before the
+		// migration holds.
+		for i, p := range paths {
+			id := "old-" + string(rune('a'+i))
+			if _, err := s.Exec(ctx, "old record",
+				"INSERT INTO evidence_records (id, subject_type, subject_repo, subject_path, created_at) VALUES (?, 'artifact', 'libs-local', ?, ?)",
+				id, p, int64(i)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.Exec(ctx, "old verdict", "INSERT INTO evidence_verdicts (evidence_id) VALUES (?)", id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if up, err := dialect.Migrate(ctx, s.DB(), s.Dialect(), streams, evsql.Module.Name); err != nil || len(up) != 1 {
+			t.Fatalf("migrate = %v, %v", up, err)
+		}
+		recs := s.EvidenceRecords()
+		for i, p := range paths {
+			storekit.Must(t, recs.Create(ctx, evidenceapi.Evidence{
+				ID: "new-" + string(rune('a'+i)), CreatedAt: time.Unix(100, 0),
+				Subject: evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, Repository: "libs-local", Path: p},
+			}))
+		}
+		found := func(q evidenceapi.Query) []string {
+			t.Helper()
+			got, _, err := recs.Search(ctx, q, kernel.Page{})
+			storekit.Must(t, err)
+			out := make([]string, len(got))
+			for i, e := range got {
+				out[i] = e.ID
+			}
+			return out
+		}
+		for i, p := range paths {
+			if p == "" {
+				// An empty path is no filter; the root's records are below.
+				continue
+			}
+			folder, file := port.SubjectFolder(p), port.SubjectFile(p)
+			// The new record is the newer of the two.
+			want := []string{"new-" + string(rune('a'+i)), "old-" + string(rune('a'+i))}
+			if got := found(evidenceapi.Query{Path: p, Folder: &folder}); !slices.Equal(got, want) {
+				t.Errorf("path %q by folder %q: %v, want %v", p, folder, got, want)
+			}
+			if got := found(evidenceapi.Query{Path: p, Name: file}); !slices.Equal(got, want) {
+				t.Errorf("path %q by file %q: %v, want %v", p, file, got, want)
+			}
+		}
+		// The root holds app.jar and the subject without a path, which an
+		// entity's evidence has: its folder and file are both empty.
+		root := ""
+		if got, want := found(evidenceapi.Query{Folder: &root}), []string{"new-c", "new-f", "old-f", "old-c"}; !slices.Equal(got, want) {
+			t.Errorf("the root: %v, want %v", got, want)
+		}
+		if got, want := found(evidenceapi.Query{Name: "app.jar"}), []string{"new-a", "new-b", "new-c", "new-d", "old-d", "old-c", "old-b", "old-a"}; !slices.Equal(got, want) {
+			t.Errorf("app.jar in any folder: %v, want %v", got, want)
 		}
 	}, sqltest.WithPostgres())
 }

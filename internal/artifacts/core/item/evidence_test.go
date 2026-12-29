@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -1007,5 +1008,34 @@ func TestUnitLockEvidenceSubject(t *testing.T) {
 	w.svc.Store = faulty{w.db, "get"}
 	if _, err := w.svc.LockEvidenceSubject(ctx, w.loc, "pkg/app.bin"); !errors.Is(err, errBoom) {
 		t.Errorf("lock over a store that cannot read the path: %v", err)
+	}
+}
+
+// TestUnitCurrentEvidenceDigests: each path that holds a file gives the
+// file's SHA-256 under the spelling asked; a missing path, a folder, an
+// evidence file and no path give no entry; and only a local or federated
+// repository is read.
+func TestUnitCurrentEvidenceDigests(t *testing.T) {
+	ctx := t.Context()
+	w, _ := evidenceWorld(t)
+	up := w.addRepo(repo.Config{Key: "up", Class: repo.Remote, URL: "https://up.example"})
+	app := w.must("pkg/app.bin", "content")
+	other := w.must("pkg/other.bin", "other content")
+	got, err := w.svc.CurrentEvidenceDigests(ctx, w.loc, []string{
+		"pkg/app.bin", "/pkg/other.bin", "pkg/app.bin", "pkg/none.bin", "pkg", ".evidence/aa/doc.json", "",
+	})
+	want := map[string]string{"pkg/app.bin": app.Actual.SHA256, "/pkg/other.bin": other.Actual.SHA256}
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("digests = %v, %v; want %v", got, err, want)
+	}
+	if got, err := w.svc.CurrentEvidenceDigests(ctx, w.loc, nil); err != nil || len(got) != 0 {
+		t.Errorf("digests of no path = %v, %v", got, err)
+	}
+	if _, err := w.svc.CurrentEvidenceDigests(ctx, up, []string{"pkg/app.bin"}); !errors.Is(err, kernel.ErrInvalid) {
+		t.Errorf("digests in a remote repository: %v, want kernel.ErrInvalid", err)
+	}
+	w.svc.Store = faulty{w.db, "get"}
+	if _, err := w.svc.CurrentEvidenceDigests(ctx, w.loc, []string{"pkg/app.bin"}); !errors.Is(err, errBoom) {
+		t.Errorf("digests over a store that cannot read: %v", err)
 	}
 }

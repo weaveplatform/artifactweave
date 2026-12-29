@@ -361,8 +361,10 @@ func TestAccStubsAndEnvelopes(t *testing.T) {
 			404,
 			`{"errors":[{"message":"not found: GET /evidence/api/v1/x"}]}`,
 		},
+		// Served over a store; this router has none, so the operation
+		// answers the generated 501, in Evidence's envelope.
 		{
-			"evidence specified, unimplemented",
+			"evidence operation without a store",
 			"GET",
 			"/evidence/api/v1/evidence-search",
 			501,

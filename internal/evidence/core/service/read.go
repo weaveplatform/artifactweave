@@ -50,7 +50,9 @@ func (s *Service) BySubject(ctx context.Context, key, subjectPath string, q Subj
 		if err != nil {
 			return nil, fmt.Errorf("evidence of %s/%s: %w", subject.Repository, subject.Path, err)
 		}
-		out = append(out, batch...)
+		for _, m := range batch {
+			out = append(out, m.Evidence)
+		}
 		if next == "" {
 			return out, nil
 		}

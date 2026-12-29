@@ -45,7 +45,8 @@
 //     which callers of Repositories use with its results.
 //   - Layouts, with LayoutDefinition: the check that configuration runs on a
 //     layout definition before it stores it.
-//   - PackageIndex: bounded repository/package/version/file snapshots and
+//   - PackageIndex: bounded repository/package/version/file snapshots,
+//     the versions one file is linked to (VersionsOfFile), and
 //     comparator retention cutoffs. Callers hold current authority; snapshots
 //     disclose no credentials and never authorize deletion.
 //   - PullSource, PullRepository, PullSelection and PullItem: source-bound,
@@ -76,7 +77,11 @@
 //     files below EvidenceFolder written, read and removed as the server's
 //     own, in the caller's transaction, without a permission check, a
 //     format hook, a worker, the trash can or an artifact event, and
-//     reported to the ItemFeed. IsEvidencePath is the one test of whether
+//     reported to the ItemFeed. CurrentDigests tells what the files at
+//     a repository's paths hold now, which decides whether evidence of a
+//     subject is still about its content. BuildOfDocument
+//     (build_document.go) reads a build's name and number from the path
+//     of its document. IsEvidencePath is the one test of whether
 //     a path is in the folder, which the gate, the searches, the build
 //     selection and both sides of a push replication share.
 //   - LeadFiles (lead_files.go), with LeadFile and ErrNoLeadFile: the one
@@ -162,7 +167,9 @@
 // #2083); its DeleteFolder by RB-06 (#2089), Hold and Release by
 // DIST-03 (#2095), and PruneFolder by DIST-06 (#2100). EvidenceFiles
 // implemented P23 (FND-03, issue #2763), its LockSubject by EVD-01 (issue
-// #2767), and LeadFiles P23 (EVD-02, issue #2770).
+// #2767), and LeadFiles P23 (EVD-02, issue #2770). EVD-04 (issue #2772)
+// adds EvidenceFiles.CurrentDigests, PackageIndex.VersionsOfFile and
+// BuildOfDocument.
 // Gate (hooks.go), the download gates, implemented P17 (HOOK-01, #2256): the
 // contract the item kit, the protocols and the registry ask before they send
 // an item, its payload types and the X-JFrog-Worker-Warning carrier; the
@@ -209,6 +216,8 @@
 //
 //   - TestUnitIsNull: null with and without surrounding white space, and
 //     values that are not null.
+//   - TestUnitBuildOfDocument: a build document's path, escaped names,
+//     and the paths that are not one.
 //   - The implementations are tested where they live:
 //     internal/artifacts/core/repos's TestUnitRepositories* tests, one per
 //     Repositories method, and artifacts/core/layout's

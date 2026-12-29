@@ -90,6 +90,17 @@ attestations. The read answers for the file's content as it is now, so evidence 
 overwritten content is hidden until that content returns to the path. The create's answers
 that no capture gives are in the register below.
 
+It serves the search and the read by id (EVD-04), with the three captured answers above.
+Every read of evidence, these two and the read by subject, shows a record only to a caller
+who may read its subject, and only while the file at the subject's path holds the content
+the record is about. Both are decided when the record is read, so no answer waits for an
+event. A search passes over the records it does not show without counting them: `offset`
+counts shown records, a page is short only at the end of the list, and no answer carries a
+total. `include=predicates,signatures` adds the statement's predicate and the document's
+signatures to each record of all three reads. The predicate's numbers are written as the
+client signed them, and a signature is written in standard base64 whichever alphabet the
+client used. What no capture or reference settles is in the register below.
+
 ## Prepare
 
 `POST /evidence/api/v1/evidence/prepare` works on the Enterprise licence. **Captured:**
@@ -407,6 +418,17 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | Evidence file properties | `evidence.subject` (the subject's path), `evidence.record` and `evidence.verdict` (JSON) on the evidence file, and `evidence.subject` on an attachment: the facts the record is rebuilt from. `evidence.revocation` is written by a revocation. No client writes them | [I] |
 | Read by subject: no file | 200 with an empty list for a readable path with no file or a folder, for a virtual repository when no member holds the file or the caller may not read it there, and for a remote repository. 403 without Read on the path in a local or federated repository, whether or not a file is there | The empty list: captured. The rest: [I] |
 | Read by subject: path | A path that is no repository key and path is 400. `include_revoked` that is no boolean is 400 | [I] |
+| Search: `path` and `name` | `path` is the subject's folder and matches the files directly in it; empty, `/` and `.` are the repository's root. `name` is the subject's file name in any folder. Each narrows the search alone, and both together name one file. `sha256` is compared in lower case | Parameters: [searchEvidence](https://docs.jfrog.com/governance/reference/searchevidence). Their meaning: [I] |
+| Search: `limit` and `offset` | `limit` defaults to 100, which 0 also means, and is capped at 1000. `offset` counts the records the caller is shown. A negative value is 400 `limit and offset cannot be negative`; one that is no number is 400 | [I] |
+| Search: next page | A `Link` header with `rel="next"`, sent only while a record the caller is shown follows; it repeats the query with `offset` moved. 7.x sends none. The body carries no total | Decision 0043; [I] |
+| Search: order | Newest first, then by id | [I] |
+| Search: repository | A repository that does not exist answers an empty list, as captured, and so do a virtual and a remote one, which hold no evidence records of their own. The search checks no permission on the repository: a caller sees the records whose subjects they may read, which may be none | The unknown repository: captured. The rest: [I] |
+| Search and read by id: anonymous | Served to the anonymous user while anonymous access is on, with what that user may read; 401 without credentials otherwise | [I] |
+| Read by id: 404 | `evidence not found: <id>` for an id that names no record, a record whose subject the caller may not read, a revoked one without `include_revoked=true`, and one about content its subject no longer holds: the answer does not say which. An id over 64 characters is 400 | The text: captured for an unknown id. The other cases: [I] |
+| Read by id: `subject` | `name` and `version` are a build's name and number, read from the path of its document, or the package and version of the one package version the package index links the file to. A file of no package version, or of several, keeps both empty, and so does every list | Filled by id and empty in lists: captured. Where they come from: [I] |
+| `include` | A comma-separated list of `predicates` and `signatures`, on the search, the read by id and the read by subject. Any other value is 400 `include takes predicates and signatures`. A record whose file is gone is returned without the members | Values: [searchEvidence](https://docs.jfrog.com/governance/reference/searchevidence). The refusal and the missing file: [I] |
+| `signatures` | Each signature of the document's envelope, a bundle's from the envelope inside it, with `sig` in standard base64 with padding | [I] |
+| Overwritten content (ruling 62) | Decided when a record is read: it is shown only while the file at the subject's path has the record's subject digest. Nothing is stored to hide it, so it shows again the moment the same content is back | [I] |
 | `config/` without credentials | 401, with anonymous access on or off. Only the answer without credentials was captured | [I] |
 | Trusted key fingerprint | For a PEM key (RSA, ECDSA, Ed25519): the SHA-256, in hexadecimal, of its DER SubjectPublicKeyInfo. 7.x's was hidden by the licence | [I] |
 | Trusted key `type` | `GPG`, `RSA`, `ECDSA` or `Ed25519`, the spellings of the key pair API. 7.x's values were hidden by the licence; only the member name is known | Member: `jfrog-client-go` `artifactory/services/trustedkeys.go`. Values: [I] |

@@ -1278,10 +1278,10 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				ErrorHandlerFunc: middleware.BindingError(http.StatusBadRequest),
 			},
 		)
-		// The two system reads are served; prepare, read by id and search
-		// keep their generated 501, and the six operations whose path
-		// parameter spans segments get theirs from registerHandwrittenStubs,
-		// each until its own P23 ticket.
+		// The two system reads, the search and the read by id are served;
+		// prepare keeps its generated 501, and the operations whose path
+		// parameter spans segments that are not served yet get theirs from
+		// registerHandwrittenStubs, each until its own P23 ticket.
 		evidenceOpts := evidencegen.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  middleware.BindingError(http.StatusBadRequest),
 			ResponseErrorHandlerFunc: middleware.BindingError(http.StatusInternalServerError),
@@ -1492,7 +1492,7 @@ func newDetailOptions() detailOptions {
 		SearchQuery: []func(*http.Request) bool{
 			artifactshttp.KeepsSearchQuery, retentionhttp.KeepsSearchQuery, retentionhttp.KeepsLegacyArchiveHistoryQuery,
 			retentionhttp.KeepsSmartArchiveRunQuery,
-			releaseshttp.KeepsSearchQuery, scimhttp.KeepsSearchQuery,
+			releaseshttp.KeepsSearchQuery, scimhttp.KeepsSearchQuery, evidencehttp.KeepsSearchQuery,
 		},
 		Rewrite: access.Rewrite,
 		RawBody: append(
@@ -1988,15 +1988,16 @@ func withEvidence(cfg RouterConfig) RouterConfig {
 	if cfg.Store == nil || cfg.Evidence != nil {
 		return cfg
 	}
+	formats := cfg.Formats
+	if formats == nil {
+		formats = cfg.FormatSettings.For
+	}
 	d := evidence.Deps{
 		Store: cfg.Store, Access: cfg.Access, EdgeRole: cfg.EdgeRole,
 		Repositories: repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects),
+		Packages:     pkgindex.NewReader(cfg.Store, formats),
 	}
 	if cfg.Blobs != nil {
-		formats := cfg.Formats
-		if formats == nil {
-			formats = cfg.FormatSettings.For
-		}
 		d.Files = artifacts.EvidenceFilesOver(cfg.Store, cfg.Blobs, formats, cfg.Access.Keys)
 	}
 	// New refuses only a nil store or repositories, excluded above, and

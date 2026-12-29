@@ -336,6 +336,38 @@ func (s *Service) LockEvidenceSubject(ctx context.Context, c repo.Config, p stri
 	return artapi.EvidenceSubject{}, fmt.Errorf("%w: %s:%s changed while it was locked", kernel.ErrConflict, c.Key, full)
 }
 
+// CurrentEvidenceDigests returns the SHA-256 of the file at each of paths
+// in c, a local or federated repository, keyed by the path as given
+// (artapi.EvidenceFiles.CurrentDigests). A path that holds no file, holds a
+// folder or cannot be a subject's has no entry.
+//
+// It reads each path by the repository's path index, one read a path: the
+// store has no read of several paths, and a caller's batch is one page.
+func (s *Service) CurrentEvidenceDigests(ctx context.Context, c repo.Config, paths []string) (map[string]string, error) {
+	if c.Class != repo.Local && c.Class != repo.Federated {
+		return nil, fmt.Errorf("%w: repository %s is %s, not local or federated", kernel.ErrInvalid, c.Key, c.Class)
+	}
+	out := make(map[string]string, len(paths))
+	for _, p := range paths {
+		if _, seen := out[p]; seen {
+			continue
+		}
+		full, err := subjectPath(p)
+		if err != nil {
+			continue
+		}
+		it, err := s.Store.Items().Get(ctx, c.Key, false, full)
+		switch {
+		case errors.Is(err, kernel.ErrNotFound):
+		case err != nil:
+			return nil, fmt.Errorf("item: get %s:%s: %w", c.Key, full, err)
+		case !it.Folder:
+			out[p] = it.Actual.SHA256
+		}
+	}
+	return out, nil
+}
+
 // subjectPath is p as a subject's path: a file's, outside the evidence
 // folder, since evidence about an evidence file would be kept beside the
 // file it is about.

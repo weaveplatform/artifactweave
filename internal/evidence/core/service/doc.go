@@ -1,5 +1,6 @@
 // Package service carries out the evidence operations: storing a signed
-// document about a file and reading a file's evidence.
+// document about a file, reading a file's evidence, searching a
+// repository's evidence and reading one record by its id.
 //
 // # Role
 //
@@ -17,7 +18,7 @@
 //
 // # Outputs
 //
-// Service, with Create and BySubject. A refusal a client caused is an
+// Service, with Create, BySubject, Search, ByID and Documents. A refusal a client caused is an
 // *apierror.Error with the status and the text to answer; any other error
 // is a fault of the server.
 //
@@ -53,6 +54,14 @@
 //   - An edge node refuses every write first.
 //   - A read by subject asks for the file's current digest, so evidence of
 //     overwritten content is not returned (P23 ruling 62).
+//   - A search's offset counts the records the caller is shown, never the
+//     records stored: each record before it is read through the Reader,
+//     which decides permission and current content record by record. The
+//     answer says whether a shown record follows and gives no total.
+//   - A search asks nothing of the repository: one that does not exist,
+//     and one that holds no evidence of its own, select nothing.
+//   - A read by id answers one 404, with the id and nothing else, for
+//     every reason the caller is not shown a record.
 //
 // # References
 //
@@ -60,11 +69,13 @@
 //     detection", "Permissions" and "Artifactweave choices".
 //   - Decision 0006: docs/research/decisions/0006-authorization-native-permission-model.md.
 //   - https://github.com/weaveplatform/artifactweave/issues/2767
+//   - https://github.com/weaveplatform/artifactweave/issues/2772
 //
 // # Status
 //
 // P23 EVD-01 (#2767): create and read by subject, for files of local,
-// federated and virtual repositories.
+// federated and virtual repositories. EVD-04 (#2772): search, read by id
+// and the documents of found records.
 //
 // # Testing
 //
@@ -72,7 +83,9 @@
 // its properties; TestUnitCreateVerdicts; TestUnitCreateSubjects, every
 // class of repository and each refusal; TestUnitCreateRefusesBadDocuments;
 // TestUnitCreateAttachments; TestUnitCreateTransaction, the checks and
-// failures inside the transaction. read_test.go: TestUnitBySubject. The
-// evidence files there are a fake that does not roll back;
+// failures inside the transaction. read_test.go: TestUnitBySubject.
+// search_test.go: TestUnitSearch, the filters, the page and the caller's
+// share; TestUnitSearchPassesOverTheOffset; TestUnitByID;
+// TestUnitDocuments. The evidence files there are a fake that does not roll back;
 // test/server/evidence proves the transaction over SQLite and PostgreSQL.
 package service

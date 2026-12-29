@@ -2,8 +2,10 @@ package pkgindex
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -232,4 +234,63 @@ func (r indexReader) Files(ctx context.Context, ref api.IndexVersion, properties
 		return nil, "", fmt.Errorf("index files: %w", err)
 	}
 	return out, next, nil
+}
+
+// itemSource is the store's item reads, a capability checked at use like
+// the bounded index readers: only VersionsOfFile goes through an item.
+type itemSource interface {
+	Items() port.ItemStore
+}
+
+func (r indexReader) VersionsOfFile(ctx context.Context, repository, path string) ([]api.IndexVersion, error) {
+	repositories, _, err := r.sources()
+	if err != nil {
+		return nil, err
+	}
+	items, ok := r.store.(itemSource)
+	if !ok {
+		return nil, fmt.Errorf("item reader unavailable: %w", kernel.ErrStore)
+	}
+	var out []api.IndexVersion
+	// One transaction, so the links read belong to the item found.
+	err = r.store.Tx(ctx, func(ctx context.Context) error {
+		out = nil
+		owner, err := repositories.IndexRepository(ctx, repository)
+		if err != nil {
+			return fmt.Errorf("package repository context: %w", err)
+		}
+		it, err := items.Items().Get(ctx, repository, false, strings.Trim(path, "/"))
+		if errors.Is(err, kernel.ErrNotFound) || err == nil && it.Folder {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("indexed file: %w", err)
+		}
+		versions, err := r.store.Packages().VersionsOf(ctx, it.ID)
+		if err != nil {
+			return fmt.Errorf("versions of indexed file: %w", err)
+		}
+		names := map[int64]string{}
+		for _, v := range versions {
+			name, seen := names[v.PackageID]
+			if !seen {
+				p, err := r.store.Packages().Get(ctx, v.PackageID)
+				if err != nil {
+					return fmt.Errorf("package of indexed file: %w", err)
+				}
+				name = p.Name
+				names[v.PackageID] = name
+			}
+			out = append(out, api.IndexVersion{
+				Package: api.IndexPackage{Repository: owner, ID: v.PackageID, Name: name},
+				ID:      v.ID, Version: v.Version, OrderKey: v.OrderKey,
+				Created: v.Created, LastDownloaded: v.LastDownloaded,
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("versions of file: %w", err)
+	}
+	return out, nil
 }

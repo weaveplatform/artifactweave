@@ -84,3 +84,32 @@ func TestUnitVerdictVerified(t *testing.T) {
 		}
 	}
 }
+
+// TestUnitOrderValid: the zero order and the five fields are orders; any
+// other name is not, in either direction.
+func TestUnitOrderValid(t *testing.T) {
+	for _, f := range []evidenceapi.OrderField{
+		"", evidenceapi.OrderCreatedAt, evidenceapi.OrderName, evidenceapi.OrderPredicateCategory,
+		evidenceapi.OrderPredicateType, evidenceapi.OrderVerified,
+	} {
+		for _, ascending := range []bool{false, true} {
+			if !(evidenceapi.Order{Field: f, Ascending: ascending}).Valid() {
+				t.Errorf("order by %q is not valid", f)
+			}
+		}
+	}
+	// The stored spellings a cursor carries.
+	if evidenceapi.OrderCreatedAt != "created_at" || evidenceapi.OrderName != "name" ||
+		evidenceapi.OrderPredicateCategory != "predicate_category" ||
+		evidenceapi.OrderPredicateType != "predicate_type" || evidenceapi.OrderVerified != "verified" {
+		t.Error("the order fields changed their values")
+	}
+	for _, f := range []evidenceapi.OrderField{"id", "CREATED_AT", "created_at "} {
+		if (evidenceapi.Order{Field: f}).Valid() {
+			t.Errorf("order by %q is valid", f)
+		}
+	}
+	if evidenceapi.MaxDocuments != 100 {
+		t.Errorf("MaxDocuments = %d", evidenceapi.MaxDocuments)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,7 +32,42 @@ var (
 		"certificate_issuer", "certificate_subject", "trust_root_digest", "reason", "decided_at",
 	}
 	attachmentCols = []string{"evidence_id", "ordinal", "name", "sha256", "kind", "path"}
+	// insertCols adds what a record is searched by and never read back:
+	// its subject's folder and file name, derived from the subject's path.
+	insertCols = append(slices.Clone(recordCols), "subject_folder", "subject_file")
 )
+
+// verifiedExpr is Verdict.Verified in SQL, 1 or 0: a valid signature, no
+// reason, and exactly one of a key's fingerprint and a signer rule. A
+// search filters and orders by it; the storetest contract holds it to the
+// Go rule for every combination of the four columns.
+const verifiedExpr = "(CASE WHEN v.signature = 'valid' AND v.reason = '' AND " +
+	"((v.key_fingerprint <> '' AND v.signer_rule = '') OR (v.key_fingerprint = '' AND v.signer_rule <> '')) " +
+	"THEN 1 ELSE 0 END)"
+
+// orderExpr is the expression a search in o orders and continues by.
+// Text is compared byte by byte: PostgreSQL would otherwise order it by
+// the database's locale, and a cursor made here would mean another
+// position there than in SQLite and the in-memory store.
+func (e evidenceStore) orderExpr(o evidenceapi.Order) string {
+	var col string
+	switch port.Field(o) {
+	case evidenceapi.OrderCreatedAt:
+		return "r.created_at"
+	case evidenceapi.OrderVerified:
+		return verifiedExpr
+	case evidenceapi.OrderName:
+		col = "r.name"
+	case evidenceapi.OrderPredicateCategory:
+		col = "r.predicate_category"
+	default:
+		col = "r.predicate_type"
+	}
+	if e.s.Dialect().Dollar {
+		return col + ` COLLATE "C"`
+	}
+	return col
+}
 
 // selectRecords reads a record with its verdict in one row. The join is an
 // inner one: Create writes both in one transaction, so a record without a
@@ -74,11 +110,12 @@ func (e evidenceStore) Create(ctx context.Context, ev evidenceapi.Evidence) erro
 	//nolint:wrapcheck // the statements' errors come through Wrap
 	return e.s.Tx(ctx, func(ctx context.Context) error {
 		s, v := ev.Subject, ev.Verdict
-		if _, err := e.s.Exec(ctx, "create evidence "+ev.ID, dialect.Insert("evidence_records", recordCols),
+		if _, err := e.s.Exec(ctx, "create evidence "+ev.ID, dialect.Insert("evidence_records", insertCols),
 			ev.ID, string(s.Type), s.Repository, s.Path, s.SHA256, s.Name, s.Version, s.EntityType,
 			s.EntityID, s.Project, s.Application, ev.Name, ev.Path, ev.SHA256, ev.Size,
 			ev.PredicateType, ev.PredicateSlug, ev.PredicateCategory, ev.ProviderID, ev.Stage,
 			micros(ev.CreatedAt), ev.CreatedBy, dialect.Micros(ev.RevokedAt), ev.RevokedBy,
+			port.SubjectFolder(s.Path), port.SubjectFile(s.Path),
 		); err != nil {
 			return err
 		}
@@ -119,39 +156,33 @@ func (e evidenceStore) Search(
 	if err != nil {
 		return nil, "", fmt.Errorf("evidence page: %w", err)
 	}
-	created, id, continued, err := port.After(p)
+	pos, continued, err := port.After(p, q.Order)
 	if err != nil {
 		return nil, "", fmt.Errorf("evidence cursor: %w", err)
 	}
-	where, args := []string{"1 = 1"}, []any{}
-	for _, f := range []struct{ col, val string }{
-		{"r.subject_repo", q.Repository},
-		{"r.subject_path", q.Path},
-		{"r.subject_sha256", q.SHA256},
-		{"r.sha256", q.DocumentSHA256},
-	} {
-		if f.val != "" {
-			where, args = append(where, f.col+" = ?"), append(args, f.val)
-		}
-	}
-	if len(q.PredicateCategories) > 0 {
-		where = append(where, "r.predicate_category IN ("+dialect.Placeholders(len(q.PredicateCategories))+")")
-		for _, c := range q.PredicateCategories {
-			args = append(args, c)
-		}
-	}
-	if !q.IncludeRevoked {
-		where = append(where, "r.revoked_at IS NULL")
+	where, args := filter(q)
+	key, direction := e.orderExpr(q.Order), "DESC"
+	if q.Order.Ascending {
+		direction = "ASC"
 	}
 	if continued {
-		// Newest first, then by id ascending: the two directions differ, so
-		// this is written out instead of dialect.Keyset's one direction.
-		where = append(where, "(r.created_at < ? OR (r.created_at = ? AND r.id > ?))")
-		args = append(args, created, created, id)
+		// The field in the order's direction, then the id ascending: the
+		// two can differ, so this is written out instead of
+		// dialect.Keyset's one direction.
+		beyond := "<"
+		if q.Order.Ascending {
+			beyond = ">"
+		}
+		var value any = pos.Text
+		if port.Numeric(q.Order) {
+			value = pos.Number
+		}
+		where = append(where, "("+key+" "+beyond+" ? OR ("+key+" = ? AND r.id > ?))")
+		args = append(args, value, value, pos.ID)
 	}
 	args = append(args, p.Limit+1)
 	rows, err := e.read(ctx, "search evidence", selectRecords+" WHERE "+strings.Join(where, " AND ")+
-		" ORDER BY r.created_at DESC, r.id LIMIT ?", args)
+		" ORDER BY "+key+" "+direction+", r.id LIMIT ?", args)
 	if err != nil {
 		return nil, "", err
 	}
@@ -159,7 +190,60 @@ func (e evidenceStore) Search(
 		return rows, "", nil
 	}
 	rows = rows[:p.Limit]
-	return rows, port.Cursor(rows[len(rows)-1]), nil
+	return rows, port.Cursor(q.Order, rows[len(rows)-1]), nil
+}
+
+// filter is q's conditions, each an equality the planner can meet with an
+// index of the subject, and their arguments.
+func filter(q evidenceapi.Query) (where []string, args []any) {
+	where, args = []string{"1 = 1"}, []any{}
+	for _, f := range []struct{ col, val string }{
+		{"r.subject_repo", q.Repository},
+		{"r.subject_path", q.Path},
+		{"r.subject_sha256", q.SHA256},
+		{"r.subject_file", q.Name},
+		{"r.entity_type", q.EntityType},
+		{"r.entity_id", q.EntityID},
+		{"r.subject_project", q.Project},
+		{"r.subject_application", q.Application},
+		{"r.sha256", q.DocumentSHA256},
+		{"r.name", q.DocumentName},
+		{"r.predicate_type", q.PredicateType},
+		{"r.predicate_slug", q.PredicateSlug},
+		{"r.created_by", q.CreatedBy},
+		{"r.provider_id", q.ProviderID},
+		{"r.stage", q.Stage},
+	} {
+		if f.val != "" {
+			where, args = append(where, f.col+" = ?"), append(args, f.val)
+		}
+	}
+	if q.Folder != nil {
+		where, args = append(where, "r.subject_folder = ?"), append(args, *q.Folder)
+	}
+	if len(q.PredicateCategories) > 0 {
+		where = append(where, "r.predicate_category IN ("+dialect.Placeholders(len(q.PredicateCategories))+")")
+		for _, c := range q.PredicateCategories {
+			args = append(args, c)
+		}
+	}
+	if q.Verified != nil {
+		want := 0
+		if *q.Verified {
+			want = 1
+		}
+		where, args = append(where, verifiedExpr+" = ?"), append(args, want)
+	}
+	if !q.CreatedAfter.IsZero() {
+		where, args = append(where, "r.created_at >= ?"), append(args, micros(q.CreatedAfter))
+	}
+	if !q.CreatedBefore.IsZero() {
+		where, args = append(where, "r.created_at <= ?"), append(args, micros(q.CreatedBefore))
+	}
+	if !q.IncludeRevoked {
+		where = append(where, "r.revoked_at IS NULL")
+	}
+	return where, args
 }
 
 // read runs a record query and attaches each record's attachments, in the

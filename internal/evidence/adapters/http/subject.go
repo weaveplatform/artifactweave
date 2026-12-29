@@ -132,6 +132,11 @@ func (a EvidenceAPI) GetEvidenceBySubject(w http.ResponseWriter, r *http.Request
 		httpkit.WriteErr(w, r, err)
 		return
 	}
+	inc, err := parseInclude(q.Get("include"))
+	if err != nil {
+		httpkit.WriteErr(w, r, err)
+		return
+	}
 	found, err := a.Service.BySubject(r.Context(), key, p, service.SubjectQuery{
 		PredicateCategories: list(q.Get("predicate_categories")), IncludeRevoked: revoked,
 	})
@@ -139,22 +144,18 @@ func (a EvidenceAPI) GetEvidenceBySubject(w http.ResponseWriter, r *http.Request
 		httpkit.WriteErr(w, r, err)
 		return
 	}
-	httpkit.WriteJSON(w, http.StatusOK, listView(found))
-}
-
-// listView is the answer of a read that returns several records: evidence
-// is an empty list, never absent, when there are none.
-func listView(found []evidenceapi.Evidence) evidencegen.EvidenceListResponse {
-	views := make([]evidencegen.EvidenceView, 0, len(found))
-	for _, e := range found {
-		views = append(views, view(e))
+	views, err := a.views(r.Context(), unnamed(found), inc)
+	if err != nil {
+		httpkit.WriteErr(w, r, err)
+		return
 	}
-	return evidencegen.EvidenceListResponse{Evidence: &views}
+	httpkit.WriteJSON(w, http.StatusOK, evidencegen.EvidenceListResponse{Evidence: &views})
 }
 
 // view is e as the API returns it. verified is derived from the verdict,
 // which is the only place it is decided. subject's name and version are
-// empty strings here, as 7.x's are in a create's and a list's answer.
+// e's: empty in a create's answer, as 7.x's are, emptied by unnamed for a
+// list, and filled by the reader for a read by id.
 func view(e evidenceapi.Evidence) evidencegen.EvidenceView {
 	attachments := make([]evidencegen.AttachmentView, 0, len(e.Attachments))
 	for _, a := range e.Attachments {

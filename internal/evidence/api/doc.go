@@ -12,14 +12,17 @@
 // # Inputs
 //
 //   - For Reader: the caller's context, which must carry a permission
-//     decider, an id or a Query, and a kernel.Page.
+//     decider, an id, a list of ids or a Query, and a kernel.Page.
 //
 // # Outputs
 //
 //   - Subject, SubjectType, Attachment and Evidence: a stored record.
 //   - Verdict, SignatureResult and Reason, and Verdict.Verified: the
 //     server's decision about a document's signature.
-//   - Query and Reader: the read contract, which core/reader implements.
+//   - Query, Order and Reader: the read contract, which core/reader
+//     implements. Match is a found record with the cursor that continues
+//     after it; Document and Signature are what only the signed file
+//     holds, the predicate and the signatures.
 //   - API: what the module publishes, a Reader.
 //
 // # Invariants
@@ -33,6 +36,12 @@
 //     certificate_untrusted, signer_not_trusted and bundle_unchecked.
 //   - A Reader answers only for the caller in the context, and refuses a
 //     context without a decider.
+//   - A Reader shows a record only while the file at its subject's path
+//     holds the content the record is about (P23 ruling 62).
+//   - Every Order ends with the id, so it is total; the zero Order is by
+//     creation time, newest first. A cursor continues only the order it
+//     was made in.
+//   - Documents takes at most MaxDocuments ids.
 //   - This package owns the types: a ticket that needs another field adds
 //     it here and nowhere else.
 //
@@ -51,11 +60,13 @@
 // # Status
 //
 // Implemented P23: the types, Verdict.Verified, Query, Reader and API
-// (FND-02, #2762). The subject types release_bundle and application_version
+// (FND-02, #2762); the filters by folder, file name, entity, document,
+// predicate, creator, provider, stage, verdict and time, Order, Match,
+// Document and Reader.Documents (EVD-04, #2772). The subject types release_bundle and application_version
 // arrive with P24 and P25. Planned: the module's events (LIFE-01, #2780).
 //
 // # Testing
 //
-// evidence_test.go: TestUnitVerdictVerified. core/reader's tests and
-// test/server/evidence hold the Reader contract.
+// evidence_test.go: TestUnitVerdictVerified and TestUnitOrderValid.
+// core/reader's tests and test/server/evidence hold the Reader contract.
 package api
