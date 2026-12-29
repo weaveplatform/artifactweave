@@ -74,7 +74,7 @@ func TestUnitRemoteIndexRepresentationsPreserveSemantics(t *testing.T) {
 		}
 	}
 	if !bytes.Contains(
-		remoteHTML(idx.files, "https://proxy/api", true),
+		remoteHTML(idx, idx.files, "https://proxy/api", true),
 		[]byte(`data-gpg-sig="true"`),
 	) {
 		t.Fatal("GPG declaration dropped")
@@ -322,7 +322,7 @@ func TestUnitRemoteSignatureAdvertisements(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, out := range [][]byte{remoteProjectJSON(idx, idx.files, "demo", "https://proxy", true), remoteHTML(idx.files, "https://proxy", true)} {
+			for _, out := range [][]byte{remoteProjectJSON(idx, idx.files, "demo", "https://proxy", true), remoteHTML(idx, idx.files, "https://proxy", true)} {
 				other, err := parseRemoteIndex(bytes.NewReader(out), "https://proxy/", "demo")
 				if err != nil || other.files[0].attrs["data-gpg-sig"] != value {
 					t.Fatal(string(out), err)
