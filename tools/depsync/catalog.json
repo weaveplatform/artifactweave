@@ -368,6 +368,10 @@
       "path": "test/acceptance/clients/python.requirements.in",
       "pattern": "^pip==([0-9.]+)$"
     },
+    "pypi-attestations": {
+      "path": "test/acceptance/clients/python.requirements.in",
+      "pattern": "^pypi-attestations==([0-9.]+)$"
+    },
     "twine": {
       "path": "test/acceptance/clients/python.requirements.in",
       "pattern": "^twine==([0-9.]+)$"
