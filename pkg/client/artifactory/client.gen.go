@@ -6960,7 +6960,7 @@ type TrustedKeyInput struct {
 	// Alias Required within this object. Human-readable alias; must be unique.
 	Alias string `json:"alias"`
 
-	// Key Optional within this object. One of public_key or key is required. One ASCII-armored OpenPGP public key or one PEM public key, under the name the Terraform provider and the JFrog CLI send it.
+	// Key Optional within this object. One of public_key or key is required. One ASCII-armored OpenPGP public key or one PEM public key, under the name the Terraform provider and `jf` send it.
 	Key *string `json:"key,omitempty"`
 
 	// PublicKey Optional within this object. One of public_key or key is required. One ASCII-armored OpenPGP public key or one PEM public key.
