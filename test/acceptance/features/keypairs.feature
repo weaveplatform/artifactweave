@@ -86,7 +86,15 @@ Feature: Key pairs and client certificates
       """
       The key pair is written to the keys folder beside this file.
       """
-    When I run jf "config add evd --url {platform} --artifactory-url {url} --user admin --password {password} --interactive=false"
+    # Every evd command refuses a server configured with a password before it
+    # sends a request.
+    When I POST "/access/api/v1/tokens" as admin with body:
+      """
+      {"expires_in":3600}
+      """
+    Then the response status is 200
+    And I keep the JSON field "access_token" of the response as "evd-token"
+    When I run jf "config add evd --url {platform} --artifactory-url {url} --access-token {evd-token} --interactive=false"
     Then the command succeeds
     When I run jf "evd generate-key-pair --key-alias evidence-signer --upload-public-key=true --key-file-path {dir}/keys --key-file-name evidence"
     Then the command succeeds

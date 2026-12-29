@@ -291,6 +291,8 @@ The service picks one of three shapes from the body itself:
   as `{"alias","key"}` to `POST /artifactory/api/security/keys/trusted`, accepting 200 or
   201. It exits 0 when the upload fails (`evidence/generate/generate_key_pair.go`;
   `github.com/jfrog/jfrog-client-go` at `45c51cfc`, `artifactory/services/trustedkeys.go`).
+- **Client:** every `jf evd` command needs an access token. With a user name and password it stops
+  with `evidence service does not support basic authentication` before it sends a request.
 - **Client:** the same file reads each listed key's `kid`, `type`, `alias`, `fingerprint`
   and `issuedBy`, and its times as integers under `issued` and `expiry`. artifactweave serves
   `type`, and keeps sending the times as dates under `issued_on` and `valid_until` and the
