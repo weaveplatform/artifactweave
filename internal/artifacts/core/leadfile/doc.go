@@ -12,8 +12,9 @@
 //
 //   - Driving: the artifacts HTTP adapter's packagesSearch/leadFile route,
 //     and the evidence module through artifacts/api.LeadFiles. A repository
-//     key, a package name and a version, as the package index names them,
-//     with the caller's permissions in the context (accessapi.DeciderFrom).
+//     key, a package name in any spelling its type takes for the same name
+//     (Names), and a version as the package index names it, with the
+//     caller's permissions in the context (accessapi.DeciderFrom).
 //   - Driven: Store, the repositories, items and package index;
 //     artifacts/api.PackageIndex, whose Files classifies a version's linked
 //     files with the format's cleanup lead rule; format.LeadFinder, the rule

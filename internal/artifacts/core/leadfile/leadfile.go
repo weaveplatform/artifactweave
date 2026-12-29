@@ -36,6 +36,8 @@ type Resolver struct {
 	Formats format.Registry
 	// Kinds classifies package types.
 	Kinds func(repo.PackageType) format.LeadKind
+	// Names spells a package name as the index of its type keeps it.
+	Names func(repo.PackageType, string) string
 	// Blobs opens the archives a LeadFinder reads.
 	Blobs format.Blobs
 }
@@ -140,7 +142,7 @@ func (r Resolver) stored(
 func (r Resolver) indexed(
 	ctx context.Context, c repo.Config, name, version string, readable func(string) bool,
 ) (string, error) {
-	p, err := r.Store.Packages().Find(ctx, c.Key, name)
+	p, err := r.Store.Packages().Find(ctx, c.Key, r.Names(c.PackageType, name))
 	if err != nil {
 		return "", fmt.Errorf("package %s: %w", name, err)
 	}

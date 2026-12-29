@@ -137,6 +137,14 @@ func kinds(p repo.PackageType) format.LeadKind {
 	return format.LeadNone
 }
 
+// names has npm take a capital for its small letter.
+func names(p repo.PackageType, name string) string {
+	if p == repo.NPM {
+		return strings.ToLower(name)
+	}
+	return name
+}
+
 // formats has a LeadFinder for generic and none for cargo.
 func formats(p repo.PackageType) format.Handler {
 	if p == repo.Generic {
@@ -176,7 +184,7 @@ func newWorld(t *testing.T) *world {
 			t.Fatal(err)
 		}
 	}
-	w.r = leadfile.Resolver{Store: w.db, Index: w.x, Formats: formats, Kinds: kinds}
+	w.r = leadfile.Resolver{Store: w.db, Index: w.x, Formats: formats, Kinds: kinds, Names: names}
 	return w
 }
 
@@ -344,5 +352,21 @@ func TestUnitLeadFileFaults(t *testing.T) {
 		if _, err := w.r.LeadFile(ctx, q[0], q[1], q[2]); !errors.Is(err, kernel.ErrNotFound) {
 			t.Errorf("%q: %v", q, err)
 		}
+	}
+}
+
+// TestUnitLeadFileSpelling: a name is looked for as its type's index keeps
+// it, by the member's own type.
+func TestUnitLeadFileSpelling(t *testing.T) {
+	w := newWorld(t)
+	w.version("npm-a", lead("a.tgz", true, 0, ""))
+	w.version("gradle-a", lead("app.pom", true, 0, ""))
+	ctx := kernel.WithPrincipal(t.Context(), kernel.Principal{Name: "reader"})
+	ctx = accessapi.WithDecider(ctx, reader{})
+	if l, err := w.r.LeadFile(ctx, "npm-all", "APP", "1.0"); err != nil || l.Path != "a.tgz" {
+		t.Errorf("a type that ignores case: %+v, %v", l, err)
+	}
+	if l, err := w.r.LeadFile(ctx, "gradle-a", "APP", "1.0"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Errorf("a type that regards case: %+v, %v", l, err)
 	}
 }

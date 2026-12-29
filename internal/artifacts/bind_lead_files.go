@@ -14,7 +14,7 @@ import (
 // API().LeadFiles holds.
 func LeadFilesOver(st Store, blobs format.Blobs, formats format.Registry) artifactsapi.LeadFiles {
 	return leadfile.Resolver{
-		Store: st, Blobs: blobs, Formats: formats, Kinds: ecosystem.LeadKindOf,
+		Store: st, Blobs: blobs, Formats: formats, Kinds: ecosystem.LeadKindOf, Names: ecosystem.LeadNameOf,
 		// The item service resolves the layout Maven's cleanup lead needs.
 		Index: pkgindex.NewReader(st, formats, &item.Service{Store: st}),
 	}

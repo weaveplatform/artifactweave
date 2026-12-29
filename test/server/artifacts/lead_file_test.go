@@ -118,8 +118,8 @@ func p23Composer(t *testing.T, version string) string {
 // TestAccLeadFileCaptured: each package type with a lead captured from 7.x
 // answers that lead, and the types captured without a package in a client's
 // layout answer the archive that was uploaded (research 46, "Package lead
-// files"). Names are the package index's, so the spelling another tool uses
-// for the same package finds nothing.
+// files"). A name in another spelling finds the package only where the type's
+// own client takes both for one: PyPI and NuGet [I].
 func TestAccLeadFileCaptured(t *testing.T) {
 	type upload struct{ path, content string }
 	const image = `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[]}`
@@ -129,11 +129,12 @@ func TestAccLeadFileCaptured(t *testing.T) {
 		uploads         []upload
 		name, version   string
 		want            string
-		missing         string // a name that finds nothing
+		missing         string   // a name that finds nothing
+		spellings       []string // other names of the same package
 		missingVersions []string
 	}{
 		{
-			packageType: "npm", name: "p23pkg", version: "1.0.0",
+			packageType: "npm", name: "p23pkg", version: "1.0.0", missing: "P23Pkg",
 			uploads: []upload{{"p23pkg/-/p23pkg-1.0.0.tgz", string(npmTarballOf("p23pkg", "1.0.0"))}},
 			want:    "p23pkg/-/p23pkg-1.0.0.tgz",
 		},
@@ -196,14 +197,19 @@ func TestAccLeadFileCaptured(t *testing.T) {
 			want:    "p23pkg/1.0.0/p23pkg.bin",
 		},
 		{
-			packageType: "pypi", name: "p23pkg", version: "1.0.0",
-			uploads: []upload{{"p23pkg/1.0.0/p23pkg-1.0.0-py3-none-any.whl", p23Wheel(t)}},
-			want:    "p23pkg/1.0.0/p23pkg-1.0.0-py3-none-any.whl",
+			packageType: "pypi", name: "p23-pkg", version: "1.0.0",
+			uploads: []upload{{"p23-pkg/1.0.0/p23_pkg-1.0.0-py3-none-any.whl", string(zipBytes(t, map[string]string{
+				"p23_pkg/__init__.py":              "",
+				"p23_pkg-1.0.0.dist-info/METADATA": "Metadata-Version: 2.1\nName: P23_Pkg\nVersion: 1.0.0\n",
+			}))}},
+			want: "p23-pkg/1.0.0/p23_pkg-1.0.0-py3-none-any.whl", missing: "p23pkg",
+			spellings: []string{"P23_Pkg", "p23.pkg", "P23-_-PKG"},
 		},
 		{
-			packageType: "nuget", name: "p23pkg", version: "1.0.0",
-			uploads: []upload{{"p23pkg/p23pkg.1.0.0.nupkg", string(support.NuGetPackage("p23pkg", "1.0.0", ""))}},
-			want:    "p23pkg/p23pkg.1.0.0.nupkg",
+			packageType: "nuget", name: "p23.pkg", version: "1.0.0",
+			uploads: []upload{{"P23.Pkg/P23.Pkg.1.0.0.nupkg", string(support.NuGetPackage("P23.Pkg", "1.0.0", ""))}},
+			want:    "P23.Pkg/P23.Pkg.1.0.0.nupkg", missing: "p23-pkg",
+			spellings: []string{"P23.Pkg", "P23.PKG"},
 		},
 		{
 			packageType: "cargo", name: "p23pkg", version: "1.0.0",
@@ -247,6 +253,11 @@ func TestAccLeadFileCaptured(t *testing.T) {
 			}
 			q := leadQuestion{strings.ToUpper(tc.packageType), key, tc.name, tc.version}
 			w.wantLead("admin", q, key+":"+tc.want)
+			for _, name := range tc.spellings {
+				same := q
+				same.Name = name
+				w.wantLead("admin", same, key+":"+tc.want)
+			}
 			for _, v := range append([]string{"9.9.9"}, tc.missingVersions...) {
 				miss := q
 				miss.Version = v

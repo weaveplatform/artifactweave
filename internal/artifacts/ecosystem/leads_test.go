@@ -101,3 +101,25 @@ func hasCleanupLead(h format.Handler) bool {
 	_, layout := h.(format.CleanupLayoutLeadResolver)
 	return plain || layout
 }
+
+// TestUnitLeadFileNames: a PyPI or NuGet name in any spelling its client
+// takes becomes the index's, and no other type's name is changed.
+func TestUnitLeadFileNames(t *testing.T) {
+	for _, tc := range []struct {
+		packageType repo.PackageType
+		name, want  string
+	}{
+		{repo.PyPI, "My_Pkg", "my-pkg"},
+		{repo.PyPI, "my.-_pkg", "my-pkg"},
+		{repo.PyPI, "my-pkg", "my-pkg"},
+		{repo.NuGet, "Foo.Bar", "foo.bar"},
+		{repo.NuGet, "Foo_Bar", "foo_bar"},
+		{repo.NPM, "My_Pkg", "My_Pkg"},
+		{repo.Generic, "My_Pkg", "My_Pkg"},
+		{"unheard-of", "My_Pkg", "My_Pkg"},
+	} {
+		if got := LeadNameOf(tc.packageType, tc.name); got != tc.want {
+			t.Errorf("LeadNameOf(%s, %q) = %q, want %q", tc.packageType, tc.name, got, tc.want)
+		}
+	}
+}

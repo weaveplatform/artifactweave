@@ -347,7 +347,7 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | Lead file: 404 | The one answer for an unknown repository, package or version, a `package_type` that is not the repository's, `releasebundles`, `buildinfo` and `distribution`, and a lead the caller may not read | [I] |
 | Lead file: virtual repository | The members of its package type (or of the Maven or OCI group it shares) in download order. One without a lead the caller may read is passed over, and the answer names the member | [I] |
 | Lead file: remote repository | From the cache alone, asked for under `<key>` or `<key>-cache`. The answer names `<key>` | [I] |
-| Lead file: names | Compared with the package index exactly, so a PyPI or NuGet name is found in its normalised form only | [I] |
+| Lead file: names | A PyPI name is found in any spelling PEP 503 takes for the same project, and a NuGet id in any case. Every other type's name is compared with the package index exactly, and so is every version | [I] |
 
 ## Decisions taken from this
 

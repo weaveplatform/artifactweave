@@ -5689,7 +5689,7 @@ type PackageCleanupSearchCriteria struct {
 
 // PackageLeadFileRequest One package version in one repository.
 type PackageLeadFileRequest struct {
-	// PackageName Required within this object. Name of the package as its package type writes it, such as `com.example:app` for Maven, `example.com/module` for Go or `scope.name` for Swift.
+	// PackageName Required within this object. Name of the package as its package type writes it, such as `com.example:app` for Maven, `example.com/module` for Go or `scope.name` for Swift. A PyPI name may be in any spelling that normalizes to the same project, and a NuGet name in any case.
 	PackageName string `json:"package_name"`
 
 	// PackageRepoName Required within this object. Key of the repository to look in. A remote repository's key and its `-cache` key both name its cache.

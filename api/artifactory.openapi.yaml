@@ -29284,7 +29284,7 @@ components:
       description: One package version in one repository.
       properties:
         package_name:
-          description: Required within this object. Name of the package as its package type writes it, such as `com.example:app` for Maven, `example.com/module` for Go or `scope.name` for Swift.
+          description: Required within this object. Name of the package as its package type writes it, such as `com.example:app` for Maven, `example.com/module` for Go or `scope.name` for Swift. A PyPI name may be in any spelling that normalizes to the same project, and a NuGet name in any case.
           type: string
         package_repo_name:
           description: Required within this object. Key of the repository to look in. A remote repository's key and its `-cache` key both name its cache.

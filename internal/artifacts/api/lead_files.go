@@ -32,7 +32,8 @@ type LeadFiles interface {
 	// that has no lead file.
 	//
 	// name and version are the package index's own, so a Maven name is
-	// group:artifact and a Swift one scope.name. A remote repository
+	// group:artifact and a Swift one scope.name. A PyPI name may also be in
+	// any spelling of the same project, and a NuGet one in any case. A remote repository
 	// answers from its cache, under its key and its -cache key alike, and
 	// its upstream is never asked. A virtual one answers with the first
 	// member, in download order, that has a lead the caller may read. A

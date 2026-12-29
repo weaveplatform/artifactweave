@@ -3,6 +3,8 @@ package ecosystem
 import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nuget"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/pypi"
 )
 
 // leadKinds classifies every package type by its lead file, as 7.x was
@@ -37,3 +39,18 @@ var leadKinds = func() map[repo.PackageType]format.LeadKind {
 
 // LeadKindOf returns how the lead file of a package type is found.
 func LeadKindOf(t repo.PackageType) format.LeadKind { return leadKinds[t] }
+
+// LeadNameOf returns name as the package index of type t keeps it, by the
+// function the index itself is written with. pip and NuGet take several
+// spellings for one package, and jf sends the one its user typed. Every
+// other name is returned as it is: elsewhere two spellings may be two
+// packages, and evidence must not be attached to the wrong one.
+func LeadNameOf(t repo.PackageType, name string) string {
+	switch t {
+	case repo.PyPI:
+		return pypi.Normalize(name)
+	case repo.NuGet:
+		return nuget.PackageName(name)
+	}
+	return name
+}
