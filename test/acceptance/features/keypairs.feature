@@ -74,3 +74,37 @@ Feature: Key pairs and client certificates
     And the response body contains "fingerPrint"
     When I DELETE "/artifactory/api/system/security/certificates/upstream" as admin
     Then the response status is 200
+
+  @jf
+  Scenario: jf evd generate-key-pair uploads its public key as a trusted key
+    The CLI makes an ECDSA P-256 pair and posts the public half to the
+    trusted keys. It exits 0 even when the upload fails, so the scenario
+    reads the server's answer and the list, not the exit status.
+    Given the JFrog CLI is available
+    # The scenario's directory exists once a file is written to it.
+    And a file "about.txt" with content:
+      """
+      The key pair is written to the keys folder beside this file.
+      """
+    # Every evd command refuses a server configured with a password before it
+    # sends a request.
+    When I POST "/access/api/v1/tokens" as admin with body:
+      """
+      {"expires_in":3600}
+      """
+    Then the response status is 200
+    And I keep the JSON field "access_token" of the response as "evd-token"
+    When I run jf "config add evd --url {platform} --artifactory-url {url} --access-token {evd-token} --interactive=false"
+    Then the command succeeds
+    When I run jf "evd generate-key-pair --key-alias evidence-signer --upload-public-key=true --key-file-path {dir}/keys --key-file-name evidence"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+    And the server answered 201 to POST "/artifactory/api/security/keys/trusted"
+    When I GET "/artifactory/api/security/keys/trusted" as admin
+    Then the response status is 200
+    And the JSON field "keys" has 1 entries
+    And the JSON field "keys.0.alias" equals "evidence-signer"
+    And the JSON field "keys.0.type" equals "ECDSA"
+    And the JSON field "keys.0.fingerprint" is not empty
+    And the response body contains "BEGIN PUBLIC KEY"
+    And the response body does not contain "PRIVATE KEY"

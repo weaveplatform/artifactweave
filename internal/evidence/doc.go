@@ -12,9 +12,10 @@
 //
 //   - Deps, which app passes to New: the module's Store (the evidence
 //     records and the module event stream over the shared unit of work),
-//     the access module's API, for the authority's current checks, and the
+//     the access module's API, for the authority's current checks, the
 //     artifacts module's Repositories, which give a subject's repository
-//     its class.
+//     its class, and TrustRoots, the Sigstore trust roots app read from
+//     evidence.trusted_root_file at start, nil when the key is unset.
 //
 // # Outputs
 //
@@ -54,7 +55,8 @@
 // Implemented P23: the contract and the two reads (FND-01, #2761); the
 // module, its store and its permission checks (FND-02, #2762). The write,
 // read and search operations follow in the P23 tickets that depend on
-// these.
+// these. SIG-03 (#2766) adds Deps.TrustRoots, which SIG-04 (#2768) reads
+// when it verifies an uploaded bundle.
 //
 // # Testing
 //

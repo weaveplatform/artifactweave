@@ -114,6 +114,7 @@ type Config struct {
 	NPM               NPM              `yaml:"npm"`
 	NativeLogin       NativeLogin      `yaml:"native_login"`
 	SCIM              SCIM             `yaml:"scim"`
+	Evidence          Evidence         `yaml:"evidence"`
 	Token             Token            `yaml:"token"`
 	MFA               MFA              `yaml:"mfa"`
 	Deploy            Deploy           `yaml:"deploy"`
@@ -537,6 +538,7 @@ var keys = append(append(append(append(append([]string{
 	"native_login.session_idle",
 	"native_login.session_lifetime",
 	"scim.sign_in_provider",
+	"evidence.trusted_root_file",
 	"listen",
 	"base_url",
 	"data_dir",
@@ -736,6 +738,7 @@ func sections(cfg *Config) map[string]func(sub, key, value string) error {
 		"metrics.":      cfg.Metrics.set,
 		"native_login.": func(sub, key, value string) error { return setNativeLogin(&cfg.NativeLogin, sub, key, value) },
 		"scim.":         func(sub, key, value string) error { return setSCIM(&cfg.SCIM, sub, key, value) },
+		"evidence.":     func(sub, key, value string) error { return setEvidence(&cfg.Evidence, sub, key, value) },
 		"api.":          func(sub, key, value string) error { return setAPI(&cfg.API, sub, key, value) },
 		"database.":     func(sub, key, value string) error { return setDatabase(&cfg.Database, sub, key, value) },
 		"go.":           func(sub, key, value string) error { return setGo(&cfg.Go, sub, key, value) },

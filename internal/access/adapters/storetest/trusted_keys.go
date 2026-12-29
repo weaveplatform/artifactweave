@@ -13,6 +13,54 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 )
 
+// testTrustedKeyByAlias: TrustedKeyByAlias finds a key by its exact alias
+// and by no other case, never finds a key stored without an alias, sees a
+// key ensured as well as created, and stops finding a deleted one.
+func testTrustedKeyByAlias(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	ks := s.Keys()
+	signer, lower := trustedKey(1, "k1", "Evidence-Signer"), trustedKey(2, "k2", "evidence-signer")
+	storekit.Must(t, ks.CreateTrustedKey(ctx, signer))
+	// Aliases that differ only in case are two aliases.
+	_, added, err := ks.EnsureTrustedKey(ctx, lower)
+	storekit.Must(t, err)
+	if !added {
+		t.Fatal("an alias that differs in case was taken")
+	}
+	storekit.Must(t, ks.CreateTrustedKey(ctx, trustedKey(3, "k3", "")))
+	storekit.Must(t, ks.CreateTrustedKey(ctx, trustedKey(4, "k4", "")))
+
+	storekit.Same(t, "TrustedKeyByAlias", signer,
+		storekit.Get[model.TrustedKey](t)(ks.TrustedKeyByAlias(ctx, "Evidence-Signer")))
+	storekit.Same(t, "TrustedKeyByAlias in lower case", lower,
+		storekit.Get[model.TrustedKey](t)(ks.TrustedKeyByAlias(ctx, "evidence-signer")))
+	for _, alias := range []string{"EVIDENCE-SIGNER", "Evidence-Signe", "Evidence-Signer ", "%", "k1", ""} {
+		got, err := ks.TrustedKeyByAlias(ctx, alias)
+		storekit.WantErr(t, err, kernel.ErrNotFound)
+		if got.Kid != "" {
+			t.Errorf("TrustedKeyByAlias(%q) returned key %q with its error", alias, got.Kid)
+		}
+	}
+
+	// Inside a transaction it reads the transaction's own writes.
+	storekit.Must(t, s.Tx(ctx, func(ctx context.Context) error {
+		if err := ks.CreateTrustedKey(ctx, trustedKey(5, "k5", "in-tx")); err != nil {
+			return fmt.Errorf("create inside the transaction: %w", err)
+		}
+		got, err := ks.TrustedKeyByAlias(ctx, "in-tx")
+		if err != nil || got.Kid != "k5" {
+			return fmt.Errorf("TrustedKeyByAlias inside the transaction = %q, %w", got.Kid, err)
+		}
+		return nil
+	}))
+
+	storekit.Must(t, ks.DeleteTrustedKey(ctx, "k1"))
+	_, err = ks.TrustedKeyByAlias(ctx, "Evidence-Signer")
+	storekit.WantErr(t, err, kernel.ErrNotFound)
+	storekit.Same(t, "TrustedKeyByAlias after another key's delete", lower,
+		storekit.Get[model.TrustedKey](t)(ks.TrustedKeyByAlias(ctx, "evidence-signer")))
+}
+
 // testTrustedKeyEnsure: EnsureTrustedKey stores a key under a free alias,
 // answers the stored key for a taken one without an error, and inside a
 // transaction leaves it usable for the writes after it.

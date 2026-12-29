@@ -133,6 +133,7 @@ func TestUnitParse(t *testing.T) {
 			Fingerprint: hex.EncodeToString(e.PrimaryKey.Fingerprint),
 			IssuedOn:    created,
 			IssuedBy:    "Release Key <Release.Key@example.invalid>",
+			Type:        "GPG",
 		}
 		if k != want || got == nil {
 			t.Fatalf("parse = %+v, want %+v", k, want)
@@ -158,7 +159,7 @@ func TestUnitParse(t *testing.T) {
 		}
 		sum := sha256.Sum256(der)
 		if e != nil || k.Fingerprint != hex.EncodeToString(sum[:]) || k.IssuedBy != "" ||
-			!k.IssuedOn.IsZero() || !k.ValidUntil.IsZero() || k.PublicKey != text {
+			!k.IssuedOn.IsZero() || !k.ValidUntil.IsZero() || k.PublicKey != text || k.Type != "RSA" {
 			t.Fatalf("parse = %+v", k)
 		}
 	})
@@ -170,8 +171,8 @@ func TestUnitParse(t *testing.T) {
 		text := string(pem.EncodeToMemory(&pem.Block{
 			Type: "RSA PUBLIC KEY", Bytes: x509.MarshalPKCS1PublicKey(&k.PublicKey),
 		}))
-		if _, _, err := parse(text); err != nil {
-			t.Fatal(err)
+		if k, _, err := parse(text); err != nil || k.Type != "RSA" {
+			t.Fatalf("parse = %+v, %v", k, err)
 		}
 	})
 
@@ -445,8 +446,8 @@ func TestUnitServiceVerifyReasons(t *testing.T) {
 	wantInvalid(t, err, "revoked", "")
 }
 
-// TestUnitParseCertificate: an RSA certificate passes CheckPublic but is not
-// a public key, so it is refused.
+// TestUnitParseCertificate: an RSA certificate is public material but is not
+// a public key, so it is refused with the list of what is accepted.
 func TestUnitParseCertificate(t *testing.T) {
 	k, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -458,7 +459,7 @@ func TestUnitParseCertificate(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _, err = parse(string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})))
-	wantInvalid(t, err, "must be an OpenPGP or RSA public key", "")
+	wantInvalid(t, err, "must be an OpenPGP public key, or one PEM public key that is RSA, ECDSA on P-256", "")
 	if got := (Invalid{Reason: "why"}).Error(); got != "why" {
 		t.Fatalf("Error() = %q", got)
 	}

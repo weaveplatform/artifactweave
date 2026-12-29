@@ -287,6 +287,48 @@ The service picks one of three shapes from the body itself:
   ([create evidence using REST APIs](https://docs.jfrog.com/governance/docs/create-evidence-using-rest-apis)).
 - **Documented:** the signature is verified when the envelope includes a key id
   ([deployment workflow](https://docs.jfrog.com/governance/docs/evidence-deployment-workflow)).
+- **Client:** `jf evd generate-key-pair` makes an ECDSA P-256 pair and posts the public half
+  as `{"alias","key"}` to `POST /artifactory/api/security/keys/trusted`, accepting 200 or
+  201. It exits 0 when the upload fails (`evidence/generate/generate_key_pair.go`;
+  `github.com/jfrog/jfrog-client-go` at `45c51cfc`, `artifactory/services/trustedkeys.go`).
+- **Client:** every `jf evd` command needs an access token. With a user name and password it stops
+  with `evidence service does not support basic authentication` before it sends a request.
+- **Client:** the same file reads each listed key's `kid`, `type`, `alias`, `fingerprint`
+  and `issuedBy`, and its times as integers under `issued` and `expiry`. artifactweave serves
+  `type`, and keeps sending the times as dates under `issued_on` and `valid_until` and the
+  owner under `issued_by`, which the Terraform provider reads.
+
+## Sigstore bundles
+
+**Documented:** a Sigstore bundle is accepted as a body
+([2026-01-13 changelog](https://docs.jfrog.com/release-info/changelog/2026-01-13-apptrust-evidence-system-enhancements)).
+JFrog documents no rule for how the service checks one, so the rules here are artifactweave's
+and follow the [Sigstore client specification](https://github.com/sigstore/sigstore-go/blob/main/docs/verification.md),
+through `github.com/sigstore/sigstore-go`.
+
+- The bundle's DSSE envelope has exactly one signature, as the library requires, and the
+  envelope rules of this page apply to it. A bundle with a message signature is refused:
+  evidence needs a statement.
+- A bundle carries a certificate or names a key by a hint. A key-signed bundle with an
+  empty hint is refused. One with a hint is looked up among the trusted keys by
+  [SIG-04](https://github.com/weaveplatform/artifactweave/issues/2768).
+- A certificate-signed bundle is checked against the trust roots of
+  `evidence.trusted_root_file`: one Sigstore trusted root document, or several with one on
+  each line, as `gh attestation trusted-root` prints them. The file is read at start. The
+  server fetches no root and makes no outbound call to check a signature.
+- Each root is applied alone, in the file's order, and the first that verifies the bundle
+  wins. A root that lists transparency logs demands an entry in one of them. A root that
+  lists certificate transparency logs demands a certificate timestamp embedded in the
+  certificate. Every root demands proof of the signing time, from a log's integrated time
+  or a signed timestamp, and the certificate's validity is judged at that time: a signing
+  certificate lives for minutes and has usually expired when the evidence is uploaded.
+- The roots are not merged. Sigstore's public root lists logs, and the root of a private
+  deployment may list only a timestamp authority. In a merged set a certificate of the
+  first could pass with the weaker proof of the second.
+- Verification returns the OIDC issuer and the subject alternative name of the certificate,
+  and the SHA-256 of the root document that verified it. It applies no identity rule:
+  [SIG-04](https://github.com/weaveplatform/artifactweave/issues/2768) decides whether
+  that signer is trusted.
 
 ## Permissions
 
@@ -343,6 +385,12 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | Unknown envelope members | Ignored | [I] |
 | Several signatures | One that verifies is enough | [I] |
 | `config/` without credentials | 401, with anonymous access on or off. Only the answer without credentials was captured | [I] |
+| Trusted key fingerprint | For a PEM key (RSA, ECDSA, Ed25519): the SHA-256, in hexadecimal, of its DER SubjectPublicKeyInfo. 7.x's was hidden by the licence | [I] |
+| Trusted key `type` | `GPG`, `RSA`, `ECDSA` or `Ed25519`, the spellings of the key pair API. 7.x's values were hidden by the licence; only the member name is known | Member: `jfrog-client-go` `artifactory/services/trustedkeys.go`. Values: [I] |
+| Trusted key kinds | One PEM `PUBLIC KEY` that is RSA, ECDSA on P-256, P-384 or P-521, or Ed25519, or one OpenPGP key. A certificate, another curve and several keys are refused | Types: [create a key pair](https://docs.jfrog.com/governance/docs/create-a-key-pair-for-evidence). Curves and refusals: [I] |
+| Bundle signatures | A bundle's envelope has exactly one signature | [I], with the Sigstore library |
+| Bundle trust roots | Applied one at a time in file order, never merged. A root with no certificate authority, or with neither a transparency log nor a timestamp authority, refuses the start | [I] |
+| Root digest | The SHA-256, in hexadecimal, of the root document as written in the file, without surrounding white space | [I] |
 | Lead file: several candidates | The bytewise smallest path the caller may read. A type whose cleanup takes a single lead keeps that one, and a version folder of a generic repository with several files gives the first | [I] |
 | Lead file: `bazelmodules` | The version's `MODULE.bazel` | [I] |
 | Lead file: error bodies | `{"errors":[{"status":…,"message":"…"}]}`. Only the status and the message were captured. An empty or missing field answers 400 | [I] |

@@ -281,7 +281,7 @@ func openRuntime(
 		return nil, errors.Join(err, st.Close())
 	}
 	closeTelemetryAndStore := func() error { return errors.Join(telemetry.Shutdown(ctx), st.Close()) }
-	set, err := loadRevocation(cfg, telemetry.Meters(), log)
+	set, trustRoots, err := loadTrustFiles(cfg, telemetry.Meters(), log)
 	if err != nil {
 		return nil, errors.Join(err, closeTelemetryAndStore())
 	}
@@ -391,6 +391,7 @@ func openRuntime(
 	transport := &boundTransport{}
 	mods, err := buildModules(ctx, cfg, moduleDeps{
 		revocation: set,
+		trustRoots: trustRoots,
 		meters:     telemetry.Meters(), telemetry: telemetry,
 		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens, external: publisher,
 		signIn: signIns.providers(), blobs: hot.store, coldBlobs: cold.store, namespaceID: identity.NamespaceID,

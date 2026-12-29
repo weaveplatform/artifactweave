@@ -151,3 +151,32 @@ func TestUnitInstanceCloneFlags(t *testing.T) {
 		}
 	}
 }
+
+// TestUnitFlagEvidenceTrustedRootFile checks that the flag overrides the
+// environment. config validate does not open the file, so no path here
+// needs to exist.
+func TestUnitFlagEvidenceTrustedRootFile(t *testing.T) {
+	t.Setenv("ARTIFACTWEAVE_EVIDENCE_TRUSTED_ROOT_FILE", "env-roots.jsonl")
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"config", "validate"}, "env-roots.jsonl"},
+		{[]string{"config", "validate", "--evidence.trusted_root_file", "flag-roots.jsonl"}, "flag-roots.jsonl"},
+	} {
+		cmd := newRoot()
+		var out bytes.Buffer
+		cmd.SetOut(&out)
+		cmd.SetArgs(tc.args)
+		if err := cmd.ExecuteContext(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		var result config.Config
+		if err := yaml.Unmarshal(out.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		if result.Evidence.TrustedRootFile != tc.want {
+			t.Fatalf("%v: evidence.trusted_root_file = %q, want %q", tc.args, result.Evidence.TrustedRootFile, tc.want)
+		}
+	}
+}

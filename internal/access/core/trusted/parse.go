@@ -1,6 +1,10 @@
 package trusted
 
 import (
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
@@ -39,17 +43,25 @@ const publicBlock = "-----BEGIN PGP PUBLIC KEY BLOCK-----"
 
 var errOneKey = invalid("The public key must hold exactly one key")
 
-// parse validates key and derives the fields the API reports. Kid and Alias
-// are left for the caller. The entity is nil for an RSA key, which never
-// verifies a signature.
+// errKeyType lists every key Add accepts, for a well-formed block that is
+// none of them: a certificate, or a key of another algorithm or curve.
+var errKeyType = invalid(
+	"The public key must be an OpenPGP public key, or one PEM public key that is RSA, " +
+		"ECDSA on P-256, P-384 or P-521, or Ed25519")
+
+// parse validates key and derives the fields the API reports, Type among
+// them. Kid and Alias are left for the caller. The entity is nil for a PEM
+// key, which never verifies a release bundle.
 func parse(key string) (model.TrustedKey, *openpgp.Entity, error) {
 	if strings.TrimSpace(key) == "" {
 		return model.TrustedKey{}, nil, invalid("A public key is required")
 	}
+	// Armour decides the path, so an armoured key is an OpenPGP key whatever
+	// algorithm it holds, and no PEM key can reach Verify's ring.
 	if strings.Contains(key, openPGPMarker) {
 		return parseOpenPGP(key)
 	}
-	k, err := parseRSA(key)
+	k, _, err := parsePEM(key)
 	return k, nil, err
 }
 
@@ -71,6 +83,7 @@ func parseOpenPGP(key string) (model.TrustedKey, *openpgp.Entity, error) {
 		PublicKey:   key,
 		Fingerprint: hex.EncodeToString(e.PrimaryKey.Fingerprint),
 		IssuedOn:    e.PrimaryKey.CreationTime.UTC(),
+		Type:        keymaterial.GPG,
 	}
 	if id := e.PrimaryIdentity(); id != nil && id.UserId != nil {
 		k.IssuedBy = id.UserId.Name
@@ -85,36 +98,83 @@ func parseOpenPGP(key string) (model.TrustedKey, *openpgp.Entity, error) {
 	return k, e, nil
 }
 
-func parseRSA(key string) (model.TrustedKey, error) {
-	if err := keymaterial.CheckPublic(keymaterial.RSA, key); err != nil {
-		return model.TrustedKey{}, fromKeymaterial(err)
+// parsePEM reads the one PEM public key in key: RSA, ECDSA on P-256, P-384
+// or P-521, or Ed25519. It returns the key itself too, which ByAlias hands
+// to the evidence module.
+func parsePEM(key string) (model.TrustedKey, crypto.PublicKey, error) {
+	// Framing first: pem.Decode skips bytes before a block, and a private
+	// key or a second block must be refused by name, not passed over.
+	if err := keymaterial.CheckPublicPEM(key); err != nil {
+		return model.TrustedKey{}, nil, fromKeymaterial(err)
 	}
 	block, rest := pem.Decode([]byte(key))
 	if block == nil || strings.TrimSpace(string(rest)) != "" {
-		return model.TrustedKey{}, errOneKey
+		return model.TrustedKey{}, nil, errOneKey
 	}
-	var pub *rsa.PublicKey
-	switch block.Type {
-	case "PUBLIC KEY":
-		parsed, err := x509.ParsePKIXPublicKey(block.Bytes)
-		if err == nil {
-			pub, _ = parsed.(*rsa.PublicKey)
-		}
-	case "RSA PUBLIC KEY":
-		pub, _ = x509.ParsePKCS1PublicKey(block.Bytes)
-	}
-	if pub == nil {
-		return model.TrustedKey{}, invalid("The public key must be an OpenPGP or RSA public key")
+	pub, keyType := publicKeyOf(block)
+	if keyType == "" {
+		return model.TrustedKey{}, nil, errKeyType
 	}
 	der, err := x509.MarshalPKIXPublicKey(pub)
 	if err != nil {
-		return model.TrustedKey{}, invalid("The public key must be an OpenPGP or RSA public key")
+		return model.TrustedKey{}, nil, errKeyType
 	}
-	// The fingerprint of an RSA key is inferred [I]: 7.x documents none, and
+	// The fingerprint of a PEM key is inferred [I]: 7.x documents none, and
 	// the SHA-256 of the DER SubjectPublicKeyInfo is the form PKIX tools
 	// print, independent of the PEM wrapping the key arrived in.
 	sum := sha256.Sum256(der)
-	return model.TrustedKey{PublicKey: key, Fingerprint: hex.EncodeToString(sum[:])}, nil
+	return model.TrustedKey{PublicKey: key, Fingerprint: hex.EncodeToString(sum[:]), Type: keyType}, pub, nil
+}
+
+// publicKeyOf returns the key a PEM block holds and its type, or an empty
+// type for anything that is not an accepted key. A certificate is not a
+// key: trusting one would trust it past its expiry and without its chain.
+func publicKeyOf(block *pem.Block) (crypto.PublicKey, string) {
+	var parsed any
+	var err error
+	switch block.Type {
+	case "PUBLIC KEY":
+		parsed, err = x509.ParsePKIXPublicKey(block.Bytes)
+	case "RSA PUBLIC KEY":
+		parsed, err = x509.ParsePKCS1PublicKey(block.Bytes)
+	default:
+		return nil, ""
+	}
+	if err != nil {
+		return nil, ""
+	}
+	switch pub := parsed.(type) {
+	case *rsa.PublicKey:
+		return pub, keymaterial.RSA
+	case *ecdsa.PublicKey:
+		switch pub.Curve {
+		case elliptic.P256(), elliptic.P384(), elliptic.P521():
+			return pub, keymaterial.ECDSA
+		}
+	case ed25519.PublicKey:
+		return pub, keymaterial.Ed25519
+	}
+	return nil, ""
+}
+
+// typed returns k with its Type read from its key text: GPG for armour,
+// the PEM key's type otherwise, and empty for a stored key that no longer
+// parses. Stores never hold the type, so every key the service returns
+// passes through here.
+func typed(k model.TrustedKey) model.TrustedKey {
+	k.Type = ""
+	if strings.Contains(k.PublicKey, openPGPMarker) {
+		k.Type = keymaterial.GPG
+	} else if parsed, _, err := parsePEM(k.PublicKey); err == nil {
+		k.Type = parsed.Type
+	}
+	return k
+}
+
+// untyped returns k as a store holds it, without its Type.
+func untyped(k model.TrustedKey) model.TrustedKey {
+	k.Type = ""
+	return k
 }
 
 // fromKeymaterial turns CheckPublic's refusal into an Invalid with the

@@ -20,7 +20,8 @@
 //   - Factory and Run.
 //   - The subtests, one per concern, each on a store of its own:
 //     IdentityPages, Users, UserLockout, Groups, Memberships, Permissions,
-//     Tokens, Keypairs, Certificates, TrustedKeys, TrustedKeyEnsure (a taken
+//     Tokens, Keypairs, Certificates, TrustedKeys, TrustedKeyByAlias (the
+//     exact alias and no other case), TrustedKeyEnsure (a taken
 //     alias answers its key without an error, also inside a transaction),
 //     TrustedKeyEnsureConcurrent (writers of one alias, each in a
 //     transaction, wait out a held insert and commit, #2130), SigningKeys,

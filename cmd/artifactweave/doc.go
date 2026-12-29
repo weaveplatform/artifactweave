@@ -51,6 +51,7 @@
 // Implemented P0 (serve, config validate and version), P2 (migrate and keys
 // rotate), P3 (config apply), P12 (mail test, issue 1831) and P17 (the hidden
 // worker-host, issue 2248). P18 adds the outbound TLS CRL and issuer file flags.
+// P23 adds the --evidence.trusted_root_file flag (SIG-03, issue 2766).
 // P37 adds instance clone (CLONE-01, issue 2395): --base-url counts only when
 // given on that command line, so a base_url from the restored file or the
 // environment never stands in for the clone's own address.
