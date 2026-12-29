@@ -17,13 +17,18 @@ import (
 // circuit judges it under the credential revision, without writing it back:
 // a state recorded under another revision loses its Smart negotiation,
 // connection failures and cooldowns, and a repository whose assumed-offline
-// period is zero or less is never offline. A store error comes back
+// period is zero or less is never offline. A read of another host
+// (Resource.SeparateHost) has no state: it always gets an available
+// upstream, and nothing is read or recorded. A store error comes back
 // wrapped.
 func (p *Policy) State(
 	ctx context.Context,
 	q source.Request,
 	revision string,
 ) (model.RemoteSourceState, error) {
+	if q.Resource.SeparateHost {
+		return model.RemoteSourceState{SettingsRevision: revision}, nil
+	}
 	slot := p.Recorder.begin(q.Repo.Key)
 	defer p.Recorder.end(q.Repo.Key, slot)
 	return p.state(ctx, q, revision, slot)
@@ -120,6 +125,9 @@ func (p *Policy) changeState(
 	revision string,
 	change func(*model.RemoteSourceState),
 ) error {
+	if q.Resource.SeparateHost {
+		return nil
+	}
 	// Recording the outcome is bounded local bookkeeping, even when the
 	// upstream consumed its deadline. It never initiates another network call.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)

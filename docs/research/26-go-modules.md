@@ -12,12 +12,11 @@ Artifactory 6.20 ships. This report collects what the Go documentation, the go c
 JFrog CLI and Artifactory's open-source edition show. Decision
 [0035](decisions/0035-go-modules.md) records the choices.
 
-**Roadmap ownership (2026-10-21).** Sumdb proxying and VCS-backed Go remotes remain
-unimplemented. P23 owns sumdb proxying ([research 46](46-evidence.md)). P28 owns VCS-backed
-remotes, depending on P9/P10 and shared P33 VCS work.
-They are active protocols, not superseded features. Decision
-[0035](decisions/0035-go-modules.md#owned-follow-up) records the required integrity
-and native-client proof; current local acceptance disables the checksum database.
+**Roadmap ownership (2026-12-28).** Remote and virtual repositories relay the checksum
+database since P23 (decision [0035](decisions/0035-go-modules.md#the-checksum-database)).
+VCS-backed Go remotes remain unimplemented and are owned by P28, depending on P9/P10 and
+shared P33 VCS work; they are active protocols, not superseded features
+(decision [0035](decisions/0035-go-modules.md#owned-follow-up)).
 
 Each claim is labelled:
 
@@ -167,8 +166,13 @@ where neither shows it, the claim is **[I]** and the point is on the live-captur
 - **[D]** JFrog: Artifactory proxies `sum.golang.org`; `artifactory.go.sumdb.enabled=false`
   turns that off, and "you can control this feature on the client side with the GOPRIVATE
   and GONOSUMDB environment variables".
-- **[D]** Research 10 cuts the sumdb proxy from v1: "clients fall back to sum.golang.org on
-  404".
+- Captured: 7.184.0 answers `supported` and `lookup` with 200 through a remote repository and
+  404 on a local one ([research 46](46-evidence.md)). A virtual was not captured.
+- `sum.golang.org` sends `Cache-Control: max-age=10800` with lookups and tiles and
+  `max-age=300` with `latest`. `proxy.golang.org` answers 404 below
+  `/sumdb/sum.golang.org/`, so the database is asked at its own host.
+- Research 10 cut this proxy from v1, since clients fall back to `sum.golang.org` on 404.
+  P23 delivered it, for clients that can reach nothing but artifactweave.
 
 ## 3. The JFrog CLI
 

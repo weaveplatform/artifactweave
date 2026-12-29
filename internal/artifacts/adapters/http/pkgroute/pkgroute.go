@@ -133,13 +133,15 @@ type Protocol struct {
 	// the kit used a method no route serves, and answers 405, in the
 	// Artifactory envelope, rather than being read as a package path.
 	Reserved []string
-	// Absent are paths below every repository key that answer 404 before
-	// the request is authenticated or its repository looked up, as
-	// prefixes of the escaped path after the key: Go's "sumdb/" (decision
-	// 0035). The go command takes any other answer to its checksum
-	// database probe, a 401 included, for an outage and fails. The server
-	// asks SkipsAuthentication before it authenticates; Mount answers them.
-	Absent []string
+	// DirectPaths are paths below a repository key, as prefixes of the
+	// escaped path after it, that reach the protocol's routes in a MemberOnly
+	// repository too: Go's "sumdb/" (decision 0035), which a remote serves
+	// though its modules are read through a virtual repository. On them a
+	// repository of another package type, or of a class the protocol has no
+	// Source for, answers as a missing one does (NoRepository), since the
+	// go command moves on from a 404 alone and a caller learns nothing from
+	// it. The route answers for every other repository it does not serve.
+	DirectPaths []string
 	// Resolve finds the repository key in rel, the escaped path after
 	// /artifactory/api/<name>/, for a protocol whose key is not always the
 	// path's first segment: Terraform encodes it into a namespace,
@@ -178,8 +180,9 @@ type Protocol struct {
 	// registering Virtual for repo.Virtual.
 	Sources map[repo.Class]Source
 	// MemberOnly leaves these sources available to a virtual member walk
-	// while preserving the unsupported-class answer on direct requests.
-	// Go remotes are reachable only through a virtual repository in 7.x.
+	// while preserving the unsupported-class answer on direct requests,
+	// DirectPaths aside. Go remotes are reachable only through a virtual
+	// repository in 7.x.
 	MemberOnly []repo.Class
 	// NoPriority leaves the members' priorityResolution out of the order a
 	// virtual repository's members are walked in (virtual.Options), for a
@@ -260,25 +263,27 @@ type HostRoute struct {
 	Serve func(w http.ResponseWriter, r *http.Request, k *Kit)
 }
 
-// IsAbsent reports whether escaped, a request's escaped path, is one of
-// p's Absent paths in any repository.
-func (p Protocol) IsAbsent(escaped string) bool {
-	rel, ok := strings.CutPrefix(escaped, "/artifactory/api/"+p.Name+"/")
-	if !ok {
-		return false
-	}
-	_, rest, ok := strings.Cut(rel, "/")
-	return ok && slices.ContainsFunc(p.Absent, func(prefix string) bool {
-		return strings.HasPrefix(rest, prefix) || rest == strings.TrimSuffix(prefix, "/")
+// direct reports whether rest, the escaped path after a repository key, is
+// one of p's DirectPaths.
+func (p Protocol) direct(rest string) bool {
+	return slices.ContainsFunc(p.DirectPaths, func(prefix string) bool {
+		return strings.HasPrefix(rest, prefix)
 	})
 }
 
+// NoRepository is the 404 for a repository key that names no repository, for
+// a route that must not tell a repository it does not serve, or the caller
+// may not read, from a missing one.
+func NoRepository(key string) error {
+	return apierror.New(http.StatusNotFound, fmt.Sprintf("Repository '%s' does not exist", key))
+}
+
 // SkipsAuthentication reports whether r reaches p's routes without being
-// authenticated: one of its Absent paths, which answer 404 to anyone, one
-// of its Unauthenticated host routes, or a Signed request.
+// authenticated: one of its Unauthenticated host routes, or a Signed
+// request.
 func (p Protocol) SkipsAuthentication(r *http.Request) bool {
 	escaped := r.URL.EscapedPath()
-	return p.IsAbsent(escaped) || slices.ContainsFunc(p.Host, func(h HostRoute) bool {
+	return slices.ContainsFunc(p.Host, func(h HostRoute) bool {
 		return h.Unauthenticated && h.Path == escaped
 	}) || p.signed(r)
 }
@@ -540,11 +545,6 @@ func (k *Kit) resolve(next http.Handler) http.Handler {
 			apierror.Write(w, apierror.ProfileArtifactory, methodNotAllowed(r))
 			return
 		}
-		if k.p.IsAbsent(r.URL.EscapedPath()) {
-			k.Error(w, r, apierror.New(http.StatusNotFound,
-				"artifactweave does not serve "+r.URL.Path+"."))
-			return
-		}
 		keys := FirstSegment(rel)
 		if k.p.Resolve != nil && !k.p.signed(r) {
 			keys = k.p.Resolve(rel)
@@ -572,11 +572,13 @@ func (k *Kit) resolve(next http.Handler) http.Handler {
 		c, key, err := k.lookup(r.Context(), keys)
 		switch {
 		case errors.Is(err, kernel.ErrNotFound):
-			k.Error(w, r, apierror.New(http.StatusNotFound,
-				fmt.Sprintf("Repository '%s' does not exist", keys[0].Key)))
+			k.Error(w, r, NoRepository(keys[0].Key))
 			return
 		case err != nil:
 			k.Error(w, r, err)
+			return
+		case !slices.Contains(k.p.Types, c.PackageType) && k.p.direct(key.Rest):
+			k.Error(w, r, NoRepository(key.Key))
 			return
 		case !slices.Contains(k.p.Types, c.PackageType):
 			// [I] Artifactory's answer for another type is unknown (research
@@ -592,7 +594,12 @@ func (k *Kit) resolve(next http.Handler) http.Handler {
 			return
 		}
 		src, ok := k.p.Sources[c.Class]
-		if !ok || slices.Contains(k.p.MemberOnly, c.Class) {
+		direct := k.p.direct(key.Rest)
+		if !ok && direct {
+			k.Error(w, r, NoRepository(key.Key))
+			return
+		}
+		if !ok || !direct && slices.Contains(k.p.MemberOnly, c.Class) {
 			k.Error(w, r, apierror.New(http.StatusNotImplemented, fmt.Sprintf(
 				"'%s' is a %s repository, which artifactweave does not serve through the %s API yet",
 				c.Key,

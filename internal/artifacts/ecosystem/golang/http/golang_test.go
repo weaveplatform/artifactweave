@@ -163,7 +163,7 @@ func newFixtureOn(t *testing.T, seed *inmem.Store, serve pkgroute.Store) *fixtur
 			authorized.ServeHTTP(w, r)
 		})
 	})
-	pkgroute.Mount(r, o, golanghttp.Protocol())
+	pkgroute.Mount(r, o, golanghttp.Protocol(golanghttp.Options{}))
 	f.h = r
 	return f
 }
@@ -533,44 +533,28 @@ func TestAccRepositoriesAndPaths(t *testing.T) {
 			404,
 			"names no Go module operation.",
 		},
-		// The checksum database answers 404 before anything else, to
-		// anyone, in any repository.
+		// Without a remote source nothing serves the checksum database
+		// (sumdb_test.go), and "sumdb" alone is no path below it.
 		{
 			"sumdb",
 			"",
 			base + local + "/sumdb/sum.golang.org/supported",
-			"",
+			"reader",
 			404,
-			"artifactweave does not serve",
+			"=Repository 'go-local' does not exist\n",
 		},
 		{
-			"sumdb, missing repository",
+			"sumdb, remote without a source",
 			"",
-			base + "nope/sumdb/sum.golang.org/lookup/x",
-			"",
+			base + "go-remote/sumdb/sum.golang.org/supported",
+			"reader",
 			404,
-			"does not serve",
+			"=Repository 'go-remote' does not exist\n",
 		},
-		{"sumdb root", "", base + local + "/sumdb", "", 404, "does not serve"},
+		{"sumdb root", "", base + local + "/sumdb", "reader", 404, "names no Go module operation."},
 	})
 	if len(f.faults) != 0 {
 		t.Fatalf("faults: %v", f.faults)
-	}
-}
-
-func TestAccIsAbsent(t *testing.T) {
-	p := golanghttp.Protocol()
-	for path, want := range map[string]bool{
-		base + local + "/sumdb/sum.golang.org/supported": true,
-		base + local + "/sumdb":                          true,
-		base + local + "/sumdbx/a":                       false,
-		base + local + "/" + lib + "/@v/list":            false,
-		base + local:                                     false,
-		"/artifactory/api/npm/npm-local/sumdb/x":         false,
-	} {
-		if got := p.IsAbsent(path); got != want {
-			t.Errorf("IsAbsent(%s) = %v, want %v", path, got, want)
-		}
 	}
 }
 
