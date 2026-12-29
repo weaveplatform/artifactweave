@@ -20577,12 +20577,6 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Assign a key pair to a repository
@@ -20595,7 +20589,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/setrepositorykey.md
   /api/v2/repositories/{repoName}/keyPairs/primary:
     delete:
-      description: Clears primaryKeyPairRef; the pair itself is kept. Admin only. 404 when no primary pair is set.
+      description: Clears primaryKeyPairRef; the pair itself is kept. Admin only. 404 when no primary pair is set or the repository does not exist.
       operationId: deletePrimaryKey
       parameters:
         - description: Required path parameter. The repository key.
@@ -20623,12 +20617,6 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Unset the primary key pair
@@ -20640,7 +20628,7 @@ paths:
         - path:repoName
       x-oracle-source: https://docs.jfrog.com/administration/reference/deleteprimarykey.md
     post:
-      description: Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex.
+      description: Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex, which a change of an npm local or federated repository's pair queues. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
       operationId: setPrimaryKey
       parameters:
         - description: Required path parameter. The repository key.
@@ -20676,12 +20664,6 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Set the primary key pair
@@ -20694,7 +20676,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/setprimarykey.md
   /api/v2/repositories/{repoName}/keyPairs/primary/public:
     get:
-      description: Returns the public half of the repository's primary pair. Needs read permission on the repository. 404 when no primary pair is set.
+      description: Returns the public half of the repository's primary pair. Needs read permission on the repository. 404 when no primary pair is set, or, to an administrator, when the repository does not exist. A caller without read permission gets the same refusal whether or not the repository exists.
       operationId: downloadPrimaryKey
       parameters:
         - description: Required path parameter. The repository key.
@@ -20722,12 +20704,6 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Download the primary public key
@@ -20768,12 +20744,6 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Promote the secondary key pair
@@ -20786,7 +20756,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/promotesecondarykey.md
   /api/v2/repositories/{repoName}/keyPairs/secondary:
     delete:
-      description: Clears secondaryKeyPairRef. Admin only. 404 when none is set.
+      description: Clears secondaryKeyPairRef. Admin only. 404 when none is set or the repository does not exist.
       operationId: deleteSecondaryKey
       parameters:
         - description: Required path parameter. The repository key.
@@ -20814,12 +20784,6 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Unset the secondary key pair
@@ -20831,7 +20795,7 @@ paths:
         - path:repoName
       x-oracle-source: https://docs.jfrog.com/administration/reference/deletesecondarykey.md
     post:
-      description: Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation.
+      description: Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
       operationId: setSecondaryKey
       parameters:
         - description: Required path parameter. The repository key.
@@ -20867,12 +20831,6 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Set the secondary key pair
@@ -20885,7 +20843,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/setsecondarykey.md
   /api/v2/repositories/{repoName}/keyPairs/secondary/public:
     get:
-      description: Returns the public half of the secondary pair. Needs read permission on the repository. 404 when no secondary pair is set.
+      description: Returns the public half of the secondary pair. Needs read permission on the repository. 404 when no secondary pair is set, or, to an administrator, when the repository does not exist. A caller without read permission gets the same refusal whether or not the repository exists.
       operationId: downloadSecondaryPublicKey
       parameters:
         - description: Required path parameter. The repository key.
@@ -20913,12 +20871,6 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Download the secondary public key
@@ -20929,7 +20881,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/downloadsecondarypublickey.md
   /api/v2/repositories/{repoName}/keyPairs/{keyName}:
     delete:
-      description: Clears whichever slot (primary or secondary) references the named pair. Admin only. 404 when the pair is not assigned to the repository.
+      description: Clears whichever slot (primary or secondary) references the named pair. Admin only. 404 when the pair is not assigned to the repository or the repository does not exist.
       operationId: deleteRepositoryKey
       parameters:
         - description: Required path parameter. The repository key.
@@ -20964,12 +20916,6 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Not implemented yet.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Unassign a key pair from a repository

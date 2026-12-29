@@ -148,6 +148,10 @@
 // and, recursively, every item below it, and AQL properties.update asks
 // BEFORE_PROPERTY_CREATE per row's changed key, all before the edit's
 // transaction; one STOP refuses the request with 409 and changes nothing.
+// P23 SIG-05 (#2769) serves a repository's primary and secondary key pairs
+// (repository_keypairs.go): the writes are updates of the repository's
+// configuration that share UpdateRepositoryConfiguration's path, and the two
+// downloads answer a public key to a reader of the repository.
 // P17 HOOK-06 (#2261) asks the BEFORE_REPO_* workers before a repository
 // create, update or delete, single or batched, and answers a refusal 403
 // with the worker's message (repository_gate.go); internal/app's

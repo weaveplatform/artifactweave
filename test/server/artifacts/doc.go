@@ -73,7 +73,8 @@
 //   - reindex_test.go and reindex_remote_test.go: the reindex operations.
 //   - repositories_test.go, repositories_format_class_test.go,
 //     repo_environments_test.go and virtual_members_test.go: the repository
-//     configuration API.
+//     configuration API; repository_keypairs_test.go: a repository's
+//     primary and secondary key pairs, on SQLite and PostgreSQL (#2769).
 //   - virtual_order_test.go: the order a virtual repository's members
 //     answer in, on downloads, the storage API, transitive AQL and the
 //     remote=1 searches (decision 0008, R1 and R2).
