@@ -3,9 +3,20 @@ package accesshttp
 import (
 	"bytes"
 	"context"
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"io"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -131,7 +142,7 @@ func TestUnitTrustedKeys(t *testing.T) {
 		if in.PublicKey != nil {
 			want = documented
 		}
-		if got["key"] != want || got["alias"] != in.Alias || len(got["kid"].(string)) != 32 ||
+		if got["key"] != want || got["alias"] != in.Alias || len(got["kid"].(string)) != 32 || got["type"] != "GPG" ||
 			len(got["fingerprint"].(string)) != 40 || got["issued_on"] != "2026-03-04T05:06:07Z" ||
 			got["issued_by"] != in.Alias+" <"+in.Alias+"@example.invalid>" {
 			t.Fatalf("%s form: %s", name, body)
@@ -162,7 +173,8 @@ func TestUnitTrustedKeys(t *testing.T) {
 		for _, l := range listed.Keys {
 			if l["kid"] == c["kid"] {
 				found = true
-				if l["key"] != c["key"] || l["issued_on"] != c["issued_on"] || l["valid_until"] != c["valid_until"] {
+				if l["key"] != c["key"] || l["issued_on"] != c["issued_on"] || l["valid_until"] != c["valid_until"] ||
+					l["type"] != "GPG" || len(l) != len(c) {
 					t.Errorf("listed %v, created %v", l, c)
 				}
 			}
@@ -291,5 +303,130 @@ func TestUnitTrustedKeysStoreFailure(t *testing.T) {
 	}
 	if code, body := deleteTrusted(t, ctx, s, "kid"); code != http.StatusInternalServerError || strings.Contains(body, "boom") {
 		t.Errorf("delete = %d %s", code, body)
+	}
+}
+
+// pemPublic is pub as one PEM "PUBLIC KEY" block, and the SHA-256 of its
+// DER, its fingerprint.
+func pemPublic(t *testing.T, pub crypto.PublicKey) (text, fingerprint string) {
+	t.Helper()
+	der, err := x509.MarshalPKIXPublicKey(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(der)
+	return string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})), hex.EncodeToString(sum[:])
+}
+
+func ecKey(t *testing.T, curve elliptic.Curve) *ecdsa.PrivateKey {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(curve, rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
+// TestUnitTrustedKeyTypeServed: a key of every accepted kind answers 201
+// with its type and fingerprint and the key as sent, and the list serves
+// the same type; an RSA or OpenPGP key keeps the members it had. A key of
+// another curve, a private key, a certificate and several blocks answer 400
+// without echoing the key.
+func TestUnitTrustedKeyTypeServed(t *testing.T) {
+	ctx := asAdmin(context.Background())
+	s := New(Deps{Store: inmem.New()}).Security
+	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edPub, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p256 := ecKey(t, elliptic.P256())
+	wantType := map[string]string{}
+	for _, c := range []struct {
+		alias, keyType string
+		pub            crypto.PublicKey
+	}{
+		{"rsa", "RSA", &rsaKey.PublicKey},
+		{"p256", "ECDSA", &p256.PublicKey},
+		{"p384", "ECDSA", &ecKey(t, elliptic.P384()).PublicKey},
+		{"p521", "ECDSA", &ecKey(t, elliptic.P521()).PublicKey},
+		{"ed25519", "Ed25519", edPub},
+	} {
+		text, fingerprint := pemPublic(t, c.pub)
+		code, body := postTrusted(t, ctx, s, &artgen.TrustedKeyInput{Alias: c.alias, Key: &text})
+		if code != http.StatusCreated {
+			t.Fatalf("%s: %d %s", c.alias, code, body)
+		}
+		var got map[string]any
+		if err := json.Unmarshal([]byte(body), &got); err != nil {
+			t.Fatal(err)
+		}
+		// A PEM key has no owner, creation time or expiry to report.
+		if got["type"] != c.keyType || got["fingerprint"] != fingerprint || got["key"] != text ||
+			got["alias"] != c.alias || len(got["kid"].(string)) != 32 || len(got) != 5 {
+			t.Errorf("%s: %s, want type %s and fingerprint %s", c.alias, body, c.keyType, fingerprint)
+		}
+		wantType[c.alias] = c.keyType
+	}
+	gpg, _ := trustedKeyFixture(t, "gpg", 0)
+	if code, body := postTrusted(t, ctx, s, &artgen.TrustedKeyInput{Alias: "gpg", PublicKey: &gpg}); code != http.StatusCreated ||
+		!strings.Contains(body, `"type":"GPG"`) {
+		t.Fatalf("OpenPGP: %d %s", code, body)
+	}
+	wantType["gpg"] = "GPG"
+
+	code, body := listTrusted(t, ctx, s)
+	var listed struct{ Keys []map[string]any }
+	if err := json.Unmarshal([]byte(body), &listed); err != nil || code != http.StatusOK || len(listed.Keys) != len(wantType) {
+		t.Fatalf("list = %d %s", code, body)
+	}
+	for _, k := range listed.Keys {
+		alias, _ := k["alias"].(string)
+		if k["type"] != wantType[alias] {
+			t.Errorf("listed %s with type %v, want %s", alias, k["type"], wantType[alias])
+		}
+	}
+
+	// A stored key that no longer parses is listed without a type.
+	if out := trustedKeyBody(model.TrustedKey{Kid: "k", PublicKey: "broken"}); out.Type != nil {
+		t.Errorf("a key without a type is served with %q", *out.Type)
+	}
+
+	p256Text, _ := pemPublic(t, &p256.PublicKey)
+	p224Text, _ := pemPublic(t, &ecKey(t, elliptic.P224()).PublicKey)
+	pkcs8, err := x509.MarshalPKCS8PrivateKey(p256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	privateText := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pkcs8}))
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: keyCreated, NotAfter: keyCreated.Add(time.Hour)}
+	certDER, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &p256.PublicKey, p256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certText := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certDER}))
+	const accepted = "RSA, ECDSA on P-256, P-384 or P-521, or Ed25519"
+	for name, tc := range map[string]struct{ text, want string }{
+		"another curve": {p224Text, accepted},
+		"private key":   {privateText, "Invalid public key"},
+		"certificate":   {certText, accepted},
+		"two blocks":    {p256Text + p224Text, "exactly one key"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			code, body := postTrusted(t, ctx, s, &artgen.TrustedKeyInput{Alias: "refused", Key: &tc.text})
+			if code != http.StatusBadRequest || !strings.Contains(body, tc.want) {
+				t.Fatalf("%d %s, want 400 with %q", code, body, tc.want)
+			}
+			// The first line of a block's body is key material.
+			if material := strings.Split(tc.text, "\n")[1]; strings.Contains(body, material) {
+				t.Fatalf("answer echoes key material: %s", body)
+			}
+		})
+	}
+	if _, body := listTrusted(t, ctx, s); strings.Count(body, `"kid"`) != len(wantType) {
+		t.Fatalf("refusals stored keys: %s", body)
 	}
 }

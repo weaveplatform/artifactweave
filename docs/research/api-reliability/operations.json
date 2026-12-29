@@ -10480,7 +10480,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getTrustedKeys",
     "state": "implemented",
-    "contract": "Lists the public keys trusted for release-bundle signature verification. Admin only. Release bundles themselves are not served.",
+    "contract": "Lists the trusted public keys with the type of each. OpenPGP keys verify release-bundle signatures; RSA, ECDSA and Ed25519 keys are those evidence is signed with. Admin only.",
     "handler": "internal/access/adapters/http/trustedkeys.go: SecurityAPI.GetTrustedKeys",
     "direct_calls": [
       "s.adminStore",
@@ -22449,7 +22449,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "setDistributionPublicGpgKey",
     "state": "implemented",
-    "contract": "Stores a public GPG key. Admin only. Answers 201 with the stored key; a duplicate alias is a 400.",
+    "contract": "Stores one public key, an OpenPGP key or a PEM key that is RSA, ECDSA on P-256, P-384 or P-521, or Ed25519. Admin only. Answers 201 with the stored key; a duplicate alias, a private key, a certificate or any other key is a 400.",
     "handler": "internal/access/adapters/http/trustedkeys.go: SecurityAPI.SetDistributionPublicGpgKey",
     "direct_calls": [
       "artgen.SetDistributionPublicGpgKey201JSONResponse",

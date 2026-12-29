@@ -26,6 +26,7 @@ import (
 	nimmodelhttp "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nimmodel/http"
 	"github.com/weaveplatform/artifactweave/internal/configuration"
 	"github.com/weaveplatform/artifactweave/internal/evidence"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
 	"github.com/weaveplatform/artifactweave/internal/federation"
 	"github.com/weaveplatform/artifactweave/internal/federation/adapters/pushhttp"
 	"github.com/weaveplatform/artifactweave/internal/notifications"
@@ -126,6 +127,9 @@ type moduleStore interface {
 // builds them over.
 type moduleDeps struct {
 	revocation *revocation.Set
+	// trustRoots are the Sigstore trust roots of evidence.trusted_root_file,
+	// nil when the key is unset.
+	trustRoots *attest.Roots
 	meters     metric.MeterProvider
 	telemetry  *observe.Telemetry
 	store      moduleStore
@@ -314,6 +318,7 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	}
 	evd, err := evidence.New(evidence.Deps{
 		Store: d.store, Access: accessAPI, Repositories: artifactsAPI.Repositories,
+		TrustRoots: d.trustRoots,
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("evidence: %w", err)

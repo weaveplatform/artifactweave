@@ -114,7 +114,7 @@ and https://docs.jfrog.com/integrations/docs/deprecated-jfrog-apis.
 | POST | `/api/v2/repositories/{repo}/keyPairs/promote` | 200 | admin only; the secondary pair becomes the primary one and the secondary is cleared, in one update. `Secondary Key Pair of repo '<repo>' promoted.` 400 without a secondary pair, 404 for an unknown repository |
 | DELETE | `/api/v2/repositories/{repo}/keyPairs/primary`, `.../secondary`, `.../{keyName}` | 200 | admin only; clears the slot, or each slot that names the pair, and keeps the pair. `Primary Key Pair of repo '<repo>' deleted successfully.` 404 when nothing is set to clear |
 | GET | `/api/v2/repositories/{repo}/keyPairs/primary/public`, `.../secondary/public` | 200 | `text/plain`, the public key alone; needs Read on the repository, unlike `/api/security/keypair/public/repositories/{repo}`. 404 when the slot is not set; the instance GPG key never stands in |
-| POST | `/api/security/keys/trusted` | **201** | distribution public keys; GET returns `{"keys":[{kid,alias,fingerprint,key,issued_on,issued_by,valid_until}]}`; DELETE `.../{key_id}` 204 or 200 |
+| POST | `/api/security/keys/trusted` | **201** | trusted public keys: OpenPGP for release bundles, and RSA, ECDSA (P-256, P-384, P-521) or Ed25519 in PEM for evidence ([research 46](46-evidence.md)); GET returns `{"keys":[{kid,alias,type,fingerprint,key,issued_on,issued_by,valid_until}]}`, `type` one of `GPG`, `RSA`, `ECDSA`, `Ed25519`; DELETE `.../{key_id}` 204 or 200 |
 | POST | `/api/system/encrypt`, `/api/system/decrypt` | 200 | `DONE` |
 | GET | `/api/system/service_id` | 200 | `jfrt@<uuid>`, `text/plain` |
 

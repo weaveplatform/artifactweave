@@ -79,6 +79,11 @@
 //
 // # Status
 //
+// P23 SIG-03 (#2766) adds the evidence section and its one key,
+// evidence.trusted_root_file (evidence.go; research 46, "Sigstore bundles").
+// The path is not opened here: app reads the file at start.
+// TestUnitEvidenceConfig covers it.
+//
 // P22 LIFE-01a (#2689) adds the scim section and its one key,
 // scim.sign_in_provider (scim.go; research 45, "First sign-in of a
 // provisioned user"). TestUnitSCIMSignInProviderValidation covers it.

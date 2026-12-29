@@ -7,6 +7,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	evidencehttp "github.com/weaveplatform/artifactweave/internal/evidence/adapters/http"
 	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/port"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/reader"
@@ -29,6 +30,10 @@ type Deps struct {
 	// Repositories gives a subject's repository its class, by which a
 	// permission target can cover it.
 	Repositories artifactsapi.Repositories
+	// TrustRoots are the Sigstore trust roots a certificate-signed bundle is
+	// verified against, read by app from evidence.trusted_root_file at start.
+	// Nil is no roots: no such bundle verifies.
+	TrustRoots *attest.Roots
 }
 
 var (

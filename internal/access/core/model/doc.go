@@ -47,7 +47,8 @@
 //   - Token, Revocable, Subject and ParseSubject with the sentinel
 //     ErrInvalidSubject, the token defaults and
 //     TokenPurposeEncryptedPassword.
-//   - TrustedKey; SigningKey, an access token signing key; and
+//   - TrustedKey, whose Type no store holds; SigningKey, an access token
+//     signing key; and
 //     BundleSigningKey, a release bundle signing key, stored apart.
 //   - FoldUsername, SameUsername and FoldUsernames, the user name rule, and
 //     FoldUserGrants with Resource.FoldGrants and Permission.FoldGrants, its

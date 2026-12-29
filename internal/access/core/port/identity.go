@@ -290,6 +290,10 @@ type KeyStore interface {
 	EnsureTrustedKey(ctx context.Context, k model.TrustedKey) (model.TrustedKey, bool, error)
 	// TrustedKey returns the trusted key with kid.
 	TrustedKey(ctx context.Context, kid string) (model.TrustedKey, error)
+	// TrustedKeyByAlias returns the trusted key stored under exactly alias,
+	// compared with regard to case; kernel.ErrNotFound when there is none.
+	// A key stored without an alias is never found, by any alias.
+	TrustedKeyByAlias(ctx context.Context, alias string) (model.TrustedKey, error)
 	// TrustedKeys returns every trusted key ordered by kid.
 	TrustedKeys(ctx context.Context) ([]model.TrustedKey, error)
 	// DeleteTrustedKey removes a trusted key.

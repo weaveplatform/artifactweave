@@ -164,6 +164,8 @@ native_login:
     session_lifetime: 8h0m0s
 scim:
     sign_in_provider: ""
+evidence:
+    trusted_root_file: ""
 token:
     allow_basic_auth: false
 mfa:

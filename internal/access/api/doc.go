@@ -98,8 +98,10 @@
 //     expiry, and a registry token's lifetime.
 //   - Keys: reading key pairs and certificates.
 //   - TrustedKeys, with TrustedKey: adding, ensuring, listing and removing
-//     the public keys trusted for release bundle signatures, and verifying
-//     a detached signature against them, so no other module parses keys.
+//     the public keys an administrator trusts, verifying a detached release
+//     bundle signature against the OpenPGP ones, and finding a key by its
+//     alias with the public key it holds, for the evidence module, so no
+//     other module parses keys.
 //   - BundleSigningKeys, with BundleSigningKey and its HasPassphrase: the
 //     OpenPGP keys that sign release bundle manifests, kept apart from the
 //     token signing keys. Add checks the key material and derives the
@@ -237,6 +239,7 @@
 // P15 KEY-01 (#2080) adds trusted_keys.go: TrustedKeys and TrustedKey, with
 // the API's TrustedKeys field, which KEY-04 (#2096) writes propagated keys
 // through and DIST-03 (#2095) verifies received manifests through.
+// P23 SIG-02 (#2765) adds TrustedKey.Type and TrustedKeys.ByAlias.
 // P15 RB-09 (#2091) adds destinations.go: DestinationPermissions (with
 // Covers), DestinationPermission, Destination and its Matches, NarrowedToken
 // (the token-mint narrowing rule, for a module that may not read a

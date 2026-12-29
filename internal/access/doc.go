@@ -157,8 +157,8 @@
 //     Restrictions, through API and the store-only constructors, return the
 //     store's answers and its errors as it gave them.
 //   - TestUnitTrustedKeysBinding: API().TrustedKeys and TrustedKeysOf
-//     add, ensure, list, verify and delete over the store, with the
-//     contract's sentinels.
+//     add, ensure, list, find by alias, verify and delete over the store,
+//     with the contract's sentinels and each key's type.
 //   - TestUnitBundleSigningKeysBinding, TestUnitBundleSigningKeysRefuse,
 //     TestUnitBundleSigningKeyJSON, TestUnitBundleSigningKeysAddRollsBack:
 //     API().BundleSigningKeys and BundleSigningKeysOf add, default, rename
