@@ -57,6 +57,9 @@ var pypiMatrixPart = matrixPart{
 			row(pypiFileHead, local+pypiWheelPath, "", reads, 200),
 			row(pypiMetadata, local+pypiWheelPath+".metadata", "", reads, 200),
 			row(pypiMetadataHead, local+pypiWheelPath+".metadata", "", reads, 200),
+			// A local file has no provenance, which only its reader is told.
+			row(pypiProvenance, local+"integrity/"+pypiWheelPath+"/provenance", "", reads, 404),
+			row(pypiProvenanceHead, local+"integrity/"+pypiWheelPath+"/provenance", "", reads, 404),
 		}
 		for _, r := range rows {
 			if r.method() != http.MethodGet && r.method() != http.MethodHead {
@@ -64,7 +67,7 @@ var pypiMatrixPart = matrixPart{
 			}
 			r.path = strings.Replace(r.path, "/pypi-local/", "/pypi-virtual/", 1)
 			switch r.route {
-			case pypiFile, pypiFileHead, pypiMetadata, pypiMetadataHead:
+			case pypiFile, pypiFileHead, pypiMetadata, pypiMetadataHead, pypiProvenance, pypiProvenanceHead:
 				r.who = func(p matrixPrincipal) int {
 					if status := anyone(p); status != 0 {
 						return status

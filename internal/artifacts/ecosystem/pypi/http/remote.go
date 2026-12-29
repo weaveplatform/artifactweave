@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -135,6 +136,7 @@ func (h handler) remoteProject(w http.ResponseWriter, r *http.Request, name stri
 		return
 	}
 	fenceRemote(&result, paths)
+	advertiseProvenance(files, repoBase(r))
 	if h.json(r) {
 		h.serveRemote(
 			w,
@@ -145,7 +147,7 @@ func (h handler) remoteProject(w http.ResponseWriter, r *http.Request, name stri
 		)
 		return
 	}
-	h.serveRemote(w, r, result, htmlType, remoteHTML(files, repoBase(r), h.format.CoreMetadata))
+	h.serveRemote(w, r, result, htmlType, remoteHTML(index, files, repoBase(r), h.format.CoreMetadata))
 }
 
 func remoteProjectJSON(index remoteIndex, files []remoteFile, name, base string, core bool) []byte {
@@ -184,7 +186,12 @@ func remoteProjectJSON(index remoteIndex, files []remoteFile, name, base string,
 		if v, ok := f.attrs["data-gpg-sig"]; ok {
 			d["gpg-sig"] = encode(v == "true")
 		}
+		// Never the upstream's own URL, which would send the client past this
+		// server.
 		delete(d, "provenance")
+		if f.provenanceLink != "" {
+			d["provenance"] = encode(f.provenanceLink)
+		}
 		if core && f.hasCoreMetadata {
 			var v any = true
 			if len(f.metadata) > 0 {
@@ -202,7 +209,20 @@ func remoteProjectJSON(index remoteIndex, files []remoteFile, name, base string,
 		}
 	}
 	doc["files"], doc["versions"] = encode(out), encode(versions)
+	if version := provenanceVersion(files, index.version); version != "" {
+		doc["meta"] = metaWithVersion(doc["meta"], version)
+	}
 	return encode(doc)
+}
+
+// metaWithVersion is a page's meta object with version as its api-version
+// and its other members, such as PEP 708's tracks, kept.
+func metaWithVersion(raw json.RawMessage, version string) json.RawMessage {
+	members := remoteDoc{}
+	// Every page's meta was read as an object before it got here.
+	_ = json.Unmarshal(raw, &members)
+	members["api-version"] = encode(version)
+	return encode(members)
 }
 
 func (h handler) remoteList(w http.ResponseWriter, r *http.Request) {
@@ -357,6 +377,20 @@ func (h handler) remoteArtifact(r *http.Request, p pkgroute.Path) (source.Result
 	return source.Result{}, notFound(r)
 }
 
+// filePolicyPath is the path the remote's download policy is checked at for
+// f and every document about it (remoteFileResource), or "" when f's
+// upstream URL gives no item path.
+func filePolicyPath(f remoteFile) string {
+	u, err := url.Parse(f.target)
+	if err != nil {
+		return ""
+	}
+	if path := strings.Trim(u.Path, "/"); itemPath(path) {
+		return path
+	}
+	return ""
+}
+
 // remoteFileResource is the read of path, f or, after suffix, its core
 // metadata or signature. The remote's download policy is checked at the
 // path 7.x caches f at, its upstream URL's path, which for PyPI.org is
@@ -378,9 +412,7 @@ func (h handler) remoteFileResource(
 	resource.Variant = "pypi-dist-v2:" + string(encode(f.hashes))
 	resource.Checksums = checksumPins(f.hashes)
 	resource.Validate = f.validateArtifact
-	if u, err := url.Parse(f.target); err == nil && itemPath(strings.Trim(u.Path, "/")) {
-		resource.PolicyPath = strings.Trim(u.Path, "/")
-	}
+	resource.PolicyPath = filePolicyPath(f)
 	if suffix == "" {
 		return resource, f.hashes, nil
 	}

@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-28T06:18:59.197492Z",
-  "pages": 1022,
+  "generated_at": "2026-12-29T05:22:18.616257Z",
+  "pages": 1024,
   "schemas": [
     {
       "family": "administration-jfrog-artifactory-import-export-api",
@@ -20908,6 +20908,20 @@
     },
     {
       "family": "security-jfrog-curation-api",
+      "name": "AuthenticationConfig",
+      "type": "object",
+      "fields": [
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "required": true
+        }
+      ],
+      "variants": 1,
+      "used_by": 3
+    },
+    {
+      "family": "security-jfrog-curation-api",
       "name": "CVSAuditEvent",
       "type": "object",
       "fields": [
@@ -21497,6 +21511,11 @@
       "name": "PackageRerouteFullConfig",
       "type": "object",
       "fields": [
+        {
+          "name": "authentication",
+          "type": "object",
+          "ref": "AuthenticationConfig"
+        },
         {
           "name": "registries",
           "type": "object",
@@ -67566,6 +67585,26 @@
       }
     },
     {
+      "key": "GET /artifactory/api/package-reroute/config/authentication",
+      "family": "security-jfrog-curation-api",
+      "tag": "Package Reroute Config",
+      "id": "getAuthenticationConfig",
+      "method": "GET",
+      "path": "/artifactory/api/package-reroute/config/authentication",
+      "source": "https://docs.jfrog.com/security/reference/getauthenticationconfig.md",
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "AuthenticationConfig"
+          }
+        ],
+        "401": null,
+        "403": null,
+        "407": null
+      }
+    },
+    {
       "key": "GET /artifactory/api/package-reroute/config/{}",
       "family": "security-jfrog-curation-api",
       "tag": "Package Reroute Config",
@@ -68447,6 +68486,35 @@
       }
     },
     {
+      "key": "PUT /artifactory/api/package-reroute/config/authentication",
+      "family": "security-jfrog-curation-api",
+      "tag": "Package Reroute Config",
+      "id": "updateAuthenticationConfig",
+      "method": "PUT",
+      "path": "/artifactory/api/package-reroute/config/authentication",
+      "source": "https://docs.jfrog.com/security/reference/updateauthenticationconfig.md",
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "AuthenticationConfig"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "AuthenticationConfig"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
+        "407": null,
+        "409": null,
+        "500": null
+      }
+    },
+    {
       "key": "PUT /artifactory/api/package-reroute/config/{}",
       "family": "security-jfrog-curation-api",
       "tag": "Package Reroute Config",
@@ -68491,9 +68559,7 @@
         "403": null,
         "407": null,
         "409": null,
-        "422": null,
-        "500": null,
-        "503": null
+        "500": null
       }
     },
     {
