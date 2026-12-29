@@ -305,6 +305,7 @@
       "gc_metrics_test.go",
       "idempotency_test.go",
       "items_test.go",
+      "lead_file_test.go",
       "project_sources_test.go",
       "property_gate_test.go",
       "publication_test.go",
