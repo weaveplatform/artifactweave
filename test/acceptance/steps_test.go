@@ -141,6 +141,9 @@ type world struct {
 	// tlsCA the certificate of the scenario's TLS front, if it has one.
 	goOutboundProxy *fakeupstream.Server
 	goProxy, tlsCA  string
+	// goSumDB is the checksum database the go command verifies modules
+	// with, or nil for none.
+	goSumDB         *goSumDBFixture
 	p2Repo, p2Front string
 	// chefImage, nixImage, puppetImage, npmImage, mavenImage, pythonImage and dotnetImage
 	// are the client images the scenario chose with "the <client> client can reach

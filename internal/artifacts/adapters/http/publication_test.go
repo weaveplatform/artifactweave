@@ -88,7 +88,7 @@ func TestAccProjectPublicationRechecksRolesGroupsAndOwnershipAfterStreaming(t *t
 				payload, storedPath := "payload", "nested/file.bin"
 				requestPath := "/artifactory/libs/" + storedPath
 				if kind == repo.Go {
-					pkgroute.Mount(router, service.ProtocolOptions(), golanghttp.Protocol())
+					pkgroute.Mount(router, service.ProtocolOptions(), golanghttp.Protocol(golanghttp.Options{}))
 					payload, storedPath = `{"Version":"v1.0.0","Time":"2026-11-20T00:00:00Z"}`, "example.com/module/@v/v1.0.0.info"
 					requestPath = "/artifactory/api/go/libs/" + storedPath
 				}
@@ -178,7 +178,7 @@ func TestAccDeployRechecksCurrentAuthorityAfterClientStreaming(t *testing.T) {
 			payload, storedPath := "payload", "nested/file.bin"
 			requestPath := "/artifactory/libs/" + storedPath
 			if tc.kind == repo.Go {
-				pkgroute.Mount(router, service.ProtocolOptions(), golanghttp.Protocol())
+				pkgroute.Mount(router, service.ProtocolOptions(), golanghttp.Protocol(golanghttp.Options{}))
 				payload = `{"Version":"v1.0.0","Time":"2026-11-20T00:00:00Z"}`
 				storedPath = "example.com/module/@v/v1.0.0.info"
 				requestPath = "/artifactory/api/go/libs/" + storedPath
