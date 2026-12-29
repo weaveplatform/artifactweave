@@ -403,6 +403,16 @@ var generatedRoutes = map[string]bool{
 	"POST /artifactory/api/system/encrypt": true,
 	"POST /artifactory/api/system/decrypt": true,
 
+	"POST /artifactory/api/v2/repositories/{repoName}/keyPairs":                 true,
+	"POST /artifactory/api/v2/repositories/{repoName}/keyPairs/primary":         true,
+	"POST /artifactory/api/v2/repositories/{repoName}/keyPairs/secondary":       true,
+	"POST /artifactory/api/v2/repositories/{repoName}/keyPairs/promote":         true,
+	"DELETE /artifactory/api/v2/repositories/{repoName}/keyPairs/primary":       true,
+	"DELETE /artifactory/api/v2/repositories/{repoName}/keyPairs/secondary":     true,
+	"DELETE /artifactory/api/v2/repositories/{repoName}/keyPairs/{keyName}":     true,
+	"GET /artifactory/api/v2/repositories/{repoName}/keyPairs/primary/public":   true,
+	"GET /artifactory/api/v2/repositories/{repoName}/keyPairs/secondary/public": true,
+
 	"GET /access/api/v1/environments":                                         true,
 	"POST /access/api/v1/environments":                                        true,
 	"DELETE /access/api/v1/environments/{environmentName}":                    true,
@@ -606,7 +616,9 @@ func TestAccUnimplementedOperationsAnswer501(t *testing.T) {
 	h := statusFixture(t, false)
 	admin := basic("admin", "pw")["Authorization"]
 	stubbed := stubbedHandwritten(t)
-	checked := 0
+	// Every operation counts, served or not: the unimplemented ones run out as
+	// phases land.
+	specified := 0
 	for _, name := range specFiles {
 		doc := loadSpec(t, name)
 		prefix := doc.Servers[0].URL
@@ -618,6 +630,7 @@ func TestAccUnimplementedOperationsAnswer501(t *testing.T) {
 		}
 		for path, item := range doc.Paths.Map() {
 			for method, op := range item.Operations() {
+				specified++
 				key := method + " " + prefix + path
 				if implemented[key] {
 					continue
@@ -675,7 +688,6 @@ func TestAccUnimplementedOperationsAnswer501(t *testing.T) {
 					}
 					continue
 				}
-				checked++
 				if rec.Code != http.StatusNotImplemented {
 					t.Errorf("%s: status %d, body %s", key, rec.Code, rec.Body.String())
 					continue
@@ -690,8 +702,8 @@ func TestAccUnimplementedOperationsAnswer501(t *testing.T) {
 			}
 		}
 	}
-	if checked < 100 {
-		t.Fatalf("only %d unimplemented operations checked; the specs look truncated", checked)
+	if specified < 700 {
+		t.Fatalf("only %d operations specified; the specs look truncated", specified)
 	}
 }
 
