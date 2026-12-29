@@ -475,8 +475,9 @@ func TestAccPrepareRefusesLaterPhases(t *testing.T) {
 // stands for the subject is answered, byte for byte, what the same
 // request was answered before the subject existed, for an artifact, a
 // package version, a build and an attachment; so the answer tells no
-// caller whether a file it may not read is there. Rights in the other
-// section of a permission do not count.
+// caller whether a file it may not read is there. An attachment the
+// caller may not read is also answered as a readable one with another
+// digest. Rights in the other section of a permission do not count.
 func TestAccPrepareHidesUnreadable(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		w := newFileWorld(t, st)
@@ -530,6 +531,16 @@ func TestAccPrepareHidesUnreadable(t *testing.T) {
 		for i, q := range questions {
 			if got := ask(q); got != missing[i] {
 				t.Errorf("%s the caller may not read: %+v; before it existed: %+v", q.name, got, missing[i])
+			}
+		}
+		// An attachment the caller may not read is answered as one the
+		// caller may read whose digest is not the request's.
+		w.put("libs-local/"+reportPath, reportContent)
+		wrongDigest := ask(question{user: "alice", body: prepareBody(artifactSubject,
+			`,"attachments":[{"repository":"libs-local","path":"`+reportPath+`","sha256":"`+sha256Hex("else")+`"}]`)})
+		for _, body := range []string{attached, withDigest} {
+			if got := ask(question{user: "alice", body: body}); got != wrongDigest || got.status != http.StatusBadRequest {
+				t.Errorf("an attachment the caller may not read: %+v; one with another digest: %+v", got, wrongDigest)
 			}
 		}
 		// Each is there: a caller who may read it is answered.
