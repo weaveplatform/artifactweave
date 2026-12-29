@@ -140,6 +140,10 @@
 // evidence module's reads of the files evidence is about and its writes
 // below a repository's .evidence folder, which no client request writes.
 // EVD-02 (#2770) binds LeadFiles (bind_lead_files.go) over core/leadfile.
+// EVD-01 (#2767) adds LockSubject to that binding, the subject read that
+// holds the file's row lock for a create's transaction, and
+// EvidenceFilesOver, the same binding over a store, a blob store and the
+// formats alone, for a router built without the module.
 //
 // DRIFT-03d (#2703) moved the root's rules into core: the caller authority,
 // the remote reads' fences and the remote policy key to
@@ -177,7 +181,8 @@
 //     conflicting; TestUnitEvidenceFilesFeedAndEvents, a port write heard
 //     by the item feed and by no event subscriber; and
 //     TestAccEvidenceFilesLocate, a virtual repository's file found in its
-//     local or federated member and refused in a remote's cache.
+//     local or federated member and refused in a remote's cache, and the
+//     same file read under its lock.
 //   - app's tests start the module through OpenRuntime, and the remote
 //     suites under test/server/artifacts read remote content through it.
 package artifacts

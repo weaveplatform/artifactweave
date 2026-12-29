@@ -146,10 +146,10 @@ type EvidenceView struct {
 	// Attachments Optional within this object. Files attached to the evidence; empty when there are none, and at most one.
 	Attachments *[]AttachmentView `json:"attachments,omitempty"`
 
-	// CreatedAt Optional within this object. Time the evidence was created, as the signed statement gives it; RFC 3339.
+	// CreatedAt Optional within this object. Server-owned. Time the server stored the evidence; RFC 3339. The statement's own `createdAt` is a claim that stays in the document.
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 
-	// CreatedBy Optional within this object. Name of the user or server that created the evidence, as the signed statement gives it.
+	// CreatedBy Optional within this object. Server-owned. Name of the user who posted the evidence. The statement's own `createdBy` is a claim that stays in the document.
 	CreatedBy *string `json:"created_by,omitempty"`
 
 	// Id Optional within this object. Server-owned. Identifier of the evidence, 64 hexadecimal characters.
@@ -206,7 +206,7 @@ type EvidenceView struct {
 	// Uri Optional within this object. Server-owned. Repository key and path of the evidence document.
 	Uri *string `json:"uri,omitempty"`
 
-	// Verified Optional within this object. Server-owned. Whether the signature was verified against trust an administrator configured when the evidence was created.
+	// Verified Optional within this object. Server-owned. Whether the signature was verified against trust an administrator configured when the evidence was created. Evidence whose signature does not verify is stored and returned with `false`.
 	Verified *bool `json:"verified,omitempty"`
 }
 
@@ -1058,7 +1058,7 @@ type GetEvidenceServiceConfigResponse struct {
 		// EvidenceFileSizeLimitMb Required within this object. Largest evidence request body accepted, in mebibytes.
 		EvidenceFileSizeLimitMb int `json:"evidence_file_size_limit_mb"`
 
-		// ExternalEvidenceCollectionSupported Required within this object. Whether a client may upload evidence that another system collected. `false` while evidence cannot be created.
+		// ExternalEvidenceCollectionSupported Required within this object. Whether a client may upload evidence that another system collected; `true` where evidence can be created.
 		ExternalEvidenceCollectionSupported bool `json:"external_evidence_collection_supported"`
 
 		// IsSaas Required within this object. Whether the service is a hosted one; always `false`.
@@ -1081,7 +1081,7 @@ func (r GetEvidenceServiceConfigResponse) GetJSON200() *struct {
 	// EvidenceFileSizeLimitMb Required within this object. Largest evidence request body accepted, in mebibytes.
 	EvidenceFileSizeLimitMb int `json:"evidence_file_size_limit_mb"`
 
-	// ExternalEvidenceCollectionSupported Required within this object. Whether a client may upload evidence that another system collected. `false` while evidence cannot be created.
+	// ExternalEvidenceCollectionSupported Required within this object. Whether a client may upload evidence that another system collected; `true` where evidence can be created.
 	ExternalEvidenceCollectionSupported bool `json:"external_evidence_collection_supported"`
 
 	// IsSaas Required within this object. Whether the service is a hosted one; always `false`.
@@ -1619,7 +1619,7 @@ func ParseGetEvidenceServiceConfigResponse(rsp *http.Response) (*GetEvidenceServ
 			// EvidenceFileSizeLimitMb Required within this object. Largest evidence request body accepted, in mebibytes.
 			EvidenceFileSizeLimitMb int `json:"evidence_file_size_limit_mb"`
 
-			// ExternalEvidenceCollectionSupported Required within this object. Whether a client may upload evidence that another system collected. `false` while evidence cannot be created.
+			// ExternalEvidenceCollectionSupported Required within this object. Whether a client may upload evidence that another system collected; `true` where evidence can be created.
 			ExternalEvidenceCollectionSupported bool `json:"external_evidence_collection_supported"`
 
 			// IsSaas Required within this object. Whether the service is a hosted one; always `false`.

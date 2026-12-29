@@ -83,6 +83,13 @@ Errors have the shape `{"errors":[{"message":"…"}]}`, with no `status` member.
 artifactweave serves the first two rows (FND-01). It answers the version `7.1791.0`, as
 captured, and `is_saas: false`, because it is not the hosted service.
 
+It serves the read by subject and the create for a file (EVD-01). `config/` then answers
+`external_evidence_collection_supported: true`: the captured `false` came from the trial's
+licence, and setup-jfrog-cli reads the member to decide whether to upload GitHub
+attestations. The read answers for the file's content as it is now, so evidence of
+overwritten content is hidden until that content returns to the path. The create's answers
+that no capture gives are in the register below.
+
 ## Prepare
 
 `POST /evidence/api/v1/evidence/prepare` works on the Enterprise licence. **Captured:**
@@ -384,6 +391,22 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | OCI bundle | 400: the format is not published | [I] |
 | Unknown envelope members | Ignored | [I] |
 | Several signatures | One that verifies is enough | [I] |
+| Create: server-owned fields | `created_by` is the caller and `created_at` the server's clock. The statement's `createdBy` and `createdAt` are claims, kept in the document and not in the record | [I] |
+| Create: subject type | `build` for a file in a build-info repository, judged in the build section of a permission; `artifact` for every other file | [I] |
+| Create: not a file | 400 `<repo>/<path> is not a file evidence can be attached to` for a folder, a path inside `.evidence` and a file only a remote repository's cache holds. 400 for any path of a remote repository | [I] |
+| Create: virtual repository | The first local or federated member that holds the file is asked for the permission and stores the evidence. A file no member holds and one the caller may not read both answer 404 `File not found: <virtual>/<path>`; Read without Annotate answers 403 | The 404's text: captured for `prepare`. The rest: [I] |
+| Create: refusals | 403 `Forbidden` before the file is looked up in a local or federated repository; 401 for the anonymous user. 403 `Evidence cannot be changed on an edge node` on an edge node, before anything else | [I] |
+| Create: digest | 400 when the statement's `sha256` is not the file's, also when the file is overwritten while the request runs. A subject replaced by another file each of the three times the create reads it answers 409 | [I] |
+| Create: 412 and 413 | 412 is never answered: attachments are always supported. 413 for a body over 16 MiB (R18) | Statuses: [deployEvidence](https://docs.jfrog.com/governance/reference/deployevidence). Limit: [I] |
+| Create: file name taken | Two different documents with the same millisecond and the same first 8 hexadecimal characters: the later one is named with the next free millisecond. Its `created_at` is not changed | [I] |
+| Attachment path | `attachments/<sha256>-<first 32 hex of it>-<file name>`. JFrog's example has this form and does not say what its 64 characters are; here they are the attachment's SHA-256, so a path names one content, and two documents of a subject that bring the same file share it | Form: [create evidence using REST APIs](https://docs.jfrog.com/governance/docs/create-evidence-using-rest-apis). The 64: [I] |
+| Attachment name and type | Those of the statement's entry with the attachment's digest. A statement that lists attachments and none with that digest is 400. A statement that lists none gives the source file's name and no type. A statement that lists attachments while the request brings none is stored without them | [I] |
+| Attachment refusals | One 400 text for a file that does not exist, one the caller may not read and one with another digest, so the answer discloses nothing about a file. More than one attachment is 400 | [I] |
+| Verdict of several failing signatures | The reason and alias of the one that came furthest: `signature_mismatch`, then `unsupported_key`, `unknown_key`, `no_key_id`; the first in the document on a tie. An OpenPGP trusted key is `unsupported_key` | [I] |
+| Bundle verdict before SIG-04 | `unchecked` with the reason `bundle_unchecked`; `signing_key.alias` is the hint the bundle gives its key | [I] |
+| Evidence file properties | `evidence.subject` (the subject's path), `evidence.record` and `evidence.verdict` (JSON) on the evidence file, and `evidence.subject` on an attachment: the facts the record is rebuilt from. `evidence.revocation` is written by a revocation. No client writes them | [I] |
+| Read by subject: no file | 200 with an empty list for a readable path with no file or a folder, for a virtual repository when no member holds the file or the caller may not read it there, and for a remote repository. 403 without Read on the path in a local or federated repository, whether or not a file is there | The empty list: captured. The rest: [I] |
+| Read by subject: path | A path that is no repository key and path is 400. `include_revoked` that is no boolean is 400 | [I] |
 | `config/` without credentials | 401, with anonymous access on or off. Only the answer without credentials was captured | [I] |
 | Trusted key fingerprint | For a PEM key (RSA, ECDSA, Ed25519): the SHA-256, in hexadecimal, of its DER SubjectPublicKeyInfo. 7.x's was hidden by the licence | [I] |
 | Trusted key `type` | `GPG`, `RSA`, `ECDSA` or `Ed25519`, the spellings of the key pair API. 7.x's values were hidden by the licence; only the member name is known | Member: `jfrog-client-go` `artifactory/services/trustedkeys.go`. Values: [I] |

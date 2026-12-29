@@ -221,11 +221,13 @@ func allBodyRoutes() map[string]bodyRoute {
 		}
 		rows[method+" /artifactory/api/terraform/*"] = packageWildcard(unsupportedMethod, "terraform", nil)
 	}
-	// Evidence's creates and deletes are 501 stubs outside the management
-	// group until EVD-01, EVD-05 and EVD-06 serve them; a create then
-	// brings its own bound, evidencehttp.FileSizeLimitMB.
+	// Evidence's creates and deletes are outside the management group. The
+	// create for a file brings its own bound, evidencehttp.FileSizeLimitMB;
+	// the others are 501 stubs until EVD-05 and EVD-06 serve them.
+	for _, route := range []string{"POST /evidence/api/v1/subject/{subjectRepoPath}", "POST /evidence/api/v1/subject/*"} {
+		rows[route] = boundedBody("evidencehttp.FileSizeLimitMB", "test/server/evidence", "TestAccEvidenceBodyLimit")
+	}
 	for _, route := range []string{
-		"POST /evidence/api/v1/subject/{subjectRepoPath}", "POST /evidence/api/v1/subject/*",
 		"POST /evidence/api/v1/entity/{type}/{id}", "POST /evidence/api/v1/entity/{type}/*",
 		"DELETE /evidence/api/v1/evidence/{selector}", "DELETE /evidence/api/v1/evidence/*",
 		"DELETE /evidence/api/v1/entity/{type}/{id}/{evidenceName}", "DELETE /evidence/api/v1/entity/{type}/{id}/*",

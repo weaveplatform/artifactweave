@@ -1,5 +1,5 @@
-// Package evidencehttp serves the evidence endpoints: now the service
-// version and the configuration.
+// Package evidencehttp serves the evidence endpoints: the service version,
+// the configuration, the create for a file and the read by subject.
 //
 // # Role
 //
@@ -9,7 +9,9 @@
 // # Inputs
 //
 // Requests through the generated strict server in platform/gen/evidence,
-// with the caller's principal in the context.
+// and, for the operations whose path parameter spans segments, requests
+// routed by RegisterRoutes, with the caller's principal and permission
+// decider in the context. The module's core/service, which decides them.
 //
 // # Outputs
 //
@@ -18,7 +20,8 @@
 // VersionRequest, the one request the router's authentication skips, and
 // SlashCollections, the trailing-slash spelling the router maps to the
 // configuration. ServiceVersion and FileSizeLimitMB, the two constants the
-// reads answer.
+// reads answer. RegisterRoutes, which mounts the create and the read by
+// subject at the {param} and the wildcard form of their path.
 //
 // # Invariants
 //
@@ -33,8 +36,18 @@
 //   - evidence_file_size_limit_mb is FileSizeLimitMB, the constant the
 //     create operations enforce, so the limit a client is told is the limit
 //     it meets.
-//   - external_evidence_collection_supported stays false until creates are
-//     served: setup-jfrog-cli uploads GitHub attestations when it is true.
+//   - external_evidence_collection_supported is true exactly where creates
+//     are served, a module with evidence files: setup-jfrog-cli uploads
+//     GitHub attestations when it is true.
+//   - Without the service, a module built with no evidence files, the
+//     create and the read by subject answer 501 and read nothing.
+//   - A create's body is bounded by FileSizeLimitMB, not by the management
+//     limit, and refused with 413 before it is read when its declared
+//     length is larger.
+//   - The escaped and the plain spelling of a subject path name the same
+//     file: both are read from the decoded path.
+//   - Of the server's verdict a record's view carries verified and the
+//     signing key's alias, and nothing else.
 //
 // # References
 //
@@ -54,15 +67,18 @@
 //
 // # Status
 //
-// P23 FND-01 (#2761): the version and the configuration. The nine
-// documented operations answer 501 from the generated stubs and the
-// router's hand-written stubs until their own P23 tickets.
+// P23 FND-01 (#2761): the version and the configuration. EVD-01 (#2767):
+// the create for a file and the read by subject. The other documented
+// operations answer 501 from the generated stubs and the router's
+// hand-written stubs until their own P23 tickets.
 //
 // # Testing
 //
 // evidence_test.go: TestUnitEvidenceVersion, the answer, its form and the
 // request the router skips authentication for; TestUnitEvidenceConfig, the
 // refusals, the three members and the trailing-slash mapping.
-// test/server/evidence drives both through the assembled router on every
-// store.
+// subject_test.go: TestUnitSubjectRoutes, both spellings of the path and
+// the view; TestUnitSubjectRouteRefusals, the path, the query and the body
+// limit; TestUnitEvidenceView. test/server/evidence drives all of them
+// through the assembled router on every store.
 package evidencehttp

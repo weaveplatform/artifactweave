@@ -433,6 +433,32 @@ func TestAccEvidenceFilesLocate(t *testing.T) {
 			if _, err := files.Subject(ctx, "virt", "pkg/both.bin"); !errors.Is(err, kernel.ErrInvalid) {
 				t.Errorf("Subject in a virtual repository: %v, want kernel.ErrInvalid", err)
 			}
+
+			// LockSubject is Subject, inside a transaction and outside one.
+			if err := st.Tx(ctx, func(ctx context.Context) error {
+				got, err := files.LockSubject(ctx, "fed", "pkg/fed.bin")
+				if err != nil || got != inFed {
+					t.Errorf("LockSubject(fed) = %+v, %v; want %+v", got, err, inFed)
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := files.LockSubject(ctx, "libs", "pkg/both.bin"); err != nil || got != inLibs {
+				t.Errorf("LockSubject(libs) = %+v, %v; want %+v", got, err, inLibs)
+			}
+			for _, tc := range []struct {
+				repository, path string
+				want             error
+			}{
+				{"virt", "pkg/both.bin", kernel.ErrInvalid},
+				{"libs", "pkg/none.bin", kernel.ErrNotFound},
+				{"nowhere", "pkg/both.bin", kernel.ErrNotFound},
+			} {
+				if _, err := files.LockSubject(ctx, tc.repository, tc.path); !errors.Is(err, tc.want) {
+					t.Errorf("LockSubject(%s, %s): %v, want %v", tc.repository, tc.path, err, tc.want)
+				}
+			}
 		})
 	}
 }

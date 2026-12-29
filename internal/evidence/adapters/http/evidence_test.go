@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/service"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	evidencegen "github.com/weaveplatform/artifactweave/internal/platform/gen/evidence"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
@@ -61,9 +62,10 @@ func TestUnitEvidenceVersion(t *testing.T) {
 
 // TestUnitEvidenceConfig: the configuration read refuses a request without
 // a user, and the anonymous user as well, with 401, and answers every other
-// user the three members: the size limit from FileSizeLimitMB, no external
-// evidence collection until creates are served (R8), and not a hosted
-// service. The trailing-slash spelling maps to the route.
+// user the three members: the size limit from FileSizeLimitMB, external
+// evidence collection where creates are served and not where they answer
+// 501 (R8), and not a hosted service. The trailing-slash spelling maps to
+// the route.
 func TestUnitEvidenceConfig(t *testing.T) {
 	var s EvidenceAPI
 	for name, ctx := range map[string]context.Context{
@@ -77,17 +79,19 @@ func TestUnitEvidenceConfig(t *testing.T) {
 		}
 	}
 	ctx := kernel.WithPrincipal(t.Context(), kernel.Principal{Name: "reader"})
-	res, err := s.GetEvidenceServiceConfig(ctx, evidencegen.GetEvidenceServiceConfigRequestObject{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	rec := httptest.NewRecorder()
-	if err := res.VisitGetEvidenceServiceConfigResponse(rec); err != nil {
-		t.Fatal(err)
-	}
-	const want = `{"evidence_file_size_limit_mb":16,"external_evidence_collection_supported":false,"is_saas":false}`
-	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != want {
-		t.Errorf("%d %s, want 200 %s", rec.Code, rec.Body, want)
+	for supported, api := range map[string]EvidenceAPI{"false": s, "true": {Service: &service.Service{}}} {
+		res, err := api.GetEvidenceServiceConfig(ctx, evidencegen.GetEvidenceServiceConfigRequestObject{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := httptest.NewRecorder()
+		if err := res.VisitGetEvidenceServiceConfigResponse(rec); err != nil {
+			t.Fatal(err)
+		}
+		want := `{"evidence_file_size_limit_mb":16,"external_evidence_collection_supported":` + supported + `,"is_saas":false}`
+		if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != want {
+			t.Errorf("%d %s, want 200 %s", rec.Code, rec.Body, want)
+		}
 	}
 	if FileSizeLimitMB != 16 {
 		t.Errorf("FileSizeLimitMB = %d, want the 16 of ruling R18", FileSizeLimitMB)

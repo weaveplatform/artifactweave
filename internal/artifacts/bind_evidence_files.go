@@ -5,9 +5,12 @@ import (
 	"fmt"
 	"io"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 )
 
 // evidenceFiles is EvidenceFiles over the module's item service, which
@@ -15,6 +18,15 @@ import (
 type evidenceFiles struct {
 	store Store
 	items *item.Service
+}
+
+// EvidenceFilesOver returns the EvidenceFiles binding over st and blobs,
+// for the router, which may be assembled from a store without a module. It
+// is the binding API().EvidenceFiles holds, over an item service that, like
+// the module's, asks no worker gate and no edge role: the writes are the
+// server's own.
+func EvidenceFilesOver(st Store, blobs blob.Store, formats format.Registry, keys accessapi.Keys) artifactsapi.EvidenceFiles {
+	return evidenceFiles{store: st, items: &item.Service{Store: st, Blobs: blobs, Formats: formats, Keys: keys}}
 }
 
 func (e evidenceFiles) repository(ctx context.Context, key string) (repo.Config, error) {
@@ -39,6 +51,14 @@ func (e evidenceFiles) Locate(ctx context.Context, repository, path string) (art
 		return artifactsapi.EvidenceSubject{}, err
 	}
 	return e.items.LocateEvidenceSubject(ctx, c, path) //nolint:wrapcheck // the item service names the item
+}
+
+func (e evidenceFiles) LockSubject(ctx context.Context, repository, path string) (artifactsapi.EvidenceSubject, error) {
+	c, err := e.repository(ctx, repository)
+	if err != nil {
+		return artifactsapi.EvidenceSubject{}, err
+	}
+	return e.items.LockEvidenceSubject(ctx, c, path) //nolint:wrapcheck // the item service names the item
 }
 
 func (e evidenceFiles) Put(ctx context.Context, f artifactsapi.EvidenceFile) error {

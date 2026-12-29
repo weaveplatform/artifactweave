@@ -14,6 +14,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob/fs"
 	"github.com/weaveplatform/artifactweave/internal/platform/crypt"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
@@ -28,12 +29,15 @@ const (
 	versionPath = base + "/system/version"
 	configPath  = base + "/config"
 	// configBody is the whole answer: the captured members (research 46),
-	// with is_saas false because this is not the hosted service.
-	configBody = `{"evidence_file_size_limit_mb":16,"external_evidence_collection_supported":false,"is_saas":false}`
+	// with is_saas false because this is not the hosted service, and
+	// external evidence collection supported because creates are served
+	// (ruling R8); the capture's false came from the trial's licence.
+	configBody = `{"evidence_file_size_limit_mb":16,"external_evidence_collection_supported":true,"is_saas":false}`
 )
 
-// world is the production router over one store, with the seeded
-// administrator and reader, a user who holds no permission.
+// world is the production router over one store and a blob store, as
+// serve builds it, with the seeded administrator and reader, a user who
+// holds no permission.
 type world struct {
 	t     *testing.T
 	store harness.Store
@@ -50,7 +54,11 @@ func newWorld(t *testing.T, st harness.Store) world {
 	if err := st.Users().Create(t.Context(), accesstest.User{Name: "reader", PasswordHash: support.CheapHash}); err != nil {
 		t.Fatal(err)
 	}
-	return world{t: t, store: st, h: harness.Router(harness.Config{Store: st, Auth: auth})}
+	blobs, err := fs.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return world{t: t, store: st, h: harness.Router(harness.Config{Store: st, Blobs: blobs, Auth: auth})}
 }
 
 // anonymous switches anonymous access, which the router reads per request.
@@ -112,9 +120,10 @@ func messageOnly(t *testing.T, name string, rec *httptest.ResponseRecorder) {
 	}
 }
 
-// TestAccEvidenceConfig: the configuration read answers its three members
-// to every authenticated user at config and at config/, the spelling 7.x
-// was captured at, and 401 to a request without credentials whether
+// TestAccEvidenceConfig: the configuration read answers its three members,
+// external evidence collection supported among them, to every
+// authenticated user at config and at config/, the spelling 7.x was
+// captured at, and 401 to a request without credentials whether
 // anonymous access is off or on [I] (research 46, "Artifactweave
 // choices"). The service version beside it answers without credentials,
 // and with bad ones, since jf reads it before anything else.
@@ -160,7 +169,7 @@ func TestAccEvidenceConfig(t *testing.T) {
 	})
 }
 
-// TestAccEvidenceErrorShape: a 401, a 404, a 405 and a 501 below
+// TestAccEvidenceErrorShape: a 400, a 401, a 404, a 405 and a 501 below
 // /evidence/ carry {"errors":[{"message":"…"}]} and nothing else: no
 // status, which the default envelope would add, and no code, which only a
 // 503 may carry (TestUnitEvidenceProfile). The 501 is checked from a
@@ -182,8 +191,11 @@ func TestAccEvidenceErrorShape(t *testing.T) {
 			{"404 for the old prefix route", http.MethodPost, "/evidence/example", admin, false, 404},
 			{"405 for a method no operation has", http.MethodPost, versionPath, admin, false, 405},
 			{"501 from a generated stub", http.MethodGet, base + "/evidence-search", admin, false, 501},
-			{"501 from a hand-written stub", http.MethodGet, base + "/subject/libs-local/a/b.txt", admin, false, 501},
-			{"501 from a hand-written stub, escaped", http.MethodGet, base + "/subject/libs-local%2Fa%2Fb.txt", admin, false, 501},
+			{"501 from a hand-written stub", http.MethodGet, base + "/entity/artifact/libs-local/a/b.txt", admin, false, 501},
+			{"501 from a hand-written stub, escaped", http.MethodGet, base + "/entity/artifact/libs-local%2Fa%2Fb.txt", admin, false, 501},
+			{"404 from a served operation", http.MethodGet, base + "/subject/nowhere/a/b.txt", admin, false, 404},
+			{"404 from a served operation, escaped", http.MethodGet, base + "/subject/nowhere%2Fa%2Fb.txt", admin, false, 404},
+			{"400 from a served operation", http.MethodGet, base + "/subject/libs-local", admin, false, 400},
 		} {
 			w.anonymous(c.anonymous)
 			rec := support.Do(t, w.h, c.method, c.path, c.headers, "")
@@ -196,17 +208,15 @@ func TestAccEvidenceErrorShape(t *testing.T) {
 	})
 }
 
-// TestAccEvidenceStubsIgnoreRequestBody: the creates and deletes answer
-// their 501 without reading the request, at the {param} and at the
-// wildcard pattern of each. They are mounted outside the management body
+// TestAccEvidenceStubsIgnoreRequestBody: the creates and deletes that are
+// not served yet answer their 501 without reading the request, at the
+// {param} and at the wildcard pattern of each. They are mounted outside the management body
 // limit, so a stub that read its body would read it unbounded
 // (internal/app TestAccEveryBodyRouteIsBounded lists them as reading none).
 func TestAccEvidenceStubsIgnoreRequestBody(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		w := newWorld(t, st)
 		for _, c := range []struct{ method, path, pattern string }{
-			{http.MethodPost, "/subject/example", "/subject/{subjectRepoPath}"},
-			{http.MethodPost, "/subject/example/a/b.txt", "/subject/*"},
 			{http.MethodPost, "/entity/artifact/example", "/entity/{type}/{id}"},
 			{http.MethodPost, "/entity/artifact/example/a/b.txt", "/entity/{type}/*"},
 			{http.MethodDelete, "/evidence/example", "/evidence/{selector}"},

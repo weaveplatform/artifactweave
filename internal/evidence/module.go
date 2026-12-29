@@ -2,6 +2,7 @@ package evidence
 
 import (
 	"errors"
+	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -11,6 +12,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/port"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/reader"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/service"
 )
 
 // Store is the part of the metadata store the module is built over: its
@@ -30,6 +32,17 @@ type Deps struct {
 	// Repositories gives a subject's repository its class, by which a
 	// permission target can cover it.
 	Repositories artifactsapi.Repositories
+	// Files are the artifacts module's evidence files: the subjects evidence
+	// is about, and the documents and attachments below a repository's
+	// evidence folder. Nil is a module that only reads its records: the
+	// operations that need files answer 501.
+	Files artifactsapi.EvidenceFiles
+	// EdgeRole is distribution.edge_role. The files port has no edge gate,
+	// since it makes the server's own writes, so every evidence write
+	// refuses an edge node itself.
+	EdgeRole bool
+	// Now is the clock of a write; nil is time.Now.
+	Now func() time.Time
 	// TrustRoots are the Sigstore trust roots a certificate-signed bundle is
 	// verified against, read by app from evidence.trusted_root_file at start.
 	// Nil is no roots: no such bundle verifies.
@@ -59,6 +72,18 @@ func New(d Deps) (*Module, error) {
 	}
 	m := &Module{deps: d}
 	m.api.Reader = reader.Reader{Store: d.Store, Repositories: d.Repositories, Authority: m.Authority()}
+	if d.Files != nil {
+		svc := &service.Service{
+			Store: d.Store, Files: d.Files, Repositories: d.Repositories, Authority: m.Authority(),
+			Reader: m.api.Reader, EdgeRole: d.EdgeRole, Now: d.Now,
+		}
+		// Only when set: a nil contract in the interface would not be nil
+		// to the judge.
+		if d.Access.TrustedKeys != nil {
+			svc.Judge.Keys = d.Access.TrustedKeys
+		}
+		m.http.Service = svc
+	}
 	return m, nil
 }
 

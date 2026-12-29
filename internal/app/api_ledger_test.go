@@ -648,6 +648,7 @@ func apiReviewPolicy(e *apiReviewOperation) {
 	apiReviewLDAPTest(e)
 	if served {
 		apiReviewSCIM(e)
+		apiReviewEvidenceBySubject(e)
 	}
 	if served && e.OperationID == "reorderLdapSettings" {
 		e.Effects = "validate and save the complete LDAP connection order in one guarded transaction; login and group synchronization use the committed order"
@@ -697,6 +698,26 @@ func apiReviewPolicy(e *apiReviewOperation) {
 		if e.OperationID == "runPackageCleanupPolicy" {
 			e.Retry += "; optional key replays the committed integer trigger under current policy/project authority; dryRun participates in the fingerprint; unkeyed admissions remain distinct"
 		}
+	}
+}
+
+// apiReviewEvidenceBySubject states what the create for a file and the read
+// by subject do (#2767): the generic rows would say a read may update a
+// cache or statistics, which this one never does, and would not say that
+// the create's three writes are one transaction.
+func apiReviewEvidenceBySubject(e *apiReviewOperation) {
+	method, path, _ := strings.Cut(e.Route, " ")
+	if !strings.HasPrefix(path, "/evidence/api/v1/subject/") {
+		return
+	}
+	switch method {
+	case http.MethodGet, http.MethodHead:
+		e.Effects = "read of the subject's item and of the evidence records of its current content; no cache, statistics or upstream request"
+	case http.MethodPost:
+		e.Effects = "one transaction: the caller's authority read again, the subject's row locked and its digest " +
+			"compared, then the evidence file, a copied attachment and the record written together or not at all; a byte-identical " +
+			"document on the subject answers 409"
+		e.Admission += "; request body bounded by the 16 MiB evidence limit, not the management limit"
 	}
 }
 
@@ -1124,6 +1145,7 @@ var apiReviewCollected = map[string]string{
 	"GET /access/api/v1/scim/v2/ResourceTypes":                  "the list is the two resource types the server defines, User and Group, compiled into the binary; nothing is read from a store",
 	"GET /access/api/v1/scim/v2/Schemas":                        "the list is the two schema definitions the server defines, User and Group, compiled into the binary; nothing is read from a store",
 	"GET /event/api/v1/troubleshooting":                         "the stored records are read before the first byte, so that the read authorizes and a refused caller gets 401 or 403 rather than a 200 stream; they are at most 10,000, the bound the trim keeps every 30 seconds, and the answer is one JSON record per line rather than the array httpkit.StreamList writes",
+	"GET /evidence/api/v1/subject/{subjectRepoPath}":            "the list is the evidence attached to one file's current content, each record kept only if the caller may read its subject; the unknown repository's 404 and the 403 are decided before it, and 7.x documents no paging for it",
 	"GET /pfed/api/v1/jpd":                                      "the followers are read through the Grid JPD view, which collects and orders every JPD, and are then ordered by follower id; they are paired instances, bounded by pairing",
 	"GET /access/api/v1/system/federation":                      "each target is reported by its peer's Access URL, so the targets and then the paired peers are read before the first byte; targets are administrator configuration, one per paired peer at most",
 	"GET /pfed/api/v1/federations":                              "the answer is ordered by name, which the store does not index, so every federation is read before the first is written; federations are administrator configuration, a handful per controller",
@@ -1546,6 +1568,17 @@ func apiReviewPersistence(path string) (string, string, []string) {
 				"internal/artifacts/core/item/item.go",
 				"internal/artifacts/adapters/sql/content_items.go",
 			}
+		}
+	}
+	if strings.HasPrefix(path, "/evidence/api/v1/subject/") {
+		return "evidence-by-subject", "the records of one subject path and content digest, read through the subject index a page at a time, newest first, and filtered by the caller's Read on the subject", []string{
+			"internal/evidence/adapters/http/subject.go",
+			"internal/evidence/core/service/create.go",
+			"internal/evidence/core/service/read.go",
+			"internal/evidence/core/reader/reader.go",
+			"internal/evidence/adapters/sql/records.go",
+			"internal/artifacts/core/item/evidence.go",
+			"test/server/evidence/subject_test.go",
 		}
 	}
 	return "content-and-configuration", "singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim", []string{

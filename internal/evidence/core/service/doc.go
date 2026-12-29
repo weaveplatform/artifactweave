@@ -1,0 +1,78 @@
+// Package service carries out the evidence operations: storing a signed
+// document about a file and reading a file's evidence.
+//
+// # Role
+//
+// evidence module, core layer. It is where a request's repository and path
+// become a subject the caller may act on, and where a create's checks and
+// writes are ordered inside one transaction.
+//
+// # Inputs
+//
+// The request's repository key, path, query values and body, with the
+// caller's principal and permission decider in the context. The module's
+// store (core/port); the artifacts module's EvidenceFiles and repositories;
+// the authority (core/authority); the judge (core/verify); the module's
+// Reader.
+//
+// # Outputs
+//
+// Service, with Create and BySubject. A refusal a client caused is an
+// *apierror.Error with the status and the text to answer; any other error
+// is a fault of the server.
+//
+// # Invariants
+//
+//   - A create writes the evidence file, its attachment and the record in
+//     one transaction, or none of them.
+//   - Inside that transaction the caller's authority is asked again as it
+//     is now, before any other lock; then the subject is locked and its
+//     digest compared with the one the statement was checked against. A
+//     subject overwritten during the request refuses the create, and two
+//     creates for one subject run one after the other.
+//   - Nothing in the transaction relies on a statement that fails:
+//     PostgreSQL aborts a transaction at the first failure, and a nested
+//     transaction's error fails the outer one even when dropped. A
+//     duplicate document and an attachment already stored are found by
+//     reading under the subject's lock.
+//   - A byte-identical, unrevoked document on the same subject is refused
+//     with 409 (P23 ruling R6). No unique index decides it: two federation
+//     members may each accept the same document before they synchronise.
+//   - A permission refusal in a local or federated repository is given
+//     before the file is looked up, so it does not say whether the file
+//     exists. A virtual repository is never asked for a permission; its
+//     member that holds the file is, and there a file the caller may not
+//     read answers as a missing one.
+//   - A file in a build-info repository is judged, and recorded, as a
+//     build; every other file as an artifact.
+//   - The record's creator and time are the caller and the server's clock.
+//     The statement's createdBy and createdAt are claims that stay in the
+//     document.
+//   - A verdict never refuses a create (P23 ruling 61); a failure to read
+//     the trusted keys does.
+//   - An edge node refuses every write first.
+//   - A read by subject asks for the file's current digest, so evidence of
+//     overwritten content is not returned (P23 ruling 62).
+//
+// # References
+//
+//   - Research 46: docs/research/46-evidence.md, "REST reads", "Body
+//     detection", "Permissions" and "Artifactweave choices".
+//   - Decision 0006: docs/research/decisions/0006-authorization-native-permission-model.md.
+//   - https://github.com/weaveplatform/artifactweave/issues/2767
+//
+// # Status
+//
+// P23 EVD-01 (#2767): create and read by subject, for files of local,
+// federated and virtual repositories.
+//
+// # Testing
+//
+// create_test.go: TestUnitCreateStoresEvidence, the record, the file and
+// its properties; TestUnitCreateVerdicts; TestUnitCreateSubjects, every
+// class of repository and each refusal; TestUnitCreateRefusesBadDocuments;
+// TestUnitCreateAttachments; TestUnitCreateTransaction, the checks and
+// failures inside the transaction. read_test.go: TestUnitBySubject. The
+// evidence files there are a fake that does not roll back;
+// test/server/evidence proves the transaction over SQLite and PostgreSQL.
+package service

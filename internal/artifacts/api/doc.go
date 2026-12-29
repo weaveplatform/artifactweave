@@ -161,8 +161,8 @@
 // core/search's BundleQuery. BundleItems implemented P15 (RB-04, issue
 // #2083); its DeleteFolder by RB-06 (#2089), Hold and Release by
 // DIST-03 (#2095), and PruneFolder by DIST-06 (#2100). EvidenceFiles
-// implemented P23 (FND-03, issue #2763), and LeadFiles P23 (EVD-02, issue
-// #2770).
+// implemented P23 (FND-03, issue #2763), its LockSubject by EVD-01 (issue
+// #2767), and LeadFiles P23 (EVD-02, issue #2770).
 // Gate (hooks.go), the download gates, implemented P17 (HOOK-01, #2256): the
 // contract the item kit, the protocols and the registry ask before they send
 // an item, its payload types and the X-JFrog-Worker-Warning carrier; the

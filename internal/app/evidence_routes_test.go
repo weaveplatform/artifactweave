@@ -6,17 +6,20 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
-// TestAccEvidenceWildcardRoutes: each of the nine documented Evidence
-// operations answers its own 501 in the Evidence envelope, and a path that
-// names none of them answers 404 (#2761, FND-01). The prefix route that
-// answered 501 for everything below /evidence/ is gone, so a client can
-// tell an operation that is not served yet from a path that does not exist.
+// TestAccEvidenceWildcardRoutes: each documented Evidence operation that
+// is not served yet answers its own 501 in the Evidence envelope, and a
+// path that names none of them answers 404 (#2761, FND-01). The prefix
+// route that answered 501 for everything below /evidence/ is gone, so a
+// client can tell an operation that is not served yet from a path that
+// does not exist.
 //
 // A subject path, a selector and an entity id hold slashes, which a chi
 // {param} does not match: the escaped spelling routes to the {param}
 // pattern and the unescaped one to the wildcard beside it, and both must
-// reach the same operation. The stub names its operation in the message,
-// so no other route's 501 passes for it.
+// reach the same operation. A stub names its operation in the message, so
+// no other route's 501 passes for it; the create for a file and the read
+// by subject, which are served (#2767, EVD-01), give both spellings the
+// same answer about the same file.
 func TestAccEvidenceWildcardRoutes(t *testing.T) {
 	h := statusFixture(t, false)
 	const (
@@ -31,11 +34,12 @@ func TestAccEvidenceWildcardRoutes(t *testing.T) {
 		status                   int
 		message                  string
 	}{
-		{"deployEvidence, one segment", "POST", "/subject/libs-local", "{}", 501, handwritten("POST", "/subject/{subjectRepoPath}")},
-		{"deployEvidence, escaped", "POST", "/subject/libs-local%2Fa%2Fb%2Fc.txt", "{}", 501, handwritten("POST", "/subject/{subjectRepoPath}")},
-		{"deployEvidence, unescaped", "POST", "/subject/libs-local/a/b/c.txt", "{}", 501, handwritten("POST", "/subject/{subjectRepoPath}")},
-		{"getEvidenceBySubject, escaped", "GET", "/subject/libs-local%2Fa%2Fb%2Fc.txt", "", 501, handwritten("GET", "/subject/{subjectRepoPath}")},
-		{"getEvidenceBySubject, unescaped", "GET", "/subject/libs-local/a/b/c.txt", "", 501, handwritten("GET", "/subject/{subjectRepoPath}")},
+		{"deployEvidence, one segment", "POST", "/subject/libs-local", "{}", 400, "the path is not a repository key and a path"},
+		{"deployEvidence, escaped", "POST", "/subject/libs-local%2Fa%2Fb%2Fc.txt", "{}", 404, "File not found: libs-local/a/b/c.txt"},
+		{"deployEvidence, unescaped", "POST", "/subject/libs-local/a/b/c.txt", "{}", 404, "File not found: libs-local/a/b/c.txt"},
+		{"getEvidenceBySubject, one segment", "GET", "/subject/libs-local", "", 400, "the path is not a repository key and a path"},
+		{"getEvidenceBySubject, escaped", "GET", "/subject/no-such-repo%2Fa%2Fb%2Fc.txt", "", 404, "Repository no-such-repo not found"},
+		{"getEvidenceBySubject, unescaped", "GET", "/subject/no-such-repo/a/b/c.txt", "", 404, "Repository no-such-repo not found"},
 		{"prepareEvidence", "POST", "/evidence/prepare", "{}", 501, generated},
 		{"getEvidenceById", "GET", "/evidence-by-id/0123abcd", "", 501, generated},
 		{"searchEvidence", "GET", "/evidence-search?repository_key=libs-local", "", 501, generated},

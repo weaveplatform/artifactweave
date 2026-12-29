@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/service"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	evidencegen "github.com/weaveplatform/artifactweave/internal/platform/gen/evidence"
 )
@@ -28,10 +29,14 @@ const (
 	configPath  = "/evidence/api/v1/config"
 )
 
-// EvidenceAPI is the evidence module's part of the Evidence spec's strict
-// server: the service version and the configuration. Both are constants of
-// the build, so the zero value serves them.
-type EvidenceAPI struct{}
+// EvidenceAPI is the evidence module's part of the Evidence API: the
+// service version and the configuration, which are constants of the build,
+// so the zero value serves them, and the operations Service carries out.
+type EvidenceAPI struct {
+	// Service creates and reads evidence. Nil leaves those operations to
+	// the router's 501 stubs, as a module built without evidence files does.
+	Service *service.Service
+}
 
 // VersionRequest reports whether r is a GET of the service version, which
 // the router's authentication skips: 7.x answers it without credentials
@@ -61,11 +66,12 @@ func (EvidenceAPI) GetEvidenceServiceVersion(
 // anonymous access is on [I]: 7.x's answer with it on was not captured,
 // and a 401 is what it gave without credentials.
 //
-// external_evidence_collection_supported stays false until creates are
-// served (P23 ruling R8): setup-jfrog-cli reads it to decide whether to
-// upload GitHub attestations, which would only fail. is_saas is false
-// because this is not the hosted service.
-func (EvidenceAPI) GetEvidenceServiceConfig(
+// external_evidence_collection_supported is true where creates are served
+// (P23 ruling R8): setup-jfrog-cli reads it to decide whether to upload
+// GitHub attestations, which would only fail against the 501 of a module
+// without a service. The captured false came from the trial's licence.
+// is_saas is false because this is not the hosted service.
+func (a EvidenceAPI) GetEvidenceServiceConfig(
 	ctx context.Context, _ evidencegen.GetEvidenceServiceConfigRequestObject,
 ) (evidencegen.GetEvidenceServiceConfigResponseObject, error) {
 	if _, err := kernel.RequireAuthenticated(ctx); err != nil {
@@ -73,7 +79,7 @@ func (EvidenceAPI) GetEvidenceServiceConfig(
 	}
 	return evidencegen.GetEvidenceServiceConfig200JSONResponse{
 		EvidenceFileSizeLimitMb:             FileSizeLimitMB,
-		ExternalEvidenceCollectionSupported: false,
+		ExternalEvidenceCollectionSupported: a.Service != nil,
 		IsSaas:                              false,
 	}, nil
 }

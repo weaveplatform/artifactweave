@@ -318,6 +318,7 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	}
 	evd, err := evidence.New(evidence.Deps{
 		Store: d.store, Access: accessAPI, Repositories: artifactsAPI.Repositories,
+		Files: artifactsAPI.EvidenceFiles, EdgeRole: cfg.Distribution.EdgeRole,
 		TrustRoots: d.trustRoots,
 	})
 	if err != nil {

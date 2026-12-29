@@ -16,6 +16,9 @@
 //     artifacts module's Repositories, which give a subject's repository
 //     its class, and TrustRoots, the Sigstore trust roots app read from
 //     evidence.trusted_root_file at start, nil when the key is unset.
+//   - Deps.Files, the artifacts module's evidence files, with EdgeRole and
+//     Now: the subjects evidence is about and the documents stored beside
+//     them. Without Files the module serves no operation that stores one.
 //
 // # Outputs
 //
@@ -25,9 +28,10 @@
 //     evidence it may read.
 //   - Module.Authority: the permission checks the module's writes ask
 //     inside their transaction.
-//   - Module.HTTP: the module's part of the Evidence strict server, the
-//     service version and the configuration, which app mounts over the
-//     generated stubs.
+//   - Module.HTTP: the module's part of the Evidence API, which app mounts
+//     over the generated and the hand-written stubs: the service version,
+//     the configuration and, over Files, the create and the read by
+//     subject (core/service).
 //
 // # Invariants
 //
@@ -56,11 +60,13 @@
 // module, its store and its permission checks (FND-02, #2762). The write,
 // read and search operations follow in the P23 tickets that depend on
 // these. SIG-03 (#2766) adds Deps.TrustRoots, which SIG-04 (#2768) reads
-// when it verifies an uploaded bundle.
+// when it verifies an uploaded bundle. EVD-01 (#2767): the create for a
+// file and the read by subject, over Deps.Files.
 //
 // # Testing
 //
-// module_test.go: TestUnitNewRefusesMissingDepsAndDoesNoIO and
-// TestUnitModuleBindsItsStoreAndAccess. test/server/evidence runs the
+// module_test.go: TestUnitNewRefusesMissingDepsAndDoesNoIO,
+// TestUnitModuleBindsItsStoreAndAccess and
+// TestUnitModuleServesWritesOnlyOverFiles. test/server/evidence runs the
 // module over both databases with the real access and artifacts modules.
 package evidence

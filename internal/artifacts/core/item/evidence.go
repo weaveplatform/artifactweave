@@ -292,6 +292,50 @@ func (s *Service) EvidenceSubject(ctx context.Context, c repo.Config, p string) 
 	return subjectOf(c, it), nil
 }
 
+// subjectLockAttempts bounds LockEvidenceSubject's re-reads. Each one means
+// another transaction deleted or replaced the item between the read by path
+// and the lock by id, which a client cannot keep up for long.
+const subjectLockAttempts = 3
+
+// LockEvidenceSubject is EvidenceSubject, holding the item's row lock until
+// ctx's transaction ends (artapi.EvidenceFiles.LockSubject).
+//
+// The item is found by path and locked by id, since the store locks rows by
+// id alone. An overwrite keeps the id (ItemStore.Put), so it waits for the
+// lock and the row read under it is current. A delete followed by a deploy
+// gives the path a new id: the lock then finds no row, or a row that is no
+// longer this file, and the path is read again.
+func (s *Service) LockEvidenceSubject(ctx context.Context, c repo.Config, p string) (artapi.EvidenceSubject, error) {
+	if c.Class != repo.Local && c.Class != repo.Federated {
+		return artapi.EvidenceSubject{}, fmt.Errorf("%w: repository %s is %s, not local or federated",
+			kernel.ErrInvalid, c.Key, c.Class)
+	}
+	full, err := subjectPath(p)
+	if err != nil {
+		return artapi.EvidenceSubject{}, err
+	}
+	for range subjectLockAttempts {
+		it, err := s.Store.Items().Get(ctx, c.Key, false, full)
+		switch {
+		case err != nil:
+			return artapi.EvidenceSubject{}, fmt.Errorf("item: get %s:%s: %w", c.Key, full, err)
+		case it.Folder:
+			return artapi.EvidenceSubject{}, fmt.Errorf("%w: %s:%s is a folder", kernel.ErrInvalid, c.Key, full)
+		}
+		locked, err := s.Store.Items().GetByID(ctx, it.ID)
+		switch {
+		case errors.Is(err, kernel.ErrNotFound):
+			continue
+		case err != nil:
+			return artapi.EvidenceSubject{}, fmt.Errorf("item: lock %s:%s: %w", c.Key, full, err)
+		case locked.Folder || locked.Cached || locked.RepoKey != c.Key || locked.FullPath() != full:
+			continue
+		}
+		return subjectOf(c, locked), nil
+	}
+	return artapi.EvidenceSubject{}, fmt.Errorf("%w: %s:%s changed while it was locked", kernel.ErrConflict, c.Key, full)
+}
+
 // subjectPath is p as a subject's path: a file's, outside the evidence
 // folder, since evidence about an evidence file would be kept beside the
 // file it is about.

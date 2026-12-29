@@ -86,6 +86,15 @@ type EvidenceFiles interface {
 	// cache holds is kernel.ErrInvalid; a file no member holds is
 	// kernel.ErrNotFound.
 	Locate(ctx context.Context, repository, path string) (EvidenceSubject, error)
+	// LockSubject is Subject, and holds the subject item's row lock until the
+	// transaction in ctx ends. An overwrite of the file waits for that
+	// transaction, so the digest returned stays the file's until then, and
+	// two callers that lock one subject run one after the other. Outside a
+	// transaction it locks nothing and is Subject.
+	//
+	// A file deleted or replaced by another item while the lock was taken is
+	// read again; one that keeps changing is kernel.ErrConflict.
+	LockSubject(ctx context.Context, repository, path string) (EvidenceSubject, error)
 	// Put creates the file f.Path of f.Repository, with the folders above
 	// it, from f.Content or from the stored content f.SHA256 names. It is
 	// kernel.ErrConflict when anything is at the path: evidence files are

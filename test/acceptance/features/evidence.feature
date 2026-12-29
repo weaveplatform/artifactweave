@@ -1,8 +1,9 @@
-Feature: Evidence service version and configuration
+Feature: Evidence
   A client reads the Evidence version and configuration before it uploads
   evidence. The version is the Evidence version of the 7.x contract, which
-  jf compares with the least version a feature needs. The nine documented
-  operations are specified and answer 501 until each is served.
+  jf compares with the least version a feature needs. Signed evidence is
+  attached to a file and read back by the file's path. The documented
+  operations that are not served yet are specified and answer 501.
 
   Background:
     Given the registry is running
@@ -21,17 +22,102 @@ Feature: Evidence service version and configuration
     When I GET "/evidence/api/v1/config/" as admin
     Then the response status is 200
     And the JSON field "evidence_file_size_limit_mb" is the number 16
-    And the JSON field "external_evidence_collection_supported" equals "false"
+    And the JSON field "external_evidence_collection_supported" equals "true"
     And the JSON field "is_saas" equals "false"
     When I GET "/evidence/api/v1/config" as admin
     Then the response status is 200
     And the JSON field "evidence_file_size_limit_mb" is the number 16
 
   Scenario: A documented operation is not served yet and an unknown path does not exist
-    When I GET "/evidence/api/v1/subject/libs-local/a/b.txt" as admin
+    When I GET "/evidence/api/v1/entity/artifact/libs-local/a/b.txt" as admin
     Then the response status is 501
     And the JSON field "errors.0.message" is not empty
     And the JSON field "errors.0.status" does not exist
     When I GET "/evidence/api/v1/nothing" as admin
     Then the response status is 404
     And the JSON field "errors.0.status" does not exist
+
+  Scenario: Evidence about other content, a missing file or an unknown repository is refused
+    When I PUT "/artifactory/api/repositories/evd-rest" as admin with body:
+      """
+      {"rclass": "local", "packageType": "generic"}
+      """
+    Then the response status is 200
+    When I PUT "/artifactory/evd-rest/app/app.txt" as admin with body:
+      """
+      the application
+      """
+    Then the response status is 201
+    When I GET "/evidence/api/v1/subject/evd-rest/app/app.txt" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 0 entries
+    # The statement's subject digest is that of other content.
+    When I POST "/evidence/api/v1/subject/evd-rest/app/app.txt" as admin with body:
+      """
+      {"payload":"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiOTIzYjgwNTcxMTA0MWUyM2E5OWYwN2UxNDY1OTFjNTAwMjYxZDFjMjg5ZjYyYTlkMzlmODU4MWNlYjhhMTBjYSJ9fV0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL2V4YW1wbGUudGVzdC9hcHByb3ZhbC92MSIsInByZWRpY2F0ZSI6eyJhcHByb3ZlZCI6dHJ1ZX19","payloadType":"application/vnd.in-toto+json","signatures":[{"keyid":"nobody","sig":"c2ln"}]}
+      """
+    Then the response status is 400
+    And the JSON field "errors.0.message" equals "the statement's subject sha256 digest is not the file's sha256"
+    And the JSON field "errors.0.status" does not exist
+    When I POST "/evidence/api/v1/subject/evd-rest/app/none.txt" as admin with body:
+      """
+      {"payload":"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiOTIzYjgwNTcxMTA0MWUyM2E5OWYwN2UxNDY1OTFjNTAwMjYxZDFjMjg5ZjYyYTlkMzlmODU4MWNlYjhhMTBjYSJ9fV0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL2V4YW1wbGUudGVzdC9hcHByb3ZhbC92MSIsInByZWRpY2F0ZSI6eyJhcHByb3ZlZCI6dHJ1ZX19","payloadType":"application/vnd.in-toto+json","signatures":[{"keyid":"nobody","sig":"c2ln"}]}
+      """
+    Then the response status is 404
+    And the JSON field "errors.0.message" equals "File not found: evd-rest/app/none.txt"
+    When I GET "/evidence/api/v1/subject/no-such-repository/app/app.txt" as admin
+    Then the response status is 404
+    And the JSON field "errors.0.message" equals "Repository no-such-repository not found"
+    When I GET "/evidence/api/v1/subject/evd-rest/app/app.txt" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 0 entries
+    When I GET "/evidence/api/v1/subject/evd-rest/app/app.txt"
+    Then the response status is 401
+
+  @jf
+  Scenario: jf evd create attaches evidence signed with an uploaded key
+    The CLI reads the file's SHA-256 from the storage API, signs a statement
+    about it with the private half of the pair it generated, and posts the
+    envelope under the alias of the public half it uploaded.
+    Given the JFrog CLI is available
+    And a file "predicate.json" with content:
+      """
+      {"approved": true}
+      """
+    When I PUT "/artifactory/api/repositories/evd-jf" as admin with body:
+      """
+      {"rclass": "local", "packageType": "generic"}
+      """
+    Then the response status is 200
+    When I PUT "/artifactory/evd-jf/app/app.txt" as admin with body:
+      """
+      the application
+      """
+    Then the response status is 201
+    # Every evd command refuses a server configured with a password before it
+    # sends a request.
+    When I POST "/access/api/v1/tokens" as admin with body:
+      """
+      {"expires_in":3600}
+      """
+    Then the response status is 200
+    And I keep the JSON field "access_token" of the response as "evd-token"
+    When I run jf "config add evd --url {platform} --artifactory-url {url} --access-token {evd-token} --interactive=false"
+    Then the command succeeds
+    When I run jf "evd generate-key-pair --key-alias evidence-signer --upload-public-key=true --key-file-path {dir}/keys --key-file-name evidence"
+    Then the command succeeds
+    And the server answered 201 to POST "/artifactory/api/security/keys/trusted"
+    When I run jf "evd create --predicate {dir}/predicate.json --predicate-type https://example.test/approval/v1 --subject-repo-path evd-jf/app/app.txt --key {dir}/keys/evidence.key --key-alias evidence-signer"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+    And the server answered 201 to POST "/evidence/api/v1/subject/evd-jf/app/app.txt"
+    When I GET "/evidence/api/v1/subject/evd-jf/app/app.txt" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    And the JSON field "evidence.0.verified" equals "true"
+    And the JSON field "evidence.0.signing_key.alias" equals "evidence-signer"
+    And the JSON field "evidence.0.predicate_type" equals "https://example.test/approval/v1"
+    And the JSON field "evidence.0.predicate_slug" equals "approval"
+    And the JSON field "evidence.0.repository" equals "evd-jf"
+    And the JSON field "evidence.0.path" equals "app/app.txt"
+    And the JSON field "evidence.0.created_by" equals "admin"

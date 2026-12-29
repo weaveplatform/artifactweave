@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
@@ -88,5 +89,39 @@ func TestUnitModuleBindsItsStoreAndAccess(t *testing.T) {
 		accessapi.Repo{Key: "libs-local", Class: "local"}, "a.bin", authority.Read)
 	if !errors.Is(err, kernel.ErrForbidden) || asked != 1 {
 		t.Fatalf("AllowCurrent = %v after %d evaluations, want forbidden after one", err, asked)
+	}
+}
+
+// nothingFiles is evidence files that cannot be called.
+type nothingFiles struct{ artifactsapi.EvidenceFiles }
+
+// nothingKeys is likewise trusted keys that cannot be called.
+type nothingKeys struct{ accessapi.TrustedKeys }
+
+// TestUnitModuleServesWritesOnlyOverFiles: the operations that store a file
+// are served where the module was given the evidence files and nowhere
+// else, with the node's role, the clock and the trusted keys it was given;
+// without trusted keys the judge has none, never a nil contract it would
+// call.
+func TestUnitModuleServesWritesOnlyOverFiles(t *testing.T) {
+	base := Deps{Store: nothingStore{}, Repositories: nothingRepositories{}}
+	m, err := New(base)
+	if err != nil || m.HTTP().Service != nil {
+		t.Fatalf("a module without files serves writes: %+v, %v", m.HTTP().Service, err)
+	}
+	at := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	withFiles := base
+	withFiles.Files, withFiles.EdgeRole, withFiles.Now = nothingFiles{}, true, func() time.Time { return at }
+	m, err = New(withFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := m.HTTP().Service
+	if svc == nil || svc.Files == nil || !svc.EdgeRole || !svc.Now().Equal(at) || svc.Judge.Keys != nil || svc.Reader == nil {
+		t.Fatalf("the service over files = %+v", svc)
+	}
+	withFiles.Access.TrustedKeys = nothingKeys{}
+	if m, err = New(withFiles); err != nil || m.HTTP().Service.Judge.Keys == nil {
+		t.Fatalf("the judge of a module with trusted keys has none: %v", err)
 	}
 }

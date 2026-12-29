@@ -156,6 +156,8 @@
 // DeleteEvidence are the writes behind artifacts/api.EvidenceFiles: no
 // hook, gate, event or trash can, and a report to the item feed.
 // EvidenceSubject and LocateEvidenceSubject find the file evidence is about.
+// EVD-01 (#2767) adds LockEvidenceSubject, which reads it under its row
+// lock so a create decides by the content that is there when it commits.
 // NAT-01 (#2775) adds DeployWithCompanion (companion.go), which stores a
 // published file and its companion in one transaction.
 //
