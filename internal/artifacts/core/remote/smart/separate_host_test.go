@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"slices"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream/fakeupstream"
@@ -57,9 +56,9 @@ func TestAccSmartSeparateHostAsksThePeerNothing(t *testing.T) {
 			}
 			for _, r := range other.Requests() {
 				// The transport marks every upstream request with this process; Smart
-				// Remote would add a node for the repository.
-				if got := r.Header.Values(SmartOriginHeader); !slices.Equal(got, []string{remote.OriginHostID()}) {
-					t.Errorf("%s %q sent to the other host, want the transport's marker alone", SmartOriginHeader, got)
+				// Remote would add a node for the repository. The record redacts values.
+				if n := len(r.Header.Values(SmartOriginHeader)); n != 1 || !r.HeaderMatches(SmartOriginHeader, remote.OriginHostID()) {
+					t.Errorf("%d values of %s sent to the other host, want the transport's marker alone", n, SmartOriginHeader)
 				}
 			}
 		})
