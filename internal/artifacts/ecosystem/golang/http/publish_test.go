@@ -106,7 +106,7 @@ func newPubFixture(t *testing.T) *pubFixture {
 			_, _ = io.WriteString(w, it.FullPath())
 		},
 		Fault: func(_ *http.Request, err error) { f.faults = append(f.faults, err) },
-	}, golanghttp.Protocol())
+	}, golanghttp.Protocol(golanghttp.Options{}))
 	f.h = r
 	return f
 }
@@ -273,7 +273,10 @@ func TestAccPublishRefusals(t *testing.T) {
 			"example.com/m/go.mod", "deployer", "", nil, http.StatusNotFound,
 			put + "example.com/m/go.mod names no Go module operation.\n",
 		},
-		{"sumdb/sum.golang.org/latest", "", "", nil, http.StatusNotFound, ""},
+		{
+			"sumdb/sum.golang.org/latest", "deployer", "", nil, http.StatusNotFound,
+			"Repository '" + goLocal + "' does not exist\n",
+		},
 	} {
 		rec := f.put(put+c.path, c.user, c.body, c.headers...)
 		if rec.Code != c.expected ||

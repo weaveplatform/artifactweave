@@ -16,6 +16,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/golang"
 	"github.com/weaveplatform/artifactweave/internal/platform/apilimit"
 	"github.com/weaveplatform/artifactweave/internal/platform/cdn"
 )
@@ -125,6 +126,7 @@ type Config struct {
 	Conda             Conda            `yaml:"conda"`
 	Debian            Debian           `yaml:"debian"`
 	PyPI              PyPI             `yaml:"pypi"`
+	Go                Go               `yaml:"go"`
 	Cran              Cran             `yaml:"cran"`
 	Remote            Remote           `yaml:"remote"`
 	Federation        Federation       `yaml:"federation"`
@@ -460,6 +462,7 @@ func Default() Config {
 		// 7.x validates Debian metadata unless debian.metadata.validation
 		// is set false (ConstantValues in 6.20 defaults it true).
 		Debian:   Debian{MetadataValidation: true},
+		Go:       Go{SumDB: GoSumDB{Enabled: true, URL: golang.DefaultSumDBURL}},
 		Metrics:  defaultMetrics(),
 		Workers:  defaultWorkers(),
 		Webhooks: defaultWebhooks(),
@@ -603,6 +606,8 @@ var keys = append(append(append(append(append([]string{
 	"pypi.core_metadata",
 	"conda.shards_enabled",
 	"debian.metadata_validation",
+	"go.sumdb.enabled",
+	"go.sumdb.url",
 	"huggingface.xet_enabled",
 	"remote.allowed_private_origins",
 	"xz.dictionary_budget",
@@ -715,6 +720,7 @@ func boolKeys(cfg *Config) map[string]*bool {
 		"huggingface.xet_enabled":                                      &cfg.HuggingFace.XetEnabled,
 		"conda.shards_enabled":                                         &cfg.Conda.ShardsEnabled,
 		"debian.metadata_validation":                                   &cfg.Debian.MetadataValidation,
+		"go.sumdb.enabled":                                             &cfg.Go.SumDB.Enabled,
 		"pypi.core_metadata":                                           &cfg.PyPI.CoreMetadata,
 		"distribution.edge_role":                                       &cfg.Distribution.EdgeRole,
 		"mfa.enabled":                                                  &cfg.MFA.Enabled,
@@ -732,6 +738,7 @@ func sections(cfg *Config) map[string]func(sub, key, value string) error {
 		"scim.":         func(sub, key, value string) error { return setSCIM(&cfg.SCIM, sub, key, value) },
 		"api.":          func(sub, key, value string) error { return setAPI(&cfg.API, sub, key, value) },
 		"database.":     func(sub, key, value string) error { return setDatabase(&cfg.Database, sub, key, value) },
+		"go.":           func(sub, key, value string) error { return setGo(&cfg.Go, sub, key, value) },
 		"maven.":        func(sub, key, value string) error { return setMaven(&cfg.Maven, sub, key, value) },
 		"nuget.":        func(sub, key, value string) error { return setNuGet(&cfg.NuGet, sub, key, value) },
 		"remote.":       func(sub, key, value string) error { return setRemote(&cfg.Remote, sub, key, value) },
@@ -864,6 +871,7 @@ func (c Config) Validate() error {
 	errs = append(errs, c.ColdBlob.validate("cold_blob", false)...)
 	errs = append(errs, c.ValidateBlobIsolation())
 	errs = append(errs, c.validateCDN()...)
+	errs = append(errs, c.Go.validate()...)
 	errs = append(errs, c.Maven.validate()...)
 	errs = append(errs, c.NuGet.validate()...)
 	errs = append(errs, c.Virtual.validate()...)

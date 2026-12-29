@@ -27,6 +27,7 @@ func (w *world) registerRemote(sc *godog.ScenarioContext) {
 	w.registerSmartRemote(sc)
 	w.registerRemoteNPM(sc)
 	w.registerRemoteGo(sc)
+	w.registerGoSumDB(sc)
 	w.registerRemoteHelm(sc)
 	w.registerNIM(sc)
 	sc.Step(`^a remote directory index at "([^"]*)" contains:$`, w.remoteDirectoryIndex)

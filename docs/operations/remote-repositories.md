@@ -205,3 +205,10 @@ use a local module plus a private remote dependency. No R8 merged-document TTL
 is applied. Closed Go refusal/merge choices remain [I] in the
 [read entry](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-6946764751)
 and [publication entry](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-6948049781).
+
+The same endpoint relays the checksum database `sum.golang.org` through the first remote
+member the caller may read, so a client needs no other way out to verify modules
+([decision 0035](../research/decisions/0035-go-modules.md#the-checksum-database)). A lookup
+sends the module's path and version to the database: set `GONOSUMDB` for private modules.
+`go.sumdb.enabled` and `go.sumdb.url` ([configuration reference](configuration-reference.md))
+turn it off or name a mirror.

@@ -59,7 +59,7 @@ dependencies, case escaping and a pseudo-version. After stopping the upstream an
 clearing the client's module cache, the build succeeds from the remote cache. GOPROXY
 names only artifactweave; no direct/public proxy or VCS fallback is configured.
 `test/server/artifacts/golang/virtual_test.go` covers merged versions, latest, duplicate
-precedence, missing modules/versions and the direct-remote, no-DDR and sumdb guards.
+precedence, missing modules/versions and the direct-remote and no-DDR guards.
 GOV-02 also proves `jf go-config` using one virtual for resolve and deploy,
 `jf gp` with build properties, `jf rt bp`, and a cold consumer build that resolves
 the newly published module beside a private remote dependency. Identical immutable
@@ -67,15 +67,29 @@ files are accepted again; changed content is refused with 409. Permissions apply
 to the default deployment member path. No default target answers R6's 405 with
 `Allow: GET` and the virtual-specific message [I], tracked on #216.
 
-Sumdb proxying and VCS-backed Go remotes remain P28 capabilities, with VCS machinery
-shared with P33. Disabling checksum verification in an isolated private-module fixture
-cannot qualify sumdb. The virtual-client evidence above qualifies GOV-01 reads.
+VCS-backed Go remotes remain a P28 capability, with VCS machinery shared with P33. The
+virtual-client evidence above disables checksum verification and qualifies GOV-01 reads
+only.
+
+## Checksum database
+
+`SumDB.Resource` makes the trusted resource of `sumdb/sum.golang.org/latest`, `lookup/` and
+`tile/8/` paths, read directly through a remote or through a virtual's first usable remote
+(decision [0035](../research/decisions/0035-go-modules.md#the-checksum-database)). It goes to
+the database's own host: `Resource.SeparateHost` keeps the read out of the repository's
+assumed-offline state and of Smart Remote, so neither host's outage stops the other's reads.
+`test/server/artifacts/golang/sumdb_test.go` proves the bytes, cache lifetimes, credentials
+and outages, and `test/acceptance/features/go_sumdb.feature` a verified build with the
+database reachable only through artifactweave, again with it stopped, and the refusal of a
+module whose hash differs.
 
 These tests prove artifactweave source behavior. Exact Artifactory response envelopes,
 `.info` freshness and cache/permission behavior remain inferred comparison cases for
 #216/P19; ADR0035 retains its existing status.
 
 ## GOV-01 before/after evidence
+
+The checksum database rows here and under GOV-02 predate its proxy (above).
 
 The same router probes ran on main `dcd46bf91` and the GOV-01 branch against
 controlled members (no Artifactory instance). Native commands used the isolated

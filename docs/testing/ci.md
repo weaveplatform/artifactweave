@@ -1216,8 +1216,8 @@ matrix is needed.
   `@gradle` scenarios against a binary built with the same flags, so its build is a cache
   hit and its coverage joins `cover/accept`. A failure there shows on the step and leaves
   the job green.
-- **Go** is the runner's toolchain, with `GOTOOLCHAIN=local`, no checksum database and
-  every cache under the scenario's directory. The go command sends credentials only over
+- **Go** is the runner's toolchain, with `GOTOOLCHAIN=local`, no checksum database
+  (`go_sumdb.feature` runs one of its own) and every cache under the scenario's directory. The go command sends credentials only over
   HTTPS, and the binary serves plain HTTP, so the `@go` scenarios put a TLS-terminating
   reverse proxy in front of the binary. go trusts it through `SSL_CERT_FILE`, which macOS
   and Windows honour from Go 1.27, so these scenarios also run locally on macOS.

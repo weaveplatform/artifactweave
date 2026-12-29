@@ -51,9 +51,9 @@
   },
   "limitations": [
     "No comma/direct GOPROXY fallback is configured, so a public origin cannot silently satisfy this check.",
-    "The registry does not implement a public checksum database. Keep public checksum verification enabled and scope GONOSUMDB narrowly to private namespaces.",
+    "A virtual repository over a remote relays sum.golang.org, so the single GOPROXY entry also serves checksum verification; keep it enabled. A lookup sends the module's path and version to sum.golang.org, so set GONOSUMDB for private modules, scoped narrowly to their namespaces.",
     "Read through a virtual Go repository over local, federated and administrator-configured remote members. Direct remote Go routes still answer 501. Publishing through the virtual uses its configured defaultDeploymentRepo; without one it answers 405.",
-    "Sumdb proxying and VCS-backed resolution belong to P28. This recipe does not qualify federated multi-node behavior."
+    "VCS-backed resolution belongs to P28. This recipe does not qualify federated multi-node behavior."
   ],
   "evidence": [
     {
@@ -66,6 +66,13 @@
         "Then the response status is 401",
         "A cold Go build resolves local and private remote modules through one virtual",
         "Publish a Go build through a virtual and resolve mixed dependencies through the same virtual"
+      ]
+    },
+    {
+      "path": "test/acceptance/features/go_sumdb.feature",
+      "contains": [
+        "A build is verified, also while the checksum database is down",
+        "SECURITY ERROR"
       ]
     },
     {

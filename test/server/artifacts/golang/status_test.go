@@ -108,6 +108,34 @@ func newGoStatusWorld(t *testing.T, anonymous bool) goStatusWorld {
 	}
 }
 
+// TestAccGoStatusSumDBHidesRepositories: a caller cannot tell a remote it may
+// not read from a missing repository, by status, body or challenge.
+func TestAccGoStatusSumDBHidesRepositories(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		anonymous bool
+		headers   map[string]string
+	}{
+		{"named", false, basic("user", "pw")},
+		{"anonymous", true, nil},
+	} {
+		h := newGoStatusWorld(t, c.anonymous).h
+		for _, path := range []string{sumDBSupported, "sumdb/sum.golang.org/latest", "sumdb/other.example/supported"} {
+			unreadable := do(t, h, http.MethodGet, goBase+"go-remote/"+path, c.headers, "")
+			missing := do(t, h, http.MethodGet, goBase+"go-missing/"+path, c.headers, "")
+			want := strings.ReplaceAll(missing.Body.String(), "go-missing", "go-remote")
+			if missing.Code != http.StatusNotFound || missing.Body.String() != "Repository 'go-missing' does not exist\n" ||
+				unreadable.Code != missing.Code || unreadable.Body.String() != want {
+				t.Errorf("%s %s: unreadable %d %q, missing %d %q", c.name, path,
+					unreadable.Code, unreadable.Body, missing.Code, missing.Body)
+			}
+			if got := unreadable.Header().Get("WWW-Authenticate"); got != "" {
+				t.Errorf("%s %s: challenged with %q", c.name, path, got)
+			}
+		}
+	}
+}
+
 func TestAccGoStatusTable(t *testing.T) {
 	off := newGoStatusWorld(t, false)
 	on := newGoStatusWorld(t, true)
