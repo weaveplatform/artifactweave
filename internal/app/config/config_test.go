@@ -213,6 +213,7 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 		AQLTimeout:   AQLTimeout{Query: 10 * time.Minute, Streamed: time.Hour},
 		Maven:        Maven{SnapshotCleanupInterval: 2 * time.Minute},
 		NuGet:        NuGet{SnapshotCleanupInterval: 3 * time.Minute},
+		Go:           Go{SumDB: GoSumDB{URL: "https://sumdb.example.com"}},
 		XZ:           XZ{DictionaryBudget: 512 << 20},
 		Federation:   Federation{OutboxRetention: 72 * time.Hour, PeerProbeInterval: 90 * time.Second, FutureEventAllowance: 15 * time.Second},
 		Virtual: Virtual{MetadataCache: VirtualMetadataCache{
@@ -319,6 +320,7 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 		!cfg.Deploy.EnforceIdenticalChecksumDeploy ||
 		!cfg.PyPI.EnforceLayout || !cfg.PyPI.EnforceNamingNormalization ||
 		!cfg.PyPI.SimpleJSON || !cfg.PyPI.CoreMetadata ||
+		cfg.Go.SumDB != (GoSumDB{Enabled: true, URL: "true"}) ||
 		cfg.Environments.GlobalLimit != 3 || cfg.NuGet.SnapshotCleanupInterval != 45*time.Second ||
 		cfg.Federation.OutboxRetention != 45*time.Second || cfg.Federation.PeerProbeInterval != 45*time.Second ||
 		cfg.Federation.FutureEventAllowance != 45*time.Second ||

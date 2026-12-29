@@ -71,6 +71,12 @@ type Resource struct {
 	// NoCrossOriginAuth prevents a format-selected URL from borrowing remote
 	// repository credentials, client certificates or cookies on another origin.
 	NoCrossOriginAuth bool
+	// SeparateHost marks an ExternalURL whose host is no part of the
+	// repository's upstream, such as the Go checksum database. The policy then
+	// neither reads nor changes the repository's availability state, which one
+	// host's outage would otherwise turn against the other's reads, and Smart
+	// Remote neither asks the upstream about the read nor adds its headers.
+	SeparateHost bool
 	// GitLFSActionHeaders are bounded, validated headers supplied by an upstream
 	// Git LFS download action. They apply only to that exact action URL, never
 	// redirects or cached representations.
@@ -1243,6 +1249,11 @@ func validPullStorageList(query url.Values) bool {
 }
 
 func invalidAdapterURLGuard(r Resource) bool {
+	// Only a target outside the upstream may leave the upstream's state alone,
+	// and its host must not be given the upstream's credentials.
+	if r.SeparateHost && (r.ExternalURL == "" || !r.NoCrossOriginAuth || r.RequireSmart || r.SmartAQL != "") {
+		return true
+	}
 	return r.CheckURL != nil &&
 		(r.ExternalURL == "" && r.Variant != "gitlfs-locks-v1" || r.Variant == "")
 }

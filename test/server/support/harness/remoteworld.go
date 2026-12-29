@@ -73,15 +73,16 @@ func NewRemoteWorld(t *testing.T, mutate ...func(*config.Config)) *RemoteWorld {
 		t.Fatal(err)
 	}
 	h := Router(Config{
-		Store:         rt.Store,
-		Blobs:         rt.Blobs,
-		Auth:          rt.Auth,
-		Tokens:        rt.Tokens,
-		Keys:          rt.Keys,
-		RemoteSources: rt.Artifacts.RemoteSources(),
-		RemoteHTTP:    rt.Artifacts.RemoteHTTP(),
-		VirtualCache:  rt.Artifacts.VirtualCache(),
-		Logger:        slog.New(slog.DiscardHandler),
+		Store:          rt.Store,
+		Blobs:          rt.Blobs,
+		Auth:           rt.Auth,
+		Tokens:         rt.Tokens,
+		Keys:           rt.Keys,
+		RemoteSources:  rt.Artifacts.RemoteSources(),
+		RemoteHTTP:     rt.Artifacts.RemoteHTTP(),
+		VirtualCache:   rt.Artifacts.VirtualCache(),
+		FormatSettings: rt.Artifacts.FormatSettings(),
+		Logger:         slog.New(slog.DiscardHandler),
 	})
 	return &RemoteWorld{T: t, Runtime: rt, H: h, Upstream: up, Repo: c}
 }

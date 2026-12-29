@@ -194,6 +194,10 @@ pypi:
     enforce_naming_normalization: false
     simple_json: false
     core_metadata: false
+go:
+    sumdb:
+        enabled: false
+        url: https://sumdb.example.com
 cran:
     archive_mover_enabled: false
 remote:

@@ -32,7 +32,7 @@ func TestAccGoRouteTablesCoverImplemented(t *testing.T) {
 		}
 	}
 	for route := range status {
-		if !routes[route] && route != goSumDB && route != "GET "+goBase+"{repoKey}/*" &&
+		if !routes[route] && route != "GET "+goBase+"{repoKey}/*" &&
 			route != "POST "+goBase+"{repoKey}/*" && route != "POST "+goBase+"{repoKey}/{module}/@v/list" &&
 			route != "DELETE "+goBase+"{repoKey}/{module}/@v/{version}.zip" {
 			t.Errorf("%s is an unregistered Go status row", route)

@@ -6,6 +6,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/conda"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/debian"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/golang"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/helm"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/maven"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/npm"
@@ -28,7 +29,7 @@ func (c Config) Access() accessapi.Settings {
 
 // Artifacts returns the artifacts module's settings from the download,
 // search, aql_timeout, build, deploy, npm, cran, huggingface, maven, nuget,
-// remote, gc, virtual, conda, debian, helm and pypi sections.
+// remote, gc, virtual, conda, debian, go, helm and pypi sections.
 // Formats.TerraformBackend.Keys stays nil: the keyring is not
 // configuration, and app sets it.
 func (c Config) Artifacts() artifacts.Settings {
@@ -62,8 +63,10 @@ func (c Config) Artifacts() artifacts.Settings {
 			// Negated so that the zero debian.Settings is 7.x's default
 			// for callers built without configuration.
 			Debian: debian.Settings{DisableMetadataValidation: !c.Debian.MetadataValidation},
-			Maven:  maven.Settings{MetadataVersion3Enabled: c.Maven.MetadataVersion3Enabled},
-			Helm:   helm.Settings{RelativeURLs: &relativeURLs},
+			// Negated for the same reason.
+			Go:    golang.Settings{SumDB: golang.SumDB{Disabled: !c.Go.SumDB.Enabled, URL: c.Go.SumDB.URL}},
+			Maven: maven.Settings{MetadataVersion3Enabled: c.Maven.MetadataVersion3Enabled},
+			Helm:  helm.Settings{RelativeURLs: &relativeURLs},
 			NPM: npm.Settings{
 				TagLatestByPublish:             c.NPM.TagLatestByPublish,
 				MergeDistTagsByVersion:         c.NPM.MergeDistTagsByVersion,
