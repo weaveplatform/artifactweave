@@ -177,6 +177,9 @@ The evidence types, by introspection:
 
 A generic repository accepts a primary pair, and one pair can be both primary and secondary.
 
+#2769 serves these and the operations not captured, whose answers are inferred
+([research 05](05-platform-identity-and-security-apis.md), open questions).
+
 ## Native signatures
 
 | Ecosystem | Captured |
