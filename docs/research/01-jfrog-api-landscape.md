@@ -236,6 +236,10 @@ On the same day the crawl found six operations the baseline did not hold:
 | `POST /xray/api/v2/ci/build/scanResult` | P26, build scanning; the POST form of `GET /xray/api/v2/ci/build/{}/{}` |
 | `GET /access/api/v2/groups/zz-dummy-test` | None. JFrog's own test entry in the full Groups definition, which its summary says to delete after the test. It is an accepted gap that no phase implements, and it is not filtered out in code, so the parity report says when JFrog removes it and `make parity-baseline` then drops it |
 
+JFrog published two more later that day ([#2802](https://github.com/weaveplatform/artifactweave/issues/2802)): `GET` and `PUT
+/artifactory/api/package-reroute/config/authentication`. P27 owns them, with the rest of
+Package Traffic Controller.
+
 `make oracle-fetch` fills the cache with the families `var Indexes` in
 `tools/specoracle/main.go` lists; the first line of
 [research 14](14-data-model-inventory.md) gives the page, operation and schema counts of

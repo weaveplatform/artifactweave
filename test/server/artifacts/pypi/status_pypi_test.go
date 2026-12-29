@@ -43,6 +43,9 @@ const (
 	pypiFileHead     = "HEAD " + pypiBase + "{repoKey}/{filePath}"
 	pypiMetadata     = "GET " + pypiBase + "{repoKey}/{wheelPath}.metadata"
 	pypiMetadataHead = "HEAD " + pypiBase + "{repoKey}/{wheelPath}.metadata"
+	// The provenance of a file, which only a remote's upstream has (#2777).
+	pypiProvenance     = "GET " + pypiBase + "{repoKey}/integrity/{project}/{version}/{filename}/provenance"
+	pypiProvenanceHead = "HEAD " + pypiBase + "{repoKey}/integrity/{project}/{version}/{filename}/provenance"
 )
 
 // pypiWheelPath is the wheel the fixtures seed in pypi-local, at the
@@ -81,6 +84,7 @@ var pypiStatusPart = statusPart{
 		pypiSimple: true, pypiSimpleHead: true, pypiList: true, pypiListHead: true,
 		pypiProject: true, pypiProjectHead: true, pypiFile: true, pypiFileHead: true,
 		pypiMetadata: true, pypiMetadataHead: true,
+		pypiProvenance: true, pypiProvenanceHead: true,
 		pypiUpload: true, pypiUploadSlash: true, pypiUploadFolder: true, pypiPut: true,
 		pypiJSONLatestHead: true, pypiJSONVersionHead: true,
 	},
@@ -103,6 +107,7 @@ func pypiStatusRows() []statusCase {
 	local := pypiBase + "pypi-local/"
 	page := local + "simple/status-pkg/"
 	wheel := local + pypiWheelPath
+	provenance := "integrity/" + pypiWheelPath + "/provenance"
 	return append([]statusCase{
 		{pypiSimple, local + "simple", "admin", "", 302},
 		{pypiSimple, local + "simple", "user", "", 302},
@@ -154,6 +159,18 @@ func pypiStatusRows() []statusCase {
 		{pypiMetadata, wheel + ".metadata", "anonymous", "", 401},
 		{pypiMetadata, wheel + ".metadata", "", "", 401},
 		{pypiMetadataHead, wheel + ".metadata", "admin", "", 200},
+
+		{pypiProvenance, local + provenance, "admin", "", 404},
+		{pypiProvenance, local + provenance, "user", "", 403},
+		{pypiProvenance, local + provenance, "anonymous", "", 401},
+		{pypiProvenance, local + provenance, "", "", 401},
+		{pypiProvenance, local + provenance, "forged", "", 401},
+		{pypiProvenance, pypiBase + "missing/" + provenance, "admin", "", 404},
+		{pypiProvenance, pypiBase + "libs-local/" + provenance, "admin", "", 404},
+		{pypiProvenance, pypiBase + "pypi-remote/" + provenance, "admin", "", 501},
+		{pypiProvenance, pypiBase + "pypi-virtual/" + provenance, "admin", "", 404},
+		{pypiProvenanceHead, local + provenance, "admin", "", 404},
+		{pypiProvenanceHead, local + provenance, "user", "", 403},
 	}, append(pypiUploadStatusRows(), pypiJSONStatusRows()...)...)
 }
 
