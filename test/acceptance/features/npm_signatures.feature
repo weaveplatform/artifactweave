@@ -107,3 +107,75 @@ Feature: npm audit signatures verifies what an npm local repository signs
       | npm    |
       | npm    |
       | npm 12 |
+
+  @npm @npm_signatures
+  Scenario Outline: <npm> verifies the signatures of an npm local repository whose staged secondary key pair is promoted
+    Given the <npm> client can reach the registry
+    When I PUT "/artifactory/api/repositories/npm-rotated" as admin with body:
+      """
+      {"rclass":"local","packageType":"npm"}
+      """
+    Then the response status is 200
+    When I create the ECDSA key pair "npm-current" with alias "npm-current" as admin
+    Then the response status is 201
+    When I create the ECDSA key pair "npm-next" with alias "npm-next" as admin
+    Then the response status is 201
+    When I POST "/artifactory/api/v2/repositories/npm-rotated/keyPairs/primary" as admin with body:
+      """
+      npm-current
+      """
+    Then the response status is 200
+    And the response body is "Key Pair 'npm-current' of repo 'npm-rotated' was set as primary."
+    And the queued reindex of "npm-rotated" completes within 30 seconds
+    Given a file ".npmrc" with expanded content:
+      """
+      registry={url}/api/npm/npm-rotated/
+      //{host}/artifactory/api/npm/npm-rotated/:_auth={basicauth}
+      """
+    And a file "acme-rotated/package.json" with content:
+      """
+      {"name": "acme-rotated", "version": "1.0.0", "main": "index.js"}
+      """
+    And a file "acme-rotated/index.js" with content:
+      """
+      module.exports = 'signed by each pair in turn';
+      """
+    And a file "consumer/package.json" with content:
+      """
+      {"name": "consumer", "version": "1.0.0", "private": true}
+      """
+    When I run npm "publish ./acme-rotated"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+    When I run npm "install --prefix consumer acme-rotated"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+
+    # Staged, the next pair is listed beside the current one and signs
+    # nothing yet.
+    When I POST "/artifactory/api/v2/repositories/npm-rotated/keyPairs/secondary" as admin with body:
+      """
+      npm-next
+      """
+    Then the response status is 200
+    And the response body is "Key Pair 'npm-next' of repo 'npm-rotated' was set as secondary."
+    When I run npm "audit signatures --prefix consumer"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+    And the output contains "1 package has a verified registry signature"
+
+    # Promoted, it is the only pair listed, so the audit passes only once
+    # the reindex that the promotion queued has signed the package with it.
+    When I POST "/artifactory/api/v2/repositories/npm-rotated/keyPairs/promote" as admin
+    Then the response status is 200
+    And the response body is "Secondary Key Pair of repo 'npm-rotated' promoted."
+    And the queued reindex of "npm-rotated" completes within 30 seconds
+    When I run npm "audit signatures --prefix consumer"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+    And the output contains "1 package has a verified registry signature"
+
+    Examples:
+      | npm    |
+      | npm    |
+      | npm 12 |

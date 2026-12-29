@@ -1092,33 +1092,52 @@ func (s ArtifactoryAPI) updateRepositoryConfiguration(
 	if updated.ProjectKey != stored.ProjectKey && !current.IsAdmin() {
 		return nil, kernel.ErrForbidden
 	}
-	created, err := s.checkReferences(ctx, st, &updated, &stored, sendsP2URLs(patch), nil)
-	if err != nil {
+	if err := s.storeUpdate(ctx, st, stored, updated, sendsP2URLs(patch)); err != nil {
 		return nil, err
-	}
-	if err := s.edgeRefusal(updated, &stored, created); err != nil {
-		return nil, err
-	}
-	if err := createdRepositoryPermissions(ctx, created); err != nil {
-		return nil, err
-	}
-	changes := append(creates(created...), updates([]repo.Config{stored}, []repo.Config{updated})...)
-	if err := repos.GateChanges(ctx, s.repositoryGate(), changes); err != nil {
-		return nil, fmt.Errorf("repositories: %w", err)
-	}
-	err = s.writeUpdates(ctx, st, created, []repo.Config{stored}, []repo.Config{updated})
-	if e, ok := refusal(err); ok {
-		return nil, e
-	}
-	switch {
-	case errors.Is(err, errCreatedKeyTaken):
-		return nil, httpkit.BadRequestf(msgKeyExists)
-	case err != nil:
-		return nil, s.InternalError(ctx, "update repository", err)
 	}
 	return artgen.UpdateRepositoryConfiguration200TextResponse(
 		fmt.Sprintf("Successfully updated repository '%s'", key),
 	), nil
+}
+
+// storeUpdate checks updated, the update of stored, as every single
+// repository update is checked, asks the BEFORE_REPO_UPDATE workers and
+// stores it with its event and the reindex it owes: the reference checks
+// (checkReferences, which planP2 is for), the edge's refusal and the
+// caller's right to create what the update plans. It runs under
+// gatedRepositoryMutation, in the transaction that read stored. The caller
+// has decided who may update the repository.
+func (s ArtifactoryAPI) storeUpdate(
+	ctx context.Context,
+	st Store,
+	stored, updated repo.Config,
+	planP2 bool,
+) error {
+	created, err := s.checkReferences(ctx, st, &updated, &stored, planP2, nil)
+	if err != nil {
+		return err
+	}
+	if err := s.edgeRefusal(updated, &stored, created); err != nil {
+		return err
+	}
+	if err := createdRepositoryPermissions(ctx, created); err != nil {
+		return err
+	}
+	changes := append(creates(created...), updates([]repo.Config{stored}, []repo.Config{updated})...)
+	if err := repos.GateChanges(ctx, s.repositoryGate(), changes); err != nil {
+		return fmt.Errorf("repositories: %w", err)
+	}
+	err = s.writeUpdates(ctx, st, created, []repo.Config{stored}, []repo.Config{updated})
+	if e, ok := refusal(err); ok {
+		return e
+	}
+	switch {
+	case errors.Is(err, errCreatedKeyTaken):
+		return httpkit.BadRequestf(msgKeyExists)
+	case err != nil:
+		return s.InternalError(ctx, "update repository", err)
+	}
+	return nil
 }
 
 // writeUpdates creates each of created, then stores each of updated, the

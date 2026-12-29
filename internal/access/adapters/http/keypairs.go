@@ -247,6 +247,11 @@ func (s SecurityAPI) DeleteKeyPair(
 	}
 	name := req.KeyPairName
 	err = st.Tx(ctx, func(ctx context.Context) error {
+		// Before the references are read: a repository update takes the same
+		// lock, and one that committed in between would be overwritten.
+		if err := st.Projects().Guard(ctx); err != nil {
+			return fmt.Errorf("guard repositories: %w", err)
+		}
 		if _, err := st.Keys().Keypair(ctx, name); err != nil {
 			return err //nolint:wrapcheck // ErrNotFound is the 404 below
 		}
