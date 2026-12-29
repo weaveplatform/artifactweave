@@ -294,6 +294,7 @@ func New(d Deps) (*Module, error) {
 	m.api.FederatedItems = federatedItems{store: d.Store, items: m.items}
 	m.api.BundleItems = bundleItems{store: d.Store, items: m.items}
 	m.api.EvidenceFiles = evidenceFiles{store: d.Store, items: m.items}
+	m.api.LeadFiles = LeadFilesOver(d.Store, d.Blobs, formats.For)
 	m.api.BundleQueries = newBundleQueries(d.Store, d.Access.Authorizer, d.Settings)
 	m.api.PropertyReader = propertyReader{store: d.Store}
 	m.api.BuildDocuments = buildDocuments{store: d.Store}

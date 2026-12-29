@@ -94,6 +94,9 @@ type Deps struct {
 	// release_artifacts domains answer over; nil refuses those domains with
 	// 400, as before they were served.
 	Releases releasesapi.BundleReader
+	// LeadFiles resolves a package version to its lead file; nil answers
+	// the operation 501, as a router without a store does.
+	LeadFiles artifactsapi.LeadFiles
 	// Search limits what the GET searches return; the zero value limits
 	// nothing.
 	Search SearchLimits

@@ -42,6 +42,8 @@
 //     format takes no settings; the formattest contract suite picks a
 //     fixture's format with it, and tests that write a slice's files set it.
 //   - generic.Handler{} for a package type that no slice serves.
+//   - LeadKindOf, how the lead file of a package type is found: by its
+//     cleanup lead, by its format's LeadFinder, or not at all.
 //
 // # Invariants
 //
@@ -95,6 +97,7 @@
 // generated type matrix records delivered mechanisms and native-client versus
 // server evidence separately. See docs/operations/virtual-repositories.md;
 // #1571 owns final phase qualification, P13 peer federation and P35 coordination.
+// P23 EVD-02 (#2770) added LeadKindOf.
 //
 // # Testing
 //
@@ -106,4 +109,8 @@
 //   - TestUnitSettings, TestUnitPyPISettings and
 //     TestUnitTerraformBackendSettings: settings reach the format that takes
 //     them, and For is the zero Settings.
+//   - TestUnitLeadFileClassifiesEveryType: every package type has one lead
+//     file rule, so a new type fails until it is classified; and
+//     TestUnitLeadFileRulesAreNotCleanupRules: the types with a LeadFinder
+//     have no cleanup lead.
 package ecosystem

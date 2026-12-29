@@ -766,6 +766,7 @@ func artifactsDeps(cfg RouterConfig) artifactshttp.Deps {
 		BlobLocation:                cfg.BlobLocation,
 		AQL:                         cfg.AQL,
 		Releases:                    releaseBundles(cfg),
+		LeadFiles:                   leadFiles(cfg),
 		Search:                      cfg.Search,
 		AllowDuplicateBuildEntries:  cfg.AllowDuplicateBuildEntries,
 		FolderDownloadMaxConcurrent: cfg.FolderDownloadMaxConcurrent,
@@ -788,6 +789,19 @@ func releaseBundles(cfg RouterConfig) releasesapi.BundleReader {
 		return cfg.Releases.Bundles()
 	}
 	return nil
+}
+
+// leadFiles is the lead file resolver over cfg's store, nil without one, and
+// untyped so that the handler sees no resolver.
+func leadFiles(cfg RouterConfig) artifactsapi.LeadFiles {
+	if cfg.Store == nil {
+		return nil
+	}
+	formats := cfg.Formats
+	if formats == nil {
+		formats = cfg.FormatSettings.For
+	}
+	return artifacts.LeadFilesOver(cfg.Store, cfg.Blobs, formats)
 }
 
 // newArtifactoryAPI returns the artifacts partial over cfg, whose item kit

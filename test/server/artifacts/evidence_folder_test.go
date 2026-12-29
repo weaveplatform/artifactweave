@@ -66,20 +66,24 @@ func (retargetingGate) Before(context.Context, artifactsapi.GateRequest) (artifa
 	return artifactsapi.GateDecision{ModifiedRepoPath: "libs-local/.evidence/planted.bin", ModifiedBy: "mover"}, nil
 }
 
-// overEvidenceStores runs suite over the in-memory store and over SQLite
-// and PostgreSQL, each a new store.
+// overEvidenceStores runs suite over a new world on each store.
 func overEvidenceStores(t *testing.T, suite func(*testing.T, *evidenceFolderWorld)) {
 	t.Helper()
-	t.Run("inmem", func(t *testing.T) { suite(t, newEvidenceFolderWorld(t, inmem.New())) })
+	overStores(t, func(t *testing.T, db harness.Store) { suite(t, newEvidenceFolderWorld(t, db)) })
+}
+
+// overStores runs suite over the in-memory store and over SQLite and
+// PostgreSQL, each a new store.
+func overStores(t *testing.T, suite func(*testing.T, harness.Store)) {
+	t.Helper()
+	t.Run("inmem", func(t *testing.T) { suite(t, inmem.New()) })
 	// The composite store seals columns on every engine, as serve does.
 	keys, err := crypt.New(bytes.Repeat([]byte{7}, 32))
 	if err != nil {
 		t.Fatal(err)
 	}
 	sqltest.RunModule(t, appsql.Modules(), func(s *dialect.Store) *appsql.Store { return appsql.New(s.DB(), s.Dialect(), keys) },
-		func(t *testing.T, newStore func(*testing.T) *appsql.Store) {
-			suite(t, newEvidenceFolderWorld(t, newStore(t)))
-		},
+		func(t *testing.T, newStore func(*testing.T) *appsql.Store) { suite(t, newStore(t)) },
 		sqltest.WithPostgres(), sqltest.WithKeyring(keys))
 }
 

@@ -359,6 +359,7 @@ var Table = []Operation{
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/nuget/{repoKey}/reindex", OperationID: "calculateNuGetRepositoryMetadata", Cost: "expensive", Idempotency: "natural"},
 	{Service: "artifactory", Method: "GET", Pattern: "/artifactory/api/oauth", OperationID: "getOAuthSettings", Cost: "ordinary", Idempotency: "safe"},
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/opkg/reindex/{repoKey}", OperationID: "calculateOpkgRepositoryMetadata", Cost: "expensive", Idempotency: "natural"},
+	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/packagesSearch/leadFile", OperationID: "findPackageLeadFile", Cost: "expensive", Idempotency: "safe"},
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/pub/{repoKey}/reindex", OperationID: "calculatePubRepositoryMetadata", Cost: "expensive", Idempotency: "natural"},
 	{Service: "artifactory", Method: "GET", Pattern: "/artifactory/api/puppet/{repoKey}/v3/modules", OperationID: "getPuppetModules", Cost: "ordinary", Idempotency: "safe", Pagination: "native"},
 	{Service: "artifactory", Method: "GET", Pattern: "/artifactory/api/puppet/{repoKey}/v3/modules/{userModule}", OperationID: "getPuppetModuleInfo", Cost: "ordinary", Idempotency: "safe"},
