@@ -34,7 +34,19 @@ well: a PKCS#8 or SEC 1 private key and a `PUBLIC KEY` block, on P-256, P-384 or
 
 To rotate, create the next pair and name it primary; the old pair may be named
 secondary until the queued reindex finishes, so the keys document lists both
-meanwhile. Deleting a pair queues nothing: run
+meanwhile. The key pair operations rotate a pair staged as secondary, which clients
+can fetch before anything is signed with it:
+
+```sh
+keypairs="$ARTIFACTWEAVE_URL/artifactory/api/v2/repositories/npm-local/keyPairs"
+curl --fail --user "admin:$ARTIFACTWEAVE_PASSWORD" -H 'Content-Type: text/plain' \
+  -X POST "$keypairs/secondary" -d 'npm-next'
+curl --fail --user "admin:$ARTIFACTWEAVE_PASSWORD" -X POST "$keypairs/promote"
+```
+
+Promoting clears the secondary slot and queues the same reindex. Until it finishes, the
+versions still signed with the old pair fail the audit unless that pair is then named
+secondary. Deleting a pair queues nothing: run
 `POST /artifactory/api/npm/<repo>/reindex` to remove its signatures.
 
 ## Through a remote repository

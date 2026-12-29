@@ -236,6 +236,63 @@ func TestUnitDeleteKeyPairIsOneTransaction(t *testing.T) {
 	}
 }
 
+// updatedBeforeGuard is a store on which a repository update commits just
+// before the first Guard returns, as one that held the lock would.
+type updatedBeforeGuard struct {
+	*inmem.Store
+	update func(context.Context) error
+}
+
+func (s updatedBeforeGuard) Projects() port.ProjectStore {
+	return guardAfterUpdate{s.Store.Projects(), s.update}
+}
+
+type guardAfterUpdate struct {
+	port.ProjectStore
+	update func(context.Context) error
+}
+
+func (p guardAfterUpdate) Guard(ctx context.Context) error { return p.update(ctx) }
+
+// TestUnitDeleteKeyPairTakesTheRepositoryLock: the delete reads the
+// references under the lock repository updates take, so it keeps an update
+// it waited for and clears a reference that update made, and it changes
+// nothing when it cannot take the lock (#2803).
+func TestUnitDeleteKeyPairTakesTheRepositoryLock(t *testing.T) {
+	ctx := context.Background()
+	req := artgen.DeleteKeyPairRequestObject{KeyPairName: "kp-used"}
+	db := usedKeypair(t)
+	st := updatedBeforeGuard{db, func(ctx context.Context) error {
+		c, err := db.Repos().Get(ctx, "signed-local")
+		if err != nil {
+			return err
+		}
+		c.Description, c.SecondaryKeyPairRef = "updated", "kp-used"
+		return db.Repos().Update(ctx, c)
+	}}
+	s := New(Deps{Store: st, Repositories: support.Repositories(db)}).Security
+	if _, err := s.DeleteKeyPair(asAdmin(ctx), req); err != nil {
+		t.Fatal(err)
+	}
+	c, err := db.Repos().Get(ctx, "signed-local")
+	if err != nil || c.Description != "updated" || c.PrimaryKeyPairRef != "" || c.SecondaryKeyPairRef != "" {
+		t.Errorf("after the delete: %q %q %q, %v", c.Description, c.PrimaryKeyPairRef, c.SecondaryKeyPairRef, err)
+	}
+
+	db = usedKeypair(t)
+	st = updatedBeforeGuard{db, func(context.Context) error { return errBoom }}
+	s = New(Deps{Store: st, Repositories: support.Repositories(db)}).Security
+	if _, err := s.DeleteKeyPair(asAdmin(ctx), req); errStatus(err) != http.StatusInternalServerError {
+		t.Errorf("without the lock: status %d, want 500: %v", errStatus(err), err)
+	}
+	if c, err := db.Repos().Get(ctx, "signed-local"); err != nil || c.PrimaryKeyPairRef != "kp-used" {
+		t.Errorf("the reference without the lock: %q, %v", c.PrimaryKeyPairRef, err)
+	}
+	if _, err := db.Keys().Keypair(ctx, "kp-used"); err != nil {
+		t.Errorf("the pair without the lock: %v", err)
+	}
+}
+
 func keypairPublicFixture(t *testing.T) string {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 1024)
