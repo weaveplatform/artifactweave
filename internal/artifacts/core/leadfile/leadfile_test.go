@@ -206,7 +206,8 @@ func (w *world) file(key, dir, name string) {
 // not read denied.
 func (w *world) ask(r leadfile.Resolver, repository string, denied ...string) (string, error) {
 	w.t.Helper()
-	ctx := accessapi.WithDecider(w.t.Context(), reader{denied: denied})
+	ctx := kernel.WithPrincipal(w.t.Context(), kernel.Principal{Name: "reader"})
+	ctx = accessapi.WithDecider(ctx, reader{denied: denied})
 	l, err := r.LeadFile(ctx, repository, "app", "1.0")
 	if err != nil {
 		if l != (api.LeadFile{}) {
@@ -337,7 +338,8 @@ func TestUnitLeadFileFaults(t *testing.T) {
 	if _, err := w.r.LeadFile(t.Context(), "npm-a", "app", "1.0"); err == nil || errors.Is(err, kernel.ErrNotFound) {
 		t.Errorf("a context without a decider: %v", err)
 	}
-	ctx := accessapi.WithDecider(t.Context(), reader{})
+	ctx := kernel.WithPrincipal(t.Context(), kernel.Principal{Name: "reader"})
+	ctx = accessapi.WithDecider(ctx, reader{})
 	for _, q := range [][3]string{{"npm-a\x00", "app", "1.0"}, {"npm-a", "a\x00pp", "1.0"}, {"npm-a", "app", "1.0\x00"}} {
 		if _, err := w.r.LeadFile(ctx, q[0], q[1], q[2]); !errors.Is(err, kernel.ErrNotFound) {
 			t.Errorf("%q: %v", q, err)
