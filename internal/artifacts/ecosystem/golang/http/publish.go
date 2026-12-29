@@ -20,7 +20,10 @@ import (
 
 // publisher answers the deploys jf go-publish sends: one PUT per file of a
 // version, .zip, then .mod, then .info (research 26 section 3.1).
-type publisher struct{ k *pkgroute.Kit }
+type publisher struct {
+	k        *pkgroute.Kit
+	database sumDB
+}
 
 // publish deploys PUT <module>/@v/<version>.<ext>[;key=value...]. The path
 // checks come first, so a malformed path is 400 whoever sends it. A .zip or
@@ -31,6 +34,10 @@ type publisher struct{ k *pkgroute.Kit }
 // replacing one needs Delete.
 func (p publisher) publish(w http.ResponseWriter, r *http.Request) {
 	k := p.k
+	if isSumDB(r) {
+		p.database.refuse(w, r)
+		return
+	}
 	path, err := pkgroute.ParsePath(pkgroute.RequestFrom(r).Rest)
 	if err != nil {
 		k.Error(w, r, err)

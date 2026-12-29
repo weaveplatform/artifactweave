@@ -10,6 +10,7 @@ import (
 
 	"golang.org/x/mod/module"
 
+	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream/fakeupstream"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
@@ -37,9 +38,9 @@ func virtualModule(t *testing.T, m, v, label string) map[string][]byte {
 	return map[string][]byte{v + ".mod": gomod, v + ".zip": b.Bytes(), v + ".info": []byte(fmt.Sprintf(`{"Version":%q,"Time":"2026-10-16T00:00:00Z"}`, v))}
 }
 
-func goVirtualWorld(t *testing.T) *harness.RemoteWorld {
+func goVirtualWorld(t *testing.T, mutate ...func(*config.Config)) *harness.RemoteWorld {
 	t.Helper()
-	w := harness.NewRemoteWorld(t)
+	w := harness.NewRemoteWorld(t, mutate...)
 	w.Repo.PackageType = repo.Go
 	w.Update()
 	for _, cfg := range []repo.Config{
@@ -129,7 +130,10 @@ func TestAccGoVirtualMissesAndGuards(t *testing.T) {
 	}{
 		{"GET", "remote/" + m + "/@v/list", "admin", 501},
 		{"PUT", "virtual/" + m + "/@v/v1.0.0.zip", "admin", 405},
-		{"GET", "virtual/sumdb/sum.golang.org/supported", "", 404},
+		{"GET", "virtual/sumdb/sum.golang.org/supported", "", 401},
+		{"GET", "virtual/sumdb/sum.golang.org/supported", "denied", 404},
+		{"GET", "virtual/sumdb/sum.golang.org/supported", "admin", 200},
+		{"PUT", "virtual/sumdb/sum.golang.org/latest", "admin", 405},
 		{"GET", "virtual/" + m + "/@v/list", "denied", 404},
 		{"GET", "virtual/" + m + "/@v/v1.0.0.mod", "denied", 404},
 	} {

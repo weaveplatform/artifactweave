@@ -10,6 +10,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/fs"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/test/server/support"
@@ -87,6 +88,9 @@ func goServer(
 	cfg := harness.Config{
 		CompatVersion: "7.155.0", Store: db, Blobs: blobs, Auth: a,
 		Tokens: tokens, PasswordHash: testHash,
+		// Enough for a remote to answer the checksum database's probe,
+		// which reads nothing.
+		RemoteSources: &source.Service{},
 	}
 	for _, fn := range tune {
 		fn(&cfg)

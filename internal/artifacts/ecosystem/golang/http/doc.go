@@ -17,7 +17,8 @@
 //   - Driving: the server, which mounts Protocol through the router kit
 //     (pkgroute) for repositories of package type go: GET and HEAD for
 //     @v/list, @latest, @v/latest.info and a version's .info, .mod and .zip,
-//     and PUT for the version files jf go-publish deploys.
+//     PUT for the version files jf go-publish deploys, and GET and HEAD for
+//     the checksum database below sumdb/.
 //   - Driven: the router kit (pkgroute.Kit), whose store (pkgroute.Store)
 //     the handlers also reach through DB(), and which resolves the
 //     repository and the caller, checks permissions, downloads and stores
@@ -26,8 +27,8 @@
 //
 // # Outputs
 //
-//   - Protocol: the routes, the absent sumdb/ prefix and the plain text
-//     error profile, which the go command needs to show an error's body.
+//   - Protocol: the routes, the sumdb/ paths a remote serves directly and
+//     the plain text error profile, which the go command needs to show an error's body.
 //   - Answers: version lists, .info documents (stored, or made from the
 //     package index), .mod and .zip downloads, and deploys.
 //
@@ -40,7 +41,12 @@
 //   - Virtual writes resolve the default deployment repository first and
 //     check its path permissions, then use the same immutable-file and
 //     .info overwrite rules as direct publication. No target answers R6's
-//     405 with Allow: GET; direct remote routes remain 501.
+//     405 with Allow: GET; direct remote routes other than sumdb/ remain
+//     501.
+//   - A sumdb/ path is answered by a remote, or by a virtual's first remote
+//     the caller may read. Every repository that cannot serve it answers as
+//     a missing one does, so the go command moves on and learns nothing.
+//     An outage of the database is a source error, never a 404.
 //   - A deploy of different content over a stored .zip or .mod answers 409
 //     even for a caller who may delete, since go.sum pins it.
 //   - A version is visible by what is stored, and the download policy
@@ -87,14 +93,18 @@
 // remote dependency with fresh client state; remote source policy remains active.
 // See docs/operations/virtual-repositories.md for family evidence and limits.
 //
+// P23 relays the checksum database (#2776).
+//
 // # Testing
 //
 //   - golang_test.go: version lists, @latest, .info, .mod and .zip reads,
-//     repositories and paths, absent paths, store faults and paged lists.
+//     repositories and paths, store faults and paged lists.
 //   - publish_test.go: deploys, republishing, refusals and a .info body
 //     that cannot be read.
+//   - sumdb_test.go: which repository answers the checksum database, and
+//     what a caller who may not read it gets.
 //   - download_policy_test.go: a blacked-out repository and excluded files.
-//   - All three mount the protocol as the server mounts it, with the access
+//   - All of them mount the protocol as the server mounts it, with the access
 //     test kit (access/accesstest) for permissions.
 //   - The guard suite test/server/artifacts/golang drives the protocol
 //     through the whole server.

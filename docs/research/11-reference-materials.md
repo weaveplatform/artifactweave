@@ -57,8 +57,9 @@ protocol, upstream fallback to `proxy.golang.org` or VCS, storage backends (disk
 and others), and a filter file for allow and deny rules. Licence MIT.
 
 Borrow: the exact GOPROXY semantics (`@v/list`, `.info`, `.mod`, `.zip`, `@latest`, the
-`!x` case encoding, 404 and 410 as "try the next proxy"), the behaviour when a module is
-missing upstream, and the decision to not proxy sumdb by default.
+`!x` case encoding, 404 and 410 as "try the next proxy") and the behaviour when a module is
+missing upstream. Athens does not proxy the checksum database by default; Artifactory and
+artifactweave do.
 
 Do not copy: Athens stores modules by module path and version, not as artifacts with
 properties and checksums, and has no concept of a local repository that accepts publishes.
