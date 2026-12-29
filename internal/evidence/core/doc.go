@@ -25,10 +25,11 @@
 //     subject's permissions (FND-02, #2762).
 //   - core/reader: the published Reader, which shows a caller only what it
 //     may read (FND-02, #2762).
+//   - core/attest: parsing DSSE envelopes and in-toto statements, and
+//     checking a signature against a public key (SIG-01, #2764).
 //
 // Planned (target layout, "Adding a new business domain: Evidence (P23)"):
-// attestation, verification (DSSE), signers, and the retention, deletion,
-// copy and promotion rules.
+// trusted signers, and the retention, deletion, copy and promotion rules.
 //
 // # References
 //

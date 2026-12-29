@@ -55,6 +55,8 @@ var fuzzOwners = map[string]string{
 	"internal/kernel/antpath/pattern_test.go:FuzzPatternMatch":                      "three-OS Go test matrix (seed corpus)",
 	"internal/kernel/antpath/pattern_test.go:FuzzPatternMatchAllBelow":              "three-OS Go test matrix (seed corpus)",
 	"internal/kernel/scope_test.go:FuzzParseScope":                                  "three-OS Go test matrix (seed corpus)",
+	"internal/evidence/core/attest/fuzz_test.go:FuzzParseEnvelope":                  "three-OS Go test matrix (seed corpus)",
+	"internal/evidence/core/attest/fuzz_test.go:FuzzParseStatement":                 "three-OS Go test matrix (seed corpus)",
 }
 
 type testEntry struct {
