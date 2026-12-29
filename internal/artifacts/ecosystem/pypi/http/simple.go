@@ -153,6 +153,17 @@ func (h handler) json(r *http.Request) bool {
 const pageHead = "<!DOCTYPE html>\n<html><head><title>Simple Index</title>" +
 	`<meta name="api-version" value="2" /></head><body>` + "\n"
 
+// versionedPageHead is pageHead declaring version with the meta tag PEP 629
+// defines, after the api-version tag of 7.x's own head, which is no part of
+// the simple API. For "" it is pageHead unchanged.
+func versionedPageHead(version string) string {
+	if version == "" {
+		return pageHead
+	}
+	return strings.Replace(pageHead, "</head>",
+		`<meta name="pypi:repository-version" content="`+html.EscapeString(version)+`"></head>`, 1)
+}
+
 const pageTail = "</body></html>\n"
 
 // listHTML is the project list: an anchor per project, to its page.
