@@ -156,7 +156,9 @@ func TestAccPypiProvenanceRemote(t *testing.T) {
 			if head.Code != http.StatusOK || head.Body.Len() != 0 || head.Header().Get("Content-Type") != integrityType {
 				t.Fatalf("HEAD: %d %v %s", head.Code, head.Header(), head.Body)
 			}
-			if n := w.Upstream.Count("", "/attested/"+version); n != 1 {
+			// Its HEAD, which a remote sends before a download by default, is not
+			// counted.
+			if n := w.Upstream.Count("GET", "/attested/"+version); n != 1 {
 				t.Fatalf("the upstream was asked for %s's document %d times", version, n)
 			}
 		}
@@ -358,12 +360,14 @@ func TestAccPypiProvenanceCredentials(t *testing.T) {
 		wantProvenance(t, w, "a refused link", "remote", "4.0", "")
 
 		requests := other.Requests()
-		if len(requests) != 1 || requests[0].Path != "/doc" || len(private.Requests()) != 0 {
+		if other.Count("GET", "/doc") != 1 || other.Count("", "/doc") != len(requests) || len(private.Requests()) != 0 {
 			t.Fatalf("the other host was asked %v, the private one %v", requests, private.Requests())
 		}
-		for _, header := range []string{"Authorization", "Cookie", "Proxy-Authorization"} {
-			if requests[0].Header.Get(header) != "" {
-				t.Fatalf("the remote's %s reached another host", header)
+		for _, q := range requests {
+			for _, header := range []string{"Authorization", "Cookie", "Proxy-Authorization"} {
+				if q.Header.Get(header) != "" {
+					t.Fatalf("the remote's %s reached another host", header)
+				}
 			}
 		}
 		sent := false
