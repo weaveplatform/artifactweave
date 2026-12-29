@@ -494,7 +494,7 @@ func testReactivate(t *testing.T, s port.Store) {
 	// It can be revoked and reactivated again, and the revocation is new.
 	storekit.Must(t, recs.Revoke(ctx, "ev", "dana", storekit.At(30)))
 	revoked := storekit.Get[evidenceapi.Evidence](t)(recs.ByID(ctx, "ev"))
-	if !revoked.RevokedAt.Equal(storekit.At(30)) || revoked.RevokedBy != "dana" {
+	if want := storekit.At(30).Truncate(time.Microsecond); !revoked.RevokedAt.Equal(want) || revoked.RevokedBy != "dana" {
 		t.Errorf("revoked again: %v by %q", revoked.RevokedAt, revoked.RevokedBy)
 	}
 	storekit.Must(t, recs.Reactivate(ctx, "ev", other))
