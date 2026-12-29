@@ -58,9 +58,8 @@ cache, outage and offline behavior follows the [retrieval contract](../implement
 With the referenced metadata and distributions cached, pip and uv can install into
 fresh environments with their client caches disabled while the upstream is offline.
 
-Private-index XML-RPC search remains assigned to P28. Passing on the upstream's
-provenance is assigned to P23, and uploaded attestations to P28; remote responses do not advertise an
-unimplemented provenance endpoint. These capabilities remain in scope in the
+Private-index XML-RPC search and attestations uploaded to a local repository remain
+assigned to P28. These capabilities remain in scope in the
 [capability roadmap](../implementation/capability-roadmap.md).
 
 The controlled upstream and real pip/uv scenarios establish this implementation's
@@ -91,6 +90,49 @@ delivery; the controlled pip/uv source fixture uses this observed header too.
 The label was first tracked by
 [#697](https://github.com/weaveplatform/artifactweave/issues/697), found by the
 public conformance work in #638 rather than a vendor parity capture.
+
+## Provenance
+
+A remote passes on the provenance its upstream names for a file
+([PEP 740](https://peps.python.org/pep-0740/), [DV-223](../implementation/deviations.md)).
+The project page gives that file an absolute link on this server, as `provenance` in
+JSON and `data-provenance` in HTML, and the link answers the upstream's document:
+
+```text
+/artifactory/api/pypi/<repo>/integrity/<project>/<version>/<filename>/provenance
+```
+
+- A page with such a link declares version 1.3 of the simple API, or the upstream's
+  when that is higher. A page without one is unchanged.
+- A file whose upstream link is absent, null, relative, malformed or unsafe is listed
+  without one, and its document answers 404.
+- The document is relayed byte for byte as `application/vnd.pypi.integrity.v1+json`.
+  It must be a JSON object with an `attestation_bundles` array, of at most 16 MiB;
+  anything else answers 502 and is not cached. An upstream's 404 answers 404, and
+  its failure that failure.
+- It is cached for the repository's retrieval period and served offline once read.
+- It needs Read on the file, and takes the file's include and exclude patterns. As for
+  the file, filling the cache needs Deploy/Cache.
+- The document may be on another host than the registry. The repository's credentials
+  are not sent there, and a host on a private network must be listed in
+  `remote.allowed_private_origins`.
+- A virtual links and serves the document of the member that supplies the file. When
+  that member has none, the virtual answers 404 even if a later member has one, as it
+  may be about other bytes. Local and federated repositories have no provenance yet.
+
+artifactweave does not verify the document. A client does, with the
+[`pypi-attestations`](https://pypi.org/project/pypi-attestations/) tool and the
+repository the file is meant to be published from:
+
+```sh
+curl -u "$USER:$PASSWORD" -o provenance.json \
+  "$SERVER/artifactory/api/pypi/pypi-remote/integrity/sampleproject/4.0.0/sampleproject-4.0.0-py3-none-any.whl/provenance"
+pypi-attestations verify pypi --repository https://github.com/pypa/sampleproject \
+  --provenance-file provenance.json sampleproject-4.0.0-py3-none-any.whl
+```
+
+It prints `OK: sampleproject-4.0.0-py3-none-any.whl`, and fails for any other file. It
+reads Sigstore's public roots from `tuf-repo-cdn.sigstore.dev`.
 
 ## Virtual repositories
 
