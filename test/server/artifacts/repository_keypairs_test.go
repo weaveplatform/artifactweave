@@ -652,12 +652,22 @@ func TestAccRepositoryKeyPairKeepsPrivateHalf(t *testing.T) {
 		w := newKeyPairWorld(t, backend)
 		w.pair(instanceKey)
 		// Bodies are withheld from the failures, which would print the key.
-		private := func(body, half string) bool {
-			for line := range strings.Lines(half) {
+		private := func(body string, k accessapi.Keypair) bool {
+			secret := 0
+			for line := range strings.Lines(k.PrivateKey) {
 				line = strings.TrimSpace(line)
-				if len(line) > 40 && !strings.HasPrefix(line, "-----") && strings.Contains(body, line) {
+				// An OpenPGP private key block holds the public key too, so some of
+				// its lines are the public block's own.
+				if len(line) <= 40 || strings.HasPrefix(line, "-----") || strings.Contains(k.PublicKey, line) {
+					continue
+				}
+				secret++
+				if strings.Contains(body, line) {
 					return true
 				}
+			}
+			if secret == 0 {
+				t.Fatalf("%s has no line to look for", k.Name)
 			}
 			return strings.Contains(body, "PRIVATE KEY")
 		}
@@ -675,7 +685,7 @@ func TestAccRepositoryKeyPairKeepsPrivateHalf(t *testing.T) {
 			do := func(op keyPairOp, status int) string {
 				t.Helper()
 				rec := w.keyPairs(op.method, key, op.suffix, "admin", op.body)
-				if private(rec.Body.String(), k.PrivateKey) {
+				if private(rec.Body.String(), k) {
 					t.Fatalf("%s %s of %s answers private key material (withheld)", op.method, op.suffix, key)
 				}
 				if rec.Code != status {
@@ -704,7 +714,7 @@ func TestAccRepositoryKeyPairKeepsPrivateHalf(t *testing.T) {
 			do(keyPairOp{http.MethodDelete, "/secondary", ""}, http.StatusOK)
 			do(keyPairOp{http.MethodDelete, "/" + k.Name, ""}, http.StatusOK)
 			do(keyPairOp{http.MethodDelete, "/primary", ""}, http.StatusNotFound)
-			if private(w.logs.String(), k.PrivateKey) {
+			if private(w.logs.String(), k) {
 				t.Fatalf("the server's log holds private key material of %s (withheld)", k.Name)
 			}
 		}
