@@ -343,6 +343,14 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | Unknown envelope members | Ignored | [I] |
 | Several signatures | One that verifies is enough | [I] |
 | `config/` without credentials | 401, with anonymous access on or off. Only the answer without credentials was captured | [I] |
+| Lead file: several candidates | The bytewise smallest path the caller may read. A type whose cleanup takes a single lead keeps that one, and a version folder of a generic repository with several files gives the first | [I] |
+| Lead file: `bazelmodules` | The version's `MODULE.bazel` | [I] |
+| Lead file: error bodies | `{"errors":[{"status":…,"message":"…"}]}`. Only the status and the message were captured. An empty or missing field answers 400 | [I] |
+| Lead file: 501 | Decided from `package_type`, in any case, before the repository is looked up | [I] |
+| Lead file: 404 | The one answer for an unknown repository, package or version, a `package_type` that is not the repository's, `releasebundles`, `buildinfo` and `distribution`, and a lead the caller may not read | [I] |
+| Lead file: virtual repository | The members of its package type (or of the Maven or OCI group it shares) in download order. One without a lead the caller may read is passed over, and the answer names the member | [I] |
+| Lead file: remote repository | From the cache alone, asked for under `<key>` or `<key>-cache`. The answer names `<key>` | [I] |
+| Lead file: names | A PyPI name is found in any spelling PEP 503 takes for the same project, and a NuGet id in any case. Every other type's name is compared with the package index exactly, and so is every version | [I] |
 
 ## Decisions taken from this
 

@@ -36,6 +36,9 @@
 //     (Inspect), admit only a valid crate at a canonical path (Admit), keep
 //     each stored archive's index record (Deployed), and recheck every
 //     stored crate and rewrite its record (Reindex).
+//   - Handler's FindLead (format.LeadFinder): a version's archive, for
+//     evidence about the package. test/server/artifacts/lead_file_test.go
+//     tests it.
 //   - The cargo.index item property (RecordProperty): a version's index
 //     record as one JSON line, with the dependencies and features a native
 //     publish declared; an archive written through the item routes without

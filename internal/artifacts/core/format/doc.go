@@ -84,6 +84,10 @@
 //     (P11) and federation (P13) will.
 //   - MinUniqueSnapshots and UniqueSnapshots: how many unique builds a
 //     maxUniqueSnapshots cleanup keeps.
+//   - LeadFinder, the optional interface of a type that keeps no package
+//     index, which finds the lead file of a version, with the LeadQuery it
+//     is given; and LeadKind, how each type's lead file is found. It is
+//     apart from the cleanup lead interfaces, which cleanup selects by.
 //
 // # Invariants
 //
@@ -156,6 +160,8 @@
 // (https://github.com/weaveplatform/artifactweave/issues/1029) and Store, the
 // narrow store Env.Store holds
 // (https://github.com/weaveplatform/artifactweave/issues/1087).
+// P23 EVD-02 added LeadFinder, LeadQuery and LeadKind
+// (https://github.com/weaveplatform/artifactweave/issues/2770).
 //
 // # Testing
 //
@@ -164,6 +170,8 @@
 //   - TestUnitRejectf and TestUnitAcceptedError: the error texts.
 //   - TestUnitUniqueSnapshots: no limit, or one of 0 or less, keeps every
 //     build, and any other limit keeps at least MinUniqueSnapshots.
+//   - TestUnitLeadQuery: only files the caller may read are named or shown
+//     to a match, past the first page, and a store fault is an error.
 //   - formattest.Run (artifacts/core/formattest) is the contract suite: the
 //     format packages' tests run it through the item service on each store
 //     backend.

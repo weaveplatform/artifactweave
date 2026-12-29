@@ -25,6 +25,9 @@ type API struct {
 	// EvidenceFiles reads evidence subjects and keeps the files below
 	// EvidenceFolder, for the evidence module.
 	EvidenceFiles EvidenceFiles
+	// LeadFiles resolves a package version to the one file that stands for
+	// it, among the files the caller may read.
+	LeadFiles LeadFiles
 	// BundleQueries resolves release bundle queries through AQL as the
 	// caller, which the releases module freezes into a bundle.
 	BundleQueries BundleQueries
