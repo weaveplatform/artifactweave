@@ -48,6 +48,7 @@
     "internal/artifacts/ecosystem/vagrant/http": "vagrant",
     "internal/artifacts/ecosystem/vcs/http": "vcs",
     "internal/configuration/adapters/http": "shared",
+    "internal/evidence/adapters/http": "shared",
     "internal/federation/adapters/http": "shared",
     "internal/notifications/adapters/http": "shared",
     "internal/operations/adapters/http": "shared",
@@ -85,6 +86,7 @@
     "test/server/artifacts/terraformbackend": "terraformbackend",
     "test/server/artifacts/vcs": "vcs",
     "test/server/configuration": "shared",
+    "test/server/evidence": "shared",
     "test/server/federation": "shared",
     "test/server/notifications": "shared",
     "test/server/retention": "shared",
@@ -161,6 +163,7 @@
       "edge_test.go",
       "envelope_test.go",
       "error_profiles_p8_test.go",
+      "evidence_routes_test.go",
       "federated_binaries_status_test.go",
       "federated_matrix_test.go",
       "federated_monitor_matrix_test.go",
@@ -242,6 +245,7 @@
       "status_accessfed_test.go",
       "status_chef_test.go",
       "status_cran_archive_test.go",
+      "status_evidence_test.go",
       "status_grid_test.go",
       "status_huggingface_xet_test.go",
       "status_machinelearning_test.go",
@@ -378,6 +382,9 @@
       "loggers_test.go",
       "reverseproxy_test.go",
       "service_id_test.go"
+    ],
+    "internal/evidence/adapters/http": [
+      "evidence_test.go"
     ],
     "internal/federation/adapters/http": [
       "access_federation_test.go",
@@ -528,6 +535,7 @@
       "download_policy_test.go",
       "edge_test.go",
       "event_producers_test.go",
+      "evidence_folder_test.go",
       "fixture_test.go",
       "folder_archive_policy_test.go",
       "folder_limit_test.go",
@@ -639,6 +647,7 @@
       "pull_failures_test.go",
       "pull_registry_test.go",
       "push_bridge_test.go",
+      "push_evidence_test.go",
       "push_failures_test.go",
       "push_fences_test.go",
       "push_ntlm_test.go",
@@ -653,6 +662,10 @@
       "repo_stream_test.go",
       "streams_resync_test.go",
       "streams_test.go"
+    ],
+    "test/server/evidence": [
+      "evidence_test.go",
+      "module_test.go"
     ],
     "test/server/notifications": [
       "subscriptions_test.go"

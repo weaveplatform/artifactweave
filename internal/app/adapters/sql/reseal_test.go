@@ -46,7 +46,7 @@ func TestAccSealedColumnsComplete(t *testing.T) {
 func TestUnitModulesRegisterInTheCanonicalOrder(t *testing.T) {
 	want := []string{
 		"platform", "artifacts", "access", "notifications",
-		"retention", "federation", "releases", "workers",
+		"retention", "federation", "releases", "workers", "evidence",
 	}
 	if got := appsql.ModuleNames(); !slices.Equal(got, want) {
 		t.Errorf("modules = %q; want %q", got, want)

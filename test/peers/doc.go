@@ -123,4 +123,9 @@
 // TestAccFederatedClone{SQLite,Postgres}: a backup of a federated member
 // restored as an independent clone beside its running original, which the
 // acceptance-peers-restore job runs with the restore scenarios.
+//
+// P23 FND-03 (#2763) adds TestAccEvidenceFilesFederated{SQLite,Postgres},
+// with its TestAccEvidenceFilesInstance process: a repository holding an
+// evidence file made federated, whose full synchronisation and stream give
+// the other member the server's evidence files.
 package peers

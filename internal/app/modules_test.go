@@ -27,8 +27,9 @@ func TestUnitBuildModulesDoesNoIO(t *testing.T) {
 		t.Fatal(err)
 	}
 	if mods.access == nil || mods.artifacts == nil || mods.configuration == nil || mods.notifications == nil ||
-		mods.retention == nil || mods.federation == nil || mods.releases == nil || mods.workers == nil {
-		t.Fatalf("modules = %+v, want all eight", mods)
+		mods.retention == nil || mods.federation == nil || mods.releases == nil || mods.workers == nil ||
+		mods.evidence == nil {
+		t.Fatalf("modules = %+v, want all nine", mods)
 	}
 	// The worker-host pool is built without starting a helper, and closing
 	// it, as every failed start and Runtime.Close does, needs none.

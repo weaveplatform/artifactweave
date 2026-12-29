@@ -58,10 +58,17 @@ const (
 	ProfilePub
 	// ProfileSCIM is the RFC 7644 section 3.12 error body,
 	// {"schemas":["urn:ietf:params:scim:api:messages:2.0:Error"],"status":"404","detail":"..."},
-	// as application/scim+json, with scimType when the error has one. It is
-	// the last profile: tests iterate to it by name, and one added in the
-	// middle would renumber the profiles other packages name.
+	// as application/scim+json, with scimType when the error has one.
 	ProfileSCIM
+	// ProfileEvidence is {"errors":[{"message":"..."}]}, the Evidence
+	// service's envelope (/evidence), which carries no status (research 46,
+	// "REST reads"). A 503 whose error names a code of its own adds it as
+	// code: the documented REVOCATION_NOT_PROPAGATED, which a client reads
+	// to know the revocation can be retried. The documented details member
+	// is never sent. It is the last profile: tests iterate to it by name,
+	// and one added in the middle would renumber the profiles other
+	// packages name.
+	ProfileEvidence
 )
 
 // Error carries everything needed to render with any profile. Code is the
@@ -328,6 +335,15 @@ func envelope(s Profile, e *Error) any {
 		return body
 	case ProfileSCIM:
 		return scimEnvelope(e)
+	case ProfileEvidence:
+		item := map[string]any{"message": e.Message}
+		// Only a code the handler chose: the status's own name
+		// (SERVICE_UNAVAILABLE, which New gives the request limiter's 503)
+		// is this project's symbol, not one the Evidence service sends.
+		if e.Status == http.StatusServiceUnavailable && e.Code != "" && e.Code != defaultCode(e.Status) {
+			item["code"] = e.Code
+		}
+		return map[string]any{"errors": []map[string]any{item}}
 	case ProfilePub:
 		return map[string]any{"error": map[string]any{
 			"code": e.Code, "message": e.Message,

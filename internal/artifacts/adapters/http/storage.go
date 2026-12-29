@@ -1615,6 +1615,12 @@ func (s ArtifactoryAPI) editProperties(
 	}
 	cached := v.isCached || v.repo.Class == repo.Remote
 	items := s.Items(v.st)
+	// Asked here for every edit: a stats-only PATCH /api/metadata never
+	// reaches Annotate, which asks for the others.
+	if err := items.EvidenceGate(ctx, v.repo, cached, v.path); err != nil {
+		httpkit.WriteErr(w, r, s.ItemError(ctx, "edit properties", err))
+		return
+	}
 	// A stats-only PATCH /api/metadata changes no property and runs no
 	// property worker.
 	if !edit.shouldSkipProperties {
@@ -1663,6 +1669,12 @@ func (s ArtifactoryAPI) editProperties(
 				return fmt.Errorf("descendants: %w", err)
 			}
 			for _, it := range batch {
+				// A recursive edit of the whole repository leaves its
+				// evidence folder as it is [I]; one that names the folder
+				// is refused by the item service.
+				if target.IsRoot() && item.InEvidenceFolder(v.repo, cached, it) {
+					continue
+				}
 				if err := apply(it); err != nil {
 					return err //nolint:wrapcheck // as above
 				}

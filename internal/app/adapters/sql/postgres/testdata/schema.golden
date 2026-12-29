@@ -697,6 +697,59 @@ column environments.project_key text COLLATE "C" NOT NULL DEFAULT ''::text
 constraint environments.environments_pkey PRIMARY KEY (name)
 index environments.environments_pkey CREATE UNIQUE INDEX environments_pkey ON environments USING btree (name)
 index environments.environments_project CREATE INDEX environments_project ON environments USING btree (project_key, name)
+table evidence_attachments
+column evidence_attachments.evidence_id text COLLATE "C" NOT NULL
+column evidence_attachments.ordinal integer NOT NULL
+column evidence_attachments.name text NOT NULL DEFAULT ''::text
+column evidence_attachments.sha256 text NOT NULL DEFAULT ''::text
+column evidence_attachments.kind text NOT NULL DEFAULT ''::text
+column evidence_attachments.path text NOT NULL DEFAULT ''::text
+constraint evidence_attachments.evidence_attachments_evidence_id_fkey FOREIGN KEY (evidence_id) REFERENCES evidence_records(id) ON DELETE CASCADE
+constraint evidence_attachments.evidence_attachments_pkey PRIMARY KEY (evidence_id, ordinal)
+index evidence_attachments.evidence_attachments_pkey CREATE UNIQUE INDEX evidence_attachments_pkey ON evidence_attachments USING btree (evidence_id, ordinal)
+table evidence_records
+column evidence_records.id text COLLATE "C" NOT NULL
+column evidence_records.subject_type text NOT NULL
+column evidence_records.subject_repo text COLLATE "C" NOT NULL DEFAULT ''::text
+column evidence_records.subject_path text COLLATE "C" NOT NULL DEFAULT ''::text
+column evidence_records.subject_sha256 text NOT NULL DEFAULT ''::text
+column evidence_records.subject_name text NOT NULL DEFAULT ''::text
+column evidence_records.subject_version text NOT NULL DEFAULT ''::text
+column evidence_records.entity_type text NOT NULL DEFAULT ''::text
+column evidence_records.entity_id text NOT NULL DEFAULT ''::text
+column evidence_records.subject_project text NOT NULL DEFAULT ''::text
+column evidence_records.subject_application text NOT NULL DEFAULT ''::text
+column evidence_records.name text NOT NULL DEFAULT ''::text
+column evidence_records.path text NOT NULL DEFAULT ''::text
+column evidence_records.sha256 text NOT NULL DEFAULT ''::text
+column evidence_records.size bigint NOT NULL DEFAULT 0
+column evidence_records.predicate_type text NOT NULL DEFAULT ''::text
+column evidence_records.predicate_slug text NOT NULL DEFAULT ''::text
+column evidence_records.predicate_category text NOT NULL DEFAULT ''::text
+column evidence_records.provider_id text NOT NULL DEFAULT ''::text
+column evidence_records.stage text NOT NULL DEFAULT ''::text
+column evidence_records.created_at bigint NOT NULL
+column evidence_records.created_by text NOT NULL DEFAULT ''::text
+column evidence_records.revoked_at bigint
+column evidence_records.revoked_by text NOT NULL DEFAULT ''::text
+constraint evidence_records.evidence_records_pkey PRIMARY KEY (id)
+index evidence_records.evidence_records_created CREATE INDEX evidence_records_created ON evidence_records USING btree (created_at, id)
+index evidence_records.evidence_records_pkey CREATE UNIQUE INDEX evidence_records_pkey ON evidence_records USING btree (id)
+index evidence_records.evidence_records_subject CREATE INDEX evidence_records_subject ON evidence_records USING btree (subject_repo, subject_path, subject_sha256)
+table evidence_verdicts
+column evidence_verdicts.evidence_id text COLLATE "C" NOT NULL
+column evidence_verdicts.signature text NOT NULL DEFAULT ''::text
+column evidence_verdicts.key_alias text NOT NULL DEFAULT ''::text
+column evidence_verdicts.key_fingerprint text NOT NULL DEFAULT ''::text
+column evidence_verdicts.signer_rule text NOT NULL DEFAULT ''::text
+column evidence_verdicts.certificate_issuer text NOT NULL DEFAULT ''::text
+column evidence_verdicts.certificate_subject text NOT NULL DEFAULT ''::text
+column evidence_verdicts.trust_root_digest text NOT NULL DEFAULT ''::text
+column evidence_verdicts.reason text NOT NULL DEFAULT ''::text
+column evidence_verdicts.decided_at bigint
+constraint evidence_verdicts.evidence_verdicts_evidence_id_fkey FOREIGN KEY (evidence_id) REFERENCES evidence_records(id) ON DELETE CASCADE
+constraint evidence_verdicts.evidence_verdicts_pkey PRIMARY KEY (evidence_id)
+index evidence_verdicts.evidence_verdicts_pkey CREATE UNIQUE INDEX evidence_verdicts_pkey ON evidence_verdicts USING btree (evidence_id)
 table external_memberships
 column external_memberships.provider text COLLATE "C" NOT NULL
 column external_memberships.group_name text COLLATE "C" NOT NULL

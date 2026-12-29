@@ -1,0 +1,10 @@
+# oapi-codegen configuration for the generated evidence Go client (make generate).
+package: evidence
+output: pkg/client/evidence/client.gen.go
+generate:
+  models: true
+  client: true
+output-options:
+  skip-prune: true
+  exclude-tags:
+    - handwritten

@@ -32,8 +32,9 @@
 //     reads, named as that code names it, and the formats' settings.
 //   - Module, built by New: API, the module's artifacts/api surface
 //     (Repositories, Layouts and StoragePolicies, the gcConfig and
-//     trashcanConfig policy; FederatedItems and BundleItems, bound over the
-//     module's item service in bind_federated.go and bind_bundle_items.go; and
+//     trashcanConfig policy; FederatedItems, BundleItems and EvidenceFiles,
+//     bound over the module's item service in bind_federated.go,
+//     bind_bundle_items.go and bind_evidence_files.go; and
 //     BundleQueries, release bundle queries over the AQL settings);
 //     RegisterWork, which registers the item
 //     service's derived work and cache maintenance with the work queue and
@@ -132,6 +133,10 @@
 // P37 CLONE-01 (#2395): BundleItemsOver gives the clone command the bundle
 // item adapter over a store and item service it opened itself.
 //
+// P23 FND-03 (#2763) binds EvidenceFiles (bind_evidence_files.go): the
+// evidence module's reads of the files evidence is about and its writes
+// below a repository's .evidence folder, which no client request writes.
+//
 // DRIFT-03d (#2703) moved the root's rules into core: the caller authority,
 // the remote reads' fences and the remote policy key to
 // artifacts/core/remote, the project share rules and the in-process
@@ -162,6 +167,13 @@
 //     failed to run as the server's fault.
 //   - TestUnitFederatedItems and TestUnitBundleItems: the two item-write
 //     contracts over the module's item service and formats.
+//   - bind_evidence_files_test.go: TestAccEvidenceFilesTransaction, over
+//     the in-memory store, SQLite and PostgreSQL, a failed transaction
+//     leaving neither the file nor a blob reference and a second Put
+//     conflicting; TestUnitEvidenceFilesFeedAndEvents, a port write heard
+//     by the item feed and by no event subscriber; and
+//     TestAccEvidenceFilesLocate, a virtual repository's file found in its
+//     local or federated member and refused in a remote's cache.
 //   - app's tests start the module through OpenRuntime, and the remote
 //     suites under test/server/artifacts read remote content through it.
 package artifacts

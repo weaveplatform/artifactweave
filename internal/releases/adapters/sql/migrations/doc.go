@@ -26,7 +26,7 @@
 //     below the highest: the migrator applies every version a database has
 //     not recorded, in order, so 0003 (reserved for DIST-03) reaches a
 //     database that already applied 0005.
-//   - The baselines of the eight streams, applied in the canonical module
+//   - The baselines of the nine streams, applied in the canonical module
 //     order, reproduce the committed schema goldens byte for byte
 //     (TestAccSchemaGolden, on SQLite and PostgreSQL).
 //   - No foreign key leaves the stream (decision 0044, "No cross-module foreign

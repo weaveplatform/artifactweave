@@ -113,6 +113,15 @@ func Seeds() []Seed {
 	out[14].Stats = &model.ItemStats{
 		DownloadCount: 1, LastDownloaded: Base.Add(50 * time.Minute), LastDownloadedBy: "carol",
 	}
+	// libs-local's evidence folder, last so the seeds before it keep their
+	// numbers. No items query returns any of it, whatever the query names
+	// (aql.SelectItems, Query.Compile), so no case lists these three: a
+	// store that returned one would fail every case wide enough to reach
+	// it, and the evidence cases name them outright.
+	add("libs-local", ".evidence", true, 0, "", nil)
+	add("libs-local", ".evidence/aa", true, 0, "", nil)
+	add("libs-local", ".evidence/aa/promotion-1.json", false, 12, "alice",
+		model.Properties{"release": {"1.0"}})
 	return out
 }
 
@@ -279,6 +288,15 @@ func Cases() []Case {
 	q := func(name, query string, want ...string) {
 		out = append(out, Case{Name: name, Query: query, Want: want})
 	}
+	// The evidence folder is out of every items query, one that names it
+	// included; what shares a property with its file is still found.
+	q("evidence/file by name", `items.find({"name":"promotion-1.json"})`)
+	q("evidence/file by path", `items.find({"repo":"libs-local","path":".evidence/aa"})`)
+	q("evidence/folders by name", `items.find({"type":"folder","name":{"$match":".evidence*"}})`)
+	q("evidence/below by match", `items.find({"type":"any","path":{"$match":".evidence*"}})`)
+	q("evidence/shared property", `items.find({"@release":"1.0"})`, jar)
+	q("evidence/shared creator and depth",
+		`items.find({"repo":"libs-local","created_by":"alice","depth":{"$lte":3}})`, jar)
 	q("glob character class is literal",
 		`items.find({"repo":"generic-local","name":{"$match":"guide [1]*"}})`, guide)
 	q("like underscore is literal", `items.find({"name":{"$match":"a_b*"}})`, aUnder)

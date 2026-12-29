@@ -1,23 +1,34 @@
-// Package core will hold the evidence module's logic: attestation,
-// verification, trusted signers, subjects and the evidence policy.
+// Package core will hold the evidence module's logic: who may act on
+// evidence, reading it, and, in later tickets, attestation, verification,
+// trusted signers and the evidence policy.
 //
 // # Role
 //
-// evidence module, core layer.
+// evidence module, core layer. The package itself holds no code: the logic
+// is in its subpackages.
 //
 // # Inputs
 //
-// None yet. Planned: attestations to attach and verify, and the artifacts and
-// releases events, such as ItemCopied, ItemDeleted and Promoted, that the
-// evidence policy acts on (target layout, "Adding a new business domain:
-// Evidence (P23)").
+// None of its own. Its subpackages take the caller's context and
+// permissions, the module's store and the artifacts module's repository
+// lookup. Planned: signed documents to attach and verify, and the artifacts
+// events, such as artifact.copied and artifact.deleted, that the evidence
+// policy acts on (target layout, "Adding a new business domain: Evidence
+// (P23)").
 //
 // # Outputs
 //
-// None yet. Planned (target layout, "Adding a new business domain: Evidence
-// (P23)"): attest.go, verify.go (DSSE), signers.go, subject.go and policy.go,
-// the retention, deletion, copy and promotion rules. The model and the store
-// port are subpackages (lines 963 and 966).
+// None of its own. Implemented in subpackages:
+//
+//   - core/port: the store ports (FND-02, #2762).
+//   - core/authority: who may create, read or revoke evidence, from the
+//     subject's permissions (FND-02, #2762).
+//   - core/reader: the published Reader, which shows a caller only what it
+//     may read (FND-02, #2762).
+//
+// Planned (target layout, "Adding a new business domain: Evidence (P23)"):
+// attestation, verification (DSSE), signers, and the retention, deletion,
+// copy and promotion rules.
 //
 // # References
 //
@@ -34,5 +45,5 @@
 //
 // # Status
 //
-// Placeholder: implemented by P23.
+// Placeholder: implemented by P23. Its subpackages hold what is done.
 package core

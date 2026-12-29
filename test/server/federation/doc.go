@@ -82,6 +82,12 @@
 // they register the test stream kind on each runtime's engine and seed peer
 // records through PeerStore.
 //
+// TestAccPushSkipsEvidence (P23 FND-03, #2763) pushes a whole repository
+// whose source and target each hold an evidence file. The target process
+// serves one fixture route beside the production router, which stores an
+// evidence file through the artifacts module's port: no client request
+// writes that folder, and the target is another process.
+//
 // Every top-level test runs in parallel (#1882). Each builds its own runtimes,
 // target processes, httptest servers, temporary directories and PostgreSQL
 // scratch schemas, and none sets process environment or package state, so

@@ -446,9 +446,7 @@
     {
       "prefix": "/evidence",
       "product": "Evidence",
-      "phases": [
-        "P23"
-      ]
+      "spec": "evidence"
     },
     {
       "prefix": "/grid",

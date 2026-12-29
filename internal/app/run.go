@@ -143,6 +143,7 @@ func serve(
 			Federation:     rt.modules.federation,
 			Releases:       rt.modules.releases,
 			Workers:        rt.modules.workers,
+			Evidence:       rt.modules.evidence,
 			ReleaseBundles: art.ReleaseBundles(),
 			PeerRemote:     rt.PeerRemote,
 			Redirect: itemkit.Redirect{

@@ -692,6 +692,12 @@ func (s *Service) eachArtifactItem(
 					}
 					repos[it.RepoKey] = c
 				}
+				// An evidence file with an artifact's bytes is not the
+				// artifact: a promotion must not move it, nor a delete
+				// of the build remove it.
+				if item.InEvidenceFolder(c, it.Cached, it) {
+					continue
+				}
 				if err := fn(c, it); err != nil {
 					return err
 				}

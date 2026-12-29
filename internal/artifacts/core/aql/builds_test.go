@@ -192,7 +192,7 @@ func TestUnitCompileJoins(t *testing.T) {
 	// A hand-built Joined without paths compiles its criteria alone, and
 	// an error inside one surfaces.
 	empty := &Query{Criteria: &Joined{Criteria: And{}}}
-	if c, err := empty.Compile(SQLite, Options{}); err != nil || c.Where != "1=1" {
+	if c, err := empty.Compile(SQLite, Options{}); err != nil || c.Where != "(1=1) AND "+evidenceExcluded {
 		t.Fatalf("empty joined %q %v", c.Where, err)
 	}
 	bad := &Query{Criteria: &Joined{Criteria: And{

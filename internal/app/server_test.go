@@ -355,11 +355,18 @@ func TestAccStubsAndEnvelopes(t *testing.T) {
 			`{"errors":[{"status":501,"message":"AppTrust is not supported by artifactweave"}]}`,
 		},
 		{
-			"evidence 501",
+			"evidence unknown path",
 			"GET",
 			"/evidence/api/v1/x",
+			404,
+			`{"errors":[{"message":"not found: GET /evidence/api/v1/x"}]}`,
+		},
+		{
+			"evidence specified, unimplemented",
+			"GET",
+			"/evidence/api/v1/evidence-search",
 			501,
-			`{"errors":[{"status":501,"message":"Evidence is not supported by artifactweave"}]}`,
+			`{"errors":[{"message":"not implemented by artifactweave yet"}]}`,
 		},
 		{
 			"worker specified, unimplemented",

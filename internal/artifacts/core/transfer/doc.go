@@ -11,6 +11,8 @@
 // Source receives the shared metadata Store, immutable blob store and current
 // project/credential callbacks bound by the artifacts module. Callers supply
 // repository identities, bounded pages and repository-relative ANT selections.
+// No selection lists a path of the repository's evidence folder: push
+// replication carries no evidence (P23 FND-03, #2763) [I].
 //
 // # Outputs
 //

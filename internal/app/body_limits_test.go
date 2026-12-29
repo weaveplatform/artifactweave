@@ -213,13 +213,24 @@ func allBodyRoutes() map[string]bodyRoute {
 	rows := operationBodyRoutes()
 	for _, method := range []string{"POST", "PUT", "PATCH", "DELETE"} {
 		for _, pattern := range []string{
-			"/.well-known/terraform.json", "/apptrust/*", "/evidence/*", "/lifecycle/*", "/mc/*", "/xray/*",
+			"/.well-known/terraform.json", "/apptrust/*", "/lifecycle/*", "/mc/*", "/xray/*",
 			"/artifactory/api/conan/{repoKey}/", "/v2", "/artifactory/api/docker/{repoKey}/v2",
 			"/artifactory/api/docker/{repo-key}/v2/_catalog", "/artifactory/api/docker/{repo-key}/v2/{imageName}/tags/list",
 		} {
 			rows[method+" "+pattern] = unsupportedMethod
 		}
 		rows[method+" /artifactory/api/terraform/*"] = packageWildcard(unsupportedMethod, "terraform", nil)
+	}
+	// Evidence's creates and deletes are 501 stubs outside the management
+	// group until EVD-01, EVD-05 and EVD-06 serve them; a create then
+	// brings its own bound, evidencehttp.FileSizeLimitMB.
+	for _, route := range []string{
+		"POST /evidence/api/v1/subject/{subjectRepoPath}", "POST /evidence/api/v1/subject/*",
+		"POST /evidence/api/v1/entity/{type}/{id}", "POST /evidence/api/v1/entity/{type}/*",
+		"DELETE /evidence/api/v1/evidence/{selector}", "DELETE /evidence/api/v1/evidence/*",
+		"DELETE /evidence/api/v1/entity/{type}/{id}/{evidenceName}", "DELETE /evidence/api/v1/entity/{type}/{id}/*",
+	} {
+		rows[route] = unreadRoute("test/server/evidence", "TestAccEvidenceStubsIgnoreRequestBody")
 	}
 	for _, prefix := range []string{"/v2/*", "/artifactory/api/docker/{repoKey}/v2/*"} {
 		rows["POST "+prefix] = dockerBody(dockerBlob)
