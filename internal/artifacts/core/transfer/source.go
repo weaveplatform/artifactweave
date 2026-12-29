@@ -152,8 +152,11 @@ func canonicalPath(path string) bool {
 	return err == nil
 }
 
+// matches leaves the evidence folder out of every listing: push
+// replication carries no evidence (7.x documents none) [I], and the source
+// is always a local repository, where the folder is the server's.
 func (s selection) matches(path string) bool {
-	return canonicalPath(path) && (s.root == "" || path == s.root || strings.HasPrefix(path, s.root+"/")) &&
+	return canonicalPath(path) && !api.IsEvidencePath(path) && (s.root == "" || path == s.root || strings.HasPrefix(path, s.root+"/")) &&
 		s.include.Match(path) && (s.exclude == nil || !s.exclude.Match(path))
 }
 

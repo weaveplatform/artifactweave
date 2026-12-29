@@ -1,15 +1,21 @@
 # 46: Evidence and native signatures (P23)
 
 Audit date: **2026-12-27**. Local baseline: **85ab7e676**. This page records what a running
-JFrog platform answered, and what it could not show. FND-01 of the P23 backlog extends it
-with the documented and client-source facts. It changes no handler.
+JFrog platform answered, and what it could not show. FND-01 of the P23 backlog
+([#2761](https://github.com/weaveplatform/artifactweave/issues/2761)) added the documented
+and client-source facts, from [Operations](#operations) to [Client flow](#client-flow), and
+the register of [artifactweave's choices](#artifactweave-choices).
 
 Labels:
 
 - **Captured**: recorded on the audit date from a JFrog SaaS trial running Artifactory
   7.184.0 and Evidence 7.1791.0 with an **Enterprise** licence, through `jf` 2.138.1. The
   test data was deleted afterwards. The host, account and tokens are not recorded.
-- **Client**: read from the source of JFrog's published clients.
+- **Documented**: read on 2026-12-28 from JFrog's public documentation, at the URL given.
+  The reference has one page per operation,
+  `https://docs.jfrog.com/governance/reference/<lower-case operationId>.md`.
+- **Client**: read from the source of JFrog's published clients:
+  `github.com/jfrog/jfrog-cli-evidence` at commit `79be0b09` unless another is named.
 - **Choice**: an artifactweave decision, written **[I]**: the target does not settle it.
 
 ## What the licence hid
@@ -54,6 +60,11 @@ All **Captured**, from one release bundle promotion, which creates one record.
 - 30 seconds after the bundle version was deleted, the record was gone from the by-id
   read (404) and the search. An empty `.evidence/<A>` folder remained.
 
+What artifactweave makes of the folder, including each write it refuses and what it does
+where 7.x was not captured, is in
+[research 15, § 2.2](15-data-model.md#22-item-artifactory-artifacts-storage-api), "The
+reserved `.evidence` folder".
+
 ## REST reads
 
 | Request | Captured answer |
@@ -68,6 +79,9 @@ All **Captured**, from one release bundle promotion, which creates one record.
 | `GET entity/{type}/{id}?repo=`, none | 200 `{"evidence":[]}` |
 
 Errors have the shape `{"errors":[{"message":"…"}]}`, with no `status` member.
+
+artifactweave serves the first two rows (FND-01). It answers the version `7.1791.0`, as
+captured, and `is_saas: false`, because it is not the hosted service.
 
 ## Prepare
 
@@ -175,6 +189,160 @@ A generic repository accepts a primary pair, and one pair can be both primary an
 | PyPI | A remote index omits the upstream's provenance link, and `integrity/…/provenance` answers 404 |
 | RubyGems | `api/v1/attestations/…` answers 404 through a remote and on a local repository |
 | Swift | A release with an invalid `source-archive-signature` is accepted (201). The signature is not stored, and the release's `resources` do not mention it |
+
+## Operations
+
+**Documented**, one reference page each. Every route is below `/evidence/api/v1`.
+
+| Operation | Route | Statuses |
+|---|---|---|
+| `deployEvidence` | `POST /subject/{subjectRepoPath}?providerId=` | 201, 400, 401, 403, 404, 409, 412, 413 |
+| `getEvidenceBySubject` | `GET /subject/{subjectRepoPath}` | 200, 400, 401, 403 |
+| `prepareEvidence` | `POST /evidence/prepare?include_pae=` | 200, 400, 401, 404, 412, 413 |
+| `getEvidenceById` | `GET /evidence-by-id/{id}` | 200, 400, 401, 404 |
+| `searchEvidence` | `GET /evidence-search` | 200, 400, 401 |
+| `deleteEvidence` | `DELETE /evidence/{selector}` | 204, 400, 401, 403, 503 |
+| `deployEvidenceByEntity` | `POST /entity/{type}/{id}` | 201, 400, 401, 403, 404, 409, 413 |
+| `getEvidenceByEntity` | `GET /entity/{type}/{id}` | 200, 400, 401, 403 |
+| `deleteEvidenceByEntity` | `DELETE /entity/{type}/{id}/{evidenceName}` | 204, 400, 401, 403, 503 |
+
+- **Captured:** a subject read in an unknown repository answers 404, which the reference
+  does not list.
+- **Captured** and **Client:** the reference omits two routes that 7.x serves:
+  `GET /system/version` (`evidence/client/client_version.go`) and `GET /config/`.
+- **Documented:** 412 means the Artifactory behind the service is too old for attachments.
+  413 means the body exceeds the size limit.
+- **Documented:** a delete revokes. It keeps the file, its attachments and its verification
+  result, hides the evidence from reads that do not ask for revoked evidence, and records
+  who revoked it and when. A delete of evidence that is already revoked, or does not
+  exist, also answers 204. Posting the byte-identical evidence again reactivates it. The
+  503 carries the code `REVOCATION_NOT_PROPAGATED`, and nothing has changed when it is sent
+  ([deleteEvidence](https://docs.jfrog.com/governance/reference/deleteevidence.md),
+  [delete evidence](https://docs.jfrog.com/governance/docs/delete-evidence)).
+- **Documented:** the error schema has `message` and an optional `details`. The captures
+  never carried `details`.
+- **Documented:** the subject's repository may be local, federated, virtual or remote
+  ([deployment workflow](https://docs.jfrog.com/governance/docs/evidence-deployment-workflow)).
+
+Entities, **Documented** on
+[deployEvidenceByEntity](https://docs.jfrog.com/governance/reference/deployevidencebyentity.md):
+
+- The types `artifact`, `package-version`, `application-version`, `release-bundle-version`
+  and `build-version` are reserved. Each resolves to a lead file that already exists, and
+  the signed subject digest is that file's `sha256`, as on the subject route.
+- Any other type is a non-artifact entity. The service creates a placeholder for it under
+  `<scope>-<type>-entity/.entities/…` when needed. The signed subject digest is
+  `{"<type>":"<id>"}`. Its id holds only the characters `-_.A-Za-z0-9`.
+- The scope is at most one of the query parameters `repo`, `project` and `application`.
+  With none, the repository is `<type>-entity`.
+- 404 means the entity repository or the lead artifact does not exist.
+
+## Signed document
+
+- **Documented:** `payloadType` is `application/vnd.in-toto+json`, and `payload` is the
+  base64 of an in-toto statement whose `_type` starts with `https://in-toto.io/Statement/`
+  ([evidence payload](https://docs.jfrog.com/governance/docs/evidence-payload)).
+- **Client:** JFrog's own statement members, beside in-toto's `subject`, `predicateType`
+  and `predicate`, are `createdAt` (Go layout `2006-01-02T15:04:05.000Z`), `createdBy`,
+  `markdown`, `stage` and `attachments[{name,sha256,type}]`
+  (`evidence/intoto/intoto_statement_v1.go`).
+- **Client:** `providerId` is a query parameter of the create request, not a member of the
+  statement.
+- **Documented:** an attachment is stored beside the evidence file as
+  `attachments/<document sha256>-<first 32 hex of the attachment's sha256>-<name>`
+  ([create evidence using REST APIs](https://docs.jfrog.com/governance/docs/create-evidence-using-rest-apis)).
+- **Documented:** the same page shows a create answer for predicate type
+  `https://slsa.dev/provenance/v1`: `predicate_slug` `slsa-provenance`,
+  `predicate_category` `Workflow` and the file name
+  `slsa-provenance-1774941164937-b67ee5f4.json`. The `.evidence/<A>/<B>/` folders of its
+  path agree with the capture. The document's `sha256` starts `8203f2f5`, so the eight
+  hexadecimal characters of the name are not the start of it, and the `id` is none of the
+  digests the page shows.
+- **Documented**, and in conflict with the line above: the
+  [CLI sample commands](https://docs.jfrog.com/governance/docs/create-evidence-cli-sample-commands)
+  show `slsa-provenance-v1` and `PROVENANCE` for the same type, and JFrog's "Evidence
+  OneModel GraphQL" guide shows the category `BUILD`. Only the REST page's values agree
+  with its own file name, so the register follows that page.
+
+## Body detection
+
+**Documented** on [deployEvidence](https://docs.jfrog.com/governance/reference/deployevidence.md).
+The service picks one of three shapes from the body itself:
+
+- a DSSE envelope (`payload`, `payloadType`, `signatures`), with an optional `attachments`
+  array of at most one entry;
+- a Sigstore bundle, whose top-level `mediaType` starts with
+  `application/vnd.dev.sigstore.bundle`. The bundle holds its own DSSE envelope;
+- an OCI evidence bundle, with a top-level `type` of `oci.bundle`, which holds a DSSE
+  envelope and a public key. JFrog publishes no schema for it.
+
+## Keys and algorithms
+
+- **Documented:** a signing key is RSA, EC or Ed25519
+  ([create a key pair](https://docs.jfrog.com/governance/docs/create-a-key-pair-for-evidence)).
+- **Documented:** RSA-PSS signatures, base64url signatures and Sigstore bundles are accepted
+  ([2026-01-13 changelog](https://docs.jfrog.com/release-info/changelog/2026-01-13-apptrust-evidence-system-enhancements)).
+- **Documented:** a signature's `keyid` is the alias of a trusted public key, compared with
+  case. An RSA-PSS signature names itself by the `keyid` `<alias>;PS256`
+  ([create evidence using REST APIs](https://docs.jfrog.com/governance/docs/create-evidence-using-rest-apis)).
+- **Documented:** the signature is verified when the envelope includes a key id
+  ([deployment workflow](https://docs.jfrog.com/governance/docs/evidence-deployment-workflow)).
+
+## Permissions
+
+**Documented**, in the 403 of each operation's reference page. Each is held on the subject's
+repository path.
+
+| Operation | Permissions |
+|---|---|
+| Create | Read and Annotate |
+| Read | Read |
+| Delete | Read and Delete |
+
+The entity pages document a 403 without naming the permissions, and the pages for
+`prepareEvidence`, `getEvidenceById` and `searchEvidence` document none.
+
+## Client flow
+
+All **Client**.
+
+- Before an entity command or a revocation, `jf` reads `GET /evidence/api/v1/system/version`.
+  It needs at least 7.1269.0 for the entity routes and 7.1695.0 for revocation. An answer
+  that is not `major.minor.patch` counts as a development build and passes
+  (`evidence/utils/evidence_version.go`). So artifactweave answers the captured Evidence
+  version, never its own.
+- `jf evd create` builds the statement, signs it and posts the envelope to
+  `subject/<repository path>` or `entity/<type>/<id>`. It accepts 200 and 201. For a
+  package it first asks `POST /artifactory/api/packagesSearch/leadFile` for the subject
+  (`evidence/package.go`).
+- `jf evd get` and `jf evd verify` read through `POST /onemodel/api/v1/graphql`, not the
+  REST reads. `verify` needs an Evidence version of at least 7.125.0
+  (`evidence/verify/verify_base.go`).
+- `verify` checks an envelope against one key at a time and requires the envelope to hold
+  exactly as many signatures as keys (`evidence/dsse/dsse.go`), so it cannot pass an
+  envelope with two signatures against a single key.
+
+## Artifactweave choices
+
+The register of every point the sources do not settle, each **[I]** and listed on
+[#216](https://github.com/weaveplatform/artifactweave/issues/216), and of the points a
+source does settle, with its link. Later P23 tickets take these rules from here.
+
+| Point | Rule | Source |
+|---|---|---|
+| Slug | `https://slsa.dev/provenance/v1` gives `slsa-provenance`. For every other `predicateType`: take its path segments, drop trailing version segments (`v1`, `1.0`) and take the last. Lower-case it, replace each run of characters outside `a-z0-9` with `-`, trim `-` and cut at 64. Nothing left gives `evidence` | The SLSA slug: [create evidence using REST APIs](https://docs.jfrog.com/governance/docs/create-evidence-using-rest-apis). The general rule: [I] |
+| Category | `Workflow` for the slugs `promotion`, as captured, and `slsa-provenance`. Empty for every type no source maps | `slsa-provenance`: [create evidence using REST APIs](https://docs.jfrog.com/governance/docs/create-evidence-using-rest-apis). Empty otherwise: [I] |
+| Id | SHA-256, in hexadecimal, of `<repository>:<path of the document>`. 7.x's id is 64 hexadecimal characters that no documented digest gives | [I] |
+| File name | `<slug>-<millis>-<8 hex>.json`. `<millis>` is the upload time. `<8 hex>` is the start of the document's own SHA-256, which 7.x's is not | [I] |
+| Entity shard (R2) | The first two hexadecimal characters of the SHA-256 of the entity id | [I] |
+| Entity digest | The subject SHA-256 of a non-artifact entity is the SHA-256 of its id | [I] |
+| Entity statement | The statement's subject digest is exactly `{"<type>":"<id>"}`. [EVD-06](https://github.com/weaveplatform/artifactweave/issues/2774) and [LIFE-02](https://github.com/weaveplatform/artifactweave/issues/2784) both check it so | [deployEvidenceByEntity](https://docs.jfrog.com/governance/reference/deployevidencebyentity.md) |
+| Entity repository (R2) | Not created on first use: a create in a repository that does not exist answers 404, as the captured `prepare` does. Only the placeholder inside it is created | [deployEvidenceByEntity](https://docs.jfrog.com/governance/reference/deployevidencebyentity.md) |
+| 409 (R6) | A byte-identical, unrevoked document already exists for the same subject. A revoked one posted again is reactivated under its id | Reactivation: [deleteEvidence](https://docs.jfrog.com/governance/reference/deleteevidence.md). What counts as existing: [I] |
+| OCI bundle | 400: the format is not published | [I] |
+| Unknown envelope members | Ignored | [I] |
+| Several signatures | One that verifies is enough | [I] |
+| `config/` without credentials | 401, with anonymous access on or off. Only the answer without credentials was captured | [I] |
 
 ## Decisions taken from this
 

@@ -25,6 +25,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/usage"
 	nimmodelhttp "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nimmodel/http"
 	"github.com/weaveplatform/artifactweave/internal/configuration"
+	"github.com/weaveplatform/artifactweave/internal/evidence"
 	"github.com/weaveplatform/artifactweave/internal/federation"
 	"github.com/weaveplatform/artifactweave/internal/federation/adapters/pushhttp"
 	"github.com/weaveplatform/artifactweave/internal/notifications"
@@ -59,6 +60,7 @@ type modules struct {
 	events        *events.Bus
 	notifications *notifications.Module
 	workers       *workers.Module
+	evidence      *evidence.Module
 	// sandbox is the workers module's worker-host pool, which starts no
 	// helper until workers are in use; closeSandbox stops it.
 	sandbox *sandbox.Pool
@@ -117,6 +119,7 @@ type moduleStore interface {
 	federation.Store
 	releases.Store
 	workers.Store
+	evidence.Store
 }
 
 // moduleDeps is what OpenRuntime opens before the modules and buildModules
@@ -175,8 +178,8 @@ type moduleDeps struct {
 }
 
 // buildModules builds the access, federation, artifacts, configuration,
-// notifications, retention, releases and workers modules over d with cfg's
-// settings, in that order, each over the APIs of the ones before it. The constructors do no I/O, so building them once the work
+// notifications, retention, releases, workers and evidence modules over d
+// with cfg's settings, in that order, each over the APIs of the ones before it. The constructors do no I/O, so building them once the work
 // queue is open moves none of OpenRuntime's I/O; a constructor's refusal is
 // returned wrapped with its module's name.
 func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules, error) {
@@ -309,6 +312,12 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	if err != nil {
 		return modules{}, fmt.Errorf("workers: %w", err)
 	}
+	evd, err := evidence.New(evidence.Deps{
+		Store: d.store, Access: accessAPI, Repositories: artifactsAPI.Repositories,
+	})
+	if err != nil {
+		return modules{}, fmt.Errorf("evidence: %w", err)
+	}
 	// Before OpenRuntime's events.RegisterWork, which freezes the
 	// subscriptions: a later Subscribe is refused.
 	if d.events != nil {
@@ -337,7 +346,7 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	return modules{
 		operations: ops,
 		access:     acc, artifacts: art, configuration: conf, retention: ret, federation: fed, releases: rel,
-		events: d.events, notifications: notify, workers: wrk, sandbox: pool,
+		events: d.events, notifications: notify, workers: wrk, evidence: evd, sandbox: pool,
 	}, nil
 }
 

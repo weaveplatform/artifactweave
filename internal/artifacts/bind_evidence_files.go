@@ -1,0 +1,82 @@
+package artifacts
+
+import (
+	"context"
+	"fmt"
+	"io"
+
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
+)
+
+// evidenceFiles is EvidenceFiles over the module's item service, which
+// makes the server's own writes: it has no worker gate and no edge role.
+type evidenceFiles struct {
+	store Store
+	items *item.Service
+}
+
+func (e evidenceFiles) repository(ctx context.Context, key string) (repo.Config, error) {
+	c, err := e.store.Repos().Get(ctx, key)
+	if err != nil {
+		return repo.Config{}, fmt.Errorf("evidence repository %s: %w", key, err)
+	}
+	return c, nil
+}
+
+func (e evidenceFiles) Subject(ctx context.Context, repository, path string) (artifactsapi.EvidenceSubject, error) {
+	c, err := e.repository(ctx, repository)
+	if err != nil {
+		return artifactsapi.EvidenceSubject{}, err
+	}
+	return e.items.EvidenceSubject(ctx, c, path) //nolint:wrapcheck // the item service names the item
+}
+
+func (e evidenceFiles) Locate(ctx context.Context, repository, path string) (artifactsapi.EvidenceSubject, error) {
+	c, err := e.repository(ctx, repository)
+	if err != nil {
+		return artifactsapi.EvidenceSubject{}, err
+	}
+	return e.items.LocateEvidenceSubject(ctx, c, path) //nolint:wrapcheck // the item service names the item
+}
+
+func (e evidenceFiles) Put(ctx context.Context, f artifactsapi.EvidenceFile) error {
+	c, err := e.repository(ctx, f.Repository)
+	if err != nil {
+		return err
+	}
+	return e.items.PutEvidence(ctx, c, f) //nolint:wrapcheck // the item service names the item
+}
+
+func (e evidenceFiles) Open(ctx context.Context, repository, path string) (io.ReadCloser, error) {
+	c, err := e.repository(ctx, repository)
+	if err != nil {
+		return nil, err
+	}
+	return e.items.OpenEvidence(ctx, c, path) //nolint:wrapcheck // the item service names the item
+}
+
+func (e evidenceFiles) SetProperties(ctx context.Context, repository, path string, set map[string][]string) error {
+	c, err := e.repository(ctx, repository)
+	if err != nil {
+		return err
+	}
+	return e.items.SetEvidenceProperties(ctx, c, path, set) //nolint:wrapcheck // the item service names the item
+}
+
+func (e evidenceFiles) Delete(ctx context.Context, repository, path string) error {
+	c, err := e.repository(ctx, repository)
+	if err != nil {
+		return err
+	}
+	return e.items.DeleteEvidence(ctx, c, path, false) //nolint:wrapcheck // the item service names the item
+}
+
+func (e evidenceFiles) DeleteFolder(ctx context.Context, repository, path string) error {
+	c, err := e.repository(ctx, repository)
+	if err != nil {
+		return err
+	}
+	return e.items.DeleteEvidence(ctx, c, path, true) //nolint:wrapcheck // the item service names the item
+}

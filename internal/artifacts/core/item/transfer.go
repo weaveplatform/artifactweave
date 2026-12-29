@@ -115,8 +115,14 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 	if err := s.EdgeGate(ctx, t.To.Repo, t.To.Cached); err != nil {
 		return res, err
 	}
+	if err := s.EvidenceGate(ctx, t.To.Repo, t.To.Cached, t.To.Path); err != nil {
+		return res, err
+	}
 	if t.Move {
 		if err := s.EdgeGate(ctx, t.From.Repo, t.From.Cached); err != nil {
+			return res, err
+		}
+		if err := s.EvidenceGate(ctx, t.From.Repo, t.From.Cached, t.From.Path); err != nil {
 			return res, err
 		}
 	}
@@ -244,6 +250,11 @@ func (s *Service) plan(ctx context.Context, t Transfer, res *TransferResult) ([]
 	if err != nil {
 		return nil, err
 	}
+	if srcFull == "" {
+		// A copy or move of a whole repository leaves its evidence folder
+		// where it is: it is neither copied nor moved.
+		sources = withoutEvidence(ctx, t.From.Repo, t.From.Cached, sources)
+	}
 	tr, err := s.translator(ctx, t, toFull, res)
 	if err != nil {
 		return nil, err
@@ -339,6 +350,12 @@ func (s *Service) planStep(
 	st, problem, err := s.admitStep(ctx, hooks, env, t, src, dst)
 	if err != nil || problem != "" {
 		return st, problem, err
+	}
+	// The path an item lands at is not the request's: a folder's name, a
+	// layout translation or the target's format gives it. One that lands
+	// below the evidence folder fails the whole transfer, not this item.
+	if err := s.EvidenceGate(ctx, t.To.Repo, t.To.Cached, st.dst); err != nil {
+		return st, "", err
 	}
 	return s.check(ctx, t, st)
 }

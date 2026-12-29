@@ -191,6 +191,11 @@ func (s *Service) beforeDelete(ctx context.Context, t Target, trash bool) error 
 		if err != nil {
 			return fmt.Errorf("item: list below %s: %w", full, err)
 		}
+		if full == "" {
+			// A delete of everything keeps the evidence folder (remove),
+			// so no worker is asked about a file that stays.
+			batch = withoutEvidence(ctx, t.Repo, t.Cached, batch)
+		}
 		for _, it := range batch {
 			if it.Folder {
 				continue

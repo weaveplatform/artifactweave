@@ -9,7 +9,7 @@
 // port.Store (port.WorkerStore over the shared unit of work) over a shared
 // dialect.Store, on SQLite and PostgreSQL alike. Module registers the
 // workers stream (adapters/sql/migrations) and the sealed columns
-// worker_secrets.value and worker_chain_secrets.value, last in the canonical module order. The composite
+// worker_secrets.value and worker_chain_secrets.value, eighth in the canonical module order. The composite
 // SQL store in app/adapters/sql builds one Store over its own dialect
 // store, delegates Workers to it and names Module in its module list. The
 // package imports the standard library, the kernel, the platform, the

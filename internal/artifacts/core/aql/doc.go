@@ -94,6 +94,11 @@
 //     rows in the same order, ties broken by ID; aqltest's cases hold every
 //     backend to it.
 //   - Compiled SQL binds every value and never interpolates one.
+//   - No items query returns an item of a local or federated repository's
+//     evidence folder (artifacts/api.EvidenceFolder), whatever it names and
+//     whoever asks: Compile adds the rule beside the query's criteria and
+//     SelectItems applies it to its rows (P23 FND-03, #2763). A remote
+//     cache's .evidence is its upstream's content and is found.
 //   - Error texts reach clients, so they stay byte-identical: ErrTooLong's
 //     is Artifactory's message, and the parser's errors name the position
 //     (offset) and what it found there.
@@ -161,6 +166,10 @@
 //     TestUnitPropertyAndStatCriteria and TestUnitWindow: the reference
 //     evaluator.
 //   - The TestUnitCompile* group: the SQL each dialect gets.
+//     TestUnitEvidenceExcluded: the evidence folder's rule in the SQL of
+//     both dialects and in SelectItems and Select, and not in a builds
+//     query; aqltest's corpus holds an evidence folder and its cases name
+//     it, so every store is held to the rule.
 //     TestUnitGlobTranslations: a glob as the evaluator matches it and as
 //     SQLite's GLOB and PostgreSQL's LIKE spell it.
 //   - TestUnitResponse, TestUnitResponseSecondaryDomains,

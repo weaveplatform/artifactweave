@@ -152,11 +152,18 @@ func (w *pushWorld) configure(include, exclude string, deletes, properties bool)
 
 func (w *pushWorld) start(id, root string) (replication.Push, model.PushRun) {
 	w.t.Helper()
+	return w.startAs("replica-reader", id, root)
+}
+
+// startAs admits a push of root as user, whose rights on the source decide
+// what the run may read.
+func (w *pushWorld) startAs(user, id, root string) (replication.Push, model.PushRun) {
+	w.t.Helper()
 	rows, err := w.runtime.Store.Replications().ForRepo(w.t.Context(), "source")
 	if err != nil || len(rows) != 1 {
 		w.t.Fatal("current worker target unavailable", err)
 	}
-	principal, err := w.runtime.Auth.Basic(w.t.Context(), "replica-reader", "pw")
+	principal, err := w.runtime.Auth.Basic(w.t.Context(), user, "pw")
 	if err != nil {
 		w.t.Fatal(err)
 	}

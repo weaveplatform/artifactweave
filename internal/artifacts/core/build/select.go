@@ -12,6 +12,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -110,6 +111,10 @@ func (s *Service) byManifest(
 		case err != nil:
 			return false, fmt.Errorf("build: find %s: %w", ms[i].bf.Name, err)
 		case it.Folder || !strings.EqualFold(it.Actual.SHA1, ms[i].bf.Checksums.SHA1):
+			return false, nil
+		case item.InEvidenceFolder(c, false, it):
+			// A manifest is the client's: one that names an evidence
+			// file does not make it the build's artifact.
 			return false, nil
 		}
 		ms[i].file, ms[i].found = located{repo: c, it: it}, true
@@ -259,7 +264,9 @@ func (s *Service) dependencyFile(
 		if err != nil {
 			return located{}, false, err
 		}
-		if !ok || c.PackageType == repo.ReleaseBundles ||
+		// An evidence file is never a build's dependency, though it may
+		// hold the same bytes as one.
+		if !ok || c.PackageType == repo.ReleaseBundles || item.InEvidenceFolder(c, it.Cached, it) ||
 			!a.Item(c, it.FullPath(), api.ActionRead) {
 			continue
 		}

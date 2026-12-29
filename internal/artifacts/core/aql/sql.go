@@ -6,7 +6,9 @@ import (
 	"strings"
 	"time"
 
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
 // Dialect selects the SQL the compiler writes.
@@ -57,6 +59,26 @@ var statColumns = map[StatField]string{
 const repoExpr = "(CASE WHEN items.cached THEN items.repo_key || '" + model.CacheSuffix +
 	"' ELSE items.repo_key END)"
 
+// evidenceExcluded is the rule every items search carries beside its own
+// criteria: no item of a repository's evidence folder (artapi.EvidenceFolder)
+// is found, whoever asks and whatever the query names, so the folder is
+// out of AQL, the REST searches, cleanup and archive selection and the
+// walks that rebuild package indexes. SelectItems applies the same rule
+// (excludesEvidence). A remote's cache keeps its own .evidence, which is
+// its upstream's content. The folder is a row of path "." and name
+// ".evidence"; everything below it has a path that is ".evidence" or
+// starts with ".evidence/". substr compares bytes exactly on both
+// engines, where SQLite's LIKE would ignore case and match ".Evidence/".
+var evidenceExcluded = "(items.cached OR NOT ((items.path = '" + kernel.RootPath +
+	"' AND items.name = '" + artapi.EvidenceFolder + "') OR items.path = '" + artapi.EvidenceFolder +
+	"' OR substr(items.path, 1, " + strconv.Itoa(len(artapi.EvidenceFolder)+1) + ") = '" +
+	artapi.EvidenceFolder + "/'))"
+
+// excludesEvidence is evidenceExcluded for a row in memory.
+func excludesEvidence(it model.Item) bool {
+	return !it.Cached && artapi.IsEvidencePath(it.FullPath())
+}
+
 type compiler struct {
 	d    Dialect
 	now  time.Time
@@ -83,6 +105,9 @@ func (q *Query) Compile(d Dialect, o Options) (Compiled, error) {
 		return Compiled{}, err
 	}
 	where, whereArgs := c.b.String(), c.args
+	if c.primary == relItem {
+		where = "(" + where + ") AND " + evidenceExcluded
+	}
 	c.b.Reset()
 	c.args = nil
 	c.b.WriteString(" ORDER BY ")

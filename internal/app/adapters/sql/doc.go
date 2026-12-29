@@ -47,7 +47,7 @@
 //
 //   - Migrations, AfterMigrate hooks and Reseal follow the canonical module
 //     order of Modules: the platform, then artifacts, access,
-//     notifications, retention, federation, releases and workers (decision
+//     notifications, retention, federation, releases, workers and evidence (decision
 //     0044, "Persistence"). The names key the modules' rows in
 //     schema_migrations, so a renamed module would find no history and
 //     apply its baseline again.

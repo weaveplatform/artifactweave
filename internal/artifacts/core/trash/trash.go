@@ -244,6 +244,11 @@ func (s *Service) Restore(
 	for _, r := range selected {
 		rec := r.entry.Record.Item
 		d := item.Deploy{Target: item.Target{Repo: dst.Repo, Path: r.path}, By: by}
+		// Asked of every destination before the first batch commits: a
+		// later batch refused would leave the earlier ones restored.
+		if err := s.Items.EvidenceGate(ctx, dst.Repo, false, r.path); err != nil {
+			return 0, err //nolint:wrapcheck // the item service's refusal is the answer
+		}
 		if err := s.Items.GateCreate(ctx, d, rec.Size, rec.Folder); err != nil {
 			return 0, err //nolint:wrapcheck // the item service's refusal is the answer
 		}

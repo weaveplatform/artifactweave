@@ -115,6 +115,13 @@ var handwrittenHeads = map[string]headAnswer{
 	"/artifactory/api/npm/{repoKey}/-/package/*":                     headRunsGet,
 	"/artifactory/api/luarocks/{repoKey}/api/tool_version":           headRunsGet,
 	"/artifactory/api/luarocks/{repoKey}/api/1/{key}/check_rockspec": headRunsGet,
+	// The Evidence reads whose path parameter spans segments, hand-written
+	// for that reason alone; the service's other GETs are generated and
+	// answer a HEAD as they do [I].
+	"/evidence/api/v1/subject/{subjectRepoPath}": headRunsGet,
+	"/evidence/api/v1/subject/*":                 headRunsGet,
+	"/evidence/api/v1/entity/{type}/{id}":        headRunsGet,
+	"/evidence/api/v1/entity/{type}/*":           headRunsGet,
 	// SAML-02's SP metadata: reading it changes nothing, and 7.x serves it
 	// from the Jersey UI API (/ui/api/v1/auth/saml/...), whose @GET answers
 	// a HEAD [I].

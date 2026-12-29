@@ -37,6 +37,9 @@ func (s *Service) Restore(
 	if err := s.EdgeGate(ctx, t.Repo, t.Cached); err != nil {
 		return model.Item{}, err
 	}
+	if err := s.EvidenceGate(ctx, t.Repo, t.Cached, t.Path); err != nil {
+		return model.Item{}, err
+	}
 	var restored model.Item
 	err := s.Store.Tx(ctx, func(ctx context.Context) error {
 		ctx = artifactevents.WithActor(ctx, by)

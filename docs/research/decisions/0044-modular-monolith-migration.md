@@ -86,7 +86,7 @@ the work.
 - **Per-module migration streams replace the global history.** Each module has baseline
   migrations per dialect, recorded in `schema_migrations(module, version, ...)` and run in
   the canonical module order: platform, artifacts, access, notifications, retention,
-  federation, releases, workers. A database whose history predates this is refused with
+  federation, releases, workers, evidence. A database whose history predates this is refused with
   `ErrLegacyHistory` before any write.
 - **Reseal follows the canonical order.** Each module registers the sealed columns its store
   writes in one `dialect.Module`, with a hook that runs before them, and `keys rotate`

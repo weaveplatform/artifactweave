@@ -494,6 +494,9 @@ func SelectItems(q *Query, o Options, c *Corpus) []Hit {
 	out := q.MissingRoots(o, func(r RepoRef) bool { return recorded[r] })
 	e := env{c: c, now: o.now()}
 	for i := range c.Items {
+		if excludesEvidence(c.Items[i].Item) {
+			continue
+		}
 		e.self = &row{rel: relItem, hit: &c.Items[i]}
 		if q.Criteria != nil && !e.eval(q.Criteria) {
 			continue

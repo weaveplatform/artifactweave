@@ -10,11 +10,8 @@ import (
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
-	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
-	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/debian"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
-	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
 
@@ -69,11 +66,11 @@ func TestAccDebianStoresAMalformedPackageUnindexed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	items := &item.Service{Store: w.Runtime.Store, Blobs: w.Runtime.Blobs, Formats: ecosystem.For}
 	rebuild := func(key string) {
 		t.Helper()
-		if err := (debian.Handler{}).Work(t.Context(), items.Env(),
-			work.WorkItem{Kind: debian.KindIndex, Key: key}); err != nil {
+		// Through the queue: the runtime's own worker polls the same store, and a
+		// rebuild beside it could be overwritten by one from an older listing.
+		if err := w.Runtime.Work.EnsureFresh(t.Context(), debian.KindIndex, key); err != nil {
 			t.Fatal(err)
 		}
 	}
