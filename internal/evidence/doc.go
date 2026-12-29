@@ -22,6 +22,10 @@
 //     operation that stores or reads evidence, and its Reader shows none.
 //   - Deps.Packages, the artifacts module's package index, which names the
 //     version a subject's file belongs to when a record is read by id.
+//   - Deps.Leads and Deps.Builds, the artifacts module's lead files and
+//     build subjects: the file that stands for a package version and for a
+//     build run when a statement about one is prepared. Without one, a
+//     prepare for that kind of subject answers 501.
 //
 // # Outputs
 //
@@ -34,8 +38,8 @@
 //   - Module.HTTP: the module's part of the Evidence API, which app mounts
 //     over the generated and the hand-written stubs: the service version,
 //     the configuration and, over Files, the create, the read by
-//     subject, the search, the read by id and the revocation
-//     (core/service).
+//     subject, the search, the read by id, the revocation and the
+//     statement preparation (core/service).
 //
 // # Invariants
 //
@@ -67,7 +71,9 @@
 // when it verifies an uploaded bundle. EVD-01 (#2767): the create for a
 // file and the read by subject, over Deps.Files. EVD-04 (#2772): the
 // search and the read by id, and Deps.Packages. EVD-05 (#2773): the
-// revocation and the reactivation.
+// revocation and the reactivation. EVD-03 (#2771): the statement
+// preparation for artifacts, packages and builds, over Deps.Leads and
+// Deps.Builds.
 //
 // # Testing
 //

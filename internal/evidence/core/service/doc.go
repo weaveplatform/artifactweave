@@ -15,11 +15,14 @@
 // caller's principal and permission decider in the context. The module's
 // store (core/port); the artifacts module's EvidenceFiles and repositories;
 // the authority (core/authority); the judge (core/verify); the module's
-// Reader.
+// Reader. For a prepare, the request's subject, predicate and attachment,
+// and the artifacts module's LeadFiles and BuildSubjects.
 //
 // # Outputs
 //
-// Service, with Create, BySubject, Search, ByID, Documents and Revoke. A
+// Service, with Create, BySubject, Search, ByID, Documents, Revoke and
+// Prepare, which returns the statement to sign and the create route to
+// post it to. A
 // refusal a client caused is an *apierror.Error with the status and the
 // text to answer; any other error is a fault of the server.
 // ErrNotPropagated, the 503 of a revocation that was not written.
@@ -78,6 +81,14 @@
 //     and one that holds no evidence of its own, select nothing.
 //   - A read by id answers one 404, with the id and nothing else, for
 //     every reason the caller is not shown a record.
+//   - A prepare writes nothing. Its subject is one stored file: the
+//     artifact, the package version's lead file or the build run's
+//     document. The caller needs Read on it, and a file the caller may
+//     not read is answered exactly as one that does not exist, whatever
+//     else the request carries.
+//   - A prepared statement passes the create's own reading of a statement
+//     (attest.ParseStatement), or the prepare is refused: what is returned
+//     can be signed and posted.
 //
 // # References
 //
@@ -87,13 +98,16 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2767
 //   - https://github.com/weaveplatform/artifactweave/issues/2772
 //   - https://github.com/weaveplatform/artifactweave/issues/2773
+//   - https://github.com/weaveplatform/artifactweave/issues/2771
 //
 // # Status
 //
 // P23 EVD-01 (#2767): create and read by subject, for files of local,
 // federated and virtual repositories. EVD-04 (#2772): search, read by id
 // and the documents of found records. EVD-05 (#2773): revoke, and
-// reactivation by a create.
+// reactivation by a create. EVD-03 (#2771): prepare, for artifacts,
+// packages and builds; release bundles, application versions and entities
+// are refused by name.
 //
 // # Testing
 //
@@ -108,6 +122,11 @@
 // file's property and what stays; TestUnitRevokeRefusals;
 // TestUnitRevokeNotPropagated, each failure inside the transaction;
 // TestUnitRevokePages; TestUnitReactivate; TestUnitReactivateFailures.
+// prepare_test.go: TestUnitPrepareStatement, the payload byte for byte and
+// its create; TestUnitPrepareSubjects, each kind and its post URL;
+// TestUnitPrepareValidation, every validator line and the subjects
+// refused by name; TestUnitPrepareMissingAndUnreadable, with the faults
+// and a service without the two ports; TestUnitPrepareAttachments.
 // The evidence files there are a fake that does not roll back;
 // test/server/evidence proves the transaction over SQLite and PostgreSQL.
 package service

@@ -23,13 +23,12 @@ import (
 // served too (#2772, EVD-04) and answer their own refusals; an id holds no
 // slash, so a path with one below evidence-by-id names no operation. The
 // revocation is served (#2773, EVD-05) and splits both spellings of its
-// selector alike.
+// selector alike. The statement preparation is served (#2771, EVD-03): its
+// path is one of the selector's parent, and a POST there is never taken
+// for a selector.
 func TestAccEvidenceWildcardRoutes(t *testing.T) {
 	h := statusFixture(t, false)
-	const (
-		base      = "/evidence/api/v1"
-		generated = "not implemented by artifactweave yet"
-	)
+	const base = "/evidence/api/v1"
 	handwritten := func(method, template string) string {
 		return method + " " + base + template + " is specified but not implemented yet"
 	}
@@ -44,7 +43,10 @@ func TestAccEvidenceWildcardRoutes(t *testing.T) {
 		{"getEvidenceBySubject, one segment", "GET", "/subject/libs-local", "", 400, "the path is not a repository key and a path"},
 		{"getEvidenceBySubject, escaped", "GET", "/subject/no-such-repo%2Fa%2Fb%2Fc.txt", "", 404, "Repository no-such-repo not found"},
 		{"getEvidenceBySubject, unescaped", "GET", "/subject/no-such-repo/a/b/c.txt", "", 404, "Repository no-such-repo not found"},
-		{"prepareEvidence", "POST", "/evidence/prepare", "{}", 501, generated},
+		{
+			"prepareEvidence", "POST", "/evidence/prepare", `{"predicate":{},"predicate_type":"t","subject":{"subject_type":"nothing"}}`, 400,
+			"Key: 'IntotoStatementGenerateRequest.Subject.SubjectType' Error:Field validation for 'SubjectType' failed on the 'oneof' tag",
+		},
 		{"getEvidenceById", "GET", "/evidence-by-id/0123abcd", "", 404, "evidence not found: 0123abcd"},
 		{"getEvidenceById, a slash in the id", "GET", "/evidence-by-id/0123/abcd", "", 404, "not found: GET " + base + "/evidence-by-id/0123/abcd"},
 		{"searchEvidence, no repository", "GET", "/evidence-search", "", 400, "repoKey is empty"},

@@ -172,9 +172,9 @@ func TestAccEvidenceConfig(t *testing.T) {
 // TestAccEvidenceErrorShape: a 400, a 401, a 404, a 405 and a 501 below
 // /evidence/ carry {"errors":[{"message":"…"}]} and nothing else: no
 // status, which the default envelope would add, and no code, which only a
-// 503 may carry (TestUnitEvidenceProfile). The 501 is checked from a
-// generated stub and from a hand-written one, which write through
-// different code.
+// 503 may carry (TestUnitEvidenceProfile). The 400 is checked from a
+// generated operation's handler, from its parameter binding and from its
+// body's decoding, which write through different code.
 func TestAccEvidenceErrorShape(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		w := newWorld(t, st)
@@ -190,7 +190,7 @@ func TestAccEvidenceErrorShape(t *testing.T) {
 			{"404 for an unknown path", http.MethodGet, base + "/nothing", admin, false, 404},
 			{"404 for the old prefix route", http.MethodPost, "/evidence/example", admin, false, 404},
 			{"405 for a method no operation has", http.MethodPost, versionPath, admin, false, 405},
-			{"501 from a generated stub", http.MethodPost, base + "/evidence/prepare", admin, false, 501},
+			{"400 from a generated operation's body", http.MethodPost, base + "/evidence/prepare", admin, false, 400},
 			{"400 from a generated operation", http.MethodGet, base + "/evidence-search", admin, false, 400},
 			{"400 from a generated operation's binding", http.MethodGet, base + "/evidence-search?repository_key=libs-local&limit=many", admin, false, 400},
 			{"404 from a generated operation", http.MethodGet, base + "/evidence-by-id/0123abcd", admin, false, 404},

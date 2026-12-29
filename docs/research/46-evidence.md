@@ -129,6 +129,19 @@ register below.
 | Wrong `subject_sha256` | **500** `provided subject_sha256 does not match the file's sha256` |
 | Unknown `subject_type`, or missing fields | 400 with one Go validator line per field, e.g. `Key: 'IntotoStatementGenerateRequest.Subject.SubjectType' Error:Field validation for 'SubjectType' failed on the 'oneof' tag` |
 
+**Documented**, not captured: the request's members and the answer's, `include_pae` and
+`pre_authentication_encoding`, and `build_timestamp` as "numeric only" with a ten-digit
+example ([prepareEvidence](https://docs.jfrog.com/governance/reference/prepareevidence.md)).
+
+It serves the preparation for an artifact, a package version and a build (EVD-03). A
+package version stands for its lead file ("Package lead files") and a build run for its
+stored build-info document, so every statement names one file's `sha256` and `post_url`
+is that file's create route. The caller needs Read on the file. The wrong
+`subject_sha256` answers 400 with the captured message, not the captured 500
+([DV-224](../implementation/deviations.md)). Release bundles and application versions
+are refused by name until their phases (R5), and entities until EVD-06. The rows
+"Prepare: …" of the register hold what no source settles.
+
 ## Package lead files
 
 `POST /artifactory/api/packagesSearch/leadFile` takes `package_type` (upper case),
@@ -453,6 +466,18 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | Revoked record in a read | `revoked: true`, `revoked_at` and `revoked_by`, only on a revoked record; `verified` stays what the last upload decided | Members: [searchEvidence](https://docs.jfrog.com/governance/reference/searchevidence). Absent on active evidence, and `verified`: [I] |
 | Reactivation | The record keeps its id, file, `created_at`, `created_by`, provider and attachment; only the revocation is cleared and the verdict replaced by this upload's (R6). The caller needs what a create needs. The request's attachment is not read when the subject already holds the document, active or revoked: a client deletes the source after its first upload, so an active duplicate answers 409 and a revoked one 201 without it | Reactivation: [deleteEvidence](https://docs.jfrog.com/governance/reference/deleteevidence.md). What is kept and the attachment: [I] |
 | Reactivation: the document changed under it | The revoked or active copy that the create found is looked for again under the subject's lock. Gone by then, the create answers 409 `The subject changed during the request; send it again` | [I] |
+| Prepare: validator lines | One line for each missing member, joined by a line feed, in the order `Predicate`, `PredicateType`, then the subject's members as the reference lists them. Tags: `required`, `oneof` for an unknown `subject_type`, `required_if` for a member the subject type needs. A `predicate` of `null` is a missing one. Only the `oneof` line was captured | Line and `oneof`: captured. The rest: [I] |
+| Prepare: later subjects | `release_bundle` 400 `Release bundle subjects are not supported yet (planned for P24)`, `application_version` 400 `Application version subjects are not supported yet (planned for P25)`, `entity` 400 `Entity subjects are not supported yet`. Decided after the missing members, before any lookup or permission | R5; the texts and `entity`: [I] |
+| Prepare: artifact not found | One 404 `File not found: <repo>/<path>`, with the path as sent, for a file that does not exist, an unknown repository, a folder, a path below `.evidence`, a file of a remote repository and a file the caller may not read. Through a virtual repository the first local or federated member that holds the file is the subject | Text: captured. The cases it covers: [I] |
+| Prepare: package and build not found | One 404 `subject not found` for a build, a number, a start time or a project that names no run, and for a package version without a lead file: unknown repository, package or version, a type without lead files, a lead only a remote's cache holds. The same answer when the caller may not read the file | Text for a build: captured. For a package, and the cases: [I] |
+| Prepare: permission | Read on the file that stands for the subject, in the build section for a build's document. Annotate is not asked: the create that follows asks it. A file the caller may not read is answered byte for byte as one that does not exist. The anonymous user is served while anonymous access is on, like any user | [I] |
+| Prepare: build number and time | `build_number` is the published number; `LATEST` is no alias. Without `build_timestamp` the most recently started run with the number that the caller may read. With it, the run started in that second for up to ten digits and at that millisecond for more; anything but digits is 400 `build_timestamp is not a number of seconds or milliseconds` | "Numeric only" and the ten-digit example: [prepareEvidence](https://docs.jfrog.com/governance/reference/prepareevidence.md). The rest: [I] |
+| Prepare: statement | `_type` `https://in-toto.io/Statement/v1`; one subject with `digest.sha256` and no `name`; `predicateType` and `predicate` as sent, without insignificant white space and without HTML escaping; `createdAt` the server's time in jf's layout; `createdBy` the caller; `markdown` as sent; `attachments[{name,sha256}]`. No `stage`. The statement must pass the create's own reading, so a `predicate` that is no JSON object, a `predicate_type` that is not ASCII and a repeated member are 400 with the create's text | Members: `evidence/intoto/intoto_statement_v1.go`. The choices: [I] |
+| Prepare: `post_url` | Root-relative: `/evidence/api/v1/subject/<repository>/<path>` of the repository that stores the file, never a virtual one, each segment percent-encoded, with `?providerId=<provider_id>` when the request names a provider | The package's `post_url` names its lead file: captured. The rest: [I] |
+| Prepare: attachments | At most one, or 400 `the request has more than one attachment`. `sha256` may be left out; the answer and the statement carry the file's. One 400 `the attachment is not a file the caller can read with the sha256 the request gives` for a file that does not exist, one the caller may not read and one with another digest, as on a create | [I] |
+| Prepare: `include_pae` | `true` adds `pre_authentication_encoding`, the standard base64 of the DSSE pre-authentication encoding of the payload and `application/vnd.in-toto+json`. `false` or absent leaves the member out. Any other value is 400 `include_pae is not a boolean` | Parameter and member: [prepareEvidence](https://docs.jfrog.com/governance/reference/prepareevidence.md). Encoding and refusal: [I] |
+| Prepare: edge node | Served: it stores nothing. The create that follows is refused there | [I] |
+| Prepare: `subject_sha256` | Compared without regard to case, after the permission: a caller without Read gets the 404 whatever digest it sends | [I] |
 | `config/` without credentials | 401, with anonymous access on or off. Only the answer without credentials was captured | [I] |
 | Trusted key fingerprint | For a PEM key (RSA, ECDSA, Ed25519): the SHA-256, in hexadecimal, of its DER SubjectPublicKeyInfo. 7.x's was hidden by the licence | [I] |
 | Trusted key `type` | `GPG`, `RSA`, `ECDSA` or `Ed25519`, the spellings of the key pair API. 7.x's values were hidden by the licence; only the member name is known | Member: `jfrog-client-go` `artifactory/services/trustedkeys.go`. Values: [I] |

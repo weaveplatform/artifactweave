@@ -1,6 +1,6 @@
 // Package evidencehttp serves the evidence endpoints: the service version,
 // the configuration, the create for a file, the read by subject, the
-// search, the read by id and the revocation.
+// search, the read by id, the revocation and the statement preparation.
 //
 // # Role
 //
@@ -44,8 +44,11 @@
 //     are served, a module with evidence files: setup-jfrog-cli uploads
 //     GitHub attestations when it is true.
 //   - Without the service, a module built with no evidence files, the
-//     create, the three reads of evidence and the revocation answer 501
-//     and read nothing.
+//     create, the three reads of evidence, the revocation and the
+//     statement preparation answer 501 and read nothing.
+//   - A prepare's answer carries pre_authentication_encoding only for
+//     include_pae=true; a value that is neither true nor false is refused,
+//     since the generated binding would read it as false.
 //   - A revocation answers 204 with no body and never reads the
 //     request's. Its 503 carries the code REVOCATION_NOT_PROPAGATED and a
 //     Retry-After, and leaves the store's failure for the access log,
@@ -87,13 +90,15 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2761
 //   - https://github.com/weaveplatform/artifactweave/issues/2772
 //   - https://github.com/weaveplatform/artifactweave/issues/2773
+//   - https://github.com/weaveplatform/artifactweave/issues/2771
 //
 // # Status
 //
 // P23 FND-01 (#2761): the version and the configuration. EVD-01 (#2767):
 // the create for a file and the read by subject. EVD-04 (#2772): the
 // search, the read by id and include. EVD-05 (#2773): the revocation and
-// the revoked members of a view. The other documented
+// the revoked members of a view. EVD-03 (#2771): the statement
+// preparation. The other documented
 // operations answer 501 from the generated stubs and the router's
 // hand-written stubs until their own P23 tickets.
 //
@@ -110,6 +115,8 @@
 // revoke_test.go: TestUnitRevokeRoute, both spellings of the selector, the
 // revoked view and the document posted again; TestUnitRevokeRouteRefusals,
 // the selector, the 503 and its cause; TestUnitRevokedView.
+// prepare_test.go: TestUnitPrepareRoute, the answer's members, the
+// encoding on request and each request member; TestUnitPrepareRouteRefusals.
 // test/server/evidence drives all of them
 // through the assembled router on every store.
 package evidencehttp

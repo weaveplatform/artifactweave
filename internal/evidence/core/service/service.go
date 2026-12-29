@@ -31,8 +31,12 @@ type Service struct {
 	Store        port.Store
 	Files        artifactsapi.EvidenceFiles
 	Repositories Repositories
-	Authority    authority.Authority
-	Judge        verify.Judge
+	// Leads and Builds find the file a package version and a build run
+	// stand for, for Prepare. Nil answers 501 for that kind of subject.
+	Leads     artifactsapi.LeadFiles
+	Builds    artifactsapi.BuildSubjects
+	Authority authority.Authority
+	Judge     verify.Judge
 	// Reader reads records for the caller; the reads here add only what a
 	// request's path means.
 	Reader evidenceapi.Reader

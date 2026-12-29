@@ -87,6 +87,10 @@
 //   - LeadFiles (lead_files.go), with LeadFile and ErrNoLeadFile: the one
 //     file that stands for a package version, found for the caller in the
 //     context, who is told of no file they may not read.
+//   - BuildSubjects (build_subjects.go): the stored document of one run of
+//     a build, as an evidence subject, found for the caller in the context
+//     by the build's project, name, number and start time. A run the
+//     caller may not read is answered as one that does not exist.
 //   - BundleItems, with BundlePut: release bundle content placed or removed
 //     by SHA-256, or from given bytes (Content) such as a signed manifest,
 //     for signing and distribution, as an ordinary local change
@@ -169,7 +173,7 @@
 // implemented P23 (FND-03, issue #2763), its LockSubject by EVD-01 (issue
 // #2767), and LeadFiles P23 (EVD-02, issue #2770). EVD-04 (issue #2772)
 // adds EvidenceFiles.CurrentDigests, PackageIndex.VersionsOfFile and
-// BuildOfDocument.
+// BuildOfDocument. EVD-03 (issue #2771) adds BuildSubjects.
 // Gate (hooks.go), the download gates, implemented P17 (HOOK-01, #2256): the
 // contract the item kit, the protocols and the registry ask before they send
 // an item, its payload types and the X-JFrog-Worker-Warning carrier; the

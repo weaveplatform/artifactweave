@@ -298,6 +298,7 @@ func New(d Deps) (*Module, error) {
 	m.api.BundleQueries = newBundleQueries(d.Store, d.Access.Authorizer, d.Settings)
 	m.api.PropertyReader = propertyReader{store: d.Store}
 	m.api.BuildDocuments = buildDocuments{store: d.Store}
+	m.api.BuildSubjects = BuildSubjectsOver(d.Store, m.api.EvidenceFiles)
 	// The services are read through the accessors on each call:
 	// OpenRemoteSources opens them after this binding is made.
 	pulls := pull.Runtime{

@@ -1999,6 +1999,8 @@ func withEvidence(cfg RouterConfig) RouterConfig {
 	}
 	if cfg.Blobs != nil {
 		d.Files = artifacts.EvidenceFilesOver(cfg.Store, cfg.Blobs, formats, cfg.Access.Keys)
+		d.Leads = artifacts.LeadFilesOver(cfg.Store, cfg.Blobs, formats)
+		d.Builds = artifacts.BuildSubjectsOver(cfg.Store, d.Files)
 	}
 	// New refuses only a nil store or repositories, excluded above, and
 	// performs no I/O.

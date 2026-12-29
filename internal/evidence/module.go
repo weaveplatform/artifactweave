@@ -41,6 +41,11 @@ type Deps struct {
 	// Packages names the package version a subject's file belongs to, for
 	// a read by id. Nil leaves a file's name and version empty.
 	Packages artifactsapi.PackageIndex
+	// Leads and Builds find the file that stands for a package version and
+	// for a build run, for a prepared statement about one. Nil answers 501
+	// for that kind of subject.
+	Leads  artifactsapi.LeadFiles
+	Builds artifactsapi.BuildSubjects
 	// EdgeRole is distribution.edge_role. The files port has no edge gate,
 	// since it makes the server's own writes, so every evidence write
 	// refuses an edge node itself.
@@ -95,6 +100,7 @@ func New(d Deps) (*Module, error) {
 		if d.Access.TrustedKeys != nil {
 			svc.Judge.Keys = d.Access.TrustedKeys
 		}
+		svc.Leads, svc.Builds = d.Leads, d.Builds
 		m.http.Service = svc
 	}
 	return m, nil

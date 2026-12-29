@@ -717,6 +717,14 @@ func apiReviewEvidenceBySubject(e *apiReviewOperation) {
 		}
 		return
 	}
+	if path == "/evidence/api/v1/evidence/prepare" {
+		// The statement preparation (#2771): a POST that writes nothing,
+		// which the generic row would call a change.
+		e.Effects = "read of the subject's item, found by its path, as a package version's lead file or as a build run's " +
+			"document, and of the attachment's item; no write, cache, statistics or upstream request"
+		e.Retry = "safe to repeat: nothing is stored, and each answer carries the time it was made"
+		return
+	}
 	if method == http.MethodDelete && strings.HasPrefix(path, "/evidence/api/v1/evidence/") {
 		// The revocation (#2773): a DELETE that deletes nothing, which
 		// the generic row would call a removal.
@@ -1603,6 +1611,18 @@ func apiReviewPersistence(path string) (string, string, []string) {
 			"internal/evidence/adapters/sql/migrations/postgres/0002_evidence_search.sql",
 			"internal/artifacts/core/item/evidence.go",
 			"test/server/evidence/search_test.go",
+		}
+	}
+	if path == "/evidence/api/v1/evidence/prepare" {
+		return "evidence-prepare", "one subject: an item read by its path, a package version's lead file found among the files of " +
+			"one folder or of one indexed version, or the runs of one build name read newest first until one the caller may read " +
+			"has the number; then one item read for the attachment; nothing is listed", []string{
+			"internal/evidence/adapters/http/prepare.go",
+			"internal/evidence/core/service/prepare.go",
+			"internal/artifacts/bind_build_subjects.go",
+			"internal/artifacts/core/build/subject.go",
+			"internal/artifacts/core/leadfile/leadfile.go",
+			"test/server/evidence/prepare_test.go",
 		}
 	}
 	// Not the prefix: the statement preparation's path lies below it.

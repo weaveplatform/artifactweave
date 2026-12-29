@@ -229,8 +229,10 @@ components:
           description: Optional within this object. A Markdown rendering of the predicate, stored in the statement.
           type: string
         predicate:
-          description: Required within this object. The predicate, a JSON object holding the claims.
+          description: Required within this object. The predicate, a JSON object holding the claims. It is
+            written into the statement as sent, without its insignificant white space.
           type: object
+          x-go-type: json.RawMessage
         predicate_type:
           description: Required within this object. The predicate type, a URI such as
             `https://slsa.dev/provenance/v1`.
@@ -272,12 +274,13 @@ components:
             `application/vnd.in-toto+json`.
           type: string
         post_url:
-          description: Optional within this object. Root-relative URL to post the signed envelope to; a subject
-            route, or an entity route with its scope as a query.
+          description: Optional within this object. Root-relative URL to post the signed envelope to. It is the
+            subject route of the file the statement is about, in the repository that stores it, with the
+            request's `provider_id` as the query `providerId`.
           type: string
         pre_authentication_encoding:
           description: Optional within this object. The DSSE pre-authentication encoding of the payload, the exact
-            bytes to sign. Present only when the request sets `include_pae=true`.
+            bytes to sign, base64-encoded. Present only when the request sets `include_pae=true`.
           type: string
       type: object
     Signature:
@@ -318,8 +321,9 @@ components:
           description: Optional within this object. Build number; required when `subject_type` is `build`.
           type: string
         build_timestamp:
-          description: Optional within this object. Build start time in milliseconds, digits only; allowed when
-            `subject_type` is `build`. Omitted selects the latest run of the build number.
+          description: Optional within this object. Build start time, digits only; allowed when `subject_type`
+            is `build`. Up to ten digits are seconds and select the latest run started in that second; more
+            are milliseconds. Omitted selects the latest run of the build number.
           type: string
         entity_id:
           description: Optional within this object. Entity identifier; required when `subject_type` is `entity`.
@@ -891,8 +895,12 @@ paths:
         size: limit
   /api/v1/evidence/prepare:
     post:
-      description: Not implemented; answers 501. It would return the in-toto statement of an evidence for the
-        caller to sign, and the URL to post the signed envelope to. It stores nothing.
+      description: Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the
+        signed envelope to. The subject is a file by its repository path, a package version, which stands
+        for its lead file, or a build run, which stands for its stored build-info document. The statement
+        names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing.
+        The caller needs Read on the file; a subject the caller may not read is answered as one that does not
+        exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
       operationId: prepareEvidence
       parameters:
         - description: Optional query parameter. `true` adds the pre-authentication encoding to the answer.
@@ -917,13 +925,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PreparedEvidence'
-          description: Not returned.
+          description: The statement to sign and where to post the signed envelope.
         "400":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The body is not valid JSON of the request's shape.
+          description: The body is not valid JSON of the request's shape, a required member is missing, the
+            subject type is unknown or not supported, `subject_sha256` is not the file's, `build_timestamp` is
+            not digits, or the attachment is not a file the caller can read with the `sha256` given.
         "401":
           content:
             application/json:
@@ -935,7 +945,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer a subject that does not exist.
+          description: The subject does not exist or the caller may not read it.
         "412":
           content:
             application/json:
@@ -948,19 +958,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The request body is larger than the server accepts.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: the operation is not implemented.'
-      summary: Prepare evidence (not implemented)
+      summary: Prepare evidence
       tags:
         - evidence
       x-cost: expensive
       x-idempotency: safe
       x-oracle-source: https://docs.jfrog.com/governance/reference/prepareevidence.md
-      x-tier: stub
   /api/v1/evidence/{selector}:
     delete:
       description: Revokes one evidence of the file at a repository path. The document, its attachments and its

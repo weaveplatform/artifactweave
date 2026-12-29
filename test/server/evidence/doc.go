@@ -9,7 +9,8 @@
 // read by id (search_test.go), which also ask the module's reader, built
 // over the same store and blob store, for what REST does not offer: an
 // order, a time bound, a count and the documents of many records. The
-// suites of the revocation (revoke_test.go) use the same world.
+// suites of the revocation (revoke_test.go) and of the statement
+// preparation (prepare_test.go) use the same world.
 //
 // # Role
 //
@@ -25,7 +26,9 @@
 // stores that overwrite a subject during a create or fail the record's
 // write. For the revocation: a user who may revoke and not attach, a key
 // that becomes trusted and is removed between uploads, and a store that
-// fails a revocation before and after the record is written.
+// fails a revocation before and after the record is written. For the
+// preparation: a generic repository with one package version, a published
+// build, and callers with rights on one of them alone.
 //
 // # Outputs
 //
@@ -42,7 +45,11 @@
 // adds. For the revocation: what every read shows before and after, the
 // record, file, attachment and properties it leaves, the same 204 for a
 // repeated and an empty one, each refusal, the verdict a reactivation
-// decides, and the 503 that changes nothing. For the module: a write judged by the caller's authority inside
+// decides, and the 503 that changes nothing. For the preparation: the
+// statement for each kind of subject, signed and posted where the answer
+// says and stored verified; the pre-authentication encoding; every refusal
+// and that it stores nothing; and the same bytes for a subject the caller
+// may not read as before it existed. For the module: a write judged by the caller's authority inside
 // its transaction, and the reader's pages, counts and by-id reads for
 // callers with different permissions.
 //
@@ -55,6 +62,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2767.
 //   - https://github.com/weaveplatform/artifactweave/issues/2772.
 //   - https://github.com/weaveplatform/artifactweave/issues/2773.
+//   - https://github.com/weaveplatform/artifactweave/issues/2771.
 //
 // # Status
 //
@@ -62,7 +70,8 @@
 // documented operations answer 501 until their own tickets. P23 FND-02:
 // the module's authority and reader. P23 EVD-01: the create for a file and
 // the read by subject. P23 EVD-04: the search and the read by id. P23
-// EVD-05: the revocation and the reactivation.
+// EVD-05: the revocation and the reactivation. P23 EVD-03: the statement
+// preparation for artifacts, packages and builds.
 //
 // # Testing
 //
@@ -84,5 +93,8 @@
 // TestAccEvidenceSearchInclude; and revoke_test.go's:
 // TestAccRevokeHidesAndKeeps, TestAccRevokeIsRepeatable,
 // TestAccRevokeRights, TestAccReactivateJudgesAgain and
-// TestAccRevokeStoreFailure.
+// TestAccRevokeStoreFailure; and prepare_test.go's:
+// TestAccPrepareSignAndPost, TestAccPreparePreAuthenticationEncoding,
+// TestAccPrepareErrors, TestAccPrepareRefusesLaterPhases and
+// TestAccPrepareHidesUnreadable.
 package evidence

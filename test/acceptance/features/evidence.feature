@@ -5,7 +5,9 @@ Feature: Evidence
   attached to a file and read back by the file's path, by a search of its
   repository and by its id, for as long as the file holds the content the
   evidence is about. Revoked evidence is kept and leaves the reads that do
-  not ask for it. The documented operations that are not served yet are
+  not ask for it. A client that does not build the statement itself asks
+  for the one to sign, about a file, a package version or a build, and for
+  where to post it. The documented operations that are not served yet are
   specified and answer 501.
 
   Background:
@@ -162,6 +164,72 @@ Feature: Evidence
       {"payload":"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiNTliMzMxNDdlZWQ3NzVhZmJkMjIwYWQ1YzFkMTBkZmQxN2M0MDFjYjY2NGMzYzA1YTJlODc3YzIwOGQ0NWJmYiJ9fV0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL2V4YW1wbGUudGVzdC9hcHByb3ZhbC92MSIsInByZWRpY2F0ZSI6eyJhcHByb3ZlZCI6dHJ1ZX19","payloadType":"application/vnd.in-toto+json","signatures":[{"keyid":"nobody","sig":"c2ln"}]}
       """
     Then the response status is 409
+
+  Scenario: A statement is prepared for a file and for a package version, and refused for what is not there
+    When I PUT "/artifactory/api/repositories/evd-prepare" as admin with body:
+      """
+      {"rclass": "local", "packageType": "generic"}
+      """
+    Then the response status is 200
+    When I PUT "/artifactory/evd-prepare/app/1.0/app.txt" as admin with body:
+      """
+      the application
+      """
+    Then the response status is 201
+    And the JSON field "checksums.sha256" equals "59b33147eed775afbd220ad5c1d10dfd17c401cb664c3c05a2e877c208d45bfb"
+    When I POST "/evidence/api/v1/evidence/prepare?include_pae=true" as admin with body:
+      """
+      {"predicate":{"approved":true},"predicate_type":"https://example.test/approval/v1","provider_id":"ci","subject":{"subject_type":"artifact","repo_path":"evd-prepare/app/1.0/app.txt","subject_sha256":"59b33147eed775afbd220ad5c1d10dfd17c401cb664c3c05a2e877c208d45bfb"}}
+      """
+    Then the response status is 200
+    And the JSON field "post_url" equals "/evidence/api/v1/subject/evd-prepare/app/1.0/app.txt?providerId=ci"
+    And the JSON field "dsse_payload_type" equals "application/vnd.in-toto+json"
+    And the JSON field "dsse_payload" is not empty
+    And the JSON field "pre_authentication_encoding" is not empty
+    # The version folder's one file is the package's lead file.
+    When I POST "/evidence/api/v1/evidence/prepare" as admin with body:
+      """
+      {"predicate":{"approved":true},"predicate_type":"https://example.test/approval/v1","subject":{"subject_type":"package","package_repo":"evd-prepare","package_name":"app","package_version":"1.0"}}
+      """
+    Then the response status is 200
+    And the JSON field "post_url" equals "/evidence/api/v1/subject/evd-prepare/app/1.0/app.txt"
+    And the JSON field "pre_authentication_encoding" does not exist
+    When I POST "/evidence/api/v1/evidence/prepare" as admin with body:
+      """
+      {"predicate":{"approved":true},"predicate_type":"https://example.test/approval/v1","subject":{"subject_type":"artifact","repo_path":"evd-prepare/app/1.0/none.txt"}}
+      """
+    Then the response status is 404
+    And the JSON field "errors.0.message" equals "File not found: evd-prepare/app/1.0/none.txt"
+    When I POST "/evidence/api/v1/evidence/prepare" as admin with body:
+      """
+      {"predicate":{"approved":true},"predicate_type":"https://example.test/approval/v1","subject":{"subject_type":"build","build_name":"evd-no-such-build","build_number":"1"}}
+      """
+    Then the response status is 404
+    And the JSON field "errors.0.message" equals "subject not found"
+    # 7.x answers this one 500 (DV-224).
+    When I POST "/evidence/api/v1/evidence/prepare" as admin with body:
+      """
+      {"predicate":{"approved":true},"predicate_type":"https://example.test/approval/v1","subject":{"subject_type":"artifact","repo_path":"evd-prepare/app/1.0/app.txt","subject_sha256":"00"}}
+      """
+    Then the response status is 400
+    And the JSON field "errors.0.message" equals "provided subject_sha256 does not match the file's sha256"
+    When I POST "/evidence/api/v1/evidence/prepare" as admin with body:
+      """
+      {"predicate":{"approved":true},"predicate_type":"https://example.test/approval/v1","subject":{"subject_type":"nothing"}}
+      """
+    Then the response status is 400
+    And the JSON field "errors.0.message" equals "Key: 'IntotoStatementGenerateRequest.Subject.SubjectType' Error:Field validation for 'SubjectType' failed on the 'oneof' tag"
+    When I POST "/evidence/api/v1/evidence/prepare" as admin with body:
+      """
+      {"predicate":{"approved":true},"predicate_type":"https://example.test/approval/v1","subject":{"subject_type":"release_bundle","release_bundle_name":"rb","release_bundle_version":"1"}}
+      """
+    Then the response status is 400
+    And the JSON field "errors.0.message" equals "Release bundle subjects are not supported yet (planned for P24)"
+    When I POST "/evidence/api/v1/evidence/prepare" with body:
+      """
+      {"predicate":{"approved":true},"predicate_type":"https://example.test/approval/v1","subject":{"subject_type":"artifact","repo_path":"evd-prepare/app/1.0/app.txt"}}
+      """
+    Then the response status is 401
 
   @jf
   Scenario: jf evd create attaches evidence signed with an uploaded key

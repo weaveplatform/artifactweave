@@ -6,6 +6,7 @@ package evidence
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
@@ -224,8 +225,8 @@ type PrepareEvidenceRequest struct {
 	// Markdown Optional within this object. A Markdown rendering of the predicate, stored in the statement.
 	Markdown *string `json:"markdown,omitempty"`
 
-	// Predicate Required within this object. The predicate, a JSON object holding the claims.
-	Predicate map[string]any `json:"predicate"`
+	// Predicate Required within this object. The predicate, a JSON object holding the claims. It is written into the statement as sent, without its insignificant white space.
+	Predicate json.RawMessage `json:"predicate"`
 
 	// PredicateType Required within this object. The predicate type, a URI such as `https://slsa.dev/provenance/v1`.
 	PredicateType string `json:"predicate_type"`
@@ -251,10 +252,10 @@ type PreparedEvidence struct {
 	// DssePayloadType Optional within this object. The `payloadType` of the envelope to post, `application/vnd.in-toto+json`.
 	DssePayloadType *string `json:"dsse_payload_type,omitempty"`
 
-	// PostUrl Optional within this object. Root-relative URL to post the signed envelope to; a subject route, or an entity route with its scope as a query.
+	// PostUrl Optional within this object. Root-relative URL to post the signed envelope to. It is the subject route of the file the statement is about, in the repository that stores it, with the request's `provider_id` as the query `providerId`.
 	PostUrl *string `json:"post_url,omitempty"`
 
-	// PreAuthenticationEncoding Optional within this object. The DSSE pre-authentication encoding of the payload, the exact bytes to sign. Present only when the request sets `include_pae=true`.
+	// PreAuthenticationEncoding Optional within this object. The DSSE pre-authentication encoding of the payload, the exact bytes to sign, base64-encoded. Present only when the request sets `include_pae=true`.
 	PreAuthenticationEncoding *string `json:"pre_authentication_encoding,omitempty"`
 }
 
@@ -287,7 +288,7 @@ type SubjectInput struct {
 	// BuildNumber Optional within this object. Build number; required when `subject_type` is `build`.
 	BuildNumber *string `json:"build_number,omitempty"`
 
-	// BuildTimestamp Optional within this object. Build start time in milliseconds, digits only; allowed when `subject_type` is `build`. Omitted selects the latest run of the build number.
+	// BuildTimestamp Optional within this object. Build start time, digits only; allowed when `subject_type` is `build`. Up to ten digits are seconds and select the latest run started in that second; more are milliseconds. Omitted selects the latest run of the build number.
 	BuildTimestamp *string `json:"build_timestamp,omitempty"`
 
 	// EntityId Optional within this object. Entity identifier; required when `subject_type` is `entity`. For a type that is not reserved it is one segment of the characters `[-_.A-Za-z0-9]`.
@@ -488,18 +489,18 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/evidence-search (the `SearchEvidence` operationId).
 	SearchEvidence(ctx context.Context, params *SearchEvidenceParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PrepareEvidenceWithBody Prepare evidence (not implemented)
+	// PrepareEvidenceWithBody Prepare evidence
 	//
-	// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /api/v1/evidence/prepare (the `PrepareEvidence` operationId).
 	PrepareEvidenceWithBody(ctx context.Context, params *PrepareEvidenceParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PrepareEvidence Prepare evidence (not implemented)
+	// PrepareEvidence Prepare evidence
 	//
-	// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -565,9 +566,9 @@ func (c *Client) SearchEvidence(ctx context.Context, params *SearchEvidenceParam
 	return c.Client.Do(req)
 }
 
-// PrepareEvidenceWithBody Prepare evidence (not implemented)
+// PrepareEvidenceWithBody Prepare evidence
 //
-// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 //
 // Takes any type of body and a specified content type.
 //
@@ -584,9 +585,9 @@ func (c *Client) PrepareEvidenceWithBody(ctx context.Context, params *PrepareEvi
 	return c.Client.Do(req)
 }
 
-// PrepareEvidence Prepare evidence (not implemented)
+// PrepareEvidence Prepare evidence
 //
-// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1023,18 +1024,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/evidence-search (the `SearchEvidence` operationId).
 	SearchEvidenceWithResponse(ctx context.Context, params *SearchEvidenceParams, reqEditors ...RequestEditorFn) (*SearchEvidenceResponse, error)
 
-	// PrepareEvidenceWithBodyWithResponse Prepare evidence (not implemented)
+	// PrepareEvidenceWithBodyWithResponse Prepare evidence
 	//
-	// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/evidence/prepare (the `PrepareEvidence` operationId).
 	PrepareEvidenceWithBodyWithResponse(ctx context.Context, params *PrepareEvidenceParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PrepareEvidenceResponse, error)
 
-	// PrepareEvidenceWithResponse Prepare evidence (not implemented)
+	// PrepareEvidenceWithResponse Prepare evidence
 	//
-	// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -1368,8 +1369,6 @@ type PrepareEvidenceResponse struct {
 	JSON413 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -1411,11 +1410,6 @@ func (r PrepareEvidenceResponse) GetJSON413() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r PrepareEvidenceResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r PrepareEvidenceResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -1563,9 +1557,9 @@ func (c *ClientWithResponses) SearchEvidenceWithResponse(ctx context.Context, pa
 	return ParseSearchEvidenceResponse(rsp)
 }
 
-// PrepareEvidenceWithBodyWithResponse Prepare evidence (not implemented)
+// PrepareEvidenceWithBodyWithResponse Prepare evidence
 //
-// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -1578,9 +1572,9 @@ func (c *ClientWithResponses) PrepareEvidenceWithBodyWithResponse(ctx context.Co
 	return ParsePrepareEvidenceResponse(rsp)
 }
 
-// PrepareEvidenceWithResponse Prepare evidence (not implemented)
+// PrepareEvidenceWithResponse Prepare evidence
 //
-// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -2004,13 +1998,6 @@ func ParsePrepareEvidenceResponse(rsp *http.Response) (*PrepareEvidenceResponse,
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

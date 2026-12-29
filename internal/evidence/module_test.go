@@ -133,6 +133,11 @@ func TestUnitModuleBindsItsStoreAndAccess(t *testing.T) {
 // nothingFiles is evidence files that cannot be called.
 type nothingFiles struct{ artifactsapi.EvidenceFiles }
 
+// nothingLeads and nothingBuilds are likewise the two ports a prepare asks.
+type nothingLeads struct{ artifactsapi.LeadFiles }
+
+type nothingBuilds struct{ artifactsapi.BuildSubjects }
+
 // nothingKeys is likewise trusted keys that cannot be called.
 type nothingKeys struct{ accessapi.TrustedKeys }
 
@@ -155,8 +160,13 @@ func TestUnitModuleServesWritesOnlyOverFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := m.HTTP().Service
-	if svc == nil || svc.Files == nil || !svc.EdgeRole || !svc.Now().Equal(at) || svc.Judge.Keys != nil || svc.Reader == nil {
+	if svc == nil || svc.Files == nil || !svc.EdgeRole || !svc.Now().Equal(at) || svc.Judge.Keys != nil || svc.Reader == nil ||
+		svc.Leads != nil || svc.Builds != nil {
 		t.Fatalf("the service over files = %+v", svc)
+	}
+	withFiles.Leads, withFiles.Builds = nothingLeads{}, nothingBuilds{}
+	if m, err = New(withFiles); err != nil || m.HTTP().Service.Leads != (nothingLeads{}) || m.HTTP().Service.Builds != (nothingBuilds{}) {
+		t.Fatalf("the service of a module with lead files and build subjects has neither: %v", err)
 	}
 	withFiles.Access.TrustedKeys = nothingKeys{}
 	if m, err = New(withFiles); err != nil || m.HTTP().Service.Judge.Keys == nil {

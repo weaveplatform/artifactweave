@@ -25065,20 +25065,33 @@
     "route": "POST /evidence/api/v1/evidence/prepare",
     "spec": "evidence.openapi.yaml",
     "operation_id": "prepareEvidence",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.",
-    "handler": "internal/platform/gen/evidence/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.",
+    "handler": "internal/evidence/adapters/http/prepare.go: EvidenceAPI.PrepareEvidence",
+    "direct_calls": [
+      "a.Service.Prepare",
+      "attest.PAE",
+      "base64.StdEncoding.EncodeToString",
+      "httpkit.Deref",
+      "httpkit.PtrTo"
+    ],
+    "review_family": "evidence-prepare",
+    "effects": "read of the subject's item, found by its path, as a package version's lead file or as a build run's document, and of the attachment's item; no write, cache, statistics or upstream request",
+    "retry": "safe to repeat: nothing is stored, and each answer carries the time it was made",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.attachments[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/evidence/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/prepare.go",
+      "internal/evidence/core/service/prepare.go",
+      "internal/artifacts/bind_build_subjects.go",
+      "internal/artifacts/core/build/subject.go",
+      "internal/artifacts/core/leadfile/leadfile.go",
+      "test/server/evidence/prepare_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {

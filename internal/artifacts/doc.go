@@ -35,7 +35,8 @@
 //     trashcanConfig policy; FederatedItems, BundleItems and EvidenceFiles,
 //     bound over the module's item service in bind_federated.go,
 //     bind_bundle_items.go and bind_evidence_files.go; LeadFiles, bound
-//     over the store in bind_lead_files.go; and
+//     over the store in bind_lead_files.go; BuildSubjects, bound over the
+//     store and EvidenceFiles in bind_build_subjects.go; and
 //     BundleQueries, release bundle queries over the AQL settings);
 //     RegisterWork, which registers the item
 //     service's derived work and cache maintenance with the work queue and
@@ -49,7 +50,8 @@
 //   - Deps, and StoragePoliciesOf, the StoragePolicies binding over a store
 //     alone, for config apply and the bootstrap descriptor.
 //   - LeadFilesOver, the LeadFiles binding over a store alone, for a router
-//     assembled without the module.
+//     assembled without the module, and BuildSubjectsOver, the
+//     BuildSubjects binding over a store and an EvidenceFiles binding.
 //
 // # Invariants
 //
@@ -145,7 +147,10 @@
 // EvidenceFilesOver, the same binding over a store, a blob store and the
 // formats alone, for a router built without the module. EVD-04 (#2772)
 // adds CurrentDigests to it, the read of what a repository's paths hold
-// now.
+// now. EVD-03 (#2771) binds BuildSubjects (bind_build_subjects.go): the
+// build service finds the run the caller may read, in the build section
+// of its permissions, and EvidenceFiles reads its document
+// (bind_build_subjects_test.go: TestAccBuildSubjects, on every store).
 //
 // DRIFT-03d (#2703) moved the root's rules into core: the caller authority,
 // the remote reads' fences and the remote policy key to

@@ -60,6 +60,11 @@ func (f *oneFile) Subject(_ context.Context, repository, p string) (artifactsapi
 	}, nil
 }
 
+// Locate is Subject: the repository is local.
+func (f *oneFile) Locate(ctx context.Context, repository, p string) (artifactsapi.EvidenceSubject, error) {
+	return f.Subject(ctx, repository, p)
+}
+
 func (f *oneFile) CurrentDigests(_ context.Context, _ string, paths []string) (map[string]string, error) {
 	out := map[string]string{}
 	for _, p := range paths {

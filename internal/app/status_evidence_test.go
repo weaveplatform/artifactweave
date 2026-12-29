@@ -15,9 +15,10 @@ import (
 )
 
 // Evidence's served operations: the two reads of #2761 (FND-01), the
-// create for a file and the read by subject of #2767 (EVD-01), and the
-// search and the read by id of #2772 (EVD-04). Its other operations are
-// stubs, which TestAccEvidenceWildcardRoutes and
+// create for a file and the read by subject of #2767 (EVD-01), the search
+// and the read by id of #2772 (EVD-04), the revocation of #2773 (EVD-05)
+// and the statement preparation of #2771 (EVD-03). Its other operations
+// are stubs, which TestAccEvidenceWildcardRoutes and
 // TestAccUnimplementedOperationsAnswer501 hold; test/server/evidence proves
 // what the served ones store and answer on SQLite and PostgreSQL.
 
@@ -31,6 +32,7 @@ const (
 	stEvdSearch      = "GET /evidence/api/v1/evidence-search"
 	stEvdByID        = "GET /evidence/api/v1/evidence-by-id/{id}"
 	stEvdRevoke      = "DELETE /evidence/api/v1/evidence/{selector}"
+	stEvdPrepare     = "POST /evidence/api/v1/evidence/prepare"
 	evdSubject       = "/evidence/api/v1/subject/"
 	// evdContent is what the files the evidence rows are about hold.
 	evdContent = "evidence"
@@ -47,7 +49,7 @@ func evidenceEnvelope() string {
 }
 
 var evidenceStatusPart = statusPart{
-	generated:   map[string]bool{stEvdVersion: true, stEvdConfig: true, stEvdSearch: true, stEvdByID: true},
+	generated:   map[string]bool{stEvdVersion: true, stEvdConfig: true, stEvdSearch: true, stEvdByID: true, stEvdPrepare: true},
 	handwritten: map[string]bool{stEvdBySubject: true, stEvdDeploy: true, stEvdRevoke: true},
 	rows: func() []statusCase {
 		const (
@@ -63,9 +65,15 @@ var evidenceStatusPart = statusPart{
 			// evidence file's name. None of the rows names stored
 			// evidence, which a revocation answers as it answers one that
 			// does; test/server/evidence revokes stored evidence.
-			revoke = "/evidence/api/v1/evidence/"
+			revoke  = "/evidence/api/v1/evidence/"
+			prepare = "/evidence/api/v1/evidence/prepare"
 		)
 		body := evidenceEnvelope()
+		about := func(subject string) string {
+			return `{"predicate":{"approved":true},"predicate_type":"https://slsa.dev/provenance/v1","subject":` + subject + `}`
+		}
+		file := about(`{"subject_type":"artifact","repo_path":"libs-local/evidence/app.bin"}`)
+		noFile := about(`{"subject_type":"artifact","repo_path":"libs-local/evidence/none.bin"}`)
 		return []statusCase{
 			// jf reads the version before it signs in to anything else.
 			{stEvdVersion, version, "", "", 200},
@@ -150,6 +158,28 @@ var evidenceStatusPart = statusPart{
 			{stEvdRevoke, revoke + "libs-local/evidence/app.bin/none.json", "", "", 401},
 			{stEvdRevoke, revoke + "libs-local/evidence/app.bin/none.json", "anonymous", "", 401},
 			{stEvdRevoke, revoke + "libs-local/evidence/app.bin/none.json", "forged", "", 401},
+
+			{stEvdPrepare, prepare, "admin", file, 200},
+			{stEvdPrepare, prepare + "?include_pae=true", "admin-token", file, 200},
+			{stEvdPrepare, prepare + "?include_pae=maybe", "admin", file, 400},
+			{stEvdPrepare, prepare, "admin", "{}", 400},
+			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"nothing"}`), 400},
+			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"artifact"}`), 400},
+			// Subjects of later phases (ruling R5).
+			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"release_bundle"}`), 400},
+			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"application_version"}`), 400},
+			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"artifact","repo_path":"libs-local/evidence/app.bin","subject_sha256":"00"}`), 400},
+			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"build","build_name":"app","build_number":"1","build_timestamp":"soon"}`), 400},
+			{stEvdPrepare, prepare, "admin", noFile, 404},
+			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"build","build_name":"no-such-build","build_number":"1"}`), 404},
+			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"package","package_repo":"libs-local","package_name":"none","package_version":"1"}`), 404},
+			// A file the caller may not read is answered as a missing one,
+			// to the anonymous user too.
+			{stEvdPrepare, prepare, "user", file, 404},
+			{stEvdPrepare, prepare, "user", noFile, 404},
+			{stEvdPrepare, prepare, "anonymous", file, 404},
+			{stEvdPrepare, prepare, "", file, 401},
+			{stEvdPrepare, prepare, "forged", file, 401},
 		}
 	},
 	seed: func(t *testing.T, db *inmem.Store, blobs blob.Store) {
@@ -180,14 +210,21 @@ var evidenceMatrixPart = matrixPart{
 			row(stEvdDeploy, evdSubject+"libs-local/"+file, evidenceEnvelope(),
 				holds("libs-local", "work/evidence/app.bin", api.ActionRead|api.ActionAnnotate), 201).
 				seeding(holding(file, evdContent)),
-			// Both reads answer any caller and show each only the evidence
-			// of subjects it may read: a search lists nothing to a caller
-			// who reads none, and no caller is shown the unknown id.
-			// test/server/evidence proves the filter record by record.
 			// Read and Delete there revoke it, and the answer is the same
 			// for a name that names no evidence.
 			row(stEvdRevoke, "/evidence/api/v1/evidence/libs-local/"+file+"/none.json", "",
 				holds("libs-local", "work/evidence/app.bin", api.ActionRead|api.ActionDelete), 204),
+			// Read there prepares a statement about it. Every other caller
+			// is answered as for a file that does not exist, the anonymous
+			// user too while anonymous access is on.
+			at(stEvdPrepare, `{"predicate":{},"predicate_type":"https://slsa.dev/provenance/v1","subject":`+
+				`{"subject_type":"artifact","repo_path":"libs-local/`+file+`"}}`,
+				propertiesRefusal(holds("libs-local", "work/evidence/app.bin", api.ActionRead)), 200).
+				seeding(holding(file, evdContent)),
+			// Both reads answer any caller and show each only the evidence
+			// of subjects it may read: a search lists nothing to a caller
+			// who reads none, and no caller is shown the unknown id.
+			// test/server/evidence proves the filter record by record.
 			row(stEvdSearch, "/evidence/api/v1/evidence-search?repository_key=libs-local", "", anyone, 200),
 			row(stEvdByID, "/evidence/api/v1/evidence-by-id/0123abcd", "", anyone, 404),
 		}
