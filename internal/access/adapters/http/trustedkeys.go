@@ -17,8 +17,13 @@ import (
 // artifactory_distribution_public_key reads into state. Times are UTC, so
 // the create answer and every later list spell them alike whatever zone the
 // store hands them back in; a key that never expires has no valid_until.
+// type is the member JFrog's client reads from the list; a stored key that
+// no longer parses has none.
 func trustedKeyBody(k model.TrustedKey) artgen.TrustedKey {
 	out := artgen.TrustedKey{Kid: &k.Kid, Alias: &k.Alias, Fingerprint: &k.Fingerprint, Key: &k.PublicKey}
+	if k.Type != "" {
+		out.Type = &k.Type
+	}
 	if k.IssuedBy != "" {
 		out.IssuedBy = &k.IssuedBy
 	}
@@ -78,7 +83,9 @@ func (s SecurityAPI) GetTrustedKeys(
 	return artgen.GetTrustedKeys200JSONResponse{Keys: &out}, nil
 }
 
-// SetDistributionPublicGpgKey stores a public key to trust. It answers 201
+// SetDistributionPublicGpgKey stores a public key to trust: an OpenPGP key
+// for release bundles, or an RSA, ECDSA or Ed25519 key that evidence is
+// signed with, as jf evd generate-key-pair uploads one. It answers 201
 // with the stored key, the only status artifactory_distribution_public_key
 // accepts, and the key text exactly as sent, which the provider writes into
 // state. Every refusal, a taken alias among them, is a 400 as the spec says;

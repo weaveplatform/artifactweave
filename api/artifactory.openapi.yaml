@@ -14875,7 +14875,7 @@ paths:
       x-idempotency: safe
   /api/security/keys/trusted:
     get:
-      description: Lists the public keys trusted for release-bundle signature verification. Admin only. Release bundles themselves are not served.
+      description: Lists the trusted public keys with the type of each. OpenPGP keys verify release-bundle signatures; RSA, ECDSA and Ed25519 keys are those evidence is signed with. Admin only.
       operationId: getTrustedKeys
       responses:
         '200':
@@ -14902,7 +14902,7 @@ paths:
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: Stores a public GPG key. Admin only. Answers 201 with the stored key; a duplicate alias is a 400.
+      description: Stores one public key, an OpenPGP key or a PEM key that is RSA, ECDSA on P-256, P-384 or P-521, or Ed25519. Admin only. Answers 201 with the stored key; a duplicate alias, a private key, a certificate or any other key is a 400.
       operationId: setDistributionPublicGpgKey
       requestBody:
         content:
@@ -32158,10 +32158,13 @@ components:
           format: date-time
           type: string
         key:
-          description: Optional within this object. The ASCII-armored public key.
+          description: Optional within this object. The public key exactly as it was sent, an ASCII-armored OpenPGP key or a PEM public key.
           type: string
         kid:
           description: Optional within this object. Server-assigned key identifier used to delete the key.
+          type: string
+        type:
+          description: Optional within this object. The kind of key, read from the key itself. One of GPG, RSA, ECDSA or Ed25519.
           type: string
         valid_until:
           description: Optional within this object. Key expiry read from the key; absent when it never expires.
@@ -32169,16 +32172,16 @@ components:
           type: string
       type: object
     TrustedKeyInput:
-      description: A public GPG key trusted for verifying signed release bundles. The key is sent in one of public_key or key; both may be sent only when they are equal.
+      description: A public key to trust. An OpenPGP key verifies signed release bundles; an RSA, ECDSA (P-256, P-384 or P-521) or Ed25519 key in PEM is one that evidence is signed with, and never verifies a release bundle. The key is sent in one of public_key or key; both may be sent only when they are equal.
       properties:
         alias:
           description: Required within this object. Human-readable alias; must be unique.
           type: string
         key:
-          description: Optional within this object. One of public_key or key is required. ASCII-armored public key, under the name the Terraform provider sends it.
+          description: Optional within this object. One of public_key or key is required. One ASCII-armored OpenPGP public key or one PEM public key, under the name the Terraform provider and the JFrog CLI send it.
           type: string
         public_key:
-          description: Optional within this object. One of public_key or key is required. ASCII-armored public key.
+          description: Optional within this object. One of public_key or key is required. One ASCII-armored OpenPGP public key or one PEM public key.
           type: string
       required:
         - alias

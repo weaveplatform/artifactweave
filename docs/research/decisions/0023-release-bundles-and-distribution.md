@@ -229,6 +229,14 @@ answers 201: `artifactory_distribution_public_key` refuses any other status
 ([S] terraform-provider-artifactory 12.11.14, `resource_artifactory_distribution_public_key.go:189`),
 and accepts 204 or 200 on delete.
 
+The store is shared with evidence (P23, [research 46](../46-evidence.md), "Keys and
+algorithms"). Besides an OpenPGP key it holds one PEM public key that is RSA, ECDSA on P-256,
+P-384 or P-521, or Ed25519, the keys evidence is signed with, and each listed key carries its
+`type`: `GPG`, `RSA`, `ECDSA` or `Ed25519` **[I]**. The release bundle rule is unchanged: a
+manifest's signature is verified against the OpenPGP trusted keys alone, and a PEM key of any
+type never verifies one **[I]**. Propagation still sends only release bundle signing keys;
+an edge accepts whatever type it is sent.
+
 **Edges and targets.** An edge is a peer paired for the `distribution` use case. Each
 distribution target records the peer, its site name, city and country code; distribution
 rules (`site_name` with `*`, `city_name`, `country_codes`) select targets. Any instance

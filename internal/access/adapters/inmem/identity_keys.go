@@ -421,6 +421,21 @@ func (ks keys) TrustedKey(ctx context.Context, kid string) (model.TrustedKey, er
 	return getKeyed(ks.s, ctx, ks.trusted, "trusted key", kid)
 }
 
+func (ks keys) TrustedKeyByAlias(ctx context.Context, alias string) (model.TrustedKey, error) {
+	var out model.TrustedKey
+	err := ks.s.Do(ctx, func() error {
+		for _, k := range ks.trusted().Rows {
+			// A key stored without an alias has none to be found by.
+			if alias != "" && k.Alias == alias {
+				out = k
+				return nil
+			}
+		}
+		return memtx.NotFound("trusted key alias", alias)
+	})
+	return out, err
+}
+
 func (ks keys) TrustedKeys(ctx context.Context) ([]model.TrustedKey, error) {
 	return listKeyed(ks.s, ctx, ks.trusted, func(k model.TrustedKey) string { return k.Kid })
 }

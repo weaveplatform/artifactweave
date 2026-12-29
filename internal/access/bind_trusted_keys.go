@@ -2,6 +2,7 @@ package access
 
 import (
 	"context"
+	"crypto"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
@@ -52,6 +53,12 @@ func (b trustedKeys) Verify(ctx context.Context, message, signature []byte) (acc
 	k, err := b.svc().Verify(ctx, message, signature)
 	//nolint:wrapcheck // the service's errors are the contract's
 	return trustedKey(k), err
+}
+
+func (b trustedKeys) ByAlias(ctx context.Context, alias string) (accessapi.TrustedKey, crypto.PublicKey, error) {
+	k, pub, err := b.svc().ByAlias(ctx, alias)
+	//nolint:wrapcheck // the service's errors are the contract's
+	return trustedKey(k), pub, err
 }
 
 func trustedKey(k model.TrustedKey) accessapi.TrustedKey {

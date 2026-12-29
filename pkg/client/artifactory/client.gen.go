@@ -6942,25 +6942,28 @@ type TrustedKey struct {
 	// IssuedOn Optional within this object. Key creation time read from the key.
 	IssuedOn *time.Time `json:"issued_on,omitempty"`
 
-	// Key Optional within this object. The ASCII-armored public key.
+	// Key Optional within this object. The public key exactly as it was sent, an ASCII-armored OpenPGP key or a PEM public key.
 	Key *string `json:"key,omitempty"`
 
 	// Kid Optional within this object. Server-assigned key identifier used to delete the key.
 	Kid *string `json:"kid,omitempty"`
 
+	// Type Optional within this object. The kind of key, read from the key itself. One of GPG, RSA, ECDSA or Ed25519.
+	Type *string `json:"type,omitempty"`
+
 	// ValidUntil Optional within this object. Key expiry read from the key; absent when it never expires.
 	ValidUntil *time.Time `json:"valid_until,omitempty"`
 }
 
-// TrustedKeyInput A public GPG key trusted for verifying signed release bundles. The key is sent in one of public_key or key; both may be sent only when they are equal.
+// TrustedKeyInput A public key to trust. An OpenPGP key verifies signed release bundles; an RSA, ECDSA (P-256, P-384 or P-521) or Ed25519 key in PEM is one that evidence is signed with, and never verifies a release bundle. The key is sent in one of public_key or key; both may be sent only when they are equal.
 type TrustedKeyInput struct {
 	// Alias Required within this object. Human-readable alias; must be unique.
 	Alias string `json:"alias"`
 
-	// Key Optional within this object. One of public_key or key is required. ASCII-armored public key, under the name the Terraform provider sends it.
+	// Key Optional within this object. One of public_key or key is required. One ASCII-armored OpenPGP public key or one PEM public key, under the name the Terraform provider and the JFrog CLI send it.
 	Key *string `json:"key,omitempty"`
 
-	// PublicKey Optional within this object. One of public_key or key is required. ASCII-armored public key.
+	// PublicKey Optional within this object. One of public_key or key is required. One ASCII-armored OpenPGP public key or one PEM public key.
 	PublicKey *string `json:"public_key,omitempty"`
 }
 
@@ -12746,14 +12749,14 @@ type ClientInterface interface {
 
 	// GetTrustedKeys List trusted public keys
 	//
-	// Lists the public keys trusted for release-bundle signature verification. Admin only. Release bundles themselves are not served.
+	// Lists the trusted public keys with the type of each. OpenPGP keys verify release-bundle signatures; RSA, ECDSA and Ed25519 keys are those evidence is signed with. Admin only.
 	//
 	// Corresponds with GET /api/security/keys/trusted (the `GetTrustedKeys` operationId).
 	GetTrustedKeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetDistributionPublicGpgKeyWithBody Add a trusted public key
 	//
-	// Stores a public GPG key. Admin only. Answers 201 with the stored key; a duplicate alias is a 400.
+	// Stores one public key, an OpenPGP key or a PEM key that is RSA, ECDSA on P-256, P-384 or P-521, or Ed25519. Admin only. Answers 201 with the stored key; a duplicate alias, a private key, a certificate or any other key is a 400.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12762,7 +12765,7 @@ type ClientInterface interface {
 
 	// SetDistributionPublicGpgKey Add a trusted public key
 	//
-	// Stores a public GPG key. Admin only. Answers 201 with the stored key; a duplicate alias is a 400.
+	// Stores one public key, an OpenPGP key or a PEM key that is RSA, ECDSA on P-256, P-384 or P-521, or Ed25519. Admin only. Answers 201 with the stored key; a duplicate alias, a private key, a certificate or any other key is a 400.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -19869,7 +19872,7 @@ func (c *Client) GetKeyPairPublicKey(ctx context.Context, keyPairName string, re
 
 // GetTrustedKeys List trusted public keys
 //
-// Lists the public keys trusted for release-bundle signature verification. Admin only. Release bundles themselves are not served.
+// Lists the trusted public keys with the type of each. OpenPGP keys verify release-bundle signatures; RSA, ECDSA and Ed25519 keys are those evidence is signed with. Admin only.
 //
 // Corresponds with GET /api/security/keys/trusted (the `GetTrustedKeys` operationId).
 func (c *Client) GetTrustedKeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -19886,7 +19889,7 @@ func (c *Client) GetTrustedKeys(ctx context.Context, reqEditors ...RequestEditor
 
 // SetDistributionPublicGpgKeyWithBody Add a trusted public key
 //
-// Stores a public GPG key. Admin only. Answers 201 with the stored key; a duplicate alias is a 400.
+// Stores one public key, an OpenPGP key or a PEM key that is RSA, ECDSA on P-256, P-384 or P-521, or Ed25519. Admin only. Answers 201 with the stored key; a duplicate alias, a private key, a certificate or any other key is a 400.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19905,7 +19908,7 @@ func (c *Client) SetDistributionPublicGpgKeyWithBody(ctx context.Context, conten
 
 // SetDistributionPublicGpgKey Add a trusted public key
 //
-// Stores a public GPG key. Admin only. Answers 201 with the stored key; a duplicate alias is a 400.
+// Stores one public key, an OpenPGP key or a PEM key that is RSA, ECDSA on P-256, P-384 or P-521, or Ed25519. Admin only. Answers 201 with the stored key; a duplicate alias, a private key, a certificate or any other key is a 400.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -43866,7 +43869,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetTrustedKeysWithResponse List trusted public keys
 	//
-	// Lists the public keys trusted for release-bundle signature verification. Admin only. Release bundles themselves are not served.
+	// Lists the trusted public keys with the type of each. OpenPGP keys verify release-bundle signatures; RSA, ECDSA and Ed25519 keys are those evidence is signed with. Admin only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -43875,7 +43878,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetDistributionPublicGpgKeyWithBodyWithResponse Add a trusted public key
 	//
-	// Stores a public GPG key. Admin only. Answers 201 with the stored key; a duplicate alias is a 400.
+	// Stores one public key, an OpenPGP key or a PEM key that is RSA, ECDSA on P-256, P-384 or P-521, or Ed25519. Admin only. Answers 201 with the stored key; a duplicate alias, a private key, a certificate or any other key is a 400.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43884,7 +43887,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetDistributionPublicGpgKeyWithResponse Add a trusted public key
 	//
-	// Stores a public GPG key. Admin only. Answers 201 with the stored key; a duplicate alias is a 400.
+	// Stores one public key, an OpenPGP key or a PEM key that is RSA, ECDSA on P-256, P-384 or P-521, or Ed25519. Admin only. Answers 201 with the stored key; a duplicate alias, a private key, a certificate or any other key is a 400.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -88279,7 +88282,7 @@ func (c *ClientWithResponses) GetKeyPairPublicKeyWithResponse(ctx context.Contex
 
 // GetTrustedKeysWithResponse List trusted public keys
 //
-// Lists the public keys trusted for release-bundle signature verification. Admin only. Release bundles themselves are not served.
+// Lists the trusted public keys with the type of each. OpenPGP keys verify release-bundle signatures; RSA, ECDSA and Ed25519 keys are those evidence is signed with. Admin only.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -88294,7 +88297,7 @@ func (c *ClientWithResponses) GetTrustedKeysWithResponse(ctx context.Context, re
 
 // SetDistributionPublicGpgKeyWithBodyWithResponse Add a trusted public key
 //
-// Stores a public GPG key. Admin only. Answers 201 with the stored key; a duplicate alias is a 400.
+// Stores one public key, an OpenPGP key or a PEM key that is RSA, ECDSA on P-256, P-384 or P-521, or Ed25519. Admin only. Answers 201 with the stored key; a duplicate alias, a private key, a certificate or any other key is a 400.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -88309,7 +88312,7 @@ func (c *ClientWithResponses) SetDistributionPublicGpgKeyWithBodyWithResponse(ct
 
 // SetDistributionPublicGpgKeyWithResponse Add a trusted public key
 //
-// Stores a public GPG key. Admin only. Answers 201 with the stored key; a duplicate alias is a 400.
+// Stores one public key, an OpenPGP key or a PEM key that is RSA, ECDSA on P-256, P-384 or P-521, or Ed25519. Admin only. Answers 201 with the stored key; a duplicate alias, a private key, a certificate or any other key is a 400.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

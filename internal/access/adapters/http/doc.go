@@ -120,7 +120,8 @@
 // P15 KEY-01 (#2080) serves the trusted keys
 // (/artifactory/api/security/keys/trusted: list, create with the key in
 // public_key or the provider's key, and delete by kid) through
-// access/core/trusted.
+// access/core/trusted. P23 SIG-02 (#2765) serves each key's type, and the
+// create takes the EC and Ed25519 keys evidence is signed with.
 // P17 HOOK-08 (#2263): token creation runs its transaction through
 // token.Service.GateCreates, and a token worker's refusal of a creation,
 // refresh, OIDC exchange or revocation answers 403 with its message.
@@ -144,7 +145,9 @@
 // the group create and replace import. TestUnitTrustedKeys,
 // TestUnitTrustedKeyRefusals, TestUnitTrustedKeysAdminOnly and
 // TestUnitTrustedKeysStoreFailure cover the trusted key answers, both body
-// forms, every 400, the administrator gate and a store failure. The route
+// forms, every 400, the administrator gate and a store failure, and
+// TestUnitTrustedKeyTypeServed the type of every accepted kind of key and
+// the refusal of the others. The route
 // suites under test/server/access
 // and the router's guards in app (its status, principal and ledger tables)
 // reach the handlers through the router.

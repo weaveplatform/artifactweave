@@ -44,6 +44,12 @@ func CheckPublic(pairType, value string) error {
 	return nil
 }
 
+// CheckPublicPEM validates the framing and every block of a PEM public
+// field, whatever the type of key it holds: for a caller that accepts
+// several key types and reads the type from the key. Like CheckPublic it
+// never includes the value in an error.
+func CheckPublicPEM(value string) error { return checkPublicPEM(value) }
+
 func checkPublicPEM(value string) error {
 	remaining := strings.TrimSpace(value)
 	if remaining == "" {

@@ -615,6 +615,15 @@ func (ks keys) TrustedKey(ctx context.Context, kid string) (model.TrustedKey, er
 	return k, ks.s.Wrap(fmt.Sprintf("get trusted key %q", kid), err)
 }
 
+func (ks keys) TrustedKeyByAlias(ctx context.Context, alias string) (model.TrustedKey, error) {
+	// Both engines compare the column byte for byte, so the match regards
+	// case, and a key stored without an alias holds NULL, which equals
+	// nothing.
+	k, err := scanTrustedKey(ks.s.Q(ctx).QueryRowContext(ctx,
+		ks.s.Dialect().Rebind("SELECT "+trustedKeyCols+" FROM trusted_keys WHERE alias = ?"), alias))
+	return k, ks.s.Wrap(fmt.Sprintf("get trusted key alias %q", alias), err)
+}
+
 func (ks keys) TrustedKeys(ctx context.Context) ([]model.TrustedKey, error) {
 	var out []model.TrustedKey
 	err := ks.s.Rows(ctx, "list trusted keys",

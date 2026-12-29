@@ -28,6 +28,8 @@
 //   - CheckPair: nil when the two halves belong to one key of the type.
 //   - CheckPublic: validates every block and packet in a public field before
 //     admission or export, including records stored by older versions.
+//     CheckPublicPEM is its PEM half alone, for a caller that reads the key
+//     type from the key.
 //   - RSAPrivateKey, Ed25519PrivateKey, Ed25519PublicKey, ECDSAPrivateKey
 //     and ECDSAPublicKey: the parsed keys a format signs or verifies its
 //     metadata with. An ECDSA key is on P-256, P-384 or P-521.

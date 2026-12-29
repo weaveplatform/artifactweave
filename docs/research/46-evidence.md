@@ -284,6 +284,14 @@ The service picks one of three shapes from the body itself:
   ([create evidence using REST APIs](https://docs.jfrog.com/governance/docs/create-evidence-using-rest-apis)).
 - **Documented:** the signature is verified when the envelope includes a key id
   ([deployment workflow](https://docs.jfrog.com/governance/docs/evidence-deployment-workflow)).
+- **Client:** `jf evd generate-key-pair` makes an ECDSA P-256 pair and posts the public half
+  as `{"alias","key"}` to `POST /artifactory/api/security/keys/trusted`, accepting 200 or
+  201. It exits 0 when the upload fails (`evidence/generate/generate_key_pair.go`;
+  `github.com/jfrog/jfrog-client-go` at `45c51cfc`, `artifactory/services/trustedkeys.go`).
+- **Client:** the same file reads each listed key's `kid`, `type`, `alias`, `fingerprint`
+  and `issuedBy`, and its times as integers under `issued` and `expiry`. artifactweave serves
+  `type`, and keeps sending the times as dates under `issued_on` and `valid_until` and the
+  owner under `issued_by`, which the Terraform provider reads.
 
 ## Permissions
 
@@ -340,6 +348,9 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | Unknown envelope members | Ignored | [I] |
 | Several signatures | One that verifies is enough | [I] |
 | `config/` without credentials | 401, with anonymous access on or off. Only the answer without credentials was captured | [I] |
+| Trusted key fingerprint | For a PEM key (RSA, ECDSA, Ed25519): the SHA-256, in hexadecimal, of its DER SubjectPublicKeyInfo. 7.x's was hidden by the licence | [I] |
+| Trusted key `type` | `GPG`, `RSA`, `ECDSA` or `Ed25519`, the spellings of the key pair API. 7.x's values were hidden by the licence; only the member name is known | Member: `jfrog-client-go` `artifactory/services/trustedkeys.go`. Values: [I] |
+| Trusted key kinds | One PEM `PUBLIC KEY` that is RSA, ECDSA on P-256, P-384 or P-521, or Ed25519, or one OpenPGP key. A certificate, another curve and several keys are refused | Types: [create a key pair](https://docs.jfrog.com/governance/docs/create-a-key-pair-for-evidence). Curves and refusals: [I] |
 
 ## Decisions taken from this
 
