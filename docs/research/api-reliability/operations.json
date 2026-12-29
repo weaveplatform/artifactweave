@@ -1892,11 +1892,14 @@
     "direct_calls": [
       "artgen.DeleteKeyPair200TextResponse",
       "errors.Is",
+      "fmt.Errorf",
       "s.adminStore",
       "s.internalError",
       "st.Keys",
       "st.Keys().DeleteKeypair",
       "st.Keys().Keypair",
+      "st.Projects",
+      "st.Projects().Guard",
       "st.Tx"
     ],
     "review_family": "identity",
