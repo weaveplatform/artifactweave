@@ -24,10 +24,10 @@ stub responses and all remaining owners are tracked in the
 [build status](../implementation/plan.md#build-status).
 
 The status column records the compatibility contract. Current unimplemented security
-surfaces include global GPG/passphrase controls and repository signing-key assignment
-(P23), trusted Distribution keys (P15, extended in P23/P24), and system encryption,
-Access root/CA reads and external secret sources (P38). Keypair CRUD and remote client
-certificate CRUD are already implemented; they do not make every signing or certificate
+surfaces include global GPG/passphrase controls (P23), trusted Distribution keys (P15,
+extended in P23/P24), and system encryption, Access root/CA reads and external secret
+sources (P38). Keypair CRUD, a repository's primary and secondary key pairs (P23, #2769) and
+remote client certificate CRUD are implemented; they do not make every signing or certificate
 route operational; each owning phase proves its own routes.
 
 Where a claim names the kind of source behind it, it uses these labels:
@@ -110,7 +110,10 @@ and https://docs.jfrog.com/integrations/docs/deprecated-jfrog-apis.
 | DELETE | `/api/security/keypair/{name}` | 200 | admin only; `text/plain` `OK`; the page documents 200, 401, 403, 404 and 500 and no refusal of a pair a repository uses ([deletekeypair](https://docs.jfrog.com/administration/reference/deletekeypair)). artifactweave deletes such a pair and clears it from the repositories that name it, in one transaction **[I]** ([#473](https://github.com/weaveplatform/artifactweave/issues/473)) |
 | GET | `/api/security/keypair/public/repositories/{repo}` | 200 | `text/plain` public key assigned to a repository, "a text/plain attachment" fetched with `curl -O -J`; any authenticated user, or anonymous when anonymous access is on, with no permission on the repository ([getkeypairpublickeyperrepository](https://docs.jfrog.com/administration/reference/getkeypairpublickeyperrepository)). `Content-Disposition: attachment; filename=<alias>.rsa.pub`, or `.gpg.pub` for a GPG pair **[I]**: the jfrog/artifactory provider documents the pair's `alias` as one that "Will be used as a filename when retrieving the public key via REST API" (`docs/resources/keypair.md` at `master`, read 2026-10-19), and the rest of the name is inferred ([#473](https://github.com/weaveplatform/artifactweave/issues/473)) |
 | GET | `/api/security/keypair/{name}/public` | 200 | `text/plain` public half of the named pair, as an attachment named as above; any authenticated user, or anonymous when anonymous access is on; 404 for a missing pair or one with no public half yet. Undocumented: `jf setup apt --import-key` fetches it for a Debian repository that names a `primaryKeyPairRef` and writes the body unchanged as an ASCII-armoured APT keyring (jfrog-cli-artifactory `artifactory/commands/apt/auth.go`, `FetchAndInstallPublicKey`), and JFrog's `TestAptSetup_ImportKey` (jfrog-cli `apt_test.go`) runs that against a live Artifactory, then installs a package the key verifies **[S]**. The REST resource is not in the 7.161.26 source; the callers and the attachment name follow its UI twin (`KeyPairsUIResource.getPublicKey`, which admits ROLE_USER, and `GetPublicKeyService`) and the 404s follow getkeypair **[I]** ([#2514](https://github.com/weaveplatform/artifactweave/issues/2514)) |
-| POST | `/api/v2/repositories/{repo}/keyPairs`, `.../primary`, `.../secondary` | 200 | body is the key-pair name, `text/plain` |
+| POST | `/api/v2/repositories/{repo}/keyPairs`, `.../primary`, `.../secondary` | 200 | body is the key-pair name, `text/plain`, without the white space around it; admin only; sets `primaryKeyPairRef` (`.../secondary`: `secondaryKeyPairRef`) as a configuration update does. `Key Pair '<pair>' of repo '<repo>' was set as primary.` or `... as secondary.` ([research 46](46-evidence.md#repository-key-pairs)). 400 for an unknown pair or repository, an empty body and a pair of a type the repository cannot use |
+| POST | `/api/v2/repositories/{repo}/keyPairs/promote` | 200 | admin only; the secondary pair becomes the primary one and the secondary is cleared, in one update. `Secondary Key Pair of repo '<repo>' promoted.` 400 without a secondary pair, 404 for an unknown repository |
+| DELETE | `/api/v2/repositories/{repo}/keyPairs/primary`, `.../secondary`, `.../{keyName}` | 200 | admin only; clears the slot, or each slot that names the pair, and keeps the pair. `Primary Key Pair of repo '<repo>' deleted successfully.` 404 when nothing is set to clear |
+| GET | `/api/v2/repositories/{repo}/keyPairs/primary/public`, `.../secondary/public` | 200 | `text/plain`, the public key alone; needs Read on the repository, unlike `/api/security/keypair/public/repositories/{repo}`. 404 when the slot is not set; the instance GPG key never stands in |
 | POST | `/api/security/keys/trusted` | **201** | trusted public keys: OpenPGP for release bundles, and RSA, ECDSA (P-256, P-384, P-521) or Ed25519 in PEM for evidence ([research 46](46-evidence.md)); GET returns `{"keys":[{kid,alias,type,fingerprint,key,issued_on,issued_by,valid_until}]}`, `type` one of `GPG`, `RSA`, `ECDSA`, `Ed25519`; DELETE `.../{key_id}` 204 or 200 |
 | POST | `/api/system/encrypt`, `/api/system/decrypt` | 200 | `DONE` |
 | GET | `/api/system/service_id` | 200 | `jfrt@<uuid>`, `text/plain` |
@@ -1749,6 +1752,23 @@ records.
   [RTFACT-2807](https://jfrog.atlassian.net/browse/RTFACT-2807)) points the same way.
 - The file name of a repository's public key. **[I]** `<alias>.rsa.pub`, or `<alias>.gpg.pub`
   for a GPG pair, sent as `Content-Disposition: attachment; filename=...`.
+- What a live platform answers from the operations under
+  `/api/v2/repositories/{repo}/keyPairs` that [research 46](46-evidence.md#repository-key-pairs)
+  did not capture ([#2769](https://github.com/weaveplatform/artifactweave/issues/2769)). **[I]**
+  - `POST keyPairs` answers as `POST .../primary`. `DELETE .../secondary` answers
+    `Secondary Key Pair of repo '<repo>' deleted successfully.`, and `DELETE .../{keyName}`
+    answers `Key Pair '<pair>' of repo '<repo>' deleted successfully.` and clears both slots
+    when both name the pair.
+  - A public key is sent without a `Content-Disposition`. A pair without a public half is a
+    404. One whose public field holds private material, as older versions could store, is a
+    500 that repeats none of it.
+  - An unknown repository is a 404 on the deletes and the downloads. On a download only an
+    administrator is told so: a caller without Read gets the same 401 or 403 whether or not the
+    repository exists. The texts of all refusals are artifactweave's.
+  - A setter's body that holds a private key or a control character is refused without being
+    repeated.
+  - Setting the pair a slot already names succeeds and publishes the update, as the same
+    configuration update does, and queues no reindex.
 - Whether the commercial filters read `Basic Og==`, a blank `Basic`, a Basic scheme spelled
   other than `Basic `, a blank `Bearer`, another scheme or a bare value. **[I]** None does:
   the open source chain serves them as anonymous (item 8 of

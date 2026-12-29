@@ -13849,14 +13849,14 @@ type ClientInterface interface {
 
 	// DeletePrimaryKey Unset the primary key pair
 	//
-	// Clears primaryKeyPairRef; the pair itself is kept. Admin only. 404 when no primary pair is set.
+	// Clears primaryKeyPairRef; the pair itself is kept. Admin only. 404 when no primary pair is set or the repository does not exist.
 	//
 	// Corresponds with DELETE /api/v2/repositories/{repoName}/keyPairs/primary (the `DeletePrimaryKey` operationId).
 	DeletePrimaryKey(ctx context.Context, repoName string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetPrimaryKeyWithBody Set the primary key pair
 	//
-	// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex.
+	// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex, which a change of an npm local or federated repository's pair queues. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -13865,7 +13865,7 @@ type ClientInterface interface {
 
 	// SetPrimaryKeyWithTextBody Set the primary key pair
 	//
-	// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex.
+	// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex, which a change of an npm local or federated repository's pair queues. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 	//
 	// Takes a body of the `text/plain` content type.
 	//
@@ -13874,7 +13874,7 @@ type ClientInterface interface {
 
 	// DownloadPrimaryKey Download the primary public key
 	//
-	// Returns the public half of the repository's primary pair. Needs read permission on the repository. 404 when no primary pair is set.
+	// Returns the public half of the repository's primary pair. Needs read permission on the repository. 404 when no primary pair is set, or, to an administrator, when the repository does not exist. A caller without read permission gets the same refusal whether or not the repository exists.
 	//
 	// Corresponds with GET /api/v2/repositories/{repoName}/keyPairs/primary/public (the `DownloadPrimaryKey` operationId).
 	DownloadPrimaryKey(ctx context.Context, repoName string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13888,14 +13888,14 @@ type ClientInterface interface {
 
 	// DeleteSecondaryKey Unset the secondary key pair
 	//
-	// Clears secondaryKeyPairRef. Admin only. 404 when none is set.
+	// Clears secondaryKeyPairRef. Admin only. 404 when none is set or the repository does not exist.
 	//
 	// Corresponds with DELETE /api/v2/repositories/{repoName}/keyPairs/secondary (the `DeleteSecondaryKey` operationId).
 	DeleteSecondaryKey(ctx context.Context, repoName string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetSecondaryKeyWithBody Set the secondary key pair
 	//
-	// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation.
+	// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -13904,7 +13904,7 @@ type ClientInterface interface {
 
 	// SetSecondaryKeyWithTextBody Set the secondary key pair
 	//
-	// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation.
+	// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 	//
 	// Takes a body of the `text/plain` content type.
 	//
@@ -13913,14 +13913,14 @@ type ClientInterface interface {
 
 	// DownloadSecondaryPublicKey Download the secondary public key
 	//
-	// Returns the public half of the secondary pair. Needs read permission on the repository. 404 when no secondary pair is set.
+	// Returns the public half of the secondary pair. Needs read permission on the repository. 404 when no secondary pair is set, or, to an administrator, when the repository does not exist. A caller without read permission gets the same refusal whether or not the repository exists.
 	//
 	// Corresponds with GET /api/v2/repositories/{repoName}/keyPairs/secondary/public (the `DownloadSecondaryPublicKey` operationId).
 	DownloadSecondaryPublicKey(ctx context.Context, repoName string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteRepositoryKey Unassign a key pair from a repository
 	//
-	// Clears whichever slot (primary or secondary) references the named pair. Admin only. 404 when the pair is not assigned to the repository.
+	// Clears whichever slot (primary or secondary) references the named pair. Admin only. 404 when the pair is not assigned to the repository or the repository does not exist.
 	//
 	// Corresponds with DELETE /api/v2/repositories/{repoName}/keyPairs/{keyName} (the `DeleteRepositoryKey` operationId).
 	DeleteRepositoryKey(ctx context.Context, repoName string, keyName string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -22288,7 +22288,7 @@ func (c *Client) SetRepositoryKeyWithTextBody(ctx context.Context, repoName stri
 
 // DeletePrimaryKey Unset the primary key pair
 //
-// Clears primaryKeyPairRef; the pair itself is kept. Admin only. 404 when no primary pair is set.
+// Clears primaryKeyPairRef; the pair itself is kept. Admin only. 404 when no primary pair is set or the repository does not exist.
 //
 // Corresponds with DELETE /api/v2/repositories/{repoName}/keyPairs/primary (the `DeletePrimaryKey` operationId).
 func (c *Client) DeletePrimaryKey(ctx context.Context, repoName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -22305,7 +22305,7 @@ func (c *Client) DeletePrimaryKey(ctx context.Context, repoName string, reqEdito
 
 // SetPrimaryKeyWithBody Set the primary key pair
 //
-// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex.
+// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex, which a change of an npm local or federated repository's pair queues. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 //
 // Takes any type of body and a specified content type.
 //
@@ -22324,7 +22324,7 @@ func (c *Client) SetPrimaryKeyWithBody(ctx context.Context, repoName string, con
 
 // SetPrimaryKeyWithTextBody Set the primary key pair
 //
-// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex.
+// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex, which a change of an npm local or federated repository's pair queues. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 //
 // Takes a body of the `text/plain` content type.
 //
@@ -22343,7 +22343,7 @@ func (c *Client) SetPrimaryKeyWithTextBody(ctx context.Context, repoName string,
 
 // DownloadPrimaryKey Download the primary public key
 //
-// Returns the public half of the repository's primary pair. Needs read permission on the repository. 404 when no primary pair is set.
+// Returns the public half of the repository's primary pair. Needs read permission on the repository. 404 when no primary pair is set, or, to an administrator, when the repository does not exist. A caller without read permission gets the same refusal whether or not the repository exists.
 //
 // Corresponds with GET /api/v2/repositories/{repoName}/keyPairs/primary/public (the `DownloadPrimaryKey` operationId).
 func (c *Client) DownloadPrimaryKey(ctx context.Context, repoName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -22377,7 +22377,7 @@ func (c *Client) PromoteSecondaryKey(ctx context.Context, repoName string, reqEd
 
 // DeleteSecondaryKey Unset the secondary key pair
 //
-// Clears secondaryKeyPairRef. Admin only. 404 when none is set.
+// Clears secondaryKeyPairRef. Admin only. 404 when none is set or the repository does not exist.
 //
 // Corresponds with DELETE /api/v2/repositories/{repoName}/keyPairs/secondary (the `DeleteSecondaryKey` operationId).
 func (c *Client) DeleteSecondaryKey(ctx context.Context, repoName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -22394,7 +22394,7 @@ func (c *Client) DeleteSecondaryKey(ctx context.Context, repoName string, reqEdi
 
 // SetSecondaryKeyWithBody Set the secondary key pair
 //
-// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation.
+// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 //
 // Takes any type of body and a specified content type.
 //
@@ -22413,7 +22413,7 @@ func (c *Client) SetSecondaryKeyWithBody(ctx context.Context, repoName string, c
 
 // SetSecondaryKeyWithTextBody Set the secondary key pair
 //
-// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation.
+// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 //
 // Takes a body of the `text/plain` content type.
 //
@@ -22432,7 +22432,7 @@ func (c *Client) SetSecondaryKeyWithTextBody(ctx context.Context, repoName strin
 
 // DownloadSecondaryPublicKey Download the secondary public key
 //
-// Returns the public half of the secondary pair. Needs read permission on the repository. 404 when no secondary pair is set.
+// Returns the public half of the secondary pair. Needs read permission on the repository. 404 when no secondary pair is set, or, to an administrator, when the repository does not exist. A caller without read permission gets the same refusal whether or not the repository exists.
 //
 // Corresponds with GET /api/v2/repositories/{repoName}/keyPairs/secondary/public (the `DownloadSecondaryPublicKey` operationId).
 func (c *Client) DownloadSecondaryPublicKey(ctx context.Context, repoName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -22449,7 +22449,7 @@ func (c *Client) DownloadSecondaryPublicKey(ctx context.Context, repoName string
 
 // DeleteRepositoryKey Unassign a key pair from a repository
 //
-// Clears whichever slot (primary or secondary) references the named pair. Admin only. 404 when the pair is not assigned to the repository.
+// Clears whichever slot (primary or secondary) references the named pair. Admin only. 404 when the pair is not assigned to the repository or the repository does not exist.
 //
 // Corresponds with DELETE /api/v2/repositories/{repoName}/keyPairs/{keyName} (the `DeleteRepositoryKey` operationId).
 func (c *Client) DeleteRepositoryKey(ctx context.Context, repoName string, keyName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -45109,7 +45109,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeletePrimaryKeyWithResponse Unset the primary key pair
 	//
-	// Clears primaryKeyPairRef; the pair itself is kept. Admin only. 404 when no primary pair is set.
+	// Clears primaryKeyPairRef; the pair itself is kept. Admin only. 404 when no primary pair is set or the repository does not exist.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -45118,7 +45118,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetPrimaryKeyWithBodyWithResponse Set the primary key pair
 	//
-	// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex.
+	// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex, which a change of an npm local or federated repository's pair queues. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -45127,7 +45127,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetPrimaryKeyWithTextBodyWithResponse Set the primary key pair
 	//
-	// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex.
+	// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex, which a change of an npm local or federated repository's pair queues. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 	//
 	// Takes a body of the `text/plain` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -45136,7 +45136,7 @@ type ClientWithResponsesInterface interface {
 
 	// DownloadPrimaryKeyWithResponse Download the primary public key
 	//
-	// Returns the public half of the repository's primary pair. Needs read permission on the repository. 404 when no primary pair is set.
+	// Returns the public half of the repository's primary pair. Needs read permission on the repository. 404 when no primary pair is set, or, to an administrator, when the repository does not exist. A caller without read permission gets the same refusal whether or not the repository exists.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -45154,7 +45154,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteSecondaryKeyWithResponse Unset the secondary key pair
 	//
-	// Clears secondaryKeyPairRef. Admin only. 404 when none is set.
+	// Clears secondaryKeyPairRef. Admin only. 404 when none is set or the repository does not exist.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -45163,7 +45163,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetSecondaryKeyWithBodyWithResponse Set the secondary key pair
 	//
-	// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation.
+	// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -45172,7 +45172,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetSecondaryKeyWithTextBodyWithResponse Set the secondary key pair
 	//
-	// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation.
+	// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 	//
 	// Takes a body of the `text/plain` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -45181,7 +45181,7 @@ type ClientWithResponsesInterface interface {
 
 	// DownloadSecondaryPublicKeyWithResponse Download the secondary public key
 	//
-	// Returns the public half of the secondary pair. Needs read permission on the repository. 404 when no secondary pair is set.
+	// Returns the public half of the secondary pair. Needs read permission on the repository. 404 when no secondary pair is set, or, to an administrator, when the repository does not exist. A caller without read permission gets the same refusal whether or not the repository exists.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -45190,7 +45190,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteRepositoryKeyWithResponse Unassign a key pair from a repository
 	//
-	// Clears whichever slot (primary or secondary) references the named pair. Admin only. 404 when the pair is not assigned to the repository.
+	// Clears whichever slot (primary or secondary) references the named pair. Admin only. 404 when the pair is not assigned to the repository or the repository does not exist.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -79475,8 +79475,6 @@ type SetRepositoryKeyResponse struct {
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *SecurityInternalServerError
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -79508,11 +79506,6 @@ func (r SetRepositoryKeyResponse) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r SetRepositoryKeyResponse) GetJSON500() *SecurityInternalServerError {
 	return r.JSON500
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r SetRepositoryKeyResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -79576,8 +79569,6 @@ type DeletePrimaryKeyResponse struct {
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *SecurityInternalServerError
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -79609,11 +79600,6 @@ func (r DeletePrimaryKeyResponse) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r DeletePrimaryKeyResponse) GetJSON500() *SecurityInternalServerError {
 	return r.JSON500
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r DeletePrimaryKeyResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -79677,8 +79663,6 @@ type SetPrimaryKeyResponse struct {
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *SecurityInternalServerError
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -79710,11 +79694,6 @@ func (r SetPrimaryKeyResponse) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r SetPrimaryKeyResponse) GetJSON500() *SecurityInternalServerError {
 	return r.JSON500
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r SetPrimaryKeyResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -79778,8 +79757,6 @@ type DownloadPrimaryKeyResponse struct {
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *SecurityInternalServerError
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -79811,11 +79788,6 @@ func (r DownloadPrimaryKeyResponse) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r DownloadPrimaryKeyResponse) GetJSON500() *SecurityInternalServerError {
 	return r.JSON500
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r DownloadPrimaryKeyResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -79881,8 +79853,6 @@ type PromoteSecondaryKeyResponse struct {
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *SecurityInternalServerError
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -79919,11 +79889,6 @@ func (r PromoteSecondaryKeyResponse) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r PromoteSecondaryKeyResponse) GetJSON500() *SecurityInternalServerError {
 	return r.JSON500
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r PromoteSecondaryKeyResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -79987,8 +79952,6 @@ type DeleteSecondaryKeyResponse struct {
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *SecurityInternalServerError
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -80020,11 +79983,6 @@ func (r DeleteSecondaryKeyResponse) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r DeleteSecondaryKeyResponse) GetJSON500() *SecurityInternalServerError {
 	return r.JSON500
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r DeleteSecondaryKeyResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -80088,8 +80046,6 @@ type SetSecondaryKeyResponse struct {
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *SecurityInternalServerError
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -80121,11 +80077,6 @@ func (r SetSecondaryKeyResponse) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r SetSecondaryKeyResponse) GetJSON500() *SecurityInternalServerError {
 	return r.JSON500
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r SetSecondaryKeyResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -80189,8 +80140,6 @@ type DownloadSecondaryPublicKeyResponse struct {
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *SecurityInternalServerError
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -80222,11 +80171,6 @@ func (r DownloadSecondaryPublicKeyResponse) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r DownloadSecondaryPublicKeyResponse) GetJSON500() *SecurityInternalServerError {
 	return r.JSON500
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r DownloadSecondaryPublicKeyResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -80290,8 +80234,6 @@ type DeleteRepositoryKeyResponse struct {
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *SecurityInternalServerError
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -80323,11 +80265,6 @@ func (r DeleteRepositoryKeyResponse) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r DeleteRepositoryKeyResponse) GetJSON500() *SecurityInternalServerError {
 	return r.JSON500
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r DeleteRepositoryKeyResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -90319,7 +90256,7 @@ func (c *ClientWithResponses) SetRepositoryKeyWithTextBodyWithResponse(ctx conte
 
 // DeletePrimaryKeyWithResponse Unset the primary key pair
 //
-// Clears primaryKeyPairRef; the pair itself is kept. Admin only. 404 when no primary pair is set.
+// Clears primaryKeyPairRef; the pair itself is kept. Admin only. 404 when no primary pair is set or the repository does not exist.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -90334,7 +90271,7 @@ func (c *ClientWithResponses) DeletePrimaryKeyWithResponse(ctx context.Context, 
 
 // SetPrimaryKeyWithBodyWithResponse Set the primary key pair
 //
-// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex.
+// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex, which a change of an npm local or federated repository's pair queues. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -90349,7 +90286,7 @@ func (c *ClientWithResponses) SetPrimaryKeyWithBodyWithResponse(ctx context.Cont
 
 // SetPrimaryKeyWithTextBodyWithResponse Set the primary key pair
 //
-// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex.
+// Sets primaryKeyPairRef. Admin only. Metadata signed from now on uses this pair; existing signatures are not regenerated until a reindex, which a change of an npm local or federated repository's pair queues. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 //
 // Takes a body of the `text/plain` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -90364,7 +90301,7 @@ func (c *ClientWithResponses) SetPrimaryKeyWithTextBodyWithResponse(ctx context.
 
 // DownloadPrimaryKeyWithResponse Download the primary public key
 //
-// Returns the public half of the repository's primary pair. Needs read permission on the repository. 404 when no primary pair is set.
+// Returns the public half of the repository's primary pair. Needs read permission on the repository. 404 when no primary pair is set, or, to an administrator, when the repository does not exist. A caller without read permission gets the same refusal whether or not the repository exists.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -90394,7 +90331,7 @@ func (c *ClientWithResponses) PromoteSecondaryKeyWithResponse(ctx context.Contex
 
 // DeleteSecondaryKeyWithResponse Unset the secondary key pair
 //
-// Clears secondaryKeyPairRef. Admin only. 404 when none is set.
+// Clears secondaryKeyPairRef. Admin only. 404 when none is set or the repository does not exist.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -90409,7 +90346,7 @@ func (c *ClientWithResponses) DeleteSecondaryKeyWithResponse(ctx context.Context
 
 // SetSecondaryKeyWithBodyWithResponse Set the secondary key pair
 //
-// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation.
+// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -90424,7 +90361,7 @@ func (c *ClientWithResponses) SetSecondaryKeyWithBodyWithResponse(ctx context.Co
 
 // SetSecondaryKeyWithTextBodyWithResponse Set the secondary key pair
 //
-// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation.
+// Sets secondaryKeyPairRef, the staging slot for key rotation. Admin only. Clients that fetch both public keys can verify metadata signed by either pair during the rotation. An unknown pair, one of a type the repository cannot use, or an unknown repository is a 400.
 //
 // Takes a body of the `text/plain` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -90439,7 +90376,7 @@ func (c *ClientWithResponses) SetSecondaryKeyWithTextBodyWithResponse(ctx contex
 
 // DownloadSecondaryPublicKeyWithResponse Download the secondary public key
 //
-// Returns the public half of the secondary pair. Needs read permission on the repository. 404 when no secondary pair is set.
+// Returns the public half of the secondary pair. Needs read permission on the repository. 404 when no secondary pair is set, or, to an administrator, when the repository does not exist. A caller without read permission gets the same refusal whether or not the repository exists.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -90454,7 +90391,7 @@ func (c *ClientWithResponses) DownloadSecondaryPublicKeyWithResponse(ctx context
 
 // DeleteRepositoryKeyWithResponse Unassign a key pair from a repository
 //
-// Clears whichever slot (primary or secondary) references the named pair. Admin only. 404 when the pair is not assigned to the repository.
+// Clears whichever slot (primary or secondary) references the named pair. Admin only. 404 when the pair is not assigned to the repository or the repository does not exist.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -131153,13 +131090,6 @@ func ParseSetRepositoryKeyResponse(rsp *http.Response) (*SetRepositoryKeyRespons
 		}
 		response.JSON500 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -131271,13 +131201,6 @@ func ParseDeletePrimaryKeyResponse(rsp *http.Response) (*DeletePrimaryKeyRespons
 			return nil, err
 		}
 		response.JSON500 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -131391,13 +131314,6 @@ func ParseSetPrimaryKeyResponse(rsp *http.Response) (*SetPrimaryKeyResponse, err
 		}
 		response.JSON500 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -131509,13 +131425,6 @@ func ParseDownloadPrimaryKeyResponse(rsp *http.Response) (*DownloadPrimaryKeyRes
 			return nil, err
 		}
 		response.JSON500 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -131636,13 +131545,6 @@ func ParsePromoteSecondaryKeyResponse(rsp *http.Response) (*PromoteSecondaryKeyR
 		}
 		response.JSON500 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -131754,13 +131656,6 @@ func ParseDeleteSecondaryKeyResponse(rsp *http.Response) (*DeleteSecondaryKeyRes
 			return nil, err
 		}
 		response.JSON500 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -131874,13 +131769,6 @@ func ParseSetSecondaryKeyResponse(rsp *http.Response) (*SetSecondaryKeyResponse,
 		}
 		response.JSON500 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -131993,13 +131881,6 @@ func ParseDownloadSecondaryPublicKeyResponse(rsp *http.Response) (*DownloadSecon
 		}
 		response.JSON500 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -132111,13 +131992,6 @@ func ParseDeleteRepositoryKeyResponse(rsp *http.Response) (*DeleteRepositoryKeyR
 			return nil, err
 		}
 		response.JSON500 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
