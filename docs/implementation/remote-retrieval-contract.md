@@ -855,8 +855,14 @@ wheels and sdists cold and from the offline server cache with client caches disa
 Negotiated metadata may opt into `ExpectedContentTypes`, a bounded list of exact
 canonical MIME alternatives. It requires complete-body validation and is part of the
 representation identity. Generic defaults and artifact HTML rejection remain unchanged;
-a JSON media type cannot disguise HTML. P28 XML-RPC search and P23 attestation contracts
-remain explicitly assigned; fixture success does not change ADR or vendor-capture status.
+a JSON media type cannot disguise HTML. P28 XML-RPC search remains explicitly assigned;
+fixture success does not change ADR or vendor-capture status.
+
+A file's provenance document (#2777) is a metadata resource of its own beside the file:
+its `ExternalURL` is the link the upstream's page gives, with `NoCrossOriginAuth`, its
+`PolicyPath` is the file's, and Read is asked at the project and fenced at the file. It
+follows the retrieval period, negative cache and offline mode as any metadata does. See
+[Provenance](../operations/pypi-remote.md#provenance).
 
 ### NuGet v2 empty feed projection
 
