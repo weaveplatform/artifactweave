@@ -36,6 +36,9 @@
 //     (Inspect), admit only a valid publication (Admit), refuse a second
 //     archive for one version (GuardWrite) and re-check every publication
 //     (Reindex).
+//   - Handler's FindLead (format.LeadFinder): a version's MODULE.bazel, for
+//     evidence about the package. test/server/artifacts/lead_file_test.go
+//     tests it.
 //   - The rules the protocol shares: File, ParseFile, ParseModule,
 //     ValidName, ValidVersion, Serves, Integrity and ArchiveStripPrefix.
 //

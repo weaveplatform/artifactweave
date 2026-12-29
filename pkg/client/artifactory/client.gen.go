@@ -5687,6 +5687,21 @@ type PackageCleanupSearchCriteria struct {
 	Repos []string `json:"repos"`
 }
 
+// PackageLeadFileRequest One package version in one repository.
+type PackageLeadFileRequest struct {
+	// PackageName Required within this object. Name of the package as its package type writes it, such as `com.example:app` for Maven, `example.com/module` for Go or `scope.name` for Swift.
+	PackageName string `json:"package_name"`
+
+	// PackageRepoName Required within this object. Key of the repository to look in. A remote repository's key and its `-cache` key both name its cache.
+	PackageRepoName string `json:"package_repo_name"`
+
+	// PackageType Required within this object. Package type of the repository, in upper case, such as `NPM`; any case is accepted. A type that is not the repository's answers 404.
+	PackageType string `json:"package_type"`
+
+	// PackageVersion Required within this object. Version of the package, or the tag of an image. A Go version starts with `v`.
+	PackageVersion string `json:"package_version"`
+}
+
 // PackageTypeFederated Package types a federated repository may serve. Every type is allowed except terraformbackend.
 type PackageTypeFederated string
 
@@ -8935,6 +8950,9 @@ type FullSystemImportApplicationVndOrgJfrogArtifactorySystemImportSettingsPlusJS
 // ReindexMetadataServerJSONRequestBody defines body for ReindexMetadataServer for application/json ContentType.
 type ReindexMetadataServerJSONRequestBody ReindexMetadataServerJSONBody
 
+// FindPackageLeadFileJSONRequestBody defines body for FindPackageLeadFile for application/json ContentType.
+type FindPackageLeadFileJSONRequestBody = PackageLeadFileRequest
+
 // ImportReleaseBundleVersionJSONRequestBody defines body for ImportReleaseBundleVersion for application/json ContentType.
 type ImportReleaseBundleVersionJSONRequestBody = ImportReleaseBundleVersionJSONBody
 
@@ -11880,6 +11898,18 @@ type ClientInterface interface {
 	//
 	// Rebuild the Packages and Release metadata in each Opkg feed from stored IPK packages. Waits for the work to finish unless async is 1. Requires Manage on the repository. Answers "Recalculating index for Opkg repository <repoKey> scheduled to run."
 	CalculateOpkgRepositoryMetadata(ctx context.Context, repoKey string, params *CalculateOpkgRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FindPackageLeadFileWithBody performs a POST /api/packagesSearch/leadFile (the `FindPackageLeadFile` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Names the one file that stands for a package version, which evidence about the package is attached to. Only stored files the caller may read are looked at, so a version whose lead file the caller may not read answers as one that does not exist. A virtual repository answers with the first member, in download order, that has a lead file, and the answer names the member. A remote repository answers from its cache, under its own key. The anonymous user may ask while anonymous access is on, with the same reads required. The package types `AIEDITOREXTENSIONS`, `GITLFS`, `IVY`, `JETBRAINSPLUGINS`, `NIMMODEL`, `P2`, `PUB` and `VCS` have no lead file and answer 501 whatever the package.
+	FindPackageLeadFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FindPackageLeadFile performs a POST /api/packagesSearch/leadFile (the `FindPackageLeadFile` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Names the one file that stands for a package version, which evidence about the package is attached to. Only stored files the caller may read are looked at, so a version whose lead file the caller may not read answers as one that does not exist. A virtual repository answers with the first member, in download order, that has a lead file, and the answer names the member. A remote repository answers from its cache, under its own key. The anonymous user may ask while anonymous access is on, with the same reads required. The package types `AIEDITOREXTENSIONS`, `GITLFS`, `IVY`, `JETBRAINSPLUGINS`, `NIMMODEL`, `P2`, `PUB` and `VCS` have no lead file and answer 501 whatever the package.
+	FindPackageLeadFile(ctx context.Context, body FindPackageLeadFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CalculatePubRepositoryMetadata performs a POST /api/pub/{repoKey}/reindex (the `CalculatePubRepositoryMetadata` operationId) request.
 	//
@@ -17853,6 +17883,38 @@ func (c *Client) GetOAuthSettings(ctx context.Context, reqEditors ...RequestEdit
 // Rebuild the Packages and Release metadata in each Opkg feed from stored IPK packages. Waits for the work to finish unless async is 1. Requires Manage on the repository. Answers "Recalculating index for Opkg repository <repoKey> scheduled to run."
 func (c *Client) CalculateOpkgRepositoryMetadata(ctx context.Context, repoKey string, params *CalculateOpkgRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCalculateOpkgRepositoryMetadataRequest(c.Server, repoKey, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FindPackageLeadFileWithBody performs a POST /api/packagesSearch/leadFile (the `FindPackageLeadFile` operationId) request,
+// with any type of body and a specified content type.
+//
+// Names the one file that stands for a package version, which evidence about the package is attached to. Only stored files the caller may read are looked at, so a version whose lead file the caller may not read answers as one that does not exist. A virtual repository answers with the first member, in download order, that has a lead file, and the answer names the member. A remote repository answers from its cache, under its own key. The anonymous user may ask while anonymous access is on, with the same reads required. The package types `AIEDITOREXTENSIONS`, `GITLFS`, `IVY`, `JETBRAINSPLUGINS`, `NIMMODEL`, `P2`, `PUB` and `VCS` have no lead file and answer 501 whatever the package.
+func (c *Client) FindPackageLeadFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFindPackageLeadFileRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FindPackageLeadFile performs a POST /api/packagesSearch/leadFile (the `FindPackageLeadFile` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Names the one file that stands for a package version, which evidence about the package is attached to. Only stored files the caller may read are looked at, so a version whose lead file the caller may not read answers as one that does not exist. A virtual repository answers with the first member, in download order, that has a lead file, and the answer names the member. A remote repository answers from its cache, under its own key. The anonymous user may ask while anonymous access is on, with the same reads required. The package types `AIEDITOREXTENSIONS`, `GITLFS`, `IVY`, `JETBRAINSPLUGINS`, `NIMMODEL`, `P2`, `PUB` and `VCS` have no lead file and answer 501 whatever the package.
+func (c *Client) FindPackageLeadFile(ctx context.Context, body FindPackageLeadFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFindPackageLeadFileRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -30729,6 +30791,46 @@ func NewCalculateOpkgRepositoryMetadataRequest(server string, repoKey string, pa
 	return req, nil
 }
 
+// NewFindPackageLeadFileRequest calls the generic FindPackageLeadFile builder with application/json body
+func NewFindPackageLeadFileRequest(server string, body FindPackageLeadFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewFindPackageLeadFileRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewFindPackageLeadFileRequestWithBody constructs an http.Request for the FindPackageLeadFile method, with any body, and a specified content type
+func NewFindPackageLeadFileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/packagesSearch/leadFile"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewCalculatePubRepositoryMetadataRequest constructs an http.Request for the CalculatePubRepositoryMetadata method
 func NewCalculatePubRepositoryMetadataRequest(server string, repoKey string, params *CalculatePubRepositoryMetadataParams) (*http.Request, error) {
 	var err error
@@ -42864,6 +42966,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CalculateOpkgRepositoryMetadataWithResponse(ctx context.Context, repoKey string, params *CalculateOpkgRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*CalculateOpkgRepositoryMetadataResponse, error)
+
+	// FindPackageLeadFileWithBodyWithResponse performs a POST /api/packagesSearch/leadFile (the `FindPackageLeadFile` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Names the one file that stands for a package version, which evidence about the package is attached to. Only stored files the caller may read are looked at, so a version whose lead file the caller may not read answers as one that does not exist. A virtual repository answers with the first member, in download order, that has a lead file, and the answer names the member. A remote repository answers from its cache, under its own key. The anonymous user may ask while anonymous access is on, with the same reads required. The package types `AIEDITOREXTENSIONS`, `GITLFS`, `IVY`, `JETBRAINSPLUGINS`, `NIMMODEL`, `P2`, `PUB` and `VCS` have no lead file and answer 501 whatever the package.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	FindPackageLeadFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FindPackageLeadFileResponse, error)
+
+	// FindPackageLeadFileWithResponse performs a POST /api/packagesSearch/leadFile (the `FindPackageLeadFile` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Names the one file that stands for a package version, which evidence about the package is attached to. Only stored files the caller may read are looked at, so a version whose lead file the caller may not read answers as one that does not exist. A virtual repository answers with the first member, in download order, that has a lead file, and the answer names the member. A remote repository answers from its cache, under its own key. The anonymous user may ask while anonymous access is on, with the same reads required. The package types `AIEDITOREXTENSIONS`, `GITLFS`, `IVY`, `JETBRAINSPLUGINS`, `NIMMODEL`, `P2`, `PUB` and `VCS` have no lead file and answer 501 whatever the package.
+	FindPackageLeadFileWithResponse(ctx context.Context, body FindPackageLeadFileJSONRequestBody, reqEditors ...RequestEditorFn) (*FindPackageLeadFileResponse, error)
 
 	// CalculatePubRepositoryMetadataWithResponse performs a POST /api/pub/{repoKey}/reindex (the `CalculatePubRepositoryMetadata` operationId) request.
 	//
@@ -61640,6 +61756,114 @@ func (r CalculateOpkgRepositoryMetadataResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CalculateOpkgRepositoryMetadataResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// FindPackageLeadFileResponse429Headers the declared response headers of an HTTP 429 response for FindPackageLeadFile
+type FindPackageLeadFileResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// FindPackageLeadFileResponse503Headers the declared response headers of an HTTP 503 response for FindPackageLeadFile
+type FindPackageLeadFileResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type FindPackageLeadFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ArtifactorySearchesApiBadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ArtifactorySearchesApiUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ArtifactorySearchesApiForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ArtifactorySearchesApiNotFound
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *ArtifactorySearchesApiInternalServerError
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *FindPackageLeadFileResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *FindPackageLeadFileResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r FindPackageLeadFileResponse) GetJSON400() *ArtifactorySearchesApiBadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r FindPackageLeadFileResponse) GetJSON401() *ArtifactorySearchesApiUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r FindPackageLeadFileResponse) GetJSON403() *ArtifactorySearchesApiForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r FindPackageLeadFileResponse) GetJSON404() *ArtifactorySearchesApiNotFound {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r FindPackageLeadFileResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r FindPackageLeadFileResponse) GetJSON500() *ArtifactorySearchesApiInternalServerError {
+	return r.JSON500
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r FindPackageLeadFileResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r FindPackageLeadFileResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r FindPackageLeadFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FindPackageLeadFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FindPackageLeadFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FindPackageLeadFileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -86587,6 +86811,32 @@ func (c *ClientWithResponses) CalculateOpkgRepositoryMetadataWithResponse(ctx co
 	return ParseCalculateOpkgRepositoryMetadataResponse(rsp)
 }
 
+// FindPackageLeadFileWithBodyWithResponse performs a POST /api/packagesSearch/leadFile (the `FindPackageLeadFile` operationId) request,
+// with any type of body and a specified content type.
+//
+// Names the one file that stands for a package version, which evidence about the package is attached to. Only stored files the caller may read are looked at, so a version whose lead file the caller may not read answers as one that does not exist. A virtual repository answers with the first member, in download order, that has a lead file, and the answer names the member. A remote repository answers from its cache, under its own key. The anonymous user may ask while anonymous access is on, with the same reads required. The package types `AIEDITOREXTENSIONS`, `GITLFS`, `IVY`, `JETBRAINSPLUGINS`, `NIMMODEL`, `P2`, `PUB` and `VCS` have no lead file and answer 501 whatever the package.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) FindPackageLeadFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FindPackageLeadFileResponse, error) {
+	rsp, err := c.FindPackageLeadFileWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFindPackageLeadFileResponse(rsp)
+}
+
+// FindPackageLeadFileWithResponse performs a POST /api/packagesSearch/leadFile (the `FindPackageLeadFile` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Names the one file that stands for a package version, which evidence about the package is attached to. Only stored files the caller may read are looked at, so a version whose lead file the caller may not read answers as one that does not exist. A virtual repository answers with the first member, in download order, that has a lead file, and the answer names the member. A remote repository answers from its cache, under its own key. The anonymous user may ask while anonymous access is on, with the same reads required. The package types `AIEDITOREXTENSIONS`, `GITLFS`, `IVY`, `JETBRAINSPLUGINS`, `NIMMODEL`, `P2`, `PUB` and `VCS` have no lead file and answer 501 whatever the package.
+func (c *ClientWithResponses) FindPackageLeadFileWithResponse(ctx context.Context, body FindPackageLeadFileJSONRequestBody, reqEditors ...RequestEditorFn) (*FindPackageLeadFileResponse, error) {
+	rsp, err := c.FindPackageLeadFile(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFindPackageLeadFileResponse(rsp)
+}
+
 // CalculatePubRepositoryMetadataWithResponse performs a POST /api/pub/{repoKey}/reindex (the `CalculatePubRepositoryMetadata` operationId) request.
 //
 // Queues a rebuild of the local or one-node federated Dart pub package index from stored archives and returns once it is queued; async=false waits for the work to finish. Requires an administrator. Reindexing a remote repository or its cache is not implemented and answers 501.
@@ -110182,6 +110432,132 @@ func ParseCalculateOpkgRepositoryMetadataResponse(rsp *http.Response) (*Calculat
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers CalculateOpkgRepositoryMetadataResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseFindPackageLeadFileResponse parses an HTTP response from a FindPackageLeadFileWithResponse call
+func ParseFindPackageLeadFileResponse(rsp *http.Response) (*FindPackageLeadFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FindPackageLeadFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ArtifactorySearchesApiBadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ArtifactorySearchesApiUnauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ArtifactorySearchesApiForbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ArtifactorySearchesApiNotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ArtifactorySearchesApiInternalServerError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers FindPackageLeadFileResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers FindPackageLeadFileResponse503Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
