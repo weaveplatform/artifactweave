@@ -1278,10 +1278,9 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				ErrorHandlerFunc: middleware.BindingError(http.StatusBadRequest),
 			},
 		)
-		// The two system reads, the search and the read by id are served;
-		// prepare keeps its generated 501, and the operations whose path
-		// parameter spans segments that are not served yet get theirs from
-		// registerHandwrittenStubs, each until its own P23 ticket.
+		// Every operation the generated server routes is served. Of those
+		// whose path parameter spans segments, the entity operations are not
+		// yet, and get their 501 from registerHandwrittenStubs until #2774.
 		evidenceOpts := evidencegen.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  middleware.BindingError(http.StatusBadRequest),
 			ResponseErrorHandlerFunc: middleware.BindingError(http.StatusInternalServerError),
