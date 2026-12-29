@@ -698,6 +698,10 @@ func (UnimplementedStrict) CalculateOpkgRepositoryMetadata(context.Context, Calc
 	return nil, apierror.ErrNotImplemented
 }
 
+func (UnimplementedStrict) FindPackageLeadFile(context.Context, FindPackageLeadFileRequestObject) (FindPackageLeadFileResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
 func (UnimplementedStrict) CalculatePubRepositoryMetadata(context.Context, CalculatePubRepositoryMetadataRequestObject) (CalculatePubRepositoryMetadataResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }

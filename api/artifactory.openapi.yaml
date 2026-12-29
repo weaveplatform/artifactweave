@@ -9892,6 +9892,50 @@ paths:
         - path:repoKey
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/calculateopkgrepositorymetadata.md
       x-tier: native
+  /api/packagesSearch/leadFile:
+    post:
+      description: Names the one file that stands for a package version, which evidence about the package is attached to. Only stored files the caller may read are looked at, so a version whose lead file the caller may not read answers as one that does not exist. A virtual repository answers with the first member, in download order, that has a lead file, and the answer names the member. A remote repository answers from its cache, under its own key. The anonymous user may ask while anonymous access is on, with the same reads required. The package types `AIEDITOREXTENSIONS`, `GITLFS`, `IVY`, `JETBRAINSPLUGINS`, `NIMMODEL`, `P2`, `PUB` and `VCS` have no lead file and answer 501 whatever the package.
+      operationId: findPackageLeadFile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackageLeadFileRequest'
+        description: The package version to look up.
+        required: true
+      responses:
+        '200':
+          content:
+            text/plain:
+              schema:
+                description: The lead file, as `<repository>:<path>`.
+                type: string
+          description: The lead file, as `<repository>:<path>`.
+        '400':
+          $ref: '#/components/responses/ArtifactorySearchesApiBadRequest'
+        '401':
+          $ref: '#/components/responses/ArtifactorySearchesApiUnauthorized'
+        '403':
+          $ref: '#/components/responses/ArtifactorySearchesApiForbidden'
+        '404':
+          $ref: '#/components/responses/ArtifactorySearchesApiNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/ArtifactorySearchesApiInternalServerError'
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The package type has no lead file; the body carries the error envelope.
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      tags:
+        - searches
+      x-oracle-source: docs/research/46-evidence.md, "Package lead files" (captured from 7.x; the reference has no page for it)
+      x-idempotency: safe
+      x-cost: expensive
   /api/pub/{repoKey}/reindex:
     post:
       description: Queues a rebuild of the local or one-node federated Dart pub package index from stored archives and returns once it is queued; async=false waits for the work to finish. Requires an administrator. Reindexing a remote repository or its cache is not implemented and answers 501.
@@ -29181,6 +29225,27 @@ components:
         - packageTypes
         - repos
         - includedPackages
+      type: object
+    PackageLeadFileRequest:
+      description: One package version in one repository.
+      properties:
+        package_name:
+          description: Required within this object. Name of the package as its package type writes it, such as `com.example:app` for Maven, `example.com/module` for Go or `scope.name` for Swift. A PyPI name may be in any spelling that normalizes to the same project, and a NuGet name in any case.
+          type: string
+        package_repo_name:
+          description: Required within this object. Key of the repository to look in. A remote repository's key and its `-cache` key both name its cache.
+          type: string
+        package_type:
+          description: Required within this object. Package type of the repository, in upper case, such as `NPM`; any case is accepted. A type that is not the repository's answers 404.
+          type: string
+        package_version:
+          description: Required within this object. Version of the package, or the tag of an image. A Go version starts with `v`.
+          type: string
+      required:
+        - package_type
+        - package_repo_name
+        - package_name
+        - package_version
       type: object
     PackageTypeFederated:
       description: Package types a federated repository may serve. Every type is allowed except terraformbackend.

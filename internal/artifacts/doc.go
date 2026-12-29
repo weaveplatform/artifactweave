@@ -34,7 +34,8 @@
 //     (Repositories, Layouts and StoragePolicies, the gcConfig and
 //     trashcanConfig policy; FederatedItems, BundleItems and EvidenceFiles,
 //     bound over the module's item service in bind_federated.go,
-//     bind_bundle_items.go and bind_evidence_files.go; and
+//     bind_bundle_items.go and bind_evidence_files.go; LeadFiles, bound
+//     over the store in bind_lead_files.go; and
 //     BundleQueries, release bundle queries over the AQL settings);
 //     RegisterWork, which registers the item
 //     service's derived work and cache maintenance with the work queue and
@@ -47,6 +48,8 @@
 //     RemoteSources, RegistrySources, RemoteStatus and MavenEager.
 //   - Deps, and StoragePoliciesOf, the StoragePolicies binding over a store
 //     alone, for config apply and the bootstrap descriptor.
+//   - LeadFilesOver, the LeadFiles binding over a store alone, for a router
+//     assembled without the module.
 //
 // # Invariants
 //
@@ -136,6 +139,7 @@
 // P23 FND-03 (#2763) binds EvidenceFiles (bind_evidence_files.go): the
 // evidence module's reads of the files evidence is about and its writes
 // below a repository's .evidence folder, which no client request writes.
+// EVD-02 (#2770) binds LeadFiles (bind_lead_files.go) over core/leadfile.
 //
 // DRIFT-03d (#2703) moved the root's rules into core: the caller authority,
 // the remote reads' fences and the remote policy key to

@@ -28,6 +28,10 @@
 //   - Handler: the format.Handler of generic content, whose hooks do
 //     nothing and whose Admit applies the deploy policy; Classify reports
 //     every file as unique content.
+//   - Handler's FindLead (format.LeadFinder): the first file in
+//     <name>/<version>/, for evidence about the package. Formats that embed
+//     Handler inherit it and are not asked.
+//     test/server/artifacts/lead_file_test.go tests it.
 //   - CheckBlackedOut, CheckPatterns and CheckDownload: the refusals, as
 //     format.RejectionError values with Artifactory's statuses and
 //     messages.

@@ -39,6 +39,8 @@
 //   - The archive rules: ParseArchive, Package and its Document, ValidName,
 //     ValidVersion, HostedPath and the bounds (ArchiveLimit,
 //     MetadataLimit).
+//   - Handler's FindLead (format.LeadFinder): the archive whose
+//     composer.json gives a version, for evidence about the package.
 //   - Releases, the virtual.Merger of a virtual repository's p2 metadata:
 //     the union of its members' releases, each version from the first
 //     member in the walk that lists it (decision 0008, "Per-format
@@ -93,5 +95,7 @@
 //     cached-write rules.
 //   - admission_test.go: admission and reindex of a local repository
 //     through the item service.
+//   - lead_file_test.go: the lead archive by its content, its property and
+//     its cached path, and the faults of reading one.
 //   - virtual_test.go: the merge of a virtual repository's releases.
 package composer

@@ -79,6 +79,9 @@
 //     reported to the ItemFeed. IsEvidencePath is the one test of whether
 //     a path is in the folder, which the gate, the searches, the build
 //     selection and both sides of a push replication share.
+//   - LeadFiles (lead_files.go), with LeadFile and ErrNoLeadFile: the one
+//     file that stands for a package version, found for the caller in the
+//     context, who is told of no file they may not read.
 //   - BundleItems, with BundlePut: release bundle content placed or removed
 //     by SHA-256, or from given bytes (Content) such as a signed manifest,
 //     for signing and distribution, as an ordinary local change
@@ -158,7 +161,8 @@
 // core/search's BundleQuery. BundleItems implemented P15 (RB-04, issue
 // #2083); its DeleteFolder by RB-06 (#2089), Hold and Release by
 // DIST-03 (#2095), and PruneFolder by DIST-06 (#2100). EvidenceFiles
-// implemented P23 (FND-03, issue #2763).
+// implemented P23 (FND-03, issue #2763), and LeadFiles P23 (EVD-02, issue
+// #2770).
 // Gate (hooks.go), the download gates, implemented P17 (HOOK-01, #2256): the
 // contract the item kit, the protocols and the registry ask before they send
 // an item, its payload types and the X-JFrog-Worker-Warning carrier; the

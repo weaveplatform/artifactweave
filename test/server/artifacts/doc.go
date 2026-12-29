@@ -66,6 +66,10 @@
 //   - searches_test.go, searches_builds_test.go, searches_layout_test.go and
 //     searches_versions_test.go: the GET searches; searches_upstream*_test.go:
 //     searches that reach a remote repository's upstream.
+//   - lead_file_test.go: the lead file of a package version, over the
+//     in-memory store, SQLite and PostgreSQL: the captured answers, a stable
+//     one of several candidates, and one 404 for a package that is missing
+//     or not readable.
 //   - reindex_test.go and reindex_remote_test.go: the reindex operations.
 //   - repositories_test.go, repositories_format_class_test.go,
 //     repo_environments_test.go and virtual_members_test.go: the repository

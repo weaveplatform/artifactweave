@@ -160,6 +160,9 @@
 // BEFORE_BUILD_INFO_SAVE, and UploadBuild answers a refusal 403 with the
 // worker's message (builds.go); internal/app's
 // TestAccWorkersBuildInfoOverStores runs it through the router.
+// P23 EVD-02 (#2770) serves packagesSearch/leadFile over Deps.LeadFiles
+// (lead_file.go), with one 404 for a package that is missing and one the
+// caller may not read.
 //
 // # Testing
 //
@@ -177,6 +180,7 @@
 // bounds, the AQL timeouts and the AQL release domains behind a router of
 // the item routes alone, and
 // the upstream search disclosures, and the property gates of a property
-// edit and of AQL properties.update (property_gate_test.go). The route suites under
+// edit and of AQL properties.update (property_gate_test.go), and the lead
+// file operation's faults (lead_file_test.go). The route suites under
 // test/server/artifacts reach the rest through the router.
 package artifactshttp
