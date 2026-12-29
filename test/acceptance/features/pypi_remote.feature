@@ -97,3 +97,37 @@ Feature: Python clients install through remote Python indexes
       | repository   |
       | pypi-remote  |
       | pypi-virtual |
+
+  # pypi-attestations trusts Sigstore's public roots only, which sign nothing
+  # made for a test, so the package is a genuine one from PyPI
+  # (testdata/pypi-attested). It needs tuf-repo-cdn.sigstore.dev for the roots.
+  @pypi_provenance
+  Scenario Outline: pypi-attestations verifies a file with the provenance <repository> passes on
+    Given the Python remote registry is running with JSON "true"
+    And the Python client can reach the registry
+    And a Python upstream serves the genuine attested package
+    When I PUT "/artifactory/api/repositories/pypi-remote" as admin with body:
+      """
+      {"rclass":"remote","packageType":"pypi","url":"{upstream}","pyPIRegistryUrl":"{upstream}","pyPIRepositorySuffix":"simple"}
+      """
+    Then the response status is 200
+    When I PUT "/artifactory/api/repositories/pypi-virtual" as admin with body:
+      """
+      {"rclass":"virtual","packageType":"pypi","repositories":["pypi-remote"]}
+      """
+    Then the response status is 200
+    When I save the genuine attested package and the provenance "<repository>" links it to as "provenance.json"
+    And I run pypi-attestations "verify pypi --repository https://github.com/pypa/sampleproject --provenance-file provenance.json sampleproject-4.0.0-py3-none-any.whl"
+    Then the command succeeds
+    And the output contains "OK: sampleproject-4.0.0-py3-none-any.whl"
+    When I run pypi-attestations "verify pypi --repository https://github.com/pypa/sampleproject --provenance-file provenance.json sampleproject-4.0.0.tar.gz"
+    Then the command fails
+    And the output contains "Verification failed for sampleproject-4.0.0.tar.gz"
+    And the output contains "subject does not match distribution name"
+    And the server answered no request with 500 since the last command
+    And the generic upstream received 1 GET requests for "/attested/sampleproject-4.0.0-py3-none-any.whl/provenance"
+
+    Examples:
+      | repository   |
+      | pypi-remote  |
+      | pypi-virtual |
