@@ -172,6 +172,11 @@ func (s *Service) beforeUpload(ctx context.Context, d *Deploy, retarget bool) er
 	if err := s.EdgeGate(ctx, moved.Repo, moved.Cached); err != nil {
 		return retargetRefusal(dec.Worker, key, p, err)
 	}
+	// A worker must not move an upload into the evidence folder. The
+	// refusal is the folder's own, as for an upload sent there directly.
+	if err := s.EvidenceGate(ctx, moved.Repo, moved.Cached, moved.Path); err != nil {
+		return err
+	}
 	*d = moved
 	return nil
 }

@@ -24,7 +24,7 @@ api/
   artifactory.openapi.yaml     # /artifactory/api management surface (flat CRUD, spec-first)
   access.openapi.yaml          # /access/api identity, tokens, projects, roles, environments
   event.openapi.yaml           # /event/api webhooks
-  distribution.openapi.yaml grid.openapi.yaml pfed.openapi.yaml worker.openapi.yaml
+  distribution.openapi.yaml evidence.openapi.yaml grid.openapi.yaml pfed.openapi.yaml worker.openapi.yaml
                                # bundled contracts; unimplemented operations return 501
   peer.openapi.yaml            # /artifactweave/peer/v1, the peer protocol (decision 0021);
                                # no JFrog counterpart, outside the parity oracle
@@ -61,14 +61,14 @@ internal/
                                # (further wiring), metrics*.go (instrument registration), doc.go
   configuration/               # module: the configuration descriptor and the system operations
     api/ core/ adapters/
-  notifications/ retention/ federation/ releases/ workers/
+  notifications/ retention/ federation/ releases/ workers/ evidence/
                                # implemented modules, each with api/, core/ and adapters/: webhooks
                                # (P11), cleanup and archive (P11, P16), peers, federated repositories,
                                # replication and topology (P11, P13, P14), release bundles and
-                               # distribution (P15), workers (P17)
+                               # distribution (P15), workers (P17), evidence (P23)
   operations/                  # flat module: P18 metrics endpoint and the health probes in adapters/http;
                                # support bundles, queue administration and integrations/ are P38
-  evidence/ governance/ security/ estate/
+  governance/ security/ estate/
                                # modules that are placeholders until their phases
   kernel/                      # values every module shares and the checks on them: errors, paging,
                                # principal (with RequireAuthenticated and RequireAdmin), credential
@@ -146,7 +146,7 @@ Exactly these nineteen directories sit under `internal/`, and no file sits direc
 it; `pkg/` holds only `client/`, `containertest/` and its README.
 `TestUnitTopLevelDirectories` fails on anything else, so a new top-level directory needs
 a decision first. A placeholder holds `doc.go` alone until its phase; it is judged by its
-own directory, so a placeholder module such as `evidence` may hold placeholder subpackages.
+own directory, so a placeholder module such as `governance` may hold placeholder subpackages.
 
 ## Dependency rules
 

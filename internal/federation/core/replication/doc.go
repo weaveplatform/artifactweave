@@ -19,6 +19,9 @@
 // The push path scope combines an exact requested root with repository-relative
 // Ant include/exclude criteria; exclusions win for both enumeration and exact
 // destination reconciliation. A path match grants no content permission.
+// No scope holds a path of the evidence folder (artifacts/api.IsEvidencePath):
+// the source lists none, so a syncDeletes run must not take the target's own
+// for files the source lacks (P23 FND-03, #2763) [I].
 // Target routes append escaped file-name segments to the configured repository
 // and derive storage metadata routes under its deployment prefix. File names
 // cannot become URL references or matrix/query parameters. These helpers perform
@@ -106,5 +109,7 @@
 // fail-open and a crash between the gate and the mutation.
 // test/server/federation exercises real source runtimes and separate target
 // processes on SQLite/PostgreSQL, including native Maven effects, response loss,
-// restart, current authority and target failures.
+// restart, current authority and target failures. TestAccPushSkipsEvidence
+// there pushes a whole repository with syncDeletes off and on: no evidence
+// file is sent, and the target's is not deleted.
 package replication

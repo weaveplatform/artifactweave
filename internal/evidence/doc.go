@@ -1,28 +1,43 @@
-// Package evidence will be the evidence module: attestations, verification
-// and trusted signers.
+// Package evidence is the evidence module: signed documents about
+// artifacts, packages, builds and entities, the server's decision about each
+// signature, and who may create, read or revoke them.
 //
 // # Role
 //
 // evidence module, module root. Only app imports a module root; other modules
 // reach evidence through evidence/api (decision 0044, dependency rules). The
-// module has no code before P23; its root and layers arrive together.
+// root constructs the module and binds its layers; the rules are in core.
 //
 // # Inputs
 //
-// None yet. Planned: the Deps that app passes to New: the unit of work, the
-// SQL handle, the outbox and event bus, the access/api Authorizer and Keys,
-// the artifacts/api Items and the releases/api Bundles (target layout,
-// "Adding a new business domain: Evidence (P23)").
+//   - Deps, which app passes to New: the module's Store (the evidence
+//     records and the module event stream over the shared unit of work),
+//     the access module's API, for the authority's current checks, and the
+//     artifacts module's Repositories, which give a subject's repository
+//     its class.
 //
 // # Outputs
 //
-// None yet. Planned: module.go with New(Deps). The module hears about copies,
-// deletes and promotions through events, so no other module's core changes
-// for it (target layout, "Adding a new business domain: Evidence (P23)"). Its
-// layers are its subpackages: api, core, adapters/http and adapters/sql.
+//   - New: the Module, or an error naming the dependency that is missing.
+//     Construction does no I/O.
+//   - Module.API: evidence/api's API, whose Reader shows a caller only the
+//     evidence it may read.
+//   - Module.Authority: the permission checks the module's writes ask
+//     inside their transaction.
+//   - Module.HTTP: the module's part of the Evidence strict server, the
+//     service version and the configuration, which app mounts over the
+//     generated stubs.
+//
+// # Invariants
+//
+//   - The module imports no other module's core or adapters: access and
+//     artifacts are reached through their api packages
+//     (TestUnitImportTiers).
+//   - The module owns one migration stream and no foreign key leaves it.
 //
 // # References
 //
+//   - Research 46: docs/research/46-evidence.md.
 //   - Context map, evidence row, as
 //     https://github.com/weaveplatform/artifactweave/issues/958 records it:
 //     owns attestations, verification and trusted signers; phases P23.
@@ -31,10 +46,19 @@
 //     tree", and "Adding a new business domain: Evidence (P23)".
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
-//     "Placeholders" and "Composition and HTTP".
+//     "Composition and HTTP".
 //   - Plan: docs/implementation/plan.md#p23-evidence-and-provenance.
 //
 // # Status
 //
-// Placeholder: implemented by P23.
+// Implemented P23: the contract and the two reads (FND-01, #2761); the
+// module, its store and its permission checks (FND-02, #2762). The write,
+// read and search operations follow in the P23 tickets that depend on
+// these.
+//
+// # Testing
+//
+// module_test.go: TestUnitNewRefusesMissingDepsAndDoesNoIO and
+// TestUnitModuleBindsItsStoreAndAccess. test/server/evidence runs the
+// module over both databases with the real access and artifacts modules.
 package evidence

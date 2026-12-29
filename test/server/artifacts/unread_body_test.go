@@ -57,7 +57,6 @@ func TestAccRefusedMutationsIgnoreRequestBody(t *testing.T) {
 	}{
 		{mutations, "/.well-known/terraform.json", "/.well-known/terraform.json", 405},
 		{mutations, "/apptrust/example", "/apptrust/*", 501},
-		{mutations, "/evidence/example", "/evidence/*", 501},
 		{mutations, "/lifecycle/example", "/lifecycle/*", 501},
 		{mutations, "/mc/example", "/mc/*", 404},
 		{mutations, "/xray/example", "/xray/*", 501},

@@ -15,7 +15,7 @@ import (
 
 // migrationStreams is how many migration streams the repository has: a
 // module's stream that the search below misses must fail, not pass unread.
-const migrationStreams = 8
+const migrationStreams = 9
 
 // TestUnitMigrationDocsListTheirTables: the comment of a migrations package
 // is where a reader learns which tables a module owns, and a new migration

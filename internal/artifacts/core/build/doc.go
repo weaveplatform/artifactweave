@@ -59,6 +59,10 @@
 //     by default (build.block_duplicate_entries), unless the service allows
 //     it.
 //   - Error texts reach clients and stay byte-identical.
+//   - A run's artifacts and dependencies are never files of a repository's
+//     evidence folder, though one holds the same bytes and build
+//     properties: promotion and the delete of a run's artifacts leave the
+//     folder alone (P23 FND-03, #2763).
 //   - A keyed delete's or promotion's report commits with its effect and
 //     outlives its receipt, so a replay always finds what the action
 //     reported; a dry run or an aborted promotion stores none.
@@ -110,6 +114,10 @@
 //   - format_test.go and sidecar_test.go: the document item through the
 //     format hooks, and its checksum sidecars.
 //   - fault_test.go: every store failure surfaces and changes nothing.
+//   - evidence_test.go: TestUnitBuildSkipsEvidence, a run whose artifact
+//     and dependency have copies in the evidence folder listed, promoted
+//     and deleted without them, and a document naming an evidence path
+//     promoting nothing.
 //   - gate_test.go: BEFORE_BUILD_INFO_SAVE with a fake gate: after
 //     authorization and validation, a STOP stores nothing for a new or a
 //     replaced run, WARN, no payload when no worker wants it, the payload,

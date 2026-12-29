@@ -137,7 +137,7 @@ func TestUnitCompileRepoSet(t *testing.T) {
 		},
 	} {
 		c, err := (&Query{Criteria: tc.set}).Compile(PostgreSQL, Options{})
-		if err != nil || c.Where != tc.where || !slices.Equal(c.Args, tc.args) {
+		if want := "(" + tc.where + ") AND " + evidenceExcluded; err != nil || c.Where != want || !slices.Equal(c.Args, tc.args) {
 			t.Errorf("%+v: %q %v %v", tc.set, c.Where, c.Args, err)
 		}
 	}

@@ -140,6 +140,7 @@ var envelopeShapes = map[apierror.Profile]func(map[string]any, int) error{
 	apierror.ProfileAPM:           problemShape,
 	apierror.ProfileSwiftRegistry: problemShape,
 	apierror.ProfileSCIM:          scimShape,
+	apierror.ProfileEvidence:      object(field{name: "errors", check: items(evidenceItem)}),
 	apierror.ProfilePub: object(field{name: "error", check: func(v any, status int) error {
 		inner, ok := v.(map[string]any)
 		if !ok {
@@ -167,6 +168,17 @@ var scimShape = object(
 	field{name: "detail", check: str},
 	field{name: "scimType", optional: true, check: nonEmpty},
 )
+
+// evidenceItem is the Evidence service's {"message":"..."}, which never
+// carries the status. Only a 503 may add code, the documented
+// REVOCATION_NOT_PROPAGATED; a code on any other status is a fault.
+func evidenceItem(item map[string]any, status int) error {
+	fields := []field{{name: "message", check: nonEmpty}}
+	if status == 503 {
+		fields = append(fields, field{name: "code", optional: true, check: nonEmpty})
+	}
+	return object(fields...)(item, status)
+}
 
 // problemShape is RFC 7807 problem JSON as the APM and Swift profiles
 // render it.

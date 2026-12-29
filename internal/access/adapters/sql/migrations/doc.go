@@ -23,7 +23,7 @@
 //   - The stream's versions only grow. A schema change is a new file with the
 //     next version: a database records the versions it has applied and never
 //     runs one again, so a change to an applied file never reaches it.
-//   - The migrations of the eight streams, applied in the canonical module
+//   - The migrations of the nine streams, applied in the canonical module
 //     order, reproduce the committed schema goldens byte for byte
 //     (TestAccSchemaGolden, on SQLite and PostgreSQL).
 //   - No foreign key leaves the stream (decision 0044, "No cross-module foreign

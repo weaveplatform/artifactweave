@@ -17,6 +17,8 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	configapi "github.com/weaveplatform/artifactweave/internal/configuration/api"
 	"github.com/weaveplatform/artifactweave/internal/configuration/core/quota"
+	evinmem "github.com/weaveplatform/artifactweave/internal/evidence/adapters/inmem"
+	evport "github.com/weaveplatform/artifactweave/internal/evidence/core/port"
 	fedinmem "github.com/weaveplatform/artifactweave/internal/federation/adapters/inmem"
 	fedport "github.com/weaveplatform/artifactweave/internal/federation/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -56,6 +58,7 @@ type Store struct {
 	federation    *fedinmem.Store
 	releases      *relinmem.Store
 	workers       *wrkinmem.Store
+	evidence      *evinmem.Store
 	capacity      configapi.StorageCapacity
 	feed          itemFeed
 	identity      identityFeed
@@ -104,6 +107,7 @@ func NewWithCapacity(capacity configapi.StorageCapacity) *Store {
 	s.federation = fedinmem.New(s.Store)
 	s.releases = relinmem.New(s.Store)
 	s.workers = wrkinmem.New(s.Store)
+	s.evidence = evinmem.New(s.Store)
 	return s
 }
 
@@ -332,6 +336,9 @@ func (s *Store) Received() relport.ReceiveStore { return s.releases.Received() }
 
 // Workers is the workers module's worker store.
 func (s *Store) Workers() wrkport.WorkerStore { return s.workers.Workers() }
+
+// EvidenceRecords is the evidence module's record store.
+func (s *Store) EvidenceRecords() evport.EvidenceStore { return s.evidence.EvidenceRecords() }
 
 // VirtualCopies returns the artifacts module's transformed virtual files.
 func (s *Store) VirtualCopies() virtual.CopyStore { return s.artifacts.VirtualCopies() }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"path"
 	"reflect"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
 type restoreSnapshot struct {
@@ -197,6 +199,16 @@ func (m archiveRestorer) validateRestoreTarget(
 	}
 	if err := m.items.EdgeGate(ctx, cfg, false); err != nil {
 		return fmt.Errorf("%w: %w", kernel.ErrForbidden, err)
+	}
+	for _, record := range records {
+		if err := m.items.EvidenceGate(ctx, cfg, false, path.Join(prefix, record.Item.FullPath())); err != nil {
+			// The restore routes answer the first API error of the chain,
+			// and kernel.ErrForbidden is one whose text is "Forbidden": the
+			// refusal's own text goes ahead of it, or a client would be
+			// told nothing about the folder.
+			answer := apierror.New(http.StatusForbidden, EvidenceRefusal(cfg).Message)
+			return fmt.Errorf("%w (%w): %w", answer, kernel.ErrForbidden, err)
+		}
 	}
 	if err := m.checkRestorePaths(ctx, prefix, cfg, records); err != nil {
 		return err

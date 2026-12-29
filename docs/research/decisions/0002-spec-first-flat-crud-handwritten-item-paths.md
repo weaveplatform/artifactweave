@@ -28,8 +28,8 @@ return 204, a folder PUT returns 201.
 spec per service, bundled from `api/src/<service>/`: `api/artifactory.openapi.yaml`,
 `api/access.openapi.yaml` and `api/event.openapi.yaml`, since P1b
 `api/distribution.openapi.yaml`, `api/pfed.openapi.yaml`, `api/grid.openapi.yaml` and
-`api/worker.openapi.yaml`, and since P13 `api/peer.openapi.yaml`, artifactweave's own
-peer API under `/artifactweave/peer/v1` ([0021](0021-peer-trust-and-sync-protocol.md)).
+`api/worker.openapi.yaml`, since P23 `api/evidence.openapi.yaml`, and since P13
+`api/peer.openapi.yaml`, artifactweave's own peer API under `/artifactweave/peer/v1` ([0021](0021-peer-trust-and-sync-protocol.md)).
 The peer API has no JFrog counterpart: its `info` carries `x-artifactweave-extension`,
 so the parity oracle leaves the whole document out. Each generates an oapi-codegen strict chi server into
 `internal/platform/gen/<service>` and a Go client into `pkg/client/<service>`. The strict
@@ -141,6 +141,7 @@ OCI registries have distinct profiles.
 | Import and export (`/api/import/`, `/api/export/`, `/api/artifactexport/`) | the Artifactory envelope plus top-level `error`, which carries the message |
 | Platform federation (`/pfed/`) | `{"code":"<CODE>","message":"<string>"}`, with `details` (an object of strings) when set |
 | Grid (`/grid/`) | `{"code":"<CODE>","message":"<string>"}`; `details` when set |
+| Evidence (`/evidence/`) | `{"errors":[{"message":"<string>"}]}`, with no `status` ([research 46](../46-evidence.md)); `code` on a 503 that names its cause |
 | OCI `/v2/` | `{"errors":[{"code","message","detail"}]}` with the OCI spec codes |
 | Xray (stub) | `{"error":"<string>"}` |
 | npm | `{"error":"<string>"}` |

@@ -5,6 +5,7 @@ import (
 
 	accsql "github.com/weaveplatform/artifactweave/internal/access/adapters/sql"
 	artsql "github.com/weaveplatform/artifactweave/internal/artifacts/adapters/sql"
+	evsql "github.com/weaveplatform/artifactweave/internal/evidence/adapters/sql"
 	fedsql "github.com/weaveplatform/artifactweave/internal/federation/adapters/sql"
 	ntfsql "github.com/weaveplatform/artifactweave/internal/notifications/adapters/sql"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/dialect"
@@ -35,6 +36,7 @@ func Modules() []dialect.Module {
 		fedsql.Module,
 		relsql.Module,
 		wrksql.Module,
+		evsql.Module,
 	}
 }
 

@@ -10,6 +10,8 @@ import (
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
 	artstoretest "github.com/weaveplatform/artifactweave/internal/artifacts/adapters/storetest"
 	artport "github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
+	evstoretest "github.com/weaveplatform/artifactweave/internal/evidence/adapters/storetest"
+	evport "github.com/weaveplatform/artifactweave/internal/evidence/core/port"
 	fedstoretest "github.com/weaveplatform/artifactweave/internal/federation/adapters/storetest"
 	fedport "github.com/weaveplatform/artifactweave/internal/federation/core/port"
 	ntfstoretest "github.com/weaveplatform/artifactweave/internal/notifications/adapters/storetest"
@@ -37,6 +39,7 @@ type Store interface {
 	fedport.Store
 	relport.Store
 	wrkport.Store
+	evport.Store
 	// SetIdentityFeed binds the access module's identity feed, which the
 	// composite's root transactions publish to.
 	SetIdentityFeed(accapi.IdentityFeed)
@@ -80,5 +83,6 @@ func Run(t *testing.T, newStore Factory) {
 	)
 	relstoretest.Run(t, func(t *testing.T) relport.Store { return newStore(t) })
 	wrkstoretest.Run(t, func(t *testing.T) wrkport.Store { return newStore(t) })
+	evstoretest.Run(t, func(t *testing.T) evport.Store { return newStore(t) })
 	runBuildRowLock(t, newStore)
 }

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/kernel/antpath"
 )
@@ -48,6 +49,12 @@ func (s pushScope) matches(path string) bool {
 		return false
 	}
 	if _, _, _, err := kernel.SplitItemPath(path); err != nil {
+		return false
+	}
+	// The source lists no evidence file (artifacts/core/transfer), so the
+	// target's own evidence must be out of scope too: with syncDeletes it
+	// would otherwise be deleted as a file the source lacks.
+	if artifactsapi.IsEvidencePath(path) {
 		return false
 	}
 	if s.root != "" && path != s.root && !strings.HasPrefix(path, s.root+"/") {

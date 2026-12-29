@@ -1,0 +1,1199 @@
+# The Evidence family. Structure from JFrog's documented definitions
+# (x-oracle-source); prose is ours. The two system reads are routes the
+# reference omits: their x-oracle-source names the client source and the
+# capture that show them (docs/research/46-evidence.md).
+#
+# subjectRepoPath, selector and an entity id span path segments, which a
+# generated route cannot match, so those six operations are x-handwritten
+# (decision 0002): registerHandwrittenStubs mounts the {param} and the * form
+# of each, and their own tickets replace the stubs.
+components:
+  responses:
+    RevocationUnavailable:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+      description: The revocation could not be written, and the error's `code` is `REVOCATION_NOT_PROPAGATED`; or
+        a dependency of the request is briefly unavailable, and the error has no `code`. Nothing changed. Wait for
+        `Retry-After` before retrying.
+      headers:
+        RateLimit:
+          $ref: '#/components/headers/RateLimit'
+        RateLimit-Policy:
+          $ref: '#/components/headers/RateLimitPolicy'
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+  schemas:
+    AttachmentInput:
+      description: A reference to a file, already stored in a repository, to attach to an evidence.
+      properties:
+        path:
+          description: Required within this object. Path of the attachment file within the repository.
+          type: string
+        repository:
+          description: Required within this object. Key of the repository that stores the attachment file.
+          type: string
+        sha256:
+          description: Optional within this object. SHA-256 of the attachment file, in hexadecimal. A prepare
+            request may omit it, and the answer carries it. A create request must carry it, and it must equal the
+            `sha256` of the attachment the signed statement names.
+          type: string
+      required:
+        - repository
+        - path
+      type: object
+    AttachmentView:
+      description: A file attached to an evidence.
+      properties:
+        download_path:
+          description: Optional within this object. Server-owned. Repository key and path from which the attachment
+            is downloaded.
+          type: string
+        name:
+          description: Optional within this object. File name of the attachment, as the signed statement gives it.
+          type: string
+        sha256:
+          description: Optional within this object. SHA-256 of the attachment file, in hexadecimal.
+          type: string
+        type:
+          description: Optional within this object. Media type of the attachment, such as `application/pdf`.
+          type: string
+      type: object
+    CreateEvidenceRequest:
+      allOf:
+        - $ref: '#/components/schemas/DSSEEnvelope'
+        - description: The attachment references that accompany the envelope.
+          properties:
+            attachments:
+              description: Optional within this object. Files to attach to the evidence; at most one. Each must
+                match an attachment the signed statement names.
+              items:
+                $ref: '#/components/schemas/AttachmentInput'
+              maxItems: 1
+              type: array
+          type: object
+      description: A signed evidence document. The body is one of two shapes, told apart by their members. A DSSE
+        envelope has `payload`, `payloadType` and `signatures`, and may add `attachments`. A Sigstore bundle has a
+        top-level `mediaType` that starts with `application/vnd.dev.sigstore.bundle` and embeds its own envelope.
+        A body with `type` set to `oci.bundle` is refused with 400.
+    DSSEEnvelope:
+      description: A DSSE envelope whose payload is an in-toto statement.
+      properties:
+        payload:
+          description: Required within this object. The serialized in-toto statement, base64-encoded. Its `_type`
+            starts with `https://in-toto.io/Statement/`, and it names exactly one subject. The subject digest is
+            `sha256` for an artifact, a package, a build and an entity of a reserved type; for any other entity
+            its key is the entity type and its value the entity id.
+          format: byte
+          type: string
+        payloadType:
+          description: Required within this object. Media type of the payload; must be
+            `application/vnd.in-toto+json`.
+          type: string
+        signatures:
+          description: Required within this object. The signatures over the payload; at least one.
+          items:
+            $ref: '#/components/schemas/Signature'
+          type: array
+      required:
+        - payload
+        - payloadType
+        - signatures
+      type: object
+    EvidenceListResponse:
+      description: The evidence of one subject, or one page of a search.
+      properties:
+        evidence:
+          description: Optional within this object. The evidence records, newest first; empty when there are none.
+          items:
+            $ref: '#/components/schemas/EvidenceView'
+          type: array
+      type: object
+    EvidenceView:
+      description: One evidence record.
+      properties:
+        attachments:
+          description: Optional within this object. Files attached to the evidence; empty when there are none, and
+            at most one.
+          items:
+            $ref: '#/components/schemas/AttachmentView'
+          maxItems: 1
+          type: array
+        created_at:
+          description: Optional within this object. Time the evidence was created, as the signed statement gives
+            it; RFC 3339.
+          format: date-time
+          type: string
+        created_by:
+          description: Optional within this object. Name of the user or server that created the evidence, as the
+            signed statement gives it.
+          type: string
+        id:
+          description: Optional within this object. Server-owned. Identifier of the evidence, 64 hexadecimal
+            characters.
+          type: string
+        name:
+          description: Optional within this object. Server-owned. File name of the evidence document.
+          type: string
+        path:
+          description: Optional within this object. Path of the subject within its repository.
+          type: string
+        predicate:
+          additionalProperties: true
+          description: Optional within this object. The statement's predicate. Present only when the request's
+            `include` lists `predicates`.
+          type: object
+        predicate_category:
+          description: Optional within this object. Server-owned. Category derived from the predicate type; empty
+            when the type has none.
+          type: string
+        predicate_slug:
+          description: Optional within this object. Server-owned. Short name derived from the predicate type.
+          type: string
+        predicate_type:
+          description: Optional within this object. The statement's `predicateType`, a URI.
+          type: string
+        provider_id:
+          description: Optional within this object. Identifier of the system that supplied the evidence, from the
+            create request's `providerId`.
+          type: string
+        repository:
+          description: Optional within this object. Key of the repository that stores the subject.
+          type: string
+        revoked:
+          description: Optional within this object. `true` when the evidence is revoked; omitted otherwise. A
+            revoked record is returned only when the request sets `include_revoked=true`. Revocation does not
+            change `verified`.
+          type: boolean
+        revoked_at:
+          description: Optional within this object. Time the evidence was revoked; RFC 3339. Omitted for evidence
+            that is not revoked.
+          format: date-time
+          type: string
+        revoked_by:
+          description: Optional within this object. Name of the user who revoked the evidence. Omitted for evidence
+            that is not revoked.
+          type: string
+        sha256:
+          description: Optional within this object. Server-owned. SHA-256 of the evidence document, in hexadecimal.
+          type: string
+        signatures:
+          description: Optional within this object. The document's signatures. Present only when the request's
+            `include` lists `signatures`.
+          items:
+            $ref: '#/components/schemas/Signature'
+          type: array
+        signing_key:
+          allOf:
+            - $ref: '#/components/schemas/SigningKeyView'
+          description: Optional within this object. The key the document names as its signer.
+        stage:
+          description: Optional within this object. The statement's `stage`, the lifecycle stage the evidence
+            belongs to.
+          type: string
+        subject:
+          allOf:
+            - $ref: '#/components/schemas/SubjectView'
+          description: Optional within this object. Name and version of the subject. Both are empty strings in a
+            list, and filled when the record is read by id.
+        uri:
+          description: Optional within this object. Server-owned. Repository key and path of the evidence document.
+          type: string
+        verified:
+          description: Optional within this object. Server-owned. Whether the signature was verified against trust
+            an administrator configured when the evidence was created.
+          type: boolean
+      type: object
+    PrepareEvidenceRequest:
+      description: A request for the in-toto statement of an evidence that the caller will sign.
+      properties:
+        application_key:
+          description: Optional within this object. Application key that scopes an entity subject; allowed only
+            when `subject.subject_type` is `entity`. Mutually exclusive with `project_key` and `entity_repo`.
+          type: string
+        attachments:
+          description: Optional within this object. Files to attach to the evidence; at most one. The answer
+            repeats each with its `sha256`.
+          items:
+            $ref: '#/components/schemas/AttachmentInput'
+          maxItems: 1
+          type: array
+        entity_repo:
+          description: Optional within this object. Repository key that scopes an entity subject; allowed only when
+            `subject.subject_type` is `entity`. Mutually exclusive with `project_key` and `application_key`.
+          type: string
+        markdown:
+          description: Optional within this object. A Markdown rendering of the predicate, stored in the statement.
+          type: string
+        predicate:
+          description: Required within this object. The predicate, a JSON object holding the claims.
+          type: object
+        predicate_type:
+          description: Required within this object. The predicate type, a URI such as
+            `https://slsa.dev/provenance/v1`.
+          type: string
+        project_key:
+          description: Optional within this object. Project key. Selects the project's build repository when
+            `subject.subject_type` is `build`, and scopes an entity subject. Omitted or `default` selects the
+            default project. For an entity it is mutually exclusive with `application_key` and `entity_repo`.
+          type: string
+        provider_id:
+          description: Optional within this object. Identifier of the system that supplies the evidence.
+          type: string
+        subject:
+          allOf:
+            - $ref: '#/components/schemas/SubjectInput'
+          description: Required within this object. What the evidence is about.
+      required:
+        - predicate
+        - predicate_type
+        - subject
+      type: object
+    PreparedEvidence:
+      description: The statement to sign and where to post the signed envelope.
+      properties:
+        attachments:
+          description: Optional within this object. The request's attachments, each with its `sha256`; at most one.
+            Send them with the signed envelope.
+          items:
+            $ref: '#/components/schemas/AttachmentInput'
+          maxItems: 1
+          type: array
+        dsse_payload:
+          description: Optional within this object. The serialized in-toto statement, base64-encoded; the
+            `payload` of the envelope to post.
+          format: byte
+          type: string
+        dsse_payload_type:
+          description: Optional within this object. The `payloadType` of the envelope to post,
+            `application/vnd.in-toto+json`.
+          type: string
+        post_url:
+          description: Optional within this object. Root-relative URL to post the signed envelope to; a subject
+            route, or an entity route with its scope as a query.
+          type: string
+        pre_authentication_encoding:
+          description: Optional within this object. The DSSE pre-authentication encoding of the payload, the exact
+            bytes to sign. Present only when the request sets `include_pae=true`.
+          type: string
+      type: object
+    Signature:
+      description: One DSSE signature.
+      properties:
+        keyid:
+          description: Optional within this object. Alias of the trusted key that verifies the signature;
+            case-sensitive. A signature made with RSA-PSS appends `;PS256` to the alias.
+          type: string
+        sig:
+          description: Optional within this object. The signature over the pre-authentication encoding, in standard
+            or URL-safe base64.
+          type: string
+      type: object
+    SigningKeyView:
+      description: The key an evidence document names as its signer.
+      properties:
+        alias:
+          description: Optional within this object. The `keyid` of the document's signature. It may name a key the
+            server does not hold, so it is no proof of trust; `verified` is.
+          type: string
+      type: object
+    SubjectInput:
+      description: The subject of an evidence to prepare. `subject_type` selects which other members apply.
+      properties:
+        application_key:
+          description: Optional within this object. Application key; used only when `subject_type` is
+            `application_version`, which is refused with 400.
+          type: string
+        application_version:
+          description: Optional within this object. Application version; used only when `subject_type` is
+            `application_version`, which is refused with 400.
+          type: string
+        build_name:
+          description: Optional within this object. Build name; required when `subject_type` is `build`.
+          type: string
+        build_number:
+          description: Optional within this object. Build number; required when `subject_type` is `build`.
+          type: string
+        build_timestamp:
+          description: Optional within this object. Build start time in milliseconds, digits only; allowed when
+            `subject_type` is `build`. Omitted selects the latest run of the build number.
+          type: string
+        entity_id:
+          description: Optional within this object. Entity identifier; required when `subject_type` is `entity`.
+            For a type that is not reserved it is one segment of the characters `[-_.A-Za-z0-9]`.
+          type: string
+        entity_type:
+          description: Optional within this object. Entity type, such as `gitCommit`; required when `subject_type`
+            is `entity`.
+          type: string
+        package_name:
+          description: Optional within this object. Package name; required when `subject_type` is `package`.
+          type: string
+        package_repo:
+          description: Optional within this object. Key of the repository that holds the package; required when
+            `subject_type` is `package`.
+          type: string
+        package_version:
+          description: Optional within this object. Package version; required when `subject_type` is `package`.
+          type: string
+        release_bundle_name:
+          description: Optional within this object. Release bundle name; used only when `subject_type` is
+            `release_bundle`, which is refused with 400.
+          type: string
+        release_bundle_version:
+          description: Optional within this object. Release bundle version; used only when `subject_type` is
+            `release_bundle`, which is refused with 400.
+          type: string
+        repo_path:
+          description: Optional within this object. Repository key and path of the file, joined by `/`; required
+            when `subject_type` is `artifact`.
+          type: string
+        subject_sha256:
+          description: Optional within this object. SHA-256 of the subject, in hexadecimal. When given it must
+            equal the subject's own.
+          type: string
+        subject_type:
+          description: Required within this object. The kind of subject.
+          enum:
+            - artifact
+            - build
+            - package
+            - release_bundle
+            - application_version
+            - entity
+          type: string
+      required:
+        - subject_type
+      type: object
+    SubjectView:
+      description: Name and version of an evidence's subject.
+      properties:
+        name:
+          description: Optional within this object. Subject name; an empty string when the subject has none or the
+            record is part of a list.
+          type: string
+        version:
+          description: Optional within this object. Subject version; an empty string when the subject has none or
+            the record is part of a list.
+          type: string
+      type: object
+paths:
+  /api/v1/config:
+    get:
+      description: Returns the limits and capabilities a client reads before it uploads evidence. Requires
+        credentials, whether or not anonymous access is enabled. The same answer is given at `/api/v1/config/`.
+      operationId: getEvidenceServiceConfig
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                description: The evidence service's limits and capabilities.
+                properties:
+                  evidence_file_size_limit_mb:
+                    description: Required within this object. Largest evidence request body accepted, in mebibytes.
+                    type: integer
+                  external_evidence_collection_supported:
+                    description: Required within this object. Whether a client may upload evidence that another
+                      system collected. `false` while evidence cannot be created.
+                    type: boolean
+                  is_saas:
+                    description: Required within this object. Whether the service is a hosted one; always `false`.
+                    type: boolean
+                required:
+                  - evidence_file_size_limit_mb
+                  - external_evidence_collection_supported
+                  - is_saas
+                type: object
+          description: The configuration.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No credentials or invalid credentials.
+      summary: Get the evidence service configuration
+      tags:
+        - evidence
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: docs/research/46-evidence.md, "REST reads" (captured from 7.x; the reference has no page for it)
+  /api/v1/entity/{type}/{id}:
+    get:
+      description: Not implemented; answers 501. It would return the evidence of one entity, whether an entity of a
+        reserved type, which resolves to a file in a repository, or any other, which the server keeps a placeholder
+        for.
+      operationId: getEvidenceByEntity
+      parameters:
+        - description: Required path parameter. Entity type, such as `gitCommit`. The reserved types are `artifact`,
+            `package-version`, `application-version`, `release-bundle-version` and `build-version`.
+          in: path
+          name: type
+          required: true
+          schema:
+            type: string
+        - description: Required path parameter. Entity identifier; it may span several path segments. For a type
+            that is not reserved it is one segment of the characters `[-_.A-Za-z0-9]`.
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Optional query parameter. Repository key that scopes the entity. Mutually exclusive with
+            `project` and `application`.
+          in: query
+          name: repo
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Project key that scopes the entity. Mutually exclusive with `repo`
+            and `application`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Application key that scopes an entity whose type is not reserved.
+            Mutually exclusive with `repo` and `project`.
+          in: query
+          name: application
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Comma-separated additional members to return, `predicates` and
+            `signatures`.
+          in: query
+          name: include
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Whether revoked evidence is returned too. Defaults to `false`. A
+            value that is not a boolean answers 400.
+          in: query
+          name: include_revoked
+          required: false
+          schema:
+            default: false
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceListResponse'
+          description: Not returned.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer an invalid type, id, scope or query parameter.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No credentials or invalid credentials.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer a caller without Read on the subject.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Always returned: the operation is not implemented.'
+      summary: Get evidence by entity (not implemented)
+      tags:
+        - evidence
+        - handwritten
+      x-cost: ordinary
+      x-handwritten: true
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getevidencebyentity.md
+      x-pagination: complete
+      x-pagination-next: none
+      x-tier: stub
+    post:
+      description: Not implemented; answers 501. It would store a signed evidence document for an entity addressed
+        by type and id.
+      operationId: deployEvidenceByEntity
+      parameters:
+        - description: Required path parameter. Entity type, such as `gitCommit`. The reserved types are `artifact`,
+            `package-version`, `application-version`, `release-bundle-version` and `build-version`.
+          in: path
+          name: type
+          required: true
+          schema:
+            type: string
+        - description: Required path parameter. Entity identifier; it may span several path segments. For a type
+            that is not reserved it is one segment of the characters `[-_.A-Za-z0-9]`.
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Optional query parameter. Repository key that scopes the entity. Mutually exclusive with
+            `project` and `application`.
+          in: query
+          name: repo
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Project key that scopes the entity. Mutually exclusive with `repo`
+            and `application`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Application key that scopes an entity whose type is not reserved.
+            Mutually exclusive with `repo` and `project`.
+          in: query
+          name: application
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Identifier of the system that supplies the evidence.
+          in: query
+          name: providerId
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEvidenceRequest'
+        description: The signed evidence document.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceView'
+          description: Not returned.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer an invalid type, id or scope, a malformed document, or a
+            statement whose subject digest does not name the entity.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No credentials or invalid credentials.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer a caller without Read and Annotate on the subject.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer an entity repository or a lead file that does not exist.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer a document the entity already holds, byte for byte, unrevoked.
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request body is larger than the server accepts.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Always returned: the operation is not implemented.'
+      summary: Deploy evidence by entity (not implemented)
+      tags:
+        - evidence
+        - handwritten
+      x-cost: expensive
+      x-handwritten: true
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:type
+        - path:id
+        - query:repo
+        - query:project
+        - query:application
+        - 'body:'
+      x-oracle-source: https://docs.jfrog.com/governance/reference/deployevidencebyentity.md
+      x-tier: stub
+  /api/v1/entity/{type}/{id}/{evidenceName}:
+    delete:
+      description: Not implemented; answers 501. It would revoke one evidence of an entity, keeping the document.
+        The last path segment is the evidence name; the segments between the type and it form the id.
+      operationId: deleteEvidenceByEntity
+      parameters:
+        - description: Required path parameter. Entity type, such as `gitCommit`.
+          in: path
+          name: type
+          required: true
+          schema:
+            type: string
+        - description: Required path parameter. Entity identifier; it may span several path segments.
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Required path parameter. File name of the evidence document to revoke; always the last path
+            segment.
+          in: path
+          name: evidenceName
+          required: true
+          schema:
+            type: string
+        - description: Optional query parameter. Repository key that scopes the entity. Mutually exclusive with
+            `project` and `application`.
+          in: query
+          name: repo
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Project key that scopes the entity. Mutually exclusive with `repo`
+            and `application`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Application key that scopes an entity whose type is not reserved.
+            Mutually exclusive with `repo` and `project`.
+          in: query
+          name: application
+          required: false
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Not returned. It would answer evidence that is now revoked, was already revoked, or does not
+            exist.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer an invalid type, id, name or scope.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No credentials or invalid credentials.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer a caller without Read and Delete on the subject.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Always returned: the operation is not implemented.'
+        "503":
+          $ref: '#/components/responses/RevocationUnavailable'
+      summary: Delete evidence by entity (not implemented)
+      tags:
+        - evidence
+        - handwritten
+      x-cost: expensive
+      x-handwritten: true
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:type
+        - path:id
+        - path:evidenceName
+        - query:repo
+        - query:project
+        - query:application
+      x-oracle-source: https://docs.jfrog.com/governance/reference/deleteevidencebyentity.md
+      x-tier: stub
+  /api/v1/evidence-by-id/{id}:
+    get:
+      description: Not implemented; answers 501. It would return one evidence record by its identifier.
+      operationId: getEvidenceById
+      parameters:
+        - description: Required path parameter. Identifier of the evidence, at most 64 characters.
+          in: path
+          name: id
+          required: true
+          schema:
+            maxLength: 64
+            type: string
+        - description: Optional query parameter. Comma-separated additional members to return, `predicates` and
+            `signatures`.
+          in: query
+          name: include
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Whether a revoked record is returned. Defaults to `false`. A value
+            that is not a boolean answers 400.
+          in: query
+          name: include_revoked
+          required: false
+          schema:
+            default: false
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceView'
+          description: Not returned.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The identifier or a query parameter is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No credentials or invalid credentials.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer an identifier that names no evidence the caller may read.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Always returned: the operation is not implemented.'
+      summary: Get evidence by id (not implemented)
+      tags:
+        - evidence
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getevidencebyid.md
+      x-tier: stub
+  /api/v1/evidence-search:
+    get:
+      description: Not implemented; answers 501. It would return one page of the evidence records that match the
+        subject filters.
+      operationId: searchEvidence
+      parameters:
+        - description: Optional query parameter. Key of the subject's repository. A search without it answers 400.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Path of the subject within the repository.
+          in: query
+          name: path
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. File name of the subject.
+          in: query
+          name: name
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. SHA-256 of the subject, in hexadecimal.
+          in: query
+          name: sha256
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Most records to return.
+          in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+        - description: Optional query parameter. Number of records to skip.
+          in: query
+          name: offset
+          required: false
+          schema:
+            type: integer
+        - description: Optional query parameter. Whether revoked evidence is returned too. Defaults to `false`. A
+            value that is not a boolean answers 400.
+          in: query
+          name: include_revoked
+          required: false
+          schema:
+            default: false
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceListResponse'
+          description: Not returned.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: A query parameter is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No credentials or invalid credentials.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Always returned: the operation is not implemented.'
+      summary: Search evidence (not implemented)
+      tags:
+        - evidence
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/searchevidence.md
+      x-pagination: offset
+      x-pagination-next: link
+      x-pagination-parameters:
+        position: offset
+        size: limit
+      x-tier: stub
+  /api/v1/evidence/prepare:
+    post:
+      description: Not implemented; answers 501. It would return the in-toto statement of an evidence for the
+        caller to sign, and the URL to post the signed envelope to. It stores nothing.
+      operationId: prepareEvidence
+      parameters:
+        - description: Optional query parameter. `true` adds the pre-authentication encoding to the answer.
+          in: query
+          name: include_pae
+          required: false
+          schema:
+            enum:
+              - "true"
+              - "false"
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrepareEvidenceRequest'
+        description: The predicate, its type and the subject.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreparedEvidence'
+          description: Not returned.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The body is not valid JSON of the request's shape.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No credentials or invalid credentials.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer a subject that does not exist.
+        "412":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned.
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request body is larger than the server accepts.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Always returned: the operation is not implemented.'
+      summary: Prepare evidence (not implemented)
+      tags:
+        - evidence
+      x-cost: expensive
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/prepareevidence.md
+      x-tier: stub
+  /api/v1/evidence/{selector}:
+    delete:
+      description: Not implemented; answers 501. It would revoke one evidence, keeping the document, its
+        attachments and its verification result, and hiding it from reads that do not ask for revoked evidence.
+      operationId: deleteEvidence
+      parameters:
+        - description: Required path parameter. Repository key, subject path and evidence file name, joined by `/`;
+            it spans several path segments.
+          in: path
+          name: selector
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Not returned. It would answer evidence that is now revoked, was already revoked, or does not
+            exist.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer a selector that is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No credentials or invalid credentials.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer a caller without Read and Delete on the subject.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Always returned: the operation is not implemented.'
+        "503":
+          $ref: '#/components/responses/RevocationUnavailable'
+      summary: Delete evidence (not implemented)
+      tags:
+        - evidence
+        - handwritten
+      x-cost: expensive
+      x-handwritten: true
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:selector
+      x-oracle-source: https://docs.jfrog.com/governance/reference/deleteevidence.md
+      x-tier: stub
+  /api/v1/subject/{subjectRepoPath}:
+    get:
+      description: Not implemented; answers 501. It would return the evidence of the subject at a repository path.
+      operationId: getEvidenceBySubject
+      parameters:
+        - description: Required path parameter. Repository key and path of the subject, joined by `/`; it spans
+            several path segments.
+          in: path
+          name: subjectRepoPath
+          required: true
+          schema:
+            type: string
+        - description: Optional query parameter. Comma-separated predicate categories; only evidence in one of them
+            is returned.
+          in: query
+          name: predicate_categories
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Comma-separated additional members to return, `predicates` and
+            `signatures`.
+          in: query
+          name: include
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Whether revoked evidence is returned too. Defaults to `false`. A
+            value that is not a boolean answers 400.
+          in: query
+          name: include_revoked
+          required: false
+          schema:
+            default: false
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceListResponse'
+          description: Not returned.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer an invalid path or query parameter.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No credentials or invalid credentials.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer a caller without Read on the subject.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Always returned: the operation is not implemented.'
+      summary: Get evidence by subject (not implemented)
+      tags:
+        - evidence
+        - handwritten
+      x-cost: ordinary
+      x-handwritten: true
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getevidencebysubject.md
+      x-pagination: complete
+      x-pagination-next: none
+      x-tier: stub
+    post:
+      description: Not implemented; answers 501. It would store a signed evidence document for the subject at a
+        repository path.
+      operationId: deployEvidence
+      parameters:
+        - description: Required path parameter. Repository key and path of the subject, joined by `/`; it spans
+            several path segments.
+          in: path
+          name: subjectRepoPath
+          required: true
+          schema:
+            type: string
+        - description: Optional query parameter. Identifier of the system that supplies the evidence.
+          in: query
+          name: providerId
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEvidenceRequest'
+        description: The signed evidence document.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceView'
+          description: Not returned.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer an invalid path, a malformed document, or a statement whose
+            subject digest is not the subject's.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No credentials or invalid credentials.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer a caller without Read and Annotate on the subject.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer a subject that does not exist.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned. It would answer a document the subject already holds, byte for byte, unrevoked.
+        "412":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned.
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request body is larger than the server accepts.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Always returned: the operation is not implemented.'
+      summary: Deploy evidence (not implemented)
+      tags:
+        - evidence
+        - handwritten
+      x-cost: expensive
+      x-handwritten: true
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:subjectRepoPath
+        - 'body:'
+      x-oracle-source: https://docs.jfrog.com/governance/reference/deployevidence.md
+      x-tier: stub
+  /api/v1/system/version:
+    get:
+      description: Returns the version of the evidence service as `major.minor.patch`, the version of the service
+        whose contract this API follows. Clients compare it with the least version a feature needs. No credentials
+        are required.
+      operationId: getEvidenceServiceVersion
+      responses:
+        "200":
+          content:
+            text/plain:
+              schema:
+                description: The version, such as `7.1791.0`.
+                type: string
+          description: The version.
+      summary: Get the evidence service version
+      tags:
+        - evidence
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: github.com/jfrog/jfrog-cli-evidence evidence/client/client_version.go (GetVersion); the
+        reference has no page for it

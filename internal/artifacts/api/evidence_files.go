@@ -1,0 +1,111 @@
+package api
+
+import (
+	"context"
+	"io"
+	"strings"
+
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+)
+
+// EvidenceFolder is the folder at the root of a local or federated
+// repository that the server keeps its evidence files in. Clients read it
+// with the ordinary path permissions; no client request writes, moves or
+// deletes it, and no search finds it. Only this folder at the root is
+// reserved: libs/.evidence is an ordinary path, and so is .Evidence.
+const EvidenceFolder = ".evidence"
+
+// IsEvidencePath reports whether path is the folder at the repository
+// root or anything below it. Slashes at either end are ignored.
+func IsEvidencePath(path string) bool {
+	path = strings.Trim(path, "/")
+	return path == EvidenceFolder || strings.HasPrefix(path, EvidenceFolder+"/")
+}
+
+// EvidenceSubject is a stored file evidence can be about, as
+// EvidenceFiles.Subject and Locate find it.
+type EvidenceSubject struct {
+	// Repository is the local or federated repository that holds the
+	// file: for Locate, the member of the virtual repository asked.
+	Repository string
+	Class      repo.Class
+	// Path is repository-relative, without a leading slash.
+	Path   string
+	SHA256 string
+	Size   int64
+}
+
+// EvidenceFile is a file below EvidenceFolder.
+type EvidenceFile struct {
+	Repository string
+	// Path is repository-relative and below EvidenceFolder, such as
+	// ".evidence/<a>/<b>/name.json".
+	Path string
+	// SHA256 names stored content when Content is nil. With Content it is
+	// optional and, when set, must be Content's.
+	SHA256 string
+	// Size is set by the port when it returns a file; Put ignores it.
+	Size int64
+	// Content, when not nil, is the file's bytes.
+	Content []byte
+	// Properties are the properties the file is created with.
+	Properties map[string][]string
+	// CreatedBy is recorded as the file's creator and last modifier.
+	CreatedBy string
+}
+
+// EvidenceFiles reads the files evidence is about and writes, reads and
+// removes the files below EvidenceFolder, for the evidence module. It is
+// the only writer of that folder (EvidenceGate refuses every client).
+//
+// Each call joins the transaction ctx carries. None checks a permission:
+// the evidence module does that first, on the member Locate returns, so a
+// caller that has not done so must not reach it.
+//
+// The writes are the server's own. They run no format hook, no include or
+// exclude pattern, no worker and no edge refusal, and never use the trash
+// can. They publish no artifact event, since a webhook or a worker must
+// not see a file no client uploaded; they do report to the ItemFeed, so
+// the other members of a federated repository receive the file.
+//
+// A repository that does not exist is kernel.ErrNotFound; one that is
+// neither local nor federated is kernel.ErrInvalid, except where Locate
+// resolves a virtual one. For Put, Open, SetProperties, Delete and
+// DeleteFolder a path outside EvidenceFolder is kernel.ErrInvalid.
+type EvidenceFiles interface {
+	// Subject returns the file at path of the repository. Nothing at path
+	// is kernel.ErrNotFound; a folder there, and a path inside
+	// EvidenceFolder, are kernel.ErrInvalid.
+	Subject(ctx context.Context, repository, path string) (EvidenceSubject, error)
+	// Locate is Subject, but resolves a virtual repository to the local or
+	// federated member that holds the file.
+	//
+	// The members are asked in the storage API's order, nested virtual
+	// repositories included, and the first local or federated member with
+	// a file at path gives the answer. A file only a remote member's
+	// cache holds is kernel.ErrInvalid; a file no member holds is
+	// kernel.ErrNotFound.
+	Locate(ctx context.Context, repository, path string) (EvidenceSubject, error)
+	// Put creates the file f.Path of f.Repository, with the folders above
+	// it, from f.Content or from the stored content f.SHA256 names. It is
+	// kernel.ErrConflict when anything is at the path: evidence files are
+	// never overwritten. Content the blob store does not hold, a SHA-256
+	// that is not Content's, and neither given, are kernel.ErrInvalid.
+	Put(ctx context.Context, f EvidenceFile) error
+	// Open returns the content of the file at path, which the caller
+	// closes. Nothing at path, or a folder, is kernel.ErrNotFound.
+	Open(ctx context.Context, repository, path string) (io.ReadCloser, error)
+	// SetProperties sets the named properties of an evidence file; an empty
+	// list removes one. It reports the change to the item feed.
+	//
+	// Nothing at path, or a folder, is kernel.ErrNotFound.
+	SetProperties(ctx context.Context, repository, path string, set map[string][]string) error
+	// Delete removes the file at path and releases its content. Nothing at
+	// path is not an error; a folder there is kernel.ErrConflict. The
+	// folders above it stay, as 7.x leaves them.
+	Delete(ctx context.Context, repository, path string) error
+	// DeleteFolder removes the folder at path, which may be EvidenceFolder
+	// itself, with everything below it. Nothing at path is not an error; a
+	// file there is kernel.ErrConflict.
+	DeleteFolder(ctx context.Context, repository, path string) error
+}
