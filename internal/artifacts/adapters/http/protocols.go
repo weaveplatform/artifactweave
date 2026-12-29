@@ -196,7 +196,7 @@ func Protocols(d Deps) []pkgroute.Protocol {
 		),
 		nimmodelhttp.Protocol(d.RemoteSources),
 		jetbrainspluginshttp.Protocol(d.RemoteSources),
-		golanghttp.Protocol(d.RemoteSources),
+		golanghttp.Protocol(golanghttp.Options{RemoteSources: d.RemoteSources, Format: d.FormatSettings.Go}),
 		npmhttp.Protocol(npmhttp.Options{
 			RemoteSources:  d.RemoteSources,
 			Accounts:       npmAccounts(d),

@@ -73,9 +73,9 @@ go mod download -json example.com/acme/greet@v1.0.0
 Classes outside **local, remote, virtual, federated** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
 
 - No comma/direct GOPROXY fallback is configured, so a public origin cannot silently satisfy this check.
-- The registry does not implement a public checksum database. Keep public checksum verification enabled and scope GONOSUMDB narrowly to private namespaces.
+- A virtual repository over a remote relays sum.golang.org, so the single GOPROXY entry also serves checksum verification; keep it enabled. A lookup sends the module's path and version to sum.golang.org, so set GONOSUMDB for private modules, scoped narrowly to their namespaces.
 - Read through a virtual Go repository over local, federated and administrator-configured remote members. Direct remote Go routes still answer 501. Publishing through the virtual uses its configured defaultDeploymentRepo; without one it answers 405.
-- Sumdb proxying and VCS-backed resolution belong to P28. This recipe does not qualify federated multi-node behavior.
+- VCS-backed resolution belongs to P28. This recipe does not qualify federated multi-node behavior.
 
 ## Verification sources
 
@@ -84,6 +84,7 @@ These are the pinned client definitions and executable evidence from which this 
 - Client pin: [go.mod](../../go.mod).
 - Client pin: [.github/actions/jfrog-cli/action.yml](../../.github/actions/jfrog-cli/action.yml).
 - Evidence: [test/acceptance/features/go.feature](../../test/acceptance/features/go.feature).
+- Evidence: [test/acceptance/features/go_sumdb.feature](../../test/acceptance/features/go_sumdb.feature).
 - Evidence: [test/acceptance/client_steps_test.go](../../test/acceptance/client_steps_test.go).
 - Evidence: [internal/access/core/authn/token.go](../../internal/access/core/authn/token.go).
 - Evidence: [test/acceptance/go_virtual_steps_test.go](../../test/acceptance/go_virtual_steps_test.go).

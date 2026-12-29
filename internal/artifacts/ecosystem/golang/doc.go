@@ -47,6 +47,9 @@
 //     reader of a remote Go repository, and GoResource, the trusted
 //     resource for a GOPROXY path, whose Validate refuses an incomplete or
 //     invalid body before it is cached (ErrGoResponse).
+//   - The checksum database a remote relays (Settings, SumDB): the paths it
+//     serves, each one's trusted resource, and the check of its URL
+//     (CheckSumDBURL).
 //
 // # Invariants
 //
@@ -56,6 +59,10 @@
 //   - Different content over a stored .zip or .mod is refused, whichever
 //     API carries it, because go.sum pins it (Republished); replacing one
 //     takes a delete first.
+//   - The checksum database is asked at its own host, without the remote's
+//     credentials, and its failures leave the remote's availability alone.
+//     Its answers' shape is checked, not their signature, which the go
+//     command checks.
 //   - Error texts reach the go command and the JFrog CLI, so they stay
 //     byte-identical.
 //
@@ -90,7 +97,8 @@
 // module-version list unions and member-bound Go resolution (#1544), and Go/JF
 // publication through the DDR (#1557). Native scenarios build a local module with
 // a private remote dependency through one virtual. This is separate from P13
-// peer federation and P35 coordination. See the virtual guide.
+// peer federation and P35 coordination. See the virtual guide. P23 relays the
+// checksum database (#2776).
 //
 // # Testing
 //
@@ -100,6 +108,8 @@
 //   - handler_test.go and cache_test.go: registration, admission,
 //     republishing, the package index, .info times, classification, store
 //     failures, and a remote repository's cache indexed alone.
+//   - sumdb_test.go: the checksum database's paths, body checks and
+//     upstream failures.
 //   - contract_test.go: the format contract suite (artifacts/core/formattest).
 //   - remote_test.go and remote_fault_test.go: GoSource through the real
 //     source service and remote cache policy against a fake upstream

@@ -186,7 +186,7 @@ Rooted at `<base>/api/go/<repo>`:
 | `GET /<module>/@v/<ver>.mod` | The `go.mod`; synthesise `module <path>` when absent. |
 | `GET /<module>/@v/<ver>.zip` | Entries prefixed `<module>@<ver>/`; at most 500 MiB, `go.mod` and `LICENSE` at most 16 MiB. |
 | `GET /<module>/@latest` | Optional; the same JSON as `.info`. |
-| `GET /sumdb/sum.golang.org/supported` | 200 means the proxy serves the checksum database and the client never goes direct; 404 or 410 sends the client to `sum.golang.org`. Then `/sumdb/sum.golang.org/lookup/<module>@<ver>`, `/latest`, `/tile/<H>/<L>/<K>[.p/<W>]`, `/tile/<H>/data/<K>[.p/<W>]`. Artifactory controls this with `artifactory.go.sumdb.enabled` and `artifactory.go.sumdb.url.override`. |
+| `GET /sumdb/sum.golang.org/supported` | 200 means the proxy serves the checksum database and the client never goes direct; 404 or 410 sends the client to `sum.golang.org`. Then `/sumdb/sum.golang.org/lookup/<module>@<ver>`, `/latest`, `/tile/<H>/<L>/<K>[.p/<W>]`, `/tile/<H>/data/<K>[.p/<W>]`. Artifactory controls this with `artifactory.go.sumdb.enabled` and `artifactory.go.sumdb.url.override`, artifactweave with `go.sumdb.enabled` and `go.sumdb.url` (decision [0035](decisions/0035-go-modules.md#the-checksum-database)). |
 
 Upper-case letters in module paths and versions are escaped as `!` followed by the
 lower-case letter. With a comma-separated `GOPROXY` list, 404 and 410 mean "try the next
