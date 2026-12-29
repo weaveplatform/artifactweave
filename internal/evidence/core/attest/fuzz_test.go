@@ -63,3 +63,38 @@ func FuzzParseStatement(f *testing.F) {
 		}
 	})
 }
+
+func FuzzParseBundle(f *testing.F) {
+	const media = `"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json"`
+	for _, s := range append(seeds,
+		`{`+media+`}`,
+		`{`+media+`,"verificationMaterial":{"publicKey":{"hint":"k"}},"dsseEnvelope":{"payload":"e30=",`+
+			`"payloadType":"application/vnd.in-toto+json","signatures":[{"sig":"AAAA"}]}}`,
+		`{`+media+`,"verificationMaterial":{"certificate":{"rawBytes":"AAAA"},"tlogEntries":[{"logIndex":"1"}]},`+
+			`"dsseEnvelope":{"payload":"e30=","payloadType":"application/vnd.in-toto+json","signatures":[{"sig":"AAAA"}]}}`,
+		`{`+media+`,"verificationMaterial":{"x509CertificateChain":{"certificates":[{}]}},"messageSignature":{}}`,
+	) {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		b, err := attest.ParseBundle(raw)
+		if err != nil {
+			if !errors.Is(err, kernel.ErrInvalid) {
+				t.Fatalf("error %v does not match kernel.ErrInvalid", err)
+			}
+			return
+		}
+		if !attest.IsBundle(raw) {
+			t.Fatal("parsed a bundle that IsBundle denies")
+		}
+		env := b.Envelope()
+		if env.PayloadType != attest.PayloadType || len(env.Payload) == 0 || len(env.Signatures) != 1 || len(env.Signatures[0].Sig) == 0 {
+			t.Fatalf("accepted a bundle without a payload type, payload or one signature: %+v", env)
+		}
+		// No root is configured, so nothing verifies; the call must not panic.
+		var none *attest.Roots
+		if _, err := none.Verify(b); !errors.Is(err, attest.ErrCertificate) {
+			t.Fatalf("Verify without roots = %v, want ErrCertificate", err)
+		}
+	})
+}

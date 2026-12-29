@@ -145,6 +145,8 @@ native_login:
   session_lifetime: 12h
 scim:
   sign_in_provider: saml:corp
+evidence:
+  trusted_root_file: /trust/sigstore-roots.jsonl
 distribution:
   edge_role: true
   site_name: edge-eu

@@ -127,6 +127,12 @@
 //
 // # Status
 //
+// P23 SIG-03 (#2766) reads evidence.trusted_root_file once, at start, with
+// the outbound TLS revocation lists (evidence_trust.go). A file that is
+// missing, empty or invalid stops the start with an error naming the key and
+// the line, and what had opened is closed again.
+// TestUnitEvidenceTrustRootStart covers it.
+//
 // API-01 (#2394) holds every error row of the status table to its
 // envelope and drives every flat operation through its generated client.
 //

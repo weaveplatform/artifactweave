@@ -164,6 +164,7 @@
       "envelope_test.go",
       "error_profiles_p8_test.go",
       "evidence_routes_test.go",
+      "evidence_trust_test.go",
       "federated_binaries_status_test.go",
       "federated_matrix_test.go",
       "federated_monitor_matrix_test.go",
