@@ -29,6 +29,11 @@
 //   - TestAccPypiRemoteFileETagIsItsSHA1 fails while a remote wheel answers
 //     with its upstream's ETag instead of its SHA-1, or matches it (issue
 //     1484).
+//   - TestAccPypiProvenanceRemote, TestAccPypiProvenanceVirtual,
+//     TestAccPypiProvenanceRead and TestAccPypiProvenanceCredentials fail
+//     while a file's provenance is not its upstream's bytes, comes from
+//     another member than the file, needs more than Read on the file, or
+//     takes the remote's credentials to another host (issue 2777).
 //
 // # References
 //
