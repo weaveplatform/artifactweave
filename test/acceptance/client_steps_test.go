@@ -99,7 +99,7 @@ func (w *world) registerClients(sc *godog.ScenarioContext) {
 		w.clientReachable,
 	)
 	sc.Step(`^(helm|terraform) is available$`, w.binaryAvailable)
-	sc.Step(`^I run (python|pip|twine|uv|poetry) "([^"]*)"$`, w.runPython)
+	sc.Step(`^I run (python|pip|twine|uv|poetry|pypi-attestations) "([^"]*)"$`, w.runPython)
 	sc.Step(`^I run jf Python "([^"]*)"$`, w.runJFPython)
 	sc.Step(`^I run dotnet "([^"]*)"$`, w.runDotnet)
 	sc.Step(`^I run helm "([^"]*)"$`, w.runHelm)
@@ -354,9 +354,9 @@ func (w *world) binaryAvailable(client string) error {
 	return nil
 }
 
-// runPython runs python, pip, twine, uv or poetry in the pinned Python image. HOME
-// is the scenario's files, so pip.conf, .pypirc, uv.toml and poetry's
-// config.toml come from there, and pip, finding the image's site-packages
+// runPython runs python, pip, twine, uv, poetry or pypi-attestations in the
+// pinned Python image. HOME is the scenario's files, so pip.conf, .pypirc,
+// uv.toml and poetry's config.toml come from there, and pip, finding the image's site-packages
 // read-only, installs into them as a user. The null keyring stops twine and
 // poetry asking a keyring for passwords, which the image has no backend to
 // answer.

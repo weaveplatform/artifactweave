@@ -872,8 +872,9 @@ retains authoritative HTML/JSON indexes and Warehouse metadata, rewrites distrib
 links per request and validates wheel/sdist bytes, metadata sidecars and advertised
 signatures. Real pip and uv install wheels and sdists cold and from the offline server
 cache with client caches disabled. Permission, integrity, malformed-body and credential
-origin tests protect admission and delivery. P28 XML-RPC and P23 attestations remain
-assigned; controlled fixtures do not change ADR0037 or P19 vendor-capture status.
+origin tests protect admission and delivery. Provenance passes through
+remotes and virtuals (#2777). P28 XML-RPC remains assigned; controlled fixtures do not
+change ADR0037 or P19 vendor-capture status.
 
 **Registry adapter checkpoint (#623 to #624).** [Docker/OCI/Helm OCI remotes](../operations/registry-remote.md)
 now perform scoped upstream challenge authentication, byte-preserving verified
