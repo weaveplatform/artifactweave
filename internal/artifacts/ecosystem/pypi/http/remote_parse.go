@@ -33,9 +33,16 @@ type remoteFile struct {
 	metadata                              map[string]string
 	hasCoreMetadata                       bool
 	attrs                                 map[string]string
+	// provenance is the upstream URL of the file's provenance document, or
+	// "", and provenanceLink the link this server's page gives for it
+	// (advertiseProvenance).
+	provenance, provenanceLink string
 }
 type remoteIndex struct {
-	doc      remoteDoc
+	doc remoteDoc
+	// version is the simple API version the page declares, or "" for an
+	// HTML page without one.
+	version  string
 	files    []remoteFile
 	projects []string
 }
@@ -83,6 +90,7 @@ func parseIndexJSON(b []byte, base, name string) (remoteIndex, error) {
 		!validSimpleAPIVersion(version) {
 		return out, remoteError()
 	}
+	out.version = version
 	if name == "" {
 		var projects []struct {
 			Name string `json:"name"`
@@ -131,6 +139,7 @@ func parseJSONFile(d remoteDoc, base, name string) (remoteFile, error) {
 		return remoteFile{}, err
 	}
 	f.doc = d
+	f.provenance = jsonProvenance(base, d["provenance"])
 	if raw, ok := d["gpg-sig"]; ok {
 		var advertised bool
 		if string(raw) == "null" || json.Unmarshal(raw, &advertised) != nil {
@@ -223,6 +232,7 @@ func parseIndexHTML(b []byte, base, name string) (remoteIndex, error) {
 			if !errors.Is(z.Err(), io.EOF) || !seenHTML || anchor != nil {
 				return out, remoteError()
 			}
+			out.version = version
 			return out, uniqueFiles(out.files)
 		case htmlparse.StartTagToken, htmlparse.SelfClosingTagToken:
 			t := z.Token()
@@ -316,6 +326,7 @@ func parseHTMLFile(base, name, label string, attrs map[string]string) (remoteFil
 		return f, err
 	}
 	f.attrs = attrs
+	f.provenance = provenanceTarget(base, attrs["data-provenance"])
 	if v, ok := attrs["data-gpg-sig"]; ok && v != "true" && v != "false" {
 		return f, remoteError()
 	}
@@ -459,13 +470,13 @@ func uniqueFiles(files []remoteFile) error {
 	return nil
 }
 
-func remoteHTML(files []remoteFile, base string, core bool) []byte {
-	return renderRemoteHTML(files, base, core, false)
+func remoteHTML(index remoteIndex, files []remoteFile, base string, core bool) []byte {
+	return renderRemoteHTML(index, files, base, core, false)
 }
 
-func renderRemoteHTML(files []remoteFile, base string, core, internal bool) []byte {
+func renderRemoteHTML(index remoteIndex, files []remoteFile, base string, core, internal bool) []byte {
 	var b strings.Builder
-	b.WriteString(pageHead)
+	b.WriteString(versionedPageHead(provenanceVersion(files, index.version)))
 	for _, f := range files {
 		b.WriteString(
 			`<a href="` + html.EscapeString(
@@ -494,6 +505,9 @@ func renderRemoteHTML(files []remoteFile, base string, core, internal bool) []by
 					v,
 				) + `"`,
 			)
+		}
+		if f.provenanceLink != "" {
+			b.WriteString(` data-provenance="` + html.EscapeString(f.provenanceLink) + `"`)
 		}
 		if internal {
 			b.WriteString(` rel="internal"`)

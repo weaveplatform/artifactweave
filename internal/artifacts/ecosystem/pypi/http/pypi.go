@@ -67,7 +67,8 @@ type handler struct {
 	sources *source.Service
 }
 
-// read dispatches JSON metadata, simple index pages, files and wheel metadata.
+// read dispatches JSON metadata, simple index pages, provenance documents,
+// files and wheel metadata.
 func (h handler) read(w http.ResponseWriter, r *http.Request) {
 	p, err := pkgroute.ParsePath(pkgroute.RequestFrom(r).Rest)
 	if err != nil {
@@ -87,6 +88,10 @@ func (h handler) read(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(p.Segments) > 0 && p.Segments[0] == "simple" {
 		h.simple(w, r, p)
+		return
+	}
+	if f, ok := provenanceRequest(p); ok {
+		h.provenance(w, r, f)
 		return
 	}
 	h.download(w, r, p)

@@ -48,7 +48,7 @@
 //     JSON pages built from the package index, with what the caller may not
 //     read left out; for a remote repository, the upstream pages with the
 //     distribution links rewritten to this server and their hashes kept,
-//     and checked distributions.
+//     checked distributions, and the upstream's provenance documents.
 //
 // # Invariants
 //
@@ -61,7 +61,12 @@
 //     A remote's files are checked at their upstream paths, which for
 //     PyPI.org hold the file's hash, and a download's read of the page
 //     checks the blackout alone. A pattern on one file refuses only the
-//     file and leaves it listed.
+//     file and leaves it listed. A provenance document takes its file's
+//     check.
+//   - A page names a file's provenance only by an absolute link on this
+//     server, and is byte for byte unchanged when no file has any. A virtual
+//     repository serves the document of the member that supplies the file
+//     and never a later member's, which may be about other bytes.
 //   - The HTML pages are byte-exact: the goldens under testdata keep eol=lf
 //     (.gitattributes) so they compare the same on every platform.
 //   - Uploads to a remote repository are refused, and statuses and error
@@ -71,7 +76,8 @@
 //
 //   - Decision 0037: docs/research/decisions/0037-pypi.md ("Routes", "The
 //     simple index", "Core metadata files (PEP 658)", "Downloads and
-//     deploys", "Upload", "The JSON API", "P9 shared retrieval contract").
+//     deploys", "Upload", "The JSON API", "P9 shared retrieval contract",
+//     "P23 provenance from remotes").
 //   - Decision 0032: docs/research/decisions/0032-package-format-handlers.md
 //     (the router kit).
 //   - docs/operations/pypi-remote.md (remote repositories).
@@ -104,6 +110,9 @@
 // while storing the canonical representation (#1670).
 // See docs/operations/virtual-repositories.md for family evidence and limits.
 //
+// P23 passes on a remote's provenance documents (#2777); P28 owns those
+// uploaded to a local repository.
+//
 // # Testing
 //
 //   - simple_test.go, json_test.go, download_test.go and upload_test.go:
@@ -111,6 +120,8 @@
 //   - remote_test.go, remote_parse_test.go, remote_archive_test.go and
 //     remote_cached_hash_test.go: remote pages, metadata, archives and
 //     cached hashes.
+//   - provenance_test.go and provenance_unit_test.go: provenance links, the
+//     page version they need and the documents.
 //   - policy_test.go: the download policy on local and remote pages, the
 //     JSON API, files and core metadata.
 //   - fault_test.go: store faults.

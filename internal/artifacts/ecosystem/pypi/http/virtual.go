@@ -216,11 +216,12 @@ func (h handler) virtualProject(w http.ResponseWriter, r *http.Request, name str
 	if !h.revalidateVirtual(w, r, checks) {
 		return
 	}
+	advertiseProvenance(files, repoBase(r))
 	if h.json(r) {
 		writePage(w, r, jsonType, true, remoteProjectJSON(remoteIndex{}, files, name, "../..", h.format.CoreMetadata))
 		return
 	}
-	writePage(w, r, htmlType, true, renderRemoteHTML(files, "../..", h.format.CoreMetadata, true))
+	writePage(w, r, htmlType, true, renderRemoteHTML(remoteIndex{}, files, "../..", h.format.CoreMetadata, true))
 }
 
 func (h handler) memberProjects(r *http.Request, v repo.Config) ([]string, []func(context.Context) error, error) {

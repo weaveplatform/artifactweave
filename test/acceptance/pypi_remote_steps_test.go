@@ -22,6 +22,7 @@ func (w *world) registerRemotePyPI(sc *godog.ScenarioContext) {
 		return w.startWith("ARTIFACTWEAVE_PYPI_SIMPLE_JSON=" + json)
 	})
 	sc.Step(`^a Python upstream serves a wheel and sdist in "([^"]*)"$`, w.pythonUpstream)
+	w.registerPyPIProvenance(sc)
 	sc.Step(
 		`^I install the remote Python packages with "([^"]*)" into "([^"]*)"$`,
 		w.installRemotePython,
