@@ -403,6 +403,16 @@ var generatedRoutes = map[string]bool{
 	"POST /artifactory/api/system/encrypt": true,
 	"POST /artifactory/api/system/decrypt": true,
 
+	"POST /artifactory/api/v2/repositories/{repoName}/keyPairs":                 true,
+	"POST /artifactory/api/v2/repositories/{repoName}/keyPairs/primary":         true,
+	"POST /artifactory/api/v2/repositories/{repoName}/keyPairs/secondary":       true,
+	"POST /artifactory/api/v2/repositories/{repoName}/keyPairs/promote":         true,
+	"DELETE /artifactory/api/v2/repositories/{repoName}/keyPairs/primary":       true,
+	"DELETE /artifactory/api/v2/repositories/{repoName}/keyPairs/secondary":     true,
+	"DELETE /artifactory/api/v2/repositories/{repoName}/keyPairs/{keyName}":     true,
+	"GET /artifactory/api/v2/repositories/{repoName}/keyPairs/primary/public":   true,
+	"GET /artifactory/api/v2/repositories/{repoName}/keyPairs/secondary/public": true,
+
 	"GET /access/api/v1/environments":                                         true,
 	"POST /access/api/v1/environments":                                        true,
 	"DELETE /access/api/v1/environments/{environmentName}":                    true,

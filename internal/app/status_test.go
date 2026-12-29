@@ -126,6 +126,7 @@ func statusTable() []statusCase {
 		legacyArchiveRunStatusRows(),
 		smartArchiveRunStatusRows(),
 		projectRepositoryStatusRows(),
+		repositoryKeyPairStatusRows(),
 		keypairStatusRows(),
 		trustedKeyStatusRows(),
 		gpgStatusRows(),
