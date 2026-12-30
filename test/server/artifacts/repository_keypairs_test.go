@@ -28,7 +28,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/terraform/terraformtest"
-	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
@@ -59,15 +58,17 @@ type keyPairWorld struct {
 // askedReindexes is a router's store that keeps the key of each reindex
 // asked for. The queue itself cannot tell: the runtime's own workers poll
 // the same table, and one that takes an item right after the request
-// leaves none to find.
+// leaves none to find. It embeds the store itself and not its
+// interface, since the product also asks a store for methods, such as InTx,
+// that the interface does not name.
 type askedReindexes struct {
-	app.RouterStore
+	*support.AccessArtifactsSQLStore
 	mu   sync.Mutex
 	keys map[string]bool
 }
 
 func (s *askedReindexes) WorkQueue() work.WorkQueue {
-	return askedQueue{WorkQueue: s.RouterStore.WorkQueue(), store: s}
+	return askedQueue{WorkQueue: s.AccessArtifactsSQLStore.WorkQueue(), store: s}
 }
 
 func (s *askedReindexes) has(key string) bool {
@@ -129,7 +130,7 @@ func newKeyPairWorld(t *testing.T, backend string, tune ...func(*Config)) *keyPa
 	if _, err := w.rt.Store.Events().RegisterConsumer(ctx, origin, "proof"); err != nil {
 		t.Fatal(err)
 	}
-	w.asked = &askedReindexes{RouterStore: w.rt.Store, keys: map[string]bool{}}
+	w.asked = &askedReindexes{AccessArtifactsSQLStore: w.rt.Store, keys: map[string]bool{}}
 	c := Config{
 		Store: w.asked, Blobs: w.rt.Blobs, Auth: w.rt.Auth, Tokens: w.rt.Tokens, Keys: w.rt.Keys,
 		Logger: slog.New(slog.NewJSONHandler(&w.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
