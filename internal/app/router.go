@@ -75,6 +75,7 @@ import (
 	configapi "github.com/weaveplatform/artifactweave/internal/configuration/api"
 	"github.com/weaveplatform/artifactweave/internal/evidence"
 	evidencehttp "github.com/weaveplatform/artifactweave/internal/evidence/adapters/http"
+	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/verify"
 	"github.com/weaveplatform/artifactweave/internal/federation"
@@ -82,6 +83,7 @@ import (
 	federationpeer "github.com/weaveplatform/artifactweave/internal/federation/adapters/peer"
 	federationapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/pairing"
+	"github.com/weaveplatform/artifactweave/internal/gateway/onemodel"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/notifications"
 	notificationshttp "github.com/weaveplatform/artifactweave/internal/notifications/adapters/http"
@@ -97,6 +99,7 @@ import (
 	eventgen "github.com/weaveplatform/artifactweave/internal/platform/gen/event"
 	evidencegen "github.com/weaveplatform/artifactweave/internal/platform/gen/evidence"
 	gridgen "github.com/weaveplatform/artifactweave/internal/platform/gen/grid"
+	onemodelgen "github.com/weaveplatform/artifactweave/internal/platform/gen/onemodel"
 	"github.com/weaveplatform/artifactweave/internal/platform/gen/operations"
 	peergen "github.com/weaveplatform/artifactweave/internal/platform/gen/peer"
 	pfedgen "github.com/weaveplatform/artifactweave/internal/platform/gen/pfed"
@@ -833,7 +836,8 @@ func routerLogger(cfg RouterConfig, name string) *slog.Logger {
 // NewRouter returns the handler for every JFrog path prefix over cfg:
 // /artifactory, /access, /event, /router, /jfconnect and /v2; /distribution,
 // /worker, /pfed and /grid, whose specified operations answer 501 until they
-// are built; artifactweave's own peer API under /artifactweave/peer/v1, whose
+// are built; /evidence and /onemodel, the evidence queries over GraphQL;
+// artifactweave's own peer API under /artifactweave/peer/v1, whose
 // operations answer 501 likewise; and the products artifactweave does not implement, which answer
 // 501 naming the product (Mission Control 404). Flat CRUD families come from
 // the generated strict servers, and the item paths, protocols and other
@@ -1302,6 +1306,13 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				ErrorHandlerFunc: middleware.BindingError(http.StatusBadRequest),
 			},
 		)
+		// The gateway is not a strict server: it may import no generated
+		// package (decision 0044), and writes the GraphQL response itself.
+		onemodelgen.HandlerWithOptions(oneModel(cfg), onemodelgen.ChiServerOptions{
+			BaseURL:          "/onemodel",
+			BaseRouter:       g,
+			ErrorHandlerFunc: middleware.BindingError(http.StatusBadRequest),
+		})
 		// artifactweave's own peer protocol (decision 0021), beside the
 		// JFrog prefixes and outside the parity oracle; peerGuard verifies
 		// every request first. Every operation is served: /pair and
@@ -1360,6 +1371,7 @@ func metricsService(r *http.Request) string {
 		"lifecycle",
 		"apptrust",
 		"evidence",
+		"onemodel",
 		"mc",
 		"v2",
 		".well-known",
@@ -1731,6 +1743,9 @@ var errorProfileRules = []httpkit.ProfileRule{
 	// Evidence errors carry a message and no status (research 46, "REST
 	// reads"); jf prints the body.
 	{Match: pathPrefix("/evidence/"), Profile: apierror.ProfileEvidence},
+	// OneModel names the status in words (its reference's 400 and 401); a
+	// GraphQL error is a 200 and never reaches a profile.
+	{Match: pathPrefix("/onemodel/"), Profile: apierror.ProfileOneModel},
 	// The peer API takes the same flat envelope as /grid: a symbolic code
 	// that peers branch on, which /pfed's integer code would only repeat
 	// from the status. The spec's ErrorResponse records it.
@@ -2028,6 +2043,22 @@ func evidenceAPI(cfg RouterConfig) evidencehttp.EvidenceAPI {
 	return *cfg.Evidence.HTTP()
 }
 
+// oneModel returns the GraphQL gateway over the evidence module's reads
+// and the trusted keys. Without the module it answers 501.
+func oneModel(cfg RouterConfig) onemodel.Gateway {
+	var reader evidenceapi.Reader
+	if cfg.Evidence != nil {
+		reader = cfg.Evidence.API().Reader
+	}
+	// Only when set: a nil contract in the interface would not be nil to
+	// the gateway.
+	var keys onemodel.PublicKeys
+	if cfg.Access.TrustedKeys != nil {
+		keys = cfg.Access.TrustedKeys
+	}
+	return onemodel.New(reader, keys)
+}
+
 // evidenceStubs keeps the generated 501 for the Evidence operations later
 // P23 tickets serve; its extra depth lets EvidenceAPI's handlers win
 // promotion.
@@ -2312,6 +2343,7 @@ var (
 	_ pfedgen.StrictServerInterface         = pfedService{}
 	_ gridgen.StrictServerInterface         = gridService{}
 	_ evidencegen.StrictServerInterface     = evidenceService{}
+	_ onemodelgen.ServerInterface           = onemodel.Gateway{}
 	_ peergen.StrictServerInterface         = peerService{}
 )
 

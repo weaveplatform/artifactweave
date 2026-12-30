@@ -1,0 +1,122 @@
+# The GraphQL operation. Its schema is internal/gateway/onemodel/schema.graphql, which the
+# server also answers by introspection.
+components:
+  schemas:
+    GraphQLError:
+      type: object
+      description: One error of a GraphQL response.
+      required: [message]
+      properties:
+        message:
+          type: string
+          description: Required within this object. Human readable explanation. `internal error` stands for a failure
+            of the server, whose cause is only logged.
+        locations:
+          type: array
+          description: Optional within this object. The places in the query the error is about.
+          items:
+            type: object
+            description: One place in the query.
+            required: [line, column]
+            properties:
+              line:
+                type: integer
+                description: Required within this object. Line of the query, counted from 1.
+              column:
+                type: integer
+                description: Required within this object. Column of the line, counted from 1.
+        path:
+          type: array
+          description: Optional within this object. The response names and list positions that lead to the field that
+            failed. Absent for a query that is not valid.
+          items:
+            description: A response name, or a position in a list counted from 0.
+        extensions:
+          type: object
+          description: Optional within this object. `serviceName` names the service that failed, and `code` is
+            `INVALID_INPUT` or `ACCESS_DENIED` for a refusal. Absent for a query that is not valid.
+          additionalProperties: true
+    GraphQLRequest:
+      type: object
+      description: One GraphQL request.
+      required: [query]
+      properties:
+        query:
+          type: string
+          description: Required within this object. The GraphQL document to execute. At most 65536 bytes.
+        operationName:
+          type: [string, "null"]
+          description: Optional within this object. The operation to execute; required when the document holds more
+            than one.
+        variables:
+          type: [object, "null"]
+          description: Optional within this object. The values of the operation's variables, by name.
+          additionalProperties: true
+        extensions:
+          type: [object, "null"]
+          description: Optional within this object. Protocol extensions. Accepted and ignored.
+          additionalProperties: true
+    GraphQLResponse:
+      type: object
+      description: The result of a GraphQL request. It holds `data`, `errors` or both.
+      properties:
+        data:
+          type: [object, "null"]
+          description: Optional within this object. The selected fields. `null` when an error reached a field that
+            cannot be null, and absent when the query is not valid.
+          additionalProperties: true
+        errors:
+          type: array
+          description: Optional within this object. The errors met; absent when there are none.
+          items:
+            $ref: '#/components/schemas/GraphQLError'
+        extensions:
+          type: object
+          description: Optional within this object. Never sent.
+          additionalProperties: true
+paths:
+  /api/v1/graphql:
+    post:
+      operationId: querySupergraph
+      summary: Execute a GraphQL query
+      description: Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then
+        lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, and
+        introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the
+        evidence of the subjects they may read; a record they may not read is answered as one that does not exist.
+        There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an
+        error.
+      tags: [onemodel]
+      x-idempotency: safe
+      x-cost: expensive
+      x-oracle-source: https://docs.jfrog.com/integrations/reference/querysupergraph.md
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GraphQLRequest'
+      responses:
+        "200":
+          description: The result, which may hold errors.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphQLResponse'
+        "400":
+          description: The body is not a JSON object with a string `query`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "401":
+          description: No credentials or invalid credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "413":
+          description: The body exceeds 1 MiB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"mime"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -136,6 +137,15 @@ var envelopeShapes = map[apierror.Profile]func(map[string]any, int) error{
 		field{name: "code", check: str},
 		field{name: "message", check: str},
 		field{name: "details", optional: true, check: anything},
+	),
+	apierror.ProfileOneModel: object(
+		field{name: "code", check: func(v any, status int) error {
+			if v != http.StatusText(status) {
+				return fmt.Errorf("code %v, want %q", v, http.StatusText(status))
+			}
+			return nil
+		}},
+		field{name: "message", check: nonEmpty},
 	),
 	apierror.ProfileAPM:           problemShape,
 	apierror.ProfileSwiftRegistry: problemShape,

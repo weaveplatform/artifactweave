@@ -320,6 +320,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"internal/configuration/adapters/http",
 		"internal/evidence/adapters/http",
 		"internal/federation/adapters/http",
+		"internal/gateway/onemodel",
 		"internal/notifications/adapters/http",
 		"internal/operations/adapters/http",
 		"internal/releases/adapters/http",
@@ -359,6 +360,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"SmartArchiveRunsAPI":  "artifactory",
 		"ArchiveRestoreAPI":    "artifactory",
 		"EvidenceAPI":          "evidence",
+		"Gateway":              "onemodel",
 		"GridAPI":              "grid",
 		"PfedAPI":              "pfed",
 		"AccessFederationAPI":  "access",
@@ -649,6 +651,7 @@ func apiReviewPolicy(e *apiReviewOperation) {
 	if served {
 		apiReviewSCIM(e)
 		apiReviewEvidenceBySubject(e)
+		apiReviewGraphQL(e)
 	}
 	if served && e.OperationID == "reorderLdapSettings" {
 		e.Effects = "validate and save the complete LDAP connection order in one guarded transaction; login and group synchronization use the committed order"
@@ -747,6 +750,19 @@ func apiReviewEvidenceBySubject(e *apiReviewOperation) {
 			"and nothing stored twice"
 		e.Admission += "; request body bounded by the 16 MiB evidence limit, not the management limit"
 	}
+}
+
+// apiReviewGraphQL states what the GraphQL query does (#2778): a POST that
+// writes nothing, which the generic row would call a change, and whose
+// cost the query chooses within the gateway's limits.
+func apiReviewGraphQL(e *apiReviewOperation) {
+	if e.OperationID != "querySupergraph" {
+		return
+	}
+	e.Effects = "read of the evidence records and of what each subject's path holds now; of the signed documents, the trusted keys " +
+		"and a count of every matching record only when the query selects them; no write, cache, statistics or upstream request"
+	e.Admission += "; credentials required also where anonymous access is on; request body bounded at 1 MiB, the query at 64 KiB, " +
+		"fifteen fields deep and 500 selections"
 }
 
 // apiReviewSCIM states what a SCIM write of one user does beyond the
@@ -1611,6 +1627,18 @@ func apiReviewPersistence(path string) (string, string, []string) {
 			"internal/evidence/adapters/sql/migrations/postgres/0002_evidence_search.sql",
 			"internal/artifacts/core/item/evidence.go",
 			"test/server/evidence/search_test.go",
+		}
+	}
+	if path == "/onemodel/api/v1/graphql" {
+		return "evidence-graphql", "connections of at most 100 edges, the default, continued after an edge's cursor: keyset pages of the " +
+			"store filtered by the caller's Read on the subject and by its current content; one read of a page's signed documents and one " +
+			"lookup for each of its key aliases; a subject's own connection searches once for each record and cannot be nested; totalCount " +
+			"reads every matching record", []string{
+			"internal/gateway/onemodel/gateway.go",
+			"internal/gateway/onemodel/evidence.go",
+			"internal/evidence/core/reader/reader.go",
+			"internal/evidence/adapters/sql/records.go",
+			"test/server/evidence/onemodel_test.go",
 		}
 	}
 	if path == "/evidence/api/v1/evidence/prepare" {

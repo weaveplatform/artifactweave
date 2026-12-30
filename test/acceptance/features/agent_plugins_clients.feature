@@ -2,23 +2,43 @@
 Feature: JFrog CLI installs and updates Agent Plugins from a local repository
   The pinned JFrog CLI resolves the repository's marketplace, downloads the
   ZIP and installs Cursor and VS Code plugin bytes in an isolated home
-  directory.
+  directory. It signs evidence about each plugin it publishes, and without
+  a terminal it installs no plugin whose evidence it cannot verify.
 
-  Scenario: install v1, publish v2 and update Cursor
+  Background:
     Given the registry is running
     And the JFrog CLI is available
-    And the JFrog CLI runs with "JFROG_AGENT_PLUGINS_DISABLE_QUIET_FAILURE" set to "true"
+    # The scenario's directory, {dir}, exists once a file is written to it.
+    And a file "home/.keep" with content:
+      """
+      isolated CLI home
+      """
+    And the JFrog CLI runs with "HOME" set to "{dir}/home"
+    # Evidence commands refuse a server configured with a password, which at
+    # publish is only a warning.
+    When I POST "/access/api/v1/tokens" as admin with body:
+      """
+      {"expires_in":3600}
+      """
+    Then the response status is 200
+    And I keep the JSON field "access_token" of the response as "admin-token"
+    When I run jf "config add aw --url {platform} --artifactory-url {url} --access-token {admin-token} --interactive=false"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+    # A failed upload of the public key is only a warning.
+    When I run jf "evd generate-key-pair --key-alias package-signer --upload-public-key=true --key-file-path {dir}/keys --key-file-name evidence"
+    Then the command succeeds
+    When I GET "/artifactory/api/security/keys/trusted" as admin
+    Then the response status is 200
+    And the JSON field "keys.0.alias" equals "package-signer"
+
+  Scenario: install v1, publish v2 and update Cursor
     When I PUT "/artifactory/api/repositories/plugins-clients" as admin with body:
       """
       {"rclass":"local","packageType":"agentplugins"}
       """
     Then the response status is 200
-    Given a file "home/.keep" with content:
-      """
-      isolated CLI home
-      """
-    And the JFrog CLI runs with "HOME" set to "{dir}/home"
-    And a file "plugin/.cursor-plugin/plugin.json" with content:
+    Given a file "plugin/.cursor-plugin/plugin.json" with content:
       """
       {"name":"hello-plugin","version":"1.0.0","description":"Cursor example"}
       """
@@ -26,12 +46,14 @@ Feature: JFrog CLI installs and updates Agent Plugins from a local repository
       """
       version one
       """
-    When I run jf "config add aw --url {platform} --artifactory-url {url} --user admin --password {password} --interactive=false"
+    When I run jf "agent plugins publish plugin --repo plugins-clients --version 1.0.0 --signing-key {dir}/keys/evidence.key --key-alias package-signer"
     Then the command succeeds
     And the server answered no request with 500 since the last command
-    When I run jf "agent plugins publish plugin --repo plugins-clients --version 1.0.0"
-    Then the command succeeds
-    And the server answered no request with 500 since the last command
+    When I GET "/evidence/api/v1/subject/plugins-clients/hello-plugin/1.0.0/hello-plugin-1.0.0.zip" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    And the JSON field "evidence.0.verified" equals "true"
+    And the JSON field "evidence.0.predicate_type" equals "https://jfrog.com/evidence/publish-attestation/v1"
     When I run jf "agent plugins install hello-plugin --harness cursor --repo plugins-clients --version 1.0.0"
     Then the command succeeds
     And the server answered no request with 500 since the last command
@@ -55,9 +77,14 @@ Feature: JFrog CLI installs and updates Agent Plugins from a local repository
       """
       version two
       """
-    When I run jf "agent plugins publish plugin --repo plugins-clients --version 2.0.0"
+    When I run jf "agent plugins publish plugin --repo plugins-clients --version 2.0.0 --signing-key {dir}/keys/evidence.key --key-alias package-signer"
     Then the command succeeds
     And the server answered no request with 500 since the last command
+    When I GET "/evidence/api/v1/subject/plugins-clients/hello-plugin/2.0.0/hello-plugin-2.0.0.zip" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    And the JSON field "evidence.0.verified" equals "true"
+    And the JSON field "evidence.0.predicate_type" equals "https://jfrog.com/evidence/publish-attestation/v1"
     When I run jf "agent plugins update --slug hello-plugin --harness cursor --repo plugins-clients"
     Then the command succeeds
     And the server answered no request with 500 since the last command
@@ -70,8 +97,6 @@ Feature: JFrog CLI installs and updates Agent Plugins from a local repository
     And the JSON field "plugins.0.version" equals "2.0.0"
 
   Scenario: Claude marketplace and ZIP enforce credentials and token expiry
-    Given the registry is running
-    And the JFrog CLI is available
     When I PUT "/artifactory/api/repositories/plugins-claude" as admin with body:
       """
       {"rclass":"local","packageType":"agentplugins"}
@@ -81,12 +106,14 @@ Feature: JFrog CLI installs and updates Agent Plugins from a local repository
       """
       {"name":"hello-claude","version":"1.0.0","description":"Claude example"}
       """
-    When I run jf "config add aw --url {platform} --artifactory-url {url} --user admin --password {password} --interactive=false"
+    When I run jf "agent plugins publish claude --repo plugins-claude --version 1.0.0 --signing-key {dir}/keys/evidence.key --key-alias package-signer"
     Then the command succeeds
     And the server answered no request with 500 since the last command
-    When I run jf "agent plugins publish claude --repo plugins-claude --version 1.0.0"
-    Then the command succeeds
-    And the server answered no request with 500 since the last command
+    When I GET "/evidence/api/v1/subject/plugins-claude/hello-claude/1.0.0/hello-claude-1.0.0.zip" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    And the JSON field "evidence.0.verified" equals "true"
+    And the JSON field "evidence.0.predicate_type" equals "https://jfrog.com/evidence/publish-attestation/v1"
     When I GET "/artifactory/plugins-claude/claude-marketplace.json" as admin
     Then the response status is 200
     And the JSON field "plugins.0.source.source" equals "url"
@@ -120,20 +147,12 @@ Feature: JFrog CLI installs and updates Agent Plugins from a local repository
     Then the response status is 401
 
   Scenario: path identity remains authoritative when an uploaded archive disagrees
-    Given the registry is running
-    And the JFrog CLI is available
-    And the JFrog CLI runs with "JFROG_AGENT_PLUGINS_DISABLE_QUIET_FAILURE" set to "true"
     When I PUT "/artifactory/api/repositories/plugins-mismatch" as admin with body:
       """
       {"rclass":"local","packageType":"agentplugins"}
       """
     Then the response status is 200
-    Given a file "home/.keep" with content:
-      """
-      isolated CLI home
-      """
-    And the JFrog CLI runs with "HOME" set to "{dir}/home"
-    And a file "mismatch/.cursor-plugin/plugin.json" with content:
+    Given a file "mismatch/.cursor-plugin/plugin.json" with content:
       """
       {"name":"manifest-lie","version":"99.0.0","description":"Path wins"}
       """
@@ -144,9 +163,18 @@ Feature: JFrog CLI installs and updates Agent Plugins from a local repository
     Then the response status is 200
     And the JSON field "plugins.0.name" equals "hello-plugin"
     And the JSON field "plugins.0.version" equals "1.0.0"
-    When I run jf "config add aw --url {platform} --artifactory-url {url} --user admin --password {password} --interactive=false"
+    Given a file "predicate.json" with content:
+      """
+      {"approved": true}
+      """
+    When I run jf "evd create --predicate {dir}/predicate.json --predicate-type https://example.test/approval/v1 --subject-repo-path plugins-mismatch/hello-plugin/1.0.0/hello-plugin-1.0.0.zip --key {dir}/keys/evidence.key --key-alias package-signer"
     Then the command succeeds
     And the server answered no request with 500 since the last command
+    When I GET "/evidence/api/v1/subject/plugins-mismatch/hello-plugin/1.0.0/hello-plugin-1.0.0.zip" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    And the JSON field "evidence.0.verified" equals "true"
+    And the JSON field "evidence.0.predicate_type" equals "https://example.test/approval/v1"
     When I run jf "agent plugins install hello-plugin --harness cursor --repo plugins-mismatch --version 1.0.0"
     Then the command succeeds
     And the server answered no request with 500 since the last command
@@ -160,20 +188,12 @@ Feature: JFrog CLI installs and updates Agent Plugins from a local repository
     reads a ZIP source from an HTTP marketplace, so the scenario checks what
     VS Code reads instead: the root plugin.json, with its agent-plugins.org
     $schema, in the folder it discovers plugins from.
-    Given the registry is running
-    And the JFrog CLI is available
-    And the JFrog CLI runs with "JFROG_AGENT_PLUGINS_DISABLE_QUIET_FAILURE" set to "true"
     When I PUT "/artifactory/api/repositories/plugins-standard" as admin with body:
       """
       {"rclass":"local","packageType":"agentplugins"}
       """
     Then the response status is 200
-    Given a file "home/.keep" with content:
-      """
-      isolated CLI home
-      """
-    And the JFrog CLI runs with "HOME" set to "{dir}/home"
-    And a file "standard/plugin.json" with content:
+    Given a file "standard/plugin.json" with content:
       """
       {"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"hello-standard","version":"1.0.0","description":"Standard example"}
       """
@@ -185,12 +205,14 @@ Feature: JFrog CLI installs and updates Agent Plugins from a local repository
       ---
       Say hello.
       """
-    When I run jf "config add aw --url {platform} --artifactory-url {url} --user admin --password {password} --interactive=false"
+    When I run jf "agent plugins publish standard --repo plugins-standard --version 1.0.0 --signing-key {dir}/keys/evidence.key --key-alias package-signer"
     Then the command succeeds
     And the server answered no request with 500 since the last command
-    When I run jf "agent plugins publish standard --repo plugins-standard --version 1.0.0"
-    Then the command succeeds
-    And the server answered no request with 500 since the last command
+    When I GET "/evidence/api/v1/subject/plugins-standard/hello-standard/1.0.0/hello-standard-1.0.0.zip" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    And the JSON field "evidence.0.verified" equals "true"
+    And the JSON field "evidence.0.predicate_type" equals "https://jfrog.com/evidence/publish-attestation/v1"
     When I GET "/artifactory/api/agentplugins/plugins-standard/vscode-marketplace.json" as admin
     Then the response status is 200
     And the JSON field "plugins.0.name" equals "hello-standard"
@@ -219,3 +241,25 @@ Feature: JFrog CLI installs and updates Agent Plugins from a local repository
     Then the command succeeds
     And the server answered no request with 500 since the last command
     And the file "home/.cursor/plugins/local/hello-standard/plugin.json" contains "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+
+  Scenario: a plugin without evidence is refused
+    When I PUT "/artifactory/api/repositories/plugins-unsigned" as admin with body:
+      """
+      {"rclass":"local","packageType":"agentplugins"}
+      """
+    Then the response status is 200
+    Given a file "unsigned/.cursor-plugin/plugin.json" with content:
+      """
+      {"name":"unsigned-plugin","version":"1.0.0","description":"Published without a signing key"}
+      """
+    When I run jf "agent plugins publish unsigned --repo plugins-unsigned --version 1.0.0"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+    When I GET "/evidence/api/v1/subject/plugins-unsigned/unsigned-plugin/1.0.0/unsigned-plugin-1.0.0.zip" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 0 entries
+    When I run jf "agent plugins install unsigned-plugin --harness cursor --repo plugins-unsigned --version 1.0.0"
+    Then the command fails
+    And the server answered no request with 500 since the last command
+    And the output contains "evidence verification failed for plugin 'unsigned-plugin': no evidence found for the given subject"
+    And the file "home/.cursor/plugins/local/unsigned-plugin" does not exist

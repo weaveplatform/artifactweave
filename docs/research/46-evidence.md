@@ -189,10 +189,11 @@ is not known, so their lead files, and those of the other types, are **[I]**.
 - `jf evd get` read the promotion record. `jf evd verify` passed with
   `--use-artifactory-keys`, reading `signingKey.publicKey`, and with `--public-keys`.
 
-The evidence types, by introspection:
+The evidence types, by introspection. `Query` has the other services' fields in 7.x too:
 
 | Type | Fields |
 |---|---|
+| `Query` | `evidence: EvidenceQueries!` |
 | `EvidenceSubject` | `fullPath: String!`, `repositoryKey: String`, `projectKey: String`, `applicationKey: String`, `path: String`, `name: String`, `sha256: Sha256`, `entityType: String`, `entityId: String`, `evidenceConnection(where: EvidenceSubjectToEvidenceWhereInput, orderBy: EvidenceOrderInput, first: Int, after: Cursor): EvidenceConnection!` |
 | `EvidenceQueries` | `getEvidenceById(id: String!, includeRevoked: Boolean): Evidence`, `getEvidence(repositoryKey: String!, path: String!, name: String!, sha256: Sha256, includeRevoked: Boolean): Evidence`, `searchEvidence(where: EvidenceWhereInput, first: Int, after: Cursor): EvidenceConnection!` |
 | `EvidenceWhereInput` | `hasSubjectWith: EvidenceSubjectWhereInput!`, `includeRevoked: Boolean` |
@@ -206,7 +207,18 @@ The evidence types, by introspection:
 | `EvidenceRevocation` | `revokedAt: Date`, `revokedBy: String` |
 | `EvidenceAttachment` | `name: String!`, `sha256: Sha256!`, `type: String`, `downloadPath: String!` |
 | `EvidenceSigningKey` | `alias: String`, `publicKey: String` |
+| `PageInfo` | `hasNextPage: Boolean!`, `hasPreviousPage: Boolean!`, `startCursor: Cursor`, `endCursor: Cursor` |
+| `SortOrderDirection` | `ASC`, `DESC` |
 
+The scalars are `Sha256` (64 lower-case hexadecimal characters), `JSON`, `Date` (ISO 8601
+with milliseconds and time zone) and `Cursor`. **Documented:** `first` defaults to 100,
+which is also its maximum, `after` is exclusive, and a request that is not executed is
+answered 400 or 401 with `{"code":"Bad Request","message":"…"}`
+([querySupergraph](https://docs.jfrog.com/integrations/reference/querysupergraph.md)).
+
+artifactweave serves these types and nothing else of OneModel
+([GQL-01](https://github.com/weaveplatform/artifactweave/issues/2778)). What the sources
+leave open is in the register below, under "GraphQL".
 
 ## Repository key pairs
 
@@ -511,6 +523,18 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | Lead file: virtual repository | The members of its package type (or of the Maven or OCI group it shares) in download order. One without a lead the caller may read is passed over, and the answer names the member | [I] |
 | Lead file: remote repository | From the cache alone, asked for under `<key>` or `<key>-cache`. The answer names `<key>` | [I] |
 | Lead file: names | A PyPI name is found in any spelling PEP 503 takes for the same project, and a NuGet id in any case. Every other type's name is compared with the package index exactly, and so is every version | [I] |
+| GraphQL: schema | Only the types above. `Query` has the one field `evidence`, there is no mutation, and the fields of the other services come with P24 to P26 | [I] |
+| GraphQL: who may ask | Any user. The anonymous user is answered 401 even while anonymous access is on: the reference asks for "any authenticated principal" | [I] |
+| GraphQL: `totalCount` | The matching evidence the caller may read, as the list shows it. JFrog documents a count that includes what the caller cannot read, which would disclose that it exists ([DV-226](../implementation/deviations.md)) | [I] |
+| GraphQL: subject scope | A file or `artifact` and a `package-version` need `repositoryKey` and take no other scope; a `build-version` takes `projectKey` or none; any other type takes at most one of the three keys. The message for a missing `repositoryKey` names the type: `repositoryKey must be provided for a package-version subject`. Another scope, and an `entityId` without an `entityType`, are `INVALID_INPUT`. `application-version` and `release-bundle-version` are refused naming P25 and P24 | [I] |
+| GraphQL: subject filters | An absent `path` is any folder; an empty one and `.` are the root. An empty string in any other filter is no filter. A `Sha256` that is not 64 lower-case hexadecimal characters, a `Date` without a time zone and a NUL character are `INVALID_INPUT` | [I] |
+| GraphQL: `getEvidence` | `path` is the subject's full path in the repository, `name` the evidence file's name and `sha256` that file's digest. It and `getEvidenceById` answer `null` for evidence that does not exist and for evidence the caller may not read, alike | [I] |
+| GraphQL: paging | `hasPreviousPage` is true when `after` was given. `startCursor` and `endCursor` are the cursors of the page's first and last edge, `null` on an empty page. A cursor of another order is `INVALID_INPUT` with `after is not a cursor of this list` | [I] |
+| GraphQL: `evidenceConnection` | The evidence about the same content at the same path. Refused inside another `evidenceConnection`, since it costs one search for each record. `createdBefore` includes the whole millisecond it names, because a `Date` is answered to the millisecond | [I] |
+| GraphQL: `signingKey` | `null` when the document names no key. `publicKey` is the trusted key now stored under the alias, and `null` when there is none or when another key than the one that verified the evidence is there now: `jf` then falls back to `verified` instead of failing against the wrong key. A server key pair is never looked up | [I] |
+| GraphQL: empty values | A value the record does not hold is `null`, except `subject.path`, which is empty at the root. `entityType` and `entityId` are `null` for a file. `systemEvidence` is always `false` | [I] |
+| GraphQL: errors | `extensions.serviceName` is `evidence`, and `code` is `INVALID_INPUT` or `ACCESS_DENIED`. A fault answers `internal error` with no code, and its cause is only logged. An unknown field's error carries `locations` and no `path`, which 7.x also sends | [I] |
+| GraphQL: limits | A body of 1 MiB, a query of 64 KiB, fifteen fields deep, with 500 selections once fragments are expanded, and 250 searches, counts and reads by id in one request. A body over its limit is 413; a query over one of the others is a GraphQL error | [I] |
 
 ## Decisions taken from this
 

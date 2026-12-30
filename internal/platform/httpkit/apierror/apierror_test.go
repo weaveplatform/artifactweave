@@ -551,3 +551,30 @@ func TestUnitEvidenceProfile(t *testing.T) {
 		t.Errorf("%d %v, want 401 with the Basic challenge", rec.Code, rec.Header())
 	}
 }
+
+// TestUnitOneModelProfile: ProfileOneModel writes the text of the status as
+// the code, as the operation's documented 400 and 401 do, whatever symbol
+// the error carries, and never a detail.
+func TestUnitOneModelProfile(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"a 400", New(http.StatusBadRequest, "bad"), `{"code":"Bad Request","message":"bad"}`},
+		{
+			"a symbol and a detail are left out",
+			&Error{Status: http.StatusRequestEntityTooLarge, Code: "TOO_LARGE", Message: "large", Detail: "x"},
+			`{"code":"Request Entity Too Large","message":"large"}`,
+		},
+		{"any other error is a 500", errors.New("store: disk"), `{"code":"Internal Server Error","message":"internal error"}`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			Write(rec, ProfileOneModel, c.err)
+			if got := strings.TrimSpace(rec.Body.String()); got != c.want {
+				t.Errorf("body %s, want %s", got, c.want)
+			}
+		})
+	}
+}

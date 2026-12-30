@@ -1,0 +1,12 @@
+openapi: 3.1.0
+info:
+  title: OneModel GraphQL API
+  version: 0.1.0
+  description: >-
+    One GraphQL endpoint over the platform's services, served under /onemodel. It answers the evidence queries.
+servers:
+  - url: /onemodel
+    description: The OneModel service prefix on the single listener.
+tags:
+  - name: handwritten
+    description: Marker tag. Operations with this tag are implemented by hand and excluded from generation.

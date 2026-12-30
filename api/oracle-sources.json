@@ -477,9 +477,7 @@
     {
       "prefix": "/onemodel",
       "product": "OneModel GraphQL gateway",
-      "phases": [
-        "P26"
-      ]
+      "spec": "onemodel"
     },
     {
       "prefix": "/pfed",

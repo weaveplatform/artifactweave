@@ -18,6 +18,7 @@ import (
 	eventgen "github.com/weaveplatform/artifactweave/internal/platform/gen/event"
 	evidencegen "github.com/weaveplatform/artifactweave/internal/platform/gen/evidence"
 	gridgen "github.com/weaveplatform/artifactweave/internal/platform/gen/grid"
+	onemodelgen "github.com/weaveplatform/artifactweave/internal/platform/gen/onemodel"
 	"github.com/weaveplatform/artifactweave/internal/platform/gen/operations"
 	peergen "github.com/weaveplatform/artifactweave/internal/platform/gen/peer"
 	pfedgen "github.com/weaveplatform/artifactweave/internal/platform/gen/pfed"
@@ -54,6 +55,10 @@ var mounts = map[string]func(chi.Router){
 	"grid": func(r chi.Router) {
 		gridgen.HandlerWithOptions(gridgen.NewStrictHandler(gridgen.UnimplementedStrict{}, nil),
 			gridgen.ChiServerOptions{BaseURL: "/grid", BaseRouter: r})
+	},
+	"onemodel": func(r chi.Router) {
+		onemodelgen.HandlerWithOptions(onemodelgen.NewStrictHandler(onemodelgen.UnimplementedStrict{}, nil),
+			onemodelgen.ChiServerOptions{BaseURL: "/onemodel", BaseRouter: r})
 	},
 	"peer": func(r chi.Router) {
 		peergen.HandlerWithOptions(peergen.NewStrictHandler(peergen.UnimplementedStrict{}, nil),

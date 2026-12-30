@@ -52,7 +52,8 @@
 // moved every document from OpenAPI 3.0.3 to
 // 3.1.0 (#2543), which TestUnitSpecsDeclareOpenAPI31 holds. P23 added
 // evidence.openapi.yaml (#2761), the Evidence service's nine documented
-// operations and the two reads JFrog's reference omits.
+// operations and the two reads JFrog's reference omits, and
+// onemodel.openapi.yaml (#2778), the GraphQL operation.
 //
 // # Testing
 //

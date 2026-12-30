@@ -215,9 +215,15 @@ where both shapes can coexist and uses the pinned client's version object
 for list entries. This target-specific discrepancy remains **[I]** until
 captured on live 7.161.32 under #216. The pinned CLI's publish, list,
 search, install, update and delete flow is covered by the native acceptance
-scenario. Because P23 evidence verification is not yet implemented, that
-scenario uses the CLI's documented `JFROG_SKILLS_DISABLE_QUIET_FAILURE=true`
-option for unsigned installs.
+scenario. It publishes each bundle with `--signing-key` and `--key-alias`, so
+the CLI attaches evidence of type
+`https://jfrog.com/evidence/publish-attestation/v1`, and it checks over REST
+that the evidence is there: a failed attachment is only a warning. Without a
+terminal, or with `CI=true`, install and update stop when they cannot verify a
+bundle's evidence with the server's trusted keys, and a second scenario proves
+that an unsigned skill is refused and nothing is installed ([GQL-02]).
+
+[GQL-02]: https://github.com/weaveplatform/artifactweave/issues/2779
 
 [pinned Skills client]: https://github.com/jfrog/jfrog-client-go/blob/0646d7b50f9a/artifactory/services/skills.go
 
@@ -324,11 +330,13 @@ installs v1 to an isolated client home and updates it to v2 from the marketplace
 It can also install an archive whose manifest name/version disagree with the
 canonical path: the path remains the marketplace identity. A Claude-shaped
 marketplace request and ZIP fetch succeed with an authorized credential; a
-denied user and expired token cannot read either. The CLI's
-`JFROG_AGENT_PLUGINS_DISABLE_QUIET_FAILURE=true` is set only for the install
-scenario because the CLI otherwise queries OneModel for signed Evidence, which
-P23 has not implemented. This opt-out must be removed when P23 supplies
-backing evidence verification.
+denied user and expired token cannot read either. Before it installs or
+updates a plugin the CLI reads the plugin's evidence over GraphQL
+([research 46](46-evidence.md)) and checks it with the server's trusted keys.
+The scenarios publish with `--signing-key` and `--key-alias`, or attach
+evidence with `jf evd create` to an archive uploaded without the CLI, and an
+unsigned plugin is refused ([GQL-02]). The CLI must be configured with an
+access token: evidence commands refuse a password.
 
 **Version boundary.** JFrog's [SaaS release notes] first announced the
 Agent Plugins Standard in **7.168.0 SaaS**. The [self-managed release

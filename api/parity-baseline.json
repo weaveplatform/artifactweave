@@ -289,7 +289,6 @@
     "POST /mc/api/v1/buckets/{}/deploy",
     "POST /mc/api/v1/buckets/{}/release",
     "POST /mc/api/v1/jpds",
-    "POST /onemodel/api/v1/graphql",
     "POST /runtime/api/v1/application_versions/images/status",
     "POST /runtime/api/v1/artifacts/status",
     "POST /runtime/api/v1/aws/credentials",

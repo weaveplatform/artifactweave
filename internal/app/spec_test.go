@@ -18,12 +18,14 @@ import (
 	artifactshttp "github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	configurationhttp "github.com/weaveplatform/artifactweave/internal/configuration/adapters/http"
+	"github.com/weaveplatform/artifactweave/internal/gateway/onemodel"
 	accessgen "github.com/weaveplatform/artifactweave/internal/platform/gen/access"
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
 	distributiongen "github.com/weaveplatform/artifactweave/internal/platform/gen/distribution"
 	eventgen "github.com/weaveplatform/artifactweave/internal/platform/gen/event"
 	evidencegen "github.com/weaveplatform/artifactweave/internal/platform/gen/evidence"
 	gridgen "github.com/weaveplatform/artifactweave/internal/platform/gen/grid"
+	onemodelgen "github.com/weaveplatform/artifactweave/internal/platform/gen/onemodel"
 	peergen "github.com/weaveplatform/artifactweave/internal/platform/gen/peer"
 	pfedgen "github.com/weaveplatform/artifactweave/internal/platform/gen/pfed"
 	workergen "github.com/weaveplatform/artifactweave/internal/platform/gen/worker"
@@ -218,6 +220,9 @@ func generatedMuxes() []generatedMux {
 				evidencegen.NewStrictHandler(evidenceService{}, nil),
 				evidencegen.ChiServerOptions{BaseRouter: r},
 			)
+		}},
+		{"onemodel.openapi.yaml", func(r chi.Router) {
+			onemodelgen.HandlerWithOptions(onemodel.New(nil, nil), onemodelgen.ChiServerOptions{BaseRouter: r})
 		}},
 		{peerSpec, func(r chi.Router) {
 			peergen.HandlerWithOptions(

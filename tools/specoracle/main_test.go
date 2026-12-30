@@ -404,7 +404,9 @@ func TestUnitSourceCatalogue(t *testing.T) {
 		{"/apptrust", []string{"P25"}},
 		{"/unifiedpolicy", []string{"P25"}},
 		{"/evaluation", []string{"P25"}},
-		{"/onemodel", []string{"P26"}},
+		// P23 serves one of its operations, so it names a spec in place of
+		// its phase; its family's source row keeps P26.
+		{"/onemodel", nil},
 	} {
 		i := slices.IndexFunc(cat.Roots, func(r specoracle.Root) bool {
 			return r.Prefix == want.prefix
