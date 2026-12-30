@@ -150,8 +150,16 @@ was not exercised.
 | Bad name | 400 ``Bad request: [`Release Bundle name must begin with a {letter \| _ \| digit} and consist of {letters \| _ \| . \| - \| digits}`]`` |
 | Malformed JSON | 400 `An error has occurred while attempting to parse the sent JSON` |
 
-A create that fails on its sources still leaves a version record: the three failed names
-appeared in `release_bundle/groups` and had to be deleted.
+A create that fails on its sources still leaves a version record with `status` `FAILED` and
+the refusal in `messages[].text`; it appears in `release_bundle/groups` and has to be deleted.
+
+**Same path from two sources.** Two repositories each held `x/f.txt`, and a bundle named
+both. By default (`conflict_resolution=automatic`) creation answers 201 and the version holds
+one file, from the repository where it was deployed later; the same happens when both files
+have the same checksum, with `fail_fast=false`, and with an AQL source. With
+`conflict_resolution=manual` creation answers 400
+`Conflicting source artifacts: multiple source repositories for the same package type and path: <repo b>/<path> vs <repo a>/<path>`,
+whether or not the checksums match.
 
 ### Drafts
 
