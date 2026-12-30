@@ -245,8 +245,10 @@ answers 201, the default 200:
 | Only repositories of another package type are named or assigned | 400 `Invalid target stage: <stage>; no repositories assigned` |
 | Target holds other content at the path, `overwrite_strategy` absent, `disabled` or `latest` | 409 `Target artifact already exists, path: <repo>/<path>, can't be overwritten due to overwrite strategy: DISABLED` (or `LATEST`) |
 
-- With `overwrite_strategy: all` the target file is replaced (201).
-- A target that already holds the same content is accepted (201) under every strategy.
+- With `overwrite_strategy: all` the target file is replaced (201). That held when the
+  replaced file had been placed by another version's promotion.
+- A target that already holds the same content is accepted (201) under every strategy. While
+  the promotion stands that file is protected like a placed one (409).
 - `?operation=move` copies to the new stage and removes the files the version's previous
   promotion placed. The source repository's files are not touched.
 
@@ -283,6 +285,8 @@ protected.
 - Deleting a promotion removes the files it placed and lifts their protection. A file that
   was already at the target with the same content before the promotion stays, and can then
   be deleted (204).
+- Deleting a promotion made with `operation=move` does not put back the files the move
+  removed from the earlier stage; only a rollback does.
 - `DELETE …/promotion/records/{name}/{version}/{created_millis}` answers 200; unknown: 404
   `Promotion record not found, repository: release-bundles-v2, name: <name>, version: <version>, created: <millis>`.
   **Client** only; JFrog documents no page.
