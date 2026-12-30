@@ -7,8 +7,10 @@ Feature: Evidence
   evidence is about. Revoked evidence is kept and leaves the reads that do
   not ask for it. A client that does not build the statement itself asks
   for the one to sign, about a file, a package version or a build, and for
-  where to post it. The documented operations that are not served yet are
-  specified and answer 501.
+  where to post it. Evidence follows its file through a copy, a deletion
+  and a restore, and is accepted on a file a remote repository has cached.
+  The documented operations that are not served yet are specified and
+  answer 501.
 
   Background:
     Given the registry is running
@@ -230,6 +232,94 @@ Feature: Evidence
       {"predicate":{"approved":true},"predicate_type":"https://example.test/approval/v1","subject":{"subject_type":"artifact","repo_path":"evd-prepare/app/1.0/app.txt"}}
       """
     Then the response status is 401
+
+  Scenario: Evidence follows its file through a copy, a deletion and a restore
+    When I PUT "/artifactory/api/repositories/evd-life" as admin with body:
+      """
+      {"rclass": "local", "packageType": "generic"}
+      """
+    Then the response status is 200
+    When I PUT "/artifactory/evd-life/app/app.txt" as admin with body:
+      """
+      the application
+      """
+    Then the response status is 201
+    When I POST "/evidence/api/v1/subject/evd-life/app/app.txt" as admin with body:
+      """
+      {"payload":"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiNTliMzMxNDdlZWQ3NzVhZmJkMjIwYWQ1YzFkMTBkZmQxN2M0MDFjYjY2NGMzYzA1YTJlODc3YzIwOGQ0NWJmYiJ9fV0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL2V4YW1wbGUudGVzdC9hcHByb3ZhbC92MSIsInByZWRpY2F0ZSI6eyJhcHByb3ZlZCI6dHJ1ZX19","payloadType":"application/vnd.in-toto+json","signatures":[{"keyid":"nobody","sig":"c2ln"}]}
+      """
+    Then the response status is 201
+    And I keep the JSON field "id" of the response as "life-id"
+    # The copy has the evidence of the content copied; its record follows
+    # the file, so the read is asked until it is there.
+    When I POST "/artifactory/api/copy/evd-life/app/app.txt?to=/evd-life/copy/app.txt" as admin
+    Then the response status is 200
+    When I GET "/evidence/api/v1/subject/evd-life/copy/app.txt" as admin until the response body contains "created_by"
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    # The evidence goes to the trash can with the file and comes back with it.
+    When I DELETE "/artifactory/evd-life/app/app.txt" as admin
+    Then the response status is 204
+    When I GET "/evidence/api/v1/evidence-by-id/{life-id}" as admin until the response status is 404
+    Then the response status is 404
+    When I GET "/evidence/api/v1/subject/evd-life/copy/app.txt" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    When I POST "/artifactory/api/trash/restore/evd-life/app/app.txt?to=evd-life" as admin with body:
+      """
+      {}
+      """
+    Then the response status is 202
+    When I GET "/evidence/api/v1/evidence-by-id/{life-id}" as admin until the response status is 200
+    Then the response status is 200
+    When I GET "/evidence/api/v1/subject/evd-life/app/app.txt" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+
+  Scenario: Evidence is attached to a file a remote repository has cached, and deleted with it
+    Given a generic upstream serves "/app/app.bin" with content "the cached application"
+    When I PUT "/artifactory/api/repositories/evd-up" as admin with body:
+      """
+      {"rclass": "remote", "packageType": "generic", "url": "{upstream}"}
+      """
+    Then the response status is 200
+    # Not cached yet: evidence fetches nothing.
+    When I POST "/evidence/api/v1/subject/evd-up/app/app.bin" as admin with body:
+      """
+      {"payload":"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiMmNkNjIyZWIzZWY3YjlkYWE5NDZjNTA0Y2UxM2JkMGQ2NzAyYmEwYWU0MzAyMjI3ZDMwOWY4MDI0MWFmNGYwMyJ9fV0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL2V4YW1wbGUudGVzdC9hcHByb3ZhbC92MSIsInByZWRpY2F0ZSI6eyJhcHByb3ZlZCI6dHJ1ZX19","payloadType":"application/vnd.in-toto+json","signatures":[{"keyid":"nobody","sig":"c2ln"}]}
+      """
+    Then the response status is 404
+    And the JSON field "errors.0.message" equals "File not found: evd-up/app/app.bin"
+    And the generic upstream received 0 GET requests for "/app/app.bin"
+    When I GET "/artifactory/evd-up/app/app.bin" as admin
+    Then the response status is 200
+    And the response body is "the cached application"
+    When I POST "/evidence/api/v1/subject/evd-up-cache/app/app.bin" as admin with body:
+      """
+      {"payload":"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiMmNkNjIyZWIzZWY3YjlkYWE5NDZjNTA0Y2UxM2JkMGQ2NzAyYmEwYWU0MzAyMjI3ZDMwOWY4MDI0MWFmNGYwMyJ9fV0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL2V4YW1wbGUudGVzdC9hcHByb3ZhbC92MSIsInByZWRpY2F0ZSI6eyJhcHByb3ZlZCI6dHJ1ZX19","payloadType":"application/vnd.in-toto+json","signatures":[{"keyid":"nobody","sig":"c2ln"}]}
+      """
+    Then the response status is 201
+    And the JSON field "verified" equals "false"
+    And I keep the JSON field "id" of the response as "cached-id"
+    When I GET "/evidence/api/v1/subject/evd-up/app/app.bin" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    When I GET "/evidence/api/v1/evidence-search?repository_key=evd-up" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    # The cache's evidence folder is the server's: a path below it is never
+    # asked of the upstream.
+    When I GET "/artifactory/evd-up/.evidence/none.json" as admin
+    Then the response status is 404
+    And the generic upstream received 0 GET requests for "/.evidence/none.json"
+    # A client's deletion of the cached file removes its evidence.
+    When I DELETE "/artifactory/evd-up-cache/app/app.bin" as admin
+    Then the response status is 204
+    When I GET "/evidence/api/v1/evidence-by-id/{cached-id}" as admin until the response status is 404
+    Then the response status is 404
+    When I GET "/evidence/api/v1/evidence-search?repository_key=evd-up" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 0 entries
 
   @jf
   Scenario: jf evd create attaches evidence signed with an uploaded key
