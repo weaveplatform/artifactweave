@@ -231,6 +231,10 @@ func (e *Engine) probe(ctx context.Context, p model.Peer, stream string) error {
 	}
 	_, err = e.Remote.Pull(ctx, p, stream, m.Position(), 1)
 	if errors.Is(err, ErrGone) {
+		moved, err := e.departed(ctx, p.InstanceID, stream, m.Position())
+		if err != nil || moved {
+			return err
+		}
 		_, err = e.startResync(ctx, p.InstanceID, stream, false, false)
 		return err
 	}
