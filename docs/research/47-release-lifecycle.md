@@ -384,7 +384,7 @@ Lifecycle, `GET` and `PATCH /access/api/v2/lifecycle?project_key=`:
 | `release-bundle-promote` | `POST api/v2/promotion/records/{name}/{version}?async=&operation=` |
 | `release-bundle-distribute` | `POST api/v2/distribution/distribute/{name}/{version}`, then polls the tracker |
 | `release-bundle-delete-local` | `DELETE api/v2/release_bundle/records/{name}/{version}`; with a stage, `DELETE` each matching promotion record |
-| `release-bundle-delete-remote` | `POST api/v2/distribution/remote_delete/{name}/{version}` |
+| `release-bundle-delete-remote` | With rules: `POST api/v2/distribution/remote_delete/{name}/{version}`, expecting 202, then the trackers. With no rule or site `*`: `DELETE api/v2/release_bundle/records/{name}/{version}` with the rules as a JSON body, expecting 200 |
 | `release-bundle-export` | `POST api/v2/distribution/export/{name}/{version}`, polls its status, downloads the archive |
 | `release-bundle-import` | `POST /artifactory/api/release/import/` as `application/octet-stream`, expects 202 |
 | `release-bundle-annotate` | The tag route; properties through `/artifactory/api/storage/<repo>/<name>/<version>/release-bundle.json.evd?properties=` |
