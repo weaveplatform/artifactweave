@@ -18,4 +18,8 @@ type BuildSubjects interface {
 	// that is not digits. A ctx without a decider is an error of its own,
 	// never a miss.
 	BuildSubject(ctx context.Context, project, name, number, started string) (EvidenceSubject, error)
+	// BuildRepository is the key of the repository that holds the documents
+	// of a project's builds, project being as in BuildSubject. It names the
+	// repository whether or not it exists.
+	BuildRepository(project string) string
 }

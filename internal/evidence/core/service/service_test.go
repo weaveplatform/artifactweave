@@ -68,6 +68,8 @@ type files struct {
 	// onLock runs there too, inside the create's transaction, which the
 	// in-memory store lets no other context into.
 	onLock func(context.Context)
+	// beforeEntity runs before PutEntity looks, inside the transaction.
+	beforeEntity func()
 }
 
 func newFiles() *files {
@@ -110,6 +112,24 @@ func (f *files) LockSubject(ctx context.Context, repository, p string) (artifact
 		f.onLock(ctx)
 	}
 	return f.find("lock", repository, p, false)
+}
+
+// PutEntity stores the placeholder unless its path holds something, which is
+// a conflict when it is anything but the id.
+func (f *files) PutEntity(_ context.Context, repository, entityType, id string) (artifactsapi.EvidenceSubject, error) {
+	if f.beforeEntity != nil {
+		f.beforeEntity()
+	}
+	if err := f.fail["entity"]; err != nil {
+		return artifactsapi.EvidenceSubject{}, err
+	}
+	p := artifactsapi.EntityPlaceholder(entityType, id)
+	key := repository + "/" + p
+	if held, ok := f.subjects[key]; ok && held.SHA256 != sha(id) || f.invalid[key] {
+		return artifactsapi.EvidenceSubject{}, fmt.Errorf("%s: %w", key, kernel.ErrConflict)
+	}
+	f.subjects[key] = artifactsapi.EvidenceSubject{Repository: repository, Class: repo.Local, Path: p, SHA256: sha(id), Size: int64(len(id))}
+	return f.subjects[key], nil
 }
 
 func (f *files) Put(_ context.Context, file artifactsapi.EvidenceFile) error {

@@ -137,7 +137,8 @@ func TestAccOneModelClientQueries(t *testing.T) {
 		revoked := w.about(appPath, appContent, `,"stage":"withdrawn"`)
 		w.revoke(revoked)
 		// Another subject's evidence, which none of the queries about the
-		// first may return. No request creates an entity's yet.
+		// first may return. The id jf's own test sends has a slash, which no
+		// create takes, so the record is stored as it is.
 		entity := subjectOf(otherPath, "other")
 		entity.Type, entity.EntityType, entity.EntityID = evidenceapi.SubjectEntity, "sbom", "app/1"
 		w.insert(evidenceapi.Evidence{

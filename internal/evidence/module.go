@@ -14,6 +14,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/lifecycle"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/port"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/reader"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/resolve"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/service"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/verify"
 )
@@ -42,11 +43,12 @@ type Deps struct {
 	// can be shown to be about a file's present content.
 	Files artifactsapi.EvidenceFiles
 	// Packages names the package version a subject's file belongs to, for
-	// a read by id. Nil leaves a file's name and version empty.
+	// a read by id and for the type a create records. Nil leaves a file's
+	// name and version empty and records it as an artifact.
 	Packages artifactsapi.PackageIndex
 	// Leads and Builds find the file that stands for a package version and
-	// for a build run, for a prepared statement about one. Nil answers 501
-	// for that kind of subject.
+	// for a build run, for a prepared statement and for the entity routes.
+	// Nil answers 501 for that kind of subject.
 	Leads  artifactsapi.LeadFiles
 	Builds artifactsapi.BuildSubjects
 	// EdgeRole is distribution.edge_role. The files port has no edge gate,
@@ -98,6 +100,7 @@ func New(d Deps) (*Module, error) {
 	}
 	if d.Files != nil {
 		read.Files = d.Files
+		read.Names = resolve.Subjects{Files: d.Files, Leads: d.Leads, Builds: d.Builds}
 	}
 	m.api.Reader = read
 	if d.Files != nil {
@@ -112,6 +115,9 @@ func New(d Deps) (*Module, error) {
 			svc.Judge.Keys = d.Access.TrustedKeys
 		}
 		svc.Leads, svc.Builds = d.Leads, d.Builds
+		if d.Packages != nil {
+			svc.Packages = d.Packages
+		}
 		m.http.Service = svc
 	}
 	return m, nil

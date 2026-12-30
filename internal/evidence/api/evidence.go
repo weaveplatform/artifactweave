@@ -28,7 +28,7 @@ type Subject struct {
 	Repository           string // the repository that stores the subject, never a virtual one
 	Path                 string // the subject file: a package's lead file, a build's document
 	SHA256               string // lower-case hexadecimal
-	Name, Version        string
+	Name, Version        string // a package's
 	EntityType, EntityID string
 	Project, Application string // an entity's scope; at most one is set
 }
@@ -113,16 +113,21 @@ type Query struct {
 	// further below does not.
 	Folder *string
 	// Name is the file name of the subject's path, in any folder.
-	Name                 string
+	Name string
+	// EntityType and EntityID are an entity's, as on Subject. Reader also
+	// takes the reserved types, which no record holds: see Reader.
 	EntityType, EntityID string
 	Project, Application string // the entity's scope, as on Subject
-	DocumentSHA256       string
-	DocumentName         string // the evidence file's name
-	PredicateCategories  []string
-	PredicateType        string
-	PredicateSlug        string
-	CreatedBy            string
-	ProviderID, Stage    string
+	// Types keeps the evidence about a subject of one of the types; empty
+	// keeps all.
+	Types               []SubjectType
+	DocumentSHA256      string
+	DocumentName        string // the evidence file's name
+	PredicateCategories []string
+	PredicateType       string
+	PredicateSlug       string
+	CreatedBy           string
+	ProviderID, Stage   string
 	// Verified keeps the evidence whose Verdict.Verified is the value; nil
 	// keeps both.
 	Verified *bool
@@ -196,10 +201,27 @@ const MaxDocuments = 100
 // overwritten is hidden, not deleted: it shows again when the same content
 // returns to the path. The file is compared at each read, so the answer is
 // right at once after an overwrite or a deletion.
+//
+// A Query whose EntityType is reserved selects the evidence of what the
+// type and EntityID name, as the entity routes do:
+//
+//   - artifact: the file at the path EntityID in Repository, which may be
+//     virtual.
+//   - package-version: the lead file of "<name>/versions/<version>" in
+//     Repository.
+//   - build-version: the document of "<name>/<number>[/<timestamp>]" in
+//     Project, the default project when it is empty.
+//
+// An empty EntityID selects every subject of the type in that scope:
+// evidence stored with the type artifact or package, package, or build. An
+// EntityID that names nothing, or nothing the caller may read, selects
+// nothing, and so does a scope the type does not take. Any other EntityType
+// is compared with the record's, as every field is.
 type Reader interface {
 	// ByID returns one record, with its subject's Name and Version filled
 	// where they are known: a build's from its document's path, another
 	// file's from the package index when it belongs to exactly one version.
+	// An entity has neither.
 	// A record that does not exist, one the caller may not read, one whose
 	// subject's content was overwritten and, unless includeRevoked, a
 	// revoked one all answer kernel.ErrNotFound, so an id does not disclose
@@ -211,7 +233,7 @@ type Reader interface {
 	// the caller may not read never shorten it. A cursor belongs to its
 	// order: one from another order, and an order that is not Valid, are
 	// kernel.ErrInvalidCursor and kernel.ErrInvalid. Subjects' Name and
-	// Version are as stored, which is empty for a file.
+	// Version are as stored: empty except for a package's lead file.
 	Search(ctx context.Context, q Query, p kernel.Page) (matches []Match, next string, err error)
 	// Count counts the records Search would return over every page. It
 	// reads every record q selects, since each is checked for the caller.

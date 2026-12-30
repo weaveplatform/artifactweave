@@ -203,9 +203,11 @@ func testFilters(t *testing.T, s port.Store) {
 	seed(t, s, "f4", func(e *evidenceapi.Evidence) {
 		e.CreatedAt, e.Subject.Path = storekit.At(4), "org/app.jar"
 		e.Subject.EntityType, e.Subject.EntityID, e.Subject.Project = "service", "checkout", "proj"
+		e.Subject.Type = evidenceapi.SubjectEntity
 	})
 	seed(t, s, "f5", func(e *evidenceapi.Evidence) {
 		e.CreatedAt, e.Subject.Path, e.Subject.Application = storekit.At(5), "other/readme.md", "shop"
+		e.Subject.Type = evidenceapi.SubjectPackage
 	})
 	folder := func(name string) *string { return &name }
 	for _, c := range []struct {
@@ -229,6 +231,14 @@ func testFilters(t *testing.T, s port.Store) {
 		{"another entity id", evidenceapi.Query{EntityType: "service", EntityID: "billing"}, nil},
 		{"project", evidenceapi.Query{Project: "proj"}, []string{"f4"}},
 		{"application", evidenceapi.Query{Application: "shop"}, []string{"f5"}},
+		{"one subject type", evidenceapi.Query{Types: []evidenceapi.SubjectType{evidenceapi.SubjectEntity}}, []string{"f4"}},
+		{"two subject types", evidenceapi.Query{
+			Types: []evidenceapi.SubjectType{evidenceapi.SubjectEntity, evidenceapi.SubjectPackage},
+		}, []string{"f5", "f4"}},
+		{"a subject type and a folder that never meet", evidenceapi.Query{
+			Types: []evidenceapi.SubjectType{evidenceapi.SubjectPackage}, Folder: folder("org"),
+		}, nil},
+		{"a subject type nothing has", evidenceapi.Query{Types: []evidenceapi.SubjectType{evidenceapi.SubjectBuild}}, nil},
 		{"document name", evidenceapi.Query{DocumentName: "test-2.json"}, []string{"f2"}},
 		{"predicate type", evidenceapi.Query{PredicateType: "https://t.invalid/sbom"}, []string{"f1"}},
 		{"predicate slug", evidenceapi.Query{PredicateSlug: "test"}, []string{"f2"}},

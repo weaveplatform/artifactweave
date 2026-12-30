@@ -164,6 +164,8 @@
 // overwritten content.
 // NAT-01 (#2775) adds DeployWithCompanion (companion.go), which stores a
 // published file and its companion in one transaction.
+// PutEntity (EVD-06, #2774) stores the placeholder evidence about an entity
+// is attached to, below .entities, an ordinary folder.
 // P23 LIFE-01 (#2780) makes a file's evidence its companion
 // (evidence_lifecycle.go): the files below .evidence/<SHA-256 of the
 // file's path>. A delete trashes or removes them with the file, under the
@@ -243,6 +245,9 @@
 //     copied and moved around the folder; and the port's writes, refusals,
 //     faults and subject lookups. TestUnitCurrentEvidenceDigests: files,
 //     folders, missing paths and a failing store.
+//   - evidence_entity_test.go: TestUnitPutEntity, an entity's placeholder
+//     stored once, what is in its place never replaced, and each failure
+//     storing nothing.
 //   - evidence_lifecycle_test.go: TestUnitEvidenceFollowsDelete and
 //     TestUnitEvidenceFollowsTransfer, a file's evidence trashed, removed,
 //     copied and moved with it; TestUnitEvidenceFollowsOrNothingDoes, each

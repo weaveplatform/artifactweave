@@ -10,9 +10,8 @@
 // api/evidence.openapi.yaml with api/oapi-server-evidence.yaml;
 // tools/stubgen writes unimplemented.gen.go from its strict interface. This
 // doc.go is the one hand-written file, and make generate leaves it alone.
-// The evidence module's HTTP adapter implements the interface as a partial
-// strict server composed over UnimplementedStrict (decision 0044). Of this
-// repository's packages it imports only platform/httpkit/apierror.
+// The evidence module's HTTP adapter implements the whole interface
+// (decision 0044). Of this repository's packages it imports only platform/httpkit/apierror.
 //
 // # Inputs
 //

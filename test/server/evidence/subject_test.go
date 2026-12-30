@@ -596,8 +596,11 @@ func TestAccEvidenceBodyLimit(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		const limit = int64(evidencehttp.FileSizeLimitMB) << 20
 		w := newFileWorld(t, st, func(c *harness.Config) { c.ManagementBodyLimit = 1024 })
-		for _, p := range []string{"libs-local/" + appPath, "libs-local%2Forg%2Fapp%2F1.0%2Fapp-1.0.jar"} {
-			req := httptest.NewRequest(http.MethodPost, subjectBase+p, support.UnreadBody(t))
+		for _, p := range []string{
+			subjectBase + "libs-local/" + appPath, subjectBase + "libs-local%2Forg%2Fapp%2F1.0%2Fapp-1.0.jar",
+			entityBase + "artifact/" + appPath + "?repo=libs-local", entityBase + "sbom/app-1?repo=libs-local",
+		} {
+			req := httptest.NewRequest(http.MethodPost, p, support.UnreadBody(t))
 			req.ContentLength = limit + 1
 			req.Header.Set("Authorization", support.Basic("alice", "pw")["Authorization"])
 			rec := httptest.NewRecorder()
@@ -609,6 +612,8 @@ func TestAccEvidenceBodyLimit(t *testing.T) {
 		large := `{"padding":"` + strings.Repeat("x", 4096) + `"}`
 		refused(t, "a body past the management limit",
 			w.send(http.MethodPost, subjectBase+"libs-local/"+appPath, "alice", large), 400, "")
+		refused(t, "a body past the management limit, about an entity",
+			w.send(http.MethodPost, entityBase+"sbom/app-1?repo=libs-local", "admin", large), 400, "")
 		if n := len(w.records()); n != 0 {
 			t.Errorf("the refusals stored %d records", n)
 		}

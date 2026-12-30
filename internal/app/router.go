@@ -1291,15 +1291,14 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				ErrorHandlerFunc: middleware.BindingError(http.StatusBadRequest),
 			},
 		)
-		// Every operation the generated server routes is served. Of those
-		// whose path parameter spans segments, the entity operations are not
-		// yet, and get their 501 from registerHandwrittenStubs until #2774.
+		// The operations whose path parameter spans segments are mounted by
+		// the module's RegisterRoutes.
 		evidenceOpts := evidencegen.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  middleware.BindingError(http.StatusBadRequest),
 			ResponseErrorHandlerFunc: middleware.BindingError(http.StatusInternalServerError),
 		}
 		evidencegen.HandlerWithOptions(
-			evidencegen.NewStrictHandlerWithOptions(evidenceService{EvidenceAPI: evidenceAPI(cfg)}, keyed.evidence(), evidenceOpts),
+			evidencegen.NewStrictHandlerWithOptions(evidenceAPI(cfg), keyed.evidence(), evidenceOpts),
 			evidencegen.ChiServerOptions{
 				BaseURL:          "/evidence",
 				BaseRouter:       g,
@@ -2059,20 +2058,6 @@ func oneModel(cfg RouterConfig) onemodel.Gateway {
 	return onemodel.New(reader, keys)
 }
 
-// evidenceStubs keeps the generated 501 for the Evidence operations later
-// P23 tickets serve; its extra depth lets EvidenceAPI's handlers win
-// promotion.
-type evidenceStubs struct {
-	evidencegen.UnimplementedStrict
-}
-
-// evidenceService is /evidence: the evidence module's operations over the
-// stubs.
-type evidenceService struct {
-	evidencehttp.EvidenceAPI
-	evidenceStubs
-}
-
 // gridStubs keeps the generated 501 for the Grid operations later P14
 // tickets serve; its extra depth lets GridAPI's handlers win promotion.
 type gridStubs struct{ gridgen.UnimplementedStrict }
@@ -2342,7 +2327,7 @@ var (
 	_ workergen.StrictServerInterface       = workerService{WorkersAPI: &workershttp.WorkersAPI{}}
 	_ pfedgen.StrictServerInterface         = pfedService{}
 	_ gridgen.StrictServerInterface         = gridService{}
-	_ evidencegen.StrictServerInterface     = evidenceService{}
+	_ evidencegen.StrictServerInterface     = evidencehttp.EvidenceAPI{}
 	_ onemodelgen.ServerInterface           = onemodel.Gateway{}
 	_ peergen.StrictServerInterface         = peerService{}
 )

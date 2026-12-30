@@ -34,6 +34,8 @@ func (a EvidenceAPI) PrepareEvidence(
 		PackageVersion: httpkit.Deref(subject.PackageVersion),
 		BuildName:      httpkit.Deref(subject.BuildName), BuildNumber: httpkit.Deref(subject.BuildNumber),
 		BuildTimestamp: httpkit.Deref(subject.BuildTimestamp), ProjectKey: httpkit.Deref(body.ProjectKey),
+		EntityType: httpkit.Deref(subject.EntityType), EntityID: httpkit.Deref(subject.EntityId),
+		EntityRepo: httpkit.Deref(body.EntityRepo), ApplicationKey: httpkit.Deref(body.ApplicationKey),
 		PredicateType: body.PredicateType, Predicate: body.Predicate,
 		Markdown: httpkit.Deref(body.Markdown), ProviderID: httpkit.Deref(body.ProviderId),
 	}

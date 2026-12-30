@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -37,6 +38,16 @@ var ErrNotPropagated = &apierror.Error{
 //
 // A failure to write is ErrNotPropagated wrapping its cause.
 func (s *Service) Revoke(ctx context.Context, key, subjectPath, name string) error {
+	return s.revokeWith(ctx, name, func(p kernel.Principal) (repository, subject string, t target, err error) {
+		return s.revokeSubject(ctx, p, key, trimPath(subjectPath))
+	})
+}
+
+// revokeWith is Revoke for the subject find returns, which find has
+// checked the caller's right to.
+func (s *Service) revokeWith(
+	ctx context.Context, name string, find func(kernel.Principal) (repository, subject string, t target, err error),
+) error {
 	if s.EdgeRole {
 		return errEdge
 	}
@@ -44,9 +55,14 @@ func (s *Service) Revoke(ctx context.Context, key, subjectPath, name string) err
 	if !ok {
 		return kernel.ErrUnauthenticated
 	}
-	repository, subject, t, err := s.revokeSubject(ctx, p, key, trimPath(subjectPath))
+	repository, subject, t, err := find(p)
 	if err != nil {
 		return err
+	}
+	// Neither is looked for before the transaction, and PostgreSQL answers a
+	// NUL in a parameter as a fault, which would be a 503 to try again.
+	if strings.ContainsRune(subject+name, 0) {
+		return badRequestf("the subject or the evidence name holds a NUL character")
 	}
 	at := s.now()
 	err = s.Store.Tx(ctx, func(ctx context.Context) error {
@@ -99,7 +115,7 @@ func (s *Service) revokeSubject(
 		}
 		subjectPath = found.Path
 	}
-	t = targetOf(c)
+	t = targetOf(c, subjectPath)
 	if !s.allow(ctx, t, subjectPath, authority.Revoke) {
 		return "", "", t, denied(p)
 	}

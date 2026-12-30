@@ -133,3 +133,33 @@ func TestUnitVersionsOfFile(t *testing.T) {
 		}
 	}
 }
+
+// TestUnitVersionsOfCachedFile: a remote repository's file is the one its
+// cache holds, not one of the same path outside it.
+func TestUnitVersionsOfCachedFile(t *testing.T) {
+	ctx, db := t.Context(), inmem.New()
+	if err := db.Repos().Create(ctx, *repo.Defaults(&repo.Config{
+		Key: "up", Class: repo.Remote, PackageType: repo.NPM, URL: "https://upstream.invalid/",
+	})); err != nil {
+		t.Fatal(err)
+	}
+	p, err := db.Packages().Ensure(ctx, model.Package{RepoKey: "up", Type: repo.NPM, Name: "widget"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := db.Packages().PutVersion(ctx, model.PackageVersion{PackageID: p.ID, Version: "1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	it, err := db.Items().Put(ctx, model.Item{RepoKey: "up", Cached: true, Name: "one.pkg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Packages().LinkFile(ctx, model.VersionFile{VersionID: v.ID, ItemID: it.ID}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := NewReader(db, nil).VersionsOfFile(ctx, "up", "one.pkg")
+	if err != nil || len(got) != 1 || got[0].Package.Name != "widget" || got[0].Version != "1" {
+		t.Errorf("versions of a cached file = %+v, %v", got, err)
+	}
+}

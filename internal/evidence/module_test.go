@@ -71,6 +71,11 @@ func (heldFiles) CurrentDigests(_ context.Context, _ string, paths []string) (ma
 	return out, nil
 }
 
+// Locate finds the file at any path of any repository.
+func (heldFiles) Locate(_ context.Context, repository, path string) (artifactsapi.EvidenceSubject, error) {
+	return artifactsapi.EvidenceSubject{Repository: repository, Path: path, SHA256: "d1"}, nil
+}
+
 // oneVersion is a package index in which every file belongs to app 1.0.
 type oneVersion struct{ artifactsapi.PackageIndex }
 
@@ -108,6 +113,12 @@ func TestUnitModuleBindsItsStoreAndAccess(t *testing.T) {
 	admin := accessapi.WithCaller(t.Context(), kernel.Principal{Name: "admin"}, &accessapitest.Decider{Admin: true})
 	if e, err := m.API().Reader.ByID(admin, "ev", false); err != nil || e.ID != "ev" || e.Subject.Name != "app" || e.Subject.Version != "1.0" {
 		t.Fatalf("the reader over the module's store = %+v, %v", e, err)
+	}
+	// A reserved entity type is resolved through the same files.
+	if n, err := m.API().Reader.Count(admin, evidenceapi.Query{
+		EntityType: "artifact", EntityID: "a.bin", Repository: "libs-local",
+	}); err != nil || n != 1 {
+		t.Fatalf("the reader finds %d records of the artifact, %v", n, err)
 	}
 	unnamed, err := New(Deps{Store: st, Repositories: localRepositories{}, Files: heldFiles{}})
 	if err != nil {
@@ -165,12 +176,15 @@ func TestUnitModuleServesWritesOnlyOverFiles(t *testing.T) {
 	}
 	svc := m.HTTP().Service
 	if svc == nil || svc.Files == nil || !svc.EdgeRole || !svc.Now().Equal(at) || svc.Judge.Keys != nil || svc.Reader == nil ||
-		svc.Leads != nil || svc.Builds != nil {
+		svc.Leads != nil || svc.Builds != nil || svc.Packages != nil {
 		t.Fatalf("the service over files = %+v", svc)
 	}
-	withFiles.Leads, withFiles.Builds = nothingLeads{}, nothingBuilds{}
-	if m, err = New(withFiles); err != nil || m.HTTP().Service.Leads != (nothingLeads{}) || m.HTTP().Service.Builds != (nothingBuilds{}) {
-		t.Fatalf("the service of a module with lead files and build subjects has neither: %v", err)
+	withFiles.Leads, withFiles.Builds, withFiles.Packages = nothingLeads{}, nothingBuilds{}, oneVersion{}
+	if m, err = New(
+		withFiles,
+	); err != nil || m.HTTP().Service.Packages != (oneVersion{}) || m.HTTP().Service.Leads != (nothingLeads{}) ||
+		m.HTTP().Service.Builds != (nothingBuilds{}) {
+		t.Fatalf("the service of a module with lead files and build subjects lacks one, or the package index: %v", err)
 	}
 	withFiles.Access.TrustedKeys = nothingKeys{}
 	if m, err = New(withFiles); err != nil || m.HTTP().Service.Judge.Keys == nil {

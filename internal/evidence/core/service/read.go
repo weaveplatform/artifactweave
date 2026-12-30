@@ -41,6 +41,12 @@ func (s *Service) BySubject(ctx context.Context, key, subjectPath string, q Subj
 	if err != nil || !found {
 		return nil, err
 	}
+	return s.evidenceOf(ctx, subject, q)
+}
+
+// evidenceOf returns every record about the present content of subject
+// that the caller is shown.
+func (s *Service) evidenceOf(ctx context.Context, subject artifactsapi.EvidenceSubject, q SubjectQuery) ([]evidenceapi.Evidence, error) {
 	query := evidenceapi.Query{
 		Repository: subject.Repository, Path: subject.Path, SHA256: subject.SHA256,
 		PredicateCategories: q.PredicateCategories, IncludeRevoked: q.IncludeRevoked,
@@ -75,13 +81,13 @@ func (s *Service) readSubject(
 		if subject, err = s.Files.Locate(ctx, key, subjectPath); err == nil {
 			var member repo.Config
 			if member, err = s.Repositories.Get(ctx, subject.Repository); err == nil &&
-				!s.allow(ctx, targetOf(member), subject.Path, authority.Read) {
+				!s.allow(ctx, targetOf(member, subject.Path), subject.Path, authority.Read) {
 				return subject, false, nil
 			}
 		}
 	} else {
 		// A remote repository's file is the one its cache holds.
-		if !s.allow(ctx, targetOf(c), subjectPath, authority.Read) {
+		if !s.allow(ctx, targetOf(c, subjectPath), subjectPath, authority.Read) {
 			return subject, false, denied(p)
 		}
 		subject, err = s.Files.Subject(ctx, c.Key, subjectPath)

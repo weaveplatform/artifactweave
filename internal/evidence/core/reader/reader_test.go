@@ -20,6 +20,7 @@ import (
 	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/port"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/reader"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/resolve"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 )
@@ -721,5 +722,104 @@ func TestUnitReaderNamesARemoteByItsCache(t *testing.T) {
 	}
 	if _, err := w.r.Count(admin(), evidenceapi.Query{Repository: "up-cache"}); !errors.Is(err, errBroken) {
 		t.Errorf("a count of a cache over a failing repository read = %v", err)
+	}
+}
+
+// names resolves a reserved type's id as resolve.Subjects does, by
+// "<type> <id> <repository> <project>".
+type names struct {
+	of  map[string]artifactsapi.EvidenceSubject
+	err error
+}
+
+func (n names) Reserved(_ context.Context, entityType, id, repository, project string) (artifactsapi.EvidenceSubject, error) {
+	if n.err != nil {
+		return artifactsapi.EvidenceSubject{}, n.err
+	}
+	s, ok := n.of[entityType+" "+id+" "+repository+" "+project]
+	if !ok {
+		return artifactsapi.EvidenceSubject{}, fmt.Errorf("%s %s: %w", entityType, id, kernel.ErrNotFound)
+	}
+	return s, nil
+}
+
+func (names) BuildRepository(project string) string { return project + "builds" }
+
+// TestUnitReaderResolvesReservedTypes: a query by a reserved entity type
+// finds the evidence of the file its id names, or with no id that of every
+// subject the type is stored as; one that names nothing matches nothing,
+// and a free type stays the record's own.
+func TestUnitReaderResolvesReservedTypes(t *testing.T) {
+	w := newWorld(t)
+	w.repos.classes["p1-builds"] = "local"
+	w.add("file", 1, evidenceapi.SubjectArtifact, "libs-local", "a.jar")
+	w.add("lead", 2, evidenceapi.SubjectPackage, "libs-local", "pkg-1.0.jar")
+	w.add("run", 3, evidenceapi.SubjectBuild, "builds", "app/7.json")
+	w.add("other run", 4, evidenceapi.SubjectBuild, "p1-builds", "app/7.json")
+	w.put(evidenceapi.Evidence{
+		ID: "sbom", Path: ".evidence/sbom.json", CreatedAt: time.Unix(300, 0),
+		Subject: evidenceapi.Subject{
+			Type: evidenceapi.SubjectEntity, Repository: "libs-local", Path: ".entities/sbom/aa/app-1", SHA256: "d",
+			EntityType: "sbom", EntityID: "app-1",
+		},
+	})
+	resolver := names{of: map[string]artifactsapi.EvidenceSubject{
+		"artifact a.jar libs-local ":             {Repository: "libs-local", Path: "a.jar"},
+		"artifact pkg-1.0.jar libs-local ":       {Repository: "libs-local", Path: "pkg-1.0.jar"},
+		"package-version pkg/versions/1.0 virt ": {Repository: "libs-local", Path: "pkg-1.0.jar"},
+		"build-version app/7  ":                  {Repository: "builds", Path: "app/7.json"},
+		"build-version app/7  p1-":               {Repository: "p1-builds", Path: "app/7.json"},
+		"artifact unread.jar libs-local ":        {Repository: "libs-local", Path: "unread.jar"},
+		"build-version app/7 builds ":            {Repository: "builds", Path: "app/7.json"},
+	}}
+	w.r.Names = resolver
+	for _, tc := range []struct {
+		name string
+		q    evidenceapi.Query
+		want []string
+	}{
+		{"an artifact", evidenceapi.Query{EntityType: "artifact", EntityID: "a.jar", Repository: "libs-local"}, []string{"file"}},
+		{"an artifact that leads a package", evidenceapi.Query{EntityType: "artifact", EntityID: "pkg-1.0.jar", Repository: "libs-local"}, []string{"lead"}},
+		{"every artifact", evidenceapi.Query{EntityType: "artifact", Repository: "libs-local"}, []string{"lead", "file"}},
+		{"a package through a virtual repository", evidenceapi.Query{EntityType: "package-version", EntityID: "pkg/versions/1.0", Repository: "virt"}, []string{"lead"}},
+		{"every package", evidenceapi.Query{EntityType: "package-version", Repository: "libs-local"}, []string{"lead"}},
+		{"a build", evidenceapi.Query{EntityType: "build-version", EntityID: "app/7"}, []string{"run"}},
+		{"a build in its own repository", evidenceapi.Query{EntityType: "build-version", EntityID: "app/7", Repository: "builds"}, []string{"run"}},
+		{"a build in another repository", evidenceapi.Query{EntityType: "build-version", EntityID: "app/7", Repository: "libs-local"}, nil},
+		{"a project's build", evidenceapi.Query{EntityType: "build-version", EntityID: "app/7", Project: "p1-"}, []string{"other run"}},
+		{"every build of a project", evidenceapi.Query{EntityType: "build-version", Project: "p1-"}, []string{"other run"}},
+		{"a build of an application", evidenceapi.Query{EntityType: "build-version", Application: "shop"}, nil},
+		{"a missing artifact", evidenceapi.Query{EntityType: "artifact", EntityID: "none.jar", Repository: "libs-local"}, nil},
+		{"an artifact without evidence", evidenceapi.Query{EntityType: "artifact", EntityID: "unread.jar", Repository: "libs-local"}, nil},
+		{"an artifact at another path", evidenceapi.Query{EntityType: "artifact", EntityID: "a.jar", Repository: "libs-local", Path: "b.jar"}, nil},
+		{"a free entity", evidenceapi.Query{EntityType: "sbom", EntityID: "app-1"}, []string{"sbom"}},
+		{"every entity of a free type", evidenceapi.Query{EntityType: "sbom"}, []string{"sbom"}},
+		{"a type of a later phase", evidenceapi.Query{EntityType: "release-bundle-version"}, nil},
+	} {
+		list, next, err := w.r.Search(admin(), tc.q, kernel.Page{})
+		if err != nil || next != "" || !slices.Equal(ids(list), tc.want) {
+			t.Errorf("%s: %v, %q, %v; want %v", tc.name, ids(list), next, err, tc.want)
+		}
+		if n, err := w.r.Count(admin(), tc.q); err != nil || n != len(tc.want) {
+			t.Errorf("%s: count %d, %v; want %d", tc.name, n, err, len(tc.want))
+		}
+	}
+
+	reserved := evidenceapi.Query{EntityType: "artifact", EntityID: "a.jar", Repository: "libs-local"}
+	for name, err := range map[string]error{
+		"a malformed id": kernel.ErrInvalid, "a kind that is not served": resolve.ErrUnserved,
+	} {
+		w.r.Names = names{err: err}
+		if n, err := w.r.Count(admin(), reserved); err != nil || n != 0 {
+			t.Errorf("%s: %d, %v; want none", name, n, err)
+		}
+	}
+	w.r.Names = names{err: errBroken}
+	if _, err := w.r.Count(admin(), reserved); !errors.Is(err, errBroken) {
+		t.Errorf("a failing port: %v", err)
+	}
+	w.r.Names = nil
+	if n, err := w.r.Count(admin(), reserved); err != nil || n != 0 {
+		t.Errorf("without a resolver: %d, %v; want none", n, err)
 	}
 }

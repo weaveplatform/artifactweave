@@ -26,8 +26,9 @@
 //     version a subject's file belongs to when a record is read by id.
 //   - Deps.Leads and Deps.Builds, the artifacts module's lead files and
 //     build subjects: the file that stands for a package version and for a
-//     build run when a statement about one is prepared. Without one, a
-//     prepare for that kind of subject answers 501.
+//     build run, when a statement about one is prepared and when one is
+//     named as an entity. Without one, that kind of subject answers 501,
+//     and a query for it selects nothing.
 //   - Deps.Log, where the index's consumer reports a file it cannot read
 //     as a record; nil is the default logger.
 //   - The event bus app passes to Module.Subscribe, on which the artifacts
@@ -42,10 +43,10 @@
 //   - Module.Authority: the permission checks the module's writes ask
 //     inside their transaction.
 //   - Module.HTTP: the module's part of the Evidence API, which app mounts
-//     over the generated and the hand-written stubs: the service version,
-//     the configuration and, over Files, the create, the read by
-//     subject, the search, the read by id, the revocation and the
-//     statement preparation (core/service).
+//     over the generated stubs: the service version, the configuration
+//     and, over Files, the create, the read and the revocation by subject
+//     and by entity, the search, the read by id and the statement
+//     preparation (core/service).
 //   - Module.Subscribe: the consumer evidence.lifecycle on the event bus
 //     (core/lifecycle), which makes the index say what each evidence file
 //     the artifacts module moved, restored or removed says now. Without
@@ -90,6 +91,7 @@
 // revocation and the reactivation. EVD-03 (#2771): the statement
 // preparation for artifacts, packages and builds, over Deps.Leads and
 // Deps.Builds. LIFE-01 (#2780): Module.Subscribe and the index's consumer.
+// EVD-06 (#2774): entities, and the Reader's reserved entity types.
 //
 // # Testing
 //

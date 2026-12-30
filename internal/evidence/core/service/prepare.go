@@ -14,6 +14,8 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/authority"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/register"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/resolve"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
@@ -36,6 +38,8 @@ const (
 	createdAtLayout = "2006-01-02T15:04:05.000Z"
 	// subjectRoute is the create route a prepared statement is posted to.
 	subjectRoute = "/evidence/api/v1/subject/"
+	// entityRoute is that of a free entity.
+	entityRoute = "/evidence/api/v1/entity/"
 )
 
 var (
@@ -50,8 +54,6 @@ var (
 	// P23 ruling R5: subjects of later phases are refused by name.
 	errReleaseBundle      = apierror.New(http.StatusBadRequest, "Release bundle subjects are not supported yet (planned for P24)")
 	errApplicationVersion = apierror.New(http.StatusBadRequest, "Application version subjects are not supported yet (planned for P25)")
-	// errEntity refuses an entity subject until the entity routes exist [I].
-	errEntity = apierror.New(http.StatusBadRequest, "Entity subjects are not supported yet")
 	// errBuildTimestamp refuses a build_timestamp that is not digits [I].
 	errBuildTimestamp = apierror.New(http.StatusBadRequest, "build_timestamp is not a number of seconds or milliseconds")
 )
@@ -68,7 +70,9 @@ type PrepareAttachment struct {
 type PrepareRequest struct {
 	// SubjectType selects the members that name the subject: RepoPath for
 	// an artifact; the three Package members; BuildName, BuildNumber and
-	// the optional BuildTimestamp and ProjectKey for a build.
+	// the optional BuildTimestamp and ProjectKey for a build; EntityType,
+	// EntityID and at most one of EntityRepo, ProjectKey and ApplicationKey
+	// for an entity.
 	SubjectType string
 	// SubjectSHA256, when given, must be the subject file's.
 	SubjectSHA256 string
@@ -77,6 +81,8 @@ type PrepareRequest struct {
 	PackageRepo, PackageName, PackageVersion string
 
 	BuildName, BuildNumber, BuildTimestamp, ProjectKey string
+
+	EntityType, EntityID, EntityRepo, ApplicationKey string
 
 	PredicateType string
 	// Predicate is the request's predicate as sent; nil when absent.
@@ -88,8 +94,8 @@ type PrepareRequest struct {
 
 // Prepared is a statement to sign and where to post the signed envelope.
 type Prepared struct {
-	// PostURL is root-relative: the create route of the file the statement
-	// is about.
+	// PostURL is root-relative: the create route of the file or the entity
+	// the statement is about.
 	PostURL string
 	// Payload is the statement's bytes, the envelope's payload.
 	Payload []byte
@@ -133,7 +139,10 @@ func (r PrepareRequest) validate() error {
 		need(r.PackageRepo, "Subject.PackageRepo", "required_if")
 		need(r.PackageName, "Subject.PackageName", "required_if")
 		need(r.PackageVersion, "Subject.PackageVersion", "required_if")
-	case prepareReleaseBundle, prepareApplicationVersion, prepareEntity:
+	case prepareEntity:
+		need(r.EntityType, "Subject.EntityType", "required_if")
+		need(r.EntityID, "Subject.EntityId", "required_if")
+	case prepareReleaseBundle, prepareApplicationVersion:
 	default:
 		lines = append(lines, validator("Subject.SubjectType", "oneof"))
 	}
@@ -144,13 +153,15 @@ func (r PrepareRequest) validate() error {
 }
 
 // Prepare builds the statement a client signs to create evidence about an
-// artifact, a package version or a build, and names the route to post the
-// signed envelope to. It writes nothing.
+// artifact, a package version, a build or an entity, and names the route
+// to post the signed envelope to. It writes nothing.
 //
-// The subject is always a stored file: the artifact itself, the package
-// version's lead file, or the build run's document. The caller needs Read
-// on it, in the build section for a build's document, and a file the
-// caller may not read is answered exactly as one that does not exist.
+// The subject is a stored file: the artifact itself, the package version's
+// lead file, or the build run's document. The caller needs Read on it, in
+// the build section for a build's document, and a file the caller may not
+// read is answered exactly as one that does not exist. A free entity's
+// placeholder need not exist yet; without Read on its path the answer is
+// that of a repository that does not exist.
 // Annotate is not asked [I]: the create that follows asks it.
 func (s *Service) Prepare(ctx context.Context, req PrepareRequest) (Prepared, error) {
 	p, ok := kernel.FromContext(ctx)
@@ -165,13 +176,19 @@ func (s *Service) Prepare(ctx context.Context, req PrepareRequest) (Prepared, er
 		return Prepared{}, errReleaseBundle
 	case prepareApplicationVersion:
 		return Prepared{}, errApplicationVersion
-	case prepareEntity:
-		return Prepared{}, errEntity
 	}
 	if len(req.Attachments) > 1 {
 		return Prepared{}, badRequestf("the request has more than one attachment")
 	}
-	subject, err := s.prepareSubject(ctx, req)
+	found, err := s.prepareSubject(ctx, req)
+	if err != nil {
+		return Prepared{}, err
+	}
+	subject := found.subject
+	about, err := describe(found)
+	if err == nil {
+		err = hasDigest(about)
+	}
 	if err != nil {
 		return Prepared{}, err
 	}
@@ -180,11 +197,11 @@ func (s *Service) Prepare(ctx context.Context, req PrepareRequest) (Prepared, er
 	}
 	st := attest.Statement{
 		Type:          statementType,
-		Subject:       []attest.ResourceDescriptor{{Digest: map[string]string{"sha256": subject.SHA256}}},
+		Subject:       []attest.ResourceDescriptor{{Digest: register.StatementDigest(about)}},
 		PredicateType: req.PredicateType, Predicate: req.Predicate,
 		CreatedAt: s.now().Format(createdAtLayout), CreatedBy: p.Name, Markdown: req.Markdown,
 	}
-	out := Prepared{PostURL: postURL(subject, req.ProviderID)}
+	out := Prepared{PostURL: postURL(found, req.ProviderID)}
 	for _, in := range req.Attachments {
 		// One answer for a file that does not exist, one the caller may
 		// not read and one with another digest: a refusal that told them
@@ -215,25 +232,91 @@ func (s *Service) Prepare(ctx context.Context, req PrepareRequest) (Prepared, er
 	return out, nil
 }
 
-// postURL is the create route of the subject, each segment of its path
-// escaped: a build's document has a % of its own in its name.
-func postURL(subject artifactsapi.EvidenceSubject, providerID string) string {
-	segments := strings.Split(subject.Repository+"/"+subject.Path, "/")
+// postURL is the create route of the subject: a free entity's own route
+// with its scope, which stores the placeholder, and any other subject's
+// file, each segment of its path escaped: a build's document has a % of
+// its own in its name.
+func postURL(found resolved, providerID string) string {
+	target, query := subjectRoute, url.Values{}
+	file := found.subject.Repository + "/" + found.subject.Path
+	if e := found.entity; e != nil {
+		target, file = entityRoute, e.Type+"/"+e.ID
+		for name, value := range map[string]string{
+			"repo": e.Repository, "project": e.Project, "application": e.Application,
+		} {
+			if value != "" {
+				query.Set(name, value)
+			}
+		}
+	}
+	segments := strings.Split(file, "/")
 	for i, segment := range segments {
 		segments[i] = url.PathEscape(segment)
 	}
-	target := subjectRoute + strings.Join(segments, "/")
+	target += strings.Join(segments, "/")
 	if providerID != "" {
 		// The create reads the provider from its query [I]: nothing else
 		// would carry the request's provider_id to it.
-		target += "?providerId=" + url.QueryEscape(providerID)
+		query.Set("providerId", providerID)
+	}
+	if len(query) > 0 {
+		target += "?" + query.Encode()
 	}
 	return target
 }
 
+// prepareEntity finds the subject of an entity's statement. A free
+// entity's repository must exist, and is answered as missing to a caller
+// who may not read the entity's path.
+func (s *Service) prepareEntity(ctx context.Context, e Entity) (resolved, error) {
+	if err := e.check(); err != nil {
+		return resolved{}, err
+	}
+	if !e.free() {
+		found, err := s.named(ctx, e)
+		if absent(err) {
+			err = errSubjectNotFound
+		}
+		return found, err
+	}
+	found, err := s.placeholder(ctx, e)
+	if err != nil {
+		return resolved{}, err
+	}
+	if !s.allow(ctx, found.target, found.subject.Path, authority.Read) {
+		return resolved{}, repositoryNotFound(e.repositoryKey())
+	}
+	// What is prepared must be accepted once it is signed, which it would
+	// not be while something else is at the path.
+	stored, err := s.Files.Subject(ctx, found.subject.Repository, found.subject.Path)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return found, nil
+	case errors.Is(err, kernel.ErrInvalid), err == nil && stored.SHA256 != found.subject.SHA256:
+		return resolved{}, placeholderChanged(found.subject.Repository, found.subject.Path)
+	case err != nil:
+		return resolved{}, fmt.Errorf("evidence subject %s/%s: %w", found.subject.Repository, found.subject.Path, err)
+	}
+	return found, nil
+}
+
 // prepareSubject finds the file the request's subject stands for and
 // checks the caller's Read on it.
-func (s *Service) prepareSubject(ctx context.Context, req PrepareRequest) (artifactsapi.EvidenceSubject, error) {
+func (s *Service) prepareSubject(ctx context.Context, req PrepareRequest) (resolved, error) {
+	if req.SubjectType == prepareEntity {
+		e := Entity{
+			Type: req.EntityType, ID: req.EntityID,
+			Repository: req.EntityRepo, Project: req.ProjectKey, Application: req.ApplicationKey,
+		}
+		if e.Type != register.TypeArtifact {
+			return s.prepareEntity(ctx, e)
+		}
+		if err := e.check(); err != nil {
+			return resolved{}, err
+		}
+		// An entity of type artifact is the artifact.
+		req.SubjectType, req.RepoPath = prepareArtifact, e.Repository+"/"+trimPath(e.ID)
+	}
 	var (
 		subject artifactsapi.EvidenceSubject
 		err     error
@@ -248,47 +331,36 @@ func (s *Service) prepareSubject(ctx context.Context, req PrepareRequest) (artif
 		// 7.x's text, captured, with the path as the client wrote it.
 		missing = fileNotFound(key, p)
 		if p == "" {
-			return subject, missing
+			return resolved{}, missing
 		}
 		subject, err = s.Files.Locate(ctx, key, p)
 	case preparePackage:
-		if s.Leads == nil {
-			return subject, apierror.ErrNotImplemented
-		}
-		var lead artifactsapi.LeadFile
-		lead, err = s.Leads.LeadFile(ctx, req.PackageRepo, req.PackageName, req.PackageVersion)
-		if errors.Is(err, artifactsapi.ErrNoLeadFile) {
-			return subject, missing
-		}
-		if err == nil {
-			// A remote repository's lead is the file its cache holds.
-			subject, err = s.Files.Subject(ctx, lead.Repository, lead.Path)
-		}
+		subject, err = s.subjects().Package(ctx, req.PackageRepo, req.PackageName, req.PackageVersion)
 	default:
-		if s.Builds == nil {
-			return subject, apierror.ErrNotImplemented
-		}
-		subject, err = s.Builds.BuildSubject(ctx, req.ProjectKey, req.BuildName, req.BuildNumber, req.BuildTimestamp)
+		subject, err = s.subjects().Build(ctx, req.ProjectKey, req.BuildName, req.BuildNumber, req.BuildTimestamp)
 		if errors.Is(err, kernel.ErrInvalid) {
-			return subject, errBuildTimestamp
+			return resolved{}, errBuildTimestamp
 		}
 	}
 	switch {
+	case errors.Is(err, resolve.ErrUnserved):
+		return resolved{}, apierror.ErrNotImplemented
 	// Not a file evidence can be about (a folder, an evidence file) is no
 	// subject either [I], and answering it apart would tell a caller
 	// without Read what the path holds. A file a remote repository has
 	// not cached is missing: nothing is fetched for a prepare.
 	case errors.Is(err, kernel.ErrNotFound), errors.Is(err, kernel.ErrInvalid):
-		return subject, missing
+		return resolved{}, missing
 	case err != nil:
-		return subject, fmt.Errorf("evidence subject of a %s: %w", req.SubjectType, err)
+		return resolved{}, fmt.Errorf("evidence subject of a %s: %w", req.SubjectType, err)
 	}
 	c, err := s.Repositories.Get(ctx, subject.Repository)
 	if err != nil {
-		return subject, fmt.Errorf("evidence repository %s: %w", subject.Repository, err)
+		return resolved{}, fmt.Errorf("evidence repository %s: %w", subject.Repository, err)
 	}
-	if !s.allow(ctx, targetOf(c), subject.Path, authority.Read) {
-		return subject, missing
+	found := resolved{subject: subject, target: targetOf(c, subject.Path)}
+	if !s.allow(ctx, found.target, subject.Path, authority.Read) {
+		return resolved{}, missing
 	}
-	return subject, nil
+	return found, nil
 }

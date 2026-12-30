@@ -148,6 +148,62 @@ func (s *Service) PutEvidence(ctx context.Context, c repo.Config, f artapi.Evide
 	})
 }
 
+// PutEntity stores the placeholder of an entity in c and returns it as a
+// subject (artapi.EvidenceFiles.PutEntity), in ctx's transaction or one of
+// its own. The caller in ctx is recorded as its creator.
+//
+// What is at the path is read first: a create that fails for a file
+// already there would abort a PostgreSQL transaction, and most calls find
+// the placeholder an earlier one stored.
+func (s *Service) PutEntity(ctx context.Context, c repo.Config, entityType, id string) (artapi.EvidenceSubject, error) {
+	if c.Class != repo.Local && c.Class != repo.Federated {
+		return artapi.EvidenceSubject{}, fmt.Errorf("%w: repository %s is %s, not local or federated", kernel.ErrInvalid, c.Key, c.Class)
+	}
+	full := artapi.EntityPlaceholder(entityType, id)
+	if _, _, depth, err := kernel.SplitItemPath(full); err != nil || depth != entityDepth {
+		return artapi.EvidenceSubject{}, fmt.Errorf("%w: %q is no entity's path", kernel.ErrInvalid, full)
+	}
+	sum := sha256.Sum256([]byte(id))
+	digest := hex.EncodeToString(sum[:])
+	var out artapi.EvidenceSubject
+	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+		it, err := s.Store.Items().Get(ctx, c.Key, false, full)
+		switch {
+		case err == nil && (it.Folder || it.Actual.SHA256 != digest):
+			return fmt.Errorf("%w: %s:%s is not the placeholder of the entity", kernel.ErrConflict, c.Key, full)
+		case err == nil:
+			out = subjectOf(c, it)
+			return nil
+		case !errors.Is(err, kernel.ErrNotFound):
+			return fmt.Errorf("item: get %s:%s: %w", c.Key, full, err)
+		}
+		actual, size, err := s.evidenceContent(ctx, artapi.EvidenceFile{Content: []byte(id)})
+		if err != nil {
+			return err
+		}
+		caller, _ := kernel.FromContext(ctx)
+		written, err := s.writeFile(ctx, Deploy{
+			Target: Target{Repo: c, Path: full}, By: caller.Name, Trusted: true, IfAbsent: true,
+		}, fileWrite{actual: actual, size: size}, s.now())
+		switch {
+		case errors.Is(err, ErrExists), errors.Is(err, ErrConflict):
+			return fmt.Errorf("%w: %w", kernel.ErrConflict, err)
+		case err != nil:
+			return err
+		}
+		out = subjectOf(c, written.Item)
+		return s.feed(ctx, written.Item, artapi.ItemCreate)
+	})
+	if err != nil {
+		return artapi.EvidenceSubject{}, err //nolint:wrapcheck // the callback names its failures
+	}
+	return out, nil
+}
+
+// entityDepth is the segments of a placeholder's path: the entities
+// folder, the type, the shard and the id.
+const entityDepth = 4
+
 // evidenceContent returns the checksums and size of f's content, storing
 // f.Content when it is given.
 func (s *Service) evidenceContent(ctx context.Context, f artapi.EvidenceFile) (kernel.Checksums, int64, error) {

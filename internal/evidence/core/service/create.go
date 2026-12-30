@@ -50,6 +50,12 @@ var (
 type resolved struct {
 	subject artifactsapi.EvidenceSubject
 	target  target
+	// entity is set for a free entity named by its address: the create
+	// stores its placeholder, which may not exist yet.
+	entity *Entity
+	// name and version are the package version the request named, if it
+	// named one.
+	name, version string
 }
 
 // denied refuses a caller without the permission: anonymous is told to
@@ -100,7 +106,7 @@ func (s *Service) createSubject(ctx context.Context, p kernel.Principal, key, su
 		if err != nil {
 			return resolved{}, subjectError(err, key, subjectPath)
 		}
-		t := targetOf(member)
+		t := targetOf(member, subject.Path)
 		if !s.allow(ctx, t, subject.Path, authority.Read) {
 			return resolved{}, fileNotFound(key, subjectPath)
 		}
@@ -109,7 +115,7 @@ func (s *Service) createSubject(ctx context.Context, p kernel.Principal, key, su
 		}
 		return resolved{subject: subject, target: t}, nil
 	}
-	t := targetOf(c)
+	t := targetOf(c, subjectPath)
 	if !s.allow(ctx, t, subjectPath, authority.Create) {
 		return resolved{}, denied(p)
 	}
@@ -136,7 +142,7 @@ func (s *Service) readable(ctx context.Context, key, p string) (artifactsapi.Evi
 			return artifactsapi.EvidenceSubject{}, false
 		}
 	}
-	return subject, s.allow(ctx, targetOf(c), subject.Path, authority.Read)
+	return subject, s.allow(ctx, targetOf(c, subject.Path), subject.Path, authority.Read)
 }
 
 // attachment checks the request's attachment against the statement and the
@@ -195,6 +201,16 @@ func (s *Service) verdict(ctx context.Context, doc document, at time.Time) (evid
 // overwritten since the first read refuses the create and two creates for
 // one subject run one after the other.
 func (s *Service) Create(ctx context.Context, req CreateRequest) (evidenceapi.Evidence, error) {
+	return s.create(ctx, req, func(p kernel.Principal) (resolved, error) {
+		return s.createSubject(ctx, p, req.Repository, trimPath(req.Path))
+	})
+}
+
+// create is Create for the subject find returns, which find has checked
+// the caller's right to.
+func (s *Service) create(
+	ctx context.Context, req CreateRequest, find func(kernel.Principal) (resolved, error),
+) (evidenceapi.Evidence, error) {
 	if s.EdgeRole {
 		return evidenceapi.Evidence{}, errEdge
 	}
@@ -202,7 +218,11 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (evidenceapi.Ev
 	if !ok {
 		return evidenceapi.Evidence{}, kernel.ErrUnauthenticated
 	}
-	found, err := s.createSubject(ctx, p, req.Repository, trimPath(req.Path))
+	found, err := find(p)
+	if err != nil {
+		return evidenceapi.Evidence{}, err
+	}
+	about, err := describe(found)
 	if err != nil {
 		return evidenceapi.Evidence{}, err
 	}
@@ -210,8 +230,21 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (evidenceapi.Ev
 	if err != nil {
 		return evidenceapi.Evidence{}, err
 	}
-	if !matches(doc, found.subject) {
+	if !register.Names(about, doc.statement.Subject[0].Digest) {
+		if about.Type == evidenceapi.SubjectEntity {
+			return evidenceapi.Evidence{}, errStatementEntity
+		}
 		return evidenceapi.Evidence{}, errDigest
+	}
+	if err := hasDigest(about); err != nil {
+		return evidenceapi.Evidence{}, err
+	}
+	name, version, err := s.leadOf(ctx, found)
+	if err != nil {
+		return evidenceapi.Evidence{}, err
+	}
+	if name != "" {
+		about.Type, about.Name, about.Version = evidenceapi.SubjectPackage, name, version
 	}
 	// Before the attachment is checked: a client deletes the attachment's
 	// source once its first upload is stored, and the same post, sent again
@@ -236,11 +269,7 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (evidenceapi.Ev
 	}
 	slug := register.Slug(doc.statement.PredicateType)
 	e := evidenceapi.Evidence{
-		Subject: evidenceapi.Subject{
-			Type: subjectType(found.target), Repository: found.subject.Repository,
-			Path: found.subject.Path, SHA256: found.subject.SHA256,
-		},
-		SHA256: doc.sha256, Size: int64(len(doc.raw)),
+		Subject: about, SHA256: doc.sha256, Size: int64(len(doc.raw)),
 		PredicateType: doc.statement.PredicateType, PredicateSlug: slug, PredicateCategory: register.Category(slug),
 		ProviderID: req.ProviderID, Stage: doc.statement.Stage, CreatedAt: at, CreatedBy: p.Name,
 		Verdict: v,
@@ -248,22 +277,32 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (evidenceapi.Ev
 	if att != nil {
 		e.Attachments = []evidenceapi.Attachment{*att}
 	}
-	err = s.Store.Tx(ctx, func(ctx context.Context) error {
-		var err error
-		e, err = s.write(ctx, found, doc, e, !held)
-		return err
-	})
-	if err != nil {
-		return evidenceapi.Evidence{}, err //nolint:wrapcheck // write names its failures
+	var out evidenceapi.Evidence
+	once := func() error {
+		return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // write names its failures
+			var err error
+			out, err = s.write(ctx, found, doc, e, !held)
+			return err
+		})
 	}
-	return e, nil
+	err = once()
+	if errors.Is(err, errPlaceholder) {
+		// Another create may have stored the same placeholder first, which
+		// ends this transaction and tells no more than that. A second one
+		// reads what is there: the entity's id, or something else.
+		if err = once(); errors.Is(err, errPlaceholder) {
+			err = placeholderChanged(found.subject.Repository, found.subject.Path)
+		}
+	}
+	if err != nil {
+		return evidenceapi.Evidence{}, err
+	}
+	return out, nil
 }
 
-// matches reports whether the statement's one subject has the file's
-// SHA-256 as its sha256 digest.
-func matches(doc document, subject artifactsapi.EvidenceSubject) bool {
-	return strings.EqualFold(doc.statement.Subject[0].Digest["sha256"], subject.SHA256)
-}
+// errPlaceholder is a create whose entity's placeholder could not be
+// stored for what is at its path.
+var errPlaceholder = errors.New("the entity's placeholder conflicts with another file")
 
 // copies looks among the subject's evidence, of its present content, for
 // the document with the SHA-256 sha256: whether an unrevoked record holds
@@ -333,6 +372,15 @@ func (s *Service) write(
 	); err != nil {
 		return e, err //nolint:wrapcheck // the typed refusal carries its status
 	}
+	if found.entity != nil {
+		_, err := s.Files.PutEntity(ctx, subject.Repository, found.entity.Type, found.entity.ID)
+		if errors.Is(err, kernel.ErrConflict) {
+			return e, fmt.Errorf("%w: %w", errPlaceholder, err)
+		}
+		if err != nil {
+			return e, fmt.Errorf("store the entity's placeholder: %w", err)
+		}
+	}
 	locked, err := s.Files.LockSubject(ctx, subject.Repository, subject.Path)
 	switch {
 	case errors.Is(err, kernel.ErrConflict):
@@ -341,6 +389,9 @@ func (s *Service) write(
 		return e, subjectError(err, subject.Repository, subject.Path)
 	case locked.SHA256 != subject.SHA256:
 		// Overwritten since the statement was compared with it.
+		if e.Subject.Type == evidenceapi.SubjectEntity {
+			return e, placeholderChanged(subject.Repository, subject.Path)
+		}
 		return e, errDigest
 	}
 	records := s.Store.EvidenceRecords()

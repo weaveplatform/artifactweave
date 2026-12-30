@@ -222,17 +222,18 @@ func allBodyRoutes() map[string]bodyRoute {
 		rows[method+" /artifactory/api/terraform/*"] = packageWildcard(unsupportedMethod, "terraform", nil)
 	}
 	// Evidence's creates and deletes are outside the management group. The
-	// create for a file brings its own bound, evidencehttp.FileSizeLimitMB.
-	// The revocation reads no body (EVD-05), and the entity operations are
-	// 501 stubs until EVD-06 serves them.
-	for _, route := range []string{"POST /evidence/api/v1/subject/{subjectRepoPath}", "POST /evidence/api/v1/subject/*"} {
+	// creates bring their own bound, evidencehttp.FileSizeLimitMB, and the
+	// revocations read no body (EVD-05, EVD-06).
+	for _, route := range []string{
+		"POST /evidence/api/v1/subject/{subjectRepoPath}", "POST /evidence/api/v1/subject/*",
+		"POST /evidence/api/v1/entity/{type}/{id}", "POST /evidence/api/v1/entity/{type}/*",
+	} {
 		rows[route] = boundedBody("evidencehttp.FileSizeLimitMB", "test/server/evidence", "TestAccEvidenceBodyLimit")
 	}
 	for _, route := range []string{
-		"POST /evidence/api/v1/entity/{type}/{id}", "POST /evidence/api/v1/entity/{type}/*",
 		"DELETE /evidence/api/v1/entity/{type}/{id}/{evidenceName}", "DELETE /evidence/api/v1/entity/{type}/{id}/*",
 	} {
-		rows[route] = unreadRoute("test/server/evidence", "TestAccEvidenceStubsIgnoreRequestBody")
+		rows[route] = unreadRoute("test/server/evidence", "TestAccEntityRevokeIgnoresRequestBody")
 	}
 	for _, route := range []string{"DELETE /evidence/api/v1/evidence/{selector}", "DELETE /evidence/api/v1/evidence/*"} {
 		rows[route] = unreadRoute("test/server/evidence", "TestAccRevokeIsRepeatable")

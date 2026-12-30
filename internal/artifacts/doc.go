@@ -153,7 +153,10 @@
 // (bind_build_subjects_test.go: TestAccBuildSubjects, on every store).
 // LIFE-01 (#2780) adds File to the EvidenceFiles binding, the read of one
 // evidence file's digest, size and properties by which the evidence module
-// corrects its index after a file moved with its subject.
+// corrects its index after a file moved with its subject. EVD-06 (#2774)
+// adds PutEntity to it, the one write outside the folder: the placeholder
+// evidence about an entity is attached to; and BuildRepository to the
+// BuildSubjects binding.
 //
 // DRIFT-03d (#2703) moved the root's rules into core: the caller authority,
 // the remote reads' fences and the remote policy key to
@@ -188,7 +191,9 @@
 //   - bind_evidence_files_test.go: TestAccEvidenceFilesTransaction, over
 //     the in-memory store, SQLite and PostgreSQL, a failed transaction
 //     leaving neither the file nor a blob reference and a second Put
-//     conflicting; TestUnitEvidenceFilesFeedAndEvents, a port write heard
+//     conflicting; TestAccEntityPlaceholderTransaction, the same of an
+//     entity's placeholder, which a second call finds;
+//     TestUnitEvidenceFilesFeedAndEvents, a port write heard
 //     by the item feed and by no event subscriber; and
 //     TestAccEvidenceFilesLocate, a virtual repository's file found in its
 //     local or federated member and refused in a remote's cache, and the

@@ -17,8 +17,9 @@
 //     lookup, which gives a subject's repository its class; the module's
 //     authority; Files, the artifacts module's evidence files, which tell
 //     what each subject's path holds now and open the signed documents;
-//     and Packages, its package index, which names the version a file
-//     belongs to.
+//     Packages, its package index, which names the version a file belongs
+//     to; and Names (core/resolve), which finds the file a reserved entity
+//     type and id stand for.
 //
 // # Outputs
 //
@@ -54,6 +55,11 @@
 //     standard base64 and leaves the predicate's bytes as uploaded. A
 //     record whose file is gone has no document; a stored file that does
 //     not parse is kernel.ErrStore.
+//   - A query by a reserved entity type (artifact, package-version,
+//     build-version) selects the evidence of the file its id names, however
+//     it was created, and without an id every subject of that kind in the
+//     scope. An id that names no file selects nothing. Any other type is
+//     compared with the record.
 //   - A failure to read the store, a repository, a subject's content or
 //     the package index is an error, never an empty answer.
 //
@@ -69,12 +75,13 @@
 //     business domain: Evidence (P23)".
 //   - https://github.com/weaveplatform/artifactweave/issues/2762
 //   - https://github.com/weaveplatform/artifactweave/issues/2772
+//   - https://github.com/weaveplatform/artifactweave/issues/2774
 //
 // # Status
 //
 // Implemented P23: Reader (FND-02, #2762); the current-content rule, a
 // cursor for each match, the subject's name and version by id, and
-// Documents (EVD-04, #2772).
+// Documents (EVD-04, #2772); the reserved entity types (EVD-06, #2774).
 //
 // # Testing
 //
@@ -83,10 +90,11 @@
 //     for hidden and missing), TestUnitReaderRefusesAndReportsFailures,
 //     TestUnitReaderHidesEvidenceOfOverwrittenContent,
 //     TestUnitReaderMatchesCarryTheirCursors,
-//     TestUnitReaderNamesSubjectsReadByID and TestUnitReaderDocuments.
+//     TestUnitReaderNamesSubjectsReadByID,
+//     TestUnitReaderResolvesReservedTypes and TestUnitReaderDocuments.
 //   - test/server/evidence: TestAccEvidenceReaderFilters,
 //     TestAccEvidenceSearchAfterOverwrite,
-//     TestAccEvidenceSearchOrdersAndCursors, TestAccEvidenceByIDDocuments
-//     and TestAccEvidenceByIDSubjectNames, with the real access and
-//     artifacts modules on both databases.
+//     TestAccEvidenceSearchOrdersAndCursors, TestAccEvidenceByIDDocuments,
+//     TestAccEvidenceByIDSubjectNames and TestAccEntityQuery, with the real
+//     access and artifacts modules on both databases.
 package reader

@@ -1,6 +1,6 @@
 // Package evidencehttp serves the evidence endpoints: the service version,
-// the configuration, the create for a file, the read by subject, the
-// search, the read by id, the revocation and the statement preparation.
+// the configuration, the create, the read and the revocation by subject and
+// by entity, the search, the read by id and the statement preparation.
 //
 // # Role
 //
@@ -16,14 +16,14 @@
 //
 // # Outputs
 //
-// EvidenceAPI, the module's part of that API, composed into the app router
-// as a partial strict server (decision 0044, composition and HTTP).
+// EvidenceAPI, the whole of that API, which the app router mounts as its
+// strict server (decision 0044, composition and HTTP).
 // VersionRequest, the one request the router's authentication skips, and
 // SlashCollections, the trailing-slash spelling the router maps to the
 // configuration. ServiceVersion and FileSizeLimitMB, the two constants the
-// reads answer. RegisterRoutes, which mounts the create, the read by
-// subject and the revocation at the {param} and the wildcard form of
-// their path.
+// reads answer. RegisterRoutes, which mounts the creates, the reads and the
+// revocations by subject and by entity at the {param} and the wildcard form
+// of their path.
 // KeepsSearchQuery, the request whose raw query the router keeps for the
 // search's next link.
 //
@@ -44,8 +44,8 @@
 //     are served, a module with evidence files: setup-jfrog-cli uploads
 //     GitHub attestations when it is true.
 //   - Without the service, a module built with no evidence files, the
-//     create, the three reads of evidence, the revocation and the
-//     statement preparation answer 501 and read nothing.
+//     creates, the reads of evidence, the revocations and the statement
+//     preparation answer 501 and read nothing.
 //   - A prepare's answer carries pre_authentication_encoding only for
 //     include_pae=true; a value that is neither true nor false is refused,
 //     since the generated binding would read it as false.
@@ -69,7 +69,9 @@
 //     limit, and refused with 413 before it is read when its declared
 //     length is larger.
 //   - The escaped and the plain spelling of a subject path name the same
-//     file: both are read from the decoded path.
+//     file: both are read from the decoded path. So are those of an
+//     entity's id. In a revocation by entity the last segment is always the
+//     evidence's name.
 //   - Of the server's verdict a record's view carries verified and the
 //     signing key's alias, and nothing else.
 //
@@ -91,6 +93,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2772
 //   - https://github.com/weaveplatform/artifactweave/issues/2773
 //   - https://github.com/weaveplatform/artifactweave/issues/2771
+//   - https://github.com/weaveplatform/artifactweave/issues/2774
 //
 // # Status
 //
@@ -98,9 +101,7 @@
 // the create for a file and the read by subject. EVD-04 (#2772): the
 // search, the read by id and include. EVD-05 (#2773): the revocation and
 // the revoked members of a view. EVD-03 (#2771): the statement
-// preparation. The other documented
-// operations answer 501 from the generated stubs and the router's
-// hand-written stubs until their own P23 tickets.
+// preparation. EVD-06 (#2774): the entity routes.
 //
 // # Testing
 //
@@ -117,6 +118,8 @@
 // the selector, the 503 and its cause; TestUnitRevokedView.
 // prepare_test.go: TestUnitPrepareRoute, the answer's members, the
 // encoding on request and each request member; TestUnitPrepareRouteRefusals.
+// entity_test.go: TestUnitEntityRoutes, both spellings of an id, the scopes
+// and the evidence's name; TestUnitEntityRouteRefusals.
 // test/server/evidence drives all of them
 // through the assembled router on every store.
 package evidencehttp

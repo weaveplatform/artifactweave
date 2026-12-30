@@ -27,7 +27,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem"
 	"github.com/weaveplatform/artifactweave/internal/evidence"
 	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
-	"github.com/weaveplatform/artifactweave/internal/evidence/core/facts"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/lifecycle"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/register"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -442,27 +441,13 @@ func (w *lifeWorld) landed(repoKey, prefix, name string) string {
 	return found[0]
 }
 
-// planted stores, through the evidence files port, a document that
-// describes itself as evidence about subject, and returns that record: for
-// the subjects no route of this server creates yet. Nothing is indexed
-// until the file's event is handled.
-func (w *lifeWorld) planted(subject evidenceapi.Subject, name, content string) evidenceapi.Evidence {
+// entity creates evidence about the entity id of a free type, kept in
+// libs-local, and returns its record.
+func (w *lifeWorld) entity(entityType, id string) evidenceapi.Evidence {
 	w.t.Helper()
-	at := time.Date(2026, 5, 4, 3, 2, 1, 654321000, time.UTC)
-	e := evidenceapi.Evidence{
-		Subject: subject, Name: name, Path: register.Folder(subject.Path, subject.SHA256) + "/" + name,
-		SHA256: sha256Hex(content), Size: int64(len(content)),
-		PredicateType: slsaType, PredicateSlug: register.Slug(slsaType), PredicateCategory: register.Category(slsaType),
-		ProviderID: "ci", Stage: "dev", CreatedAt: at, CreatedBy: "alice",
-		Verdict: evidenceapi.Verdict{Signature: evidenceapi.SignatureValid, KeyAlias: "signer", KeyFingerprint: "fp", DecidedAt: at},
-	}
-	e.ID = register.ID(subject.Repository, e.Path)
-	if err := w.files.Put(w.t.Context(), artifactsapi.EvidenceFile{
-		Repository: subject.Repository, Path: e.Path, Content: []byte(content), Properties: facts.Of(e), CreatedBy: "alice",
-	}); err != nil {
-		w.t.Fatal(err)
-	}
-	return e
+	created := w.posted("admin", entityBase+entityType+"/"+id+"?repo=libs-local",
+		w.entityEnvelope(`{"`+entityType+`":"`+id+`"}`, "about "+id))
+	return w.record(text(created, "id"))
 }
 
 // TestAccEvidenceLifecycleCopyAndMove: a copy of a file gives the copy the
@@ -564,15 +549,8 @@ func TestAccEvidenceLifecycleCopyAndMove(t *testing.T) {
 			t.Errorf("a file's evidence copied into the entities folder is read: %q", got)
 		}
 
-		// Evidence about an entity, at its placeholder.
-		const placeholder = "checkout"
-		w.put("libs-local/"+entityPath, placeholder)
-		about := w.planted(evidenceapi.Subject{
-			Type: evidenceapi.SubjectEntity, Repository: "libs-local", Path: entityPath, SHA256: sha256Hex(placeholder),
-			EntityType: "service", EntityID: "checkout",
-		}, "approval-1-0a0a0a0a.json", "an approval of the service")
-		w.announce("libs-local", about.Path)
-		w.sync()
+		// Evidence about an entity, whose create stores the placeholder.
+		about := w.entity("service", "checkout")
 		w.wantRecord("an entity at its path", about)
 		for step, to := range map[string]string{
 			"an entity copied to another type":  register.EntityPath("team", "checkout"),

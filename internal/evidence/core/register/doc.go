@@ -19,8 +19,11 @@
 // Slug and Category; ID; Folder, FileName and AttachmentPath; and the
 // entity rule (entity.go): EntitiesFolder, EntityPath and EntityRepository,
 // where an entity's placeholder file is, Placed, whether a subject is at a
-// path its kind may have, and Scoped, the scope its repository grants it.
-// All are pure functions.
+// path its kind may have, and Scoped, the scope its repository grants it;
+// FreeType, FreeID, EntityOf and EntityDigest, which entities have a
+// placeholder and what it is; Names and StatementDigest, how a signed
+// statement names a subject; and PackageVersion and BuildVersion, which
+// split the ids of the reserved types. All are pure functions.
 //
 // # Invariants
 //
@@ -37,6 +40,8 @@
 //     placeholder path, and evidence about anything else never below
 //     EntitiesFolder: a copy between the two is a file and no record. A
 //     scope a record names holds only in that scope's entity repository.
+//   - A statement names an entity only when its subject digest is that type
+//     and id and nothing else, so it can never name a file as well.
 //
 // # References
 //
@@ -47,12 +52,14 @@
 // # Status
 //
 // P23 EVD-01 (#2767): the rules for evidence about a file. LIFE-01
-// (#2780): the entity rule, which EVD-06 (#2774) creates entities by.
+// (#2780): the entity rule. EVD-06 (#2774): the names of entities and what
+// a statement about one holds.
 //
 // # Testing
 //
 // register_test.go: TestUnitSlug and TestUnitCategory, the documented and
 // captured values and the general rule's edges; TestUnitID;
 // TestUnitPaths, the folder, the two file name forms and the attachment
-// path. entity_test.go: TestUnitEntityRule.
+// path. entity_test.go: TestUnitEntityRule, TestUnitEntityNames,
+// TestUnitStatementNames and TestUnitReservedIDs.
 package register

@@ -227,6 +227,12 @@ func filter(q evidenceapi.Query) (where []string, args []any) {
 			args = append(args, c)
 		}
 	}
+	if len(q.Types) > 0 {
+		where = append(where, "r.subject_type IN ("+dialect.Placeholders(len(q.Types))+")")
+		for _, t := range q.Types {
+			args = append(args, string(t))
+		}
+	}
 	if q.Verified != nil {
 		want := 0
 		if *q.Verified {

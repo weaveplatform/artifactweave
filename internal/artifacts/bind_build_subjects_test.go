@@ -91,6 +91,15 @@ func TestAccBuildSubjects(t *testing.T) {
 				t.Errorf("the binding over the store: %+v, %v", got, err)
 			}
 
+			// The repository's name says nothing of whether it exists.
+			for project, want := range map[string]string{
+				"": accessapi.BuildInfoRepository, "default": accessapi.BuildInfoRepository, "p1": "p1-build-info",
+			} {
+				if got := subjects.BuildRepository(project); got != want {
+					t.Errorf("BuildRepository(%q) = %q, want %q", project, got, want)
+				}
+			}
+
 			for what, ask := range map[string]func() error{
 				"a caller with rights on artifacts alone": func() error {
 					_, err := subjects.BuildSubject(caller(as(accessapi.ResourceArtifact)), "", "app", "1", "")

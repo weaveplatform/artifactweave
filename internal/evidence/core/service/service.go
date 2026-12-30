@@ -14,6 +14,8 @@ import (
 	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/port"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/register"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/resolve"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/verify"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
@@ -25,6 +27,12 @@ type Repositories interface {
 	Get(ctx context.Context, key string) (repo.Config, error)
 }
 
+// Versions is artifactsapi.PackageIndex's read from a file to its package
+// versions.
+type Versions interface {
+	VersionsOfFile(ctx context.Context, repository, path string) ([]artifactsapi.IndexVersion, error)
+}
+
 // Service is the evidence operations over the module's store and the
 // artifacts module's evidence files.
 type Service struct {
@@ -32,9 +40,12 @@ type Service struct {
 	Files        artifactsapi.EvidenceFiles
 	Repositories Repositories
 	// Leads and Builds find the file a package version and a build run
-	// stand for, for Prepare. Nil answers 501 for that kind of subject.
-	Leads     artifactsapi.LeadFiles
-	Builds    artifactsapi.BuildSubjects
+	// stand for. Nil answers 501 for that kind of subject.
+	Leads  artifactsapi.LeadFiles
+	Builds artifactsapi.BuildSubjects
+	// Packages names the package versions a file belongs to, for the type a
+	// create records. Nil records every file as an artifact.
+	Packages  Versions
 	Authority authority.Authority
 	Judge     verify.Judge
 	// Reader reads records for the caller; the reads here add only what a
@@ -45,6 +56,11 @@ type Service struct {
 	EdgeRole bool
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
+}
+
+// subjects finds the file a package version or a build run stands for.
+func (s *Service) subjects() resolve.Subjects {
+	return resolve.Subjects{Files: s.Files, Leads: s.Leads, Builds: s.Builds}
 }
 
 // now is the time of a write, cut to the microsecond the store keeps, so
@@ -83,12 +99,13 @@ type target struct {
 	repo     accessapi.Repo
 }
 
-// targetOf is the permission target of files in c. A build-info
+// targetOf is the permission target of the file at p of c. A build-info
 // repository's files are builds: a user with rights on a build and on no
-// artifact reaches its document.
-func targetOf(c repo.Config) target {
+// artifact reaches its document. An entity's placeholder is no build
+// wherever it is kept, and the Reader judges its records as an artifact's.
+func targetOf(c repo.Config, p string) target {
 	t := target{resource: accessapi.ResourceArtifact, repo: accessapi.Repo{Key: c.Key, Class: string(c.Class)}}
-	if c.PackageType == repo.BuildInfo {
+	if c.PackageType == repo.BuildInfo && !register.InEntities(p) {
 		t.resource = accessapi.ResourceBuild
 	}
 	return t
@@ -106,14 +123,17 @@ func subjectType(t target) evidenceapi.SubjectType {
 	return evidenceapi.SubjectArtifact
 }
 
-// repository reads the repository key names; an unknown one is 7.x's 404,
-// for every caller.
 // repository is the repository a request names, or the 404 for a key no
 // repository has. A remote repository answers to its cache's key too
 // ("<key>-cache", repo.ResolveKey), as its files do everywhere else; the
 // configuration returned carries its own key, which is the one records,
 // paths and permissions use.
 func (s *Service) repository(ctx context.Context, key string) (repo.Config, error) {
+	// No repository's key holds a NUL, which PostgreSQL would answer as a
+	// fault.
+	if strings.ContainsRune(key, 0) {
+		return repo.Config{}, repositoryNotFound(strings.ReplaceAll(key, "\x00", ""))
+	}
 	c, err := s.Repositories.Get(ctx, key)
 	if stored, cached := repo.ResolveKey(key); cached && errors.Is(err, kernel.ErrNotFound) {
 		if c, err = s.Repositories.Get(ctx, stored); err == nil && c.Class != repo.Remote {

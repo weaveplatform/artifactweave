@@ -259,7 +259,8 @@ func (r indexReader) VersionsOfFile(ctx context.Context, repository, path string
 		if err != nil {
 			return fmt.Errorf("package repository context: %w", err)
 		}
-		it, err := items.Items().Get(ctx, repository, false, strings.Trim(path, "/"))
+		// A remote repository's files, and so its packages', are its cache's.
+		it, err := items.Items().Get(ctx, owner.Key, owner.Class == repo.Remote, strings.Trim(path, "/"))
 		if errors.Is(err, kernel.ErrNotFound) || err == nil && it.Folder {
 			return nil
 		}
