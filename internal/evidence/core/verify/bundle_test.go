@@ -237,6 +237,7 @@ func TestUnitSignerRules(t *testing.T) {
 		verify.SignerRule{Name: "any-workflow", Issuer: workflowIssuer, SubjectRegexp: workflowPattern},
 		verify.SignerRule{Name: "later", Issuer: workflowIssuer, Subject: tag},
 		verify.SignerRule{Name: "alternatives", Issuer: "https://accounts.example.test", SubjectRegexp: `alice@example\.test|bob@example\.test`},
+		verify.SignerRule{Name: "exact-only", Issuer: "https://accounts.example.test", Subject: "carol@example.test"},
 	)
 	for _, tc := range []struct {
 		name, issuer, subject, rule string
@@ -251,7 +252,11 @@ func TestUnitSignerRules(t *testing.T) {
 		{"an issuer that only starts the same", workflowIssuer + "/", releaseWorkflow, ""},
 		{"an issuer in another case", strings.ToUpper(workflowIssuer), releaseWorkflow, ""},
 		{"a subject in another case", workflowIssuer, strings.ToUpper(releaseWorkflow), ""},
-		{"a subject that starts with the exact one", workflowIssuer, releaseWorkflow + "x", ""},
+		{"an exact subject no expression covers", "https://accounts.example.test", "carol@example.test", "exact-only"},
+		{"a subject that starts with the exact one", "https://accounts.example.test", "carol@example.test.elsewhere.test", ""},
+		{"a subject that ends with the exact one", "https://accounts.example.test", "mallory+carol@example.test", ""},
+		// Not the exact rule, which stands first: the expression after it.
+		{"a longer subject an expression covers", workflowIssuer, releaseWorkflow + "x", "any-workflow"},
 		{"a subject with the match as its query", workflowIssuer, "https://elsewhere.test/?" + releaseWorkflow, ""},
 		{"a subject with a line after the match", workflowIssuer, "https://git.example/acme/lib/.github/workflows/ci.yml\nx", ""},
 		{"an owner the expression does not name", workflowIssuer, "https://git.example/other/lib/.github/workflows/ci.yml", ""},
