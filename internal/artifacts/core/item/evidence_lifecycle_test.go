@@ -634,6 +634,65 @@ func TestUnitCompanionsCostOneRead(t *testing.T) {
 	}
 }
 
+// lateEvidence is a store whose first delete of path finds that late has
+// just committed: on PostgreSQL the delete waits for the row lock a create
+// of evidence holds on its subject, and what the create wrote is there
+// when the wait ends.
+type lateEvidence struct {
+	*inmem.Store
+	path string
+	late func(ctx context.Context) error
+	done *bool
+}
+
+func (l lateEvidence) Items() port.ItemStore { return lateItems{l.Store.Items(), l} }
+
+type lateItems struct {
+	port.ItemStore
+	l lateEvidence
+}
+
+func (i lateItems) Delete(ctx context.Context, k string, c bool, path string) (port.DeleteResult, error) {
+	if path == i.l.path && !*i.l.done {
+		*i.l.done = true
+		if err := i.l.late(ctx); err != nil {
+			return port.DeleteResult{}, err
+		}
+	}
+	return i.ItemStore.Delete(ctx, k, c, path)
+}
+
+// TestUnitMoveTakesLateEvidence: the repository's first evidence, created
+// while the move of its subject waits for the subject's lock, goes with
+// the subject. A move that looked for the evidence folder before it had
+// deleted the source would leave the evidence at a path that is gone.
+func TestUnitMoveTakesLateEvidence(t *testing.T) {
+	w := newWorld(t)
+	w.must("app/a.jar", "one")
+	folder := artapi.EvidenceSubjectFolder("app/a.jar")
+	doc := "/" + sums("one").SHA256 + "/slsa-1-0a0a0a0a.json"
+	done := false
+	w.svc.Store = lateEvidence{Store: w.db, path: "app/a.jar", done: &done, late: func(ctx context.Context) error {
+		return w.svc.PutEvidence(ctx, w.loc, artapi.EvidenceFile{
+			Path: folder + doc, Content: []byte("late"), CreatedBy: "server",
+			Properties: map[string][]string{artapi.EvidenceSubjectProperty: {"app/a.jar"}, "evidence.verdict": {docVerdict}},
+		})
+	}}
+	res := w.transfer(Transfer{
+		From: Target{Repo: w.loc, Path: "app/a.jar"}, To: Target{Repo: w.loc, Path: "lib/a.jar"}, Move: true, By: "bob",
+	})
+	if !done || res.Files != 1 || res.Failed != 0 {
+		t.Fatalf("evidence created: %v, the move reports %+v", done, res)
+	}
+	to := artapi.EvidenceSubjectFolder("lib/a.jar") + doc
+	if got := w.holds(w.loc, folder+doc, to); !slices.Equal(got, []string{to}) {
+		t.Errorf("after the move the evidence is at %q, want only %q", got, to)
+	}
+	if n := w.refs(sums("late").SHA256); n != 1 {
+		t.Errorf("the evidence's content has %d references, want 1", n)
+	}
+}
+
 // TestUnitRestoreEvidence: a trashed evidence file returns as it was
 // trashed, at the path given and naming the subject given, with its trash
 // entry's reference and no restore property. A path that already holds

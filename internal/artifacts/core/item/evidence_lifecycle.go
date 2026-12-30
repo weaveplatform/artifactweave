@@ -391,6 +391,40 @@ func (s *Service) afterRemoval(
 	return s.removeEvidenceOf(ctx, t, removed, below, keep, now)
 }
 
+// moveEvidence takes the evidence of each file a move transferred to its
+// new path, and reports whether the source has an evidence folder at all.
+//
+// It runs after every source file is deleted, as a delete does it and for
+// its reason (removeEvidenceOf): each delete has waited for a create that
+// held its subject, so the folder and the listings read here hold every
+// evidence file the sources will ever have. A folder read before the
+// deletes would miss the first evidence of the repository, committed in
+// between, and leave it at a path that is gone.
+func (s *Service) moveEvidence(ctx context.Context, t Transfer, steps []step, now time.Time) (holds bool, err error) {
+	holds, err = s.holdsEvidence(ctx, t.From.Repo, t.From.Cached)
+	if err != nil || !holds {
+		return false, err
+	}
+	source := Target{Repo: t.From.Repo, Cached: t.From.Cached}
+	for _, st := range steps {
+		if !carriesEvidence(t, st) {
+			continue
+		}
+		// With KeepEvidence the source keeps its own, for the content that
+		// may return to its path, and what moved takes a copy.
+		if err := s.carryEvidence(ctx, t, st, !t.From.KeepEvidence, now); err != nil {
+			return false, err
+		}
+		if t.From.KeepEvidence {
+			continue
+		}
+		if err := s.dropEvidence(ctx, source, artapi.EvidenceSubjectFolder(st.src.FullPath()), nil, now); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
 // folderNamed returns full when a delete or a move of it names a folder,
 // the repository's root included: removed is what the path held, the item
 // at full first. Evidence about paths below a folder goes with the folder
