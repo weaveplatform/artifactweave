@@ -102,6 +102,8 @@ A build source is recorded as `sourceType` `BUILDS` with `buildName`, `buildNumb
   `<name>/<version>/builds/<build repository>/<build name>/<number>-<started millis>.json`.
 - The repository is `release-bundles-v2`. With `?project=<key>` it is
   `<key>-release-bundles-v2`, created on first use; a read without `project` then answers 404.
+  The project's repository reads back as local, package type `releasebundles`, with the
+  project's key and the environment `DEV`. Deleting it with a version inside answers 200.
 - The repository refuses clients:
 
 | Request | Answer |
@@ -326,6 +328,10 @@ are in [46-evidence.md](46-evidence.md#storage-and-generated-evidence).
 - `category` defaults to `promote`.
 - A project stage's name must start with `<project key>-`, and it is found only with
   `?project_key=`.
+- A list with `?project_key=<key>` holds the global stages and that project's; adding
+  `scope=project` keeps only the project's. In it `repositories` counts that project's
+  repositories only, and `used_in_lifecycles` holds project keys: `["<key>"]` for a stage in
+  that project's lifecycle, the built-in ones included.
 - Rename answers 200 `{"name":"<new>"}`; update answers 200 with the stage; delete 204.
 - A repository takes a stage through its `environments` field; an unknown one answers 400
   `Undefined environment '<name>' in the project '<key>'`.
@@ -338,6 +344,7 @@ are in [46-evidence.md](46-evidence.md#storage-and-generated-evidence).
 | Bad name | 400 `BAD_REQUEST` ``Stage/Environment name must start with a letter and contain letters, digits and `-` character. name: <name>`` |
 | Project stage without the prefix | 400 `BAD_REQUEST` `Stage/Environment name must have project key as prefix : <key> name: <name>` |
 | Unknown stage | 404 `NOT_FOUND` `Stage/Environment not found: <name>` |
+| Delete an unknown stage | 404 `NOT_FOUND` ``Could not delete stage/environment with name `<name>`; stage/environment with the name does not exist`` |
 | Rename or delete a stage used in a lifecycle | 409 `CONFLICT` ``Stage `<internal id>` is used in lifecycles and can not be modified`` |
 
 Access errors use `{"errors":[{"code":"…","message":"…"}]}`; Lifecycle errors use
