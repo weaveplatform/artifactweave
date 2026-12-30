@@ -495,6 +495,47 @@ func TestUnitGraphQLLimits(t *testing.T) {
 	}
 }
 
+// TestUnitGraphQLBudget: one request makes at most maxReads searches,
+// counts and reads by id however few selections ask for them, a full page
+// with each subject's evidence and both totals stays within that, and one
+// request's reads are not another's.
+func TestUnitGraphQLBudget(t *testing.T) {
+	var records []evidenceapi.Evidence
+	for i := range 100 {
+		records = append(records, evidenceapi.Evidence{ID: fmt.Sprintf("e%03d", i)})
+	}
+	reader := &fakeReader{records: records}
+	h := served(reader, nil, io.Discard)
+	query := func(connections string) string {
+		return `{ evidence { searchEvidence(where: { hasSubjectWith: { repositoryKey: "r" } }) { totalCount edges { node { subject { ` +
+			connections + ` } } } } } }`
+	}
+	made := func() int {
+		n := len(reader.searches) + len(reader.counts) + len(reader.ids)
+		reader.searches, reader.counts, reader.ids = nil, nil, nil
+		return n
+	}
+	for range 2 {
+		if got := ask(t, h, query(`evidenceConnection { totalCount }`), nil); got["errors"] != nil {
+			t.Errorf("a page with each subject's evidence: %v", got["errors"])
+		}
+		if n := made(); n != 202 {
+			t.Errorf("a page with each subject's evidence made %d reads, want 202", n)
+		}
+	}
+	got := ask(t, h, query(`a: evidenceConnection { totalCount } b: evidenceConnection { totalCount } c: evidenceConnection { totalCount }`), nil)
+	if got["errors"] == nil {
+		t.Fatal("a query that needs 602 reads was answered")
+	}
+	refused := member(members(got, "errors")[0], "message")
+	if want := "the query needs more than 250 reads of evidence; ask for less at once"; refused != want {
+		t.Errorf("refused with %q, want %q", refused, want)
+	}
+	if n := made(); n > 250 {
+		t.Errorf("a refused query made %d reads, want 250 at most", n)
+	}
+}
+
 // TestUnitGraphQLReads: a page of 100 costs one search; one read of its
 // documents and one of each key alias only when the query selects them;
 // a count only for totalCount; and a subject's connection one search for

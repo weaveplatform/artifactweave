@@ -40,6 +40,8 @@
 //     selects them, predicates and keys once for a page.
 //   - The body, the length of the query, its depth and its selections are
 //     bounded by constants, and the standard introspection query fits.
+//   - So are the reads of evidence one request makes (budget.go), which its
+//     selections alone do not bound.
 //   - The schema is shared by every request, so no resolver keeps state of
 //     one outside the objects it returns.
 //

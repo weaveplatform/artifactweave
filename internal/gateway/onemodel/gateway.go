@@ -103,7 +103,7 @@ func (g Gateway) QuerySupergraph(w http.ResponseWriter, r *http.Request) {
 		httpkit.WriteErr(w, r, err)
 		return
 	}
-	resp := g.schema.Exec(r.Context(), *req.Query, req.OperationName, req.Variables)
+	resp := g.schema.Exec(withBudget(r.Context()), *req.Query, req.OperationName, req.Variables)
 	// The library answers a cancelled request with the context's error in
 	// place of whatever failed; there is no result to report.
 	if err := r.Context().Err(); err != nil {

@@ -83,7 +83,7 @@ paths:
         lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, and
         introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the
         evidence of the subjects they may read; a record they may not read is answered as one that does not exist.
-        There is no mutation. A query over a limit on its length, depth or number of selections is answered with an
+        There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an
         error.
       tags: [onemodel]
       x-idempotency: safe

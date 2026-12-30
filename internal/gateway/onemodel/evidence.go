@@ -47,6 +47,9 @@ func (q *evidenceQueries) GetEvidenceByID(ctx context.Context, args struct {
 	if a.err != nil {
 		return nil, a.err
 	}
+	if err := spend(ctx); err != nil {
+		return nil, err
+	}
 	found, err := q.reader.ByID(ctx, id, isTrue(args.IncludeRevoked))
 	if errors.Is(err, kernel.ErrNotFound) {
 		return nil, nil //nolint:nilnil // the field's null
@@ -80,6 +83,9 @@ func (q *evidenceQueries) GetEvidence(ctx context.Context, args struct {
 	// nothing.
 	if query.Repository == "" || query.Path == "" || query.DocumentName == "" {
 		return nil, nil //nolint:nilnil // the field's null
+	}
+	if err := spend(ctx); err != nil {
+		return nil, err
 	}
 	found, _, err := q.reader.Search(ctx, query, kernel.Page{Limit: 1})
 	if err != nil {
@@ -116,6 +122,9 @@ func (q *evidenceQueries) search(
 	if after != nil {
 		p.After = string(*after)
 	}
+	if err := spend(ctx); err != nil {
+		return nil, err
+	}
 	found, next, err := q.reader.Search(ctx, query, p)
 	if err != nil {
 		return nil, refused(err)
@@ -149,6 +158,9 @@ type connection struct {
 // TotalCount counts every record the caller may read, which costs a read
 // of them all; it runs only when the query selects the field.
 func (c *connection) TotalCount(ctx context.Context) (int32, error) {
+	if err := spend(ctx); err != nil {
+		return 0, err
+	}
 	n, err := c.reader.Count(ctx, c.query)
 	if err != nil {
 		return 0, refused(err)
