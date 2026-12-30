@@ -393,7 +393,7 @@ internal/
 ├── estate/                                (P40) flat: missioncontrol.go myjfrog.go jfconnect.go bridges.go adapters/http/
 │
 └── gateway/                               driving adapters that own no data
-    ├── onemodel/                          (P26) GraphQL schema stitching; resolvers call api/ packages
+    ├── onemodel/                          (P23, P26) GraphQL schema stitching; resolvers call api/ packages
     └── console/                           (P39) web console and static assets over the public APIs
 
 pkg/

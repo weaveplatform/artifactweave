@@ -1,5 +1,5 @@
-// Package gateway will root the driving adapters that own no data: the
-// OneModel GraphQL gateway and the web console.
+// Package gateway roots the driving adapters that own no data: the OneModel
+// GraphQL gateway and, later, the web console.
 //
 // # Role
 //
@@ -9,13 +9,13 @@
 //
 // # Inputs
 //
-// None yet. Planned: the module api packages that onemodel and console call.
+// None: onemodel and console take the module api packages they call.
 //
 // # Outputs
 //
-// None yet. The target layout names no code for this directory itself (lines
-// 364-366); its subpackages are onemodel (P26, with the P23 to P25
-// subgraphs) and console (P39).
+// None. The target layout names no code for this directory itself (lines
+// 364-366); its subpackages are onemodel (the evidence queries since P23,
+// the other subgraphs in P24 to P26) and console (P39).
 //
 // # References
 //
@@ -35,5 +35,6 @@
 //
 // # Status
 //
-// Placeholder: implemented by P23, P24, P25, P26, P39.
+// Placeholder: implemented by P39. onemodel has served the evidence
+// queries since P23 (#2778).
 package gateway

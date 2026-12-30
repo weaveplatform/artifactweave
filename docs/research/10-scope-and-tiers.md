@@ -53,6 +53,7 @@ is not runtime support. Client contracts are recorded in
 | Grid (`/grid/...`) | `{"code":"<CODE>","message":"<string>"}`, with `details` when set |
 | Workers (`/worker/...`) | as Access *(JFrog documents none; unverified)* |
 | Evidence (`/evidence/...`) | `{"errors":[{"message":"<string>"}]}`, with no `status`, as captured ([research 46](46-evidence.md)); `code` on the 503 of a revocation only |
+| OneModel (`/onemodel/...`) | `{"code":"<status text>","message":"<string>"}`, such as `Bad Request`, for a request that is not executed; a GraphQL error is a 200 ([research 46](46-evidence.md#graphql)) |
 | Xray (`/xray/...`) | `{"error":"<string>"}` |
 | OCI distribution (`/v2/...`) | `{"errors":[{"code":"<CODE>","message":"<string>","detail":<any>}]}`; a remote's failure to fetch and the download policy's refusal answer in the Artifactory envelope ([decision 0031](decisions/0031-docker-oci-registry.md)) |
 | npm (`/api/npm/...`) | `{"error":"<string>"}`, with `reason` on publish conflicts |
@@ -111,7 +112,7 @@ The table is implemented once in `internal/platform/httpkit/apierror`, selected 
 | Lifecycle/RBv2 (`/lifecycle/*`) and Access stages/lifecycle | Lifecycle prefix 501; `/access/api/v2/stages` and `/access/api/v2/lifecycle` have no routes (404) | P24 creation/promotion/distribution/cleanup and Terraform resources; compatibility/migration shares AppTrust foundations |
 | AppTrust and Unified Policy | `/apptrust/*` prefix 501; `/unifiedpolicy/*` absent (404) | P25 applications, versions, package binding, policies/evaluations and enforced gates |
 | Xray/security scanning/SBOM/vulnerability and license intelligence | `/xray/*` prefix 501; `xrayIndex` persists but causes no scan | P26; real `jf audit`, `jf scan`, build/release scans, policies/reports and explicit intelligence-source contracts |
-| Catalog and OneModel GraphQL | No routes or complete service schemas (404) | P23 the endpoint with its evidence queries; P26 Catalog/gateway and package/security queries; P24–P25 provide governance data; P14/P40 topology. GraphQL is not covered by REST parity alone; [research 42](42-non-rest-contracts.md) names the documented services, fields and types |
+| Catalog and OneModel GraphQL | `POST /onemodel/api/v1/graphql` serves the evidence queries ([#2778](https://github.com/weaveplatform/artifactweave/issues/2778)); the other services and Catalog have no routes (404) | P23 the endpoint with its evidence queries; P26 Catalog/gateway and package/security queries; P24–P25 provide governance data; P14/P40 topology. GraphQL is not covered by REST parity alone; [research 42](42-non-rest-contracts.md) names the documented services, fields and types |
 | Advanced Security and Curation | Xray prefix 501; Curation settings APIs are generated stubs and repository flags are stored-only | P27 analysis engines, admission/audit mode, waivers and federated policies; live intelligence/engine access remains a tracked dependency |
 | Package Traffic Controller (PTC) | Package-reroute service is absent (404) | P27 after P9/P10: remote-repository routing and Curation enforcement; security-edge integration and native-client proof |
 | Mission Control/JPDs/license buckets (`/mc/*`) | Explicit 404; absent from authored API coverage | P40 estate and licensing contracts; authorized vendor integration or clearly identified native analogue |

@@ -711,6 +711,7 @@ var Table = []Operation{
 	{Service: "grid", Method: "GET", Pattern: "/grid/api/v1/topology/{key}/monitoring/entities", OperationID: "getMonitoringEntityList", Cost: "ordinary", Idempotency: "safe", Pagination: "cursor"},
 	{Service: "grid", Method: "GET", Pattern: "/grid/api/v1/topology/{key}/monitoring/entities/summary", OperationID: "getMonitoringSummary", Cost: "ordinary", Idempotency: "safe"},
 	{Service: "grid", Method: "GET", Pattern: "/grid/api/v1/topology/{key}/monitoring/entities/{entity_type}/{entity_id}", OperationID: "getMonitoringEntityDetail", Cost: "ordinary", Idempotency: "safe"},
+	{Service: "onemodel", Method: "POST", Pattern: "/onemodel/api/v1/graphql", OperationID: "querySupergraph", Cost: "expensive", Idempotency: "safe"},
 	{Service: "pfed", Method: "GET", Pattern: "/pfed/api/v1/federation/fullsync", OperationID: "listFullSyncJobs", Cost: "ordinary", Idempotency: "safe", Pagination: "complete"},
 	{Service: "pfed", Method: "POST", Pattern: "/pfed/api/v1/federation/fullsync", OperationID: "triggerFederationFullSync", Cost: "expensive", Idempotency: "none"},
 	{Service: "pfed", Method: "DELETE", Pattern: "/pfed/api/v1/federation/fullsync/{id}", OperationID: "cancelFullSyncJob", Cost: "expensive", Idempotency: "natural"},

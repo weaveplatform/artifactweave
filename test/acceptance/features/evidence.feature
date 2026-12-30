@@ -7,8 +7,9 @@ Feature: Evidence
   evidence is about. Revoked evidence is kept and leaves the reads that do
   not ask for it. A client that does not build the statement itself asks
   for the one to sign, about a file, a package version or a build, and for
-  where to post it. The documented operations that are not served yet are
-  specified and answer 501.
+  where to post it. A client reads the same evidence with GraphQL queries.
+  The documented operations that are not served yet are specified and
+  answer 501.
 
   Background:
     Given the registry is running
@@ -94,6 +95,43 @@ Feature: Evidence
     Then the response status is 404
     And the JSON field "errors.0.message" equals "evidence not found: 0123abcd"
     And the JSON field "errors.0.status" does not exist
+
+  Scenario: The evidence queries are served over GraphQL
+    When I POST "/onemodel/api/v1/graphql" as admin with body:
+      """
+      {"query":"{ evidence { searchEvidence(where: { hasSubjectWith: { repositoryKey: \"no-such-repository\" } }) { totalCount edges { cursor } } } }"}
+      """
+    Then the response status is 200
+    And the JSON field "data.evidence.searchEvidence.totalCount" equals "0"
+    And the JSON field "data.evidence.searchEvidence.edges" has 0 entries
+    And the JSON field "errors" does not exist
+    # A refused query is a 200 that says why.
+    When I POST "/onemodel/api/v1/graphql" as admin with body:
+      """
+      {"query":"{ evidence { searchEvidence(where: { hasSubjectWith: { path: \"app\" } }) { totalCount } } }"}
+      """
+    Then the response status is 200
+    And the JSON field "errors.0.message" equals "repositoryKey must be provided for an artifact subject"
+    When I POST "/onemodel/api/v1/graphql" as admin with body:
+      """
+      {"query":"{ evidence { getEvidenceById(id: \"0123abcd\") { nosuch } } }"}
+      """
+    Then the response status is 200
+    And the JSON field "errors.0.message" is not empty
+    And the JSON field "errors.0.locations.0.line" equals "1"
+    And the JSON field "data" does not exist
+    When I POST "/onemodel/api/v1/graphql" as admin with body:
+      """
+      []
+      """
+    Then the response status is 400
+    And the JSON field "code" equals "Bad Request"
+    When I POST "/onemodel/api/v1/graphql" with body:
+      """
+      {"query":"{ evidence { __typename } }"}
+      """
+    Then the response status is 401
+    And the JSON field "code" equals "Unauthorized"
 
   Scenario: Revoked evidence leaves every default read and comes back when it is posted again
     When I PUT "/artifactory/api/repositories/evd-revoke" as admin with body:

@@ -24,7 +24,8 @@ api/
   artifactory.openapi.yaml     # /artifactory/api management surface (flat CRUD, spec-first)
   access.openapi.yaml          # /access/api identity, tokens, projects, roles, environments
   event.openapi.yaml           # /event/api webhooks
-  distribution.openapi.yaml evidence.openapi.yaml grid.openapi.yaml pfed.openapi.yaml worker.openapi.yaml
+  distribution.openapi.yaml evidence.openapi.yaml onemodel.openapi.yaml grid.openapi.yaml
+  pfed.openapi.yaml worker.openapi.yaml
                                # bundled contracts; unimplemented operations return 501
   peer.openapi.yaml            # /artifactweave/peer/v1, the peer protocol (decision 0021);
                                # no JFrog counterpart, outside the parity oracle
@@ -95,7 +96,8 @@ internal/
     xzfile/                    # whole-file .xz reader with its lzma2 decoder (decision 0045)
     testkit/                   # test support: fault, repopath, storekit
     kms/                       # placeholder
-  gateway/                     # placeholders: console, onemodel
+  gateway/                     # driving adapters that own no data: onemodel (the evidence queries over
+                               # GraphQL, P23); console is a placeholder
   app/                         # composition root: configuration, stores, modules, router, run
     config/                    # strict application YAML, flag > environment > file precedence
     adapters/                  # the composite stores: inmem, sql (sqlite, postgres)

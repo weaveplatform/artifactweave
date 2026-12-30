@@ -254,6 +254,7 @@
       "status_machinelearning_test.go",
       "status_native_login_test.go",
       "status_nix_test.go",
+      "status_onemodel_test.go",
       "status_peerstatus_test.go",
       "status_peerstreams_test.go",
       "status_pfed_test.go",
@@ -678,6 +679,7 @@
     "test/server/evidence": [
       "evidence_test.go",
       "module_test.go",
+      "onemodel_test.go",
       "prepare_test.go",
       "revoke_test.go",
       "search_test.go",
