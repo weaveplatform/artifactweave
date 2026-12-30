@@ -239,17 +239,25 @@ func (t projectTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 				return
 			}
 			w.WriteHeader(http.StatusOK)
-			_ = pw.Close()
+			// A handler that stops because the caller left has not sent
+			// everything, so its body must not end as a complete one does.
+			// CloseWithError(nil) is Close.
+			_ = pw.CloseWithError(req.Context().Err())
 		}()
 		(*hp).ServeHTTP(w, in)
 	}()
 	select {
 	case <-w.started:
 	case <-req.Context().Done():
+	}
+	// Checked after either case: a handler the cancellation stopped starts
+	// an answer too, the 200 of one that wrote nothing, and select picks
+	// at random when both are ready. That 200 would be an empty file.
+	if err := req.Context().Err(); err != nil {
 		cancel()
 		stop()
-		_ = pr.CloseWithError(req.Context().Err())
-		return nil, fmt.Errorf("project source: %w", req.Context().Err())
+		_ = pr.CloseWithError(err)
+		return nil, fmt.Errorf("project source: %w", err)
 	}
 	length := int64(-1)
 	if n, err := strconv.ParseInt(w.sent.Get("Content-Length"), 10, 64); err == nil && n >= 0 {

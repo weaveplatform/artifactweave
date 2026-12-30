@@ -228,6 +228,39 @@ func TestUnitProjectTransportEndsWithItsHandler(t *testing.T) {
 		t.Fatalf("cancelled: %v", err)
 	}
 	<-finished
+
+	// The same when the handler it ends has started its answer first, the
+	// 200 the transport gives one that wrote nothing.
+	cctx, cancel = context.WithCancel(ctx)
+	defer cancel()
+	bind(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		cancel()
+		w.WriteHeader(http.StatusOK)
+	}))
+	if res, err := tr.RoundTrip(sourceRequest(t, cctx, http.MethodGet, "/artifactory/left")); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled as the answer started: %+v, %v", res, err)
+	}
+
+	// A caller that leaves within the body does not read it as complete.
+	cctx, cancel = context.WithCancel(ctx)
+	defer cancel()
+	bind(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "part")
+		<-r.Context().Done()
+	}))
+	res, err = tr.RoundTrip(sourceRequest(t, cctx, http.MethodGet, "/artifactory/part"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	part := make([]byte, len("part"))
+	if _, err := io.ReadFull(res.Body, part); err != nil || string(part) != "part" {
+		t.Fatalf("the part sent: %q, %v", part, err)
+	}
+	cancel()
+	if _, err := io.ReadAll(res.Body); !errors.Is(err, context.Canceled) {
+		t.Fatalf("the rest of a cancelled body: %v, want the cancellation", err)
+	}
+	_ = res.Body.Close()
 }
 
 // TestUnitProjectShareChecks holds owner decision 5's refusals and the
