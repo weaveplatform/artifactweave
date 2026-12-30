@@ -114,6 +114,18 @@
 //
 // # Status
 //
+// P23 LIFE-02 (#2784): evidence in a federated repository (federated.go).
+// The feed and ListFederated leave evidence.verdict out, and a change to it
+// alone is not fed. ApplyFederated and DeleteFederated on an evidence path
+// keep this member's verdict, run no format hook and publish
+// evidence_file.changed in place of the artifact and property events.
+// feedRemoved sends subjects before evidence, and a move its new files
+// before its removed ones; a removal says whether the evidence stayed
+// (ItemChange.KeepEvidence), which DeleteFederated repeats and
+// DiscardFederated always does. federated_evidence_test.go:
+// TestUnitMemberEvidenceVerdict, TestUnitMemberEvidenceRemoval,
+// TestUnitMemberEvidenceFaults and TestUnitEvidenceFeedOrder.
+//
 // Implemented P3 to P9c. Moved here in P9d. P11 adds typed durable producers
 // (events.go). P17 HOOK-03 (#2258) adds the write gates (gate.go): with
 // Service.Gate set, Deploy, Upload, DeployByChecksum and Explode ask
@@ -164,6 +176,8 @@
 // overwritten content.
 // NAT-01 (#2775) adds DeployWithCompanion (companion.go), which stores a
 // published file and its companion in one transaction.
+// PutEntity (EVD-06, #2774) stores the placeholder evidence about an entity
+// is attached to, below .entities, an ordinary folder.
 // P23 LIFE-01 (#2780) makes a file's evidence its companion
 // (evidence_lifecycle.go): the files below .evidence/<SHA-256 of the
 // file's path>. A delete trashes or removes them with the file, under the
@@ -243,6 +257,9 @@
 //     copied and moved around the folder; and the port's writes, refusals,
 //     faults and subject lookups. TestUnitCurrentEvidenceDigests: files,
 //     folders, missing paths and a failing store.
+//   - evidence_entity_test.go: TestUnitPutEntity, an entity's placeholder
+//     stored once, what is in its place never replaced, and each failure
+//     storing nothing.
 //   - evidence_lifecycle_test.go: TestUnitEvidenceFollowsDelete and
 //     TestUnitEvidenceFollowsTransfer, a file's evidence trashed, removed,
 //     copied and moved with it; TestUnitEvidenceFollowsOrNothingDoes, each

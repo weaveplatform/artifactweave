@@ -49,15 +49,29 @@ type oneFile struct {
 	artifactsapi.EvidenceFiles
 	stored     map[string][]byte
 	properties map[string]map[string][]string
+	// entities are the placeholders stored, by path.
+	entities map[string]artifactsapi.EvidenceSubject
 }
 
 func (f *oneFile) Subject(_ context.Context, repository, p string) (artifactsapi.EvidenceSubject, error) {
+	if s, ok := f.entities[p]; ok {
+		return s, nil
+	}
 	if p != "org/app.jar" {
 		return artifactsapi.EvidenceSubject{}, fmt.Errorf("%s: %w", p, kernel.ErrNotFound)
 	}
 	return artifactsapi.EvidenceSubject{
 		Repository: repository, Class: repo.Local, Path: p, SHA256: hexSHA(subjectContent), Size: int64(len(subjectContent)),
 	}, nil
+}
+
+func (f *oneFile) PutEntity(_ context.Context, repository, entityType, id string) (artifactsapi.EvidenceSubject, error) {
+	p := artifactsapi.EntityPlaceholder(entityType, id)
+	if f.entities == nil {
+		f.entities = map[string]artifactsapi.EvidenceSubject{}
+	}
+	f.entities[p] = artifactsapi.EvidenceSubject{Repository: repository, Class: repo.Local, Path: p, SHA256: hexSHA(id), Size: int64(len(id))}
+	return f.entities[p], nil
 }
 
 // Locate is Subject: the repository is local.
@@ -70,6 +84,9 @@ func (f *oneFile) CurrentDigests(_ context.Context, _ string, paths []string) (m
 	for _, p := range paths {
 		if p == "org/app.jar" {
 			out[p] = hexSHA(subjectContent)
+		}
+		if s, ok := f.entities[p]; ok {
+			out[p] = s.SHA256
 		}
 	}
 	return out, nil

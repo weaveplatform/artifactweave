@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"maps"
 	"reflect"
@@ -40,11 +41,59 @@ type files struct {
 	held  map[string]artifactsapi.EvidenceFile
 	fail  error
 	asked []string
+	// failAt fails only the read of that number, counted from 1, with
+	// fail; 0 fails every read.
+	failAt int
+	// content is the bytes Open gives; a file without any cannot be
+	// opened. openFail and setFail fail Open and SetProperties.
+	content           map[string][]byte
+	openFail, setFail error
+	// opened counts Open; sets lists the files SetProperties wrote.
+	opened int
+	sets   []string
+	// onOpen runs as a file is opened: what changes while the judge reads.
+	onOpen func()
+}
+
+func (f *files) Open(_ context.Context, repository, path string) (io.ReadCloser, error) {
+	f.opened++
+	if f.onOpen != nil {
+		f.onOpen()
+	}
+	if f.openFail != nil {
+		return nil, f.openFail
+	}
+	raw, ok := f.content[repository+":"+path]
+	if !ok {
+		return nil, kernel.ErrNotFound
+	}
+	return io.NopCloser(bytes.NewReader(raw)), nil
+}
+
+func (f *files) SetProperties(_ context.Context, repository, path string, set map[string][]string) error {
+	if f.setFail != nil {
+		return f.setFail
+	}
+	file, ok := f.held[repository+":"+path]
+	if !ok {
+		return kernel.ErrNotFound
+	}
+	file.Properties = maps.Clone(file.Properties)
+	for k, v := range set {
+		if len(v) == 0 {
+			delete(file.Properties, k)
+			continue
+		}
+		file.Properties[k] = v
+	}
+	f.held[repository+":"+path] = file
+	f.sets = append(f.sets, repository+":"+path)
+	return nil
 }
 
 func (f *files) File(_ context.Context, repository, path string) (artifactsapi.EvidenceFile, error) {
 	f.asked = append(f.asked, repository+":"+path)
-	if f.fail != nil {
+	if f.fail != nil && (f.failAt == 0 || f.failAt == len(f.asked)) {
 		return artifactsapi.EvidenceFile{}, f.fail
 	}
 	file, ok := f.held[repository+":"+path]
@@ -83,6 +132,20 @@ func (r records) ByID(ctx context.Context, id string) (evidenceapi.Evidence, err
 	return r.EvidenceStore.ByID(ctx, id) //nolint:wrapcheck // test double
 }
 
+func (r records) Search(ctx context.Context, q evidenceapi.Query, p kernel.Page) ([]evidenceapi.Evidence, string, error) {
+	if err := r.s.fail["search"]; err != nil {
+		return nil, "", err
+	}
+	return r.EvidenceStore.Search(ctx, q, p) //nolint:wrapcheck // test double
+}
+
+func (r records) Reactivate(ctx context.Context, id string, v evidenceapi.Verdict) error {
+	if err := r.s.fail["reactivate"]; err != nil {
+		return err
+	}
+	return r.EvidenceStore.Reactivate(ctx, id, v) //nolint:wrapcheck // test double
+}
+
 func (r records) Create(ctx context.Context, e evidenceapi.Evidence) error {
 	if err := r.s.fail["create"]; err != nil {
 		return err
@@ -111,7 +174,7 @@ func newWorld(t *testing.T) *world {
 	t.Helper()
 	w := &world{
 		t: t, st: &store{Store: evinmem.New(memtx.New()), fail: map[string]error{}},
-		files: &files{held: map[string]artifactsapi.EvidenceFile{}}, log: &bytes.Buffer{},
+		files: &files{held: map[string]artifactsapi.EvidenceFile{}, content: map[string][]byte{}}, log: &bytes.Buffer{},
 	}
 	w.r = lifecycle.Reconciler{Store: w.st, Files: w.files, Log: slog.New(slog.NewTextHandler(w.log, nil))}
 	return w
@@ -183,7 +246,7 @@ func evidence() evidenceapi.Evidence {
 	e := evidenceapi.Evidence{
 		Subject: evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, SHA256: subjectSHA},
 		Name:    docName, SHA256: docSHA, Size: 321,
-		PredicateType: "https://cyclonedx.org/bom/v1.4", PredicateSlug: "bom", PredicateCategory: "Workflow",
+		PredicateType: "https://slsa.dev/provenance/v1", PredicateSlug: "slsa-provenance", PredicateCategory: "Workflow",
 		ProviderID: "scanner", Stage: "PROD", CreatedAt: created, CreatedBy: "alice",
 		Attachments: []evidenceapi.Attachment{{Name: "report.pdf", SHA256: attSHA, Type: "application/pdf"}},
 		Verdict: evidenceapi.Verdict{

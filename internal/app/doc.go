@@ -127,6 +127,10 @@
 //
 // # Status
 //
+// P23 LIFE-02 (#2784) gives the evidence module the work queue and registers
+// its judgement of federated members' evidence with the other handlers
+// (registerWork in runtime.go).
+//
 // P23 SIG-03 (#2766) reads evidence.trusted_root_file once, at start, with
 // the outbound TLS revocation lists (evidence_trust.go). A file that is
 // missing, empty or invalid stops the start with an error naming the key and

@@ -18,6 +18,7 @@ import (
 	artifactshttp "github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	configurationhttp "github.com/weaveplatform/artifactweave/internal/configuration/adapters/http"
+	evidencehttp "github.com/weaveplatform/artifactweave/internal/evidence/adapters/http"
 	"github.com/weaveplatform/artifactweave/internal/gateway/onemodel"
 	accessgen "github.com/weaveplatform/artifactweave/internal/platform/gen/access"
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
@@ -217,7 +218,7 @@ func generatedMuxes() []generatedMux {
 		}},
 		{"evidence.openapi.yaml", func(r chi.Router) {
 			evidencegen.HandlerWithOptions(
-				evidencegen.NewStrictHandler(evidenceService{}, nil),
+				evidencegen.NewStrictHandler(evidencehttp.EvidenceAPI{}, nil),
 				evidencegen.ChiServerOptions{BaseRouter: r},
 			)
 		}},

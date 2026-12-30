@@ -444,9 +444,9 @@ func TestAccPrepareErrors(t *testing.T) {
 }
 
 // TestAccPrepareRefusesLaterPhases: a release bundle and an application
-// version are refused 400 by name (P23 ruling R5), and so is an entity,
-// whatever the caller holds and whatever else the request carries; a
-// request that also lacks a member is answered about the member first.
+// version are refused 400 by name (P23 ruling R5), whatever the caller
+// holds and whatever else the request carries; a request that also lacks a
+// member is answered about the member first.
 func TestAccPrepareRefusesLaterPhases(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		w := newFileWorld(t, st)
@@ -456,7 +456,6 @@ func TestAccPrepareRefusesLaterPhases(t *testing.T) {
 			`{"subject_type":"release_bundle"}`: "Release bundle subjects are not supported yet (planned for P24)",
 			`{"subject_type":"application_version","application_key":"shop","application_version":"1.0"}`: "Application version subjects are not supported yet (planned for P25)",
 			`{"subject_type":"application_version","repo_path":"libs-local/` + appPath + `"}`:             "Application version subjects are not supported yet (planned for P25)",
-			`{"subject_type":"entity","entity_type":"model","entity_id":"m1"}`:                            "Entity subjects are not supported yet",
 		} {
 			for _, user := range []string{"admin", "alice", "carol"} {
 				refused(t, user+" prepares "+subject, w.prepare(user, "?include_pae=true", prepareBody(subject, `,"project_key":"p1"`)), 400, text)

@@ -48,6 +48,10 @@
 //
 // # Status
 //
+// P23 LIFE-02 (#2784): ClaimOf, what a document says of itself without its
+// verdict, for one a federated member sent, and OfVerdict, the property that
+// records the verdict this member then gives it. TestUnitFactsClaim.
+//
 // P23 EVD-01 (#2767): the subject, the record and the verdict. EVD-05
 // (#2773): the revocation.
 //

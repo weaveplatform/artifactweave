@@ -361,6 +361,9 @@ type SnapshotEntry struct {
 	Payload    []byte
 	BlobSHA256 string
 	BlobSize   int64
+	// KeepEvidence is ItemStamp.KeepEvidence of a repository stream's
+	// tombstone; no other stream kind sets it.
+	KeepEvidence bool
 }
 
 // Stamp is the entry's position for the conflict rule.

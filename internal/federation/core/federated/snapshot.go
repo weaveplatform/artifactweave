@@ -18,7 +18,20 @@ import (
 var (
 	_ streamsync.SnapshotProvider = Stream{}
 	_ streamsync.Reconciler       = Stream{}
+	_ streamsync.Phased           = Stream{}
 )
+
+// SnapshotPasses is how many times a full sync walks a repository's
+// snapshot. The artifacts module says so and why
+// (artifactsapi.FederatedPass): this module knows only that some items of
+// a repository must follow others.
+func (Stream) SnapshotPasses(string) int { return artifactsapi.FederatedPasses }
+
+// SnapshotPass is the pass in which the item at key is applied or, with
+// removed, removed.
+func (Stream) SnapshotPass(_, key string, removed bool) int {
+	return artifactsapi.FederatedPass(key, removed)
+}
 
 // SnapshotItems lists the repository's items as this instance holds them
 // for a full sync (decision 0021, Full sync): each file and folder with its
@@ -191,7 +204,9 @@ func entryOf(self string, it *artifactsapi.ItemChange, stamp *model.ItemStamp, s
 		}
 		return en, true, nil
 	case stamp.Deleted:
-		return model.SnapshotEntry{Key: stamp.Path, Time: stamp.Time, Origin: stamp.Origin, Deleted: true}, true, nil
+		return model.SnapshotEntry{
+			Key: stamp.Path, Time: stamp.Time, Origin: stamp.Origin, Deleted: true, KeepEvidence: stamp.KeepEvidence,
+		}, true, nil
 	}
 	return model.SnapshotEntry{}, false, nil
 }
@@ -235,10 +250,10 @@ func (s Stream) Reconcile(ctx context.Context, _, stream string, en model.Snapsh
 		RepoKey: k, Path: en.Key, Stamp: en.Stamp(), Deleted: en.Deleted, SHA256: en.BlobSHA256, Size: en.BlobSize,
 	}
 	if en.Deleted {
-		next.Folder = cur.Folder
-		err = s.Items.Delete(ctx, k, en.Key, false)
+		next.Folder, next.KeepEvidence = cur.Folder, en.KeepEvidence
+		err = s.Items.Delete(ctx, k, en.Key, false, en.KeepEvidence)
 		if err == nil {
-			err = s.Items.Delete(ctx, k, en.Key, true)
+			err = s.Items.Delete(ctx, k, en.Key, true, en.KeepEvidence)
 		}
 	} else {
 		var p payload

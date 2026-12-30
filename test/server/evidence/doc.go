@@ -15,7 +15,9 @@
 // rules, as a server reads them at start, and post Sigstore bundles that
 // attesttest's certificate authorities and transparency log signed. The
 // suites of the evidence queries over GraphQL (onemodel_test.go) send the
-// OneModel gateway, through the same router, the bodies jf sends.
+// OneModel gateway, through the same router, the bodies jf sends. The
+// suites of the entities (entity_test.go) add the repositories that hold
+// their placeholders, which no request creates.
 //
 // # Role
 //
@@ -43,8 +45,7 @@
 //
 // Assertions for the two served reads (the service version and the
 // configuration at both of its spellings), the error document every
-// refusal below /evidence/ carries, and the request bodies the 501 stubs
-// leave unread. For the create and the read by subject: the stored record,
+// refusal below /evidence/ carries. For the create and the read by subject: the stored record,
 // file and properties, each verdict, each refusal and what it leaves
 // behind, and the one transaction the three writes share. For the search
 // and the read by id: each filter, the pages a caller's permissions leave,
@@ -66,6 +67,10 @@
 // different answers to one query, the null that hides evidence they may
 // not read, revoked evidence with and without its flag, and pages in two
 // orders.
+// For the entities: the record and the placeholder a create stores for each
+// scope, the reads that find it, what each refusal leaves behind, the
+// evidence a reserved type shares with its file in both directions, and the
+// reads by entity type over GraphQL and the reader.
 // For the module: a write judged by the caller's authority inside
 // its transaction, and the reader's pages, counts and by-id reads for
 // callers with different permissions.
@@ -81,23 +86,23 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2773.
 //   - https://github.com/weaveplatform/artifactweave/issues/2771.
 //   - https://github.com/weaveplatform/artifactweave/issues/2768.
+//   - https://github.com/weaveplatform/artifactweave/issues/2774.
 //   - https://github.com/weaveplatform/artifactweave/issues/2778.
 //
 // # Status
 //
-// P23 FND-01: the version and configuration reads are served; the
-// documented operations answer 501 until their own tickets. P23 FND-02:
+// P23 FND-01: the version and configuration reads. P23 FND-02:
 // the module's authority and reader. P23 EVD-01: the create for a file and
 // the read by subject. P23 EVD-04: the search and the read by id. P23
 // EVD-05: the revocation and the reactivation. P23 EVD-03: the statement
 // preparation for artifacts, packages and builds. P23 SIG-04: the verdict
 // of a Sigstore bundle, by trust root and signer rule or by trusted key.
-// P23 GQL-01: the evidence queries over GraphQL.
+// P23 GQL-01: the evidence queries over GraphQL. P23 EVD-06: the entities.
 //
 // # Testing
 //
 // TestAccEvidenceConfig, TestAccEvidenceErrorShape,
-// TestAccEvidenceStubsIgnoreRequestBody, TestAccEvidenceAuthorityIsCurrent
+// TestAccEvidenceAuthorityIsCurrent
 // and TestAccEvidenceReaderFilters each run over the in-memory store
 // and, through sqltest.RunModule with owned scratch schemas, SQLite and
 // PostgreSQL. So do subject_test.go's: TestAccEvidenceCreateAndReadBySubject,
@@ -164,4 +169,12 @@
 // onemodel_test.go (GQL-01, #2778) sends the GraphQL queries jf builds:
 // TestAccOneModelClientQueries, TestAccOneModelPermissions,
 // TestAccOneModelRevoked and TestAccOneModelPages.
+//
+// entity_test.go (EVD-06, #2774) attaches evidence to entities:
+// TestAccEntityEvidenceLifecycle, TestAccEntityRefusesAndCreatesNothing,
+// TestAccEntityFirstCreatesRace, creates that all find no placeholder;
+// TestAccEntityReservedTypesShareEvidence, an artifact, two package types
+// and a build with a slash in its name; TestAccEntityRefusesLaterPhases,
+// TestAccEntityRights, TestAccEntityQuery and
+// TestAccEntityRevokeIgnoresRequestBody.
 package evidence

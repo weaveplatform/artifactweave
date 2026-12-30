@@ -114,7 +114,7 @@ func (e *Engine) startResync(ctx context.Context, peerID, stream string, forced,
 				}
 			default:
 				if forced && !r.Forced {
-					r.Forced, r.Phase, r.Cursor, r.LastKey = true, model.FullSyncSnapshot, "", ""
+					r.Forced, r.Phase, r.Cursor, r.LastKey, r.Pass = true, model.FullSyncSnapshot, "", "", 0
 					if err := e.Store.Federation().UpdateFullSync(ctx, r); err != nil {
 						return fmt.Errorf("full sync %d: %w", r.ID, err)
 					}
@@ -311,6 +311,16 @@ func (e *Engine) snapshotPage(ctx context.Context, p model.Peer, rc Reconciler, 
 		return fmt.Errorf("snapshot of %s from %s: %w: a page before the last has no entries",
 			run.Stream, p.InstanceID, kernel.ErrInvalid)
 	}
+	// Which pass this page belongs to is decided on the first page of a
+	// snapshot, by what the peer offers, and kept for the whole snapshot:
+	// a run that left differences for a later pass must make that pass.
+	passes := passesOf(rc, run.Stream)
+	pass, served := passOf(passes, *run, page)
+	if !served {
+		// The peer no longer serves its snapshot from the start, so the
+		// passes still owed cannot be made: start over in one walk.
+		return e.restart(ctx, run)
+	}
 	// A pull-only peer may never receive the sender's resync request. Use
 	// the mode bound to this reset before diffing even the first page.
 	forced := run.Forced
@@ -327,19 +337,12 @@ func (e *Engine) snapshotPage(ctx context.Context, p model.Peer, rc Reconciler, 
 	if err != nil {
 		return err
 	}
+	ops = inPass(rc, run.Stream, pass, ops)
 	fetched, err := e.fetchPage(ctx, p, ops)
 	if err != nil {
 		return err
 	}
-	next := *run
-	next.Forced = forced
-	next.SnapshotSeq, next.Cursor = page.Sequence, page.NextCursor
-	if n := len(page.Entries); n > 0 {
-		next.LastKey = page.Entries[n-1].Key
-	}
-	if last {
-		next.Phase, next.Cursor, next.LastKey = model.FullSyncStream, "", ""
-	}
+	next, done := afterPage(*run, page, forced, pass, passes)
 	err = e.Store.Tx(ctx, func(ctx context.Context) error {
 		if err := e.unmoved(ctx, *run); err != nil {
 			return err
@@ -353,14 +356,14 @@ func (e *Engine) snapshotPage(ctx context.Context, p model.Peer, rc Reconciler, 
 		if err != nil {
 			return err
 		}
-		failed, err := e.applyPage(ctx, p.InstanceID, run.Stream, rc, ops, fetched)
+		failed, err := e.applyPage(ctx, p.InstanceID, run.Stream, rc, inPass(rc, run.Stream, pass, ops), fetched)
 		if err != nil {
 			return err
 		}
 		if failed {
 			next.Status = retentionapi.RunInProgressWithErrors
 		}
-		if last {
+		if done {
 			if err := e.resumeAt(
 				ctx,
 				p.InstanceID,
@@ -381,6 +384,46 @@ func (e *Engine) snapshotPage(ctx context.Context, p model.Peer, rc Reconciler, 
 	}
 	*run = next
 	return nil
+}
+
+// passOf returns the pass the page read for run belongs to: 0 for a
+// snapshot walked once, and otherwise from 1 to passes. It is false when
+// run is in a pass and the peer no longer names the snapshot's first page,
+// without which no later pass can start.
+func passOf(passes int, run model.FullSyncRun, page SnapshotPage) (int, bool) {
+	switch {
+	case run.Cursor == "":
+		if passes > 1 && page.FirstCursor != "" {
+			return 1, true
+		}
+		return 0, true
+	case run.Pass > 0 && page.FirstCursor == "":
+		return 0, false
+	}
+	return run.Pass, true
+}
+
+// afterPage returns run as it stands once page, read in pass of passes,
+// has been applied, and whether the snapshot is then applied: its only
+// walk, or its last pass, has read its last page. The last page of an
+// earlier pass leaves the run at the first page of the next.
+func afterPage(run model.FullSyncRun, page SnapshotPage, forced bool, pass, passes int) (model.FullSyncRun, bool) {
+	last := page.NextCursor == ""
+	next := run
+	next.Forced = forced
+	next.SnapshotSeq, next.Cursor = page.Sequence, page.NextCursor
+	if n := len(page.Entries); n > 0 {
+		next.LastKey = page.Entries[n-1].Key
+	}
+	next.Pass = pass
+	done := last && (pass == 0 || pass >= passes)
+	switch {
+	case done:
+		next.Phase, next.Cursor, next.LastKey, next.Pass = model.FullSyncStream, "", "", 0
+	case last:
+		next.Cursor, next.LastKey, next.Pass = page.FirstCursor, "", pass+1
+	}
+	return next, done
 }
 
 // fetched is, per digest and declared size a snapshot page refers to,
@@ -508,7 +551,7 @@ func (e *Engine) catchUp(ctx context.Context, p model.Peer, k Kind, run *model.F
 // restart sends the run back to the start of a new snapshot.
 func (e *Engine) restart(ctx context.Context, run *model.FullSyncRun) error {
 	next := *run
-	next.Phase, next.Cursor, next.LastKey = model.FullSyncSnapshot, "", ""
+	next.Phase, next.Cursor, next.LastKey, next.Pass = model.FullSyncSnapshot, "", "", 0
 	err := e.Store.Tx(ctx, func(ctx context.Context) error {
 		if err := e.unmoved(ctx, *run); err != nil {
 			return err
@@ -539,7 +582,8 @@ func (e *Engine) unmoved(ctx context.Context, run model.FullSyncRun) error {
 	if err != nil {
 		return fmt.Errorf("full sync %d: %w", run.ID, err)
 	}
-	if cur.Status.Terminal() || cur.Forced != run.Forced || cur.Phase != run.Phase || cur.Cursor != run.Cursor {
+	if cur.Status.Terminal() || cur.Forced != run.Forced || cur.Phase != run.Phase ||
+		cur.Cursor != run.Cursor || cur.Pass != run.Pass {
 		return errRunMoved
 	}
 	return nil
@@ -720,3 +764,29 @@ func (l *localItems) peek(ctx context.Context) (model.SnapshotEntry, bool, error
 }
 
 func (l *localItems) next() { l.buf = l.buf[1:] }
+
+// passesOf is how many times a full sync walks stream's snapshot: once,
+// unless its kind applies its items in passes (Phased).
+func passesOf(rc Reconciler, stream string) int {
+	if ph, ok := rc.(Phased); ok {
+		return max(1, ph.SnapshotPasses(stream))
+	}
+	return 1
+}
+
+// inPass returns the differences of ops that pass applies; pass 0 is a
+// single walk, which applies them all. The other differences are found
+// again, by the same comparison, in the walk of their own pass.
+func inPass(rc Reconciler, stream string, pass int, ops []op) []op {
+	ph, ok := rc.(Phased)
+	if !ok || pass == 0 {
+		return ops
+	}
+	out := make([]op, 0, len(ops))
+	for _, o := range ops {
+		if ph.SnapshotPass(stream, o.key, o.discard || o.entry.Deleted) == pass {
+			out = append(out, o)
+		}
+	}
+	return out
+}

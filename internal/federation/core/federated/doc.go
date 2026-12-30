@@ -104,6 +104,13 @@
 //
 // # Status
 //
+// P23 LIFE-02 (#2784): a removal's KeepEvidence travels in the entry, on the
+// stamp ItemChanged, Apply and Reconcile record, and on a snapshot's
+// tombstone. Stream is streamsync.Phased: a full synchronisation walks the
+// repository in the passes artifacts/api.FederatedPass gives. The package
+// still does not know what evidence is. evidence_test.go:
+// TestUnitStreamKeepsEvidence and TestUnitStreamPasses.
+//
 // #2711: configurations are ordered by a stamp, compared by the receiver in
 // the transaction that stores them, with a compare-and-set against a stamp
 // replaced meanwhile; configSync forces.

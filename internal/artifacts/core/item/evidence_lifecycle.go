@@ -200,7 +200,7 @@ func (s *Service) dropEvidence(ctx context.Context, t Target, folder string, kee
 			return fmt.Errorf("item: stage evidence file event: %w", err)
 		}
 	}
-	return s.feedRemoved(ctx, res.Removed)
+	return s.feedRemoved(ctx, res.Removed, false)
 }
 
 // carryEvidence writes the evidence of the file st transferred beside its
@@ -381,7 +381,7 @@ func (s *Service) afterRemoval(
 			return err
 		}
 	}
-	if err := s.feedRemoved(ctx, removed); err != nil {
+	if err := s.feedRemoved(ctx, removed, t.KeepEvidence); err != nil {
 		return err
 	}
 	var keep *trashing
@@ -391,8 +391,8 @@ func (s *Service) afterRemoval(
 	return s.removeEvidenceOf(ctx, t, removed, below, keep, now)
 }
 
-// moveEvidence takes the evidence of each file a move transferred to its
-// new path, and reports whether the source has an evidence folder at all.
+// carryMovedEvidence takes the evidence of each file a move transferred to
+// its new path, and reports whether the source has an evidence folder at all.
 //
 // It runs after every source file is deleted, as a delete does it and for
 // its reason (removeEvidenceOf): each delete has waited for a create that
@@ -400,12 +400,17 @@ func (s *Service) afterRemoval(
 // evidence file the sources will ever have. A folder read before the
 // deletes would miss the first evidence of the repository, committed in
 // between, and leave it at a path that is gone.
-func (s *Service) moveEvidence(ctx context.Context, t Transfer, steps []step, now time.Time) (holds bool, err error) {
+//
+// The source keeps its own until dropMovedEvidence. The members of a
+// federated repository are sent the new evidence, then the removal of the
+// moved files, then the removal of the old evidence: a member that lost
+// the old before it had the new would have no verdict to give the new and
+// would decide it again (P23 ruling R17).
+func (s *Service) carryMovedEvidence(ctx context.Context, t Transfer, steps []step, now time.Time) (holds bool, err error) {
 	holds, err = s.holdsEvidence(ctx, t.From.Repo, t.From.Cached)
 	if err != nil || !holds {
 		return false, err
 	}
-	source := Target{Repo: t.From.Repo, Cached: t.From.Cached}
 	for _, st := range steps {
 		if !carriesEvidence(t, st) {
 			continue
@@ -415,14 +420,27 @@ func (s *Service) moveEvidence(ctx context.Context, t Transfer, steps []step, no
 		if err := s.carryEvidence(ctx, t, st, !t.From.KeepEvidence, now); err != nil {
 			return false, err
 		}
-		if t.From.KeepEvidence {
+	}
+	return true, nil
+}
+
+// dropMovedEvidence removes from the source the evidence of each file a
+// move transferred, which carryMovedEvidence wrote beside the file's new
+// path. With KeepEvidence the source keeps it.
+func (s *Service) dropMovedEvidence(ctx context.Context, t Transfer, steps []step, now time.Time) error {
+	if t.From.KeepEvidence {
+		return nil
+	}
+	source := Target{Repo: t.From.Repo, Cached: t.From.Cached}
+	for _, st := range steps {
+		if !carriesEvidence(t, st) {
 			continue
 		}
 		if err := s.dropEvidence(ctx, source, artapi.EvidenceSubjectFolder(st.src.FullPath()), nil, now); err != nil {
-			return false, err
+			return err
 		}
 	}
-	return true, nil
+	return nil
 }
 
 // folderNamed returns full when a delete or a move of it names a folder,

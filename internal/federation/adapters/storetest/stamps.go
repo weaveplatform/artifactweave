@@ -129,6 +129,39 @@ func stampsReplace(t *testing.T, st port.ItemStampStore) {
 	if ok, err := st.Replace(ctx, nil, fresh); err != nil || !ok {
 		t.Fatalf("replace of none = %v, %v", ok, err)
 	}
+	// A tombstone keeps whether its deletion left the evidence, through
+	// each of the three writes, and a later change takes the mark away.
+	kept := newer
+	kept.Stamp, kept.KeepEvidence = at(300, 0, "jfrt@b"), true
+	if ok, err := st.Replace(ctx, &newer.Stamp, kept); err != nil || !ok {
+		t.Fatalf("replace by a tombstone that keeps the evidence = %v, %v", ok, err)
+	}
+	if got, _ := st.Stamp(ctx, "fed", "a/b.jar"); !reflect.DeepEqual(got, kept) {
+		t.Fatalf("replaced = %+v, want %+v", got, kept)
+	}
+	inserted := model.ItemStamp{RepoKey: "fed", Path: "d.txt", Stamp: at(310, 0, "jfrt@b"), Deleted: true, KeepEvidence: true}
+	if ok, err := st.Replace(ctx, nil, inserted); err != nil || !ok {
+		t.Fatalf("insert of a tombstone that keeps the evidence = %v, %v", ok, err)
+	}
+	recorded := model.ItemStamp{RepoKey: "fed", Path: "e.txt", Stamp: at(320, 0, "jfrt@b"), Deleted: true, KeepEvidence: true}
+	if err := st.Record(ctx, recorded); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []model.ItemStamp{inserted, recorded} {
+		if got, err := st.Stamp(ctx, "fed", want.Path); err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("stamp = %+v, %v; want %+v", got, err, want)
+		}
+	}
+	if listed, err := st.List(ctx, "fed", "c.txt", 10); err != nil || len(listed) != 2 || !listed[0].KeepEvidence || !listed[1].KeepEvidence {
+		t.Fatalf("listed = %+v, %v; want the two tombstones with their mark", listed, err)
+	}
+	recorded.Stamp, recorded.Deleted, recorded.KeepEvidence = at(330, 0, "jfrt@b"), false, false
+	if err := st.Record(ctx, recorded); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := st.Stamp(ctx, "fed", "e.txt"); err != nil || !reflect.DeepEqual(got, recorded) {
+		t.Fatalf("stamp = %+v, %v; want %+v", got, err, recorded)
+	}
 }
 
 // stampsPending: waiting content is not held; live content is, per

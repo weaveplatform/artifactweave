@@ -1,6 +1,7 @@
-// Package core will hold the evidence module's logic: who may act on
-// evidence, reading it, and, in later tickets, attestation, verification,
-// trusted signers and the evidence policy.
+// Package core holds the evidence module's logic: who may act on evidence,
+// reading, creating, revoking and preparing it, parsing and verifying a
+// signed document against the administrator's trust, and keeping the index
+// equal to the evidence files.
 //
 // # Role
 //
@@ -10,11 +11,11 @@
 // # Inputs
 //
 // None of its own. Its subpackages take the caller's context and
-// permissions, the module's store and the artifacts module's repository
-// lookup. Planned: signed documents to attach and verify, and the artifacts
-// events, such as artifact.copied and artifact.deleted, that the evidence
-// policy acts on (target layout, "Adding a new business domain: Evidence
-// (P23)").
+// permissions, the module's store, the artifacts module's repositories,
+// evidence files, lead files and build subjects, the signed documents a
+// client uploads or a federated member sends, the administrator's trusted
+// keys, trust roots and signer rules, and the artifacts module's
+// EvidenceFileChanged event.
 //
 // # Outputs
 //
@@ -29,9 +30,23 @@
 //     checking a signature against a public key (SIG-01, #2764); parsing
 //     Sigstore bundles and verifying them against trust roots (SIG-03,
 //     #2766).
+//   - core/verify: the verdict of an envelope or a bundle, from trusted
+//     keys, trust roots and signer rules (EVD-01, #2767; SIG-04, #2768).
+//   - core/service: the create, the reads, the search, the revocation and
+//     the statement preparation, by subject and by entity (#2767, #2771 to
+//     #2774).
+//   - core/register: what the server names an evidence by, its slug,
+//     category, id and paths, and the entity rule (#2767, #2780, #2774).
+//   - core/resolve: the file a package version, a build run or a reserved
+//     entity type stands for (#2774).
+//   - core/facts: the properties of an evidence file from which its record
+//     is rebuilt (#2767, #2784).
+//   - core/lifecycle: the index kept equal to the evidence files, and the
+//     judgement of a document a federated member sent (#2780, #2784).
 //
-// Planned (target layout, "Adding a new business domain: Evidence (P23)"):
-// trusted signers, and the retention, deletion, copy and promotion rules.
+// The retention, deletion, copy and move of evidence files are the
+// artifacts module's, which carries them with their subject; this module
+// follows from the event.
 //
 // # References
 //
@@ -48,5 +63,7 @@
 //
 // # Status
 //
-// Placeholder: implemented by P23. Its subpackages hold what is done.
+// Placeholder: implemented by P23. Every subpackage is implemented, and its
+// doc.go holds its own status; this directory holds no code of its own, so
+// the layout rule keeps the first sentence (internal/layout/docs_test.go).
 package core

@@ -26,12 +26,17 @@
 //     version a subject's file belongs to when a record is read by id.
 //   - Deps.Leads and Deps.Builds, the artifacts module's lead files and
 //     build subjects: the file that stands for a package version and for a
-//     build run when a statement about one is prepared. Without one, a
-//     prepare for that kind of subject answers 501.
+//     build run, when a statement about one is prepared and when one is
+//     named as an entity. Without one, that kind of subject answers 501,
+//     and a query for it selects nothing.
 //   - Deps.Log, where the index's consumer reports a file it cannot read
 //     as a record; nil is the default logger.
 //   - The event bus app passes to Module.Subscribe, on which the artifacts
 //     module publishes artifacts/api.EvidenceFileChanged.
+//   - Deps.Work, the work queue the index's consumer asks to judge a
+//     document a federated member sent, and the queue app passes to
+//     Module.RegisterWork. Without Deps.Work such a document is not judged
+//     and has no record.
 //
 // # Outputs
 //
@@ -42,14 +47,18 @@
 //   - Module.Authority: the permission checks the module's writes ask
 //     inside their transaction.
 //   - Module.HTTP: the module's part of the Evidence API, which app mounts
-//     over the generated and the hand-written stubs: the service version,
-//     the configuration and, over Files, the create, the read by
-//     subject, the search, the read by id, the revocation and the
-//     statement preparation (core/service).
+//     over the generated stubs: the service version, the configuration
+//     and, over Files, the create, the read and the revocation by subject
+//     and by entity, the search, the read by id and the statement
+//     preparation (core/service).
 //   - Module.Subscribe: the consumer evidence.lifecycle on the event bus
 //     (core/lifecycle), which makes the index say what each evidence file
 //     the artifacts module moved, restored or removed says now. Without
 //     Files it subscribes nothing.
+//   - Module.RegisterWork: the handler of evidence.judge (core/lifecycle),
+//     which decides the verdict of a document a federated member sent with
+//     this instance's trusted keys, trust roots and signer rules. Without
+//     Files it registers nothing.
 //
 // # Invariants
 //
@@ -77,25 +86,30 @@
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Composition and HTTP".
 //   - Plan: docs/implementation/plan.md#p23-evidence-and-provenance.
+//   - Operator guide: docs/operations/evidence.md.
 //
 // # Status
 //
-// Implemented P23: the contract and the two reads (FND-01, #2761); the
-// module, its store and its permission checks (FND-02, #2762). The write,
-// read and search operations follow in the P23 tickets that depend on
-// these. SIG-03 (#2766) adds Deps.TrustRoots, and SIG-04 (#2768)
-// Deps.TrustedSigners: the create verifies an uploaded bundle against both. EVD-01 (#2767): the create for a
-// file and the read by subject, over Deps.Files. EVD-04 (#2772): the
+// Implemented P23, every operation of the module: the contract and the two
+// reads (FND-01, #2761); the module, its store and its permission checks
+// (FND-02, #2762). SIG-03 (#2766) adds Deps.TrustRoots, and SIG-04 (#2768)
+// Deps.TrustedSigners: the create verifies an uploaded bundle against
+// both. EVD-01 (#2767): the create for a file and the read by subject,
+// over Deps.Files. EVD-04 (#2772): the
 // search and the read by id, and Deps.Packages. EVD-05 (#2773): the
 // revocation and the reactivation. EVD-03 (#2771): the statement
 // preparation for artifacts, packages and builds, over Deps.Leads and
 // Deps.Builds. LIFE-01 (#2780): Module.Subscribe and the index's consumer.
+// LIFE-02 (#2784): Deps.Work and Module.RegisterWork, a federated member's
+// evidence judged here.
+// EVD-06 (#2774): entities, and the Reader's reserved entity types.
 //
 // # Testing
 //
 // module_test.go: TestUnitNewRefusesMissingDepsAndDoesNoIO,
 // TestUnitModuleBindsItsStoreAndAccess,
-// TestUnitModuleServesWritesOnlyOverFiles and
-// TestUnitModuleSubscribesOnlyOverFiles. test/server/evidence runs the
+// TestUnitModuleServesWritesOnlyOverFiles,
+// TestUnitModuleSubscribesOnlyOverFiles and
+// TestUnitModuleRegistersTheJudgement. test/server/evidence runs the
 // module over both databases with the real access and artifacts modules.
 package evidence

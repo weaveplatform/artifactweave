@@ -109,6 +109,9 @@
 //
 // # Status
 //
+// P23 LIFE-02 (#2784): ItemStamp.KeepEvidence, SnapshotEntry.KeepEvidence and
+// FullSyncRun.Pass.
+//
 // ConfigStamp orders a federated repository's configurations (#2711,
 // decision 0022, "Configuration order").
 //

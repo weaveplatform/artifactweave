@@ -45,6 +45,8 @@ func (b runOf) BuildSubject(_ context.Context, project, name, number, started st
 	return b.subject, nil
 }
 
+func (runOf) BuildRepository(string) string { return "artifactory-build-info" }
+
 func prepareBody(subject evidencegen.SubjectInput) *evidencegen.PrepareEvidenceJSONRequestBody {
 	return &evidencegen.PrepareEvidenceJSONRequestBody{
 		Predicate: json.RawMessage(`{"approved":true}`), PredicateType: "https://slsa.dev/provenance/v1", Subject: subject,
@@ -150,6 +152,26 @@ func TestUnitPrepareRoute(t *testing.T) {
 		res, err := prepare(body, "")
 		if err != nil || *res.PostUrl != "/evidence/api/v1/subject/libs-local/org/app.jar" || *res.DssePayloadType != attest.PayloadType {
 			t.Errorf("%s: %+v, %v", name, res, err)
+		}
+	}
+
+	// The members of an entity: its scopes are the body's, not the subject's.
+	entity := evidencegen.SubjectInput{SubjectType: "entity", EntityType: httpkit.PtrTo("sbom"), EntityId: httpkit.PtrTo("app-1")}
+	body = prepareBody(entity)
+	body.EntityRepo = httpkit.PtrTo("libs-local")
+	if res, err := prepare(body, ""); err != nil || *res.PostUrl != "/evidence/api/v1/entity/sbom/app-1?repo=libs-local" {
+		t.Errorf("an entity: %+v, %v", res, err)
+	}
+	for key, scope := range map[string]func(*evidencegen.PrepareEvidenceJSONRequestBody){
+		"sbom-entity":      func(*evidencegen.PrepareEvidenceJSONRequestBody) {},
+		"p1-sbom-entity":   func(b *evidencegen.PrepareEvidenceJSONRequestBody) { b.ProjectKey = httpkit.PtrTo("p1") },
+		"shop-sbom-entity": func(b *evidencegen.PrepareEvidenceJSONRequestBody) { b.ApplicationKey = httpkit.PtrTo("shop") },
+	} {
+		body := prepareBody(entity)
+		scope(body)
+		_, err := prepare(body, "")
+		if status, message := refusalOf(t, err); status != http.StatusNotFound || message != "Repository "+key+" not found" {
+			t.Errorf("an entity of %s: %v", key, err)
 		}
 	}
 }

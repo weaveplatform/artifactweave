@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
-
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
@@ -169,7 +167,7 @@ func TestAccEvidenceConfig(t *testing.T) {
 	})
 }
 
-// TestAccEvidenceErrorShape: a 400, a 401, a 404, a 405 and a 501 below
+// TestAccEvidenceErrorShape: a 400, a 401, a 404 and a 405 below
 // /evidence/ carry {"errors":[{"message":"…"}]} and nothing else: no
 // status, which the default envelope would add, and no code, which only a
 // 503 may carry (TestUnitEvidenceProfile). The 400 is checked from a
@@ -194,11 +192,11 @@ func TestAccEvidenceErrorShape(t *testing.T) {
 			{"400 from a generated operation", http.MethodGet, base + "/evidence-search", admin, false, 400},
 			{"400 from a generated operation's binding", http.MethodGet, base + "/evidence-search?repository_key=libs-local&limit=many", admin, false, 400},
 			{"404 from a generated operation", http.MethodGet, base + "/evidence-by-id/0123abcd", admin, false, 404},
-			{"501 from a hand-written stub", http.MethodGet, base + "/entity/artifact/libs-local/a/b.txt", admin, false, 501},
-			{"501 from a hand-written stub, escaped", http.MethodGet, base + "/entity/artifact/libs-local%2Fa%2Fb.txt", admin, false, 501},
 			{"404 from a served operation", http.MethodGet, base + "/subject/nowhere/a/b.txt", admin, false, 404},
 			{"404 from a served operation, escaped", http.MethodGet, base + "/subject/nowhere%2Fa%2Fb.txt", admin, false, 404},
 			{"400 from a served operation", http.MethodGet, base + "/subject/libs-local", admin, false, 400},
+			{"404 from an entity's operation", http.MethodGet, base + "/entity/model/m-1", admin, false, 404},
+			{"404 from an entity's operation, escaped", http.MethodGet, base + "/entity/artifact/a%2Fb.txt?repo=nowhere", admin, false, 404},
 		} {
 			w.anonymous(c.anonymous)
 			rec := support.Do(t, w.h, c.method, c.path, c.headers, "")
@@ -207,35 +205,6 @@ func TestAccEvidenceErrorShape(t *testing.T) {
 				continue
 			}
 			messageOnly(t, c.name, rec)
-		}
-	})
-}
-
-// TestAccEvidenceStubsIgnoreRequestBody: the creates and deletes that are
-// not served yet answer their 501 without reading the request, at the
-// {param} and at the wildcard pattern of each. They are mounted outside the management body
-// limit, so a stub that read its body would read it unbounded
-// (internal/app TestAccEveryBodyRouteIsBounded lists them as reading none).
-func TestAccEvidenceStubsIgnoreRequestBody(t *testing.T) {
-	overStores(t, func(t *testing.T, st harness.Store) {
-		w := newWorld(t, st)
-		for _, c := range []struct{ method, path, pattern string }{
-			{http.MethodPost, "/entity/artifact/example", "/entity/{type}/{id}"},
-			{http.MethodPost, "/entity/artifact/example/a/b.txt", "/entity/{type}/*"},
-			{http.MethodDelete, "/entity/artifact/example/e.json", "/entity/{type}/{id}/{evidenceName}"},
-			{http.MethodDelete, "/entity/artifact/example/a/b.txt/e.json", "/entity/{type}/{id}/*"},
-		} {
-			// A response is evidence only for the route that ran.
-			if got := w.h.(chi.Router).Find(chi.NewRouteContext(), c.method, base+c.path); got != base+c.pattern {
-				t.Errorf("%s %s: matched %q, want %q", c.method, c.path, got, base+c.pattern)
-				continue
-			}
-			rec := support.DoWithBody(t, w.h, c.method, base+c.path, support.Basic("admin", "pw"), support.UnreadBody(t))
-			if rec.Code != http.StatusNotImplemented {
-				t.Errorf("%s %s: %d %s, want 501", c.method, c.path, rec.Code, rec.Body)
-				continue
-			}
-			messageOnly(t, c.method+" "+c.path, rec)
 		}
 	})
 }

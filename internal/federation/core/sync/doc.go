@@ -130,6 +130,14 @@
 //
 // # Status
 //
+// P23 LIFE-02 (#2784): a kind that is Phased has its snapshot walked once for
+// each pass, the run applying on each walk the changes the kind gives that
+// pass. The peer's page names the snapshot's first page (FirstCursor), the
+// run's row its pass; a peer that names none is walked once, and one that
+// stops naming it restarts the run in one walk. fullsync_passes_test.go:
+// TestUnitFullSyncPasses, TestUnitFullSyncPassesResume,
+// TestUnitFullSyncPassesNeedTheFirstCursor and TestUnitFullSyncPassesOfOnePass.
+//
 // For kinds implementing DeliveryLocker, push preparation and reply
 // handling lock the registration in separate transactions. Pulls and
 // entry application take the same lock before changing stream state

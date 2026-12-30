@@ -297,7 +297,7 @@ tests run as part of `make deploy-check`.
 | `oci-conformance` (`OCI conformance`) | `ubuntu-latest` | P6 | Builds `opencontainers/distribution-spec`'s conformance suite at the commit of tag `v1.1.1`, starts one `-cover` binary on SQLite and the fs blob store with two local `docker` repositories and a user with Read, Deploy and Delete on both, and runs the categories switched on in the Makefile; see [OCI conformance](#oci-conformance). Uploads the JUnit and HTML reports as `oci-conformance-report` and the coverage as `cover-oci` |
 | `terraform` | `ubuntu-latest` | P3 | Installs the pinned `jfrog/artifactory`, `jfrog/platform` and `jfrog/project` providers from a filesystem mirror of their release zips (checked against the release SHA-256s and the committed lock files) and validates all 21 scenarios in `deploy/artifactweave/terraform`: `repositories`, `identity`, `oidc`, `cdn-repositories`, `remote-repositories`, `virtual-repositories`, `webhooks`, `single-replication`, `projects`, `package-cleanup`, `archive-policy`, `configuration`, `reverse-proxy`, `general-security`, `ldap-groups`, `trashcan`, `federated-repositories`, `distribution-keys`, `workers`, `enterprise-authentication` and `scim`. Then it starts one `-cover` binary, mints an admin access token, and for each scenario applies, requires an empty `terraform plan` and destroys (`make terraform TERRAFORM_MODE=apply`, from P4, #69, #85 and #83); uploads `cover-terraform`. |
 | `acceptance-peers` (`Go acceptance (Linux, multi-instance peers)`) | `ubuntu-latest` | P13 | Runs all [multi-instance scenarios](#multi-instance-scenarios-acceptance-peers) outside the restore and distribution groups: federation, Access Federation, platform federation, topology and the harness's own scenarios. Uploads `cover-accept-peers` and, on failure, `peer-logs` |
-| `acceptance-peers-distribution` (`Go acceptance (Linux, peer protocol and distribution)`) | `ubuntu-latest` | P20 | Runs the peer protocol, stream, event time, liveness and native client scenarios and the distribution, release bundle and release webhook scenarios, with the pinned Maven tools, JFrog CLI, crane and Node and Maven client images they need. Uploads `cover-accept-peers-distribution` and, on failure, `peer-distribution-logs` |
+| `acceptance-peers-distribution` (`Go acceptance (Linux, peer protocol and distribution)`) | `ubuntu-latest` | P20 | Runs the peer protocol, stream, event time, liveness and native client scenarios, the distribution, release bundle and release webhook scenarios and the federated evidence scenario of the JFrog CLI, with the pinned Maven tools, JFrog CLI, crane and Node and Maven client images they need. Uploads `cover-accept-peers-distribution` and, on failure, `peer-distribution-logs` |
 | `acceptance-peers-restore` (`Go acceptance (Linux, peer restores)`) | `ubuntu-latest` | P18 | Runs repository, clone and Access Federation restore scenarios on SQLite and PostgreSQL. Uploads `cover-accept-peers-restore` and, on failure, `peer-restore-logs` |
 | `deploy-terraform` | `ubuntu-latest` | P4b | `make deploy-check`: the `prove-matrix` table test and the reference-deployment contract lint, then over every Terraform root in `deploy/` and `test/terraform`: `terraform fmt -check`, `terraform validate`, tflint with the aws, google and azurerm rulesets, `trivy config`, `terraform test` against mocked providers, and the terraform-docs drift check (#124, decision 0030). Needs no cloud credentials |
 | `release-image` | `ubuntu-latest` | P18 | Runs the [release smoke list](#release-smoke-list) and all 21 Terraform scenarios against the GoReleaser snapshot and supplies its result to the full-profile gate |
@@ -343,13 +343,40 @@ prove that it refuses an unsigned one. The `@skills` scenarios do the same for
 Agent Skills.
 
 `evidence_jf.feature` (`@jf @evidence`) runs the same pinned CLI's evidence
-commands against the local server. `jf evd get` reads what `jf evd create`
+commands against the local server: the commands of the
+[evidence operator guide](../operations/evidence.md). `jf evd get` reads what `jf evd create`
 attached. `jf evd verify` passes with the server's trusted key and with a local
 public key, for a file at the repository's root, one in a folder and evidence
 with an attachment. It fails for another key, a file without evidence, an alias
 the server does not know and a payload changed after signing, and a user without
-Read finds no evidence. No scenario verifies a Sigstore bundle with the CLI,
-which would fetch the public trust root over the network.
+Read finds no evidence.
+
+Its other outlines carry evidence from end to end
+([#2785](https://github.com/weaveplatform/artifactweave/issues/2785)). The CLI
+creates, reads and verifies evidence about an npm package, a Maven package, an
+image of two platforms, a published build and a `gitCommit` entity. The packages
+are deployed over REST and the image is pushed over the registry protocol, so
+the scenarios need no client image. The server refuses a statement about
+another file and a user without Annotate, and stores a changed payload as not
+verified; the CLI finds no evidence once it is revoked and reports evidence
+signed under an unknown alias as not verified. Evidence follows a file through
+`jf rt cp`, `jf rt mv`, `jf rt bpr` and a restore from the trash can, and is gone
+after `jf rt del` and under other content. The rows on SQLite use the registry
+the Background starts. Each outline has one `@storage` row on PostgreSQL, where
+the step `the evidence setup is on "postgres"` starts a second registry and
+repeats the Background's token, trusted key and repository on it.
+
+`evidence_sigstore.feature` (`@jf @evidence`) starts its registry with a trust
+root file and one signer rule, on SQLite and, tagged `@storage`, on PostgreSQL.
+A certificate authority and transparency log of the scenario's own
+(`internal/evidence/core/attest/attesttest`) make the root and sign two bundles,
+which `jf evd create --sigstore-bundle` uploads: the one from the rule's signer
+reads `verified: true` and the other `false`. No scenario verifies a Sigstore
+bundle with the CLI, which would fetch the public trust root over the network.
+
+`TestAccFederatedEvidenceJFrogCLI` in `test/peers` creates evidence with the CLI
+on one member of a federated repository and reads and verifies it on the other,
+on both databases.
 
 The required native acceptance job installs checksum-verified Microsoft APM
 0.35.0 from its release and sets `ARTIFACTWEAVE_APM_BIN`. The `@apm` scenario
@@ -386,10 +413,12 @@ shared `env`, so every subtest stays with its parent:
 | Job | Selection | Pattern |
 |---|---|---|
 | `acceptance-peers-restore` | `-run "$PEER_RESTORE_TESTS"` | `^TestAcc(FederatedRestore\|FederatedClone\|AccessFederationRestore)(SQLite\|Postgres)$` |
-| `acceptance-peers-distribution` | `-run "$PEER_DISTRIBUTION_TESTS"` | `^TestAcc(Peer[A-Z]\|Distribution\|ReleaseBundle\|BundleItems\|WebhookRelease)` |
+| `acceptance-peers-distribution` | `-run "$PEER_DISTRIBUTION_TESTS"` | `^TestAcc(Peer[A-Z]\|Distribution\|ReleaseBundle\|BundleItems\|WebhookRelease\|FederatedEvidenceJFrogCLI)` |
 | `acceptance-peers` | `-skip "$PEER_RESTORE_TESTS\|$PEER_DISTRIBUTION_TESTS"` | everything else |
 
-`Peer[A-Z]` keeps the `TestAccPeers*` harness and diagnostics scenarios in
+`TestAccFederatedEvidenceJFrogCLI` runs in the distribution job because that
+job installs the JFrog CLI; the other federated evidence scenarios stay in
+`acceptance-peers`. `Peer[A-Z]` keeps the `TestAccPeers*` harness and diagnostics scenarios in
 `acceptance-peers`, and a new peer test that neither pattern names runs there
 automatically. `TestUnitPeerJobsRunEachTestOnce` in `tools/citestselection`
 expands each job's patterns from the workflow and fails when a top-level test

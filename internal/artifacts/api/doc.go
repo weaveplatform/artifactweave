@@ -90,6 +90,9 @@
 //     holds the path the evidence is about, which artifacts rewrites when
 //     the file is copied, moved or restored elsewhere and otherwise never
 //     reads. File reads one evidence file's digest, size and properties.
+//     PutEntity is the one write outside the folder: an entity's
+//     placeholder, at EntityPlaceholder's path below EntitiesFolder, which
+//     is an ordinary folder.
 //   - EvidenceFileChanged and EvidenceFileEvent (events.go): the internal
 //     topic that names an evidence file artifacts wrote, changed or
 //     removed while it copied, moved, deleted, restored or purged the file
@@ -102,6 +105,7 @@
 //     a build, as an evidence subject, found for the caller in the context
 //     by the build's project, name, number and start time. A run the
 //     caller may not read is answered as one that does not exist.
+//     BuildRepository names the repository of a project's documents.
 //   - BundleItems, with BundlePut: release bundle content placed or removed
 //     by SHA-256, or from given bytes (Content) such as a signed manifest,
 //     for signing and distribution, as an ordinary local change
@@ -167,6 +171,13 @@
 //
 // # Status
 //
+// P23 LIFE-02 (#2784): EvidenceVerdictProperty, the one property of an
+// evidence file a federated member keeps to itself; ItemChange.KeepEvidence
+// and FederatedItems.Delete's keepEvidence; FederatedPasses and
+// FederatedPass, the order of a full synchronisation; EvidenceFiles.Open and
+// SetProperties serve the evidence module's judgement of a member's
+// document.
+//
 // Repositories, Layouts and API implemented in P9d. Not created, because no
 // other module calls them today (decision 0044): the target layout's Items,
 // Packages, Builds and Search; the deploy gates of P17; and
@@ -186,7 +197,9 @@
 // adds EvidenceFiles.CurrentDigests, PackageIndex.VersionsOfFile and
 // BuildOfDocument. EVD-03 (issue #2771) adds BuildSubjects. LIFE-01 (issue
 // #2780) adds EvidenceFiles.File, EvidenceSubjectFolder,
-// EvidenceSubjectProperty and the EvidenceFileChanged topic.
+// EvidenceSubjectProperty and the EvidenceFileChanged topic. EVD-06 (issue
+// #2774) adds EvidenceFiles.PutEntity, EntityPlaceholder and
+// BuildSubjects.BuildRepository.
 // Gate (hooks.go), the download gates, implemented P17 (HOOK-01, #2256): the
 // contract the item kit, the protocols and the registry ask before they send
 // an item, its payload types and the X-JFrog-Worker-Warning carrier; the

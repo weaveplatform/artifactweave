@@ -468,6 +468,9 @@ type SnapshotEntry struct {
 	// Hlc Required within this object. The hybrid logical clock time of the change that produced this state, in the form Event.hlc takes.
 	Hlc string `json:"hlc"`
 
+	// KeepEvidence Optional within this object. Sent on a tombstone of a repository stream. True when the deletion left the evidence about the item where it was, as a push over a Docker tag does: the receiver then keeps that evidence too. Absent is false, and a receiver that does not know the field removes the evidence with the item, as every receiver did before the field existed.
+	KeepEvidence *bool `json:"keep_evidence,omitempty"`
+
 	// Key Required within this object. The item's identity on the stream; on a repository stream, its path from the repository root.
 	Key string `json:"key"`
 
@@ -482,6 +485,9 @@ type SnapshotEntry struct {
 type SnapshotPage struct {
 	// Entries Required within this object. Items in the order of key, at most limit.
 	Entries []SnapshotEntry `json:"entries"`
+
+	// FirstCursor Optional within this object. A cursor that reads this snapshot again from its first entry, under the checks every page of it passes. A caller that must apply some items after all the others, as the evidence of a repository after the files it is about, reads the snapshot once for each such group. A caller that gets no such cursor reads the snapshot once and applies the items in the order of key.
+	FirstCursor *string `json:"first_cursor,omitempty"`
 
 	// NextCursor Optional within this object. Present only when more entries remain: the cursor of the next request.
 	NextCursor *string `json:"next_cursor,omitempty"`

@@ -2757,33 +2757,45 @@
   },
   {
     "route": "DELETE /evidence/api/v1/entity/{type}/{id}/*",
-    "state": "stub: 501",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes",
+    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
+    "handler": "internal/app/router.go: internal/evidence/adapters/http.EvidenceAPI.DeleteEvidenceByEntity-fm",
+    "review_family": "evidence-by-entity",
+    "effects": "one transaction: the caller's authority read again, then each active record of the entity with the evidence name marked revoked and the revocation written onto its evidence file, together or not at all; no file, attachment, placeholder or record is removed",
+    "retry": "safe to repeat: evidence already revoked keeps its first revocation and the answer is 204 again; the 503 REVOCATION_NOT_PROPAGATED changed nothing and names a Retry-After",
     "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "one subject: a placeholder's path computed from the type and id, or for a reserved type an item read by its path, a package version's lead file or a build's runs read newest first; then the records of that path, as for a subject",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/entity.go",
+      "internal/evidence/core/service/entity.go",
+      "internal/evidence/core/resolve/resolve.go",
+      "internal/evidence/adapters/sql/records.go",
+      "internal/artifacts/core/item/evidence.go",
+      "test/server/evidence/entity_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "DELETE /evidence/api/v1/entity/{type}/{id}/{evidenceName}",
     "spec": "evidence.openapi.yaml",
     "operation_id": "deleteEvidenceByEntity",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would revoke one evidence of an entity, keeping the document. The last path segment is the evidence name; the segments between the type and it form the id.",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:type, path:id, path:evidenceName, query:repo, query:project, query:application",
+    "state": "partial: native dispatch; supported modes follow the contract",
+    "contract": "Revokes one evidence of an entity, keeping the document. The last path segment is always the evidence name; the segments between the type and it form the id. The entity is addressed as in the read, and the revocation is that of the subject route. Evidence already revoked, and a name that names no evidence, answer 204 too.",
+    "handler": "internal/app/router.go: NewRouter -\u003e protocol/handwritten route",
+    "review_family": "evidence-by-entity",
+    "effects": "one transaction: the caller's authority read again, then each active record of the entity with the evidence name marked revoked and the revocation written onto its evidence file, together or not at all; no file, attachment, placeholder or record is removed",
+    "retry": "safe to repeat: evidence already revoked keeps its first revocation and the answer is 204 again; the 503 REVOCATION_NOT_PROPAGATED changed nothing and names a Retry-After",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/entity.go",
+      "internal/evidence/core/service/entity.go",
+      "internal/evidence/core/resolve/resolve.go",
+      "internal/evidence/adapters/sql/records.go",
+      "internal/artifacts/core/item/evidence.go",
+      "test/server/evidence/entity_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -14144,36 +14156,48 @@
   },
   {
     "route": "GET /evidence/api/v1/entity/{type}/*",
-    "state": "stub: 501",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes",
+    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
+    "handler": "internal/app/router.go: internal/evidence/adapters/http.EvidenceAPI.GetEvidenceByEntity-fm",
+    "review_family": "evidence-by-entity",
+    "effects": "read of the evidence records of the entity's current content, after a reserved type's id is resolved to its file; no cache, statistics or upstream request",
+    "retry": "bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "one subject: a placeholder's path computed from the type and id, or for a reserved type an item read by its path, a package version's lead file or a build's runs read newest first; then the records of that path, as for a subject",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/entity.go",
+      "internal/evidence/core/service/entity.go",
+      "internal/evidence/core/resolve/resolve.go",
+      "internal/evidence/adapters/sql/records.go",
+      "internal/artifacts/core/item/evidence.go",
+      "test/server/evidence/entity_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /evidence/api/v1/entity/{type}/{id}",
     "spec": "evidence.openapi.yaml",
     "operation_id": "getEvidenceByEntity",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would return the evidence of one entity, whether an entity of a reserved type, which resolves to a file in a repository, or any other, which the server keeps a placeholder for.",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "partial: native dispatch; supported modes follow the contract",
+    "contract": "Returns the evidence of one entity, newest first. An entity of a reserved type is a file in a repository, and the answer is that file's evidence, as the subject route gives it - `artifact` with the file's path as its id, `package-version` with `\u003cname\u003e/versions/\u003cversion\u003e`, both in the repository `repo`, and `build-version` with `\u003cname\u003e/\u003cnumber\u003e` or `\u003cname\u003e/\u003cnumber\u003e/\u003ctimestamp\u003e` in the project `project` or the default one. For any other type the server keeps a placeholder file in the repository `repo`, `\u003cproject\u003e-\u003ctype\u003e-entity`, `\u003capplication\u003e-\u003ctype\u003e-entity` or, without a scope, `\u003ctype\u003e-entity`, at `.entities/\u003ctype\u003e/\u003cshard\u003e/\u003cid\u003e`; the shard is the first two characters of the SHA-256 of the id. An entity without evidence, and a package version or build with no file the caller may read, answer an empty list. `release-bundle-version` and `application-version` are not supported yet and answer 400.",
+    "handler": "internal/app/router.go: NewRouter -\u003e protocol/handwritten route",
+    "review_family": "evidence-by-entity",
+    "effects": "read of the evidence records of the entity's current content, after a reserved type's id is resolved to its file; no cache, statistics or upstream request",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.evidence[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the list is the evidence attached to one entity, a placeholder's or a file's current content, each record kept only if the caller may read its subject; the unknown repository's 404 and the 403 are decided before it, and 7.x documents no paging for it; evidence-by-entity: one subject: a placeholder's path computed from the type and id, or for a reserved type an item read by its path, a package version's lead file or a build's runs read newest first; then the records of that path, as for a subject",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/entity.go",
+      "internal/evidence/core/service/entity.go",
+      "internal/evidence/core/resolve/resolve.go",
+      "internal/evidence/adapters/sql/records.go",
+      "internal/artifacts/core/item/evidence.go",
+      "test/server/evidence/entity_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -25028,37 +25052,49 @@
   },
   {
     "route": "POST /evidence/api/v1/entity/{type}/*",
-    "state": "stub: 501",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes",
-    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
+    "handler": "internal/app/router.go: internal/evidence/adapters/http.EvidenceAPI.DeployEvidenceByEntity-fm",
+    "review_family": "evidence-by-entity",
+    "effects": "one transaction: the caller's authority read again, a free entity's placeholder file stored when it is absent, the subject's row locked and its digest compared, then the evidence file, a copied attachment and the record written together or not at all; the transaction is run once more when another create stored the placeholder first; a byte-identical document answers 409 while it is active and is made active again once revoked",
+    "retry": "no key support; reconcile ambiguous completion before retrying",
+    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; request body bounded by the 16 MiB evidence limit, not the management limit",
+    "pagination_execution": "one subject: a placeholder's path computed from the type and id, or for a reserved type an item read by its path, a package version's lead file or a build's runs read newest first; then the records of that path, as for a subject",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/entity.go",
+      "internal/evidence/core/service/entity.go",
+      "internal/evidence/core/resolve/resolve.go",
+      "internal/evidence/adapters/sql/records.go",
+      "internal/artifacts/core/item/evidence.go",
+      "test/server/evidence/entity_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /evidence/api/v1/entity/{type}/{id}",
     "spec": "evidence.openapi.yaml",
     "operation_id": "deployEvidenceByEntity",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would store a signed evidence document for an entity addressed by type and id.",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:type, path:id, query:repo, query:project, query:application, body:",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "state": "partial: native dispatch; supported modes follow the contract",
+    "contract": "Stores a signed evidence document about an entity and returns its record. An entity of a reserved type is a file in a repository, addressed as in the read; the statement names the file's `sha256`, and the evidence is the file's on the subject route too. For any other type the statement's subject digest is exactly `{\"\u003ctype\u003e\":\"\u003cid\u003e\"}`, and the server stores the entity's placeholder file when it is not there. The repository that holds the placeholder is not created. The caller needs Read and Annotate on the file or the placeholder's path, and no right to deploy there. The document, its signature and its attachment are handled as on the subject route. `release-bundle-version` and `application-version` are not supported yet and answer 400.",
+    "handler": "internal/app/router.go: NewRouter -\u003e protocol/handwritten route",
+    "review_family": "evidence-by-entity",
+    "effects": "one transaction: the caller's authority read again, a free entity's placeholder file stored when it is absent, the subject's row locked and its digest compared, then the evidence file, a copied attachment and the record written together or not at all; the transaction is run once more when another create stored the placeholder first; a byte-identical document answers 409 while it is active and is made active again once revoked",
+    "retry": "natural on path:type, path:id, query:repo, query:project, query:application, body:: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; request body bounded by the 16 MiB evidence limit, not the management limit",
     "response_collections": [
       "201 application/json.attachments[]",
       "201 application/json.signatures[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/entity.go",
+      "internal/evidence/core/service/entity.go",
+      "internal/evidence/core/resolve/resolve.go",
+      "internal/evidence/adapters/sql/records.go",
+      "internal/artifacts/core/item/evidence.go",
+      "test/server/evidence/entity_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -25066,7 +25102,7 @@
     "spec": "evidence.openapi.yaml",
     "operation_id": "prepareEvidence",
     "state": "implemented",
-    "contract": "Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.",
+    "contract": "Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.",
     "handler": "internal/evidence/adapters/http/prepare.go: EvidenceAPI.PrepareEvidence",
     "direct_calls": [
       "a.Service.Prepare",
@@ -25076,7 +25112,7 @@
       "httpkit.PtrTo"
     ],
     "review_family": "evidence-prepare",
-    "effects": "read of the subject's item, found by its path, as a package version's lead file or as a build run's document, and of the attachment's item; no write, cache, statistics or upstream request",
+    "effects": "read of the subject's item, found by its path, as a package version's lead file, as a build run's document or as an entity's placeholder, and of the attachment's item; no write, cache, statistics or upstream request",
     "retry": "safe to repeat: nothing is stored, and each answer carries the time it was made",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
@@ -25120,7 +25156,7 @@
     "spec": "evidence.openapi.yaml",
     "operation_id": "deployEvidence",
     "state": "partial: native dispatch; supported modes follow the contract",
-    "contract": "Stores a signed evidence document about the file at a repository path and returns its record. The statement names exactly one subject, whose `sha256` digest is the file's. The signature is checked against the trusted key whose alias is the signature's `keyid`; a document whose signature does not verify is stored with `verified` `false`, not refused. A certificate-signed Sigstore bundle is checked against the configured trust roots and trusted signers, and a key-signed one against the trusted key its hint names; one that does not pass is stored with `verified` `false` too. Through a virtual repository the evidence is stored in the first member that holds the file. A remote repository's file is the one in its cache, named by the repository's key or its cache's (`\u003ckey\u003e-cache`), and the evidence is stored in that cache. A file not yet cached is not fetched and answers 404. The caller needs Read and Annotate on the subject's path, and Read on an attachment. An attachment is copied, so it outlives the file it was read from. A document the subject holds revoked, byte for byte, is reactivated instead. It is judged again, keeps its identifier, creation time and stored attachment, and the request's attachment is not read.",
+    "contract": "Stores a signed evidence document about the file at a repository path and returns its record. The statement names exactly one subject, whose `sha256` digest is the file's. For an entity's placeholder, a file below `.entities/`, the digest is instead exactly `{\"\u003ctype\u003e\":\"\u003cid\u003e\"}`. The signature is checked against the trusted key whose alias is the signature's `keyid`; a document whose signature does not verify is stored with `verified` `false`, not refused. A certificate-signed Sigstore bundle is checked against the configured trust roots and trusted signers, and a key-signed one against the trusted key its hint names; one that does not pass is stored with `verified` `false` too. Through a virtual repository the evidence is stored in the first member that holds the file. A remote repository's file is the one in its cache, named by the repository's key or its cache's (`\u003ckey\u003e-cache`), and the evidence is stored in that cache. A file not yet cached is not fetched and answers 404. The caller needs Read and Annotate on the subject's path, and Read on an attachment. An attachment is copied, so it outlives the file it was read from. A document the subject holds revoked, byte for byte, is reactivated instead. It is judged again, keeps its identifier, creation time and stored attachment, and the request's attachment is not read.",
     "handler": "internal/app/router.go: NewRouter -\u003e protocol/handwritten route",
     "review_family": "evidence-by-subject",
     "effects": "one transaction: the caller's authority read again, the subject's row locked and its digest compared, then the evidence file, a copied attachment and the record written together or not at all; a byte-identical document on the subject answers 409 while it is active and, once revoked, is made active again with this upload's verdict and nothing stored twice",

@@ -128,4 +128,18 @@
 // with its TestAccEvidenceFilesInstance process: a repository holding an
 // evidence file made federated, whose full synchronisation and stream give
 // the other member the server's evidence files.
+//
+// P23 LIFE-02 (#2784) adds TestAccFederatedEvidence{SQLite,Postgres}, with
+// its TestAccFederatedEvidenceInstance process, whose control route applies
+// a change as a member's stream does: evidence created on one of three
+// members read on the others by the stream and by a full synchronisation,
+// each member's own verdict, a forged one ignored, revocation, the
+// subject's copy, move, delete and restore, a push over a Docker tag, also
+// across a gap longer than the retention window, and the members' change
+// counts at rest.
+//
+// P23 LIFE-03 (#2785) adds TestAccFederatedEvidenceJFrogCLI: the pinned jf
+// creates evidence on one of two members and reads and verifies it on the
+// other, on both databases. It runs with the distribution scenarios, whose
+// job installs the CLI.
 package peers

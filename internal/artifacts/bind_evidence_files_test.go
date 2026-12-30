@@ -234,6 +234,75 @@ func TestAccEvidenceFilesTransaction(t *testing.T) {
 	}
 }
 
+// TestAccEntityPlaceholderTransaction: a placeholder joins its caller's
+// transaction as an evidence file does, is found by the next call for the
+// same entity, and refuses a call that finds other content without
+// failing a statement: the caller's transaction, which PostgreSQL would
+// have aborted, still reads.
+func TestAccEntityPlaceholderTransaction(t *testing.T) {
+	errRecord := errors.New("the record was refused")
+	for name, open := range evidenceStores {
+		t.Run(name, func(t *testing.T) {
+			ctx := kernel.WithPrincipal(t.Context(), kernel.Principal{Name: "alice"})
+			st := open(t)
+			m := evidenceModule(t, st, repo.Config{Key: "libs", Class: repo.Local, PackageType: repo.Generic})
+			files := m.API().EvidenceFiles
+			at := artifactsapi.EntityPlaceholder("sbom", "app-1")
+			put := func(ctx context.Context, id string) (artifactsapi.EvidenceSubject, error) {
+				return files.PutEntity(ctx, "libs", "sbom", id)
+			}
+
+			err := st.Tx(ctx, func(ctx context.Context) error {
+				if _, err := put(ctx, "app-1"); err != nil {
+					return err
+				}
+				if _, err := files.LockSubject(ctx, "libs", at); err != nil {
+					t.Errorf("the placeholder inside its transaction: %v", err)
+				}
+				return errRecord
+			})
+			if !errors.Is(err, errRecord) || evidenceExists(t, st, at) || evidenceExists(t, st, ".entities") || evidenceRefs(t, st, "app-1") != 0 {
+				t.Fatalf("a failed transaction: %v; the placeholder is there: %v", err, evidenceExists(t, st, at))
+			}
+
+			want := artifactsapi.EvidenceSubject{Repository: "libs", Class: repo.Local, Path: at, SHA256: sha256Hex("app-1"), Size: 5}
+			for i := range 2 {
+				if err := st.Tx(ctx, func(ctx context.Context) error {
+					got, err := put(ctx, "app-1")
+					if err == nil && got != want {
+						t.Errorf("call %d: %+v, want %+v", i, got, want)
+					}
+					return err
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			it, err := st.Items().Get(ctx, "libs", false, at)
+			if err != nil || it.CreatedBy != "alice" || evidenceRefs(t, st, "app-1") != 1 {
+				t.Errorf("the placeholder: %+v, %v, %d references", it, err, evidenceRefs(t, st, "app-1"))
+			}
+
+			libs, err := st.Repos().Get(ctx, "libs")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := m.items.Deploy(ctx, item.Deploy{
+				Target: item.Target{Repo: libs, Path: at}, Body: strings.NewReader("other"), By: "alice",
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if err := st.Tx(ctx, func(ctx context.Context) error {
+				if _, err := put(ctx, "app-1"); !errors.Is(err, kernel.ErrConflict) {
+					t.Errorf("an overwritten placeholder: %v, want kernel.ErrConflict", err)
+				}
+				return errRecord
+			}); !errors.Is(err, errRecord) {
+				t.Errorf("the transaction of the conflict: %v", err)
+			}
+		})
+	}
+}
+
 // heardFeed records what the item feed is told.
 type heardFeed struct{ got []artifactsapi.ItemChange }
 
@@ -349,6 +418,7 @@ func TestUnitEvidenceFilesFeedAndEvents(t *testing.T) {
 		"put": func() error {
 			return files.Put(ctx, artifactsapi.EvidenceFile{Repository: "gone", Path: doc, Content: []byte("x")})
 		},
+		"put entity":     func() error { _, err := files.PutEntity(ctx, "gone", "sbom", "app-1"); return err },
 		"open":           func() error { _, err := files.Open(ctx, "gone", doc); return err },
 		"file":           func() error { _, err := files.File(ctx, "gone", doc); return err },
 		"set properties": func() error { return files.SetProperties(ctx, "gone", doc, map[string][]string{"k": {"v"}}) },

@@ -27,14 +27,10 @@ func EmitEvidenceFile(ctx context.Context, s Store, repository, path string, at 
 
 // EmitEvidenceChange is EmitEvidenceFile for a change of the evidence file
 // it that reached the item service as an ordinary write, delete or
-// property change. One a federated member made publishes nothing: the file
-// carries the sender's verdict, and a record rebuilt from it here would
-// show that verdict as this member's own, which each member must decide
-// for itself (P23 decision 72). LIFE-02 (#2784) indexes such a file once
-// it is judged.
+// property change. One a federated member made is published too: the file
+// arrives without a verdict, which the member that sent it keeps to
+// itself, and the evidence module gives it this member's own before it
+// indexes it (P23 decision 72, LIFE-02, #2784).
 func EmitEvidenceChange(ctx context.Context, s Store, it model.Item, at time.Time) error {
-	if IsRemote(ctx) {
-		return nil
-	}
 	return EmitEvidenceFile(ctx, s, it.RepoKey, it.FullPath(), at)
 }

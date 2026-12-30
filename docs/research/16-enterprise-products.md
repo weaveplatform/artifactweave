@@ -46,8 +46,9 @@ access is a tracked dependency, not a permanent exclusion. These phases must dis
 an artifactweave-native transport from an authorized JFrog integration and prove the
 actual peer-side effect; matching management request shapes is insufficient.
 
-Evidence, Lifecycle/RBv2, AppTrust/Unified Policy, Xray/Catalog/OneModel and Advanced
-Security/Curation/PTC now belong to P23–P27. Mission Control, MyJFrog, JFConnect,
+P23 delivered Evidence ([research 46](46-evidence.md),
+[operator guide](../operations/evidence.md)). Lifecycle/RBv2, AppTrust/Unified Policy,
+Xray/Catalog/OneModel and Advanced Security/Curation/PTC belong to P24–P27. Mission Control, MyJFrog, JFConnect,
 bridges, Pipelines and legacy integrations belong to P40. See
 [scope and availability](10-scope-and-tiers.md) for current 501/404 boundaries and the
 [capability roadmap](../implementation/capability-roadmap.md) for dependencies/exits.

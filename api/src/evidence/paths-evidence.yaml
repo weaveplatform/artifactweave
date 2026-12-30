@@ -5,9 +5,8 @@
 #
 # subjectRepoPath, selector and an entity id span path segments, which a
 # generated route cannot match, so those six operations are x-handwritten
-# (decision 0002): the {param} and the * form of each are mounted by hand.
-# The two subject operations are served (EVD-01); registerHandwrittenStubs
-# answers 501 for the other four until their own tickets replace the stubs.
+# (decision 0002): the {param} and the * form of each are mounted by hand,
+# by the module's RegisterRoutes.
 components:
   responses:
     RevocationUnavailable:
@@ -275,8 +274,9 @@ components:
           type: string
         post_url:
           description: Optional within this object. Root-relative URL to post the signed envelope to. It is the
-            subject route of the file the statement is about, in the repository that stores it, with the
-            request's `provider_id` as the query `providerId`.
+            subject route of the file the statement is about, in the repository that stores it, or the entity
+            route with the request's scope for an entity whose type is not reserved, with the request's
+            `provider_id` as the query `providerId`.
           type: string
         pre_authentication_encoding:
           description: Optional within this object. The DSSE pre-authentication encoding of the payload, the exact
@@ -427,20 +427,27 @@ paths:
       x-oracle-source: docs/research/46-evidence.md, "REST reads" (captured from 7.x; the reference has no page for it)
   /api/v1/entity/{type}/{id}:
     get:
-      description: Not implemented; answers 501. It would return the evidence of one entity, whether an entity of a
-        reserved type, which resolves to a file in a repository, or any other, which the server keeps a placeholder
-        for.
+      description: Returns the evidence of one entity, newest first. An entity of a reserved type is a file in a
+        repository, and the answer is that file's evidence, as the subject route gives it - `artifact` with the
+        file's path as its id, `package-version` with `<name>/versions/<version>`, both in the repository `repo`,
+        and `build-version` with `<name>/<number>` or `<name>/<number>/<timestamp>` in the project `project` or the
+        default one. For any other type the server keeps a placeholder file in the repository `repo`,
+        `<project>-<type>-entity`, `<application>-<type>-entity` or, without a scope, `<type>-entity`, at
+        `.entities/<type>/<shard>/<id>`; the shard is the first two characters of the SHA-256 of the id. An entity
+        without evidence, and a package version or build with no file the caller may read, answer an empty list.
+        `release-bundle-version` and `application-version` are not supported yet and answer 400.
       operationId: getEvidenceByEntity
       parameters:
         - description: Required path parameter. Entity type, such as `gitCommit`. The reserved types are `artifact`,
-            `package-version`, `application-version`, `release-bundle-version` and `build-version`.
+            `package-version`, `application-version`, `release-bundle-version` and `build-version`. Any other is
+            at most 64 of the characters `[-_.A-Za-z0-9]`, and not `sha256`.
           in: path
           name: type
           required: true
           schema:
             type: string
         - description: Required path parameter. Entity identifier; it may span several path segments. For a type
-            that is not reserved it is one segment of the characters `[-_.A-Za-z0-9]`.
+            that is not reserved it is one segment of the characters `[-_.A-Za-z0-9]`, and neither `.` nor `..`.
           in: path
           name: id
           required: true
@@ -467,8 +474,15 @@ paths:
           required: false
           schema:
             type: string
+        - description: Optional query parameter. Comma-separated predicate categories; only evidence in one of them
+            is returned.
+          in: query
+          name: predicate_categories
+          required: false
+          schema:
+            type: string
         - description: Optional query parameter. Comma-separated additional members to return, `predicates` and
-            `signatures`.
+            `signatures`. Any other value answers 400.
           in: query
           name: include
           required: false
@@ -488,13 +502,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EvidenceListResponse'
-          description: Not returned.
+          description: The evidence of the entity; an empty list when there is none.
         "400":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer an invalid type, id, scope or query parameter.
+          description: The type, the id, the scope or a query parameter is not valid, or the type is not supported
+            yet.
         "401":
           content:
             application/json:
@@ -506,14 +521,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer a caller without Read on the subject.
-        "501":
+          description: The caller lacks Read on the entity's path in its repository, whether or not the entity has
+            evidence.
+        "404":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: the operation is not implemented.'
-      summary: Get evidence by entity (not implemented)
+          description: The entity's repository does not exist.
+      summary: Get evidence by entity
       tags:
         - evidence
         - handwritten
@@ -523,21 +539,27 @@ paths:
       x-oracle-source: https://docs.jfrog.com/governance/reference/getevidencebyentity.md
       x-pagination: complete
       x-pagination-next: none
-      x-tier: stub
     post:
-      description: Not implemented; answers 501. It would store a signed evidence document for an entity addressed
-        by type and id.
+      description: Stores a signed evidence document about an entity and returns its record. An entity of a reserved
+        type is a file in a repository, addressed as in the read; the statement names the file's `sha256`, and the
+        evidence is the file's on the subject route too. For any other type the statement's subject digest is
+        exactly `{"<type>":"<id>"}`, and the server stores the entity's placeholder file when it is not there. The
+        repository that holds the placeholder is not created. The caller needs Read and Annotate on the
+        file or the placeholder's path, and no right to deploy there. The document, its signature and its
+        attachment are handled as on the subject route. `release-bundle-version` and `application-version` are
+        not supported yet and answer 400.
       operationId: deployEvidenceByEntity
       parameters:
         - description: Required path parameter. Entity type, such as `gitCommit`. The reserved types are `artifact`,
-            `package-version`, `application-version`, `release-bundle-version` and `build-version`.
+            `package-version`, `application-version`, `release-bundle-version` and `build-version`. Any other is
+            at most 64 of the characters `[-_.A-Za-z0-9]`, and not `sha256`.
           in: path
           name: type
           required: true
           schema:
             type: string
         - description: Required path parameter. Entity identifier; it may span several path segments. For a type
-            that is not reserved it is one segment of the characters `[-_.A-Za-z0-9]`.
+            that is not reserved it is one segment of the characters `[-_.A-Za-z0-9]`, and neither `.` nor `..`.
           in: path
           name: id
           required: true
@@ -583,14 +605,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EvidenceView'
-          description: Not returned.
+          description: The evidence was stored, or revoked evidence reactivated.
         "400":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer an invalid type, id or scope, a malformed document, or a
-            statement whose subject digest does not name the entity.
+          description: The type, the id or the scope is not valid, or the type is not supported yet; the document is
+            malformed or of the type `oci.bundle`; the statement's subject digest does not name the entity; or an
+            attachment is not a file the caller can read with the digest given.
         "401":
           content:
             application/json:
@@ -602,32 +625,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer a caller without Read and Annotate on the subject.
+          description: The caller lacks Read and Annotate on the entity's path; or the server is an edge node, which
+            stores no evidence.
         "404":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer an entity repository or a lead file that does not exist.
+          description: The entity's repository, or the file a reserved type stands for, does not exist, or the caller
+            may not read that file.
         "409":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer a document the entity already holds, byte for byte, unrevoked.
+          description: The entity already holds this document, byte for byte, unrevoked; or its placeholder file holds
+            something other than the id, and must be deleted first. The message names the file.
         "413":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The request body is larger than the server accepts.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: the operation is not implemented.'
-      summary: Deploy evidence by entity (not implemented)
+      summary: Deploy evidence by entity
       tags:
         - evidence
         - handwritten
@@ -642,11 +662,12 @@ paths:
         - query:application
         - 'body:'
       x-oracle-source: https://docs.jfrog.com/governance/reference/deployevidencebyentity.md
-      x-tier: stub
   /api/v1/entity/{type}/{id}/{evidenceName}:
     delete:
-      description: Not implemented; answers 501. It would revoke one evidence of an entity, keeping the document.
-        The last path segment is the evidence name; the segments between the type and it form the id.
+      description: Revokes one evidence of an entity, keeping the document. The last path segment is always the
+        evidence name; the segments between the type and it form the id. The entity is addressed as in the read,
+        and the revocation is that of the subject route. Evidence already revoked, and a name that names no
+        evidence, answer 204 too.
       operationId: deleteEvidenceByEntity
       parameters:
         - description: Required path parameter. Entity type, such as `gitCommit`.
@@ -691,14 +712,13 @@ paths:
             type: string
       responses:
         "204":
-          description: Not returned. It would answer evidence that is now revoked, was already revoked, or does not
-            exist.
+          description: The evidence is revoked, was already revoked, or does not exist.
         "400":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer an invalid type, id, name or scope.
+          description: The type, the id, the evidence name or the scope is not valid, or the type is not supported yet.
         "401":
           content:
             application/json:
@@ -710,16 +730,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer a caller without Read and Delete on the subject.
-        "501":
+          description: The caller lacks Read and Delete on the entity's path, or names a package version or build that
+            has no file they may read; or the server is an edge node.
+        "404":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: the operation is not implemented.'
+          description: The entity's repository does not exist.
         "503":
           $ref: '#/components/responses/RevocationUnavailable'
-      summary: Delete evidence by entity (not implemented)
+      summary: Delete evidence by entity
       tags:
         - evidence
         - handwritten
@@ -734,7 +755,6 @@ paths:
         - query:project
         - query:application
       x-oracle-source: https://docs.jfrog.com/governance/reference/deleteevidencebyentity.md
-      x-tier: stub
   /api/v1/evidence-by-id/{id}:
     get:
       description: Returns one evidence record by its identifier, with the name and version of its subject where
@@ -898,10 +918,12 @@ paths:
     post:
       description: Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the
         signed envelope to. The subject is a file by its repository path, a package version, which stands
-        for its lead file, or a build run, which stands for its stored build-info document. The statement
-        names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing.
+        for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed
+        as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the
+        predicate and its type, the caller and the time. It stores nothing.
         The caller needs Read on the file; a subject the caller may not read is answered as one that does not
-        exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
+        exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects,
+        and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
       operationId: prepareEvidence
       parameters:
         - description: Optional query parameter. `true` adds the pre-authentication encoding to the answer.
@@ -1108,7 +1130,8 @@ paths:
       x-pagination-next: none
     post:
       description: Stores a signed evidence document about the file at a repository path and returns its record.
-        The statement names exactly one subject, whose `sha256` digest is the file's. The signature is checked
+        The statement names exactly one subject, whose `sha256` digest is the file's. For an entity's
+        placeholder, a file below `.entities/`, the digest is instead exactly `{"<type>":"<id>"}`. The signature is checked
         against the trusted key whose alias is the signature's `keyid`; a document whose signature does not
         verify is stored with `verified` `false`, not refused. A certificate-signed Sigstore
         bundle is checked against the configured trust roots and trusted signers, and a key-signed one against the
@@ -1181,7 +1204,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The subject already holds this document, byte for byte, unrevoked.
+          description: The subject already holds this document, byte for byte, unrevoked; or it is an entity's placeholder that
+            no longer holds the entity's id.
         "412":
           content:
             application/json:

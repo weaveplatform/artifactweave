@@ -23,8 +23,8 @@
 //     attachments in order, and a stored id is kernel.ErrConflict),
 //     EvidenceSearch (the order, each filter, pages of every size and
 //     refused cursors), EvidenceSearchFilters (the folder, the file name,
-//     the entity, the document, the predicate, the creator, the provider,
-//     the stage and both time bounds), EvidenceSearchOrders (every order
+//     the entity, the subject types, the document, the predicate, the
+//     creator, the provider, the stage and both time bounds), EvidenceSearchOrders (every order
 //     and direction byte by byte, a cursor from every record, a cursor of
 //     another order), EvidenceSearchVerified (the filter and the order
 //     against Verdict.Verified for every combination of the verdict's

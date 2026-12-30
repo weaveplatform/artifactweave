@@ -390,6 +390,7 @@
       "service_id_test.go"
     ],
     "internal/evidence/adapters/http": [
+      "entity_test.go",
       "evidence_test.go",
       "prepare_test.go",
       "revoke_test.go",
@@ -657,6 +658,7 @@
       "federated_test.go",
       "monitor_test.go",
       "pull_catalog_test.go",
+      "pull_evidence_test.go",
       "pull_failures_test.go",
       "pull_registry_test.go",
       "push_bridge_test.go",
@@ -680,6 +682,7 @@
       "archive_test.go",
       "cached_test.go",
       "docker_test.go",
+      "entity_test.go",
       "evidence_test.go",
       "file_events_test.go",
       "lifecycle_formats_test.go",

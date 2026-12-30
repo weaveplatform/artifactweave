@@ -55,6 +55,8 @@ func (b builds) BuildSubject(_ context.Context, project, name, number, started s
 	return subject, nil
 }
 
+func (builds) BuildRepository(string) string { return buildRepo }
+
 const (
 	leadPath     = "pkg/1.0/pkg.bin"
 	documentPath = "my%2Fapp/1-1700000000000.json"
@@ -214,8 +216,8 @@ func TestUnitPrepareSubjects(t *testing.T) {
 
 // TestUnitPrepareValidation: a request that lacks a member answers 400
 // with one validator line for each, and one of an unknown subject type
-// the captured line; subjects of later phases and entities are refused by
-// name before anything is looked up.
+// the captured line; subjects of later phases are refused by name
+// before anything is looked up.
 func TestUnitPrepareValidation(t *testing.T) {
 	w, _, _ := prepareWorld(t)
 	line := func(field, tag string) string {
@@ -266,7 +268,10 @@ func TestUnitPrepareValidation(t *testing.T) {
 			"an application version", with(file, func(r *service.PrepareRequest) { r.SubjectType = "application_version" }),
 			"Application version subjects are not supported yet (planned for P25)",
 		},
-		{"an entity", with(file, func(r *service.PrepareRequest) { r.SubjectType = "entity" }), "Entity subjects are not supported yet"},
+		{
+			"an entity without a type and an id", with(file, func(r *service.PrepareRequest) { r.SubjectType = "entity" }),
+			lines(line("Subject.EntityType", "required_if"), line("Subject.EntityId", "required_if")),
+		},
 		// The members a later phase's subject would need are not asked for.
 		{
 			"a release bundle without a predicate",

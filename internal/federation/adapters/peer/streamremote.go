@@ -217,11 +217,16 @@ func (r StreamRemote) Snapshot(
 	if resp.JSON200.NextCursor != nil {
 		page.NextCursor = *resp.JSON200.NextCursor
 	}
+	if resp.JSON200.FirstCursor != nil {
+		page.FirstCursor = *resp.JSON200.FirstCursor
+	}
 	return page, nil
 }
 
 func peergenSnapshotEntry(w peerclient.SnapshotEntry) peergen.SnapshotEntry {
-	out := peergen.SnapshotEntry{Key: w.Key, Hlc: w.Hlc, Origin: w.Origin, Deleted: w.Deleted, Payload: w.Payload}
+	out := peergen.SnapshotEntry{
+		Key: w.Key, Hlc: w.Hlc, Origin: w.Origin, Deleted: w.Deleted, Payload: w.Payload, KeepEvidence: w.KeepEvidence,
+	}
 	if w.Blob != nil {
 		out.Blob = &peergen.BlobReference{Sha256: w.Blob.Sha256, Size: w.Blob.Size}
 	}

@@ -175,3 +175,48 @@ func TestUnitFactsRevocation(t *testing.T) {
 		}
 	}
 }
+
+// TestUnitFactsClaim: a document that has no verdict yet, as one a
+// federated member sent has none, reads as everything else it says of
+// itself, a verdict it was sent with is not read, and the verdict this
+// member then decides completes it to the record a create would have
+// written. The property is the one the artifacts module never sends.
+func TestUnitFactsClaim(t *testing.T) {
+	e := full()
+	e.RevokedBy, e.RevokedAt = "bob", time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
+	props := facts.Of(e)
+	maps.Copy(props, facts.OfRevocation("bob", e.RevokedAt))
+	want := e
+	want.Verdict = evidenceapi.Verdict{}
+	for name, verdict := range map[string][]string{
+		"no verdict": nil, "a verdict that does not parse": {"{"}, "the sender's verdict": props[facts.Verdict],
+	} {
+		sent := maps.Clone(props)
+		delete(sent, facts.Verdict)
+		if verdict != nil {
+			sent[facts.Verdict] = verdict
+		}
+		got, err := facts.ClaimOf("libs-local", e.Path, e.SHA256, e.Size, sent)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: the claim is\n%+v, %v\nwant\n%+v", name, got, err, want)
+		}
+	}
+	judged := maps.Clone(props)
+	delete(judged, facts.Verdict)
+	if _, err := facts.RecordOf("libs-local", e.Path, e.SHA256, e.Size, judged); !errors.Is(err, kernel.ErrInvalid) {
+		t.Errorf("a record without a verdict: %v", err)
+	}
+	maps.Copy(judged, facts.OfVerdict(e.Verdict))
+	if len(facts.OfVerdict(e.Verdict)) != 1 {
+		t.Errorf("the verdict is written as %v, want the one property", facts.OfVerdict(e.Verdict))
+	}
+	if got, err := facts.RecordOf("libs-local", e.Path, e.SHA256, e.Size, judged); err != nil || !reflect.DeepEqual(got, e) {
+		t.Errorf("the judged record is\n%+v, %v\nwant\n%+v", got, err, e)
+	}
+	if _, err := facts.ClaimOf("libs-local", "org/app.jar", e.SHA256, e.Size, props); !errors.Is(err, kernel.ErrInvalid) {
+		t.Errorf("a claim outside the evidence folder: %v", err)
+	}
+	if facts.Verdict != "evidence.verdict" {
+		t.Errorf("the verdict property is %q", facts.Verdict)
+	}
+}

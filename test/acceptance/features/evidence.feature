@@ -6,12 +6,11 @@ Feature: Evidence
   repository and by its id, for as long as the file holds the content the
   evidence is about. Revoked evidence is kept and leaves the reads that do
   not ask for it. A client that does not build the statement itself asks
-  for the one to sign, about a file, a package version or a build, and for
-  where to post it. Evidence follows its file through a copy, a deletion
+  for the one to sign, about a file, a package version, a build or an
+  entity, and for where to post it. An entity that is no file, such as an
+  SBOM, is named by a type and an id of the client's own. Evidence follows its file through a copy, a deletion
   and a restore, and is accepted on a file a remote repository has cached.
   A client reads the same evidence with GraphQL queries.
-  The documented operations that are not served yet are specified and
-  answer 501.
 
   Background:
     Given the registry is running
@@ -36,11 +35,7 @@ Feature: Evidence
     Then the response status is 200
     And the JSON field "evidence_file_size_limit_mb" is the number 16
 
-  Scenario: A documented operation is not served yet and an unknown path does not exist
-    When I GET "/evidence/api/v1/entity/artifact/libs-local/a/b.txt" as admin
-    Then the response status is 501
-    And the JSON field "errors.0.message" is not empty
-    And the JSON field "errors.0.status" does not exist
+  Scenario: An unknown path does not exist
     When I GET "/evidence/api/v1/nothing" as admin
     Then the response status is 404
     And the JSON field "errors.0.status" does not exist
@@ -269,6 +264,71 @@ Feature: Evidence
       """
       {"predicate":{"approved":true},"predicate_type":"https://example.test/approval/v1","subject":{"subject_type":"artifact","repo_path":"evd-prepare/app/1.0/app.txt"}}
       """
+    Then the response status is 401
+
+  Scenario: Evidence is attached to an entity that is no file, and to a file by its entity type
+    # The repository is not created for the entity.
+    When I POST "/evidence/api/v1/entity/evdsbom/app-1" as admin with body:
+      """
+      {"payload":"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsiZXZkc2JvbSI6ImFwcC0xIn19XSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vZXhhbXBsZS50ZXN0L2FwcHJvdmFsL3YxIiwicHJlZGljYXRlIjp7ImFwcHJvdmVkIjp0cnVlfX0=","payloadType":"application/vnd.in-toto+json","signatures":[{"keyid":"nobody","sig":"c2ln"}]}
+      """
+    Then the response status is 404
+    And the JSON field "errors.0.message" equals "Repository evdsbom-entity not found"
+    When I PUT "/artifactory/api/repositories/evdsbom-entity" as admin with body:
+      """
+      {"rclass": "local", "packageType": "generic"}
+      """
+    Then the response status is 200
+    When I POST "/evidence/api/v1/evidence/prepare" as admin with body:
+      """
+      {"predicate":{"approved":true},"predicate_type":"https://example.test/approval/v1","subject":{"subject_type":"entity","entity_type":"evdsbom","entity_id":"app-1"}}
+      """
+    Then the response status is 200
+    And the JSON field "post_url" equals "/evidence/api/v1/entity/evdsbom/app-1"
+    # The statement names another entity: nothing is stored, the entity's file
+    # included.
+    When I POST "/evidence/api/v1/entity/evdsbom/app-1" as admin with body:
+      """
+      {"payload":"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsiZXZkc2JvbSI6ImFwcC0yIn19XSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vZXhhbXBsZS50ZXN0L2FwcHJvdmFsL3YxIiwicHJlZGljYXRlIjp7ImFwcHJvdmVkIjp0cnVlfX0=","payloadType":"application/vnd.in-toto+json","signatures":[{"keyid":"nobody","sig":"c2ln"}]}
+      """
+    Then the response status is 400
+    And the JSON field "errors.0.message" is not empty
+    When I GET "/artifactory/evdsbom-entity/.entities/evdsbom/5e/app-1" as admin
+    Then the response status is 404
+    When I POST "/evidence/api/v1/entity/evdsbom/app-1" as admin with body:
+      """
+      {"payload":"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsiZXZkc2JvbSI6ImFwcC0xIn19XSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vZXhhbXBsZS50ZXN0L2FwcHJvdmFsL3YxIiwicHJlZGljYXRlIjp7ImFwcHJvdmVkIjp0cnVlfX0=","payloadType":"application/vnd.in-toto+json","signatures":[{"keyid":"nobody","sig":"c2ln"}]}
+      """
+    Then the response status is 201
+    And the JSON field "repository" equals "evdsbom-entity"
+    And the JSON field "verified" equals "false"
+    And I keep the JSON field "name" of the response as "entity-name"
+    When I GET "/artifactory/evdsbom-entity/.entities/evdsbom/5e/app-1" as admin
+    Then the response status is 200
+    And the response body is "app-1"
+    When I GET "/evidence/api/v1/entity/evdsbom/app-1" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    When I GET "/evidence/api/v1/subject/evdsbom-entity/.entities/evdsbom/5e/app-1" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    # An artifact is named by its path, and is the file at it.
+    When I GET "/evidence/api/v1/entity/artifact/.entities/evdsbom/5e/app-1?repo=evdsbom-entity" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    When I DELETE "/evidence/api/v1/entity/evdsbom/app-1/{entity-name}" as admin
+    Then the response status is 204
+    When I GET "/evidence/api/v1/entity/evdsbom/app-1" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 0 entries
+    When I GET "/evidence/api/v1/entity/evdsbom/app-1?repo=evdsbom-entity&project=p1" as admin
+    Then the response status is 400
+    And the JSON field "errors.0.message" equals "an entity takes only one scope: a repository, a project or an application"
+    When I GET "/evidence/api/v1/entity/application-version/shop/1.0" as admin
+    Then the response status is 400
+    And the JSON field "errors.0.message" equals "Application version subjects are not supported yet (planned for P25)"
+    And the JSON field "errors.0.status" does not exist
+    When I GET "/evidence/api/v1/entity/evdsbom/app-1"
     Then the response status is 401
 
   Scenario: Evidence follows its file through a copy, a deletion and a restore

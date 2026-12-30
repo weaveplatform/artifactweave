@@ -74,6 +74,14 @@ type Kind struct {
 	Store Store
 	// Send and Receive replace the use cases a peer must hold.
 	Send, Receive []model.UseCase
+	// Passes and Pass make a full sync of the kind's streams walk the
+	// snapshot in passes (streamsync.Phased): Passes of them, Pass saying
+	// which one a key belongs to. Zero is one walk.
+	Passes int
+	Pass   func(key string, removed bool) int
+	// Trace, when set, is told of each Reconcile and Discard, in order, as
+	// "reconcile" or "discard" and the key.
+	Trace func(op, key string)
 
 	mu   gosync.Mutex
 	subs map[string][]string
@@ -83,7 +91,25 @@ var (
 	_ streamsync.Kind             = (*Kind)(nil)
 	_ streamsync.SnapshotProvider = (*Kind)(nil)
 	_ streamsync.Reconciler       = (*Kind)(nil)
+	_ streamsync.Phased           = (*Kind)(nil)
 )
+
+// SnapshotPasses is Passes.
+func (k *Kind) SnapshotPasses(string) int { return k.Passes }
+
+// SnapshotPass is Pass's answer, and the first pass without one.
+func (k *Kind) SnapshotPass(_, key string, removed bool) int {
+	if k.Pass == nil {
+		return 1
+	}
+	return k.Pass(key, removed)
+}
+
+func (k *Kind) trace(op, key string) {
+	if k.Trace != nil {
+		k.Trace(op, key)
+	}
+}
 
 // Name is the kind's stream prefix.
 func (*Kind) Name() string { return Name }
@@ -365,6 +391,7 @@ func (k *Kind) LocalItems(ctx context.Context, origin, stream, after string, lim
 // Reconcile sets the item to the snapshot entry, a tombstone deleting it.
 // It records no applied sequence: a snapshot is not an entry.
 func (k *Kind) Reconcile(ctx context.Context, origin, stream string, en model.SnapshotEntry, held bool) error {
+	k.trace("reconcile", en.Key)
 	var v value
 	if len(en.Payload) > 0 {
 		if err := json.Unmarshal(en.Payload, &v); err != nil {
@@ -383,6 +410,7 @@ func (k *Kind) Reconcile(ctx context.Context, origin, stream string, en model.Sn
 
 // Discard removes the key, tombstone included.
 func (k *Kind) Discard(ctx context.Context, origin, stream, key string) error {
+	k.trace("discard", key)
 	return k.update(ctx, stream, origin, func(s *State) {
 		delete(s.Items, key)
 		delete(s.Stamps, key)

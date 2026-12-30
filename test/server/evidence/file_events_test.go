@@ -62,28 +62,29 @@ func TestAccEvidenceFileEvents(t *testing.T) {
 		if build.Subject.Type != evidenceapi.SubjectBuild || artifact.Subject.Type != evidenceapi.SubjectArtifact {
 			t.Fatalf("the subjects are typed %s and %s", build.Subject.Type, artifact.Subject.Type)
 		}
-		// No route of this server types a subject as a package or an
-		// entity yet, so those two are files written as such a create
-		// would write them.
 		w.put("libs-local/"+packagePath, packageContent)
-		pkg := w.planted(evidenceapi.Subject{
-			Type: evidenceapi.SubjectPackage, Repository: "libs-local", Path: packagePath, SHA256: sha256Hex(packageContent),
-			Name: "p23pkg", Version: "1.0.0",
-		}, "provenance-1-0b0b0b0b.json", "evidence about the package")
-		entityPath := register.EntityPath("service", "checkout")
-		w.put("libs-local/"+entityPath, "checkout")
-		entity := w.planted(evidenceapi.Subject{
-			Type: evidenceapi.SubjectEntity, Repository: "libs-local", Path: entityPath, SHA256: sha256Hex("checkout"),
-			EntityType: "service", EntityID: "checkout",
-		}, "approval-1-0c0c0c0c.json", "evidence about the service")
-		w.announce("libs-local", pkg.Path)
-		w.announce("libs-local", entity.Path)
+		pkg := w.record(text(w.posted("admin", entityBase+"package-version/p23pkg/versions/1.0.0?repo=libs-local",
+			w.entityEnvelope(`{"sha256":"`+sha256Hex(packageContent)+`"}`, "about the package")), "id"))
+		if pkg.Subject.Type != evidenceapi.SubjectPackage || pkg.Subject.Name != "p23pkg" || pkg.Subject.Version != "1.0.0" {
+			t.Fatalf("the package's evidence is about %+v", pkg.Subject)
+		}
+		entity := w.entity("service", "checkout")
 		w.sync()
 		w.wantRecord("a package's file", pkg)
 		w.wantRecord("an entity's file", entity)
 		all := []evidenceapi.Evidence{artifact, revoked, build, pkg, entity}
 		slices.SortFunc(all, func(a, b evidenceapi.Evidence) int { return strings.Compare(a.ID, b.ID) })
 		w.wantIndex("before any event is repeated", all)
+
+		// The package's create published an event of its own, which must not
+		// pass for the move's below.
+		for _, ev := range w.published() {
+			var named artifactsapi.EvidenceFileEvent
+			if err := json.Unmarshal(ev.Payload, &named); err == nil && ev.Topic == artifactsapi.EvidenceFileChanged &&
+				named.Repository == "libs-local" && named.Path == pkg.Path {
+				w.announced["libs-local:"+pkg.Path]++
+			}
+		}
 
 		// Rebuilt from the file alone.
 		for _, e := range all {

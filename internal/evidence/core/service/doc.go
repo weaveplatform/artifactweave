@@ -1,5 +1,5 @@
 // Package service carries out the evidence operations: storing a signed
-// document about a file, reading a file's evidence, searching a
+// document about a file or an entity, reading its evidence, searching a
 // repository's evidence, reading one record by its id, and revoking
 // evidence and making it active again.
 //
@@ -16,15 +16,16 @@
 // store (core/port); the artifacts module's EvidenceFiles and repositories;
 // the authority (core/authority); the judge (core/verify); the module's
 // Reader. For a prepare, the request's subject, predicate and attachment,
-// and the artifacts module's LeadFiles and BuildSubjects.
+// and the artifacts module's LeadFiles and BuildSubjects. For an entity, its
+// type, id and scope (Entity).
 //
 // # Outputs
 //
 // Service, with Create, BySubject, Search, ByID, Documents, Revoke and
 // Prepare, which returns the statement to sign and the create route to
-// post it to. A
-// refusal a client caused is an *apierror.Error with the status and the
-// text to answer; any other error is a fault of the server.
+// post it to; and CreateForEntity, ByEntity and RevokeForEntity. A refusal
+// a client caused is an *apierror.Error with the status and the text to
+// answer; any other error is a fault of the server.
 // ErrNotPropagated, the 503 of a revocation that was not written.
 //
 // # Invariants
@@ -64,7 +65,19 @@
 //     member that holds the file is, and there a file the caller may not
 //     read answers as a missing one.
 //   - A file in a build-info repository is judged, and recorded, as a
-//     build; every other file as an artifact.
+//     build. A file below the entities folder is recorded as the entity it
+//     is the placeholder of, whichever route named it. Any other is an
+//     artifact, or a package when it is the lead file of exactly one
+//     version.
+//   - An entity of a reserved type is a stored file: its evidence is that
+//     file's, on every route. A package version or a build whose file the
+//     caller may not read is answered as one that does not exist.
+//   - A free entity's placeholder is stored by its first create, in the
+//     create's transaction, and by nothing else. A repository is never
+//     created. A create that lost the race to store it is run once more in
+//     a new transaction, since the conflict ended the first.
+//   - A placeholder that does not hold the entity's id refuses a create and
+//     a prepare with 409: a record is about the id's digest.
 //   - The record's creator and time are the caller and the server's clock.
 //     The statement's createdBy and createdAt are claims that stay in the
 //     document.
@@ -86,8 +99,8 @@
 //     every reason the caller is not shown a record.
 //   - A prepare writes nothing. Its subject is one stored file: the
 //     artifact, the package version's lead file or the build run's
-//     document. The caller needs Read on it, and a file the caller may
-//     not read is answered exactly as one that does not exist, whatever
+//     document; or a free entity, whose placeholder need not be there. The
+//     caller needs Read on it, and a file the caller may not read is answered exactly as one that does not exist, whatever
 //     else the request carries.
 //   - A prepared statement passes the create's own reading of a statement
 //     (attest.ParseStatement), or the prepare is refused: what is returned
@@ -103,6 +116,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2773
 //   - https://github.com/weaveplatform/artifactweave/issues/2771
 //   - https://github.com/weaveplatform/artifactweave/issues/2768
+//   - https://github.com/weaveplatform/artifactweave/issues/2774
 //
 // # Status
 //
@@ -110,8 +124,9 @@
 // federated and virtual repositories. EVD-04 (#2772): search, read by id
 // and the documents of found records. EVD-05 (#2773): revoke, and
 // reactivation by a create. EVD-03 (#2771): prepare, for artifacts,
-// packages and builds; release bundles, application versions and entities
-// are refused by name. SIG-04 (#2768): a bundle's verdict comes from the
+// packages and builds; release bundles and application versions are refused
+// by name. EVD-06 (#2774): entities, and the package a file leads. SIG-04
+// (#2768): a bundle's verdict comes from the
 // judge, by trust root and signer rule or by trusted key.
 //
 // # Testing
@@ -133,6 +148,11 @@
 // TestUnitPrepareValidation, every validator line and the subjects
 // refused by name; TestUnitPrepareMissingAndUnreadable, with the faults
 // and a service without the two ports; TestUnitPrepareAttachments.
+// entity_test.go: TestUnitEntityScopes, TestUnitEntityAddress,
+// TestUnitEntityStatement, TestUnitEntityPlaceholder, the race for it and
+// what is there instead; TestUnitEntityReservedTypes,
+// TestUnitEntityReservedMissing, TestUnitEntityRights and
+// TestUnitCreatePackageType.
 // The evidence files there are a fake that does not roll back;
 // test/server/evidence proves the transaction over SQLite and PostgreSQL.
 package service

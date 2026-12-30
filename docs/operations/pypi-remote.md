@@ -120,7 +120,8 @@ JSON and `data-provenance` in HTML, and the link answers the upstream's document
   that member has none, the virtual answers 404 even if a later member has one, as it
   may be about other bytes. Local and federated repositories have no provenance yet.
 
-artifactweave does not verify the document. A client does, with the
+artifactweave does not verify the document, and it is not evidence, which the server
+does judge ([evidence guide](evidence.md)). A client verifies it, with the
 [`pypi-attestations`](https://pypi.org/project/pypi-attestations/) tool and the
 repository the file is meant to be published from:
 

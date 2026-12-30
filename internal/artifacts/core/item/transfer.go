@@ -617,7 +617,7 @@ func (s *Service) apply(ctx context.Context, t Transfer, steps []step, res *Tran
 	res.Files, res.Folders = 0, 0
 	// One read for the whole transfer: a source without an evidence folder
 	// has nothing to send along with any file. A move reads it once its
-	// sources are deleted (moveEvidence).
+	// sources are deleted (carryMovedEvidence).
 	holds := false
 	if !t.Move {
 		var err error
@@ -877,7 +877,7 @@ func (s *Service) removeSources(ctx context.Context, t Transfer, steps []step, n
 			}
 		}
 	}
-	holds, err := s.moveEvidence(ctx, t, steps, now)
+	holds, err := s.carryMovedEvidence(ctx, t, steps, now)
 	if err != nil {
 		return err
 	}
@@ -903,12 +903,17 @@ func (s *Service) removeSources(ctx context.Context, t Transfer, steps []step, n
 		return err //nolint:wrapcheck // the format's own error
 	}
 	// A move reaches a federated source's members as the deletes it made
-	// there (decision 0022); the landing was reported as it happened.
-	if err := s.feedRemoved(ctx, removed); err != nil {
+	// there (decision 0022); the landing was reported as it happened. The
+	// evidence the moved files left behind goes after them, as a delete's
+	// does (feedRemoved).
+	if err := s.feedRemoved(ctx, removed, t.From.KeepEvidence); err != nil {
 		return err
 	}
 	if !holds {
 		return nil
+	}
+	if err := s.dropMovedEvidence(ctx, t, steps, now); err != nil {
+		return err
 	}
 	return s.moveEvidenceBelow(ctx, t, steps, now)
 }

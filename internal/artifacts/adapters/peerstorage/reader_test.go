@@ -845,3 +845,53 @@ func TestAccPullNamespaceAndMappingRefusalsCannotAuthorizeAbsence(t *testing.T) 
 		}
 	}
 }
+
+// TestAccPullListingLeavesEvidenceOut: a listing page holds only files a
+// pull may select. The peer's evidence is dropped before the page limit is
+// counted, in ordinary and in virtual storage, so a page is never spent on
+// it; a root inside the evidence folder lists nothing and asks the peer
+// nothing; the exact lookup of one named path still answers.
+func TestAccPullListingLeavesEvidenceOut(t *testing.T) {
+	const doc = ".evidence/aa/bb/doc.json"
+	listed := listFacts(doc, ".evidence/aa/bb/other.json", "b.bin", "a.bin")
+	for _, mode := range []string{"ordinary", "virtual"} {
+		t.Run(mode, func(t *testing.T) {
+			w := fixture(t)
+			if mode == "virtual" {
+				virtualInfo(w, "", "/"+doc)
+				w.set("?deep=0&list=&listFolders=0&mdTimestamps=1", listed)
+				w.set("/.evidence/aa/bb?deep=0&list=&listFolders=0&mdTimestamps=1", listFacts("other.json", "doc.json"))
+			}
+			w.set(listQuery, listed)
+			r := w.reader("")
+			// Two evidence files sort before the two others: counted, they
+			// would be the whole first page.
+			files, next, err := r.Files(t.Context(), kernel.Page{Limit: 2})
+			if err != nil || len(files) != 2 || files[0].Path != "a.bin" || files[1].Path != "b.bin" || next != "" {
+				t.Fatalf("page %+v next=%q err=%v, want the two files that are not evidence and no further page", files, next, err)
+			}
+			if slices.ContainsFunc(w.requests, func(r string) bool { return strings.HasPrefix(r, "/.evidence") }) {
+				t.Fatalf("the listing asked for evidence: %v", w.requests)
+			}
+			if mode != "virtual" {
+				return
+			}
+			got, err := r.Inspect(t.Context(), doc)
+			if err != nil || got.Path != doc {
+				t.Fatalf("the exact lookup of an evidence path: %+v, %v", got, err)
+			}
+		})
+	}
+	t.Run("a root inside the evidence folder", func(t *testing.T) {
+		for _, root := range []string{".evidence", ".evidence/aa/bb", doc} {
+			w := fixture(t)
+			files, next, err := w.reader(root).Files(t.Context(), kernel.Page{Limit: 2})
+			if err != nil || files == nil || len(files) != 0 || next != "" {
+				t.Fatalf("root %q: %+v next=%q err=%v, want an empty listing", root, files, next, err)
+			}
+			if w.count() != 0 {
+				t.Fatalf("root %q: asked the peer %v", root, w.requests)
+			}
+		}
+	})
+}

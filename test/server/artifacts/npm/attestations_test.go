@@ -459,7 +459,7 @@ func (w attestedWorld) mirrors(t *testing.T, name string) {
 	}
 	remove := func(path string) {
 		t.Helper()
-		if err := mirror.Delete(t.Context(), "second", path, false); err != nil {
+		if err := mirror.Delete(t.Context(), "second", path, false, false); err != nil {
 			t.Fatal(err)
 		}
 	}

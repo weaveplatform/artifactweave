@@ -723,8 +723,8 @@ func apiReviewEvidenceBySubject(e *apiReviewOperation) {
 	if path == "/evidence/api/v1/evidence/prepare" {
 		// The statement preparation (#2771): a POST that writes nothing,
 		// which the generic row would call a change.
-		e.Effects = "read of the subject's item, found by its path, as a package version's lead file or as a build run's " +
-			"document, and of the attachment's item; no write, cache, statistics or upstream request"
+		e.Effects = "read of the subject's item, found by its path, as a package version's lead file, as a build run's " +
+			"document or as an entity's placeholder, and of the attachment's item; no write, cache, statistics or upstream request"
 		e.Retry = "safe to repeat: nothing is stored, and each answer carries the time it was made"
 		return
 	}
@@ -735,6 +735,10 @@ func apiReviewEvidenceBySubject(e *apiReviewOperation) {
 			"revoked and the revocation written onto its evidence file, together or not at all; no file, attachment or record is removed"
 		e.Retry = "safe to repeat: evidence already revoked keeps its first revocation and the answer is 204 again; " +
 			"the 503 REVOCATION_NOT_PROPAGATED changed nothing and names a Retry-After"
+		return
+	}
+	if strings.HasPrefix(path, "/evidence/api/v1/entity/") {
+		apiReviewEvidenceByEntity(e, method)
 		return
 	}
 	if !strings.HasPrefix(path, "/evidence/api/v1/subject/") {
@@ -749,6 +753,29 @@ func apiReviewEvidenceBySubject(e *apiReviewOperation) {
 			"document on the subject answers 409 while it is active and, once revoked, is made active again with this upload's verdict " +
 			"and nothing stored twice"
 		e.Admission += "; request body bounded by the 16 MiB evidence limit, not the management limit"
+	}
+}
+
+// apiReviewEvidenceByEntity states what the entity routes do (#2774): what
+// the subject routes do about the file an entity stands for, and for a
+// free entity the placeholder a create may store with it.
+func apiReviewEvidenceByEntity(e *apiReviewOperation, method string) {
+	switch method {
+	case http.MethodGet, http.MethodHead:
+		e.Effects = "read of the evidence records of the entity's current content, after a reserved type's id is resolved to its file; " +
+			"no cache, statistics or upstream request"
+	case http.MethodPost:
+		e.Effects = "one transaction: the caller's authority read again, a free entity's placeholder file stored when it is absent, " +
+			"the subject's row locked and its digest compared, then the evidence file, a copied attachment and the record written " +
+			"together or not at all; the transaction is run once more when another create stored the placeholder first; a " +
+			"byte-identical document answers 409 while it is active and is made active again once revoked"
+		e.Admission += "; request body bounded by the 16 MiB evidence limit, not the management limit"
+	case http.MethodDelete:
+		e.Effects = "one transaction: the caller's authority read again, then each active record of the entity with the evidence name " +
+			"marked revoked and the revocation written onto its evidence file, together or not at all; no file, attachment, " +
+			"placeholder or record is removed"
+		e.Retry = "safe to repeat: evidence already revoked keeps its first revocation and the answer is 204 again; " +
+			"the 503 REVOCATION_NOT_PROPAGATED changed nothing and names a Retry-After"
 	}
 }
 
@@ -1190,6 +1217,7 @@ var apiReviewCollected = map[string]string{
 	"GET /access/api/v1/scim/v2/Schemas":                        "the list is the two schema definitions the server defines, User and Group, compiled into the binary; nothing is read from a store",
 	"GET /event/api/v1/troubleshooting":                         "the stored records are read before the first byte, so that the read authorizes and a refused caller gets 401 or 403 rather than a 200 stream; they are at most 10,000, the bound the trim keeps every 30 seconds, and the answer is one JSON record per line rather than the array httpkit.StreamList writes",
 	"GET /evidence/api/v1/subject/{subjectRepoPath}":            "the list is the evidence attached to one file's current content, each record kept only if the caller may read its subject; the unknown repository's 404 and the 403 are decided before it, and 7.x documents no paging for it",
+	"GET /evidence/api/v1/entity/{type}/{id}":                   "the list is the evidence attached to one entity, a placeholder's or a file's current content, each record kept only if the caller may read its subject; the unknown repository's 404 and the 403 are decided before it, and 7.x documents no paging for it",
 	"GET /pfed/api/v1/jpd":                                      "the followers are read through the Grid JPD view, which collects and orders every JPD, and are then ordered by follower id; they are paired instances, bounded by pairing",
 	"GET /access/api/v1/system/federation":                      "each target is reported by its peer's Access URL, so the targets and then the paired peers are read before the first byte; targets are administrator configuration, one per paired peer at most",
 	"GET /pfed/api/v1/federations":                              "the answer is ordered by name, which the store does not index, so every federation is read before the first is written; federations are administrator configuration, a handful per controller",
@@ -1673,6 +1701,17 @@ func apiReviewPersistence(path string) (string, string, []string) {
 			"internal/evidence/adapters/sql/records.go",
 			"internal/artifacts/core/item/evidence.go",
 			"test/server/evidence/subject_test.go",
+		}
+	}
+	if strings.HasPrefix(path, "/evidence/api/v1/entity/") {
+		return "evidence-by-entity", "one subject: a placeholder's path computed from the type and id, or for a reserved type an item read by " +
+			"its path, a package version's lead file or a build's runs read newest first; then the records of that path, as for a subject", []string{
+			"internal/evidence/adapters/http/entity.go",
+			"internal/evidence/core/service/entity.go",
+			"internal/evidence/core/resolve/resolve.go",
+			"internal/evidence/adapters/sql/records.go",
+			"internal/artifacts/core/item/evidence.go",
+			"test/server/evidence/entity_test.go",
 		}
 	}
 	return "content-and-configuration", "singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim", []string{

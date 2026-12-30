@@ -216,16 +216,11 @@ func (m archiveRestorer) validateRestoreTarget(
 		return fmt.Errorf("archive restore destination must be a writable repository: %w", kernel.ErrInvalid)
 	}
 	if err := m.items.EdgeGate(ctx, cfg, false); err != nil {
-		return fmt.Errorf("%w: %w", kernel.ErrForbidden, err)
+		return refusedRestore(EdgeRefusal(cfg).Message, err)
 	}
 	for _, record := range records {
 		if err := m.items.EvidenceGate(ctx, cfg, false, path.Join(prefix, record.Item.FullPath())); err != nil {
-			// The restore routes answer the first API error of the chain,
-			// and kernel.ErrForbidden is one whose text is "Forbidden": the
-			// refusal's own text goes ahead of it, or a client would be
-			// told nothing about the folder.
-			answer := apierror.New(http.StatusForbidden, EvidenceRefusal(cfg).Message)
-			return fmt.Errorf("%w (%w): %w", answer, kernel.ErrForbidden, err)
+			return refusedRestore(EvidenceRefusal(cfg).Message, err)
 		}
 	}
 	if err := m.checkRestorePaths(ctx, prefix, cfg, records); err != nil {
@@ -237,6 +232,14 @@ func (m archiveRestorer) validateRestoreTarget(
 		}
 	}
 	return nil
+}
+
+// refusedRestore is err, the refusal of a destination, as a 403 that says
+// message. The restore routes answer the first API error of the chain, and
+// kernel.ErrForbidden is one whose text is "Forbidden": the refusal's own
+// text goes ahead of it, or a client would be told nothing of the cause.
+func refusedRestore(message string, err error) error {
+	return fmt.Errorf("%w (%w): %w", apierror.New(http.StatusForbidden, message), kernel.ErrForbidden, err)
 }
 
 func (m archiveRestorer) checkRestorePaths(

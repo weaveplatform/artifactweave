@@ -16,11 +16,10 @@ import (
 
 // Evidence's served operations: the two reads of #2761 (FND-01), the
 // create for a file and the read by subject of #2767 (EVD-01), the search
-// and the read by id of #2772 (EVD-04), the revocation of #2773 (EVD-05)
-// and the statement preparation of #2771 (EVD-03). Its other operations
-// are stubs, which TestAccEvidenceWildcardRoutes and
-// TestAccUnimplementedOperationsAnswer501 hold; test/server/evidence proves
-// what the served ones store and answer on SQLite and PostgreSQL.
+// and the read by id of #2772 (EVD-04), the revocation of #2773 (EVD-05),
+// the statement preparation of #2771 (EVD-03) and the entity routes of
+// #2774 (EVD-06). test/server/evidence proves what they store and answer
+// on SQLite and PostgreSQL.
 
 const (
 	stEvdVersion = "GET /evidence/api/v1/system/version"
@@ -33,7 +32,11 @@ const (
 	stEvdByID        = "GET /evidence/api/v1/evidence-by-id/{id}"
 	stEvdRevoke      = "DELETE /evidence/api/v1/evidence/{selector}"
 	stEvdPrepare     = "POST /evidence/api/v1/evidence/prepare"
+	stEvdEntity      = "GET /evidence/api/v1/entity/{type}/{id}"
+	stEvdEntityPost  = "POST /evidence/api/v1/entity/{type}/{id}"
+	stEvdEntityGone  = "DELETE /evidence/api/v1/entity/{type}/{id}/{evidenceName}"
 	evdSubject       = "/evidence/api/v1/subject/"
+	evdEntity        = "/evidence/api/v1/entity/"
 	// evdContent is what the files the evidence rows are about hold.
 	evdContent = "evidence"
 )
@@ -42,15 +45,24 @@ const (
 // signed under an alias no trusted key has: it is stored, unverified.
 func evidenceEnvelope() string {
 	sum := sha256.Sum256([]byte(evdContent))
-	statement := `{"_type":"https://in-toto.io/Statement/v1","subject":[{"digest":{"sha256":"` + hex.EncodeToString(sum[:]) +
+	return evidenceAbout("sha256", hex.EncodeToString(sum[:]))
+}
+
+// evidenceAbout is such an envelope whose statement's subject digest is the
+// one member.
+func evidenceAbout(member, value string) string {
+	statement := `{"_type":"https://in-toto.io/Statement/v1","subject":[{"digest":{"` + member + `":"` + value +
 		`"}}],"predicateType":"https://slsa.dev/provenance/v1","predicate":{}}`
 	return `{"payload":"` + base64.StdEncoding.EncodeToString([]byte(statement)) +
 		`","payloadType":"application/vnd.in-toto+json","signatures":[{"keyid":"ci","sig":"c2ln"}]}`
 }
 
 var evidenceStatusPart = statusPart{
-	generated:   map[string]bool{stEvdVersion: true, stEvdConfig: true, stEvdSearch: true, stEvdByID: true, stEvdPrepare: true},
-	handwritten: map[string]bool{stEvdBySubject: true, stEvdDeploy: true, stEvdRevoke: true},
+	generated: map[string]bool{stEvdVersion: true, stEvdConfig: true, stEvdSearch: true, stEvdByID: true, stEvdPrepare: true},
+	handwritten: map[string]bool{
+		stEvdBySubject: true, stEvdDeploy: true, stEvdRevoke: true,
+		stEvdEntity: true, stEvdEntityPost: true, stEvdEntityGone: true,
+	},
 	rows: func() []statusCase {
 		const (
 			version, config = "/evidence/api/v1/system/version", "/evidence/api/v1/config"
@@ -67,7 +79,13 @@ var evidenceStatusPart = statusPart{
 			// does; test/server/evidence revokes stored evidence.
 			revoke  = "/evidence/api/v1/evidence/"
 			prepare = "/evidence/api/v1/evidence/prepare"
+			// An entity kept in libs-local, one whose repository does not
+			// exist, and the file above by its reserved type.
+			commit   = evdEntity + "gitCommit/c0ffee"
+			inLibs   = "?repo=libs-local"
+			artifact = evdEntity + "artifact/evidence/app.bin"
 		)
+		entity := evidenceAbout("gitCommit", "c0ffee")
 		body := evidenceEnvelope()
 		about := func(subject string) string {
 			return `{"predicate":{"approved":true},"predicate_type":"https://slsa.dev/provenance/v1","subject":` + subject + `}`
@@ -159,6 +177,40 @@ var evidenceStatusPart = statusPart{
 			{stEvdRevoke, revoke + "libs-local/evidence/app.bin/none.json", "anonymous", "", 401},
 			{stEvdRevoke, revoke + "libs-local/evidence/app.bin/none.json", "forged", "", 401},
 
+			{stEvdEntity, commit + inLibs, "admin", "", 200},
+			{stEvdEntity, artifact + inLibs, "admin-token", "", 200},
+			{stEvdEntity, artifact, "admin", "", 400},
+			{stEvdEntity, evdEntity + "gitCommit/a/b" + inLibs, "admin", "", 400},
+			{stEvdEntity, commit + inLibs + "&project=p", "admin", "", 400},
+			{stEvdEntity, commit + inLibs + "&include_revoked=maybe", "admin", "", 400},
+			{stEvdEntity, evdEntity + "application-version/a", "admin", "", 400},
+			{stEvdEntity, evdEntity + "release-bundle-version/a", "admin", "", 400},
+			{stEvdEntity, commit, "admin", "", 404},
+			{stEvdEntity, commit + inLibs, "user", "", 403},
+			{stEvdEntity, commit + inLibs, "", "", 401},
+			{stEvdEntity, commit + inLibs, "anonymous", "", 401},
+			{stEvdEntity, commit + inLibs, "forged", "", 401},
+
+			{stEvdEntityPost, commit + inLibs, "admin", entity, 201},
+			{stEvdEntityPost, commit + inLibs, "admin", entity, 409},
+			{stEvdEntityPost, commit + inLibs, "admin", body, 400},
+			{stEvdEntityPost, commit + inLibs, "admin", "{}", 400},
+			{stEvdEntityPost, commit, "admin", entity, 404},
+			{stEvdEntityPost, evdEntity + "artifact/evidence/none.bin" + inLibs, "admin", body, 404},
+			{stEvdEntityPost, commit + inLibs, "user", entity, 403},
+			{stEvdEntityPost, commit + inLibs, "", entity, 401},
+			{stEvdEntityPost, commit + inLibs, "anonymous", entity, 401},
+			{stEvdEntityPost, commit + inLibs, "forged", entity, 401},
+
+			{stEvdEntityGone, commit + "/none.json" + inLibs, "admin", "", 204},
+			{stEvdEntityGone, artifact + "/none.json" + inLibs, "admin-token", "", 204},
+			{stEvdEntityGone, commit + "/more/none.json" + inLibs, "admin", "", 400},
+			{stEvdEntityGone, commit + "/none.json", "admin", "", 404},
+			{stEvdEntityGone, commit + "/none.json" + inLibs, "user", "", 403},
+			{stEvdEntityGone, commit + "/none.json" + inLibs, "", "", 401},
+			{stEvdEntityGone, commit + "/none.json" + inLibs, "anonymous", "", 401},
+			{stEvdEntityGone, commit + "/none.json" + inLibs, "forged", "", 401},
+
 			{stEvdPrepare, prepare, "admin", file, 200},
 			{stEvdPrepare, prepare + "?include_pae=true", "admin-token", file, 200},
 			{stEvdPrepare, prepare + "?include_pae=maybe", "admin", file, 400},
@@ -170,6 +222,8 @@ var evidenceStatusPart = statusPart{
 			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"application_version"}`), 400},
 			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"artifact","repo_path":"libs-local/evidence/app.bin","subject_sha256":"00"}`), 400},
 			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"build","build_name":"app","build_number":"1","build_timestamp":"soon"}`), 400},
+			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"entity","entity_type":"gitCommit","entity_id":"a/b"}`), 400},
+			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"entity","entity_type":"gitCommit","entity_id":"c0ffee"}`), 404},
 			{stEvdPrepare, prepare, "admin", noFile, 404},
 			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"build","build_name":"no-such-build","build_number":"1"}`), 404},
 			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"package","package_repo":"libs-local","package_name":"none","package_version":"1"}`), 404},
@@ -213,6 +267,14 @@ var evidenceMatrixPart = matrixPart{
 			// Read and Delete there revoke it, and the answer is the same
 			// for a name that names no evidence.
 			row(stEvdRevoke, "/evidence/api/v1/evidence/libs-local/"+file+"/none.json", "",
+				holds("libs-local", "work/evidence/app.bin", api.ActionRead|api.ActionDelete), 204),
+			// An entity of type artifact is the file, with its rights.
+			row(stEvdEntity, evdEntity+"artifact/"+file+"?repo=libs-local", "", holds("libs-local", "work/evidence/app.bin", api.ActionRead), 200).
+				seeding(holding(file, evdContent)),
+			row(stEvdEntityPost, evdEntity+"artifact/"+file+"?repo=libs-local", evidenceEnvelope(),
+				holds("libs-local", "work/evidence/app.bin", api.ActionRead|api.ActionAnnotate), 201).
+				seeding(holding(file, evdContent)),
+			row(stEvdEntityGone, evdEntity+"artifact/"+file+"/none.json?repo=libs-local", "",
 				holds("libs-local", "work/evidence/app.bin", api.ActionRead|api.ActionDelete), 204),
 			// Read there prepares a statement about it. Every other caller
 			// is answered as for a file that does not exist, the anonymous

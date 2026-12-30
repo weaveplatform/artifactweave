@@ -88,6 +88,14 @@ func (e evidenceFiles) Put(ctx context.Context, f artifactsapi.EvidenceFile) err
 	return e.items.PutEvidence(ctx, c, f) //nolint:wrapcheck // the item service names the item
 }
 
+func (e evidenceFiles) PutEntity(ctx context.Context, repository, entityType, id string) (artifactsapi.EvidenceSubject, error) {
+	c, err := e.repository(ctx, repository)
+	if err != nil {
+		return artifactsapi.EvidenceSubject{}, err
+	}
+	return e.items.PutEntity(ctx, c, entityType, id) //nolint:wrapcheck // the item service names the item
+}
+
 func (e evidenceFiles) Open(ctx context.Context, repository, path string) (io.ReadCloser, error) {
 	c, err := e.repository(ctx, repository)
 	if err != nil {

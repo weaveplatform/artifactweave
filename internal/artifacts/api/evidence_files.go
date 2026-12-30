@@ -31,6 +31,14 @@ func IsEvidencePath(path string) bool {
 // (its facts package) to rebuild a record.
 const EvidenceSubjectProperty = "evidence.subject"
 
+// EvidenceVerdictProperty is the property of an evidence document that
+// holds what this server decided about its signature. It is the one
+// property of an evidence file that never leaves the server: each member of
+// a federated repository decides it for itself (P23 decision 72), so the
+// item feed and a full synchronisation leave it out, and a change another
+// member sends never sets it.
+const EvidenceVerdictProperty = "evidence.verdict"
+
 // EvidenceSubjectFolder is the folder that holds every evidence file about
 // the file at subjectPath, whatever content the file had when the evidence
 // was made: EvidenceFolder/<SHA-256 of the path>. It is found from the
@@ -42,6 +50,19 @@ const EvidenceSubjectProperty = "evidence.subject"
 func EvidenceSubjectFolder(subjectPath string) string {
 	sum := sha256.Sum256([]byte(subjectPath))
 	return EvidenceFolder + "/" + hex.EncodeToString(sum[:])
+}
+
+// EntitiesFolder is the folder at the root of a repository that holds the
+// placeholders evidence about entities is attached to. Unlike
+// EvidenceFolder it is an ordinary folder.
+const EntitiesFolder = ".entities"
+
+// EntityPlaceholder is the path of the placeholder of the entity of a type
+// with an id: EntitiesFolder/<type>/<shard>/<id>, the shard being the
+// first two hexadecimal characters of the SHA-256 of the id.
+func EntityPlaceholder(entityType, id string) string {
+	sum := sha256.Sum256([]byte(id))
+	return EntitiesFolder + "/" + entityType + "/" + hex.EncodeToString(sum[:1]) + "/" + id
 }
 
 // EvidenceSubject is a stored file evidence can be about, as
@@ -99,6 +120,7 @@ type EvidenceFile struct {
 // a file the cache does not hold is missing, and an evidence file is an
 // item of the cache with no retrieval state. For Put, Open, SetProperties, Delete and
 // DeleteFolder a path outside EvidenceFolder is kernel.ErrInvalid.
+// PutEntity is the one write outside it.
 type EvidenceFiles interface {
 	// Subject returns the file at path of the repository. Nothing at path
 	// is kernel.ErrNotFound; a folder there, and a path inside
@@ -139,6 +161,21 @@ type EvidenceFiles interface {
 	// never overwritten. Content the blob store does not hold, a SHA-256
 	// that is not Content's, and neither given, are kernel.ErrInvalid.
 	Put(ctx context.Context, f EvidenceFile) error
+	// PutEntity stores an entity's placeholder and returns it as a subject.
+	// Finding the same content is not an error; other content is
+	// kernel.ErrConflict. It writes as Put does: no hook, gate or event, but
+	// reported to the item feed.
+	//
+	// The placeholder is .entities/<type>/<shard>/<id>, the shard being the
+	// first two hexadecimal characters of the SHA-256 of the id, and its
+	// content is the id. The folder is an ordinary one: a client with the
+	// rights may overwrite or delete a placeholder. A folder at the path,
+	// and a file where a folder above it must go, are kernel.ErrConflict
+	// too; so is losing a race with another call for the same entity, which
+	// a second call in a new transaction finds stored. A type or an id that
+	// is not one path segment, and a repository that is not local or
+	// federated, are kernel.ErrInvalid.
+	PutEntity(ctx context.Context, repository, entityType, id string) (EvidenceSubject, error)
 	// Open returns the content of the file at path, which the caller
 	// closes. Nothing at path, or a folder, is kernel.ErrNotFound.
 	Open(ctx context.Context, repository, path string) (io.ReadCloser, error)

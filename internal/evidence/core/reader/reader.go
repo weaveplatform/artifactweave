@@ -15,6 +15,8 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/port"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/register"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/resolve"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -36,6 +38,9 @@ type Reader struct {
 	// Packages names the package version a subject's file belongs to, for
 	// ByID. Nil leaves a file's name and version empty.
 	Packages Versions
+	// Names finds the file a query's reserved entity type and id stand for.
+	// Nil matches nothing for such a query.
+	Names Names
 }
 
 // Records is the part of the module's store the reader reads.
@@ -53,6 +58,12 @@ type Files interface {
 // versions.
 type Versions interface {
 	VersionsOfFile(ctx context.Context, repository, path string) ([]artifactsapi.IndexVersion, error)
+}
+
+// Names is the part of resolve.Subjects the reader uses.
+type Names interface {
+	Reserved(ctx context.Context, entityType, id, repository, project string) (artifactsapi.EvidenceSubject, error)
+	BuildRepository(project string) string
 }
 
 var _ evidenceapi.Reader = Reader{}
@@ -173,12 +184,62 @@ func (v *view) scoped(q evidenceapi.Query) (evidenceapi.Query, error) {
 	return q, nil
 }
 
+// reserved returns q with a reserved entity type replaced by what it
+// stands for: with an id the file it names, and without one the types its
+// subjects are stored with, in the scope. matches is false when nothing can
+// match. What the type does not use of the scope stays in q, where it
+// matches no record of a file.
+func (v *view) reserved(q evidenceapi.Query) (_ evidenceapi.Query, matches bool, err error) {
+	entityType, id := q.EntityType, q.EntityID
+	var types []evidenceapi.SubjectType
+	switch entityType {
+	case register.TypeArtifact:
+		types = []evidenceapi.SubjectType{evidenceapi.SubjectArtifact, evidenceapi.SubjectPackage}
+	case register.TypePackageVersion:
+		types = []evidenceapi.SubjectType{evidenceapi.SubjectPackage}
+	case register.TypeBuildVersion:
+		types = []evidenceapi.SubjectType{evidenceapi.SubjectBuild}
+	default:
+		return q, true, nil
+	}
+	if v.r.Names == nil {
+		return q, false, nil
+	}
+	repository, project := q.Repository, q.Project
+	q.EntityType, q.EntityID = "", ""
+	if entityType == register.TypeBuildVersion {
+		q.Project = ""
+		q.Repository = v.r.Names.BuildRepository(project)
+		if q.Repository == "" || repository != "" && repository != q.Repository {
+			return q, false, nil
+		}
+	}
+	if id == "" {
+		q.Types = types
+		return q, true, nil
+	}
+	subject, err := v.r.Names.Reserved(v.ctx, entityType, id, repository, project)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound), errors.Is(err, kernel.ErrInvalid), errors.Is(err, resolve.ErrUnserved):
+		return q, false, nil
+	case err != nil:
+		return q, false, fmt.Errorf("the %s of an evidence search: %w", entityType, err)
+	case q.Path != "" && q.Path != subject.Path:
+		return q, false, nil
+	}
+	q.Repository, q.Path = subject.Repository, subject.Path
+	return q, true, nil
+}
+
 // each calls take with every record q selects that the caller is shown, in
 // order, from the position p continues after, reading the store p.Limit
 // records at a time. It stops when take returns false.
 func (v *view) each(q evidenceapi.Query, p kernel.Page, take func(evidenceapi.Evidence) bool) error {
-	q, err := v.scoped(q)
-	if err != nil {
+	q, matches, err := v.reserved(q)
+	if err != nil || !matches {
+		return err
+	}
+	if q, err = v.scoped(q); err != nil {
 		return err
 	}
 	for {
@@ -230,10 +291,10 @@ func (r Reader) ByID(ctx context.Context, id string, includeRevoked bool) (evide
 // named fills the subject's name and version where the record stores
 // none: a build's from the path of its document, any other file's from
 // the package index when the file belongs to exactly one version. A file
-// of no package, or of several, keeps them empty.
+// of no package, or of several, and an entity keep them empty.
 func (v *view) named(e evidenceapi.Evidence) (evidenceapi.Evidence, error) {
 	s := &e.Subject
-	if s.Name != "" || s.Version != "" {
+	if s.Name != "" || s.Version != "" || s.Type == evidenceapi.SubjectEntity {
 		return e, nil
 	}
 	if s.Type == evidenceapi.SubjectBuild {

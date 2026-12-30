@@ -80,6 +80,10 @@
 //
 // # Status
 //
+// P23 LIFE-02 (#2784): a snapshot page carries first_cursor and a snapshot
+// entry keep_evidence, both optional and read as absent from a peer that
+// sends neither.
+//
 // #2711: PUT /repositories/{repoKey} carries the configuration's stamp and
 // whether the send is forced in signed request headers, and answers a forced
 // configuration it declined with the stamp held (ConfigRemote,

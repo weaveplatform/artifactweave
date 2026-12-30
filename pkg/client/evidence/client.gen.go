@@ -252,7 +252,7 @@ type PreparedEvidence struct {
 	// DssePayloadType Optional within this object. The `payloadType` of the envelope to post, `application/vnd.in-toto+json`.
 	DssePayloadType *string `json:"dsse_payload_type,omitempty"`
 
-	// PostUrl Optional within this object. Root-relative URL to post the signed envelope to. It is the subject route of the file the statement is about, in the repository that stores it, with the request's `provider_id` as the query `providerId`.
+	// PostUrl Optional within this object. Root-relative URL to post the signed envelope to. It is the subject route of the file the statement is about, in the repository that stores it, or the entity route with the request's scope for an entity whose type is not reserved, with the request's `provider_id` as the query `providerId`.
 	PostUrl *string `json:"post_url,omitempty"`
 
 	// PreAuthenticationEncoding Optional within this object. The DSSE pre-authentication encoding of the payload, the exact bytes to sign, base64-encoded. Present only when the request sets `include_pae=true`.
@@ -491,7 +491,7 @@ type ClientInterface interface {
 
 	// PrepareEvidenceWithBody Prepare evidence
 	//
-	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -500,7 +500,7 @@ type ClientInterface interface {
 
 	// PrepareEvidence Prepare evidence
 	//
-	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -568,7 +568,7 @@ func (c *Client) SearchEvidence(ctx context.Context, params *SearchEvidenceParam
 
 // PrepareEvidenceWithBody Prepare evidence
 //
-// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
 //
 // Takes any type of body and a specified content type.
 //
@@ -587,7 +587,7 @@ func (c *Client) PrepareEvidenceWithBody(ctx context.Context, params *PrepareEvi
 
 // PrepareEvidence Prepare evidence
 //
-// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1026,7 +1026,7 @@ type ClientWithResponsesInterface interface {
 
 	// PrepareEvidenceWithBodyWithResponse Prepare evidence
 	//
-	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -1035,7 +1035,7 @@ type ClientWithResponsesInterface interface {
 
 	// PrepareEvidenceWithResponse Prepare evidence
 	//
-	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -1559,7 +1559,7 @@ func (c *ClientWithResponses) SearchEvidenceWithResponse(ctx context.Context, pa
 
 // PrepareEvidenceWithBodyWithResponse Prepare evidence
 //
-// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -1574,7 +1574,7 @@ func (c *ClientWithResponses) PrepareEvidenceWithBodyWithResponse(ctx context.Co
 
 // PrepareEvidenceWithResponse Prepare evidence
 //
-// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

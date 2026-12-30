@@ -1,6 +1,7 @@
 package evidencehttp
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -40,6 +41,13 @@ func (a EvidenceAPI) RegisterRoutes(r chi.Router) {
 	}
 	for _, p := range httpkit.ChiPatterns(selectorPrefix + "{selector}") {
 		r.Delete(p, a.DeleteEvidence)
+	}
+	for _, p := range httpkit.ChiPatterns(entityPrefix + "{type}/{id}") {
+		r.Get(p, a.GetEvidenceByEntity)
+		r.With(middleware.BodyLimit(maxBody)).Post(p, a.DeployEvidenceByEntity)
+	}
+	for _, p := range httpkit.ChiPatterns(entityPrefix + "{type}/{id}/{evidenceName}") {
+		r.Delete(p, a.DeleteEvidenceByEntity)
 	}
 }
 
@@ -115,6 +123,17 @@ func (a EvidenceAPI) DeployEvidence(w http.ResponseWriter, r *http.Request) {
 		httpkit.WriteErr(w, r, err)
 		return
 	}
+	a.create(w, r, func(ctx context.Context, req service.CreateRequest) (evidenceapi.Evidence, error) {
+		req.Repository, req.Path = key, p
+		return a.Service.Create(ctx, req) //nolint:wrapcheck // the refusal carries its status
+	})
+}
+
+// create stores the request's body as evidence with store, which knows
+// what it is about, and answers 201 with the record.
+func (a EvidenceAPI) create(
+	w http.ResponseWriter, r *http.Request, store func(context.Context, service.CreateRequest) (evidenceapi.Evidence, error),
+) {
 	// BodyLimit refused a declared length above the limit and capped the
 	// reader, so an undeclared body stops here.
 	body, err := io.ReadAll(r.Body)
@@ -126,14 +145,13 @@ func (a EvidenceAPI) DeployEvidence(w http.ResponseWriter, r *http.Request) {
 		httpkit.WriteErr(w, r, err)
 		return
 	}
-	e, err := a.Service.Create(r.Context(), service.CreateRequest{
-		Repository: key, Path: p, ProviderID: r.URL.Query().Get("providerId"), Body: body,
-	})
+	e, err := store(r.Context(), service.CreateRequest{ProviderID: r.URL.Query().Get("providerId"), Body: body})
 	if err != nil {
 		httpkit.WriteErr(w, r, err)
 		return
 	}
-	httpkit.WriteJSON(w, http.StatusCreated, view(e))
+	// The record of a package's lead file holds the package's name.
+	httpkit.WriteJSON(w, http.StatusCreated, view(unnamed([]evidenceapi.Evidence{e})[0]))
 }
 
 // DeleteEvidence answers DELETE evidence/{selector}: the evidence the
@@ -147,6 +165,11 @@ func (a EvidenceAPI) DeleteEvidence(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err = a.Service.Revoke(r.Context(), key, subject, name)
 	}
+	revoked(w, r, err)
+}
+
+// revoked answers a revocation that ended with err.
+func revoked(w http.ResponseWriter, r *http.Request, err error) {
 	if err != nil {
 		if errors.Is(err, service.ErrNotPropagated) {
 			// The 503 is a typed answer, which WriteErr does not log: the
@@ -170,6 +193,16 @@ func (a EvidenceAPI) GetEvidenceBySubject(w http.ResponseWriter, r *http.Request
 		httpkit.WriteErr(w, r, err)
 		return
 	}
+	a.read(w, r, func(ctx context.Context, q service.SubjectQuery) ([]evidenceapi.Evidence, error) {
+		return a.Service.BySubject(ctx, key, p, q) //nolint:wrapcheck // the refusal carries its status
+	})
+}
+
+// read answers the evidence find returns for the request's query, newest
+// first.
+func (a EvidenceAPI) read(
+	w http.ResponseWriter, r *http.Request, find func(context.Context, service.SubjectQuery) ([]evidenceapi.Evidence, error),
+) {
 	q := r.URL.Query()
 	revoked, err := boolQuery(q, "include_revoked")
 	if err != nil {
@@ -181,7 +214,7 @@ func (a EvidenceAPI) GetEvidenceBySubject(w http.ResponseWriter, r *http.Request
 		httpkit.WriteErr(w, r, err)
 		return
 	}
-	found, err := a.Service.BySubject(r.Context(), key, p, service.SubjectQuery{
+	found, err := find(r.Context(), service.SubjectQuery{
 		PredicateCategories: list(q.Get("predicate_categories")), IncludeRevoked: revoked,
 	})
 	if err != nil {
@@ -198,8 +231,8 @@ func (a EvidenceAPI) GetEvidenceBySubject(w http.ResponseWriter, r *http.Request
 
 // view is e as the API returns it. verified is derived from the verdict,
 // which is the only place it is decided. subject's name and version are
-// e's: empty in a create's answer, as 7.x's are, emptied by unnamed for a
-// list, and filled by the reader for a read by id. The three revocation
+// e's: emptied by unnamed for a create's answer and a list, as 7.x's are
+// empty there, and filled by the reader for a read by id. The three revocation
 // members are written for revoked evidence alone, which a read returns
 // only when asked.
 func view(e evidenceapi.Evidence) evidencegen.EvidenceView {

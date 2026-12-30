@@ -33,9 +33,10 @@ func TestUnitStreamSnapshot(t *testing.T) {
 			Sequence:    42,
 			Entries: []model.SnapshotEntry{
 				{Key: "a", Time: hlc, Origin: serverID, Payload: []byte(payload), BlobSHA256: sum, BlobSize: 3},
-				{Key: "b", Time: hlc, Origin: callerID, Deleted: true},
+				{Key: "b", Time: hlc, Origin: callerID, Deleted: true, KeepEvidence: true},
 			},
-			NextCursor: "next",
+			NextCursor:  "next",
+			FirstCursor: "first",
 		}, nil
 	}}
 	rm, sr := streamRemote(t, f)
@@ -49,7 +50,8 @@ func TestUnitStreamSnapshot(t *testing.T) {
 	if page.StreamID != wireStreamID || page.SequenceID != wirePosition(42).ID || page.Receipt != "authorized-snapshot" || !page.ResetForced {
 		t.Fatalf("snapshot identities %+v", page)
 	}
-	if page.Origin != serverID || page.Stream != "test:s" || page.Sequence != 42 || page.NextCursor != "next" || len(page.Entries) != 2 {
+	if page.Origin != serverID || page.Stream != "test:s" || page.Sequence != 42 || page.NextCursor != "next" ||
+		page.FirstCursor != "first" || len(page.Entries) != 2 {
 		t.Fatalf("page %+v", page)
 	}
 	a, b := page.Entries[0], page.Entries[1]
@@ -58,6 +60,10 @@ func TestUnitStreamSnapshot(t *testing.T) {
 	}
 	if b.Key != "b" || !b.Deleted || b.Payload != nil || b.BlobSHA256 != "" || b.Origin != callerID {
 		t.Fatalf("tombstone %+v", b)
+	}
+	// Only the tombstone whose deletion kept the evidence says so.
+	if a.KeepEvidence || !b.KeepEvidence {
+		t.Fatalf("evidence kept by %+v and %+v", a, b)
 	}
 	// The cursor is passed on as it was given, and the last page has none.
 	f.snapshot = func(stream, cursor string, at outbox.StreamPosition, limit int) (streamsync.SnapshotPage, error) {
@@ -72,7 +78,10 @@ func TestUnitStreamSnapshot(t *testing.T) {
 			Sequence:    42,
 		}, nil
 	}
-	if page, err := sr.Snapshot(t.Context(), rm.peer, "test:s", "next", wirePosition(4), 5); err != nil || page.NextCursor != "" || len(page.Entries) != 0 || !page.ResetForced {
+	// A page without a first cursor, as an earlier protocol minor sends
+	// it, reads as none.
+	if page, err := sr.Snapshot(t.Context(), rm.peer, "test:s", "next", wirePosition(4), 5); err != nil || page.NextCursor != "" ||
+		page.FirstCursor != "" || len(page.Entries) != 0 || !page.ResetForced {
 		t.Fatalf("last page %+v, %v", page, err)
 	}
 	if fmt.Sprint(asked) != fmt.Sprint([]any{"test:s", "next", outbox.StreamPosition{}, 5}) {

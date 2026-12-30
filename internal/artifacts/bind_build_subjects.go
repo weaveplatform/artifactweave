@@ -8,6 +8,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/build"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 )
 
 // errNoBuildCaller is a BuildSubject asked without the caller's
@@ -47,4 +48,8 @@ func (b buildSubjects) BuildSubject(
 		return artifactsapi.EvidenceSubject{}, err //nolint:wrapcheck // the build service names the run
 	}
 	return b.files.Subject(ctx, repoKey, path) //nolint:wrapcheck // the files binding names the item
+}
+
+func (buildSubjects) BuildRepository(project string) string {
+	return model.BuildInfoRepo(build.ProjectKey(project))
 }

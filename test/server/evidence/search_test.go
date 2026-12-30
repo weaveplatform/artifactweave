@@ -185,10 +185,12 @@ func (w *fileWorld) readers() readers {
 		w.t.Fatal("the composite store is not the evidence module's store")
 	}
 	kit := accesstest.Over(w.t, w.store, accesstest.WithProjectRepositories(support.ProjectRepositories(w.store)))
+	files := artifacts.EvidenceFilesOver(w.store, w.blobs, ecosystem.For, kit.API().Keys)
 	m, err := evidence.New(evidence.Deps{
-		Store: recs, Access: kit.API(), Repositories: support.Repositories(w.store),
-		Files:    artifacts.EvidenceFilesOver(w.store, w.blobs, ecosystem.For, kit.API().Keys),
+		Store: recs, Access: kit.API(), Repositories: support.Repositories(w.store), Files: files,
 		Packages: pkgindex.NewReader(w.store, ecosystem.For),
+		Leads:    artifacts.LeadFilesOver(w.store, w.blobs, ecosystem.For),
+		Builds:   artifacts.BuildSubjectsOver(w.store, files),
 	})
 	if err != nil {
 		w.t.Fatal(err)
@@ -420,7 +422,7 @@ func TestAccEvidenceSearchFilters(t *testing.T) {
 			{"a revoked record's stage", evidenceapi.Query{Stage: "old"}, nil},
 			{"a document's name", evidenceapi.Query{DocumentName: w.record(deep).Name}, []string{deep}},
 			{"a folder and a creator", evidenceapi.Query{Repository: "libs-local", Folder: &folder, CreatedBy: "admin"}, []string{app, sib}},
-			// No entity evidence is stored before EVD-06.
+			// None of the records is about an entity (TestAccEntityQuery).
 			{"an entity type", evidenceapi.Query{EntityType: "service"}, nil},
 			{"a project", evidenceapi.Query{Project: "proj"}, nil},
 			{"an application", evidenceapi.Query{Application: "shop"}, nil},
