@@ -11,13 +11,14 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
-	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
@@ -32,6 +33,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/test/server/support"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
@@ -50,6 +52,45 @@ type keyPairWorld struct {
 	h      http.Handler
 	logs   bytes.Buffer
 	origin string
+	// asked are the reindexes the router asks for.
+	asked *askedReindexes
+}
+
+// askedReindexes is a router's store that keeps the key of each reindex
+// asked for. The queue itself cannot tell: the runtime's own workers poll
+// the same table, and one that takes an item right after the request
+// leaves none to find.
+type askedReindexes struct {
+	app.RouterStore
+	mu   sync.Mutex
+	keys map[string]bool
+}
+
+func (s *askedReindexes) WorkQueue() work.WorkQueue {
+	return askedQueue{WorkQueue: s.RouterStore.WorkQueue(), store: s}
+}
+
+func (s *askedReindexes) has(key string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.keys[key]
+}
+
+type askedQueue struct {
+	work.WorkQueue
+	store *askedReindexes
+}
+
+func (q askedQueue) Enqueue(ctx context.Context, kind, key string, payload []byte, now time.Time) error {
+	if err := q.WorkQueue.Enqueue(ctx, kind, key, payload, now); err != nil {
+		return err
+	}
+	if kind == format.KindReindex {
+		q.store.mu.Lock()
+		defer q.store.mu.Unlock()
+		q.store.keys[key] = true
+	}
+	return nil
 }
 
 // onBothDatabases runs test over SQLite and PostgreSQL.
@@ -88,8 +129,9 @@ func newKeyPairWorld(t *testing.T, backend string, tune ...func(*Config)) *keyPa
 	if _, err := w.rt.Store.Events().RegisterConsumer(ctx, origin, "proof"); err != nil {
 		t.Fatal(err)
 	}
+	w.asked = &askedReindexes{RouterStore: w.rt.Store, keys: map[string]bool{}}
 	c := Config{
-		Store: w.rt.Store, Blobs: w.rt.Blobs, Auth: w.rt.Auth, Tokens: w.rt.Tokens, Keys: w.rt.Keys,
+		Store: w.asked, Blobs: w.rt.Blobs, Auth: w.rt.Auth, Tokens: w.rt.Tokens, Keys: w.rt.Keys,
 		Logger: slog.New(slog.NewJSONHandler(&w.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	}
 	for _, f := range tune {
@@ -198,16 +240,6 @@ func (w *keyPairWorld) events() []outbox.Event {
 	return all
 }
 
-// owesReindex reports whether a reindex of key is queued.
-func (w *keyPairWorld) owesReindex(key string) bool {
-	w.t.Helper()
-	_, err := w.rt.Store.WorkQueue().Get(w.t.Context(), format.KindReindex, key)
-	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
-		w.t.Fatal(err)
-	}
-	return err == nil
-}
-
 // keyPairState is all that a write on a repository's key pairs changes.
 type keyPairState struct {
 	config  repo.Config
@@ -221,7 +253,7 @@ func (w *keyPairWorld) state(key string) keyPairState {
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	return keyPairState{config: c, events: len(w.events()), reindex: w.owesReindex(key)}
+	return keyPairState{config: c, events: len(w.events()), reindex: w.asked.has(key)}
 }
 
 // refused checks that the key pair operation answers status with an error
@@ -619,7 +651,7 @@ func TestAccRepositoryKeyPairSideEffects(t *testing.T) {
 			w.refused(op, "frozen", "frozen", http.StatusConflict, "frozen")
 		}
 		w.h = New(Config{
-			Store: w.rt.Store, Blobs: w.rt.Blobs, Auth: w.rt.Auth, Tokens: w.rt.Tokens, Keys: w.rt.Keys,
+			Store: w.asked, Blobs: w.rt.Blobs, Auth: w.rt.Auth, Tokens: w.rt.Tokens, Keys: w.rt.Keys,
 			EdgeRole: true,
 		})
 		for _, op := range keyPairWrites() {
