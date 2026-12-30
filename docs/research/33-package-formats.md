@@ -187,7 +187,8 @@ is 1–100, fingerprint is 64 lowercase hex, and scan statuses include
 `APPROVED`, `BLOCKED`. Only discovery is anonymously accessible; every other
 Skills endpoint requires credentials. `jf agent skills` supports publish,
 install, search, update, list and delete (JFrog CLI 2.98.0+; old namespace
-`jf skills`). [P23] owns evidence signing and the queries that read it; [P26] owns semantic/Xray scanning.
+`jf skills`). [P23] delivered the evidence the CLI signs and the queries that read it
+([evidence guide](../operations/evidence.md)); [P26] owns semantic/Xray scanning.
 P9b should expose the documented status read and avoid claiming to perform a
 scan unless the later security integration is installed.
 
@@ -240,8 +241,8 @@ matching `claude-marketplace.json`, `cursor-marketplace.json`, or
 there is no all-version index. Claude consumes
 `GET {base}/claude-marketplace.json` as a native marketplace (its URL-credential
 flow cannot use email-style usernames); `jf agent plugins install`, `list`
-and `update` serve Claude/Cursor/Codex. [P23] owns evidence signing rather
-than core package indexing. See the [Plugins guide] and [JFrog CLI plugins].
+and `update` serve Claude/Cursor/Codex. The evidence the CLI signs is [P23]'s,
+delivered apart from core package indexing. See the [Plugins guide] and [JFrog CLI plugins].
 
 **Implementation in #690.** Local harness ZIPs are admitted at the canonical
 `<name>/<version>/<name>-<version>.zip` path after bounded archive, manifest,

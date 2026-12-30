@@ -341,7 +341,9 @@ cache keeps whatever `.evidence` its upstream served.
   translation, a folder's name or a worker's `modifiedRepoPath` may choose, and one refused
   path fails the whole request with nothing stored. A release bundle write is refused too
   [I]; a federated member's change is applied, since the member that made it was the server.
-  Copying a file out of the folder is a read and is allowed [I].
+  A copy that names a path below the folder as its source is refused too [I]: evidence
+  travels with its subject and never alone
+  ([research 46](46-evidence.md#artifactweave-choices)).
 - **A whole repository's operations pass it over [I].** A delete, copy or move of a
   repository's root, and a recursive property change on it, act on everything else and
   leave the folder as it was; nothing of it reaches the destination or the trash can.

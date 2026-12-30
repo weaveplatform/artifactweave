@@ -24,11 +24,12 @@ stub responses and all remaining owners are tracked in the
 [build status](../implementation/plan.md#build-status).
 
 The status column records the compatibility contract. Current unimplemented security
-surfaces include global GPG/passphrase controls (P23), trusted Distribution keys (P15,
-extended in P23/P24), and system encryption, Access root/CA reads and external secret
-sources (P38). Keypair CRUD, a repository's primary and secondary key pairs (P23, #2769) and
-remote client certificate CRUD are implemented; they do not make every signing or certificate
-route operational; each owning phase proves its own routes.
+surfaces are system encryption, Access root/CA reads and external secret sources (P38).
+The instance GPG key and passphrase (#1654), trusted keys (P15 for release bundles; P23
+added the RSA, ECDSA and Ed25519 keys that verify evidence), keypair CRUD, a repository's
+primary and secondary key pairs (P23, #2769) and remote client certificate CRUD are
+implemented; they do not make every signing or certificate route operational; each owning
+phase proves its own routes.
 
 Where a claim names the kind of source behind it, it uses these labels:
 

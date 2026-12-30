@@ -53,7 +53,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P20 Contract coverage | Skipped (2026-12-21) | No further work is planned. Merged before the skip: OpenAPI 3.1.0 specs with oapi-codegen v2.9.0 clients, every flat operation driven through its generated client, and five product fixes; the capability inventory was built and then removed (#2607) |
 | P21 Browser and enterprise authentication | Qualified on merged main | Every ID, SAML, OAUTH, CRWD, HSSO and QUA task is merged. [Qualification record](p21-qualification.md) · [run 51380579662](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662) on `main` at `06899ba6f`, accepted by the maintainer in place of the local `make gate` |
 | P22 SCIM and identity lifecycle | Implemented | Every task but QUA-03 is merged: the sixteen SCIM operations, group reconciliation, deactivation and revocation, and the scripted Okta and Entra clients and the Terraform resources that prove them. The maintainer dropped QUA-03, so there is no qualification record or dispatched full run. [Operator guide](../operations/scim.md) · baseline [#2679](https://github.com/weaveplatform/artifactweave/issues/2679) |
-| P23 Evidence and provenance | Not started | Attestations, verification, evidence queries over GraphQL, signing-key APIs, npm, Go and PyPI signature data, and subject lifecycle |
+| P23 Evidence and provenance | Implemented | Every task is delivered: the nine Evidence operations for files, packages, builds and entities, verification against trusted keys and against Sigstore trust roots and signer rules, the evidence queries over GraphQL, a repository's key pair operations, npm attestations, the Go checksum database and PyPI provenance, and evidence kept with its subject through copy, move, deletion, archive and federation. The owner planned no qualification record (decision 65): each task carries its proof in CI. [Operator guide](../operations/evidence.md) · baseline [#2754](https://github.com/weaveplatform/artifactweave/issues/2754) |
 | P24 Lifecycle and release bundles v2 | Not started | Stages, immutable releases, promotion, v2 distribution and cleanup |
 | P25 AppTrust and policy governance | Not started | Applications, versions, binding, approvals and Unified Policy |
 | P26 Security scanning and intelligence | Not started | Xray, SBOM, vulnerability/license analysis, Catalog/OneModel and reports |
@@ -2113,6 +2113,37 @@ The backlog's baseline issue records the owner decisions and rulings in full.
 - A signed attestation is published, verified and retrieved for its exact subject; tampered
   payloads, wrong subjects, revoked/untrusted keys and unauthorized reads fail predictably.
 - Copy, promotion, replication and subject deletion preserve the documented evidence policy.
+
+**Built (2026-12-30).** The twenty-six tasks of the backlog
+([#2754](https://github.com/weaveplatform/artifactweave/issues/2754)) are delivered. The
+evidence module is `internal/evidence`, and `internal/gateway/onemodel` serves its queries
+over GraphQL. A signed statement is attached to a file, a package version, a build or an
+entity, judged once at upload, read over REST, GraphQL and `jf evd`, and revoked. It stays
+with its subject through copy, move, overwrite, the trash can, archive and a remote
+repository's cache, and reaches the members of a federated repository, each of which
+decides its own verdict. npm attestations, the Go checksum database and PyPI provenance
+reach their clients. The [operator guide](../operations/evidence.md) tells an operator how
+to set up trust and what to expect. These decisions shape the phase:
+
+- **Trust.** `verified` is true only for a signature of an uploaded trusted key, or for a
+  certificate-signed Sigstore bundle that the administrator's trust root file verifies
+  and one of the administrator's signer rules matches
+  ([DV-225](deviations.md)). A server key pair is not a trusted key. Trust for bundles
+  is application configuration, `evidence.trusted_root_file` and
+  `evidence.trusted_signers`, read at start, and the server makes no outbound call.
+- **One verdict.** The verdict is decided at upload and never again. A copy, a move and
+  a restart with other trust change none. A client signs again, or revokes and posts
+  the same document.
+- **The file leads.** Evidence is a file below `.evidence/` of its subject's repository,
+  carried with the subject in the subject's transaction. The index follows from an
+  event.
+- **Not in P23.** Release bundle v2 subjects (P24), application versions (P25), the other
+  OneModel services (P26) and the remaining native signatures (P28).
+- **No qualification record** (owner decision 65). `evidence_jf.feature`,
+  `evidence_sigstore.feature`, `test/server/evidence` and `test/peers` prove the phase
+  in CI. Every answer no 7.x source settles is `[I]` in
+  [research 46](../research/46-evidence.md) and listed on
+  [#216](https://github.com/weaveplatform/artifactweave/issues/216).
 
 ## P24: Lifecycle and release bundles v2
 

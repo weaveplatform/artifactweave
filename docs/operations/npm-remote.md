@@ -63,7 +63,8 @@ decision 0034, "Attestations"). Attestations need npm 11.11 or later: earlier ve
 append the whole path of `dist.attestations.url` to the registry's own, so the
 `/artifactory/api/npm/<repository>` part is doubled and the audit of an attested package
 fails with 404. npm verifies the bundles against Sigstore's public roots; the server
-relays them without judging them.
+relays them without judging them. They are not evidence: what the server itself judges
+is in the [evidence guide](evidence.md).
 
 `npm_remote.feature` runs npm 11 and npm 12: cold scoped/unscoped install, lockfile URLs
 and integrity, then `npm ci` from a second empty client cache with upstream stopped and

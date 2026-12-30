@@ -343,7 +343,8 @@ prove that it refuses an unsigned one. The `@skills` scenarios do the same for
 Agent Skills.
 
 `evidence_jf.feature` (`@jf @evidence`) runs the same pinned CLI's evidence
-commands against the local server. `jf evd get` reads what `jf evd create`
+commands against the local server: the commands of the
+[evidence operator guide](../operations/evidence.md). `jf evd get` reads what `jf evd create`
 attached. `jf evd verify` passes with the server's trusted key and with a local
 public key, for a file at the repository's root, one in a folder and evidence
 with an attachment. It fails for another key, a file without evidence, an alias

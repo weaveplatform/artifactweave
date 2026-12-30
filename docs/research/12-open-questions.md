@@ -40,8 +40,9 @@ phases being complete ([build status](../implementation/plan.md#build-status)).
 
 ## Captures still needed against a live Artifactory
 
-The scope decision is settled; contract uncertainties remain. P23–P27 own Evidence,
-Lifecycle/AppTrust, Catalog/OneModel and security/PTC captures. P40 owns account,
+The scope decision is settled; contract uncertainties remain. P23 made the Evidence
+captures ([research 46](46-evidence.md)); what the trial's licence hid is [I] on #216.
+P24–P27 own the Lifecycle/AppTrust, Catalog/OneModel and security/PTC captures. P40 owns account,
 entitlement, Mission Control, bridge and legacy integration contracts. A vendor-only
 service needs an authorized integration or a clearly identified analogue, never a
 fabricated successful vendor operation. Existing #216/P19 items below remain open

@@ -211,4 +211,5 @@ member the caller may read, so a client needs no other way out to verify modules
 ([decision 0035](../research/decisions/0035-go-modules.md#the-checksum-database)). A lookup
 sends the module's path and version to the database: set `GONOSUMDB` for private modules.
 `go.sumdb.enabled` and `go.sumdb.url` ([configuration reference](configuration-reference.md))
-turn it off or name a mirror.
+turn it off or name a mirror. The database is relayed, not judged: it is not evidence
+([evidence guide](evidence.md)).

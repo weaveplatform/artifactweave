@@ -86,15 +86,16 @@
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Composition and HTTP".
 //   - Plan: docs/implementation/plan.md#p23-evidence-and-provenance.
+//   - Operator guide: docs/operations/evidence.md.
 //
 // # Status
 //
-// Implemented P23: the contract and the two reads (FND-01, #2761); the
-// module, its store and its permission checks (FND-02, #2762). The write,
-// read and search operations follow in the P23 tickets that depend on
-// these. SIG-03 (#2766) adds Deps.TrustRoots, and SIG-04 (#2768)
-// Deps.TrustedSigners: the create verifies an uploaded bundle against both. EVD-01 (#2767): the create for a
-// file and the read by subject, over Deps.Files. EVD-04 (#2772): the
+// Implemented P23, every operation of the module: the contract and the two
+// reads (FND-01, #2761); the module, its store and its permission checks
+// (FND-02, #2762). SIG-03 (#2766) adds Deps.TrustRoots, and SIG-04 (#2768)
+// Deps.TrustedSigners: the create verifies an uploaded bundle against
+// both. EVD-01 (#2767): the create for a file and the read by subject,
+// over Deps.Files. EVD-04 (#2772): the
 // search and the read by id, and Deps.Packages. EVD-05 (#2773): the
 // revocation and the reactivation. EVD-03 (#2771): the statement
 // preparation for artifacts, packages and builds, over Deps.Leads and
