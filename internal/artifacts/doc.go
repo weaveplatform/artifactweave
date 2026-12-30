@@ -35,7 +35,8 @@
 //     trashcanConfig policy; FederatedItems, BundleItems and EvidenceFiles,
 //     bound over the module's item service in bind_federated.go,
 //     bind_bundle_items.go and bind_evidence_files.go; LeadFiles, bound
-//     over the store in bind_lead_files.go; and
+//     over the store in bind_lead_files.go; BuildSubjects, bound over the
+//     store and EvidenceFiles in bind_build_subjects.go; and
 //     BundleQueries, release bundle queries over the AQL settings);
 //     RegisterWork, which registers the item
 //     service's derived work and cache maintenance with the work queue and
@@ -49,7 +50,8 @@
 //   - Deps, and StoragePoliciesOf, the StoragePolicies binding over a store
 //     alone, for config apply and the bootstrap descriptor.
 //   - LeadFilesOver, the LeadFiles binding over a store alone, for a router
-//     assembled without the module.
+//     assembled without the module, and BuildSubjectsOver, the
+//     BuildSubjects binding over a store and an EvidenceFiles binding.
 //
 // # Invariants
 //
@@ -140,6 +142,15 @@
 // evidence module's reads of the files evidence is about and its writes
 // below a repository's .evidence folder, which no client request writes.
 // EVD-02 (#2770) binds LeadFiles (bind_lead_files.go) over core/leadfile.
+// EVD-01 (#2767) adds LockSubject to that binding, the subject read that
+// holds the file's row lock for a create's transaction, and
+// EvidenceFilesOver, the same binding over a store, a blob store and the
+// formats alone, for a router built without the module. EVD-04 (#2772)
+// adds CurrentDigests to it, the read of what a repository's paths hold
+// now. EVD-03 (#2771) binds BuildSubjects (bind_build_subjects.go): the
+// build service finds the run the caller may read, in the build section
+// of its permissions, and EvidenceFiles reads its document
+// (bind_build_subjects_test.go: TestAccBuildSubjects, on every store).
 //
 // DRIFT-03d (#2703) moved the root's rules into core: the caller authority,
 // the remote reads' fences and the remote policy key to
@@ -177,7 +188,8 @@
 //     conflicting; TestUnitEvidenceFilesFeedAndEvents, a port write heard
 //     by the item feed and by no event subscriber; and
 //     TestAccEvidenceFilesLocate, a virtual repository's file found in its
-//     local or federated member and refused in a remote's cache.
+//     local or federated member and refused in a remote's cache, and the
+//     same file read under its lock.
 //   - app's tests start the module through OpenRuntime, and the remote
 //     suites under test/server/artifacts read remote content through it.
 package artifacts

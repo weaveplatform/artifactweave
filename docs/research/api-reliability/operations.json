@@ -2788,33 +2788,41 @@
   },
   {
     "route": "DELETE /evidence/api/v1/evidence/*",
-    "state": "stub: 501",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes",
+    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
+    "handler": "internal/app/router.go: internal/evidence/adapters/http.EvidenceAPI.DeleteEvidence-fm",
+    "review_family": "evidence-revoke",
+    "effects": "one transaction: the caller's authority read again, then each active record the selector names marked revoked and the revocation written onto its evidence file, together or not at all; no file, attachment or record is removed",
+    "retry": "safe to repeat: evidence already revoked keeps its first revocation and the answer is 204 again; the 503 REVOCATION_NOT_PROPAGATED changed nothing and names a Retry-After",
     "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "the records of one subject path with one file name, whatever the digest, read through the subject index in pages of 1000 until none is left; each active one costs one record update, one record read, one item read and one property write, all in the request's transaction",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/subject.go",
+      "internal/evidence/core/service/revoke.go",
+      "internal/evidence/adapters/sql/records.go",
+      "test/server/evidence/revoke_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "DELETE /evidence/api/v1/evidence/{selector}",
     "spec": "evidence.openapi.yaml",
     "operation_id": "deleteEvidence",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would revoke one evidence, keeping the document, its attachments and its verification result, and hiding it from reads that do not ask for revoked evidence.",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:selector",
+    "state": "partial: native dispatch; supported modes follow the contract",
+    "contract": "Revokes one evidence of the file at a repository path. The document, its attachments and its verification result are kept, and the document still downloads; reads that do not set `include_revoked=true` stop returning the evidence. The selector names the evidence by the subject's repository and path and the evidence file's name, whatever content the path holds now. Evidence that is already revoked keeps its first revocation, and a file name that names no evidence changes nothing; both answer 204. Posting the same document to the subject again reactivates the evidence. The caller needs Read and Delete on the subject's path. Through a virtual repository the member that holds the file decides.",
+    "handler": "internal/app/router.go: NewRouter -\u003e protocol/handwritten route",
+    "review_family": "evidence-revoke",
+    "effects": "one transaction: the caller's authority read again, then each active record the selector names marked revoked and the revocation written onto its evidence file, together or not at all; no file, attachment or record is removed",
+    "retry": "safe to repeat: evidence already revoked keeps its first revocation and the answer is 204 again; the 503 REVOCATION_NOT_PROPAGATED changed nothing and names a Retry-After",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/subject.go",
+      "internal/evidence/core/service/revoke.go",
+      "internal/evidence/adapters/sql/records.go",
+      "test/server/evidence/revoke_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -14172,79 +14180,124 @@
     "route": "GET /evidence/api/v1/evidence-by-id/{id}",
     "spec": "evidence.openapi.yaml",
     "operation_id": "getEvidenceById",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would return one evidence record by its identifier.",
-    "handler": "internal/platform/gen/evidence/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Returns one evidence record by its identifier, with the name and version of its subject where they are known. An identifier that names no evidence, evidence about a subject the caller may not read, evidence about content that has since been overwritten and, unless `include_revoked` is `true`, revoked evidence all answer the same 404, so an identifier does not disclose that evidence exists.",
+    "handler": "internal/evidence/adapters/http/search.go: EvidenceAPI.GetEvidenceById",
+    "direct_calls": [
+      "a.Service.ByID",
+      "a.views",
+      "evidencegen.GetEvidenceById200JSONResponse",
+      "httpkit.Deref"
+    ],
+    "review_family": "evidence-search",
+    "effects": "read of the evidence records, of what each subject's path holds now and, with include, of the signed documents; no write, cache, statistics or upstream request",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.attachments[]",
       "200 application/json.signatures[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/evidence/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/search.go",
+      "internal/evidence/core/service/search.go",
+      "internal/evidence/core/reader/reader.go",
+      "internal/evidence/adapters/sql/records.go",
+      "internal/evidence/adapters/sql/migrations/postgres/0002_evidence_search.sql",
+      "internal/artifacts/core/item/evidence.go",
+      "test/server/evidence/search_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /evidence/api/v1/evidence-search",
     "spec": "evidence.openapi.yaml",
     "operation_id": "searchEvidence",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would return one page of the evidence records that match the subject filters.",
-    "handler": "internal/platform/gen/evidence/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual repository and a remote repository answer an empty list. `path` and `name` each narrow the search on their own, and together name one file.",
+    "handler": "internal/evidence/adapters/http/search.go: EvidenceAPI.SearchEvidence",
+    "direct_calls": [
+      "a.Service.Search",
+      "a.views",
+      "httpkit.Deref",
+      "httpkit.NextLink",
+      "httpkit.PtrTo",
+      "httpkit.RawSearchQuery",
+      "strconv.Itoa",
+      "strings.ToLower",
+      "strings.Trim"
+    ],
+    "review_family": "evidence-search",
+    "effects": "read of the evidence records, of what each subject's path holds now and, with include, of the signed documents; no write, cache, statistics or upstream request",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
-      "query limit: Optional query parameter. Most records to return.",
-      "query offset: Optional query parameter. Number of records to skip."
+      "query limit: Optional query parameter. Most records to return. Defaults to 100, which 0 also means; a larger value than 1000 means 1000. A negative value or one that is not a number answers 400.",
+      "query offset: Optional query parameter. Number of records the caller is shown to skip. Defaults to 0. A negative value or one that is not a number answers 400."
     ],
     "response_collections": [
       "200 application/json.evidence[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position offset, size limit, next link); evidence-search: one record by its primary key, or the records of one repository in keyset pages of the store, newest first, filtered in SQL by the indexed subject folder, file name and digest; each store page is then filtered by the caller's Read on the subject and by the subject's current content, one item read for each shown path; offset counts shown records, so the records before it are read and passed over, a cost that grows with the offset and that the limit of 1000 and the request deadline bound; no total is computed",
     "evidence": [
-      "internal/platform/gen/evidence/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/search.go",
+      "internal/evidence/core/service/search.go",
+      "internal/evidence/core/reader/reader.go",
+      "internal/evidence/adapters/sql/records.go",
+      "internal/evidence/adapters/sql/migrations/postgres/0002_evidence_search.sql",
+      "internal/artifacts/core/item/evidence.go",
+      "test/server/evidence/search_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /evidence/api/v1/subject/*",
-    "state": "stub: 501",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes",
+    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
+    "handler": "internal/app/router.go: internal/evidence/adapters/http.EvidenceAPI.GetEvidenceBySubject-fm",
+    "review_family": "evidence-by-subject",
+    "effects": "read of the subject's item and of the evidence records of its current content; no cache, statistics or upstream request",
+    "retry": "bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "the records of one subject path and content digest, read through the subject index a page at a time, newest first, and filtered by the caller's Read on the subject",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/subject.go",
+      "internal/evidence/core/service/create.go",
+      "internal/evidence/core/service/read.go",
+      "internal/evidence/core/reader/reader.go",
+      "internal/evidence/adapters/sql/records.go",
+      "internal/artifacts/core/item/evidence.go",
+      "test/server/evidence/subject_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /evidence/api/v1/subject/{subjectRepoPath}",
     "spec": "evidence.openapi.yaml",
     "operation_id": "getEvidenceBySubject",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would return the evidence of the subject at a repository path.",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "partial: native dispatch; supported modes follow the contract",
+    "contract": "Returns the evidence of the file at a repository path, newest first, for the file's content as it is now. Evidence of content that has since been overwritten is not returned. A path with no file, or with no evidence, answers an empty list. Through a virtual repository the answer is that of the first local or federated member that holds the file, and an empty list when none does or the caller may not read the file there. A remote repository answers an empty list.",
+    "handler": "internal/app/router.go: NewRouter -\u003e protocol/handwritten route",
+    "review_family": "evidence-by-subject",
+    "effects": "read of the subject's item and of the evidence records of its current content; no cache, statistics or upstream request",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.evidence[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the list is the evidence attached to one file's current content, each record kept only if the caller may read its subject; the unknown repository's 404 and the 403 are decided before it, and 7.x documents no paging for it; evidence-by-subject: the records of one subject path and content digest, read through the subject index a page at a time, newest first, and filtered by the caller's Read on the subject",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/subject.go",
+      "internal/evidence/core/service/create.go",
+      "internal/evidence/core/service/read.go",
+      "internal/evidence/core/reader/reader.go",
+      "internal/evidence/adapters/sql/records.go",
+      "internal/artifacts/core/item/evidence.go",
+      "test/server/evidence/subject_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -25012,55 +25065,82 @@
     "route": "POST /evidence/api/v1/evidence/prepare",
     "spec": "evidence.openapi.yaml",
     "operation_id": "prepareEvidence",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.",
-    "handler": "internal/platform/gen/evidence/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.",
+    "handler": "internal/evidence/adapters/http/prepare.go: EvidenceAPI.PrepareEvidence",
+    "direct_calls": [
+      "a.Service.Prepare",
+      "attest.PAE",
+      "base64.StdEncoding.EncodeToString",
+      "httpkit.Deref",
+      "httpkit.PtrTo"
+    ],
+    "review_family": "evidence-prepare",
+    "effects": "read of the subject's item, found by its path, as a package version's lead file or as a build run's document, and of the attachment's item; no write, cache, statistics or upstream request",
+    "retry": "safe to repeat: nothing is stored, and each answer carries the time it was made",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.attachments[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/evidence/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/prepare.go",
+      "internal/evidence/core/service/prepare.go",
+      "internal/artifacts/bind_build_subjects.go",
+      "internal/artifacts/core/build/subject.go",
+      "internal/artifacts/core/leadfile/leadfile.go",
+      "test/server/evidence/prepare_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /evidence/api/v1/subject/*",
-    "state": "stub: 501",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes",
-    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
+    "handler": "internal/app/router.go: internal/evidence/adapters/http.EvidenceAPI.DeployEvidence-fm",
+    "review_family": "evidence-by-subject",
+    "effects": "one transaction: the caller's authority read again, the subject's row locked and its digest compared, then the evidence file, a copied attachment and the record written together or not at all; a byte-identical document on the subject answers 409 while it is active and, once revoked, is made active again with this upload's verdict and nothing stored twice",
+    "retry": "no key support; reconcile ambiguous completion before retrying",
+    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; request body bounded by the 16 MiB evidence limit, not the management limit",
+    "pagination_execution": "the records of one subject path and content digest, read through the subject index a page at a time, newest first, and filtered by the caller's Read on the subject",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/subject.go",
+      "internal/evidence/core/service/create.go",
+      "internal/evidence/core/service/read.go",
+      "internal/evidence/core/reader/reader.go",
+      "internal/evidence/adapters/sql/records.go",
+      "internal/artifacts/core/item/evidence.go",
+      "test/server/evidence/subject_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /evidence/api/v1/subject/{subjectRepoPath}",
     "spec": "evidence.openapi.yaml",
     "operation_id": "deployEvidence",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would store a signed evidence document for the subject at a repository path.",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:subjectRepoPath, body:",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "state": "partial: native dispatch; supported modes follow the contract",
+    "contract": "Stores a signed evidence document about the file at a repository path and returns its record. The statement names exactly one subject, whose `sha256` digest is the file's. The signature is checked against the trusted key whose alias is the signature's `keyid`; a document whose signature does not verify is stored with `verified` `false`, not refused. A Sigstore bundle is stored with `verified` `false`. Through a virtual repository the evidence is stored in the first local or federated member that holds the file. The caller needs Read and Annotate on the subject's path, and Read on an attachment. An attachment is copied, so it outlives the file it was read from. A document the subject holds revoked, byte for byte, is reactivated instead. It is judged again, keeps its identifier, creation time and stored attachment, and the request's attachment is not read.",
+    "handler": "internal/app/router.go: NewRouter -\u003e protocol/handwritten route",
+    "review_family": "evidence-by-subject",
+    "effects": "one transaction: the caller's authority read again, the subject's row locked and its digest compared, then the evidence file, a copied attachment and the record written together or not at all; a byte-identical document on the subject answers 409 while it is active and, once revoked, is made active again with this upload's verdict and nothing stored twice",
+    "retry": "natural on path:subjectRepoPath, body:: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; request body bounded by the 16 MiB evidence limit, not the management limit",
     "response_collections": [
       "201 application/json.attachments[]",
       "201 application/json.signatures[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/evidence/adapters/http/subject.go",
+      "internal/evidence/core/service/create.go",
+      "internal/evidence/core/service/read.go",
+      "internal/evidence/core/reader/reader.go",
+      "internal/evidence/adapters/sql/records.go",
+      "internal/artifacts/core/item/evidence.go",
+      "test/server/evidence/subject_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {

@@ -2,6 +2,16 @@
 // assembled application router, and the evidence module's permission
 // checks and reader over the real access module.
 //
+// The suites of the create and the read by subject (subject_test.go) send
+// every request through that router, over a blob store, with users whose
+// permissions differ, trusted keys uploaded through the trusted key API and
+// envelopes signed in the test. So do the suites of the search and the
+// read by id (search_test.go), which also ask the module's reader, built
+// over the same store and blob store, for what REST does not offer: an
+// order, a time bound, a count and the documents of many records. The
+// suites of the revocation (revoke_test.go) and of the statement
+// preparation (prepare_test.go) use the same world.
+//
 // # Role
 //
 // Server-assembly tests owned by shared CI in test_ownership.json.
@@ -11,16 +21,37 @@
 // The production router from test/server/support/harness over isolated
 // in-memory, SQLite memory/file and PostgreSQL metadata stores, with the
 // seeded administrator, one user without permissions, and anonymous access
-// switched on and off.
+// switched on and off. For the create and the read by subject: local,
+// federated, remote and virtual repositories, a published build, and
+// stores that overwrite a subject during a create or fail the record's
+// write. For the revocation: a user who may revoke and not attach, a key
+// that becomes trusted and is removed between uploads, and a store that
+// fails a revocation before and after the record is written. For the
+// preparation: a generic repository with one package version, a published
+// build, and callers with rights on one of them alone.
 //
 // # Outputs
 //
 // Assertions for the two served reads (the service version and the
 // configuration at both of its spellings), the error document every
 // refusal below /evidence/ carries, and the request bodies the 501 stubs
-// leave unread. For the module: a write judged by the caller's authority
-// inside its transaction, and the reader's pages, counts and by-id reads
-// for callers with different permissions.
+// leave unread. For the create and the read by subject: the stored record,
+// file and properties, each verdict, each refusal and what it leaves
+// behind, and the one transaction the three writes share. For the search
+// and the read by id: each filter, the pages a caller's permissions leave,
+// the one 404 of a record that is not shown, the subject's name and
+// version, what an overwrite hides and the return of the content shows,
+// every order with its cursors, and the predicate and signatures include
+// adds. For the revocation: what every read shows before and after, the
+// record, file, attachment and properties it leaves, the same 204 for a
+// repeated and an empty one, each refusal, the verdict a reactivation
+// decides, and the 503 that changes nothing. For the preparation: the
+// statement for each kind of subject, signed and posted where the answer
+// says and stored verified; the pre-authentication encoding; every refusal
+// and that it stores nothing; and the same bytes for a subject the caller
+// may not read as before it existed. For the module: a write judged by the caller's authority inside
+// its transaction, and the reader's pages, counts and by-id reads for
+// callers with different permissions.
 //
 // # References
 //
@@ -28,12 +59,19 @@
 //   - docs/research/46-evidence.md.
 //   - https://github.com/weaveplatform/artifactweave/issues/2761.
 //   - https://github.com/weaveplatform/artifactweave/issues/2762.
+//   - https://github.com/weaveplatform/artifactweave/issues/2767.
+//   - https://github.com/weaveplatform/artifactweave/issues/2772.
+//   - https://github.com/weaveplatform/artifactweave/issues/2773.
+//   - https://github.com/weaveplatform/artifactweave/issues/2771.
 //
 // # Status
 //
-// P23 FND-01: the version and configuration reads are served; the nine
+// P23 FND-01: the version and configuration reads are served; the
 // documented operations answer 501 until their own tickets. P23 FND-02:
-// the module's authority and reader.
+// the module's authority and reader. P23 EVD-01: the create for a file and
+// the read by subject. P23 EVD-04: the search and the read by id. P23
+// EVD-05: the revocation and the reactivation. P23 EVD-03: the statement
+// preparation for artifacts, packages and builds.
 //
 // # Testing
 //
@@ -41,5 +79,22 @@
 // TestAccEvidenceStubsIgnoreRequestBody, TestAccEvidenceAuthorityIsCurrent
 // and TestAccEvidenceReaderFilters each run over the in-memory store
 // and, through sqltest.RunModule with owned scratch schemas, SQLite and
-// PostgreSQL.
+// PostgreSQL. So do subject_test.go's: TestAccEvidenceCreateAndReadBySubject,
+// TestAccEvidenceStoresUnverifiedWithReason,
+// TestAccEvidenceRefusesBadStatement, TestAccEvidenceBodyLimit,
+// TestAccEvidenceSubjectRights, TestAccEvidenceAttachmentIsCopied,
+// TestAccEvidenceDuplicateRace, TestAccEvidenceSubjectChangedDuringCreate,
+// TestAccEvidenceFileCarriesFacts, TestAccEvidenceRepositoryClasses and
+// TestAccEvidenceRecordAndFileCommitTogether; and search_test.go's:
+// TestAccEvidenceSearchFilters, TestAccEvidenceSearchPagesByPermission,
+// TestAccEvidenceByIDHidesTheReason, TestAccEvidenceByIDSubjectNames,
+// TestAccEvidenceSearchAfterOverwrite,
+// TestAccEvidenceSearchOrdersAndCursors, TestAccEvidenceByIDDocuments and
+// TestAccEvidenceSearchInclude; and revoke_test.go's:
+// TestAccRevokeHidesAndKeeps, TestAccRevokeIsRepeatable,
+// TestAccRevokeRights, TestAccReactivateJudgesAgain and
+// TestAccRevokeStoreFailure; and prepare_test.go's:
+// TestAccPrepareSignAndPost, TestAccPreparePreAuthenticationEncoding,
+// TestAccPrepareErrors, TestAccPrepareRefusesLaterPhases and
+// TestAccPrepareHidesUnreadable.
 package evidence

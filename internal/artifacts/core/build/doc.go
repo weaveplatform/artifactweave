@@ -43,6 +43,10 @@
 //     the names and numbers a page at a time for a list written as it is
 //     read, and NoRuns is the error of a build that showed the caller no
 //     numbers.
+//   - DocumentOf (subject.go): the repository and path of the stored
+//     document of one run, by number and an optional start time in
+//     seconds or milliseconds, the latest the caller may read. Evidence
+//     about a build is attached to that file.
 //   - The started-time form JFrog writes (StartedLayout, FormatStarted,
 //     ParseStarted), LATEST (Latest) and a run's project (ProjectKey).
 //   - Errors: ErrInvalid, ErrNoTarget and the store's sentinels.
@@ -99,7 +103,7 @@
 // warning header. Only a publish is a save: Append, rename, promotion,
 // deletion and retention ask nothing [I]. The document item's write stays a
 // server write (WithServerWrite), so it asks no BEFORE_UPLOAD or
-// BEFORE_CREATE.
+// BEFORE_CREATE. P23 EVD-03 (#2771) added DocumentOf.
 //
 // # Testing
 //
@@ -114,6 +118,9 @@
 //   - format_test.go and sidecar_test.go: the document item through the
 //     format hooks, and its checksum sidecars.
 //   - fault_test.go: every store failure surfaces and changes nothing.
+//   - subject_test.go: TestUnitDocumentOf, the run a number and a start
+//     time name, a run the caller may not read passed over, a start time
+//     that is not digits, and a store failure.
 //   - evidence_test.go: TestUnitBuildSkipsEvidence, a run whose artifact
 //     and dependency have copies in the evidence folder listed, promoted
 //     and deleted without them, and a document naming an evidence path

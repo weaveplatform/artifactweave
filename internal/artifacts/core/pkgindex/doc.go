@@ -98,10 +98,14 @@
 // for the index of a remote repository's cache
 // (https://github.com/weaveplatform/artifactweave/issues/361). Moved here in
 // P9d, which narrowed the functions' store to Store
-// (https://github.com/weaveplatform/artifactweave/issues/1087).
+// (https://github.com/weaveplatform/artifactweave/issues/1087). P23 EVD-04
+// added the reader's VersionsOfFile, the versions one file is linked to
+// (https://github.com/weaveplatform/artifactweave/issues/2772).
 //
 // # Testing
 //
+//   - TestUnitVersionsOfFile: a file of one version, of several, of none,
+//     an unknown repository and a failing store.
 //   - TestUnitLinkAndUnlink: Link creates the package and its versions, and
 //     Prune removes the versions left without files, and the package with
 //     its last version.

@@ -126,4 +126,12 @@ type PackageIndex interface {
 	// markers. A caller retaining a multi-page snapshot checks them on every
 	// page and again under its publication guard before using that snapshot.
 	Files(context.Context, IndexVersion, map[string][]string, kernel.Page) ([]IndexFile, string, error)
+	// VersionsOfFile returns the package versions the file at path of the
+	// repository is linked to, in version ID order: none for a path that
+	// holds no file and for a file of no package. It goes from a file to
+	// its versions, which the other reads cannot. Each answer names its
+	// package, version and creation time; the revision markers and
+	// Protected are not set, and Version gives them to a caller that
+	// selects by one. The caller has checked Read on the path.
+	VersionsOfFile(ctx context.Context, repository, path string) ([]IndexVersion, error)
 }

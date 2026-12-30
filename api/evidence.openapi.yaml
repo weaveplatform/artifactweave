@@ -27,7 +27,7 @@ paths:
                     description: Required within this object. Largest evidence request body accepted, in mebibytes.
                     type: integer
                   external_evidence_collection_supported:
-                    description: Required within this object. Whether a client may upload evidence that another system collected. `false` while evidence cannot be created.
+                    description: Required within this object. Whether a client may upload evidence that another system collected; `true` where evidence can be created.
                     type: boolean
                   is_saas:
                     description: Required within this object. Whether the service is a hosted one; always `false`.
@@ -354,17 +354,17 @@ paths:
       x-tier: stub
   /api/v1/evidence-by-id/{id}:
     get:
-      description: Not implemented; answers 501. It would return one evidence record by its identifier.
+      description: Returns one evidence record by its identifier, with the name and version of its subject where they are known. An identifier that names no evidence, evidence about a subject the caller may not read, evidence about content that has since been overwritten and, unless `include_revoked` is `true`, revoked evidence all answer the same 404, so an identifier does not disclose that evidence exists.
       operationId: getEvidenceById
       parameters:
-        - description: Required path parameter. Identifier of the evidence, at most 64 characters.
+        - description: Required path parameter. Identifier of the evidence, at most 64 characters. A longer one answers 400.
           in: path
           name: id
           required: true
           schema:
             maxLength: 64
             type: string
-        - description: Optional query parameter. Comma-separated additional members to return, `predicates` and `signatures`.
+        - description: Optional query parameter. Comma-separated additional members to return, `predicates` and `signatures`. Any other value answers 400.
           in: query
           name: include
           required: false
@@ -383,7 +383,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EvidenceView'
-          description: Not returned.
+          description: The evidence record.
         "400":
           content:
             application/json:
@@ -401,27 +401,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer an identifier that names no evidence the caller may read.
+          description: The identifier names no evidence the caller is shown.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: the operation is not implemented.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      summary: Get evidence by id (not implemented)
+      summary: Get evidence by id
       tags:
         - evidence
       x-cost: ordinary
       x-idempotency: safe
       x-oracle-source: https://docs.jfrog.com/governance/reference/getevidencebyid.md
-      x-tier: stub
   /api/v1/evidence-search:
     get:
-      description: Not implemented; answers 501. It would return one page of the evidence records that match the subject filters.
+      description: Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual repository and a remote repository answer an empty list. `path` and `name` each narrow the search on their own, and together name one file.
       operationId: searchEvidence
       parameters:
         - description: Optional query parameter. Key of the subject's repository. A search without it answers 400.
@@ -430,13 +423,13 @@ paths:
           required: false
           schema:
             type: string
-        - description: Optional query parameter. Path of the subject within the repository.
+        - description: Optional query parameter. Folder of the subject within the repository; only subjects directly in it match. Empty or `.` is the repository's root.
           in: query
           name: path
           required: false
           schema:
             type: string
-        - description: Optional query parameter. File name of the subject.
+        - description: Optional query parameter. File name of the subject, in any folder.
           in: query
           name: name
           required: false
@@ -448,18 +441,24 @@ paths:
           required: false
           schema:
             type: string
-        - description: Optional query parameter. Most records to return.
+        - description: Optional query parameter. Most records to return. Defaults to 100, which 0 also means; a larger value than 1000 means 1000. A negative value or one that is not a number answers 400.
           in: query
           name: limit
           required: false
           schema:
             type: integer
-        - description: Optional query parameter. Number of records to skip.
+        - description: Optional query parameter. Number of records the caller is shown to skip. Defaults to 0. A negative value or one that is not a number answers 400.
           in: query
           name: offset
           required: false
           schema:
             type: integer
+        - description: Optional query parameter. Comma-separated additional members to return, `predicates` and `signatures`. Any other value answers 400.
+          in: query
+          name: include
+          required: false
+          schema:
+            type: string
         - description: Optional query parameter. Whether revoked evidence is returned too. Defaults to `false`. A value that is not a boolean answers 400.
           in: query
           name: include_revoked
@@ -473,13 +472,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EvidenceListResponse'
-          description: Not returned.
+          description: One page of evidence; an empty list when nothing matches.
+          headers:
+            Link:
+              $ref: '#/components/headers/LinkNext'
         "400":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: A query parameter is not valid.
+          description: The repository key is missing, or a query parameter is not valid.
         "401":
           content:
             application/json:
@@ -488,15 +490,9 @@ paths:
           description: No credentials or invalid credentials.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: the operation is not implemented.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      summary: Search evidence (not implemented)
+      summary: Search evidence
       tags:
         - evidence
       x-cost: ordinary
@@ -507,10 +503,9 @@ paths:
       x-pagination-parameters:
         position: offset
         size: limit
-      x-tier: stub
   /api/v1/evidence/prepare:
     post:
-      description: Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+      description: Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
       operationId: prepareEvidence
       parameters:
         - description: Optional query parameter. `true` adds the pre-authentication encoding to the answer.
@@ -535,13 +530,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PreparedEvidence'
-          description: Not returned.
+          description: The statement to sign and where to post the signed envelope.
         "400":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The body is not valid JSON of the request's shape.
+          description: The body is not valid JSON of the request's shape, a required member is missing, the subject type is unknown or not supported, `subject_sha256` is not the file's, `build_timestamp` is not digits, or the attachment is not a file the caller can read with the `sha256` given.
         "401":
           content:
             application/json:
@@ -553,7 +548,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer a subject that does not exist.
+          description: The subject does not exist or the caller may not read it.
         "412":
           content:
             application/json:
@@ -568,27 +563,20 @@ paths:
           description: The request body is larger than the server accepts.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: the operation is not implemented.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      summary: Prepare evidence (not implemented)
+      summary: Prepare evidence
       tags:
         - evidence
       x-cost: expensive
       x-idempotency: safe
       x-oracle-source: https://docs.jfrog.com/governance/reference/prepareevidence.md
-      x-tier: stub
   /api/v1/evidence/{selector}:
     delete:
-      description: Not implemented; answers 501. It would revoke one evidence, keeping the document, its attachments and its verification result, and hiding it from reads that do not ask for revoked evidence.
+      description: Revokes one evidence of the file at a repository path. The document, its attachments and its verification result are kept, and the document still downloads; reads that do not set `include_revoked=true` stop returning the evidence. The selector names the evidence by the subject's repository and path and the evidence file's name, whatever content the path holds now. Evidence that is already revoked keeps its first revocation, and a file name that names no evidence changes nothing; both answer 204. Posting the same document to the subject again reactivates the evidence. The caller needs Read and Delete on the subject's path. Through a virtual repository the member that holds the file decides.
       operationId: deleteEvidence
       parameters:
-        - description: Required path parameter. Repository key, subject path and evidence file name, joined by `/`; it spans several path segments.
+        - description: Required path parameter. Repository key, subject path and evidence file name, joined by `/`; it spans several path segments, at least three.
           in: path
           name: selector
           required: true
@@ -596,13 +584,13 @@ paths:
             type: string
       responses:
         "204":
-          description: Not returned. It would answer evidence that is now revoked, was already revoked, or does not exist.
+          description: The evidence is now revoked, was already revoked, or does not exist.
         "400":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer a selector that is not valid.
+          description: The selector has fewer than three segments, or the repository is a remote one.
         "401":
           content:
             application/json:
@@ -614,18 +602,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer a caller without Read and Delete on the subject.
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        "501":
+          description: The caller lacks Read and Delete on the subject, whether or not the file or the evidence exists; or, through a virtual repository, no member holds a file at the path that the caller may read; or the node is an edge node.
+        "404":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: the operation is not implemented.'
+          description: The repository does not exist.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "503":
           $ref: '#/components/responses/RevocationUnavailable'
-      summary: Delete evidence (not implemented)
+      summary: Delete evidence
       tags:
         - evidence
         - handwritten
@@ -635,10 +623,9 @@ paths:
       x-idempotency-natural:
         - path:selector
       x-oracle-source: https://docs.jfrog.com/governance/reference/deleteevidence.md
-      x-tier: stub
   /api/v1/subject/{subjectRepoPath}:
     get:
-      description: Not implemented; answers 501. It would return the evidence of the subject at a repository path.
+      description: Returns the evidence of the file at a repository path, newest first, for the file's content as it is now. Evidence of content that has since been overwritten is not returned. A path with no file, or with no evidence, answers an empty list. Through a virtual repository the answer is that of the first local or federated member that holds the file, and an empty list when none does or the caller may not read the file there. A remote repository answers an empty list.
       operationId: getEvidenceBySubject
       parameters:
         - description: Required path parameter. Repository key and path of the subject, joined by `/`; it spans several path segments.
@@ -653,7 +640,7 @@ paths:
           required: false
           schema:
             type: string
-        - description: Optional query parameter. Comma-separated additional members to return, `predicates` and `signatures`.
+        - description: Optional query parameter. Comma-separated additional members to return, `predicates` and `signatures`. Any other value answers 400.
           in: query
           name: include
           required: false
@@ -672,13 +659,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EvidenceListResponse'
-          description: Not returned.
+          description: The evidence of the subject; an empty list when there is none.
         "400":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer an invalid path or query parameter.
+          description: The path names no repository key and path, or a query parameter is not valid.
         "401":
           content:
             application/json:
@@ -690,18 +677,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer a caller without Read on the subject.
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        "501":
+          description: The caller lacks Read on the path in a local or federated repository, whether or not a file is there.
+        "404":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: the operation is not implemented.'
+          description: The repository does not exist.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      summary: Get evidence by subject (not implemented)
+      summary: Get evidence by subject
       tags:
         - evidence
         - handwritten
@@ -711,9 +698,8 @@ paths:
       x-oracle-source: https://docs.jfrog.com/governance/reference/getevidencebysubject.md
       x-pagination: complete
       x-pagination-next: none
-      x-tier: stub
     post:
-      description: Not implemented; answers 501. It would store a signed evidence document for the subject at a repository path.
+      description: Stores a signed evidence document about the file at a repository path and returns its record. The statement names exactly one subject, whose `sha256` digest is the file's. The signature is checked against the trusted key whose alias is the signature's `keyid`; a document whose signature does not verify is stored with `verified` `false`, not refused. A Sigstore bundle is stored with `verified` `false`. Through a virtual repository the evidence is stored in the first local or federated member that holds the file. The caller needs Read and Annotate on the subject's path, and Read on an attachment. An attachment is copied, so it outlives the file it was read from. A document the subject holds revoked, byte for byte, is reactivated instead. It is judged again, keeps its identifier, creation time and stored attachment, and the request's attachment is not read.
       operationId: deployEvidence
       parameters:
         - description: Required path parameter. Repository key and path of the subject, joined by `/`; it spans several path segments.
@@ -741,13 +727,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EvidenceView'
-          description: Not returned.
+          description: The evidence was stored, or revoked evidence reactivated.
         "400":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer an invalid path, a malformed document, or a statement whose subject digest is not the subject's.
+          description: The path names no file evidence can be attached to, such as a folder or a file only a remote repository holds; the document is malformed or of the type `oci.bundle`; the statement's subject digest is not the file's; or an attachment is not a file the caller can read with the digest given.
         "401":
           content:
             application/json:
@@ -759,19 +745,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer a caller without Read and Annotate on the subject.
+          description: The caller lacks Read and Annotate on the subject, whether or not the file exists; or the server is an edge node, which stores no evidence.
         "404":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer a subject that does not exist.
+          description: The repository or the file does not exist. Through a virtual repository, a file the caller may not read answers as a file that does not exist.
         "409":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not returned. It would answer a document the subject already holds, byte for byte, unrevoked.
+          description: The subject already holds this document, byte for byte, unrevoked.
         "412":
           content:
             application/json:
@@ -783,18 +769,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The request body is larger than the server accepts.
+          description: The request body is larger than the server accepts, `evidence_file_size_limit_mb` of the configuration.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: 'Always returned: the operation is not implemented.'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      summary: Deploy evidence (not implemented)
+      summary: Deploy evidence
       tags:
         - evidence
         - handwritten
@@ -805,7 +785,6 @@ paths:
         - path:subjectRepoPath
         - 'body:'
       x-oracle-source: https://docs.jfrog.com/governance/reference/deployevidence.md
-      x-tier: stub
   /api/v1/system/version:
     get:
       description: Returns the version of the evidence service as `major.minor.patch`, the version of the service whose contract this API follows. Clients compare it with the least version a feature needs. No credentials are required.
@@ -1023,11 +1002,11 @@ components:
           maxItems: 1
           type: array
         created_at:
-          description: Optional within this object. Time the evidence was created, as the signed statement gives it; RFC 3339.
+          description: Optional within this object. Server-owned. Time the server stored the evidence; RFC 3339. The statement's own `createdAt` is a claim that stays in the document.
           format: date-time
           type: string
         created_by:
-          description: Optional within this object. Name of the user or server that created the evidence, as the signed statement gives it.
+          description: Optional within this object. Server-owned. Name of the user who posted the evidence. The statement's own `createdBy` is a claim that stays in the document.
           type: string
         id:
           description: Optional within this object. Server-owned. Identifier of the evidence, 64 hexadecimal characters.
@@ -1090,7 +1069,7 @@ components:
           description: Optional within this object. Server-owned. Repository key and path of the evidence document.
           type: string
         verified:
-          description: Optional within this object. Server-owned. Whether the signature was verified against trust an administrator configured when the evidence was created.
+          description: Optional within this object. Server-owned. Whether the signature was verified against trust an administrator configured when the evidence was created. Evidence whose signature does not verify is stored and returned with `false`.
           type: boolean
       type: object
     PrepareEvidenceRequest:
@@ -1112,8 +1091,9 @@ components:
           description: Optional within this object. A Markdown rendering of the predicate, stored in the statement.
           type: string
         predicate:
-          description: Required within this object. The predicate, a JSON object holding the claims.
+          description: Required within this object. The predicate, a JSON object holding the claims. It is written into the statement as sent, without its insignificant white space.
           type: object
+          x-go-type: json.RawMessage
         predicate_type:
           description: Required within this object. The predicate type, a URI such as `https://slsa.dev/provenance/v1`.
           type: string
@@ -1149,10 +1129,10 @@ components:
           description: Optional within this object. The `payloadType` of the envelope to post, `application/vnd.in-toto+json`.
           type: string
         post_url:
-          description: Optional within this object. Root-relative URL to post the signed envelope to; a subject route, or an entity route with its scope as a query.
+          description: Optional within this object. Root-relative URL to post the signed envelope to. It is the subject route of the file the statement is about, in the repository that stores it, with the request's `provider_id` as the query `providerId`.
           type: string
         pre_authentication_encoding:
-          description: Optional within this object. The DSSE pre-authentication encoding of the payload, the exact bytes to sign. Present only when the request sets `include_pae=true`.
+          description: Optional within this object. The DSSE pre-authentication encoding of the payload, the exact bytes to sign, base64-encoded. Present only when the request sets `include_pae=true`.
           type: string
       type: object
     Signature:
@@ -1188,7 +1168,7 @@ components:
           description: Optional within this object. Build number; required when `subject_type` is `build`.
           type: string
         build_timestamp:
-          description: Optional within this object. Build start time in milliseconds, digits only; allowed when `subject_type` is `build`. Omitted selects the latest run of the build number.
+          description: Optional within this object. Build start time, digits only; allowed when `subject_type` is `build`. Up to ten digits are seconds and select the latest run started in that second; more are milliseconds. Omitted selects the latest run of the build number.
           type: string
         entity_id:
           description: Optional within this object. Entity identifier; required when `subject_type` is `entity`. For a type that is not reserved it is one segment of the characters `[-_.A-Za-z0-9]`.

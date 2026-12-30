@@ -389,7 +389,11 @@
       "service_id_test.go"
     ],
     "internal/evidence/adapters/http": [
-      "evidence_test.go"
+      "evidence_test.go",
+      "prepare_test.go",
+      "revoke_test.go",
+      "search_test.go",
+      "subject_test.go"
     ],
     "internal/federation/adapters/http": [
       "access_federation_test.go",
@@ -673,7 +677,11 @@
     ],
     "test/server/evidence": [
       "evidence_test.go",
-      "module_test.go"
+      "module_test.go",
+      "prepare_test.go",
+      "revoke_test.go",
+      "search_test.go",
+      "subject_test.go"
     ],
     "test/server/notifications": [
       "subscriptions_test.go"

@@ -37,4 +37,7 @@ type API struct {
 	// BuildDocuments reads a stored run's build-info document, for the
 	// workers module's AFTER_BUILD_INFO_SAVE input.
 	BuildDocuments BuildDocuments
+	// BuildSubjects finds a run's stored document among the runs the
+	// caller may read, for evidence about a build.
+	BuildSubjects BuildSubjects
 }

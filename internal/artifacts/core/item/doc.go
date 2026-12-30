@@ -156,6 +156,11 @@
 // DeleteEvidence are the writes behind artifacts/api.EvidenceFiles: no
 // hook, gate, event or trash can, and a report to the item feed.
 // EvidenceSubject and LocateEvidenceSubject find the file evidence is about.
+// EVD-01 (#2767) adds LockEvidenceSubject, which reads it under its row
+// lock so a create decides by the content that is there when it commits.
+// EVD-04 (#2772) adds CurrentEvidenceDigests, the SHA-256 of the file at
+// each of a repository's paths, by which a read hides evidence of
+// overwritten content.
 // NAT-01 (#2775) adds DeployWithCompanion (companion.go), which stores a
 // published file and its companion in one transaction.
 //
@@ -189,5 +194,6 @@
 //     refused with nothing stored, begun or reported; the paths a format, a
 //     worker and an archive restore choose; a whole repository deleted,
 //     copied and moved around the folder; and the port's writes, refusals,
-//     faults and subject lookups.
+//     faults and subject lookups. TestUnitCurrentEvidenceDigests: files,
+//     folders, missing paths and a failing store.
 package item

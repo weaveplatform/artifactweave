@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -432,6 +433,50 @@ func TestAccEvidenceFilesLocate(t *testing.T) {
 			}
 			if _, err := files.Subject(ctx, "virt", "pkg/both.bin"); !errors.Is(err, kernel.ErrInvalid) {
 				t.Errorf("Subject in a virtual repository: %v, want kernel.ErrInvalid", err)
+			}
+
+			// LockSubject is Subject, inside a transaction and outside one.
+			if err := st.Tx(ctx, func(ctx context.Context) error {
+				got, err := files.LockSubject(ctx, "fed", "pkg/fed.bin")
+				if err != nil || got != inFed {
+					t.Errorf("LockSubject(fed) = %+v, %v; want %+v", got, err, inFed)
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := files.LockSubject(ctx, "libs", "pkg/both.bin"); err != nil || got != inLibs {
+				t.Errorf("LockSubject(libs) = %+v, %v; want %+v", got, err, inLibs)
+			}
+			for _, tc := range []struct {
+				repository, path string
+				want             error
+			}{
+				{"virt", "pkg/both.bin", kernel.ErrInvalid},
+				{"libs", "pkg/none.bin", kernel.ErrNotFound},
+				{"nowhere", "pkg/both.bin", kernel.ErrNotFound},
+			} {
+				if _, err := files.LockSubject(ctx, tc.repository, tc.path); !errors.Is(err, tc.want) {
+					t.Errorf("LockSubject(%s, %s): %v, want %v", tc.repository, tc.path, err, tc.want)
+				}
+			}
+
+			// CurrentDigests answers for the files that are there now, and
+			// refuses the repositories the other subject reads refuse.
+			digests, err := files.CurrentDigests(ctx, "fed", []string{"pkg/fed.bin", "pkg/both.bin", "pkg/none.bin", "pkg"})
+			if want := map[string]string{"pkg/fed.bin": inFed.SHA256, "pkg/both.bin": sha256Hex("fed")}; err != nil ||
+				!maps.Equal(digests, want) {
+				t.Errorf("CurrentDigests(fed) = %v, %v; want %v", digests, err, want)
+			}
+			deploy("fed", false, "pkg/fed.bin", "fed-only, overwritten")
+			if digests, err = files.CurrentDigests(ctx, "fed", []string{"pkg/fed.bin"}); err != nil ||
+				digests["pkg/fed.bin"] != sha256Hex("fed-only, overwritten") {
+				t.Errorf("CurrentDigests(fed) after an overwrite = %v, %v", digests, err)
+			}
+			for key, want := range map[string]error{"virt": kernel.ErrInvalid, "up": kernel.ErrInvalid, "nowhere": kernel.ErrNotFound} {
+				if _, err := files.CurrentDigests(ctx, key, []string{"pkg/both.bin"}); !errors.Is(err, want) {
+					t.Errorf("CurrentDigests(%s): %v, want %v", key, err, want)
+				}
 			}
 		})
 	}

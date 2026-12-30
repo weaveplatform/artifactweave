@@ -12,18 +12,22 @@
 //
 // # Inputs
 //
-//   - Records to store, ids to look up, revoke and delete, and an
+//   - Records to store, ids to look up, revoke, reactivate and delete, and an
 //     evidenceapi.Query with a kernel.Page to list.
 //   - The context of the caller's transaction, which every store call joins.
 //
 // # Outputs
 //
-//   - EvidenceStore: Create, ByID, Search, Revoke and Delete.
+//   - EvidenceStore: Create, ByID, Search, Revoke, Reactivate and Delete.
 //   - Store: tx.Runner, EvidenceRecords and Events, the platform's module
 //     event stream.
-//   - Cursor and After: the list's cursor, written and read in one place for
-//     both adapters and for the reader, which ends a page at a record of its
-//     own choosing.
+//   - Cursor, After, Position and Compare: the list's orders and cursors,
+//     written and read in one place for both adapters and for the reader,
+//     which ends a page at a record of its own choosing and gives every
+//     record it returns a cursor.
+//   - SubjectFolder and SubjectFile: the two parts of a subject's path a
+//     search filters by, which the SQL adapter stores in columns of their
+//     own.
 //
 // # Invariants
 //
@@ -34,7 +38,18 @@
 //   - ByID returns revoked records too; the caller decides whether to show
 //     one.
 //   - Revoking a revoked record keeps the first time and name.
-//   - The list is newest first and then by id, ascending.
+//   - Reactivate clears a revocation and replaces the verdict in one
+//     step, and touches nothing else of the record. A record that is not
+//     revoked is kernel.ErrConflict and keeps its verdict: only an upload
+//     that found the record revoked may judge it again.
+//   - The list is in the query's order: by its field in its direction and
+//     then by id, ascending, text byte by byte on every engine. The zero
+//     order is newest first.
+//   - A cursor names its order. One of another order, or of another list,
+//     is kernel.ErrInvalidCursor; an order that names no field is
+//     kernel.ErrInvalid.
+//   - A search's verified filter and order are Verdict.Verified, whatever
+//     terms the adapter decides it in.
 //   - The store checks no permission and reads no verdict as trust.
 //
 // # References
@@ -51,11 +66,14 @@
 //
 // # Status
 //
-// Implemented P23: Store, EvidenceStore, Cursor and After (FND-02, #2762).
+// Implemented P23: Store, EvidenceStore, Cursor and After (FND-02, #2762);
+// the orders, a cursor of any record, and the folder and file name of a
+// subject (EVD-04, #2772); Reactivate (EVD-05, #2773).
 //
 // # Testing
 //
-// The ports have no behaviour of their own beyond the cursor: adapters/
+// store_test.go: TestUnitCursorsBelongToTheirOrder,
+// TestUnitCompareAndBeyondAgree and TestUnitSubjectFolderAndFile. adapters/
 // storetest holds every implementation to the contract, refused cursors
 // included, and core/reader's tests page with Cursor.
 package port

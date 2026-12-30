@@ -149,6 +149,8 @@ type RouterStore interface {
 	PeerStore
 	// Subscription administration and its sealed handler secrets.
 	notifications.Store
+	// The evidence records.
+	evidence.Store
 }
 
 var _ RouterStore = (*appsql.Store)(nil)
@@ -839,7 +841,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	if cfg.Logging != nil {
 		cfg.Logger = cfg.Logging.Logger("artifactweave")
 	}
-	cfg = withConfiguration(withFederation(withAccess(cfg)))
+	cfg = withEvidence(withConfiguration(withFederation(withAccess(cfg))))
 	if cfg.LDAP == nil && cfg.Store != nil {
 		cfg.LDAP = accessldap.Client{Revocation: cfg.Revocation}
 	}
@@ -1105,6 +1107,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	r.With(middleware.BodyLimit(managementLimit)).Group(serviceTrust.RegisterRoutes)
 	debianOps.RegisterDebianSnapshotRoutes(r)
 	artAPI.RegisterStorageRoutes(r)
+	evidenceAPI(cfg).RegisterRoutes(r)
 	artAPI.RegisterTrashRoutes(r)
 	artAPI.RegisterMultipartRoutes(r)
 	r.With(middleware.BodyLimit(managementLimit)).Group(accessHTTP.RegisterRoutes)
@@ -1275,10 +1278,9 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				ErrorHandlerFunc: middleware.BindingError(http.StatusBadRequest),
 			},
 		)
-		// The two system reads are served; prepare, read by id and search
-		// keep their generated 501, and the six operations whose path
-		// parameter spans segments get theirs from registerHandwrittenStubs,
-		// each until its own P23 ticket.
+		// Every operation the generated server routes is served. Of those
+		// whose path parameter spans segments, the entity operations are not
+		// yet, and get their 501 from registerHandwrittenStubs until #2774.
 		evidenceOpts := evidencegen.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  middleware.BindingError(http.StatusBadRequest),
 			ResponseErrorHandlerFunc: middleware.BindingError(http.StatusInternalServerError),
@@ -1489,7 +1491,7 @@ func newDetailOptions() detailOptions {
 		SearchQuery: []func(*http.Request) bool{
 			artifactshttp.KeepsSearchQuery, retentionhttp.KeepsSearchQuery, retentionhttp.KeepsLegacyArchiveHistoryQuery,
 			retentionhttp.KeepsSmartArchiveRunQuery,
-			releaseshttp.KeepsSearchQuery, scimhttp.KeepsSearchQuery,
+			releaseshttp.KeepsSearchQuery, scimhttp.KeepsSearchQuery, evidencehttp.KeepsSearchQuery,
 		},
 		Rewrite: access.Rewrite,
 		RawBody: append(
@@ -1975,6 +1977,37 @@ type (
 		status  federationpeer.StatusServer
 	}
 )
+
+// withEvidence returns cfg with the evidence module built over its store
+// when cfg sets a store and no module. It runs after withAccess: the module
+// reads the trusted keys and asks the current authority through cfg.Access.
+// Without a blob store there are no evidence files, and the operations that
+// need them answer 501.
+func withEvidence(cfg RouterConfig) RouterConfig {
+	if cfg.Store == nil || cfg.Evidence != nil {
+		return cfg
+	}
+	formats := cfg.Formats
+	if formats == nil {
+		formats = cfg.FormatSettings.For
+	}
+	d := evidence.Deps{
+		Store: cfg.Store, Access: cfg.Access, EdgeRole: cfg.EdgeRole,
+		Repositories: repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects),
+		Packages:     pkgindex.NewReader(cfg.Store, formats),
+	}
+	if cfg.Blobs != nil {
+		d.Files = artifacts.EvidenceFilesOver(cfg.Store, cfg.Blobs, formats, cfg.Access.Keys)
+		d.Leads = artifacts.LeadFilesOver(cfg.Store, cfg.Blobs, formats)
+		d.Builds = artifacts.BuildSubjectsOver(cfg.Store, d.Files)
+	}
+	// New refuses only a nil store or repositories, excluded above, and
+	// performs no I/O.
+	if m, err := evidence.New(d); err == nil {
+		cfg.Evidence = m
+	}
+	return cfg
+}
 
 // evidenceAPI returns the evidence module's partial, or, without the
 // module, the adapter's zero value, which serves the same operations.

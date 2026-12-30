@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -205,23 +207,42 @@ func TestAccEvidenceAuthorityIsCurrent(t *testing.T) {
 // reveals only evidence whose subject the caller may read. Readable and
 // unreadable records alternate across page boundaries and every page but
 // the last is full; a permission on every local repository shows the
-// records in them; and a record whose repository was deleted is hidden
-// from everyone.
+// records in them; a build's record is judged in the build section; and a
+// record whose repository was deleted is hidden from everyone. Every
+// subject is a stored file that holds the content its record is about,
+// without which no record is shown (TestAccEvidenceSearchAfterOverwrite).
 func TestAccEvidenceReaderFilters(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
-		w := newModuleWorld(t, st)
+		w := newFileWorld(t, st)
 		ctx := t.Context()
-		for _, key := range []string{"libs-local", "other-local", "gone-local"} {
-			w.local(key)
-		}
-		add := func(id string, minute int, kind evidenceapi.SubjectType, repository, path string) {
-			t.Helper()
-			if err := w.recs.EvidenceRecords().Create(ctx, evidenceapi.Evidence{
-				ID: id, Subject: evidenceapi.Subject{Type: kind, Repository: repository, Path: path},
-				CreatedAt: time.Unix(int64(minute)*60, 0),
-			}); err != nil {
+		for _, key := range []string{"other-local", "gone-local"} {
+			c := repo.Config{Key: key, Class: repo.Local, PackageType: repo.Generic}
+			if err := st.Repos().Create(ctx, *repo.Defaults(&c)); err != nil {
 				t.Fatal(err)
 			}
+		}
+		w.put("libs-local/open/a.bin", "open")
+		w.put("libs-local/closed/a.bin", "closed")
+		w.put("other-local/open/a.bin", "open")
+		w.must(support.Do(t, w.h, http.MethodPut, buildsPath, map[string]string{
+			"Authorization": support.Basic("admin", "pw")["Authorization"],
+			"Content-Type":  "application/vnd.org.jfrog.artifactory+json",
+		}, `{"name":"app","number":"1","started":"2026-01-02T03:04:05.000+0000"}`), http.StatusNoContent)
+		var document, digest string
+		for _, line := range w.tree(accessapi.BuildInfoRepository) {
+			if p, sum, file := strings.Cut(line, " "); file && strings.HasPrefix(p, "app/") {
+				document, digest = p, sum
+			}
+		}
+		if document == "" {
+			t.Fatalf("the build published no document: %q", w.tree(accessapi.BuildInfoRepository))
+		}
+		add := func(id string, minute int, kind evidenceapi.SubjectType, repository, path, sha string) {
+			t.Helper()
+			w.insert(evidenceapi.Evidence{
+				ID: id, Subject: evidenceapi.Subject{Type: kind, Repository: repository, Path: path, SHA256: sha},
+				CreatedAt: time.Unix(int64(minute)*60, 0),
+			})
 		}
 		// Newest first: build, gone, other, r8 ... r1. In libs-local the odd
 		// records lie under open/, the even ones under closed/.
@@ -230,30 +251,29 @@ func TestAccEvidenceReaderFilters(t *testing.T) {
 			if n%2 == 1 {
 				folder = "open"
 			}
-			add(fmt.Sprintf("r%d", n), n, evidenceapi.SubjectArtifact, "libs-local", folder+"/a.bin")
+			add(fmt.Sprintf("r%d", n), n, evidenceapi.SubjectArtifact, "libs-local", folder+"/a.bin", sha256Hex(folder))
 		}
-		add("other", 10, evidenceapi.SubjectArtifact, "other-local", "open/a.bin")
-		add("gone", 20, evidenceapi.SubjectArtifact, "gone-local", "open/a.bin")
-		add("build", 30, evidenceapi.SubjectBuild, accessapi.BuildInfoRepository, "app/1.json")
+		add("other", 10, evidenceapi.SubjectArtifact, "other-local", "open/a.bin", sha256Hex("open"))
+		add("gone", 20, evidenceapi.SubjectArtifact, "gone-local", "open/a.bin", sha256Hex("open"))
+		add("build", 30, evidenceapi.SubjectBuild, accessapi.BuildInfoRepository, document, digest)
 		// The repository goes; its record stays, since no event consumer
 		// removes it yet (LIFE-01).
 		if err := st.Repos().Delete(ctx, "gone-local"); err != nil {
 			t.Fatal(err)
 		}
 
-		// alice reads open/ in libs-local and the app builds; carol reads
-		// every local repository; reader holds nothing.
-		for _, name := range []string{"alice", "carol"} {
-			w.user(name)
+		// erin reads open/ in libs-local and the app builds; frank reads
+		// every local repository; carol holds nothing.
+		for _, name := range []string{"erin", "frank"} {
+			if err := st.Users().Create(ctx, accesstest.User{Name: name, PasswordHash: support.CheapHash}); err != nil {
+				t.Fatal(err)
+			}
 		}
-		if err := st.Users().Create(ctx, accesstest.User{Name: "reader", PasswordHash: support.CheapHash}); err != nil {
-			t.Fatal(err)
-		}
-		w.grant("alice-open", accessapi.ResourceArtifact, "libs-local", "open/**", "alice", accessapi.ActionRead)
-		w.grant("alice-builds", accessapi.ResourceBuild, accessapi.BuildInfoRepository, "app/**", "alice", accessapi.ActionRead)
-		w.grant("carol-locals", accessapi.ResourceArtifact, accessapi.TargetAnyLocal, "**", "carol", accessapi.ActionRead)
+		w.grant("erin-open", accessapi.ResourceArtifact, "libs-local", "open/**", "erin", accessapi.ActionRead)
+		w.grant("erin-builds", accessapi.ResourceBuild, accessapi.BuildInfoRepository, "app/**", "erin", accessapi.ActionRead)
+		w.grant("frank-locals", accessapi.ResourceArtifact, accessapi.TargetAnyLocal, "**", "frank", accessapi.ActionRead)
 
-		r := w.m.API().Reader
+		r := w.readers()
 		pages := func(ctx context.Context, size int) [][]string {
 			t.Helper()
 			var out [][]string
@@ -263,11 +283,7 @@ func TestAccEvidenceReaderFilters(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				ids := make([]string, len(rows))
-				for i, e := range rows {
-					ids[i] = e.ID
-				}
-				out = append(out, ids)
+				out = append(out, matchIDs(rows))
 				if next == "" {
 					return out
 				}
@@ -281,13 +297,13 @@ func TestAccEvidenceReaderFilters(t *testing.T) {
 			size  int
 			pages [][]string
 		}{
-			{"alice", 2, [][]string{{"build", "r7"}, {"r5", "r3"}, {"r1"}}},
-			{"alice", 5, [][]string{{"build", "r7", "r5", "r3", "r1"}}},
-			{"carol", 4, [][]string{{"other", "r8", "r7", "r6"}, {"r5", "r4", "r3", "r2"}, {"r1"}}},
+			{"erin", 2, [][]string{{"build", "r7"}, {"r5", "r3"}, {"r1"}}},
+			{"erin", 5, [][]string{{"build", "r7", "r5", "r3", "r1"}}},
+			{"frank", 4, [][]string{{"other", "r8", "r7", "r6"}, {"r5", "r4", "r3", "r2"}, {"r1"}}},
 			{"admin", 6, [][]string{{"build", "other", "r8", "r7", "r6", "r5"}, {"r4", "r3", "r2", "r1"}}},
-			{"reader", 2, [][]string{{}}},
+			{"carol", 2, [][]string{{}}},
 		} {
-			caller := w.password(c.user)
+			caller := r.as(c.user)
 			if got := pages(caller, c.size); !slices.EqualFunc(got, c.pages, slices.Equal[[]string]) {
 				t.Errorf("%s, pages of %d = %v, want %v", c.user, c.size, got, c.pages)
 			}

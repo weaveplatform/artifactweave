@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
@@ -54,14 +55,35 @@ func TestUnitNewRefusesMissingDepsAndDoesNoIO(t *testing.T) {
 	}
 }
 
+// heldFiles is evidence files whose every path holds content with the
+// digest "d1".
+type heldFiles struct{ artifactsapi.EvidenceFiles }
+
+func (heldFiles) CurrentDigests(_ context.Context, _ string, paths []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, p := range paths {
+		out[p] = "d1"
+	}
+	return out, nil
+}
+
+// oneVersion is a package index in which every file belongs to app 1.0.
+type oneVersion struct{ artifactsapi.PackageIndex }
+
+func (oneVersion) VersionsOfFile(context.Context, string, string) ([]artifactsapi.IndexVersion, error) {
+	return []artifactsapi.IndexVersion{{Package: artifactsapi.IndexPackage{Name: "app"}, Version: "1.0"}}, nil
+}
+
 // TestUnitModuleBindsItsStoreAndAccess: the published reader reads the
-// module's store as the caller in the context, and the authority asks the
-// access contracts the module was given.
+// module's store as the caller in the context, over the evidence files and
+// the package index the module was given, and the authority asks the
+// access contracts the module was given. Without evidence files the
+// reader shows no record, and without a package index it names no subject.
 func TestUnitModuleBindsItsStoreAndAccess(t *testing.T) {
 	st := evinmem.New(memtx.New())
 	asked := 0
 	m, err := New(Deps{
-		Store: st, Repositories: localRepositories{},
+		Store: st, Repositories: localRepositories{}, Files: heldFiles{}, Packages: oneVersion{},
 		Access: accessapi.API{
 			Authenticator: &accessapitest.Authenticator{},
 			Authorizer: &accessapitest.Authorizer{DecideFunc: func(context.Context, accessapi.Subject, bool) (accessapi.Decider, error) {
@@ -75,18 +97,79 @@ func TestUnitModuleBindsItsStoreAndAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := st.EvidenceRecords().Create(t.Context(), evidenceapi.Evidence{
-		ID: "ev", Subject: evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, Repository: "libs-local", Path: "a.bin"},
+		ID: "ev", Subject: evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, Repository: "libs-local", Path: "a.bin", SHA256: "d1"},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	admin := accessapi.WithCaller(t.Context(), kernel.Principal{Name: "admin"}, &accessapitest.Decider{Admin: true})
-	if e, err := m.API().Reader.ByID(admin, "ev", false); err != nil || e.ID != "ev" {
+	if e, err := m.API().Reader.ByID(admin, "ev", false); err != nil || e.ID != "ev" || e.Subject.Name != "app" || e.Subject.Version != "1.0" {
 		t.Fatalf("the reader over the module's store = %+v, %v", e, err)
+	}
+	unnamed, err := New(Deps{Store: st, Repositories: localRepositories{}, Files: heldFiles{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e, err := unnamed.API().Reader.ByID(admin, "ev", false); err != nil || e.Subject.Name != "" || e.Subject.Version != "" {
+		t.Fatalf("the reader of a module without a package index = %+v, %v", e, err)
+	}
+	fileless, err := New(Deps{Store: st, Repositories: localRepositories{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fileless.API().Reader.ByID(admin, "ev", false); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("the reader of a module without evidence files = %v, want not found", err)
+	}
+	if n, err := fileless.API().Reader.Count(admin, evidenceapi.Query{}); err != nil || n != 0 {
+		t.Fatalf("the reader of a module without evidence files counts %d, %v", n, err)
 	}
 	// The current evaluation holds nothing, whatever the request's decider.
 	err = m.Authority().AllowCurrent(admin, accessapi.ResourceArtifact,
 		accessapi.Repo{Key: "libs-local", Class: "local"}, "a.bin", authority.Read)
 	if !errors.Is(err, kernel.ErrForbidden) || asked != 1 {
 		t.Fatalf("AllowCurrent = %v after %d evaluations, want forbidden after one", err, asked)
+	}
+}
+
+// nothingFiles is evidence files that cannot be called.
+type nothingFiles struct{ artifactsapi.EvidenceFiles }
+
+// nothingLeads and nothingBuilds are likewise the two ports a prepare asks.
+type nothingLeads struct{ artifactsapi.LeadFiles }
+
+type nothingBuilds struct{ artifactsapi.BuildSubjects }
+
+// nothingKeys is likewise trusted keys that cannot be called.
+type nothingKeys struct{ accessapi.TrustedKeys }
+
+// TestUnitModuleServesWritesOnlyOverFiles: the operations that store a file
+// are served where the module was given the evidence files and nowhere
+// else, with the node's role, the clock and the trusted keys it was given;
+// without trusted keys the judge has none, never a nil contract it would
+// call.
+func TestUnitModuleServesWritesOnlyOverFiles(t *testing.T) {
+	base := Deps{Store: nothingStore{}, Repositories: nothingRepositories{}}
+	m, err := New(base)
+	if err != nil || m.HTTP().Service != nil {
+		t.Fatalf("a module without files serves writes: %+v, %v", m.HTTP().Service, err)
+	}
+	at := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	withFiles := base
+	withFiles.Files, withFiles.EdgeRole, withFiles.Now = nothingFiles{}, true, func() time.Time { return at }
+	m, err = New(withFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := m.HTTP().Service
+	if svc == nil || svc.Files == nil || !svc.EdgeRole || !svc.Now().Equal(at) || svc.Judge.Keys != nil || svc.Reader == nil ||
+		svc.Leads != nil || svc.Builds != nil {
+		t.Fatalf("the service over files = %+v", svc)
+	}
+	withFiles.Leads, withFiles.Builds = nothingLeads{}, nothingBuilds{}
+	if m, err = New(withFiles); err != nil || m.HTTP().Service.Leads != (nothingLeads{}) || m.HTTP().Service.Builds != (nothingBuilds{}) {
+		t.Fatalf("the service of a module with lead files and build subjects has neither: %v", err)
+	}
+	withFiles.Access.TrustedKeys = nothingKeys{}
+	if m, err = New(withFiles); err != nil || m.HTTP().Service.Judge.Keys == nil {
+		t.Fatalf("the judge of a module with trusted keys has none: %v", err)
 	}
 }

@@ -52,6 +52,11 @@ func (i *previewIndex) Version(_ context.Context, v artifactsapi.IndexVersion, _
 	return v, nil
 }
 
+// VersionsOfFile completes the contract; no archive selection reads it.
+func (i *previewIndex) VersionsOfFile(context.Context, string, string) ([]artifactsapi.IndexVersion, error) {
+	return nil, nil
+}
+
 func (i *previewIndex) Files(_ context.Context, v artifactsapi.IndexVersion, _ map[string][]string, p kernel.Page) ([]artifactsapi.IndexFile, string, error) {
 	i.filePages = append(i.filePages, p.After)
 	items := i.files[v.ID]

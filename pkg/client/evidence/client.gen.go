@@ -6,6 +6,7 @@ package evidence
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
@@ -146,10 +147,10 @@ type EvidenceView struct {
 	// Attachments Optional within this object. Files attached to the evidence; empty when there are none, and at most one.
 	Attachments *[]AttachmentView `json:"attachments,omitempty"`
 
-	// CreatedAt Optional within this object. Time the evidence was created, as the signed statement gives it; RFC 3339.
+	// CreatedAt Optional within this object. Server-owned. Time the server stored the evidence; RFC 3339. The statement's own `createdAt` is a claim that stays in the document.
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 
-	// CreatedBy Optional within this object. Name of the user or server that created the evidence, as the signed statement gives it.
+	// CreatedBy Optional within this object. Server-owned. Name of the user who posted the evidence. The statement's own `createdBy` is a claim that stays in the document.
 	CreatedBy *string `json:"created_by,omitempty"`
 
 	// Id Optional within this object. Server-owned. Identifier of the evidence, 64 hexadecimal characters.
@@ -206,7 +207,7 @@ type EvidenceView struct {
 	// Uri Optional within this object. Server-owned. Repository key and path of the evidence document.
 	Uri *string `json:"uri,omitempty"`
 
-	// Verified Optional within this object. Server-owned. Whether the signature was verified against trust an administrator configured when the evidence was created.
+	// Verified Optional within this object. Server-owned. Whether the signature was verified against trust an administrator configured when the evidence was created. Evidence whose signature does not verify is stored and returned with `false`.
 	Verified *bool `json:"verified,omitempty"`
 }
 
@@ -224,8 +225,8 @@ type PrepareEvidenceRequest struct {
 	// Markdown Optional within this object. A Markdown rendering of the predicate, stored in the statement.
 	Markdown *string `json:"markdown,omitempty"`
 
-	// Predicate Required within this object. The predicate, a JSON object holding the claims.
-	Predicate map[string]any `json:"predicate"`
+	// Predicate Required within this object. The predicate, a JSON object holding the claims. It is written into the statement as sent, without its insignificant white space.
+	Predicate json.RawMessage `json:"predicate"`
 
 	// PredicateType Required within this object. The predicate type, a URI such as `https://slsa.dev/provenance/v1`.
 	PredicateType string `json:"predicate_type"`
@@ -251,10 +252,10 @@ type PreparedEvidence struct {
 	// DssePayloadType Optional within this object. The `payloadType` of the envelope to post, `application/vnd.in-toto+json`.
 	DssePayloadType *string `json:"dsse_payload_type,omitempty"`
 
-	// PostUrl Optional within this object. Root-relative URL to post the signed envelope to; a subject route, or an entity route with its scope as a query.
+	// PostUrl Optional within this object. Root-relative URL to post the signed envelope to. It is the subject route of the file the statement is about, in the repository that stores it, with the request's `provider_id` as the query `providerId`.
 	PostUrl *string `json:"post_url,omitempty"`
 
-	// PreAuthenticationEncoding Optional within this object. The DSSE pre-authentication encoding of the payload, the exact bytes to sign. Present only when the request sets `include_pae=true`.
+	// PreAuthenticationEncoding Optional within this object. The DSSE pre-authentication encoding of the payload, the exact bytes to sign, base64-encoded. Present only when the request sets `include_pae=true`.
 	PreAuthenticationEncoding *string `json:"pre_authentication_encoding,omitempty"`
 }
 
@@ -287,7 +288,7 @@ type SubjectInput struct {
 	// BuildNumber Optional within this object. Build number; required when `subject_type` is `build`.
 	BuildNumber *string `json:"build_number,omitempty"`
 
-	// BuildTimestamp Optional within this object. Build start time in milliseconds, digits only; allowed when `subject_type` is `build`. Omitted selects the latest run of the build number.
+	// BuildTimestamp Optional within this object. Build start time, digits only; allowed when `subject_type` is `build`. Up to ten digits are seconds and select the latest run started in that second; more are milliseconds. Omitted selects the latest run of the build number.
 	BuildTimestamp *string `json:"build_timestamp,omitempty"`
 
 	// EntityId Optional within this object. Entity identifier; required when `subject_type` is `entity`. For a type that is not reserved it is one segment of the characters `[-_.A-Za-z0-9]`.
@@ -347,7 +348,7 @@ type TooManyRequests = ErrorResponse
 
 // GetEvidenceByIdParams defines parameters for GetEvidenceById.
 type GetEvidenceByIdParams struct {
-	// Include Optional query parameter. Comma-separated additional members to return, `predicates` and `signatures`.
+	// Include Optional query parameter. Comma-separated additional members to return, `predicates` and `signatures`. Any other value answers 400.
 	Include *string `form:"include,omitempty" json:"include,omitempty"`
 
 	// IncludeRevoked Optional query parameter. Whether a revoked record is returned. Defaults to `false`. A value that is not a boolean answers 400.
@@ -359,20 +360,23 @@ type SearchEvidenceParams struct {
 	// RepositoryKey Optional query parameter. Key of the subject's repository. A search without it answers 400.
 	RepositoryKey *string `form:"repository_key,omitempty" json:"repository_key,omitempty"`
 
-	// Path Optional query parameter. Path of the subject within the repository.
+	// Path Optional query parameter. Folder of the subject within the repository; only subjects directly in it match. Empty or `.` is the repository's root.
 	Path *string `form:"path,omitempty" json:"path,omitempty"`
 
-	// Name Optional query parameter. File name of the subject.
+	// Name Optional query parameter. File name of the subject, in any folder.
 	Name *string `form:"name,omitempty" json:"name,omitempty"`
 
 	// Sha256 Optional query parameter. SHA-256 of the subject, in hexadecimal.
 	Sha256 *string `form:"sha256,omitempty" json:"sha256,omitempty"`
 
-	// Limit Optional query parameter. Most records to return.
+	// Limit Optional query parameter. Most records to return. Defaults to 100, which 0 also means; a larger value than 1000 means 1000. A negative value or one that is not a number answers 400.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Offset Optional query parameter. Number of records to skip.
+	// Offset Optional query parameter. Number of records the caller is shown to skip. Defaults to 0. A negative value or one that is not a number answers 400.
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// Include Optional query parameter. Comma-separated additional members to return, `predicates` and `signatures`. Any other value answers 400.
+	Include *string `form:"include,omitempty" json:"include,omitempty"`
 
 	// IncludeRevoked Optional query parameter. Whether revoked evidence is returned too. Defaults to `false`. A value that is not a boolean answers 400.
 	IncludeRevoked *bool `form:"include_revoked,omitempty" json:"include_revoked,omitempty"`
@@ -471,32 +475,32 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/config (the `GetEvidenceServiceConfig` operationId).
 	GetEvidenceServiceConfig(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetEvidenceById Get evidence by id (not implemented)
+	// GetEvidenceById Get evidence by id
 	//
-	// Not implemented; answers 501. It would return one evidence record by its identifier.
+	// Returns one evidence record by its identifier, with the name and version of its subject where they are known. An identifier that names no evidence, evidence about a subject the caller may not read, evidence about content that has since been overwritten and, unless `include_revoked` is `true`, revoked evidence all answer the same 404, so an identifier does not disclose that evidence exists.
 	//
 	// Corresponds with GET /api/v1/evidence-by-id/{id} (the `GetEvidenceById` operationId).
 	GetEvidenceById(ctx context.Context, id string, params *GetEvidenceByIdParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SearchEvidence Search evidence (not implemented)
+	// SearchEvidence Search evidence
 	//
-	// Not implemented; answers 501. It would return one page of the evidence records that match the subject filters.
+	// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual repository and a remote repository answer an empty list. `path` and `name` each narrow the search on their own, and together name one file.
 	//
 	// Corresponds with GET /api/v1/evidence-search (the `SearchEvidence` operationId).
 	SearchEvidence(ctx context.Context, params *SearchEvidenceParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PrepareEvidenceWithBody Prepare evidence (not implemented)
+	// PrepareEvidenceWithBody Prepare evidence
 	//
-	// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /api/v1/evidence/prepare (the `PrepareEvidence` operationId).
 	PrepareEvidenceWithBody(ctx context.Context, params *PrepareEvidenceParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PrepareEvidence Prepare evidence (not implemented)
+	// PrepareEvidence Prepare evidence
 	//
-	// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -528,9 +532,9 @@ func (c *Client) GetEvidenceServiceConfig(ctx context.Context, reqEditors ...Req
 	return c.Client.Do(req)
 }
 
-// GetEvidenceById Get evidence by id (not implemented)
+// GetEvidenceById Get evidence by id
 //
-// Not implemented; answers 501. It would return one evidence record by its identifier.
+// Returns one evidence record by its identifier, with the name and version of its subject where they are known. An identifier that names no evidence, evidence about a subject the caller may not read, evidence about content that has since been overwritten and, unless `include_revoked` is `true`, revoked evidence all answer the same 404, so an identifier does not disclose that evidence exists.
 //
 // Corresponds with GET /api/v1/evidence-by-id/{id} (the `GetEvidenceById` operationId).
 func (c *Client) GetEvidenceById(ctx context.Context, id string, params *GetEvidenceByIdParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -545,9 +549,9 @@ func (c *Client) GetEvidenceById(ctx context.Context, id string, params *GetEvid
 	return c.Client.Do(req)
 }
 
-// SearchEvidence Search evidence (not implemented)
+// SearchEvidence Search evidence
 //
-// Not implemented; answers 501. It would return one page of the evidence records that match the subject filters.
+// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual repository and a remote repository answer an empty list. `path` and `name` each narrow the search on their own, and together name one file.
 //
 // Corresponds with GET /api/v1/evidence-search (the `SearchEvidence` operationId).
 func (c *Client) SearchEvidence(ctx context.Context, params *SearchEvidenceParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -562,9 +566,9 @@ func (c *Client) SearchEvidence(ctx context.Context, params *SearchEvidenceParam
 	return c.Client.Do(req)
 }
 
-// PrepareEvidenceWithBody Prepare evidence (not implemented)
+// PrepareEvidenceWithBody Prepare evidence
 //
-// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 //
 // Takes any type of body and a specified content type.
 //
@@ -581,9 +585,9 @@ func (c *Client) PrepareEvidenceWithBody(ctx context.Context, params *PrepareEvi
 	return c.Client.Do(req)
 }
 
-// PrepareEvidence Prepare evidence (not implemented)
+// PrepareEvidence Prepare evidence
 //
-// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -817,6 +821,18 @@ func NewSearchEvidenceRequest(server string, params *SearchEvidenceParams) (*htt
 
 		}
 
+		if params.Include != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include", *params.Include, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.IncludeRevoked != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_revoked", *params.IncludeRevoked, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
@@ -990,36 +1006,36 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/config (the `GetEvidenceServiceConfig` operationId).
 	GetEvidenceServiceConfigWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetEvidenceServiceConfigResponse, error)
 
-	// GetEvidenceByIdWithResponse Get evidence by id (not implemented)
+	// GetEvidenceByIdWithResponse Get evidence by id
 	//
-	// Not implemented; answers 501. It would return one evidence record by its identifier.
+	// Returns one evidence record by its identifier, with the name and version of its subject where they are known. An identifier that names no evidence, evidence about a subject the caller may not read, evidence about content that has since been overwritten and, unless `include_revoked` is `true`, revoked evidence all answer the same 404, so an identifier does not disclose that evidence exists.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/evidence-by-id/{id} (the `GetEvidenceById` operationId).
 	GetEvidenceByIdWithResponse(ctx context.Context, id string, params *GetEvidenceByIdParams, reqEditors ...RequestEditorFn) (*GetEvidenceByIdResponse, error)
 
-	// SearchEvidenceWithResponse Search evidence (not implemented)
+	// SearchEvidenceWithResponse Search evidence
 	//
-	// Not implemented; answers 501. It would return one page of the evidence records that match the subject filters.
+	// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual repository and a remote repository answer an empty list. `path` and `name` each narrow the search on their own, and together name one file.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/evidence-search (the `SearchEvidence` operationId).
 	SearchEvidenceWithResponse(ctx context.Context, params *SearchEvidenceParams, reqEditors ...RequestEditorFn) (*SearchEvidenceResponse, error)
 
-	// PrepareEvidenceWithBodyWithResponse Prepare evidence (not implemented)
+	// PrepareEvidenceWithBodyWithResponse Prepare evidence
 	//
-	// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/evidence/prepare (the `PrepareEvidence` operationId).
 	PrepareEvidenceWithBodyWithResponse(ctx context.Context, params *PrepareEvidenceParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PrepareEvidenceResponse, error)
 
-	// PrepareEvidenceWithResponse Prepare evidence (not implemented)
+	// PrepareEvidenceWithResponse Prepare evidence
 	//
-	// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -1058,7 +1074,7 @@ type GetEvidenceServiceConfigResponse struct {
 		// EvidenceFileSizeLimitMb Required within this object. Largest evidence request body accepted, in mebibytes.
 		EvidenceFileSizeLimitMb int `json:"evidence_file_size_limit_mb"`
 
-		// ExternalEvidenceCollectionSupported Required within this object. Whether a client may upload evidence that another system collected. `false` while evidence cannot be created.
+		// ExternalEvidenceCollectionSupported Required within this object. Whether a client may upload evidence that another system collected; `true` where evidence can be created.
 		ExternalEvidenceCollectionSupported bool `json:"external_evidence_collection_supported"`
 
 		// IsSaas Required within this object. Whether the service is a hosted one; always `false`.
@@ -1081,7 +1097,7 @@ func (r GetEvidenceServiceConfigResponse) GetJSON200() *struct {
 	// EvidenceFileSizeLimitMb Required within this object. Largest evidence request body accepted, in mebibytes.
 	EvidenceFileSizeLimitMb int `json:"evidence_file_size_limit_mb"`
 
-	// ExternalEvidenceCollectionSupported Required within this object. Whether a client may upload evidence that another system collected. `false` while evidence cannot be created.
+	// ExternalEvidenceCollectionSupported Required within this object. Whether a client may upload evidence that another system collected; `true` where evidence can be created.
 	ExternalEvidenceCollectionSupported bool `json:"external_evidence_collection_supported"`
 
 	// IsSaas Required within this object. Whether the service is a hosted one; always `false`.
@@ -1161,8 +1177,6 @@ type GetEvidenceByIdResponse struct {
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -1194,11 +1208,6 @@ func (r GetEvidenceByIdResponse) GetJSON404() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetEvidenceByIdResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetEvidenceByIdResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -1235,6 +1244,11 @@ func (r GetEvidenceByIdResponse) ContentType() string {
 	return ""
 }
 
+// SearchEvidenceResponse200Headers the declared response headers of an HTTP 200 response for SearchEvidence
+type SearchEvidenceResponse200Headers struct {
+	Link *string
+}
+
 // SearchEvidenceResponse429Headers the declared response headers of an HTTP 429 response for SearchEvidence
 type SearchEvidenceResponse429Headers struct {
 	RateLimit       *string
@@ -1260,10 +1274,10 @@ type SearchEvidenceResponse struct {
 	JSON401 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *SearchEvidenceResponse200Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *SearchEvidenceResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -1288,11 +1302,6 @@ func (r SearchEvidenceResponse) GetJSON401() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r SearchEvidenceResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r SearchEvidenceResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -1360,8 +1369,6 @@ type PrepareEvidenceResponse struct {
 	JSON413 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -1403,11 +1410,6 @@ func (r PrepareEvidenceResponse) GetJSON413() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r PrepareEvidenceResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r PrepareEvidenceResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -1525,9 +1527,9 @@ func (c *ClientWithResponses) GetEvidenceServiceConfigWithResponse(ctx context.C
 	return ParseGetEvidenceServiceConfigResponse(rsp)
 }
 
-// GetEvidenceByIdWithResponse Get evidence by id (not implemented)
+// GetEvidenceByIdWithResponse Get evidence by id
 //
-// Not implemented; answers 501. It would return one evidence record by its identifier.
+// Returns one evidence record by its identifier, with the name and version of its subject where they are known. An identifier that names no evidence, evidence about a subject the caller may not read, evidence about content that has since been overwritten and, unless `include_revoked` is `true`, revoked evidence all answer the same 404, so an identifier does not disclose that evidence exists.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -1540,9 +1542,9 @@ func (c *ClientWithResponses) GetEvidenceByIdWithResponse(ctx context.Context, i
 	return ParseGetEvidenceByIdResponse(rsp)
 }
 
-// SearchEvidenceWithResponse Search evidence (not implemented)
+// SearchEvidenceWithResponse Search evidence
 //
-// Not implemented; answers 501. It would return one page of the evidence records that match the subject filters.
+// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual repository and a remote repository answer an empty list. `path` and `name` each narrow the search on their own, and together name one file.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -1555,9 +1557,9 @@ func (c *ClientWithResponses) SearchEvidenceWithResponse(ctx context.Context, pa
 	return ParseSearchEvidenceResponse(rsp)
 }
 
-// PrepareEvidenceWithBodyWithResponse Prepare evidence (not implemented)
+// PrepareEvidenceWithBodyWithResponse Prepare evidence
 //
-// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -1570,9 +1572,9 @@ func (c *ClientWithResponses) PrepareEvidenceWithBodyWithResponse(ctx context.Co
 	return ParsePrepareEvidenceResponse(rsp)
 }
 
-// PrepareEvidenceWithResponse Prepare evidence (not implemented)
+// PrepareEvidenceWithResponse Prepare evidence
 //
-// Not implemented; answers 501. It would return the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. It stores nothing.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, or a build run, which stands for its stored build-info document. The statement names that file's `sha256`, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist. `release_bundle`, `application_version` and `entity` subjects are refused with 400.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -1619,7 +1621,7 @@ func ParseGetEvidenceServiceConfigResponse(rsp *http.Response) (*GetEvidenceServ
 			// EvidenceFileSizeLimitMb Required within this object. Largest evidence request body accepted, in mebibytes.
 			EvidenceFileSizeLimitMb int `json:"evidence_file_size_limit_mb"`
 
-			// ExternalEvidenceCollectionSupported Required within this object. Whether a client may upload evidence that another system collected. `false` while evidence cannot be created.
+			// ExternalEvidenceCollectionSupported Required within this object. Whether a client may upload evidence that another system collected; `true` where evidence can be created.
 			ExternalEvidenceCollectionSupported bool `json:"external_evidence_collection_supported"`
 
 			// IsSaas Required within this object. Whether the service is a hosted one; always `false`.
@@ -1756,13 +1758,6 @@ func ParseGetEvidenceByIdResponse(rsp *http.Response) (*GetEvidenceByIdResponse,
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -1868,13 +1863,6 @@ func ParseSearchEvidenceResponse(rsp *http.Response) (*SearchEvidenceResponse, e
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -1885,6 +1873,16 @@ func ParseSearchEvidenceResponse(rsp *http.Response) (*SearchEvidenceResponse, e
 	}
 
 	switch {
+	case rsp.StatusCode == 200:
+		var headers SearchEvidenceResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
+		response.Headers200 = &headers
 	case rsp.StatusCode == 429:
 		var headers SearchEvidenceResponse429Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
@@ -2000,13 +1998,6 @@ func ParsePrepareEvidenceResponse(rsp *http.Response) (*PrepareEvidenceResponse,
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

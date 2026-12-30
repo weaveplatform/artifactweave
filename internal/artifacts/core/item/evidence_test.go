@@ -4,16 +4,19 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/generic"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
@@ -923,5 +926,116 @@ func TestUnitEvidenceSubject(t *testing.T) {
 	}
 	if _, err := w.svc.LocateEvidenceSubject(ctx, virt, "pkg/fed.bin"); !errors.Is(err, kernel.ErrNotFound) {
 		t.Errorf("a file of a deleted member: %v, want kernel.ErrNotFound", err)
+	}
+}
+
+// relocking is a store whose GetByID answers from byID, in turn, before
+// the store's own answer: what a lock by id finds when another transaction
+// deleted or replaced the item after the read by path.
+type relocking struct {
+	*inmem.Store
+	byID *[]func(model.Item) (model.Item, error)
+}
+
+func (r relocking) Items() port.ItemStore { return relockingItems{r.Store.Items(), r.byID} }
+
+type relockingItems struct {
+	port.ItemStore
+	byID *[]func(model.Item) (model.Item, error)
+}
+
+func (r relockingItems) GetByID(ctx context.Context, id int64) (model.Item, error) {
+	it, err := r.ItemStore.GetByID(ctx, id)
+	if err != nil || len(*r.byID) == 0 {
+		return it, err
+	}
+	next := (*r.byID)[0]
+	*r.byID = (*r.byID)[1:]
+	return next(it)
+}
+
+// TestUnitLockEvidenceSubject: the lock gives the subject Subject gives,
+// refuses what Subject refuses, and reads the path again when the row it
+// locked is no longer the file at that path.
+func TestUnitLockEvidenceSubject(t *testing.T) {
+	ctx := t.Context()
+	w, _ := evidenceWorld(t)
+	up := w.addRepo(repo.Config{Key: "up", Class: repo.Remote, URL: "https://up.example"})
+	virt := w.addRepo(repo.Config{Key: "virt", Class: repo.Virtual, Repositories: []string{"libs"}})
+	it := w.must("pkg/app.bin", "content")
+	want := artapi.EvidenceSubject{
+		Repository: "libs", Class: repo.Local, Path: "pkg/app.bin", SHA256: it.Actual.SHA256, Size: it.Size,
+	}
+	if got, err := w.svc.LockEvidenceSubject(ctx, w.loc, "/pkg/app.bin"); err != nil || got != want {
+		t.Errorf("lock = %+v, %v; want %+v", got, err, want)
+	}
+	for _, tc := range []struct {
+		name string
+		c    repo.Config
+		path string
+		want error
+	}{
+		{"a missing file", w.loc, "pkg/none.bin", kernel.ErrNotFound},
+		{"a folder", w.loc, "pkg", kernel.ErrInvalid},
+		{"an evidence file", w.loc, ".evidence/aa/doc.json", kernel.ErrInvalid},
+		{"no path", w.loc, "", kernel.ErrInvalid},
+		{"a remote repository", up, "pkg/app.bin", kernel.ErrInvalid},
+		{"a virtual repository", virt, "pkg/app.bin", kernel.ErrInvalid},
+	} {
+		if _, err := w.svc.LockEvidenceSubject(ctx, tc.c, tc.path); !errors.Is(err, tc.want) {
+			t.Errorf("lock of %s: %v, want %v", tc.name, err, tc.want)
+		}
+	}
+
+	gone := func(model.Item) (model.Item, error) { return model.Item{}, kernel.ErrNotFound }
+	moved := func(it model.Item) (model.Item, error) { it.Name = "other.bin"; return it, nil }
+	folder := func(it model.Item) (model.Item, error) { it.Folder = true; return it, nil }
+	var script []func(model.Item) (model.Item, error)
+	w.svc.Store = relocking{w.db, &script}
+	// Each kind of stale row is passed over and the path read again.
+	script = []func(model.Item) (model.Item, error){gone, moved}
+	if got, err := w.svc.LockEvidenceSubject(ctx, w.loc, "pkg/app.bin"); err != nil || got != want {
+		t.Errorf("lock after two stale rows = %+v, %v; want %+v", got, err, want)
+	}
+	script = []func(model.Item) (model.Item, error){folder, gone, moved}
+	if _, err := w.svc.LockEvidenceSubject(ctx, w.loc, "pkg/app.bin"); !errors.Is(err, kernel.ErrConflict) {
+		t.Errorf("lock of a file that keeps changing: %v, want kernel.ErrConflict", err)
+	}
+	script = []func(model.Item) (model.Item, error){func(model.Item) (model.Item, error) { return model.Item{}, errBoom }}
+	if _, err := w.svc.LockEvidenceSubject(ctx, w.loc, "pkg/app.bin"); !errors.Is(err, errBoom) {
+		t.Errorf("lock over a failing store: %v", err)
+	}
+	w.svc.Store = faulty{w.db, "get"}
+	if _, err := w.svc.LockEvidenceSubject(ctx, w.loc, "pkg/app.bin"); !errors.Is(err, errBoom) {
+		t.Errorf("lock over a store that cannot read the path: %v", err)
+	}
+}
+
+// TestUnitCurrentEvidenceDigests: each path that holds a file gives the
+// file's SHA-256 under the spelling asked; a missing path, a folder, an
+// evidence file and no path give no entry; and only a local or federated
+// repository is read.
+func TestUnitCurrentEvidenceDigests(t *testing.T) {
+	ctx := t.Context()
+	w, _ := evidenceWorld(t)
+	up := w.addRepo(repo.Config{Key: "up", Class: repo.Remote, URL: "https://up.example"})
+	app := w.must("pkg/app.bin", "content")
+	other := w.must("pkg/other.bin", "other content")
+	got, err := w.svc.CurrentEvidenceDigests(ctx, w.loc, []string{
+		"pkg/app.bin", "/pkg/other.bin", "pkg/app.bin", "pkg/none.bin", "pkg", ".evidence/aa/doc.json", "",
+	})
+	want := map[string]string{"pkg/app.bin": app.Actual.SHA256, "/pkg/other.bin": other.Actual.SHA256}
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("digests = %v, %v; want %v", got, err, want)
+	}
+	if got, err := w.svc.CurrentEvidenceDigests(ctx, w.loc, nil); err != nil || len(got) != 0 {
+		t.Errorf("digests of no path = %v, %v", got, err)
+	}
+	if _, err := w.svc.CurrentEvidenceDigests(ctx, up, []string{"pkg/app.bin"}); !errors.Is(err, kernel.ErrInvalid) {
+		t.Errorf("digests in a remote repository: %v, want kernel.ErrInvalid", err)
+	}
+	w.svc.Store = faulty{w.db, "get"}
+	if _, err := w.svc.CurrentEvidenceDigests(ctx, w.loc, []string{"pkg/app.bin"}); !errors.Is(err, errBoom) {
+		t.Errorf("digests over a store that cannot read: %v", err)
 	}
 }
