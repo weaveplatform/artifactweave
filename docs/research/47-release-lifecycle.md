@@ -399,8 +399,17 @@ Terraform: `artifactory_release_bundle_v2`, `artifactory_release_bundle_v2_promo
 
 | # | Decision |
 |---|---|
-| 1 | P24 serves the release bundle queries over GraphQL as well as REST |
-| 2 | Distribution to edges, both export families and import are built from the documented and client facts, each answer marked **[I]** |
-| 3 | Both export and import families are built, on one archive engine |
-| 4 | No qualification record: each task carries its proof in CI |
-| 5 | Captured behaviour is followed as seen: unenforced stage order, protection of promoted files, the storing repository's refusals, and stages and environments as one record |
+| 73 | P24 serves the release bundle queries over GraphQL as well as REST |
+| 74 | Distribution to edges, both export families and import are built from the documented and client facts, each answer marked **[I]** |
+| 75 | Both export and import families are built, on one archive engine |
+| 76 | No qualification record: each task carries its proof in CI |
+| 77 | A promotion record omits `xray_retrieval_status` until P26; `promotion_authorization_type: app_trust_authorized_promotion` is refused with 400 naming P25 |
+| 78 | A path supplied by two sources is resolved as captured: the later-deployed file by default, 400 and a FAILED version with `conflict_resolution=manual` |
+| 79 | Promoting, rolling back and deleting a promotion need Read and Create on the release bundle, and deploy permission on each target path |
+| 80 | A version delete that carries distribution rules removes the version from the matching edges and keeps the source's version **[I]** |
+| 81 | A deleted version is kept for the trash can's retention period, then purged **[I]** |
+| 82 | The five Distribution v1 key operations decision 0023 gave to P24 are not planned |
+
+The numbers continue the owner decisions of earlier phases. Captured behaviour is followed
+as seen: unenforced stage order, protection of promoted files, the storing repository's
+refusals, and stages and environments as one record.
