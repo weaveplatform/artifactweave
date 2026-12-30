@@ -23,8 +23,9 @@
 //
 // Service, with Create, BySubject, Search, ByID, Documents, Revoke and
 // Prepare, which returns the statement to sign and the create route to
-// post it to; and CreateForEntity, ByEntity and RevokeForEntity. A refusal a client caused is an *apierror.Error with the status and the
-// text to answer; any other error is a fault of the server.
+// post it to; and CreateForEntity, ByEntity and RevokeForEntity. A refusal
+// a client caused is an *apierror.Error with the status and the text to
+// answer; any other error is a fault of the server.
 // ErrNotPropagated, the 503 of a revocation that was not written.
 //
 // # Invariants
@@ -98,8 +99,8 @@
 //     every reason the caller is not shown a record.
 //   - A prepare writes nothing. Its subject is one stored file: the
 //     artifact, the package version's lead file or the build run's
-//     document; or a free entity, whose placeholder need not be there. The caller needs Read on it, and a file the caller may
-//     not read is answered exactly as one that does not exist, whatever
+//     document; or a free entity, whose placeholder need not be there. The
+//     caller needs Read on it, and a file the caller may not read is answered exactly as one that does not exist, whatever
 //     else the request carries.
 //   - A prepared statement passes the create's own reading of a statement
 //     (attest.ParseStatement), or the prepare is refused: what is returned
@@ -124,7 +125,8 @@
 // and the documents of found records. EVD-05 (#2773): revoke, and
 // reactivation by a create. EVD-03 (#2771): prepare, for artifacts,
 // packages and builds; release bundles and application versions are refused
-// by name. EVD-06 (#2774): entities, and the package a file leads. SIG-04 (#2768): a bundle's verdict comes from the
+// by name. EVD-06 (#2774): entities, and the package a file leads. SIG-04
+// (#2768): a bundle's verdict comes from the
 // judge, by trust root and signer rule or by trusted key.
 //
 // # Testing
