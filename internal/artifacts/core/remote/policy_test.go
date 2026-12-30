@@ -19,6 +19,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream/fakeupstream"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream/upstreamtest"
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
@@ -579,5 +580,37 @@ func TestUnitFreshIsTheReadRule(t *testing.T) {
 		if got := remote.Fresh(tc.c, tc.e, now); got != tc.fresh {
 			t.Errorf("%s: fresh %v, want %v", tc.name, got, tc.fresh)
 		}
+	}
+}
+
+// TestUnitPolicyReadsEvidenceAsAnItem: a cache-only read of an evidence
+// file answers the item the server wrote, though it has no retrieval
+// entry and the request takes it for metadata, and a file the cache does
+// not hold is not found; neither reaches the upstream (P23 LIFE-01b,
+// #2783).
+func TestUnitPolicyReadsEvidenceAsAnItem(t *testing.T) {
+	w := policyFixture(t)
+	const doc = ".evidence/aa/bb/slsa-1.json"
+	if err := w.p.Items.PutEvidence(t.Context(), w.c, artapi.EvidenceFile{
+		Path: doc, Content: []byte(`{"evidence":true}`), CreatedBy: "server",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	permit := w.permit
+	permit.Intent, permit.UpstreamNetworkAllowed = source.RetrievalIntentCacheOnly, false
+	for _, kind := range []source.ResourceKind{source.ResourceKindArtifact, source.ResourceKindMetadata} {
+		q := w.request(doc, kind)
+		q.CacheOnly = true
+		result, err := w.p.Read(t.Context(), q, permit)
+		if err != nil || result.Item == nil || w.bytes(result) != `{"evidence":true}` {
+			t.Errorf("a cache-only read of the evidence file as kind %d: %+v, %v", kind, result, err)
+		}
+		q.Resource.Path = ".evidence/aa/bb/none.json"
+		if _, err := w.p.Read(t.Context(), q, permit); !errors.Is(err, kernel.ErrNotFound) {
+			t.Errorf("a cache-only read of an evidence file the cache lacks, as kind %d: %v", kind, err)
+		}
+	}
+	if n := w.up.Count("", ""); n != 0 {
+		t.Errorf("the reads sent %d requests upstream: %v", n, w.up.Requests())
 	}
 }

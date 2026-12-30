@@ -114,7 +114,7 @@ func (r Resolver) stored(
 	}
 	readable := func(path string) bool {
 		// The server's own evidence files are no package's.
-		if c.Class != repo.Remote && api.IsEvidencePath(path) {
+		if api.IsEvidencePath(path) {
 			return false
 		}
 		return d.Allows(accessapi.ResourceArtifact, target, path, accessapi.ActionRead)

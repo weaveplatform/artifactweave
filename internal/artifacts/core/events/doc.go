@@ -30,7 +30,9 @@
 // artifacts/api.EvidenceFileChanged and under no artifact or property topic
 // (evidence.go, P23 LIFE-01 #2780): EmitArtifact turns every such event
 // into that one, so no webhook or worker hears of a file no client
-// uploaded. One a federated member made publishes nothing.
+// uploaded. One a federated member made publishes nothing. LIFE-01b
+// (#2783) makes the same true of the files below a remote repository's
+// cache's .evidence folder.
 //
 // # Invariants
 //

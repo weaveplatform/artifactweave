@@ -364,3 +364,64 @@ func TestUnitPullFetchRecordsItsVerifiedReceiptBeforeFinalFence(t *testing.T) {
 		t.Fatal("failed worker completed its receipt checkpoint", err)
 	}
 }
+
+// TestUnitPullLeavesTheEvidenceFolderAlone: the evidence folder of a
+// remote repository's cache is the server's own, so a pull neither offers
+// the source's files below it for fetching nor offers a cached file below
+// it for removal when the source lacks it; a selection that names the
+// folder outright selects nothing (P23 LIFE-01b, #2783).
+func TestUnitPullLeavesTheEvidenceFolderAlone(t *testing.T) {
+	w := fixture(t)
+	for _, selection := range []api.PullSelection{{}, {Root: ".evidence"}, {Include: ".evidence/**"}} {
+		w.peer.entries = []pull.Entry{file(".evidence/aa/bb/doc.json"), file("a")}
+		repository := binding(t, w, selection)
+		items, _, err := w.source.Items(t.Context(), repository, selection, kernel.Page{})
+		if err != nil {
+			t.Fatalf("items of %+v: %v", selection, err)
+		}
+		for _, it := range items {
+			if api.IsEvidencePath(it.Path) {
+				t.Errorf("the selection %+v offers %s for fetching", selection, it.Path)
+			}
+		}
+		if selection == (api.PullSelection{}) && (len(items) != 1 || items[0].Path != "a") {
+			t.Errorf("the whole repository offers %+v, want only a", items)
+		}
+	}
+
+	// A cached file below the folder with a retrieval entry, as a cache
+	// filled before the folder was reserved may hold.
+	selected := selectedFile(t, w)
+	retainedFile(t, w, selected)
+	const below = ".evidence/aa/bb/doc.json"
+	it, err := w.db.Items().Put(t.Context(), model.Item{
+		RepoKey: "remote", Cached: true, Path: ".evidence/aa/bb", Name: "doc.json", Size: selected.Size, Actual: selected.Actual,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := w.db.RemoteCache().Begin(t.Context(), model.RemoteCacheKey{RepoKey: "remote", Path: below, SettingsRevision: "current-options"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = w.db.RemoteCache().Put(t.Context(), token, model.RemoteCacheEntry{
+		Kind: model.RemoteUnique, ItemID: it.ID, Blob: blob.Blob{Size: selected.Size, Checksums: selected.Actual},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, selection := range []api.PullSelection{{}, {Root: ".evidence"}} {
+		repository := binding(t, w, selection)
+		candidates, _, err := w.source.CachedItems(t.Context(), repository, selection, kernel.Page{})
+		if err != nil {
+			t.Fatalf("cached items of %+v: %v", selection, err)
+		}
+		for _, c := range candidates {
+			if api.IsEvidencePath(c.Path) {
+				t.Errorf("the selection %+v offers %s for removal", selection, c.Path)
+			}
+		}
+		if selection.Root == "" && (len(candidates) != 1 || candidates[0].Path != "a") {
+			t.Errorf("the whole cache offers %+v, want only a", candidates)
+		}
+	}
+}

@@ -801,9 +801,10 @@ paths:
     get:
       description: Returns one page of the evidence of a repository's files, newest first, narrowed by the
         subject filters. Only evidence about a subject the caller may read, and about the content the subject's
-        path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual
-        repository and a remote repository answer an empty list. `path` and `name` each narrow the search on
-        their own, and together name one file.
+        path holds now, is returned or counted by `offset`. A repository that does not exist and a virtual
+        repository answer an empty list. A remote repository's evidence is that of the files in its cache,
+        under the repository's key or its cache's (`<key>-cache`). `path` and `name` each narrow the search
+        on their own, and together name one file.
       operationId: searchEvidence
       parameters:
         - description: Optional query parameter. Key of the subject's repository. A search without it answers 400.
@@ -991,7 +992,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The selector has fewer than three segments, or the repository is a remote one.
+          description: The selector has fewer than three segments.
         "401":
           content:
             application/json:
@@ -1029,8 +1030,9 @@ paths:
       description: Returns the evidence of the file at a repository path, newest first, for the file's content as
         it is now. Evidence of content that has since been overwritten is not returned. A path with no file, or
         with no evidence, answers an empty list. Through a virtual repository the answer is that of the first
-        local or federated member that holds the file, and an empty list when none does or the caller may not
-        read the file there. A remote repository answers an empty list.
+        member that holds the file, and an empty list when none does or the caller may not read the file
+        there. A remote repository's file is the one in its cache, under the repository's key or its cache's
+        (`<key>-cache`); a file it has not cached answers an empty list, and nothing is fetched.
       operationId: getEvidenceBySubject
       parameters:
         - description: Required path parameter. Repository key and path of the subject, joined by `/`; it spans
@@ -1086,8 +1088,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller lacks Read on the path in a local or federated repository, whether or not a file
-            is there.
+          description: The caller lacks Read on the path in a local, federated or remote repository, whether or not
+            a file is there.
         "404":
           content:
             application/json:
@@ -1109,8 +1111,10 @@ paths:
         The statement names exactly one subject, whose `sha256` digest is the file's. The signature is checked
         against the trusted key whose alias is the signature's `keyid`; a document whose signature does not
         verify is stored with `verified` `false`, not refused. A Sigstore bundle is stored with `verified`
-        `false`. Through a virtual repository the evidence is stored in the first local or federated member
-        that holds the file. The caller needs Read and Annotate on the subject's path, and Read on an
+        `false`. Through a virtual repository the evidence is stored in the first member that holds the file.
+        A remote repository's file is the one in its cache, named by the repository's key or its cache's
+        (`<key>-cache`), and the evidence is stored in that cache. A file not yet cached is not fetched and
+        answers 404. The caller needs Read and Annotate on the subject's path, and Read on an
         attachment. An attachment is copied, so it outlives the file it was read from. A document the subject
         holds revoked, byte for byte, is reactivated instead. It is judged again, keeps its identifier, creation time and
         stored attachment, and the request's attachment is not read.
@@ -1148,9 +1152,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The path names no file evidence can be attached to, such as a folder or a file only a remote
-            repository holds; the document is malformed or of the type `oci.bundle`; the statement's subject
-            digest is not the file's; or an attachment is not a file the caller can read with the digest given.
+          description: The path names no file evidence can be attached to, such as a folder; the document is
+            malformed or of the type `oci.bundle`; the statement's subject digest is not the file's; or an
+            attachment is not a file the caller can read with the digest given.
         "401":
           content:
             application/json:

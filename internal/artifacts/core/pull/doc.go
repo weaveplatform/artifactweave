@@ -58,4 +58,10 @@
 // snapshot alone does not complete a logical run.
 //
 // Runtime and NativePeer moved here from the module root (DRIFT-03d).
+//
+// P23 LIFE-01b (#2783): a path below .evidence is in no selection. The
+// cache's evidence folder is the server's own, so the source's files there
+// are not fetched into it, a cached file there that the source lacks is no
+// candidate for removal, and Remove keeps the evidence about a file it
+// removes (item.Target.KeepEvidence), as every removal a cache makes does.
 package pull

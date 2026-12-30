@@ -230,7 +230,8 @@ func (s selectionState) selected(ctx context.Context, repository api.PullReposit
 		}
 		path = mapped
 	}
-	if selection.Root != "" && path != selection.Root && !strings.HasPrefix(path, selection.Root+"/") ||
+	if api.IsEvidencePath(path) ||
+		selection.Root != "" && path != selection.Root && !strings.HasPrefix(path, selection.Root+"/") ||
 		!s.include.Match(path) || s.exclude != nil && s.exclude.Match(path) ||
 		!repo.PatternsOf(s.request.Repo).Accepts(path, false) {
 		return api.PullItem{}, false, nil

@@ -126,6 +126,13 @@ clock are explicit implementation choices [I] for #216/P19. Raw upstream metadat
 derived views and package-index hooks remain separate. Native remote-format exits are
 recorded per adapter in the [P9 sign-off](../../testing/phase9-signoff.md).
 
+P23 ([#2783](https://github.com/weaveplatform/artifactweave/issues/2783)) keeps evidence
+about cached files in the cache, below `.evidence/`. That folder is the server's: it is
+never read from the upstream, never fetched or removed by pull replication, and passed
+over by the unused cleanup. What the cache removes on its own keeps the evidence about
+it; a client's deletion of the path, or of the repository, removes it [I]
+([research 46](../46-evidence.md), "Remote repository" rows).
+
 ## Registry authentication implementation checkpoint (#623)
 
 The [registry client](../../implementation/remote-registry-authentication.md) now provides

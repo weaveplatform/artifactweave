@@ -144,7 +144,8 @@
 // into a local or federated repository other than artifactory-edge-uploads
 // is a 403.
 // P23 FND-03 (#2763) reserves the folder .evidence at the root of a local or
-// federated repository (evidence.go). EvidenceGate refuses a client's write
+// federated repository (evidence.go), and LIFE-01b (#2783) at the root of
+// a remote repository's cache. EvidenceGate refuses a client's write
 // to it with 7.x's 403, asked wherever EdgeGate is and again of every path a
 // write chooses for itself: an archive's entries, a transfer's planned
 // destinations, the path a format admits, a worker's modifiedRepoPath, a
@@ -199,6 +200,16 @@
 // and only in a repository that has an evidence folder; a move takes it
 // only when the whole folder went. And underive removes a file's evidence
 // with the file, for good.
+// P23 LIFE-01b (#2783) reserves the folder in a remote repository's cache
+// too (ReservesEvidence), and the port's reads and writes take the cache
+// as a remote repository's files. What the cache removes on its own keeps
+// the evidence (KeepEvidence): the unused clean-up, which also passes the
+// folder's files over since by age they are always unused, removeFiles
+// and underive on a cached file, and a refetch, which is an overwrite.
+// A client's delete removes it as in a local repository, with no trash
+// can; and a delete of a cache path that holds no item still removes the
+// evidence that names it or a path below it (removeEvidenceAt), because
+// an evicted file's path is the only name its evidence has left.
 //
 // # Testing
 //
@@ -252,4 +263,8 @@
 //     TestUnitFolderDeleteTakesEvidenceBelow and
 //     TestUnitFolderMoveTakesEvidenceBelow, evidence about paths that hold
 //     no file, by whole path segments; TestUnitShareEvidence.
+//   - evidence_cache_test.go: TestUnitCacheKeepsEvidence, every removal a
+//     cache makes on its own; TestUnitCacheDeletionTakesEvidence, a
+//     client's delete of a cached file, an evicted path and a folder, and
+//     its store failures; TestUnitCopyFromCacheCarriesEvidence.
 package item

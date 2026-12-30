@@ -406,7 +406,9 @@ func MetadataContext(ctx context.Context, q source.Request) (context.Context, co
 }
 
 func (p *Policy) cachedOnly(ctx context.Context, q source.Request) (source.Result, error) {
-	if p.kind(q) == model.RemoteMetadata {
+	// An evidence file is an item with no retrieval entry, whatever kind
+	// the request or the format takes its path for.
+	if p.kind(q) == model.RemoteMetadata && !artapi.IsEvidencePath(q.Resource.Path) {
 		// Cache-only reads deliberately do not resolve credentials or DNS. Retained
 		// raw metadata is separate from locally generated package indexes.
 		variant := p.CacheKey(q, "").Variant

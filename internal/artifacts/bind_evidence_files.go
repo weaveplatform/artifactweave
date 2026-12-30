@@ -2,6 +2,7 @@ package artifacts
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 )
 
@@ -29,8 +31,17 @@ func EvidenceFilesOver(st Store, blobs blob.Store, formats format.Registry, keys
 	return evidenceFiles{store: st, items: &item.Service{Store: st, Blobs: blobs, Formats: formats, Keys: keys}}
 }
 
+// repository returns the repository a caller names by key. A remote one
+// may be named by its cache's key too (repo.ResolveKey): the two are one
+// repository, and everything the port returns names it by its own key.
 func (e evidenceFiles) repository(ctx context.Context, key string) (repo.Config, error) {
 	c, err := e.store.Repos().Get(ctx, key)
+	if stored, cached := repo.ResolveKey(key); cached && errors.Is(err, kernel.ErrNotFound) {
+		if c, err = e.store.Repos().Get(ctx, stored); err == nil && c.Class != repo.Remote {
+			// Only a remote repository has a cache to name.
+			err = kernel.ErrNotFound
+		}
+	}
 	if err != nil {
 		return repo.Config{}, fmt.Errorf("evidence repository %s: %w", key, err)
 	}

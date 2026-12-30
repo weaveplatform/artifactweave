@@ -125,4 +125,16 @@
 // folder that was already there; TestAccEvidenceDockerTagDeletedAfterOverwrite,
 // another layer set and a list replaced by an image, with a restore and a
 // clean; and TestAccEvidenceDockerTagPrefix.
+//
+// cached_test.go (LIFE-01b, #2783) puts the remote repository in front of
+// a scripted upstream that counts its requests, and runs the cache's
+// unused clean-up by hand on a clock of its own:
+// TestAccEvidenceCachedCreateAndRead, a caller who is no administrator,
+// under both of the repository's keys and through a virtual repository,
+// with no request to the upstream; TestAccEvidenceCachedOutlivesContent, a
+// clean-up and a refetch; TestAccEvidenceCachedMaintenance, zap, expiry,
+// Maven's unique snapshot clean-up and the unused clean-up;
+// TestAccEvidenceCachedDeletion, a cached file, an evicted path, a folder
+// with both, and the repository; TestAccEvidenceCachedNeverFetched; and
+// TestAccEvidenceCachedCopy.
 package evidence

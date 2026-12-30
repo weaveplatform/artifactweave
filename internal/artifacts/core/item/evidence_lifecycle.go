@@ -103,6 +103,34 @@ func (s *Service) removeEvidenceBelow(ctx context.Context, t Target, folder stri
 	return nil
 }
 
+// removeEvidenceAt removes the evidence about a path of a cache that holds
+// no item, and about every path below it, and reports whether there was
+// any. A cache evicts a file and keeps its evidence (KeepEvidence), so the
+// path of an evicted file is the only name a client has for that
+// evidence: a delete of the path that found no item still removes it,
+// or nothing ever could. A local repository's delete of a missing path
+// stays not found: there a file's evidence goes with the file.
+func (s *Service) removeEvidenceAt(ctx context.Context, t Target, full string, at time.Time) (bool, error) {
+	if !t.Cached || t.KeepEvidence || full == "" {
+		return false, nil
+	}
+	holds, err := s.holdsEvidence(ctx, t.Repo, t.Cached)
+	if err != nil || !holds {
+		return false, err
+	}
+	subjects, err := s.Store.Items().PropertyValuesBelow(
+		ctx, t.Repo.Key, t.Cached, artapi.EvidenceSubjectProperty, full)
+	if err != nil {
+		return false, fmt.Errorf("item: evidence below %s:%s: %w", t.Repo.Key, full, err)
+	}
+	for _, subject := range subjects {
+		if err := s.dropEvidence(ctx, t, artapi.EvidenceSubjectFolder(subject), nil, at); err != nil {
+			return false, err
+		}
+	}
+	return len(subjects) > 0, nil
+}
+
 // dropEvidenceOf removes the evidence of each file among subjects.
 func (s *Service) dropEvidenceOf(
 	ctx context.Context, t Target, subjects []model.Item, keep *trashing, at time.Time,

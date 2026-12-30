@@ -108,8 +108,18 @@ func subjectType(t target) evidenceapi.SubjectType {
 
 // repository reads the repository key names; an unknown one is 7.x's 404,
 // for every caller.
+// repository is the repository a request names, or the 404 for a key no
+// repository has. A remote repository answers to its cache's key too
+// ("<key>-cache", repo.ResolveKey), as its files do everywhere else; the
+// configuration returned carries its own key, which is the one records,
+// paths and permissions use.
 func (s *Service) repository(ctx context.Context, key string) (repo.Config, error) {
 	c, err := s.Repositories.Get(ctx, key)
+	if stored, cached := repo.ResolveKey(key); cached && errors.Is(err, kernel.ErrNotFound) {
+		if c, err = s.Repositories.Get(ctx, stored); err == nil && c.Class != repo.Remote {
+			return repo.Config{}, repositoryNotFound(key)
+		}
+	}
 	if errors.Is(err, kernel.ErrNotFound) {
 		return repo.Config{}, repositoryNotFound(key)
 	}

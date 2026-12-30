@@ -484,7 +484,7 @@ type ClientInterface interface {
 
 	// SearchEvidence Search evidence
 	//
-	// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual repository and a remote repository answer an empty list. `path` and `name` each narrow the search on their own, and together name one file.
+	// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist and a virtual repository answer an empty list. A remote repository's evidence is that of the files in its cache, under the repository's key or its cache's (`<key>-cache`). `path` and `name` each narrow the search on their own, and together name one file.
 	//
 	// Corresponds with GET /api/v1/evidence-search (the `SearchEvidence` operationId).
 	SearchEvidence(ctx context.Context, params *SearchEvidenceParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -551,7 +551,7 @@ func (c *Client) GetEvidenceById(ctx context.Context, id string, params *GetEvid
 
 // SearchEvidence Search evidence
 //
-// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual repository and a remote repository answer an empty list. `path` and `name` each narrow the search on their own, and together name one file.
+// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist and a virtual repository answer an empty list. A remote repository's evidence is that of the files in its cache, under the repository's key or its cache's (`<key>-cache`). `path` and `name` each narrow the search on their own, and together name one file.
 //
 // Corresponds with GET /api/v1/evidence-search (the `SearchEvidence` operationId).
 func (c *Client) SearchEvidence(ctx context.Context, params *SearchEvidenceParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1017,7 +1017,7 @@ type ClientWithResponsesInterface interface {
 
 	// SearchEvidenceWithResponse Search evidence
 	//
-	// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual repository and a remote repository answer an empty list. `path` and `name` each narrow the search on their own, and together name one file.
+	// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist and a virtual repository answer an empty list. A remote repository's evidence is that of the files in its cache, under the repository's key or its cache's (`<key>-cache`). `path` and `name` each narrow the search on their own, and together name one file.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -1544,7 +1544,7 @@ func (c *ClientWithResponses) GetEvidenceByIdWithResponse(ctx context.Context, i
 
 // SearchEvidenceWithResponse Search evidence
 //
-// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist, a virtual repository and a remote repository answer an empty list. `path` and `name` each narrow the search on their own, and together name one file.
+// Returns one page of the evidence of a repository's files, newest first, narrowed by the subject filters. Only evidence about a subject the caller may read, and about the content the subject's path holds now, is returned or counted by `offset`. A repository that does not exist and a virtual repository answer an empty list. A remote repository's evidence is that of the files in its cache, under the repository's key or its cache's (`<key>-cache`). `path` and `name` each narrow the search on their own, and together name one file.
 //
 // Returns a wrapper object for the known response body format(s).
 //

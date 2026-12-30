@@ -1256,8 +1256,14 @@ func (s *Service) remove(
 			return err
 		}
 		removed, err := s.affected(ctx, t, full)
-		if errors.Is(err, kernel.ErrNotFound) && invalidated > 0 {
-			return nil
+		if errors.Is(err, kernel.ErrNotFound) {
+			evidence, err := s.removeEvidenceAt(ctx, t, full, now)
+			if err != nil {
+				return err
+			}
+			if invalidated > 0 || evidence {
+				return nil
+			}
 		}
 		if err != nil {
 			return err

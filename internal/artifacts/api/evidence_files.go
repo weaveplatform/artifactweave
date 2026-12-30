@@ -11,7 +11,8 @@ import (
 )
 
 // EvidenceFolder is the folder at the root of a local or federated
-// repository that the server keeps its evidence files in. Clients read it
+// repository, and of a remote repository's cache, that the server keeps
+// its evidence files in. Clients read it
 // with the ordinary path permissions; no client request writes, moves or
 // deletes it, and no search finds it. Only this folder at the root is
 // reserved: libs/.evidence is an ordinary path, and so is .Evidence.
@@ -46,8 +47,10 @@ func EvidenceSubjectFolder(subjectPath string) string {
 // EvidenceSubject is a stored file evidence can be about, as
 // EvidenceFiles.Subject and Locate find it.
 type EvidenceSubject struct {
-	// Repository is the local or federated repository that holds the
-	// file: for Locate, the member of the virtual repository asked.
+	// Repository is the local, federated or remote repository that holds
+	// the file, a remote one in its cache: for Locate, the member of the
+	// virtual repository asked. A remote repository is named by its own
+	// key, also when the caller named its cache.
 	Repository string
 	Class      repo.Class
 	// Path is repository-relative, without a leading slash.
@@ -89,23 +92,25 @@ type EvidenceFile struct {
 // not see a file no client uploaded; they do report to the ItemFeed, so
 // the other members of a federated repository receive the file.
 //
-// A repository that does not exist is kernel.ErrNotFound; one that is
-// neither local nor federated is kernel.ErrInvalid, except where Locate
-// resolves a virtual one. For Put, Open, SetProperties, Delete and
+// A repository that does not exist is kernel.ErrNotFound; a virtual one
+// is kernel.ErrInvalid, except where Locate resolves it. A remote
+// repository's files are those of its cache, and it may be named by its
+// key or by its cache's ("<key>-cache"). No call fetches from an upstream:
+// a file the cache does not hold is missing, and an evidence file is an
+// item of the cache with no retrieval state. For Put, Open, SetProperties, Delete and
 // DeleteFolder a path outside EvidenceFolder is kernel.ErrInvalid.
 type EvidenceFiles interface {
 	// Subject returns the file at path of the repository. Nothing at path
 	// is kernel.ErrNotFound; a folder there, and a path inside
 	// EvidenceFolder, are kernel.ErrInvalid.
 	Subject(ctx context.Context, repository, path string) (EvidenceSubject, error)
-	// Locate is Subject, but resolves a virtual repository to the local or
-	// federated member that holds the file.
+	// Locate is Subject, but resolves a virtual repository to the member
+	// that holds the file.
 	//
 	// The members are asked in the storage API's order, nested virtual
-	// repositories included, and the first local or federated member with
-	// a file at path gives the answer. A file only a remote member's
-	// cache holds is kernel.ErrInvalid; a file no member holds is
-	// kernel.ErrNotFound.
+	// repositories included, and the first member with a file at path
+	// gives the answer, a remote member from its cache. A file no member
+	// holds is kernel.ErrNotFound.
 	Locate(ctx context.Context, repository, path string) (EvidenceSubject, error)
 	// LockSubject is Subject, and holds the subject item's row lock until the
 	// transaction in ctx ends. An overwrite of the file waits for that

@@ -362,10 +362,12 @@ func TestUnitEvidenceFilesFeedAndEvents(t *testing.T) {
 }
 
 // TestAccEvidenceFilesLocate: the subject of evidence asked for through a
-// virtual repository is the file in the first local or federated member
-// that holds it, where the evidence module then checks the caller and
-// keeps the evidence. A file that only a remote repository's cache holds
-// is refused, not missing; Subject does not resolve a virtual repository.
+// virtual repository is the file in the first member that holds it, the
+// local and federated members before the caches of the remote ones, where
+// the evidence module then checks the caller and keeps the evidence. A
+// remote repository answers to its key and to its cache's, and is named
+// by its own (#2783, LIFE-01b); Subject does not resolve a virtual
+// repository.
 func TestAccEvidenceFilesLocate(t *testing.T) {
 	for name, open := range evidenceStores {
 		t.Run(name, func(t *testing.T) {
@@ -400,7 +402,7 @@ func TestAccEvidenceFilesLocate(t *testing.T) {
 			deploy("fed", false, "pkg/both.bin", "fed")
 			inFed := deploy("fed", false, "pkg/fed.bin", "fed-only")
 			deploy("up", true, "pkg/both.bin", "up")
-			deploy("up", true, "pkg/cached.bin", "cached")
+			inUp := deploy("up", true, "pkg/cached.bin", "cached")
 			files := m.API().EvidenceFiles
 
 			for _, tc := range []struct {
@@ -411,6 +413,9 @@ func TestAccEvidenceFilesLocate(t *testing.T) {
 				{"virt", "/pkg/fed.bin", inFed},
 				{"libs", "pkg/both.bin", inLibs},
 				{"fed", "pkg/fed.bin", inFed},
+				{"virt", "pkg/cached.bin", inUp},
+				{"up", "pkg/cached.bin", inUp},
+				{"up-cache", "pkg/cached.bin", inUp},
 			} {
 				got, err := files.Locate(ctx, tc.repository, tc.path)
 				if err != nil || got != tc.want {
@@ -428,11 +433,13 @@ func TestAccEvidenceFilesLocate(t *testing.T) {
 				repository, path string
 				want             error
 			}{
-				{"a file only a remote's cache holds", "virt", "pkg/cached.bin", kernel.ErrInvalid},
 				{"a file no member holds", "virt", "pkg/none.bin", kernel.ErrNotFound},
+				{"a file the remote has not cached", "up", "pkg/fed.bin", kernel.ErrNotFound},
+				{"the cache of a repository that is not remote", "libs-cache", "pkg/both.bin", kernel.ErrNotFound},
+				{"the cache of no repository", "nowhere-cache", "pkg/both.bin", kernel.ErrNotFound},
 				{"a folder", "virt", "pkg", kernel.ErrInvalid},
 				{"an evidence path", "virt", ".evidence/aa/doc.json", kernel.ErrInvalid},
-				{"a remote repository", "up", "pkg/cached.bin", kernel.ErrInvalid},
+				{"an evidence path of a cache", "up-cache", ".evidence/aa/doc.json", kernel.ErrInvalid},
 			} {
 				if _, err := files.Locate(ctx, tc.repository, tc.path); !errors.Is(err, tc.want) {
 					t.Errorf("Locate of %s: %v, want %v", tc.name, err, tc.want)
@@ -454,6 +461,15 @@ func TestAccEvidenceFilesLocate(t *testing.T) {
 			}
 			if got, err := files.LockSubject(ctx, "libs", "pkg/both.bin"); err != nil || got != inLibs {
 				t.Errorf("LockSubject(libs) = %+v, %v; want %+v", got, err, inLibs)
+			}
+			if err := st.Tx(ctx, func(ctx context.Context) error {
+				got, err := files.LockSubject(ctx, "up-cache", "pkg/cached.bin")
+				if err != nil || got != inUp {
+					t.Errorf("LockSubject(up-cache) = %+v, %v; want %+v", got, err, inUp)
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
 			}
 			for _, tc := range []struct {
 				repository, path string
@@ -480,10 +496,69 @@ func TestAccEvidenceFilesLocate(t *testing.T) {
 				digests["pkg/fed.bin"] != sha256Hex("fed-only, overwritten") {
 				t.Errorf("CurrentDigests(fed) after an overwrite = %v, %v", digests, err)
 			}
-			for key, want := range map[string]error{"virt": kernel.ErrInvalid, "up": kernel.ErrInvalid, "nowhere": kernel.ErrNotFound} {
+			for key, want := range map[string]error{"virt": kernel.ErrInvalid, "nowhere": kernel.ErrNotFound} {
 				if _, err := files.CurrentDigests(ctx, key, []string{"pkg/both.bin"}); !errors.Is(err, want) {
 					t.Errorf("CurrentDigests(%s): %v, want %v", key, err, want)
 				}
+			}
+			for _, key := range []string{"up", "up-cache"} {
+				digests, err := files.CurrentDigests(ctx, key, []string{"pkg/cached.bin", "pkg/fed.bin"})
+				if want := map[string]string{"pkg/cached.bin": inUp.SHA256}; err != nil || !maps.Equal(digests, want) {
+					t.Errorf("CurrentDigests(%s) = %v, %v; want %v", key, digests, err, want)
+				}
+			}
+
+			// An evidence file of a remote repository is an item of its
+			// cache, under either key, with no retrieval state.
+			const doc = ".evidence/aa/bb/doc.json"
+			if err := files.Put(ctx, artifactsapi.EvidenceFile{
+				Repository: "up-cache", Path: doc, Content: []byte("evidence"),
+				Properties: map[string][]string{artifactsapi.EvidenceSubjectProperty: {"pkg/cached.bin"}}, CreatedBy: "server",
+			}); err != nil {
+				t.Fatal(err)
+			}
+			stored, err := st.Items().Get(ctx, "up", true, doc)
+			if err != nil || stored.Folder || stored.Actual.SHA256 != sha256Hex("evidence") {
+				t.Fatalf("the evidence file in the cache: %+v, %v", stored, err)
+			}
+			if _, err := st.Items().Get(ctx, "up", false, doc); !errors.Is(err, kernel.ErrNotFound) {
+				t.Errorf("the evidence file outside the cache: %v, want none", err)
+			}
+			if entries, _, err := st.RemoteCache().List(ctx, "up", doc, kernel.Page{Limit: 10}); err != nil || len(entries) != 0 {
+				t.Errorf("the evidence file has %d retrieval entries, %v; want none", len(entries), err)
+			}
+			if err := files.Put(ctx, artifactsapi.EvidenceFile{Repository: "up", Path: doc, Content: []byte("other")}); !errors.Is(err, kernel.ErrConflict) {
+				t.Errorf("a second Put at the path: %v, want kernel.ErrConflict", err)
+			}
+			rc, err := files.Open(ctx, "up", doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := io.ReadAll(rc)
+			_ = rc.Close()
+			if err != nil || string(got) != "evidence" {
+				t.Errorf("the content read back: %q, %v", got, err)
+			}
+			if err := files.SetProperties(ctx, "up", doc, map[string][]string{"evidence.revocation": {"now"}}); err != nil {
+				t.Fatal(err)
+			}
+			info, err := files.File(ctx, "up-cache", doc)
+			if err != nil || info.Repository != "up" || info.SHA256 != sha256Hex("evidence") ||
+				!slices.Equal(info.Properties["evidence.revocation"], []string{"now"}) ||
+				!slices.Equal(info.Properties[artifactsapi.EvidenceSubjectProperty], []string{"pkg/cached.bin"}) {
+				t.Errorf("File = %+v, %v", info, err)
+			}
+			if err := files.Delete(ctx, "up", doc); err != nil {
+				t.Fatal(err)
+			}
+			if err := files.DeleteFolder(ctx, "up-cache", ".evidence"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := st.Items().Get(ctx, "up", true, ".evidence"); !errors.Is(err, kernel.ErrNotFound) {
+				t.Errorf("the cache's evidence folder after its removal: %v, want none", err)
+			}
+			if refs := evidenceRefs(t, st, "evidence"); refs != 0 {
+				t.Errorf("the removed evidence file keeps %d references", refs)
 			}
 		})
 	}

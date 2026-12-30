@@ -9,11 +9,11 @@ import (
 )
 
 // IsEvidenceFile reports whether it is a file of the evidence folder the
-// server keeps to itself. An item that is not cached belongs to a local or
-// federated repository, the two classes that reserve the folder, so the
-// path decides without the repository's configuration.
+// server keeps to itself. Every repository that stores items reserves the
+// folder, a local or federated one in its own items and a remote one in
+// its cache, so the path decides without the repository's configuration.
 func IsEvidenceFile(it model.Item) bool {
-	return !it.Folder && !it.Cached && api.IsEvidencePath(it.FullPath())
+	return !it.Folder && api.IsEvidencePath(it.FullPath())
 }
 
 // EmitEvidenceFile stages api.EvidenceFileChanged for the evidence file at

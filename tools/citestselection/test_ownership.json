@@ -677,6 +677,7 @@
     ],
     "test/server/evidence": [
       "archive_test.go",
+      "cached_test.go",
       "docker_test.go",
       "evidence_test.go",
       "file_events_test.go",

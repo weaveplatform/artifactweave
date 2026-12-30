@@ -41,6 +41,7 @@ func (s *Service) Authorize(ctx context.Context, q Request) (*Authority, error) 
 }
 
 func (s *Service) authorize(ctx context.Context, q Request, bind bool) (*Authority, error) {
+	q = ownEvidence(q)
 	if err := authorize(q); err != nil {
 		return nil, err
 	}

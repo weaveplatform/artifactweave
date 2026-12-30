@@ -734,12 +734,16 @@ func TestUnitEvidenceFileInfo(t *testing.T) {
 		got.CreatedBy != "server" || got.Content != nil || !slices.Equal(got.Properties["evidence.verdict"], []string{docVerdict}) {
 		t.Errorf("the file is %+v", got)
 	}
-	remote := repo.Config{Key: "up", Class: repo.Remote}
+	virtual := repo.Config{Key: "virt", Class: repo.Virtual}
 	for name, read := range map[string]func() error{
-		"nothing at the path":   func() error { _, err := w.svc.EvidenceFileInfo(ctx, w.loc, e.doc+".gone"); return err },
-		"a folder":              func() error { _, err := w.svc.EvidenceFileInfo(ctx, w.loc, e.folder); return err },
-		"outside the folder":    func() error { _, err := w.svc.EvidenceFileInfo(ctx, w.loc, "app/a.jar"); return err },
-		"a remote repository":   func() error { _, err := w.svc.EvidenceFileInfo(ctx, remote, e.doc); return err },
+		"nothing at the path":  func() error { _, err := w.svc.EvidenceFileInfo(ctx, w.loc, e.doc+".gone"); return err },
+		"a folder":             func() error { _, err := w.svc.EvidenceFileInfo(ctx, w.loc, e.folder); return err },
+		"outside the folder":   func() error { _, err := w.svc.EvidenceFileInfo(ctx, w.loc, "app/a.jar"); return err },
+		"a virtual repository": func() error { _, err := w.svc.EvidenceFileInfo(ctx, virtual, e.doc); return err },
+		"a cache without it": func() error {
+			_, err := w.svc.EvidenceFileInfo(ctx, repo.Config{Key: "up", Class: repo.Remote}, e.doc)
+			return err
+		},
 		"the folder's own path": func() error { _, err := w.svc.EvidenceFileInfo(ctx, w.loc, artapi.EvidenceFolder); return err },
 	} {
 		if err := read(); !errors.Is(err, kernel.ErrNotFound) {
@@ -796,7 +800,8 @@ func TestUnitEvidenceFileEventsOfAMember(t *testing.T) {
 		t.Errorf("the server's removal published evidence files %q and topics %q", files, topics)
 	}
 	if !artifactevents.IsEvidenceFile(model.Item{RepoKey: "libs", Name: ".evidence/cc/doc.json"}) ||
-		artifactevents.IsEvidenceFile(model.Item{RepoKey: "up", Cached: true, Name: ".evidence/cc/doc.json"}) ||
+		!artifactevents.IsEvidenceFile(model.Item{RepoKey: "up", Cached: true, Name: ".evidence/cc/doc.json"}) ||
+		artifactevents.IsEvidenceFile(model.Item{RepoKey: "up", Cached: true, Name: "cc/doc.json"}) ||
 		artifactevents.IsEvidenceFile(model.Item{RepoKey: "libs", Name: ".evidence/cc", Folder: true}) {
 		t.Error("IsEvidenceFile misjudges a file, a cached file or a folder")
 	}

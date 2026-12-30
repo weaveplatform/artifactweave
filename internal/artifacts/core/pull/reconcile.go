@@ -16,8 +16,13 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
+// selects reports whether the selection covers path. A path of the
+// evidence folder is in no selection: the cache's is the server's own
+// (item.ReservesEvidence), so the source's is not fetched into it, and a
+// file there that the source lacks is not the cache's to remove.
 func (s selectionState) selects(path string, selection api.PullSelection) bool {
-	return (selection.Root == "" || path == selection.Root || strings.HasPrefix(path, selection.Root+"/")) &&
+	return !api.IsEvidencePath(path) &&
+		(selection.Root == "" || path == selection.Root || strings.HasPrefix(path, selection.Root+"/")) &&
 		s.include.Match(path) && (s.exclude == nil || !s.exclude.Match(path)) &&
 		repo.PatternsOf(s.request.Repo).Accepts(path, false)
 }
@@ -259,6 +264,10 @@ func (s Source) Remove(ctx context.Context, candidate api.PullCacheCandidate, pu
 		}
 		result, err := s.Content.Delete(ctx, item.Target{
 			Repo: state.request.Repo, Cached: true, Path: candidate.Path, ExactCache: true,
+			// The source no longer has the file. That is the cache
+			// following its upstream, not a client's deletion, so evidence
+			// about the file stays, hidden (P23 ruling R16).
+			KeepEvidence: true,
 			CheckCurrent: func(ctx context.Context, path string, folder bool, _ accessapi.Actions) error {
 				if folder {
 					return kernel.ErrForbidden

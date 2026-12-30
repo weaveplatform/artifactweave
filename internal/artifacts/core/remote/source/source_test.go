@@ -1103,3 +1103,54 @@ func TestUnitContentReadFailureStaysOnTheOwnedBody(t *testing.T) {
 		})
 	}
 }
+
+// TestUnitEvidencePathsReadTheCacheAlone: a read below the evidence folder
+// of a remote repository is a read of its cache, whatever the entry point
+// asked for: the upstream is never the backend, and the permit allows no
+// network. Every other path is read as before (P23 LIFE-01b, #2783).
+func TestUnitEvidencePathsReadTheCacheAlone(t *testing.T) {
+	upstream, cache := 0, 0
+	missing := false
+	s := &source.Service{
+		Resolve: identity,
+		HTTP: backend(func(_ context.Context, q source.Request, _ source.Permit) (source.Result, error) {
+			upstream++
+			return source.Result{Item: &artmodel.Item{RepoKey: "up", Name: q.Resource.Path, Cached: true}}, nil
+		}),
+		Cache: backend(func(_ context.Context, q source.Request, p source.Permit) (source.Result, error) {
+			cache++
+			if !q.CacheOnly || p.Intent != source.RetrievalIntentCacheOnly || p.UpstreamNetworkAllowed {
+				t.Errorf("the cache was asked with %+v and the permit %+v", q, p)
+			}
+			if missing {
+				return source.Result{}, kernel.ErrNotFound
+			}
+			return source.Result{Item: &artmodel.Item{RepoKey: "up", Name: q.Resource.Path, Cached: true}}, nil
+		}),
+	}
+	for _, p := range []string{".evidence/aa/bb/doc.json", ".evidence/doc.json"} {
+		q := request(t, "")
+		q.Resource.Path, q.Resource.EscapedPath = p, p
+		upstream, cache = 0, 0
+		got, err := s.Read(t.Context(), q)
+		if err != nil || got.Item == nil || upstream != 0 || cache != 1 {
+			t.Errorf("a read of %s: %+v, %v, with %d upstream and %d cache reads", p, got, err, upstream, cache)
+		}
+		if _, err := s.Authorize(t.Context(), q); err != nil || upstream != 0 {
+			t.Errorf("an authorisation of %s: %v, with %d upstream reads", p, err, upstream)
+		}
+		missing = true
+		if _, err := s.Read(t.Context(), q); !errors.Is(err, kernel.ErrNotFound) || upstream != 0 {
+			t.Errorf("a read of %s the cache does not hold: %v, with %d upstream reads", p, err, upstream)
+		}
+		missing = false
+	}
+	for _, p := range []string{"a.pkg", "libs/.evidence/doc.json", ".Evidence/doc.json"} {
+		q := request(t, "")
+		q.Resource.Path, q.Resource.EscapedPath = p, p
+		upstream, cache = 0, 0
+		if _, err := s.Read(t.Context(), q); err != nil || upstream != 1 || cache != 0 {
+			t.Errorf("a read of %s: %v, with %d upstream and %d cache reads", p, err, upstream, cache)
+		}
+	}
+}

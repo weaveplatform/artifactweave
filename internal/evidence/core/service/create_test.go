@@ -100,8 +100,12 @@ func TestUnitCreateVerdicts(t *testing.T) {
 func TestUnitCreateSubjects(t *testing.T) {
 	w := newWorld(t)
 	w.files.invalid["libs-local/org"] = true
-	w.files.invalid["virt/cached.bin"] = true
+	w.files.invalid["virt/dir"] = true
 	w.file("fed-local", "f.bin", "content")
+	w.file("up", "cached.bin", "content")
+	w.file("up", "other.bin", "content")
+	w.files.located["virt/other.bin"] = w.files.subjects["up/other.bin"]
+	remote := as("ray", grant{accessapi.ResourceArtifact, "up", "", create})
 	w.file("artifactory-build-info", "app/1-1.json", "content")
 	w.files.located["virt/gone.bin"] = artifactsapi.EvidenceSubject{Repository: "deleted", Path: "gone.bin", SHA256: sha("content")}
 	body := w.signed()
@@ -128,12 +132,17 @@ func TestUnitCreateSubjects(t *testing.T) {
 		{"anonymous", anonymous, "libs-local", subjectPath, 401, ""},
 		{"a missing file", alice(), "libs-local", "none.bin", 404, "File not found: libs-local/none.bin"},
 		{"a folder", alice(), "libs-local", "org", 400, "libs-local/org is not a file"},
-		{"a remote repository", alice(), "up", subjectPath, 400, "remote repository up"},
+		{"a remote repository, no rights", alice(), "up", "cached.bin", 403, "Forbidden"},
+		{"a remote repository's cache, no rights", alice(), "up-cache", "cached.bin", 403, "Forbidden"},
+		{"a file a remote repository has not cached", remote, "up", "none.bin", 404, "File not found: up/none.bin"},
+		{"the cache of a repository that is not remote", alice(), "libs-local-cache", subjectPath, 404, "Repository libs-local-cache not found"},
+		{"the cache of no repository", alice(), "nowhere-cache", subjectPath, 404, "Repository nowhere-cache not found"},
+		{"a virtual's cached file, no rights in the remote", alice(), "virt", "other.bin", 404, "File not found: virt/other.bin"},
 		{"a virtual's missing file", alice(), "virt", "none.bin", 404, "File not found: virt/none.bin"},
 		{"a virtual's unreadable file", nothing, "virt", subjectPath, 404, "File not found: virt/" + subjectPath},
 		{"a virtual's file, read without annotate", readOnly, "virt", subjectPath, 403, "Forbidden"},
 		{"a virtual's file, anonymous with nothing", anonymous, "virt", subjectPath, 404, "File not found"},
-		{"a virtual's cached file", alice(), "virt", "cached.bin", 400, "virt/cached.bin is not a file"},
+		{"a virtual's folder", alice(), "virt", "dir", 400, "virt/dir is not a file"},
 		{"a virtual's file in a member that is gone", alice(), "virt", "gone.bin", 404, "File not found: virt/gone.bin"},
 		{"a build document, artifact rights", artifactsOnly, "artifactory-build-info", "app/1-1.json", 403, "Forbidden"},
 	} {
@@ -152,6 +161,36 @@ func TestUnitCreateSubjects(t *testing.T) {
 	federated, err := w.create(fed, "fed-local", "f.bin", w.envelope(statement(sha("content"), ""), "signer", ""))
 	if err != nil || federated.Subject.Repository != "fed-local" {
 		t.Errorf("in a federated repository: %+v, %v", federated.Subject, err)
+	}
+	// A remote repository's cached file, named by the cache's key and
+	// through the virtual repository: the evidence is the remote's, under
+	// its own key (P23 decision 71, #2783).
+	cached, err := w.create(remote, "up-cache", "cached.bin", body)
+	if err != nil || cached.Subject.Repository != "up" || cached.Subject.Path != "cached.bin" {
+		t.Errorf("in a remote repository's cache: %+v, %v", cached.Subject, err)
+	}
+	viaCache, err := w.create(remote, "virt", "other.bin", body)
+	if err != nil || viaCache.Subject.Repository != "up" {
+		t.Errorf("a cached file through the virtual repository: %+v, %v", viaCache.Subject, err)
+	}
+	upReader := as("uma", grant{accessapi.ResourceArtifact, "up", "", read})
+	for _, key := range []string{"up", "up-cache"} {
+		got, err := w.svc.BySubject(upReader, key, "cached.bin", service.SubjectQuery{})
+		if err != nil || len(got) != 1 || got[0].ID != cached.ID {
+			t.Errorf("a read of %s/cached.bin: %+v, %v; want the evidence created there", key, got, err)
+		}
+	}
+	_, err = w.svc.BySubject(alice(), "up", "cached.bin", service.SubjectQuery{})
+	wantRefusal(t, "a read in a remote repository without rights", err, 403, "Forbidden")
+	if got, err := w.svc.BySubject(upReader, "up", "none.bin", service.SubjectQuery{}); err != nil || len(got) != 0 {
+		t.Errorf("a read of a file the remote has not cached: %+v, %v; want none", got, err)
+	}
+	// Revoked under the cache's key: the record is the remote's.
+	if err := w.svc.Revoke(as("rex", grant{accessapi.ResourceArtifact, "up", "", revoke}), "up-cache", "cached.bin", cached.Name); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.stored(cached.ID); got.RevokedAt.IsZero() || got.RevokedBy != "rex" {
+		t.Errorf("revoked in a remote repository: %+v", got)
 	}
 	// A build's document is judged, and recorded, as a build.
 	build, err := w.create(builder, "artifactory-build-info", "app/1-1.json", body)

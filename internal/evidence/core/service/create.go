@@ -63,8 +63,9 @@ func denied(p kernel.Principal) error {
 }
 
 // subjectError is the answer for a subject that EvidenceFiles did not
-// return: missing is 7.x's 404, and a folder, an evidence file and a file
-// only a remote repository's cache holds are 400 [I].
+// return: missing is 7.x's 404, and a folder and an evidence file are 400
+// [I]. A file a remote repository has not cached is missing: nothing is
+// fetched for it.
 func subjectError(err error, key, p string) error {
 	switch {
 	case errors.Is(err, kernel.ErrNotFound):
@@ -79,8 +80,10 @@ func subjectError(err error, key, p string) error {
 // createSubject finds the file a create is about and checks the caller's
 // right to attach evidence to it.
 //
-// In a local or federated repository the right is asked before the file is
-// looked up, so a refusal says nothing about whether the file exists. A
+// In a local, federated or remote repository the right is asked before the
+// file is looked up, so a refusal says nothing about whether the file
+// exists. A remote repository's file is the one in its cache, and the
+// right is asked on the remote repository (P23 decision 71). A
 // virtual repository is never asked itself: no permission target can name
 // one. Its member that holds the file is, and a file the caller may not
 // read there answers as a file no member holds.
@@ -89,18 +92,7 @@ func (s *Service) createSubject(ctx context.Context, p kernel.Principal, key, su
 	if err != nil {
 		return resolved{}, err
 	}
-	switch c.Class {
-	case repo.Local, repo.Federated:
-		t := targetOf(c)
-		if !s.allow(ctx, t, subjectPath, authority.Create) {
-			return resolved{}, denied(p)
-		}
-		subject, err := s.Files.Subject(ctx, key, subjectPath)
-		if err != nil {
-			return resolved{}, subjectError(err, key, subjectPath)
-		}
-		return resolved{subject: subject, target: t}, nil
-	case repo.Virtual:
+	if c.Class == repo.Virtual {
 		subject, err := s.Files.Locate(ctx, key, subjectPath)
 		if err != nil {
 			return resolved{}, subjectError(err, key, subjectPath)
@@ -117,15 +109,22 @@ func (s *Service) createSubject(ctx context.Context, p kernel.Principal, key, su
 			return resolved{}, denied(p)
 		}
 		return resolved{subject: subject, target: t}, nil
-	default:
-		return resolved{}, badRequestf("evidence cannot be attached to a file of the %s repository %s", c.Class, key)
 	}
+	t := targetOf(c)
+	if !s.allow(ctx, t, subjectPath, authority.Create) {
+		return resolved{}, denied(p)
+	}
+	subject, err := s.Files.Subject(ctx, c.Key, subjectPath)
+	if err != nil {
+		return resolved{}, subjectError(err, key, subjectPath)
+	}
+	return resolved{subject: subject, target: t}, nil
 }
 
 // readable finds the file at p of the repository key, which may be a
 // virtual one, if the caller may read it.
 func (s *Service) readable(ctx context.Context, key, p string) (artifactsapi.EvidenceSubject, bool) {
-	c, err := s.Repositories.Get(ctx, key)
+	c, err := s.repository(ctx, key)
 	if err != nil {
 		return artifactsapi.EvidenceSubject{}, false
 	}

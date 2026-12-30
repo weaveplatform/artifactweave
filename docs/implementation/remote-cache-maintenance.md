@@ -67,6 +67,33 @@ otherwise independently eligible, as with a direct cache deletion. No local-cont
 trash or build-retention policy is implied by this worker. Unreferenced content is
 collected by the existing blob GC, not deleted from storage inside this transaction.
 
+## Evidence
+
+P23 [LIFE-01b](https://github.com/weaveplatform/artifactweave/issues/2783) lets a client
+attach evidence to a cached file (decision 71). The evidence files are items of the cache
+below `.evidence/`, written by the server, with no retrieval entry. One rule covers every
+operation on this page (ruling R16, an implementation decision [I]):
+
+- **What the cache does on its own removes no evidence.** Expiry, zap, the unused cleanup,
+  a format's unique snapshot cleanup or other removal of its own files, a refetch that
+  brings other content and pull replication's removals leave every evidence file where it
+  is. The evidence is hidden while the content it is about is not at the path, and shows
+  again, under the same id, when the same content is cached again. The item service's
+  delete takes `Target.KeepEvidence` for these.
+- **The unused cleanup passes `.evidence/` over.** An evidence file has no retrieval entry
+  and is never downloaded through the upstream, so by its creation time it would always be
+  unused.
+- **A client's deletion removes it, at once.** Deleting a cached file or folder removes the
+  evidence about every path it names, hidden evidence included; the cache has no trash can.
+  A deletion of a path whose file was evicted removes the evidence about that path and
+  succeeds, because the path is the only name that evidence still has. A path with no
+  file, no retrieval state and no evidence keeps the not-found response. Deleting the
+  repository removes everything.
+- **The upstream is never asked for `.evidence/`.** A read below it is a cache-only read
+  whatever key or route it came by, without revalidation, and pull replication neither
+  selects a path below it for fetching nor offers one for removal. The upstream may be an
+  Artifactory with evidence files of its own; a remote repository does not pass them on.
+
 ## Format ownership
 
 These are maintenance boundaries, not a claim that every remote adapter is complete.

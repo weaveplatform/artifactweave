@@ -255,7 +255,7 @@ func TestUnitLeadFileRepositories(t *testing.T) {
 	w := newWorld(t)
 	w.version("npm-a", lead("a.tgz", true, 0, ""))
 	w.version("npm-b", lead("b.tgz", true, 0, ""), lead("b2.tgz", true, 1, ""))
-	w.version("npm-far", lead(".evidence/far.tgz", true, 0, ""))
+	w.version("npm-far", lead(".evidence/far.json", false, 0, ""), lead("far.tgz", false, 0, ""))
 	w.version("ivy-a", lead("ivy.xml", true, 0, ""))
 	w.version("gradle-a", lead("app.pom", true, 0, ""))
 	w.file("files", "app", "1.0.bin")
@@ -268,14 +268,15 @@ func TestUnitLeadFileRepositories(t *testing.T) {
 		{"npm-a", "", []string{"npm-a:a.tgz"}},
 		// The lead cleanup would take is not readable; the next one is.
 		{"npm-b", "npm-b:b.tgz", []string{"npm-b:b2.tgz"}},
-		// A remote has no evidence folder of the server's own.
-		{"npm-far", "npm-far:.evidence/far.tgz", nil},
-		{"npm-far-cache", "npm-far:.evidence/far.tgz", nil},
+		// A remote's cache has the server's evidence folder too, which
+		// holds no lead (P23 LIFE-01b).
+		{"npm-far", "npm-far:far.tgz", nil},
+		{"npm-far-cache", "npm-far:far.tgz", nil},
 		{"npm-a-cache", "", nil},
 		{"nowhere", "", nil},
 		{"npm-all", "npm-a:a.tgz", nil},
 		{"npm-all", "npm-b:b2.tgz", []string{"npm-a"}},
-		{"npm-all", "npm-far:.evidence/far.tgz", []string{"npm-a:a.tgz", "npm-b"}},
+		{"npm-all", "npm-far:far.tgz", []string{"npm-a:a.tgz", "npm-b"}},
 		{"npm-all", "", []string{"npm-a", "npm-b", "npm-far"}},
 		// The Maven group shares a format; ivy, of the group, has no lead.
 		{"mvn-all", "gradle-a:app.pom", nil},
