@@ -226,8 +226,9 @@ answers 201, the default 200:
 
 - The body takes `stage` or `environment`; both come back. When both are sent, `stage` wins.
 - Files are copied to `<target repository>/<path>` with their properties. With no
-  `included_repository_keys`, both generic repositories assigned to the stage were targets,
-  the source repository included; whether package type narrows the targets is not settled.
+  `included_repository_keys`, the targets are the repositories assigned to the stage that have
+  the file's package type, the source repository included: with two generic repositories and
+  one npm repository on the stage, a generic file went to the two generic ones.
 - **Stage order is not enforced.** A version went straight to the release stage, then to an
   earlier stage. Promoting to the same stage twice succeeds and adds a record;
   `source_environment` is the previous stage.
@@ -241,6 +242,13 @@ answers 201, the default 200:
 | No stage | 400 `Parameter stage must be provided` |
 | Repository not assigned to the stage | 400 `Invalid included repository key: <key>; not assigned to stage: <stage>` |
 | Unknown version | 404 `Record not found, repository: release-bundles-v2, name: <name>, version: <version>` |
+| Only repositories of another package type are named or assigned | 400 `Invalid target stage: <stage>; no repositories assigned` |
+| Target holds other content at the path, `overwrite_strategy` absent, `disabled` or `latest` | 409 `Target artifact already exists, path: <repo>/<path>, can't be overwritten due to overwrite strategy: DISABLED` (or `LATEST`) |
+
+- With `overwrite_strategy: all` the target file is replaced (201).
+- A target that already holds the same content is accepted (201) under every strategy.
+- `?operation=move` copies to the new stage and removes the files the version's previous
+  promotion placed. The source repository's files are not touched.
 
 Reads:
 
@@ -272,6 +280,9 @@ protected.
 
 **Captured.**
 
+- Deleting a promotion removes the files it placed and lifts their protection. A file that
+  was already at the target with the same content before the promotion stays, and can then
+  be deleted (204).
 - `DELETE …/promotion/records/{name}/{version}/{created_millis}` answers 200; unknown: 404
   `Promotion record not found, repository: release-bundles-v2, name: <name>, version: <version>, created: <millis>`.
   **Client** only; JFrog documents no page.
@@ -279,8 +290,9 @@ protected.
   201 with `rollback_from_environment`, `rollback_from_stage`, `rollback_to_environment`,
   `rollback_to_stage`. When the latest promotion is at another stage: 400
   `Invalid rollback request for Release Bundle release-bundles-v2/<name>/<version>: the latest promotion is at the stage <stage>, not <requested>`.
-  The files of the rolled-back promotion were still listed a minute later; when they go is not
-  settled.
+  Rollback reverses the latest promotion only: its record is gone from
+  `promotion/records`, the files it placed are removed, and the files a `move` took from the
+  earlier stage are put back. Files an earlier promotion to the same stage placed stay.
 
 ### Promotion evidence
 
