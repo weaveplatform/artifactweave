@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-29T05:22:18.616257Z",
-  "pages": 1024,
+  "generated_at": "2026-12-30T13:31:24.277818Z",
+  "pages": 1025,
   "schemas": [
     {
       "family": "administration-jfrog-artifactory-import-export-api",
@@ -21380,6 +21380,16 @@
           "required": true
         },
         {
+          "name": "project_exclude",
+          "type": "array",
+          "items": "string"
+        },
+        {
+          "name": "project_include",
+          "type": "array",
+          "items": "string"
+        },
+        {
           "name": "repo_exclude",
           "type": "array",
           "items": "string"
@@ -21396,6 +21406,8 @@
           "enum": [
             "all_repos",
             "pkg_types",
+            "specific_groups",
+            "specific_projects",
             "specific_repos"
           ],
           "required": true
@@ -21782,6 +21794,8 @@
           "enum": [
             "all_repos",
             "pkg_types",
+            "specific_groups",
+            "specific_projects",
             "specific_repos"
           ]
         }
@@ -22595,7 +22609,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 42
+      "used_by": 43
     },
     {
       "family": "security-runtime-security-restful-api",
@@ -23066,7 +23080,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 4
+      "used_by": 5
     },
     {
       "family": "security-runtime-security-restful-api",
@@ -23174,7 +23188,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 4
+      "used_by": 5
     },
     {
       "family": "security-runtime-security-restful-api",
@@ -23517,7 +23531,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 2
+      "used_by": 3
     },
     {
       "family": "security-runtime-security-restful-api",
@@ -24051,7 +24065,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 2
+      "used_by": 3
     },
     {
       "family": "security-runtime-security-restful-api",
@@ -24210,6 +24224,189 @@
       ],
       "variants": 1,
       "used_by": 2
+    },
+    {
+      "family": "security-runtime-security-restful-api",
+      "name": "PublicRunningImageDistinct",
+      "type": "object",
+      "fields": [
+        {
+          "name": "architecture",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "image_digest",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "malicious_packages",
+          "type": "array",
+          "items": "PublicMaliciousPackages",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "registry",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "repository_path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "runtime_status",
+          "type": "string",
+          "ref": "RuntimeStatus",
+          "enum": [
+            "running",
+            "stopped",
+            "unknown"
+          ],
+          "required": true
+        },
+        {
+          "name": "tag",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "workloads",
+          "type": "array",
+          "items": "PublicRunningImageWorkload",
+          "required": true
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "security-runtime-security-restful-api",
+      "name": "PublicRunningImageWorkload",
+      "type": "object",
+      "fields": [
+        {
+          "name": "cluster",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "namespace",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "security-runtime-security-restful-api",
+      "name": "PublicRunningImagesDistinctFilters",
+      "type": "object",
+      "fields": [
+        {
+          "name": "cluster",
+          "type": "array",
+          "items": "string"
+        },
+        {
+          "name": "k8s_labels",
+          "type": "array",
+          "items": "K8sLabel"
+        },
+        {
+          "name": "namespace",
+          "type": "array",
+          "items": "string"
+        },
+        {
+          "name": "time_period",
+          "type": "string",
+          "enum": [
+            "1 hour",
+            "10 days",
+            "24 hours",
+            "3 days",
+            "30 days",
+            "7 days",
+            "now"
+          ],
+          "default": "now"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "security-runtime-security-restful-api",
+      "name": "PublicRunningImagesDistinctRequestEntity",
+      "type": "object",
+      "fields": [
+        {
+          "name": "direction",
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ],
+          "default": "asc"
+        },
+        {
+          "name": "filters",
+          "type": "object",
+          "ref": "PublicRunningImagesDistinctFilters"
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "default": 100
+        },
+        {
+          "name": "next_key",
+          "type": "string"
+        },
+        {
+          "name": "order_by",
+          "type": "string",
+          "enum": [
+            "name",
+            "registry",
+            "repository_path"
+          ],
+          "default": "name"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "security-runtime-security-restful-api",
+      "name": "PublicRunningImagesDistinctResponseEntity",
+      "type": "object",
+      "fields": [
+        {
+          "name": "images",
+          "type": "array",
+          "items": "PublicRunningImageDistinct",
+          "required": true,
+          "nullable": true
+        },
+        {
+          "name": "pagination",
+          "type": "object",
+          "ref": "Pagination",
+          "required": true
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
     },
     {
       "family": "security-runtime-security-restful-api",
@@ -24675,7 +24872,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 2
+      "used_by": 3
     },
     {
       "family": "security-runtime-security-restful-api",
@@ -70301,6 +70498,48 @@
       }
     },
     {
+      "key": "POST /runtime/api/v1/images/running/distinct",
+      "family": "security-runtime-security-restful-api",
+      "tag": "Runtime Inventory",
+      "id": "post_images-running-distinct",
+      "method": "POST",
+      "path": "/runtime/api/v1/images/running/distinct",
+      "source": "https://docs.jfrog.com/security/reference/post_images-running-distinct.md",
+      "params": [
+        {
+          "name": "projectKey",
+          "in": "query",
+          "type": "string"
+        }
+      ],
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "PublicRunningImagesDistinctRequestEntity"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "PublicRunningImagesDistinctResponseEntity"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "Error"
+          }
+        ],
+        "500": [
+          {
+            "media": "application/json",
+            "schema": "Error"
+          }
+        ]
+      }
+    },
+    {
       "key": "POST /runtime/api/v1/images/tags",
       "family": "security-runtime-security-restful-api",
       "tag": "Runtime Inventory",
@@ -73313,6 +73552,16 @@
           "type": "string"
         },
         {
+          "name": "format",
+          "in": "query",
+          "type": "string",
+          "enum": [
+            "csv",
+            "json"
+          ],
+          "default": "json"
+        },
+        {
           "name": "last_key",
           "in": "query",
           "type": "string"
@@ -73353,17 +73602,15 @@
           "type": "string"
         }
       ],
-      "request": [
-        {
-          "media": "application/json",
-          "schema": "object"
-        }
-      ],
       "responses": {
         "200": [
           {
             "media": "application/json",
             "schema": "object"
+          },
+          {
+            "media": "text/csv",
+            "schema": "string"
           }
         ],
         "400": [
