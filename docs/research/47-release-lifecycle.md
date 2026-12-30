@@ -274,7 +274,9 @@ protected.
 ### Promotion evidence
 
 **Captured.** Each promotion writes `promotion-<created millis>.json` under the storing
-repository's `.evidence/<sha256>/<sha256 of release-bundle.json.evd>/`. The record's fields
+repository's `.evidence/<sha256>/<sha256 of release-bundle.json.evd>/`. After nine
+promotions and seven creations the folder held nine files, all promotion records: creating a
+version wrote no evidence file, although **Documented** pages say each create does. The record's fields
 are in [46-evidence.md](46-evidence.md#storage-and-generated-evidence).
 
 ## Stages and lifecycle
