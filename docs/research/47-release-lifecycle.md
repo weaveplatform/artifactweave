@@ -120,7 +120,10 @@ A build source is recorded as `sourceType` `BUILDS` with `buildName`, `buildNumb
 
 - `X-JFrog-Signing-Key-Name` names a key pair created through
   `POST /artifactory/api/security/keypair`. The envelope's `keyid` is the pair's name. With an
-  RSA 2048 pair the signature is 344 base64 characters.
+  RSA 2048 pair, `sig` is the base64 of a 256-byte RSASSA-PKCS1-v1_5 signature with SHA-256
+  over the DSSE pre-authentication encoding
+  (`DSSEv1 <len> application/vnd.in-toto+json <len> <payload>`); it verified against the
+  pair's public key with `openssl dgst -sha256 -verify`. A GPG pair was not exercised.
 - With no header, creation succeeds and `keyid` is `default-lifecycle-key`, a pair the
   platform created itself. **Documented** pages disagree on its name (`default-rsa-key` in
   the reference, `default-lifecycle-key` from 7.101.2 in the setup guide).
