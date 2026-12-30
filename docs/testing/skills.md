@@ -30,8 +30,9 @@ resolve, bundle and single-file reads, and scan-status responses. Only the
 well-known discovery route allows anonymous access. The pinned JFrog CLI
 2.126.0 exercises publish, list, search, install, update and delete in the
 [`@skills` native scenario](../../test/acceptance/features/skills.feature).
-Real Xray scanning remains P26; unsigned install uses the documented client
-option until P23 implements signed Evidence verification.
+Real Xray scanning remains P26. The scenario publishes signed bundles, whose
+evidence the CLI verifies before it installs or updates them, and a second one
+proves that an unsigned bundle is refused.
 The exact 7.161.32 publish status/body and overwrite details remain
 unobserved [I] on [#216](https://github.com/weaveplatform/artifactweave/issues/216).
 

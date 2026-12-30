@@ -31,24 +31,28 @@ export JFROG_CLI_REPORT_USAGE=false
 jf config add aw --url "$AW_URL" --artifactory-url "$AW_URL/artifactory" --access-token "$AW_TOKEN" --interactive=false
 ```
 
+The key pair signs evidence about each plugin you publish. AW_KEY_ALIAS is a name that no trusted key of the server has yet. Uploading the public key needs an administrator's token, and a failed upload is only a warning: check that GET /artifactory/api/security/keys/trusted lists the alias. Keep evidence.key to sign later versions; AW_WORK is temporary.
+
 ```sh
 AW_PLUGIN_HOME="$AW_WORK/home"
 mkdir -p "$AW_PLUGIN_HOME"
-export JFROG_AGENT_PLUGINS_DISABLE_QUIET_FAILURE=true
+jf evd generate-key-pair --server-id aw --key-alias "$AW_KEY_ALIAS" --upload-public-key=true --key-file-path "$AW_WORK/keys" --key-file-name evidence
 ```
 
 ## Publish
 
 Classes: **local**. Only local repositories are supported.
 
+--signing-key and --key-alias attach signed evidence. A failed attachment is only a warning, so check that GET /evidence/api/v1/subject/$AW_REPO/hello-plugin/1.0.0/hello-plugin-1.0.0.zip lists it.
+
 ```sh
-env HOME="$AW_PLUGIN_HOME" jf agent plugins publish plugin --repo "$AW_REPO" --version 1.0.0
+env HOME="$AW_PLUGIN_HOME" jf agent plugins publish plugin --repo "$AW_REPO" --version 1.0.0 --signing-key "$AW_WORK/keys/evidence.key" --key-alias "$AW_KEY_ALIAS"
 ```
 
 A root plugin.json that does not validate against the Agent Plugins 1.0.0 schema is not the standard layout: on its own the upload answers 409.
 
 ```sh
-env HOME="$AW_PLUGIN_HOME" jf agent plugins publish standard --repo "$AW_REPO" --version 1.0.0
+env HOME="$AW_PLUGIN_HOME" jf agent plugins publish standard --repo "$AW_REPO" --version 1.0.0 --signing-key "$AW_WORK/keys/evidence.key" --key-alias "$AW_KEY_ALIAS"
 ```
 
 ## Install or resolve
@@ -75,6 +79,7 @@ env HOME="$AW_PLUGIN_HOME" jf agent plugins install hello-standard --harness cur
 
 Classes outside **local, federated** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
 
+- Without a terminal, or with CI=true, jf installs and updates only plugins whose evidence it can verify with a trusted key of the server, so publish them signed. Evidence commands refuse a server configured with a password: use an access token.
 - Claude marketplace JSON and ZIP authorization are tested, but this recipe claims the actual Cursor adapter install performed by JFrog CLI, not a Claude desktop install.
 - vscode-marketplace.json is served and tested as JSON, but no pinned client reads it: JFrog CLI installs --harness vscode from marketplace.json, and VS Code has no native connection to an HTTP marketplace of ZIP sources.
 - Remote and virtual classes are unsupported. A federated repository can be created, as Artifactory 7.x allows, but the plugin API does not serve it yet.

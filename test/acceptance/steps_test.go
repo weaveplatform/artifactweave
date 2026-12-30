@@ -272,6 +272,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	w.registerWaits(sc)
 	w.registerProjectQuota(sc)
 	w.registerStorageQuota(sc)
+	w.registerEvidence(sc)
 	sc.Step(`^the registry is running$`, w.start)
 	sc.Step(`^the registry is running with environment "([^"]*)"$`, w.startWith)
 	sc.Step(`^I signal the registry to stop$`, w.signalStop)
