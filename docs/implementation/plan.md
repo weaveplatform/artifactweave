@@ -2164,6 +2164,17 @@ to set up trust and what to expect. These decisions shape the phase:
 - Permission failures, retries, edge interruption and cleanup preserve release consistency;
   P25 owns the subsequent application-model migration proof, preserving provenance and history.
 
+- **Observed contract.** [Research 47](../research/47-release-lifecycle.md) records what a
+  7.184.0 platform answered: a version is a signed in-toto statement with a copy of every
+  file, stage order is not enforced, and a promoted file cannot be deleted until its
+  promotion is. The trial had no Distribution service and hid export behind its licence, so
+  distribution to edges, export and import follow JFrog's reference and client source and
+  every answer for them is `[I]`.
+- **In P24 by owner decision.** The release bundle queries over GraphQL, beside REST; both
+  export and import families on one archive engine.
+- **No qualification record** (owner decision): each task carries its proof in CI, and the
+  last tasks are the `jf` and Terraform client proofs and the operator guide.
+
 ## P25: AppTrust and policy governance
 
 **Depends on:** P23/P24 and P11 project authorization. Security-dependent rules integrate
