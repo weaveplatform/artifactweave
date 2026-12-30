@@ -228,7 +228,8 @@ answers 201, the default 200:
 - Files are copied to `<target repository>/<path>` with their properties. With no
   `included_repository_keys`, the targets are the repositories assigned to the stage that have
   the file's package type, the source repository included: with two generic repositories and
-  one npm repository on the stage, a generic file went to the two generic ones.
+  one npm repository on the stage, a generic file went to the two generic ones. The
+  answer's `included_repository_keys` then lists the repositories that were resolved.
 - **Stage order is not enforced.** A version went straight to the release stage, then to an
   earlier stage. Promoting to the same stage twice succeeds and adds a record;
   `source_environment` is the previous stage.
@@ -255,7 +256,8 @@ answers 201, the default 200:
 Reads:
 
 - `promotion/records/{name}/{version}` and `promotion/records/{name}`: `promotions[]` newest
-  first with `status`, `environment`, `stage`, `source_environment`, `service_id`,
+  first with `status`, `repository_key`, `release_bundle_name`, `release_bundle_version`,
+  `environment`, `stage`, `source_environment`, `service_id`,
   `created_by`, `created`, `created_millis`, `xray_retrieval_status` (`RECEIVED`); `total`,
   `limit` 1000, `offset`. Unknown name: 200, empty.
 - `promotion/records/{name}/{version}/{created_millis}`: `environment`, `stage`, `created_by`,
@@ -264,7 +266,10 @@ Reads:
 - `promotion/statuses/{name}/{version}/{created_millis}`: `{"status":"COMPLETED"}`; unknown:
   404 `No audit record was found`.
 - `promotion/release-bundles-by-environment/{stage}` and `promotion/{repository path}`: an
-  object with `promotions[]` (the reference describes an array).
+  object with `promotions[]` (the reference describes an array), each entry holding
+  `repository_key`, `release_bundle_name`, `release_bundle_version`, `environment`, `stage`,
+  `created`, `created_millis`, `created_by` and `project_key` (`default` for a global
+  bundle), and `offset` equal to the number of entries returned; no `total` or `limit`.
 
 ### Protection of promoted files
 
@@ -287,11 +292,12 @@ protected.
   be deleted (204).
 - Deleting a promotion made with `operation=move` does not put back the files the move
   removed from the earlier stage; only a rollback does.
-- `DELETE …/promotion/records/{name}/{version}/{created_millis}` answers 200; unknown: 404
+- `DELETE …/promotion/records/{name}/{version}/{created_millis}` answers 200 with an empty body; unknown: 404
   `Promotion record not found, repository: release-bundles-v2, name: <name>, version: <version>, created: <millis>`.
   **Client** only; JFrog documents no page.
 - `POST …/promotion/rollback/{name}/{version}?from_environment=<stage>&async=false` answers
-  201 with `rollback_from_environment`, `rollback_from_stage`, `rollback_to_environment`,
+  201 with `repository_key`, `release_bundle_name`, `release_bundle_version`,
+  `rollback_from_environment`, `rollback_from_stage`, `rollback_to_environment`,
   `rollback_to_stage`. When the latest promotion is at another stage: 400
   `Invalid rollback request for Release Bundle release-bundles-v2/<name>/<version>: the latest promotion is at the stage <stage>, not <requested>`.
   Rollback reverses the latest promotion only: its record is gone from
