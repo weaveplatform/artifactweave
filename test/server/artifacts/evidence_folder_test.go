@@ -122,6 +122,7 @@ func newEvidenceFolderWorld(t *testing.T, db harness.Store) *evidenceFolderWorld
 		Retention: retentionModule, Gate: retargetingGate{},
 	})
 	w.archive(cold, "origin", ".evidence/aa", "old.json", "archived")
+	w.archive(cold, "origin", "aa", "old.txt", "archived file")
 	return w
 }
 
@@ -403,11 +404,11 @@ func TestAccEvidenceFolderRefusesWrites(t *testing.T) {
 				body: "retargeted",
 			},
 			{
-				// The archived file was at origin/.evidence/aa/old.json,
-				// so a restore into libs-local would write it there.
+				// The file's own repository is gone, so the restore turns to
+				// the fallback, the one destination that may name a folder.
 				name: "archive restore", method: http.MethodPost, path: "/artifactory/api/retention/restore",
-				body: `{"restoreType":"ARTIFACT_RESTORE","centralDestinationPath":"libs-local",` +
-					`"itemsToRestore":["origin/.evidence/aa/old.json"]}`,
+				body: `{"restoreType":"ARTIFACT_RESTORE","restoreToOriginal":true,"fallbackDestinationPath":"libs-local/.evidence",` +
+					`"itemsToRestore":["origin/aa/old.txt"]}`,
 				headers: []string{"Content-Type", "application/json"},
 			},
 		} {
@@ -419,6 +420,20 @@ func TestAccEvidenceFolderRefusesWrites(t *testing.T) {
 				}
 			})
 		}
+		// An archived evidence file is named by no restore: it returns with
+		// its subject only, so asked for by path it is as absent as a path
+		// nothing was archived at.
+		t.Run("archive restore of an evidence file", func(t *testing.T) {
+			before := w.trees()
+			r := w.send(http.MethodPost, "/artifactory/api/retention/restore", `{"restoreType":"ARTIFACT_RESTORE",`+
+				`"centralDestinationPath":"libs-local","itemsToRestore":["origin/.evidence/aa/old.json"]}`, "Content-Type", "application/json")
+			if r.Code != http.StatusBadRequest || !strings.Contains(r.Body.String(), "not found") {
+				t.Errorf("answer %d %s, want 400 and not found", r.Code, r.Body)
+			}
+			if after := w.trees(); !reflect.DeepEqual(after, before) {
+				t.Errorf("the refused restore changed a repository:\n got %q\nwant %q", after, before)
+			}
+		})
 		if got := w.properties("libs-local", ".evidence/aa/doc.json"); !reflect.DeepEqual(got, artmodel.Properties{"release": {"1.0"}}) {
 			t.Errorf("the evidence file's properties are now %v", got)
 		}
