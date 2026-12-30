@@ -717,7 +717,14 @@ func TestUnitRestoreEvidence(t *testing.T) {
 	f.heard()
 	before := len(read())
 
-	if err := w.svc.RestoreEvidence(ctx, Target{Repo: other, Path: to.doc}, rec, "lib/a.jar"); err != nil {
+	// The trash can calls it inside the restore's transaction, which the
+	// event needs.
+	restore := func(path string, rec model.TrashRecord) error {
+		return w.svc.Store.Tx(ctx, func(ctx context.Context) error {
+			return w.svc.RestoreEvidence(ctx, Target{Repo: other, Path: path}, rec, "lib/a.jar")
+		})
+	}
+	if err := restore(to.doc, rec); err != nil {
 		t.Fatal(err)
 	}
 	got, ok := w.get(other, to.doc)
@@ -743,7 +750,7 @@ func TestUnitRestoreEvidence(t *testing.T) {
 	if _, err := w.db.Blobs().Ref(ctx, blob.Blob{Checksums: rec.Item.Actual, Size: rec.Item.Size, Created: at}, 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.svc.RestoreEvidence(ctx, Target{Repo: other, Path: to.doc}, rec, "lib/a.jar"); err != nil {
+	if err := restore(to.doc, rec); err != nil {
 		t.Fatal(err)
 	}
 	if n := w.refs(sha); n != 1 {
@@ -752,23 +759,23 @@ func TestUnitRestoreEvidence(t *testing.T) {
 	wantHeard(t, f)
 
 	w.svc.Store = probed{Store: w.db, fail: func(op, what string) bool { return op == "unref" && what == sha }}
-	if err := w.svc.RestoreEvidence(ctx, Target{Repo: other, Path: to.doc}, rec, "lib/a.jar"); !errors.Is(err, errBoom) {
+	if err := restore(to.doc, rec); !errors.Is(err, errBoom) {
 		t.Errorf("a release that fails: %v", err)
 	}
 	w.svc.Store = w.db
 
 	clash := rec
 	clash.Item.Actual.SHA256 = sums("something else").SHA256
-	if err := w.svc.RestoreEvidence(ctx, Target{Repo: other, Path: to.doc}, clash, "lib/a.jar"); !errors.Is(err, ErrConflict) {
+	if err := restore(to.doc, clash); !errors.Is(err, ErrConflict) {
 		t.Errorf("a restore onto another document: %v, want a conflict", err)
 	}
-	if err := w.svc.RestoreEvidence(ctx, Target{Repo: other, Path: "lib/doc.json"}, rec, "lib/a.jar"); !errors.Is(err, kernel.ErrInvalid) {
+	if err := restore("lib/doc.json", rec); !errors.Is(err, kernel.ErrInvalid) {
 		t.Errorf("a restore outside the folder: %v, want an invalid path", err)
 	}
 	// A record without properties, as a trashed folder's file can be,
 	// returns without any.
 	bare := model.TrashRecord{Item: rec.Item}
-	if err := w.svc.RestoreEvidence(ctx, Target{Repo: other, Path: to.hidden}, bare, "lib/a.jar"); err != nil {
+	if err := restore(to.hidden, bare); err != nil {
 		t.Fatal(err)
 	}
 	if props := w.propsIn(other, to.hidden); len(props) != 0 {
