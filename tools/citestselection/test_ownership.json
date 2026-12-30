@@ -390,6 +390,7 @@
       "service_id_test.go"
     ],
     "internal/evidence/adapters/http": [
+      "entity_test.go",
       "evidence_test.go",
       "prepare_test.go",
       "revoke_test.go",
