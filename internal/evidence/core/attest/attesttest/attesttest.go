@@ -1,4 +1,4 @@
-package attest_test
+package attesttest
 
 import (
 	"crypto"
@@ -12,6 +12,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"math/big"
+	"net/url"
 	"time"
 
 	"github.com/secure-systems-lab/go-securesystemslib/dsse"
@@ -28,7 +29,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
 )
 
-// This file builds Sigstore bundles and trust roots for the tests. The
+// The fixtures are built here and not taken from the library. The
 // library's test helper, pkg/testing/ca, gives a transparency log and a
 // timestamp authority, but it returns no bundle JSON and puts no certificate
 // timestamp in its certificates, and its certificate authority's keys are
@@ -44,19 +45,20 @@ func must[T any](v T, err error) T {
 	return v
 }
 
-// sigstoreServices is a transparency log and a timestamp authority, shared
+// Services is a transparency log and a timestamp authority, shared
 // by the authorities of one test.
-type sigstoreServices struct {
+type Services struct {
 	vs *ca.VirtualSigstore
 }
 
-func newServices() *sigstoreServices {
-	return &sigstoreServices{vs: must(ca.NewVirtualSigstore())}
+// NewServices starts a transparency log and a timestamp authority.
+func NewServices() *Services {
+	return &Services{vs: must(ca.NewVirtualSigstore())}
 }
 
-// log is the transparency log as a trust root lists it. The helper's own
+// Log is the transparency log as a trust root lists it. The helper's own
 // listing gives the log id as text; a root holds the bytes.
-func (s *sigstoreServices) log() map[string]*root.TransparencyLog {
+func (s *Services) Log() map[string]*root.TransparencyLog {
 	out := map[string]*root.TransparencyLog{}
 	for id, l := range s.vs.RekorLogs() {
 		entry := *l
@@ -68,19 +70,22 @@ func (s *sigstoreServices) log() map[string]*root.TransparencyLog {
 	return out
 }
 
-func (s *sigstoreServices) tsa() []root.TimestampingAuthority {
+// TSA is the timestamp authority as a trust root lists it.
+func (s *Services) TSA() []root.TimestampingAuthority {
 	return s.vs.TimestampingAuthorities()
 }
 
-// authority is a certificate authority, with a certificate transparency log
+// Authority is a certificate authority, with a certificate transparency log
 // when ctKey is set.
-type authority struct {
+type Authority struct {
 	cert  *x509.Certificate
 	key   *ecdsa.PrivateKey
 	ctKey *ecdsa.PrivateKey
 }
 
-func newAuthority(name string, withCT bool) *authority {
+// NewAuthority makes a certificate authority valid for two days either
+// side of now.
+func NewAuthority(name string, withCT bool) *Authority {
 	key := must(ecdsa.GenerateKey(elliptic.P256(), rand.Reader))
 	tmpl := &x509.Certificate{
 		SerialNumber:          big.NewInt(1),
@@ -92,7 +97,7 @@ func newAuthority(name string, withCT bool) *authority {
 		IsCA:                  true,
 	}
 	der := must(x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key))
-	a := &authority{cert: must(x509.ParseCertificate(der)), key: key}
+	a := &Authority{cert: must(x509.ParseCertificate(der)), key: key}
 	if withCT {
 		a.ctKey = must(ecdsa.GenerateKey(elliptic.P256(), rand.Reader))
 	}
@@ -103,9 +108,9 @@ func logID(pub crypto.PublicKey) [sha256.Size]byte {
 	return sha256.Sum256(must(x509.MarshalPKIXPublicKey(pub)))
 }
 
-// rootJSON is a trusted root document of this authority with the given
+// RootJSON is a trusted root document of this authority with the given
 // transparency logs and timestamp authorities, on one line.
-func (a *authority) rootJSON(logs map[string]*root.TransparencyLog, tsas []root.TimestampingAuthority) []byte {
+func (a *Authority) RootJSON(logs map[string]*root.TransparencyLog, tsas []root.TimestampingAuthority) []byte {
 	cas := []root.CertificateAuthority{&root.FulcioCertificateAuthority{
 		Root:                a.cert,
 		ValidityPeriodStart: a.cert.NotBefore,
@@ -141,17 +146,23 @@ var oidOIDCIssuer = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 57264, 1, 1}
 // certificate embeds a certificate timestamp signed as RFC 6962 section 3.2
 // has it for a precertificate: over the certificate's own TBSCertificate
 // without the timestamp extension.
-func (a *authority) leaf(pub crypto.PublicKey, subject, issuer string, notBefore time.Time, sct bool) *x509.Certificate {
+func (a *Authority) leaf(pub crypto.PublicKey, subject, issuer string, notBefore time.Time, sct bool) *x509.Certificate {
 	tmpl := &x509.Certificate{
-		SerialNumber:   big.NewInt(2),
-		EmailAddresses: []string{subject},
-		NotBefore:      notBefore,
-		NotAfter:       notBefore.Add(10 * time.Minute),
-		KeyUsage:       x509.KeyUsageDigitalSignature,
-		ExtKeyUsage:    []x509.ExtKeyUsage{x509.ExtKeyUsageCodeSigning},
+		SerialNumber: big.NewInt(2),
+		NotBefore:    notBefore,
+		NotAfter:     notBefore.Add(10 * time.Minute),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageCodeSigning},
 		ExtraExtensions: []pkix.Extension{
 			{Id: oidOIDCIssuer, Value: []byte(issuer)},
 		},
+	}
+	// A workflow identity is a URI name and a person an e-mail name, as
+	// the public certificate authority issues them.
+	if u, err := url.Parse(subject); err == nil && u.Scheme != "" {
+		tmpl.URIs = []*url.URL{u}
+	} else {
+		tmpl.EmailAddresses = []string{subject}
 	}
 	pre := must(x509.ParseCertificate(must(x509.CreateCertificate(rand.Reader, tmpl, a.cert, pub, a.key))))
 	if !sct || a.ctKey == nil {
@@ -190,76 +201,106 @@ func (a *authority) leaf(pub crypto.PublicKey, subject, issuer string, notBefore
 	return must(x509.ParseCertificate(must(x509.CreateCertificate(rand.Reader, &final, a.cert, pub, a.key))))
 }
 
-// bundleSpec says what one test bundle holds.
-type bundleSpec struct {
-	from *authority
-	// payload is the statement; the default is a small valid one.
-	payload []byte
-	// signedAt is the time of the signature, inside the certificate's ten
+// Spec says what one test bundle holds.
+type Spec struct {
+	From *Authority
+	// Payload is the statement; the default is a small valid one.
+	Payload []byte
+	// SignedAt is the time of the signature, inside the certificate's ten
 	// minutes; the default is now. A time in the past gives a certificate
 	// that has expired by the time it is verified.
-	signedAt time.Time
-	// noSCT leaves the certificate timestamp out of the certificate.
-	noSCT bool
-	// logged adds an entry of the services' transparency log, integrated
-	// at signedAt plus loggedAfter.
-	logged      bool
-	loggedAfter time.Duration
-	// stamped adds a signed timestamp of the services' authority. The
+	SignedAt time.Time
+	// NoSCT leaves the certificate timestamp out of the certificate.
+	NoSCT bool
+	// Logged adds an entry of the services' transparency log, integrated
+	// at SignedAt plus LoggedAfter.
+	Logged      bool
+	LoggedAfter time.Duration
+	// Stamped adds a signed timestamp of the services' authority. The
 	// helper stamps at the current time only.
-	stamped bool
-	// keyHint makes a bundle signed with a key under that hint, with no
+	Stamped bool
+	// KeyHint makes a bundle signed with a key under that hint, with no
 	// certificate.
-	keyHint *string
+	KeyHint *string
+	// Key signs the envelope; the default is a new P-256 key. A test that
+	// stores the public half as a trusted key sets it.
+	Key *ecdsa.PrivateKey
+	// Sent replaces the envelope's payload once the bundle is signed and
+	// logged, which gives a bundle whose signature does not match.
+	Sent []byte
+	// Signer and OIDCIssuer are the certificate's subject alternative name
+	// and OIDC issuer; the defaults are Subject and Issuer.
+	Signer, OIDCIssuer string
 }
 
+// Subject and Issuer are the identity in a bundle's certificate unless its
+// Spec names another.
 const (
-	testSubject = "builder@evidence.test"
-	testIssuer  = "https://issuer.evidence.test"
+	Subject = "builder@evidence.test"
+	Issuer  = "https://issuer.evidence.test"
 )
 
-var testStatement = []byte(`{"_type":"https://in-toto.io/Statement/v1",` +
+// Statement is the payload of a bundle whose Spec gives none.
+var Statement = []byte(`{"_type":"https://in-toto.io/Statement/v1",` +
 	`"subject":[{"name":"app.tar","digest":{"sha256":"` +
 	`2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae"}}],` +
 	`"predicateType":"https://evidence.test/approval/v1","predicate":{"approved":true}}`)
 
-// build assembles the protobuf form of a bundle; bundleJSON is its JSON.
-func (s *sigstoreServices) build(spec bundleSpec) *protobundle.Bundle {
-	if spec.payload == nil {
-		spec.payload = testStatement
+// Build assembles the protobuf form of a bundle; BundleJSON is its JSON.
+func (s *Services) Build(spec Spec) *protobundle.Bundle {
+	out := s.signed(spec)
+	if spec.Sent != nil {
+		out.GetDsseEnvelope().Payload = spec.Sent
 	}
-	if spec.signedAt.IsZero() {
-		spec.signedAt = time.Now()
+	return out
+}
+
+// signed is the bundle of spec as its signer made it.
+func (s *Services) signed(spec Spec) *protobundle.Bundle {
+	if spec.Payload == nil {
+		spec.Payload = Statement
 	}
-	key := must(ecdsa.GenerateKey(elliptic.P256(), rand.Reader))
-	digest := sha256.Sum256(attest.PAE(attest.PayloadType, spec.payload))
+	if spec.SignedAt.IsZero() {
+		spec.SignedAt = time.Now()
+	}
+	key := spec.Key
+	if key == nil {
+		key = must(ecdsa.GenerateKey(elliptic.P256(), rand.Reader))
+	}
+	if spec.Signer == "" {
+		spec.Signer = Subject
+	}
+	if spec.OIDCIssuer == "" {
+		spec.OIDCIssuer = Issuer
+	}
+	digest := sha256.Sum256(attest.PAE(attest.PayloadType, spec.Payload))
 	sig := must(ecdsa.SignASN1(rand.Reader, key, digest[:]))
 	out := &protobundle.Bundle{
 		MediaType: "application/vnd.dev.sigstore.bundle.v0.3+json",
 		Content: &protobundle.Bundle_DsseEnvelope{DsseEnvelope: &protodsse.Envelope{
-			Payload:     spec.payload,
+			Payload:     spec.Payload,
 			PayloadType: attest.PayloadType,
 			Signatures:  []*protodsse.Signature{{Sig: sig}},
 		}},
 		VerificationMaterial: &protobundle.VerificationMaterial{},
 	}
-	if spec.keyHint != nil {
+	if spec.KeyHint != nil {
 		out.VerificationMaterial.Content = &protobundle.VerificationMaterial_PublicKey{
-			PublicKey: &protocommon.PublicKeyIdentifier{Hint: *spec.keyHint},
+			PublicKey: &protocommon.PublicKeyIdentifier{Hint: *spec.KeyHint},
 		}
 		return out
 	}
-	cert := spec.from.leaf(&key.PublicKey, testSubject, testIssuer, spec.signedAt.Add(-5*time.Minute), !spec.noSCT)
+	cert := spec.From.leaf(&key.PublicKey, spec.Signer, spec.OIDCIssuer, spec.SignedAt.Add(-5*time.Minute), !spec.NoSCT)
 	out.VerificationMaterial.Content = &protobundle.VerificationMaterial_Certificate{
 		Certificate: &protocommon.X509Certificate{RawBytes: cert.Raw},
 	}
-	if spec.logged {
+	if spec.Logged {
 		envelope := &dsse.Envelope{
 			PayloadType: attest.PayloadType,
-			Payload:     base64.StdEncoding.EncodeToString(spec.payload),
+			Payload:     base64.StdEncoding.EncodeToString(spec.Payload),
 			Signatures:  []dsse.Signature{{Sig: base64.StdEncoding.EncodeToString(sig)}},
 		}
-		entry := must(s.vs.GenerateTlogEntry(cert, envelope, sig, spec.signedAt.Add(spec.loggedAfter).Unix(), true)).TransparencyLogEntry()
+		entry := must(s.vs.GenerateTlogEntry(cert, envelope, sig, spec.SignedAt.Add(spec.LoggedAfter).Unix(), true)).TransparencyLogEntry()
 		// The helper keeps the entry's kind and its signed entry timestamp
 		// out of the protobuf form, which a bundle must hold. The log signs
 		// the same payload again: any signature of it is a valid promise.
@@ -274,7 +315,7 @@ func (s *sigstoreServices) build(spec bundleSpec) *protobundle.Bundle {
 		}
 		out.VerificationMaterial.TlogEntries = []*protorekor.TransparencyLogEntry{entry}
 	}
-	if spec.stamped {
+	if spec.Stamped {
 		out.VerificationMaterial.TimestampVerificationData = &protobundle.TimestampVerificationData{
 			Rfc3161Timestamps: []*protocommon.RFC3161SignedTimestamp{
 				{SignedTimestamp: must(s.vs.TimestampResponse(sig))},
@@ -284,6 +325,7 @@ func (s *sigstoreServices) build(spec bundleSpec) *protobundle.Bundle {
 	return out
 }
 
-func (s *sigstoreServices) bundleJSON(spec bundleSpec) []byte {
-	return must(protojson.Marshal(s.build(spec)))
+// BundleJSON is the bundle of spec as a client uploads it.
+func (s *Services) BundleJSON(spec Spec) []byte {
+	return must(protojson.Marshal(s.Build(spec)))
 }

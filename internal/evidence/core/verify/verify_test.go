@@ -167,14 +167,3 @@ func TestUnitJudgeKeysFailure(t *testing.T) {
 		t.Errorf("verdict %+v, error %v; want no verdict and the store's error", got, err)
 	}
 }
-
-func TestUnitUnchecked(t *testing.T) {
-	got := verify.Unchecked("hint", decided)
-	want := evidenceapi.Verdict{
-		Signature: evidenceapi.SignatureUnchecked, KeyAlias: "hint",
-		Reason: evidenceapi.ReasonBundleUnchecked, DecidedAt: decided,
-	}
-	if got != want || got.Verified() {
-		t.Errorf("Unchecked = %+v, verified %v; want %+v, not verified", got, got.Verified(), want)
-	}
-}

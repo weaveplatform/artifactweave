@@ -166,6 +166,7 @@ scim:
     sign_in_provider: ""
 evidence:
     trusted_root_file: ""
+    trusted_signers: []
 token:
     allow_basic_auth: false
 mfa:

@@ -356,8 +356,10 @@ through `github.com/sigstore/sigstore-go`.
   envelope rules of this page apply to it. A bundle with a message signature is refused:
   evidence needs a statement.
 - A bundle carries a certificate or names a key by a hint. A key-signed bundle with an
-  empty hint is refused. One with a hint is looked up among the trusted keys by
-  [SIG-04](https://github.com/weaveplatform/artifactweave/issues/2768).
+  empty hint is refused. One with a hint is judged by the trusted key whose alias is the
+  hint, exactly as an envelope is by its `keyid` `[I]`: the envelope's own `keyid` is not
+  read, and neither a trust root nor a signer rule plays a part. A server key pair of that
+  name is no trusted key.
 - A certificate-signed bundle is checked against the trust roots of
   `evidence.trusted_root_file`: one Sigstore trusted root document, or several with one on
   each line, as `gh attestation trusted-root` prints them. The file is read at start. The
@@ -372,9 +374,25 @@ through `github.com/sigstore/sigstore-go`.
   deployment may list only a timestamp authority. In a merged set a certificate of the
   first could pass with the weaker proof of the second.
 - Verification returns the OIDC issuer and the subject alternative name of the certificate,
-  and the SHA-256 of the root document that verified it. It applies no identity rule:
-  [SIG-04](https://github.com/weaveplatform/artifactweave/issues/2768) decides whether
-  that signer is trusted.
+  and the SHA-256 of the root document that verified it. The verdict records all three, and
+  only for a certificate that verified.
+- A verified certificate proves who signed, not that the signer is trusted: anyone can get
+  a certificate from a public authority. `evidence.trusted_signers` lists the trusted
+  signers as rules, each a name, an issuer and either a subject or an RE2 expression that
+  must match the whole subject. The first rule that matches, in the order they are
+  written, is recorded with the verdict, and only then is the evidence `verified`
+  ([DV-225](../implementation/deviations.md#security)).
+
+| Bundle | `signature` | Reason | `verified` |
+|---|---|---|---|
+| Certificate-signed, no trust root file | `unchecked` | `no_trust_root` | false |
+| The signature does not match the payload | `invalid` | `signature_mismatch` | false |
+| The certificate, its log entry or its signing time fails every root | `invalid` | `certificate_untrusted` | false |
+| A root verifies it, no rule matches the signer | `valid` | `signer_not_trusted` | false |
+| A root verifies it, a rule matches | `valid` | none | true |
+
+The verdict is decided at upload and kept: a restart with other rules or another root
+changes no stored verdict, and evidence uploaded again is judged by the new trust.
 
 ## Permissions
 
@@ -442,7 +460,7 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | Attachment name and type | Those of the statement's entry with the attachment's digest. A statement that lists attachments and none with that digest is 400. A statement that lists none gives the source file's name and no type. A statement that lists attachments while the request brings none is stored without them | [I] |
 | Attachment refusals | One 400 text for a file that does not exist, one the caller may not read and one with another digest, so the answer discloses nothing about a file. More than one attachment is 400 | [I] |
 | Verdict of several failing signatures | The reason and alias of the one that came furthest: `signature_mismatch`, then `unsupported_key`, `unknown_key`, `no_key_id`; the first in the document on a tie. An OpenPGP trusted key is `unsupported_key` | [I] |
-| Bundle verdict before SIG-04 | `unchecked` with the reason `bundle_unchecked`; `signing_key.alias` is the hint the bundle gives its key | [I] |
+| Bundle verdict | The table of [Sigstore bundles](#sigstore-bundles). `signing_key.alias` is the hint of a key-signed bundle and empty for a certificate-signed one. A record stored before signer rules existed keeps its reason `bundle_unchecked` and reads as unverified | [I] |
 | Evidence file properties | `evidence.subject` (the subject's path), `evidence.record` and `evidence.verdict` (JSON) on the evidence file, and `evidence.subject` on an attachment: the facts the record is rebuilt from. `evidence.revocation` (JSON: who and when) is written by a revocation and removed by a reactivation, which also rewrites `evidence.verdict`; a record rebuilt from the file is revoked when the file carries it. No client writes them | [I] |
 | Read by subject: no file | 200 with an empty list for a readable path with no file or a folder, for a virtual repository when no member holds the file or the caller may not read it there, and for a remote repository. 403 without Read on the path in a local or federated repository, whether or not a file is there | The empty list: captured. The rest: [I] |
 | Read by subject: path | A path that is no repository key and path is 400. `include_revoked` that is no boolean is 400 | [I] |

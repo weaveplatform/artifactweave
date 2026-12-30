@@ -10,7 +10,10 @@
 // over the same store and blob store, for what REST does not offer: an
 // order, a time bound, a count and the documents of many records. The
 // suites of the revocation (revoke_test.go) and of the statement
-// preparation (prepare_test.go) use the same world.
+// preparation (prepare_test.go) use the same world. The suites of the
+// verdicts (verdicts_test.go) give the router a trust root and signer
+// rules, as a server reads them at start, and post Sigstore bundles that
+// attesttest's certificate authorities and transparency log signed.
 //
 // # Role
 //
@@ -28,7 +31,11 @@
 // that becomes trusted and is removed between uploads, and a store that
 // fails a revocation before and after the record is written. For the
 // preparation: a generic repository with one package version, a published
-// build, and callers with rights on one of them alone.
+// build, and callers with rights on one of them alone. For the verdicts:
+// a trust root the server is given and one it is not, signer rules by
+// exact subject and by expression, a trusted EC key and a server key pair
+// of the same name, and routers built again over one store with other
+// rules, another root and none.
 //
 // # Outputs
 //
@@ -49,7 +56,11 @@
 // statement for each kind of subject, signed and posted where the answer
 // says and stored verified; the pre-authentication encoding; every refusal
 // and that it stores nothing; and the same bytes for a subject the caller
-// may not read as before it existed. For the module: a write judged by the caller's authority inside
+// may not read as before it existed. For the verdicts: the result,
+// reason, alias, rule and signer identity stored for each kind of upload,
+// the verified each answers and reads with, and that neither a deleted
+// key nor a restart with other trust changes a stored verdict.
+// For the module: a write judged by the caller's authority inside
 // its transaction, and the reader's pages, counts and by-id reads for
 // callers with different permissions.
 //
@@ -63,6 +74,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2772.
 //   - https://github.com/weaveplatform/artifactweave/issues/2773.
 //   - https://github.com/weaveplatform/artifactweave/issues/2771.
+//   - https://github.com/weaveplatform/artifactweave/issues/2768.
 //
 // # Status
 //
@@ -71,7 +83,8 @@
 // the module's authority and reader. P23 EVD-01: the create for a file and
 // the read by subject. P23 EVD-04: the search and the read by id. P23
 // EVD-05: the revocation and the reactivation. P23 EVD-03: the statement
-// preparation for artifacts, packages and builds.
+// preparation for artifacts, packages and builds. P23 SIG-04: the verdict
+// of a Sigstore bundle, by trust root and signer rule or by trusted key.
 //
 // # Testing
 //
@@ -96,5 +109,7 @@
 // TestAccRevokeStoreFailure; and prepare_test.go's:
 // TestAccPrepareSignAndPost, TestAccPreparePreAuthenticationEncoding,
 // TestAccPrepareErrors, TestAccPrepareRefusesLaterPhases and
-// TestAccPrepareHidesUnreadable.
+// TestAccPrepareHidesUnreadable; and verdicts_test.go's:
+// TestAccEvidenceVerdicts, TestAccEvidenceKeySignedBundle and
+// TestAccEvidenceVerdictIsFixed.
 package evidence

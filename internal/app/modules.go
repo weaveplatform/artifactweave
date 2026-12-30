@@ -26,7 +26,6 @@ import (
 	nimmodelhttp "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nimmodel/http"
 	"github.com/weaveplatform/artifactweave/internal/configuration"
 	"github.com/weaveplatform/artifactweave/internal/evidence"
-	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
 	"github.com/weaveplatform/artifactweave/internal/federation"
 	"github.com/weaveplatform/artifactweave/internal/federation/adapters/pushhttp"
 	"github.com/weaveplatform/artifactweave/internal/notifications"
@@ -127,12 +126,13 @@ type moduleStore interface {
 // builds them over.
 type moduleDeps struct {
 	revocation *revocation.Set
-	// trustRoots are the Sigstore trust roots of evidence.trusted_root_file,
-	// nil when the key is unset.
-	trustRoots *attest.Roots
-	meters     metric.MeterProvider
-	telemetry  *observe.Telemetry
-	store      moduleStore
+	// evidenceTrust holds the Sigstore trust roots of
+	// evidence.trusted_root_file, nil when the key is unset, and the signer
+	// rules of evidence.trusted_signers.
+	evidenceTrust evidenceTrust
+	meters        metric.MeterProvider
+	telemetry     *observe.Telemetry
+	store         moduleStore
 	// keys is the master key's keyring, nil without a master key.
 	keys *crypt.Keyring
 	// instanceID is the instance's jfrt@<uuid> identity, which openTokens
@@ -320,7 +320,7 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		Store: d.store, Access: accessAPI, Repositories: artifactsAPI.Repositories,
 		Files: artifactsAPI.EvidenceFiles, Packages: artifactsAPI.PackageIndex, EdgeRole: cfg.Distribution.EdgeRole,
 		Leads: artifactsAPI.LeadFiles, Builds: artifactsAPI.BuildSubjects,
-		TrustRoots: d.trustRoots,
+		TrustRoots: d.evidenceTrust.roots, TrustedSigners: d.evidenceTrust.signers,
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("evidence: %w", err)

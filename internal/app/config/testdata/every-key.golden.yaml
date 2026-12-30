@@ -166,6 +166,13 @@ scim:
     sign_in_provider: saml:corp
 evidence:
     trusted_root_file: /trust/sigstore-roots.jsonl
+    trusted_signers:
+        - name: release-workflow
+          issuer: https://oidc.ci.example
+          subject: https://git.example/acme/app/.github/workflows/release.yml@refs/heads/main
+        - name: any-workflow
+          issuer: https://oidc.ci.example
+          subject_regexp: https://git\.example/acme/[^/]+/\.github/workflows/.+
 token:
     allow_basic_auth: true
 mfa:
