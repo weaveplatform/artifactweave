@@ -362,7 +362,7 @@ func TestAccPrepareErrors(t *testing.T) {
 				"File not found: libs-local/org/app",
 			},
 			{
-				"a file of a remote repository", "admin", prepareBody(`{"subject_type":"artifact","repo_path":"up/org/app.jar"}`, ""), 404,
+				"a file a remote repository has not cached", "admin", prepareBody(`{"subject_type":"artifact","repo_path":"up/org/app.jar"}`, ""), 404,
 				"File not found: up/org/app.jar",
 			},
 			{

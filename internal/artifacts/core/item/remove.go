@@ -28,7 +28,11 @@ func (s *Service) removeFiles(ctx context.Context, c repo.Config, paths []string
 		parents := map[string]bool{}
 		for _, p := range paths {
 			p = strings.Trim(p, "/")
-			_, err := s.Delete(ctx, Target{Repo: c, Cached: c.Class == repo.Remote, Path: p}, by)
+			// In a cache the clean-up is the cache's own turnover, which
+			// hides evidence and removes none (P23 ruling R16); in a local
+			// repository it is a deletion like a client's.
+			cached := c.Class == repo.Remote
+			_, err := s.Delete(ctx, Target{Repo: c, Cached: cached, Path: p, KeepEvidence: cached}, by)
 			switch {
 			case errors.Is(err, kernel.ErrNotFound):
 				continue

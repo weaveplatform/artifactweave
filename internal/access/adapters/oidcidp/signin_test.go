@@ -224,6 +224,8 @@ func TestUnitOAuthLoginTrustBinding(t *testing.T) {
 		setup  func(w *world, is *accesstest.Issuer, p *oauth.Provider)
 		want   error
 	}
+	// A token expiry is in whole seconds.
+	expiry := time.Now().Add(time.Hour).Truncate(time.Second)
 	cases := []tc{
 		{name: "valid-control"},
 		{
@@ -239,11 +241,11 @@ func TestUnitOAuthLoginTrustBinding(t *testing.T) {
 		{name: "empty-sub", faults: []accesstest.Fault{accesstest.FaultEmptySubject}, want: errIDToken},
 		{name: "azp-other-client", claims: map[string]any{"azp": "another-client"}, want: errAZP},
 		{name: "azp-this-client", claims: map[string]any{"azp": testClientID}},
-		{name: "expired-59s-accepted", setup: func(w *world, _ *accesstest.Issuer, _ *oauth.Provider) {
-			w.clock.set(time.Hour + 59*time.Second)
+		{name: "expired-59s-accepted", claims: map[string]any{"exp": expiry.Unix()}, setup: func(w *world, _ *accesstest.Issuer, _ *oauth.Provider) {
+			w.clock.stop(expiry.Add(59 * time.Second))
 		}},
-		{name: "expired-61s-refused", want: errExpired, setup: func(w *world, _ *accesstest.Issuer, _ *oauth.Provider) {
-			w.clock.set(time.Hour + 61*time.Second)
+		{name: "expired-61s-refused", want: errExpired, claims: map[string]any{"exp": expiry.Unix()}, setup: func(w *world, _ *accesstest.Issuer, _ *oauth.Provider) {
+			w.clock.stop(expiry.Add(61 * time.Second))
 		}},
 		{name: "issued-in-future", want: errExpired, setup: func(w *world, _ *accesstest.Issuer, _ *oauth.Provider) {
 			w.clock.set(-2 * time.Minute)

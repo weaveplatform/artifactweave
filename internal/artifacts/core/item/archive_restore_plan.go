@@ -31,6 +31,10 @@ func (m archiveRestorer) PlanArchiveRestore(ctx context.Context, request artapi.
 	if err != nil {
 		return nil, err
 	}
+	// A plan names the files a restore was asked for, and both selections
+	// leave evidence records out. A file's evidence is found when its unit
+	// runs (restoreCompanions) and is in no unit's files, limit or
+	// reservations.
 	units := make([]artapi.ArchiveRestoreUnit, 0, len(groups))
 	reservations := restorePlanReservations{
 		files: make(map[plannedRestorePath]bool), parents: make(map[plannedRestorePath]bool),

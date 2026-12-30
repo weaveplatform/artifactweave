@@ -321,6 +321,7 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		Files: artifactsAPI.EvidenceFiles, Packages: artifactsAPI.PackageIndex, EdgeRole: cfg.Distribution.EdgeRole,
 		Leads: artifactsAPI.LeadFiles, Builds: artifactsAPI.BuildSubjects,
 		TrustRoots: d.evidenceTrust.roots, TrustedSigners: d.evidenceTrust.signers,
+		Log: d.logging.Logger("artifactweave.evidence"),
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("evidence: %w", err)
@@ -333,6 +334,9 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		}
 		if err := notify.Subscribe(d.events); err != nil {
 			return modules{}, err //nolint:wrapcheck // names the notifications module
+		}
+		if err := evd.Subscribe(d.events); err != nil {
+			return modules{}, err //nolint:wrapcheck // names the evidence module
 		}
 	}
 	// The gate is artifacts' contract and workers' implementation, so it is

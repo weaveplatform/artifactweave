@@ -21,8 +21,9 @@ const maxIDLength = 64
 // SearchQuery is a search of one repository's evidence.
 type SearchQuery struct {
 	// Repository is the subject's repository. One that does not exist, and
-	// a virtual or remote one, which holds no evidence of its own [I],
-	// select nothing.
+	// a virtual one, which holds no evidence of its own [I], select
+	// nothing. A remote repository's cache key ("<key>-cache") selects
+	// the repository's evidence.
 	Repository string
 	// Folder and Name narrow the search by the subject's path, each on its
 	// own (evidenceapi.Query).

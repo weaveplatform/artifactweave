@@ -99,4 +99,7 @@
 //   - gate_test.go: a push's write gates on every store.
 //   - format_test.go: every write through the format hooks; fault_test.go,
 //     retention_fault_test.go and twins_fault_test.go: store failures.
+//   - evidence_test.go: a push over a tag keeps the evidence about the
+//     image it replaces, and a retained version takes a copy of it,
+//     moved, adopted or retained before (P23 LIFE-01c, #2782).
 package registry

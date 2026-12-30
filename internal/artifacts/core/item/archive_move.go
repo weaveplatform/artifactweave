@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -104,7 +105,9 @@ func (m archiveMover) Move(
 		return result, nil
 	}
 	coldIndex := m.store.ColdBlobs()
-	staged, err := stageArchiveBlobs(ctx, m.cold, m.items.Blobs, coldIndex, cold.Transfers{Leases: m.store.Leases()}, snap.files)
+	staged, err := stageArchiveBlobs(
+		ctx, m.cold, m.items.Blobs, coldIndex, cold.Transfers{Leases: m.store.Leases()}, slices.Concat(snap.files, snap.evidence),
+	)
 	if err != nil {
 		return artapi.ArchiveResult{}, err
 	}
@@ -128,7 +131,9 @@ func (m archiveMover) Move(
 			return changedArchiveUnit(err)
 		}
 		current.repository = incarnation
-		if !sameArchiveFiles(snap.files, current.files) {
+		// Evidence created, revoked or removed since the unit was staged
+		// has no verified copy, or one too many: the unit is tried again.
+		if !sameArchiveFiles(snap.files, current.files) || !sameArchiveFiles(snap.evidence, current.evidence) {
 			return fmt.Errorf("archive file set changed during staging: %w", kernel.ErrConflict)
 		}
 		if checks.Revalidate != nil {

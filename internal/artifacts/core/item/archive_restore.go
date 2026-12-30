@@ -41,10 +41,14 @@ func (m archiveRestorer) RestoreArchiveUnit(ctx context.Context, unit artapi.Arc
 	if err != nil {
 		return err
 	}
+	evidence, err := m.stageRestoreEvidence(ctx, snap.evidence)
+	if err != nil {
+		return err
+	}
 	if err := m.gateRestoreUnit(ctx, snap, files); err != nil {
 		return err
 	}
-	return m.commitRestore(ctx, snap, unit, files, checks)
+	return m.commitRestore(ctx, snap, unit, files, evidence, checks)
 }
 
 // gateRestoreUnit runs BEFORE_CREATE for each staged file, as the user who

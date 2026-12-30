@@ -6,6 +6,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -177,5 +178,34 @@ func TestUnitArchiveAQLHeapRetainsOnlyWindow(t *testing.T) {
 	slices.SortFunc(rows.values, rows.compare)
 	if len(rows.values) != 3 || rows.values[0].hit.Item.Size != 1 || rows.values[2].hit.Item.Size != 2 {
 		t.Fatalf("wrong heap candidates %+v", rows.values)
+	}
+}
+
+// TestUnitArchiveAQLHidesEvidence: an archived evidence file is a row of
+// no archive search, by its path, its repository or no criterion at all,
+// and is not counted (#2781, LIFE-01a).
+func TestUnitArchiveAQLHidesEvidence(t *testing.T) {
+	now := time.Unix(1000, 0).UTC()
+	subject := archiveRecord(1, "app/a.jar", 3)
+	evidence := archiveRecord(2, ".evidence/0a/0b/slsa-1-0c.json", 7)
+	for query, want := range map[string]int{
+		`items.find({})`:                                   1,
+		`items.find({"repo":"libs"})`:                      1,
+		`items.find({"path":{"$match":".evidence*"}})`:     0,
+		`items.find({"name":"slsa-1-0c.json"})`:            0,
+		`items.find({}).sort({"$desc":["size"]}).limit(1)`: 1,
+	} {
+		st := &archivePages{pages: [][]model.ArchivedItem{{evidence, subject}}}
+		got, err := ArchivedAQLSearch(t.Context(), st, query, aql.Options{Now: now})
+		if err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+		raw, err := json.Marshal(got.Rows)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Rows) != want || got.Total != want || strings.Contains(string(raw), "evidence") {
+			t.Errorf("%s answered %s with total %d, want %d rows and no evidence", query, raw, got.Total, want)
+		}
 	}
 }

@@ -84,6 +84,17 @@
 //     of its document. IsEvidencePath is the one test of whether
 //     a path is in the folder, which the gate, the searches, the build
 //     selection and both sides of a push replication share.
+//     EvidenceSubjectFolder is the folder that holds a file's evidence,
+//     the one rule by which artifacts moves a file's evidence with it and
+//     evidence stores it; EvidenceSubjectProperty names the property that
+//     holds the path the evidence is about, which artifacts rewrites when
+//     the file is copied, moved or restored elsewhere and otherwise never
+//     reads. File reads one evidence file's digest, size and properties.
+//   - EvidenceFileChanged and EvidenceFileEvent (events.go): the internal
+//     topic that names an evidence file artifacts wrote, changed or
+//     removed while it copied, moved, deleted, restored or purged the file
+//     the evidence is about. It says nothing of what happened: the
+//     evidence module reads the file's present state.
 //   - LeadFiles (lead_files.go), with LeadFile and ErrNoLeadFile: the one
 //     file that stands for a package version, found for the caller in the
 //     context, who is told of no file they may not read.
@@ -173,7 +184,9 @@
 // implemented P23 (FND-03, issue #2763), its LockSubject by EVD-01 (issue
 // #2767), and LeadFiles P23 (EVD-02, issue #2770). EVD-04 (issue #2772)
 // adds EvidenceFiles.CurrentDigests, PackageIndex.VersionsOfFile and
-// BuildOfDocument. EVD-03 (issue #2771) adds BuildSubjects.
+// BuildOfDocument. EVD-03 (issue #2771) adds BuildSubjects. LIFE-01 (issue
+// #2780) adds EvidenceFiles.File, EvidenceSubjectFolder,
+// EvidenceSubjectProperty and the EvidenceFileChanged topic.
 // Gate (hooks.go), the download gates, implemented P17 (HOOK-01, #2256): the
 // contract the item kit, the protocols and the registry ask before they send
 // an item, its payload types and the X-JFrog-Worker-Warning carrier; the

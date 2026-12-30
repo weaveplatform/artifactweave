@@ -20,6 +20,11 @@ type ArchivedFilter struct {
 	// ManifestsOnly keeps the one record of each version that carries its
 	// Smart Archiving manifest name.
 	ManifestsOnly bool
+	// Below keeps the records of the files below this folder of the
+	// original repository, at any depth, compared by whole path segments.
+	// A restore finds a file's archived evidence by it, the folder being
+	// the one that held the evidence of the file's path.
+	Below string
 }
 
 // ArchivedVersionKey is the logical cold identity of a package version.

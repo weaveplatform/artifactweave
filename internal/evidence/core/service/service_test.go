@@ -178,6 +178,16 @@ func (f *files) SetProperties(_ context.Context, repository, p string, set map[s
 	return nil
 }
 
+// File returns the stored file as the port does, without its content.
+func (f *files) File(_ context.Context, repository, p string) (artifactsapi.EvidenceFile, error) {
+	file, ok := f.stored[repository+"/"+p]
+	if !ok {
+		return artifactsapi.EvidenceFile{}, fmt.Errorf("%s/%s: %w", repository, p, kernel.ErrNotFound)
+	}
+	file.Content = nil
+	return file, nil
+}
+
 func (*files) Delete(context.Context, string, string) error { return nil }
 
 func (*files) DeleteFolder(context.Context, string, string) error { return nil }

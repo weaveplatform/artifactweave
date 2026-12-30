@@ -2,6 +2,7 @@ package evidence
 
 import (
 	"errors"
+	"log/slog"
 	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
@@ -10,6 +11,7 @@ import (
 	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/authority"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/lifecycle"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/port"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/reader"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/service"
@@ -53,6 +55,9 @@ type Deps struct {
 	EdgeRole bool
 	// Now is the clock of a write; nil is time.Now.
 	Now func() time.Time
+	// Log takes what the consumer of evidence file events cannot index;
+	// nil is slog.Default.
+	Log *slog.Logger
 	// TrustRoots are the Sigstore trust roots a certificate-signed bundle is
 	// verified against, read by app from evidence.trusted_root_file at start.
 	// Nil is no roots: no such bundle verifies.
@@ -128,3 +133,15 @@ func (m *Module) Authority() authority.Authority {
 // HTTP returns the module's part of the Evidence strict server, which app
 // mounts over the generated stubs.
 func (m *Module) HTTP() *evidencehttp.EvidenceAPI { return &m.http }
+
+// Subscribe registers the module's consumer of the artifacts module's
+// evidence file events, which keeps the records in step with the files a
+// copy, move, delete or restore of a subject wrote or removed. Call it
+// before the bus registers its work. A module without evidence files has
+// no record a file could lead, and subscribes nothing.
+func (m *Module) Subscribe(bus lifecycle.Subscriber) error {
+	if m.deps.Files == nil {
+		return nil
+	}
+	return lifecycle.Reconciler{Store: m.deps.Store, Files: m.deps.Files, Log: m.deps.Log}.Subscribe(bus) //nolint:wrapcheck // the reconciler names the topic
+}

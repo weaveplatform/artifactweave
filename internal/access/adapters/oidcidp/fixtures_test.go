@@ -104,13 +104,28 @@ type completion struct {
 	err error
 }
 
-// clock is a SignIn clock a test moves.
+// clock is a SignIn clock a test moves, or stops at a time.
 type clock struct {
-	mu     sync.Mutex
-	offset time.Duration
+	mu      sync.Mutex
+	offset  time.Duration
+	stopped time.Time
 }
 
-func (c *clock) now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return time.Now().Add(c.offset) }
+func (c *clock) now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.stopped.IsZero() {
+		return c.stopped
+	}
+	return time.Now().Add(c.offset)
+}
+
+// stop holds the clock at t, for a case a second of real time would change.
+func (c *clock) stop(t time.Time) {
+	c.mu.Lock()
+	c.stopped = t
+	c.mu.Unlock()
+}
 
 func (c *clock) set(d time.Duration) {
 	c.mu.Lock()

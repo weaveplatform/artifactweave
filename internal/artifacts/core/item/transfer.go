@@ -122,9 +122,12 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 		if err := s.EdgeGate(ctx, t.From.Repo, t.From.Cached); err != nil {
 			return res, err
 		}
-		if err := s.EvidenceGate(ctx, t.From.Repo, t.From.Cached, t.From.Path); err != nil {
-			return res, err
-		}
+	}
+	// An evidence file is no source, of a copy either: it goes where its
+	// subject goes (carryEvidence), with the path of what it is about
+	// rewritten, and a copy made by hand would be evidence of nothing.
+	if err := s.EvidenceGate(ctx, t.From.Repo, t.From.Cached, t.From.Path); err != nil {
+		return res, err
 	}
 	// Only signing and distribution place content in a release bundles
 	// repository (decision 0023), and neither copies or moves, so the
@@ -612,6 +615,16 @@ func (s *Service) apply(ctx context.Context, t Transfer, steps []step, res *Tran
 	hooks, env := s.format(t.To.Repo.PackageType), s.env()
 	var applied []step
 	res.Files, res.Folders = 0, 0
+	// One read for the whole transfer: a source without an evidence folder
+	// has nothing to send along with any file. A move reads it once its
+	// sources are deleted (moveEvidence).
+	holds := false
+	if !t.Move {
+		var err error
+		if holds, err = s.holdsEvidence(ctx, t.From.Repo, t.From.Cached); err != nil {
+			return err
+		}
+	}
 	for _, st := range steps {
 		props := st.props
 		if st.src.Folder {
@@ -676,9 +689,14 @@ func (s *Service) apply(ctx context.Context, t Transfer, steps []step, res *Tran
 			res.Files++
 		}
 		applied = append(applied, st)
+		if holds && carriesEvidence(t, st) {
+			if err := s.carryEvidence(ctx, t, st, false, now); err != nil {
+				return err
+			}
+		}
 	}
 	if t.Move {
-		return s.removeSources(ctx, t, applied)
+		return s.removeSources(ctx, t, applied, now)
 	}
 	return nil
 }
@@ -826,7 +844,7 @@ func (s *Service) land(
 // removeSources deletes what a move transferred: each file (releasing the
 // reference the target now holds a new one of), then each moved folder left
 // empty, deepest first. Items that failed to move stay, with their folders.
-func (s *Service) removeSources(ctx context.Context, t Transfer, steps []step) error {
+func (s *Service) removeSources(ctx context.Context, t Transfer, steps []step, now time.Time) error {
 	ctx = artifactevents.WithActor(ctx, t.By)
 	items := s.Store.Items()
 	hooks, env := s.format(t.From.Repo.PackageType), s.env()
@@ -859,6 +877,10 @@ func (s *Service) removeSources(ctx context.Context, t Transfer, steps []step) e
 			}
 		}
 	}
+	holds, err := s.moveEvidence(ctx, t, steps, now)
+	if err != nil {
+		return err
+	}
 	for _, f := range slices.Backward(folders) {
 		children, _, err := items.Children(ctx, t.From.Repo.Key, false, f.FullPath(),
 			kernel.Page{Limit: 1})
@@ -882,7 +904,13 @@ func (s *Service) removeSources(ctx context.Context, t Transfer, steps []step) e
 	}
 	// A move reaches a federated source's members as the deletes it made
 	// there (decision 0022); the landing was reported as it happened.
-	return s.feedRemoved(ctx, removed)
+	if err := s.feedRemoved(ctx, removed); err != nil {
+		return err
+	}
+	if !holds {
+		return nil
+	}
+	return s.moveEvidenceBelow(ctx, t, steps, now)
 }
 
 // moveFile is Env.Move: a move of the file at from to to within c, as

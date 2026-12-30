@@ -993,7 +993,7 @@ No other module changes. Nothing outside `internal/artifacts`, the tests and the
 4. `internal/evidence/api/evidence.go`: `Evidence` (Attach, List, Verify) for governance and the OneModel gateway; `api/events.go`: `EvidenceAttached`.
 5. `internal/evidence/core/model/`: Evidence, Subject, Signer.
 6. `internal/evidence/core/attest.go`, `verify.go` (DSSE), `signers.go`, `subject.go`, `policy.go` (retention, deletion, copy and promotion rules).
-7. `internal/evidence/core/subscribe.go`: subscribes to the `artifact.copied`, `artifact.moved`, `artifact.deleted`, `artifact.deployed`, `build.deleted` and `repository.deleted` topics of `internal/artifacts/api/events.go` to apply the evidence policy.
+7. `internal/evidence/core/lifecycle/`: subscribes to the one internal topic `evidence_file.changed` of `internal/artifacts/api/events.go` and makes the evidence index say what the named file says now. It changes no file. `internal/artifacts` itself copies, moves, trashes, restores and removes a file's evidence with the file, in the file's transaction (`core/item/evidence_lifecycle.go`, `core/trash/evidence.go`), and publishes that topic in place of any `artifact.*` or `property.*` event for an evidence file (LIFE-01, #2780).
 8. `internal/evidence/core/port/store.go`, `adapters/sql/` with `migrations/{sqlite,postgres}/0001_evidence.sql`, `adapters/inmem/`, `adapters/storetest/`.
 9. `internal/evidence/adapters/http/strict_evidence.go`: implements the generated interface.
 10. `internal/app/modules.go`: construct the module; `internal/app/router.go`: mount its strict server.
@@ -1001,8 +1001,13 @@ No other module changes. Nothing outside `internal/artifacts`, the tests and the
 12. `internal/gateway/onemodel/evidence.go`: the evidence queries over `evidence/api`; P26 adds the other services.
 13. `test/server/evidence/`, `test/acceptance/features/evidence.feature`, inventory and ownership files.
 
-`artifacts/api` gains a port that writes and removes the files under `.evidence/`; evidence
-hears about copies and deletes through events.
+`artifacts/api` gains a port that writes and removes the files under `.evidence/`. The
+files do not wait for an event: `artifact.deleted` does not say whether a file went to the
+trash can, a trash purge or expiry publishes nothing, and an event handled late could remove
+the evidence of a file deployed again in the meantime. So artifacts treats a file's evidence
+as companion files at a known path, never reading what they mean, and moves them with the
+file; evidence hears of each changed evidence file through `evidence_file.changed` and only
+corrects its index.
 
 ## Package mapping
 

@@ -165,8 +165,12 @@ func TestUnitPrepareStatement(t *testing.T) {
 // the repository that stores the file, with every segment escaped, and the
 // request's provider as the create's query.
 func TestUnitPrepareSubjects(t *testing.T) {
-	w, _, _ := prepareWorld(t)
+	w, l, _ := prepareWorld(t)
 	w.file("libs-local", "odd dir/a#b?.bin", "odd")
+	// A remote repository's file is the one its cache holds (#2783).
+	w.file("up", "cached.bin", "cached")
+	l.found["up/far/1.0"] = artifactsapi.LeadFile{Repository: "up", Path: "cached.bin"}
+	upReader := as("uma", grant{accessapi.ResourceArtifact, "up", "", read})
 	digest := func(content string) string { return sha(content) }
 	for _, tc := range []struct {
 		name    string
@@ -181,6 +185,8 @@ func TestUnitPrepareSubjects(t *testing.T) {
 		{"an artifact whose path needs escaping", prepareReader(), ofArtifact("libs-local/odd dir/a#b?.bin"), "libs-local/odd%20dir/a%23b%3F.bin", "odd"},
 		{"a package", prepareReader(), ofPackage("libs-local", "pkg", "1.0"), "libs-local/" + leadPath, "the package"},
 		{"a package of a virtual repository", prepareReader(), ofPackage("virt", "pkg", "1.0"), "libs-local/" + leadPath, "the package"},
+		{"a cached file of a remote repository", upReader, ofArtifact("up/cached.bin"), "up/cached.bin", "cached"},
+		{"a package whose lead a remote's cache holds", upReader, ofPackage("up", "far", "1.0"), "up/cached.bin", "cached"},
 		{"a build", prepareReader(), ofBuild("", "my/app", "1", ""), buildRepo + "/my%252Fapp/1-1700000000000.json", "the build"},
 		{"a build of a project at a time", prepareReader(), ofBuild("p1", "my/app", "1", "1700000000"), buildRepo + "/my%252Fapp/1-1700000000000.json", "the build"},
 		{
@@ -303,9 +309,9 @@ func TestUnitPrepareValidation(t *testing.T) {
 func TestUnitPrepareMissingAndUnreadable(t *testing.T) {
 	w, l, b := prepareWorld(t)
 	w.files.invalid["libs-local/org"] = true
-	w.files.invalid["up/"+subjectPath] = true
-	// A lead that only a remote repository's cache holds.
+	// A lead that the remote repository's cache no longer holds.
 	l.found["up/pkg/1.0"] = artifactsapi.LeadFile{Repository: "up", Path: subjectPath}
+	w.file("up", "cached.bin", "cached")
 	l.found["libs-local/gone/1.0"] = artifactsapi.LeadFile{Repository: "libs-local", Path: "gone/1.0/gone.bin"}
 	l.err["libs-local/typeless/1.0"] = fmt.Errorf("libs-local: %w", artifactsapi.ErrNoLeadFile)
 	b.err["/my/app/1/soon"] = fmt.Errorf("started: %w", kernel.ErrInvalid)
@@ -333,11 +339,12 @@ func TestUnitPrepareMissingAndUnreadable(t *testing.T) {
 		{"a repository key alone", prepareReader(), ofArtifact("libs-local"), noFile + "libs-local/"},
 		{"a repository key and a slash", prepareReader(), ofArtifact("libs-local/"), noFile + "libs-local/"},
 		{"a folder", prepareReader(), ofArtifact("libs-local/org"), noFile + "libs-local/org"},
-		{"a file of a remote repository", prepareReader(), ofArtifact("up/" + subjectPath), noFile + "up/" + subjectPath},
+		{"a file a remote repository has not cached", prepareReader(), ofArtifact("up/" + subjectPath), noFile + "up/" + subjectPath},
+		{"a cached file the caller may not read", prepareReader(), ofArtifact("up/cached.bin"), noFile + "up/cached.bin"},
 		{"a package that does not exist", prepareReader(), ofPackage("libs-local", "none", "1.0"), noSubject},
 		{"a version that does not exist", prepareReader(), ofPackage("libs-local", "pkg", "2.0"), noSubject},
 		{"a package type without a lead file", prepareReader(), ofPackage("libs-local", "typeless", "1.0"), noSubject},
-		{"a package whose lead only a remote's cache holds", prepareReader(), ofPackage("up", "pkg", "1.0"), noSubject},
+		{"a package whose lead a remote's cache no longer holds", prepareReader(), ofPackage("up", "pkg", "1.0"), noSubject},
 		{"a package whose lead is gone", prepareReader(), ofPackage("libs-local", "gone", "1.0"), noSubject},
 		{"a package whose lead the caller may not read", nobody, ofPackage("libs-local", "pkg", "1.0"), noSubject},
 		{"a build that does not exist", prepareReader(), ofBuild("", "none", "1", ""), noSubject},

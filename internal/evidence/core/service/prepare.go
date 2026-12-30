@@ -261,8 +261,7 @@ func (s *Service) prepareSubject(ctx context.Context, req PrepareRequest) (artif
 			return subject, missing
 		}
 		if err == nil {
-			// A lead in a remote repository's cache is refused here as
-			// kernel.ErrInvalid: no evidence can be attached to it.
+			// A remote repository's lead is the file its cache holds.
 			subject, err = s.Files.Subject(ctx, lead.Repository, lead.Path)
 		}
 	default:
@@ -275,9 +274,10 @@ func (s *Service) prepareSubject(ctx context.Context, req PrepareRequest) (artif
 		}
 	}
 	switch {
-	// Not a file evidence can be about (a folder, an evidence file, a file
-	// of a remote repository) is no subject either [I], and answering it
-	// apart would tell a caller without Read what the path holds.
+	// Not a file evidence can be about (a folder, an evidence file) is no
+	// subject either [I], and answering it apart would tell a caller
+	// without Read what the path holds. A file a remote repository has
+	// not cached is missing: nothing is fetched for a prepare.
 	case errors.Is(err, kernel.ErrNotFound), errors.Is(err, kernel.ErrInvalid):
 		return subject, missing
 	case err != nil:

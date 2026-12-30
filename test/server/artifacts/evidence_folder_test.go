@@ -122,6 +122,7 @@ func newEvidenceFolderWorld(t *testing.T, db harness.Store) *evidenceFolderWorld
 		Retention: retentionModule, Gate: retargetingGate{},
 	})
 	w.archive(cold, "origin", ".evidence/aa", "old.json", "archived")
+	w.archive(cold, "origin", "aa", "old.txt", "archived file")
 	return w
 }
 
@@ -233,8 +234,9 @@ func evidenceTree(content string) []string {
 }
 
 // TestAccEvidenceFolderReads: a file the port put is read as any other
-// file is: its download is the bytes put, the storage API describes it
-// and lists the folders above it, and a copy out of the folder is a read.
+// file is: its download is the bytes put, and the storage API describes it
+// and lists the folders above it. A copy out of the folder is refused, as
+// a move is: evidence is copied with the file it is about.
 // A format's resolver has no say in the path of an evidence file: the
 // Maven repository refuses a snapshot's download elsewhere and serves the
 // one in its evidence folder.
@@ -276,14 +278,15 @@ func TestAccEvidenceFolderReads(t *testing.T) {
 			}
 		}
 
-		// Reading the file into another repository is a read, and what it
-		// makes there is an ordinary file.
-		wantStatus(t, w.send(http.MethodPost,
-			"/artifactory/api/copy/libs-local/.evidence/aa/doc.json?to=/other-local/copied.json", ""), http.StatusOK)
-		rec = w.send(http.MethodGet, "/artifactory/other-local/copied.json", "")
-		wantStatus(t, rec, http.StatusOK)
-		if rec.Body.String() != content {
-			t.Errorf("copy %q, want %q", rec.Body, content)
+		// The folder is no source of a copy: evidence goes where the file
+		// it is about goes, and a copy of its own would be a document with
+		// a verdict at a path that has no subject (LIFE-01, #2780).
+		for _, from := range []string{".evidence/aa/doc.json", ".evidence/aa", ".evidence"} {
+			wantEvidenceRefused(t, w.send(http.MethodPost,
+				"/artifactory/api/copy/libs-local/"+from+"?to=/other-local/copied", ""), "libs-local")
+		}
+		if got := w.tree("other-local"); len(got) != 0 {
+			t.Errorf("a refused copy wrote %q", got)
 		}
 		if got := w.tree("libs-local"); !slices.Equal(got, evidenceTree(content)) {
 			t.Errorf("libs-local after the reads %q", got)
@@ -401,11 +404,11 @@ func TestAccEvidenceFolderRefusesWrites(t *testing.T) {
 				body: "retargeted",
 			},
 			{
-				// The archived file was at origin/.evidence/aa/old.json,
-				// so a restore into libs-local would write it there.
+				// The file's own repository is gone, so the restore turns to
+				// the fallback, the one destination that may name a folder.
 				name: "archive restore", method: http.MethodPost, path: "/artifactory/api/retention/restore",
-				body: `{"restoreType":"ARTIFACT_RESTORE","centralDestinationPath":"libs-local",` +
-					`"itemsToRestore":["origin/.evidence/aa/old.json"]}`,
+				body: `{"restoreType":"ARTIFACT_RESTORE","restoreToOriginal":true,"fallbackDestinationPath":"libs-local/.evidence",` +
+					`"itemsToRestore":["origin/aa/old.txt"]}`,
 				headers: []string{"Content-Type", "application/json"},
 			},
 		} {
@@ -417,6 +420,20 @@ func TestAccEvidenceFolderRefusesWrites(t *testing.T) {
 				}
 			})
 		}
+		// An archived evidence file is named by no restore: it returns with
+		// its subject only, so asked for by path it is as absent as a path
+		// nothing was archived at.
+		t.Run("archive restore of an evidence file", func(t *testing.T) {
+			before := w.trees()
+			r := w.send(http.MethodPost, "/artifactory/api/retention/restore", `{"restoreType":"ARTIFACT_RESTORE",`+
+				`"centralDestinationPath":"libs-local","itemsToRestore":["origin/.evidence/aa/old.json"]}`, "Content-Type", "application/json")
+			if r.Code != http.StatusBadRequest || !strings.Contains(r.Body.String(), "not found") {
+				t.Errorf("answer %d %s, want 400 and not found", r.Code, r.Body)
+			}
+			if after := w.trees(); !reflect.DeepEqual(after, before) {
+				t.Errorf("the refused restore changed a repository:\n got %q\nwant %q", after, before)
+			}
+		})
 		if got := w.properties("libs-local", ".evidence/aa/doc.json"); !reflect.DeepEqual(got, artmodel.Properties{"release": {"1.0"}}) {
 			t.Errorf("the evidence file's properties are now %v", got)
 		}
@@ -430,10 +447,14 @@ func TestAccEvidenceFolderRefusesWrites(t *testing.T) {
 }
 
 // TestAccEvidenceFolderSurvivesRootOperations: a client's operation on a
-// whole repository passes its evidence folder over. A recursive property
-// change, a copy, a move and a delete of the root each do their work on
-// everything else and leave the folder, its file and its properties as
-// they were, and nothing of it reaches the destination or the trash can.
+// whole repository passes its evidence folder over, and takes the
+// evidence of each file it touches along (LIFE-01, #2780). A recursive
+// property change leaves every evidence file as it was. A copy, a move and
+// a delete of the root do their work on everything else: the evidence of
+// a copied file is copied beside the copy, that of a moved file moves, and
+// that of a deleted file goes to the trash can with it. Evidence about no
+// file the operation touched stays, with its properties, and none of it
+// reaches the destination or the trash can.
 func TestAccEvidenceFolderSurvivesRootOperations(t *testing.T) {
 	overEvidenceStores(t, func(t *testing.T, w *evidenceFolderWorld) {
 		const content = "evidence"
@@ -441,11 +462,47 @@ func TestAccEvidenceFolderSurvivesRootOperations(t *testing.T) {
 		w.evidence("libs-local", ".evidence/aa/doc.json", content, release)
 		w.put("libs-local/a.txt;release=1.0", "a")
 		w.put("libs-local/dir/b.txt", "b")
+		// The evidence of a.txt, where the evidence module stores it: below
+		// the hash of the file's path and the digest of its content.
+		const about = "about a.txt"
+		companion := func(subject string) string {
+			return artifactsapi.EvidenceSubjectFolder(subject) + "/" + sha256Hex("a") + "/doc.json"
+		}
+		attach := func() {
+			t.Helper()
+			w.evidence("libs-local", companion("a.txt"), about, map[string][]string{artifactsapi.EvidenceSubjectProperty: {"a.txt"}})
+		}
+		attach()
+		// evidenceOf is what repoKey's evidence folder holds for the file
+		// at subject: the folders and the document, or nothing.
+		evidenceOf := func(repoKey, subject string) []string {
+			t.Helper()
+			var got []string
+			for _, line := range w.tree(repoKey) {
+				if strings.HasPrefix(line, artifactsapi.EvidenceSubjectFolder(subject)+"/") {
+					got = append(got, line)
+				}
+			}
+			return got
+		}
+		carried := func(step, repoKey, subject string) {
+			t.Helper()
+			folder := artifactsapi.EvidenceSubjectFolder(subject)
+			want := []string{folder + "/", folder + "/" + sha256Hex("a") + "/", companion(subject) + " " + sha256Hex(about)}
+			if got := evidenceOf(repoKey, subject); !slices.Equal(got, want) {
+				t.Fatalf("%s: the evidence of %s:%s is %q, want %q", step, repoKey, subject, got, want)
+			}
+			want2 := artmodel.Properties{artifactsapi.EvidenceSubjectProperty: {subject}}
+			if props := w.properties(repoKey, companion(subject)); !reflect.DeepEqual(props, want2) {
+				t.Fatalf("%s: the evidence of %s:%s has the properties %v, want %v", step, repoKey, subject, props, want2)
+			}
+		}
+		// kept: the evidence about no file of the repository is as it was.
 		kept := func(step string) {
 			t.Helper()
 			var got []string
 			for _, line := range w.tree("libs-local") {
-				if strings.HasPrefix(line, ".evidence") {
+				if line == ".evidence/" || strings.HasPrefix(line, ".evidence/aa/") {
 					got = append(got, line)
 				}
 			}
@@ -460,10 +517,11 @@ func TestAccEvidenceFolderSurvivesRootOperations(t *testing.T) {
 				t.Fatalf("%s: the evidence file answers %d %q", step, rec.Code, rec.Body)
 			}
 		}
+		// without: the evidence about no file did not travel.
 		without := func(step, repoKey string) {
 			t.Helper()
 			for _, line := range w.tree(repoKey) {
-				if strings.Contains(line, ".evidence") {
+				if strings.Contains(line, ".evidence/aa") {
 					t.Errorf("%s: %s holds %q", step, repoKey, line)
 				}
 			}
@@ -475,18 +533,29 @@ func TestAccEvidenceFolderSurvivesRootOperations(t *testing.T) {
 			t.Errorf("the recursive set missed dir/b.txt: %v", got)
 		}
 		kept("recursive property set")
+		carried("recursive property set", "libs-local", "a.txt")
 		wantStatus(t, w.send(http.MethodDelete, storage+"?properties=release", ""), http.StatusNoContent)
 		if got := w.properties("libs-local", "a.txt"); got.Has("release", "1.0") {
 			t.Errorf("the recursive delete missed a.txt: %v", got)
 		}
 		kept("recursive property delete")
+		carried("recursive property delete", "libs-local", "a.txt")
 
 		wantStatus(t, w.send(http.MethodPost, "/artifactory/api/copy/libs-local/?to=/other-local/copied/&suppressLayouts=1", ""), http.StatusOK)
-		if got := w.tree("other-local"); !slices.Equal(got, []string{
+		var copied []string
+		for _, line := range w.tree("other-local") {
+			if !strings.HasPrefix(line, ".evidence") {
+				copied = append(copied, line)
+			}
+		}
+		if !slices.Equal(copied, []string{
 			"copied/", "copied/a.txt " + sha256Hex("a"), "copied/dir/", "copied/dir/b.txt " + sha256Hex("b"),
 		}) {
-			t.Errorf("the copy made %q", got)
+			t.Errorf("the copy made %q", copied)
 		}
+		carried("copy", "other-local", "copied/a.txt")
+		carried("copy", "libs-local", "a.txt")
+		without("copy", "other-local")
 		kept("copy")
 
 		wantStatus(t, w.send(http.MethodPost, "/artifactory/api/move/libs-local/?to=/other-local/moved/&suppressLayouts=1", ""), http.StatusOK)
@@ -494,6 +563,8 @@ func TestAccEvidenceFolderSurvivesRootOperations(t *testing.T) {
 		if got := w.tree("other-local"); !slices.Contains(got, "moved/dir/b.txt "+sha256Hex("b")) {
 			t.Errorf("the move made %q", got)
 		}
+		carried("move", "other-local", "moved/a.txt")
+		// The moved file's evidence left with it, and its folders too.
 		if got := w.tree("libs-local"); !slices.Equal(got, evidenceTree(content)) {
 			t.Errorf("the move left %q", got)
 		}
@@ -501,15 +572,19 @@ func TestAccEvidenceFolderSurvivesRootOperations(t *testing.T) {
 
 		w.put("libs-local/a.txt", "a")
 		w.put("libs-local/dir/b.txt", "b")
+		attach()
 		wantStatus(t, w.send(http.MethodDelete, "/artifactory/libs-local/", ""), http.StatusNoContent)
 		if got := w.tree("libs-local"); !slices.Equal(got, evidenceTree(content)) {
 			t.Errorf("the delete left %q", got)
 		}
 		kept("delete")
-		// What the delete removed is in the trash can; the folder is not.
+		// What the delete removed is in the trash can, the evidence of
+		// a.txt with it; the evidence about no file is not.
 		const trash = "/artifactory/api/storage/auto-trashcan/libs-local"
 		wantStatus(t, w.send(http.MethodGet, trash+"/dir/b.txt", ""), http.StatusOK)
-		wantStatus(t, w.send(http.MethodGet, trash+"/.evidence", ""), http.StatusNotFound)
+		wantStatus(t, w.send(http.MethodGet, trash+"/"+companion("a.txt"), ""), http.StatusOK)
+		wantStatus(t, w.send(http.MethodGet, trash+"/.evidence/aa", ""), http.StatusNotFound)
+		wantStatus(t, w.send(http.MethodGet, trash+"/.evidence/aa/doc.json", ""), http.StatusNotFound)
 
 		// With nothing else left, a delete of the root still removes
 		// nothing of the folder.

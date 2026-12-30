@@ -90,6 +90,13 @@ func Emit(ctx context.Context, s Store, topic, key string, at time.Time, payload
 
 // EmitArtifact records one file transition before its repository can disappear.
 func EmitArtifact(ctx context.Context, s Store, topic string, it model.Item, source *api.EventArtifact, by string, at time.Time) error {
+	// Every artifact topic of an evidence file becomes the one internal
+	// topic here, where each producer passes: a producer that forgot to
+	// tell the two apart would otherwise show a webhook a file no client
+	// uploaded.
+	if IsEvidenceFile(it) {
+		return EmitEvidenceChange(ctx, s, it, at)
+	}
 	repository, err := Repository(ctx, s, it.RepoKey)
 	if err != nil {
 		return err

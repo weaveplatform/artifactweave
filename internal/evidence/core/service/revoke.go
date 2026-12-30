@@ -86,9 +86,7 @@ func (s *Service) revokeSubject(
 	if err != nil {
 		return "", "", t, err
 	}
-	switch c.Class {
-	case repo.Local, repo.Federated:
-	case repo.Virtual:
+	if c.Class == repo.Virtual {
 		found, err := s.Files.Locate(ctx, key, subjectPath)
 		switch {
 		case errors.Is(err, kernel.ErrNotFound), errors.Is(err, kernel.ErrInvalid):
@@ -100,8 +98,6 @@ func (s *Service) revokeSubject(
 			return "", "", t, fmt.Errorf("evidence repository %s: %w", found.Repository, err)
 		}
 		subjectPath = found.Path
-	default:
-		return "", "", t, badRequestf("evidence of a file of the %s repository %s cannot be revoked", c.Class, key)
 	}
 	t = targetOf(c)
 	if !s.allow(ctx, t, subjectPath, authority.Revoke) {

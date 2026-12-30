@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -24,6 +25,12 @@ func (m archiveRestorer) selectRestoreRecords(
 	versions := map[restoreVersionIdentity]struct{}{}
 	for _, source := range sources {
 		record, err := reader.RestoreItem(ctx, source.Namespace, source.Repository, source.Path)
+		if err == nil && isArchivedEvidence(record) {
+			// Evidence returns with the file it is about and is named by
+			// no selection: asked for by path it is as absent as a path
+			// nothing was archived at.
+			err = kernel.ErrNotFound
+		}
 		if err != nil {
 			return nil, fmt.Errorf("select archived source %s/%s: %w", source.Repository, source.Path, err)
 		}
@@ -77,6 +84,9 @@ func restoreIdentity(record model.ArchivedItem) (restoreVersionIdentity, error) 
 func boundedRestoreRecords(
 	records []model.ArchivedItem, seen map[int64]struct{}, limit int,
 ) ([]model.ArchivedItem, error) {
+	// A version's records hold no evidence, which has no package version;
+	// this keeps it so whatever a store returns.
+	records = slices.DeleteFunc(slices.Clone(records), isArchivedEvidence)
 	if len(records) == 0 {
 		return nil, fmt.Errorf("selected archive version has no files: %w", kernel.ErrNotFound)
 	}
@@ -119,7 +129,8 @@ func (m archiveRestorer) selectManifestRecords(ctx context.Context, selection ar
 		}
 		names[name] = struct{}{}
 		record, err := reader.Manifest(ctx, selection.Namespace, name)
-		if errors.Is(err, kernel.ErrNotFound) || err == nil && (record.Expired(now) || !inArchivedScope(record, selection.Scope)) {
+		if errors.Is(err, kernel.ErrNotFound) ||
+			err == nil && (record.Expired(now) || !inArchivedScope(record, selection.Scope) || isArchivedEvidence(record)) {
 			return nil, fmt.Errorf("no archived package has the manifest %q: %w", reference, kernel.ErrInvalid)
 		}
 		if err != nil {

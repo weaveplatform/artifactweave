@@ -24,12 +24,14 @@ type SubjectQuery struct {
 // repository key, newest first, for the file's content as it is now:
 // evidence of content since overwritten is not returned (P23 ruling 62).
 //
-// An unknown repository is 7.x's 404 for every caller. In a local or
-// federated repository a caller without Read on the path is refused
-// whether or not the file exists; a readable path with no file, or no
-// evidence, is an empty list. A virtual repository answers for its member
-// that holds the file, and an empty list when none does or the caller may
-// not read it there [I]. A remote repository answers an empty list.
+// An unknown repository is 7.x's 404 for every caller. In a local,
+// federated or remote repository a caller without Read on the path is
+// refused whether or not the file exists; a readable path with no file,
+// or no evidence, is an empty list. A remote repository's file is the one
+// its cache holds, and one it has not cached is no file: nothing is
+// fetched. A virtual repository answers for its member that holds the
+// file, and an empty list when none does or the caller may not read it
+// there [I].
 func (s *Service) BySubject(ctx context.Context, key, subjectPath string, q SubjectQuery) ([]evidenceapi.Evidence, error) {
 	p, ok := kernel.FromContext(ctx)
 	if !ok {
@@ -69,13 +71,7 @@ func (s *Service) readSubject(
 	if err != nil {
 		return subject, false, err
 	}
-	switch c.Class {
-	case repo.Local, repo.Federated:
-		if !s.allow(ctx, targetOf(c), subjectPath, authority.Read) {
-			return subject, false, denied(p)
-		}
-		subject, err = s.Files.Subject(ctx, key, subjectPath)
-	case repo.Virtual:
+	if c.Class == repo.Virtual {
 		if subject, err = s.Files.Locate(ctx, key, subjectPath); err == nil {
 			var member repo.Config
 			if member, err = s.Repositories.Get(ctx, subject.Repository); err == nil &&
@@ -83,8 +79,12 @@ func (s *Service) readSubject(
 				return subject, false, nil
 			}
 		}
-	default:
-		return subject, false, nil
+	} else {
+		// A remote repository's file is the one its cache holds.
+		if !s.allow(ctx, targetOf(c), subjectPath, authority.Read) {
+			return subject, false, denied(p)
+		}
+		subject, err = s.Files.Subject(ctx, c.Key, subjectPath)
 	}
 	switch {
 	case errors.Is(err, kernel.ErrNotFound), errors.Is(err, kernel.ErrInvalid):

@@ -94,11 +94,11 @@
 //     rows in the same order, ties broken by ID; aqltest's cases hold every
 //     backend to it.
 //   - Compiled SQL binds every value and never interpolates one.
-//   - No items query returns an item of a local or federated repository's
-//     evidence folder (artifacts/api.EvidenceFolder), whatever it names and
-//     whoever asks: Compile adds the rule beside the query's criteria and
-//     SelectItems applies it to its rows (P23 FND-03, #2763). A remote
-//     cache's .evidence is its upstream's content and is found.
+//   - No items query returns an item of a repository's evidence folder
+//     (artifacts/api.EvidenceFolder), whatever it names and whoever asks:
+//     Compile adds the rule beside the query's criteria and SelectItems
+//     applies it to its rows (P23 FND-03, #2763). A remote repository's
+//     cache has the folder too (LIFE-01b, #2783).
 //   - Error texts reach clients, so they stay byte-identical: ErrTooLong's
 //     is Artifactory's message, and the parser's errors name the position
 //     (offset) and what it found there.

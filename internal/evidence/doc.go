@@ -28,6 +28,10 @@
 //     build subjects: the file that stands for a package version and for a
 //     build run when a statement about one is prepared. Without one, a
 //     prepare for that kind of subject answers 501.
+//   - Deps.Log, where the index's consumer reports a file it cannot read
+//     as a record; nil is the default logger.
+//   - The event bus app passes to Module.Subscribe, on which the artifacts
+//     module publishes artifacts/api.EvidenceFileChanged.
 //
 // # Outputs
 //
@@ -42,6 +46,10 @@
 //     the configuration and, over Files, the create, the read by
 //     subject, the search, the read by id, the revocation and the
 //     statement preparation (core/service).
+//   - Module.Subscribe: the consumer evidence.lifecycle on the event bus
+//     (core/lifecycle), which makes the index say what each evidence file
+//     the artifacts module moved, restored or removed says now. Without
+//     Files it subscribes nothing.
 //
 // # Invariants
 //
@@ -49,6 +57,12 @@
 //     artifacts are reached through their api packages
 //     (TestUnitImportTiers).
 //   - The module owns one migration stream and no foreign key leaves it.
+//   - The file leads and the record follows. The artifacts module copies,
+//     moves, trashes, restores and removes evidence files with the file
+//     they are about, in that file's transaction; this module changes no
+//     file in answer, and corrects its index from the event alone. Until
+//     the event is handled a read hides what the index still shows of a
+//     file that is gone, by the digest its subject holds now.
 //
 // # References
 //
@@ -75,12 +89,13 @@
 // search and the read by id, and Deps.Packages. EVD-05 (#2773): the
 // revocation and the reactivation. EVD-03 (#2771): the statement
 // preparation for artifacts, packages and builds, over Deps.Leads and
-// Deps.Builds.
+// Deps.Builds. LIFE-01 (#2780): Module.Subscribe and the index's consumer.
 //
 // # Testing
 //
 // module_test.go: TestUnitNewRefusesMissingDepsAndDoesNoIO,
-// TestUnitModuleBindsItsStoreAndAccess and
-// TestUnitModuleServesWritesOnlyOverFiles. test/server/evidence runs the
+// TestUnitModuleBindsItsStoreAndAccess,
+// TestUnitModuleServesWritesOnlyOverFiles and
+// TestUnitModuleSubscribesOnlyOverFiles. test/server/evidence runs the
 // module over both databases with the real access and artifacts modules.
 package evidence

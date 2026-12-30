@@ -1,11 +1,14 @@
 package peers_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
 
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
 	"github.com/weaveplatform/artifactweave/test/peers"
 )
@@ -18,7 +21,11 @@ func TestAccFederatedArchiveStaysLocal(t *testing.T) {
 
 func testFederatedArchiveStaysLocal(t *testing.T, driver peers.Driver) {
 	t.Helper()
-	cluster := peers.Start(t, peers.Options{Instances: 2, Driver: driver, ColdStorage: true})
+	// The instance with the evidence control endpoint: no route stores an
+	// evidence file about a Maven file with so little.
+	cluster := peers.Start(t, peers.Options{
+		Instances: 2, Driver: driver, ColdStorage: true, InstanceTest: "TestAccEvidenceFilesInstance",
+	})
 	origin, peer := cluster.Instances[0], cluster.Instances[1]
 	pair(t, origin, peer)
 	const repository = "fed-archive"
@@ -33,6 +40,17 @@ func testFederatedArchiveStaysLocal(t *testing.T, driver peers.Driver) {
 	do(t, origin, http.MethodPut, "/artifactory/"+version+".jar", jar, http.StatusCreated)
 	awaitFile(t, cluster.Instances, version+".pom", pom)
 	awaitFile(t, cluster.Instances, version+".jar", jar)
+	// Evidence about the JAR, which the archive takes with it on the
+	// member that archives and leaves on the other (#2781, LIFE-01a).
+	const provenance = `{"provenance":"of the library"}`
+	jarPath := strings.TrimPrefix(version+".jar", repository+"/")
+	jarDigest := sha256.Sum256([]byte(jar))
+	evidencePath := artifactsapi.EvidenceSubjectFolder(jarPath) + "/" + hex.EncodeToString(jarDigest[:]) + "/provenance-1.json"
+	evidenceControl(t, origin, "/put", artifactsapi.EvidenceFile{
+		Repository: repository, Path: evidencePath, Content: []byte(provenance),
+		Properties: map[string][]string{artifactsapi.EvidenceSubjectProperty: {jarPath}}, CreatedBy: "evidence",
+	})
+	awaitFile(t, cluster.Instances, repository+"/"+evidencePath, provenance)
 
 	const policy = "/artifactory/api/retention/archive/policies/local-version"
 	const criteria = `{"key":"local-version","enabled":true,"skipTrashcan":true,` +
@@ -43,6 +61,17 @@ func testFederatedArchiveStaysLocal(t *testing.T, driver peers.Driver) {
 	awaitFederatedArchive(t, origin)
 	awaitFile(t, []*peers.Instance{origin}, version+".pom", "")
 	awaitFile(t, []*peers.Instance{origin}, version+".jar", "")
+	t.Run("evidence", func(t *testing.T) {
+		// awaitFederatedArchive held the run to two files: the evidence
+		// is in none of its counts.
+		awaitFile(t, []*peers.Instance{origin}, repository+"/"+evidencePath, "")
+		if got, ok := file(t, peer, repository+"/"+evidencePath); !ok || got != provenance {
+			t.Fatalf("the peer did not keep the JAR's evidence: %q", got)
+		}
+		if got, ok := file(t, peer, version+".jar"); !ok || got != jar {
+			t.Fatalf("the peer did not keep the JAR: %q", got)
+		}
+	})
 
 	// A later deploy reaching the live peer establishes that the repository
 	// stream kept delivering after the archive completed.

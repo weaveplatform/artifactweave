@@ -17,6 +17,7 @@ import (
 	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
@@ -427,6 +428,7 @@ type Service struct {
 // work, then fences the returned representation against a changed source. No
 // store transaction is opened here or propagated by this package.
 func (s *Service) Read(ctx context.Context, q Request) (Result, error) {
+	q = ownEvidence(q)
 	authority, err := s.authorize(ctx, q, false)
 	if err != nil {
 		return Result{}, err
@@ -489,6 +491,19 @@ func (s *Service) Read(ctx context.Context, q Request) (Result, error) {
 		}
 	}
 	return result, nil
+}
+
+// ownEvidence returns q as a read of the cache alone when it names a path
+// of the evidence folder. That folder of a cache is the server's own
+// (P23 LIFE-01b): a read there is answered from the stored item or is not
+// found, whatever the entry point asked for. Asking the upstream would
+// serve, and cache as this server's evidence, the evidence files of an
+// upstream that is itself an Artifactory.
+func ownEvidence(q Request) Request {
+	if artapi.IsEvidencePath(q.Resource.Path) {
+		q.CacheOnly = true
+	}
+	return q
 }
 
 // ForgetRefusals drops the remembered MIME refusals of repoKey at path and

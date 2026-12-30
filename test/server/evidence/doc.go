@@ -119,7 +119,49 @@
 // TestAccPrepareErrors, TestAccPrepareRefusesLaterPhases and
 // TestAccPrepareHidesUnreadable; and verdicts_test.go's:
 // TestAccEvidenceVerdicts, TestAccEvidenceKeySignedBundle and
-// TestAccEvidenceVerdictIsFixed; and onemodel_test.go's:
+// TestAccEvidenceVerdictIsFixed.
+//
+// lifecycle_test.go and lifecycle_formats_test.go (LIFE-01, #2780) add a
+// world with the event bus and the module's consumer on it, driven by the
+// test so that a read of the index follows every event, and a store that
+// fails the writes a test arms: TestAccEvidenceLifecycleCopyAndMove,
+// TestAccEvidenceLifecycleHiddenOnTransfer,
+// TestAccEvidenceLifecycleOverwrite, TestAccEvidenceLifecycleTrashRestore,
+// TestAccEvidenceLifecyclePurge, TestAccEvidenceLifecycleBatches,
+// TestAccEvidenceLifecycleRightsAndRollback and
+// TestAccEvidenceLifecycleCleanupAndRegistry, which runs a cleanup policy
+// through the retention module, a registry manifest delete, the CRAN
+// archive migration and a root delete. file_events_test.go's
+// TestAccEvidenceFileEvents reads every event the world published.
+//
+// archive_test.go (LIFE-01a, #2781) adds a cold tier and the artifacts and
+// retention modules over it, so an archive is a policy's run:
+// TestAccEvidenceArchive, a file, an npm version and a policy that keeps
+// the trash can; TestAccEvidenceArchiveRestore, through the restorer's
+// plan and units; TestAccEvidenceArchiveHidden, the archive searches, a
+// run's units and the restore selections; and TestAccEvidenceArchiveExpiry,
+// the cold collector's sweep.
+//
+// docker_test.go (LIFE-01c, #2782) pushes images as a registry client
+// does: TestAccEvidenceDockerTagOverwrite, at Tag Retention 1 and 2;
+// TestAccEvidenceDockerTagRetention, a moved tag folder and a digest
+// folder that was already there; TestAccEvidenceDockerTagDeletedAfterOverwrite,
+// another layer set and a list replaced by an image, with a restore and a
+// clean; and TestAccEvidenceDockerTagPrefix.
+//
+// cached_test.go (LIFE-01b, #2783) puts the remote repository in front of
+// a scripted upstream that counts its requests, and runs the cache's
+// unused clean-up by hand on a clock of its own:
+// TestAccEvidenceCachedCreateAndRead, a caller who is no administrator,
+// under both of the repository's keys and through a virtual repository,
+// with no request to the upstream; TestAccEvidenceCachedOutlivesContent, a
+// clean-up and a refetch; TestAccEvidenceCachedMaintenance, zap, expiry,
+// Maven's unique snapshot clean-up and the unused clean-up;
+// TestAccEvidenceCachedDeletion, a cached file, an evicted path, a folder
+// with both, and the repository; TestAccEvidenceCachedNeverFetched; and
+// TestAccEvidenceCachedCopy.
+//
+// onemodel_test.go (GQL-01, #2778) sends the GraphQL queries jf builds:
 // TestAccOneModelClientQueries, TestAccOneModelPermissions,
 // TestAccOneModelRevoked and TestAccOneModelPages.
 package evidence

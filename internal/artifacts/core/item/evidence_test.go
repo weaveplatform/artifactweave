@@ -76,7 +76,8 @@ func (w *world) tree(c repo.Config) []string {
 }
 
 // TestUnitEvidenceGate: the folder is the server's in a local and a
-// federated repository, at the root only and by case; a federated
+// federated repository and in a remote one's cache, at the root only and
+// by case; a federated
 // member's change passes and a release bundle's write does not.
 func TestUnitEvidenceGate(t *testing.T) {
 	s := &Service{}
@@ -96,7 +97,8 @@ func TestUnitEvidenceGate(t *testing.T) {
 		{"a release bundle's write", artifactevents.WithBundleWrite(t.Context()), local, false, ".evidence/x", true},
 		{"the server's own write through a client path", artifactevents.WithServerWrite(t.Context()), local, false, ".evidence/x", true},
 		{"a federated member's change", artifactevents.WithRemote(t.Context()), local, false, ".evidence/x", false},
-		{"a remote cache", t.Context(), repo.Config{Key: "libs", Class: repo.Remote}, true, ".evidence/x", false},
+		{"a remote cache", t.Context(), repo.Config{Key: "libs", Class: repo.Remote}, true, ".evidence/x", true},
+		{"a remote repository outside its cache", t.Context(), repo.Config{Key: "libs", Class: repo.Remote}, false, ".evidence/x", false},
 		{"a cache flagged on a local", t.Context(), local, true, ".evidence/x", false},
 		{"a virtual repository", t.Context(), repo.Config{Key: "libs", Class: repo.Virtual}, false, ".evidence/x", false},
 		{"the root", t.Context(), local, false, "", false},
@@ -115,6 +117,7 @@ func TestUnitEvidenceGate(t *testing.T) {
 	if !InEvidenceFolder(local, false, model.Item{Path: ".evidence/aa", Name: "doc.json"}) ||
 		!InEvidenceFolder(local, false, model.Item{Path: kernel.RootPath, Name: ".evidence", Folder: true}) ||
 		InEvidenceFolder(local, true, model.Item{Path: ".evidence", Name: "x", Cached: true}) ||
+		!InEvidenceFolder(repo.Config{Key: "up", Class: repo.Remote}, true, model.Item{Path: ".evidence", Name: "x", Cached: true}) ||
 		InEvidenceFolder(local, false, model.Item{Path: "libs/.evidence", Name: "x"}) ||
 		InEvidenceFolder(local, false, model.Item{Folder: true}) {
 		t.Error("InEvidenceFolder does not follow the gate")
@@ -201,6 +204,12 @@ func TestUnitEvidenceGateRefusesClientWrites(t *testing.T) {
 			_, err := w.svc.Transfer(ctx, Transfer{From: at("held.txt"), To: at(".evidence"), IntoFolder: true})
 			return err
 		},
+		// An evidence file is copied with its subject and never by a
+		// request that names it: the copy would be evidence of nothing.
+		"copy from": func() error {
+			_, err := w.svc.Transfer(ctx, Transfer{From: at(".evidence/aa/doc.json"), To: Target{Repo: other, Path: "copies/doc.json"}})
+			return err
+		},
 		"move from": func() error {
 			_, err := w.svc.Transfer(ctx, Transfer{
 				From: at(".evidence/aa/doc.json"), To: Target{Repo: other, Path: "doc.json"}, Move: true,
@@ -259,11 +268,6 @@ func TestUnitEvidenceGateRefusesClientWrites(t *testing.T) {
 		t.Errorf("trash %v, %v", entries, err)
 	}
 
-	// A copy out reads the file and is no write of the folder.
-	res := w.transfer(Transfer{From: at(".evidence/aa/doc.json"), To: Target{Repo: other, Path: "copies/doc.json"}})
-	if res.Failed != 0 {
-		t.Errorf("copy out of the folder: %+v", res)
-	}
 	// One folder down, and in another case, the name is ordinary.
 	for _, p := range []string{"libs/.evidence/y", ".Evidence/y", ".evidencex"} {
 		if _, err := w.svc.Deploy(ctx, body(p)); err != nil {
@@ -381,8 +385,8 @@ func TestUnitEvidenceGateChecksThePathWritten(t *testing.T) {
 }
 
 // TestUnitEvidenceResolve: a download of an evidence path reads that
-// path, whatever the format's resolver would make of it; every other
-// path, and a remote cache's, is still the resolver's.
+// path, whatever the format's resolver would make of it, in a remote
+// repository's cache too; every other path is still the resolver's.
 func TestUnitEvidenceResolve(t *testing.T) {
 	ctx := t.Context()
 	w := newWorld(t)
@@ -396,7 +400,8 @@ func TestUnitEvidenceResolve(t *testing.T) {
 		{w.loc, format.Download{Path: ".evidence"}, ".evidence"},
 		{w.loc, format.Download{Path: "libs/.evidence/x"}, "elsewhere/file"},
 		{w.loc, format.Download{Path: "a.bin"}, "elsewhere/file"},
-		{repo.Config{Key: "up", Class: repo.Remote}, format.Download{Path: ".evidence/x", Cached: true}, "elsewhere/file"},
+		{repo.Config{Key: "up", Class: repo.Remote}, format.Download{Path: ".evidence/x", Cached: true}, ".evidence/x"},
+		{repo.Config{Key: "up", Class: repo.Remote}, format.Download{Path: "a.bin", Cached: true}, "elsewhere/file"},
 	} {
 		got, err := w.svc.Resolve(ctx, tc.c, tc.d)
 		if err != nil || got != tc.want {
@@ -686,7 +691,6 @@ func TestUnitEvidenceFilesRefusals(t *testing.T) {
 	ctx := t.Context()
 	w, _ := evidenceWorld(t)
 	held := w.must("held.txt", "held")
-	up := w.addRepo(repo.Config{Key: "up", Class: repo.Remote, URL: "https://up.example"})
 	virt := w.addRepo(repo.Config{Key: "virt", Class: repo.Virtual, Repositories: []string{"libs"}})
 	file := func(p string) artapi.EvidenceFile { return artapi.EvidenceFile{Path: p, Content: []byte("x")} }
 	const doc = ".evidence/aa/doc.json"
@@ -701,10 +705,8 @@ func TestUnitEvidenceFilesRefusals(t *testing.T) {
 		"delete folder": func(c repo.Config, p string) error { return w.svc.DeleteEvidence(ctx, c, p, true) },
 	}
 	for name, call := range calls {
-		for _, c := range []repo.Config{up, virt} {
-			if err := call(c, doc); !errors.Is(err, kernel.ErrInvalid) {
-				t.Errorf("%s in %s: %v, want kernel.ErrInvalid", name, c.Key, err)
-			}
+		if err := call(virt, doc); !errors.Is(err, kernel.ErrInvalid) {
+			t.Errorf("%s in a virtual repository: %v, want kernel.ErrInvalid", name, err)
 		}
 		for _, p := range []string{"", "held.txt", "libs/.evidence/x", ".Evidence/x", ".evidence/../held.txt", ".evidence//x"} {
 			if err := call(w.loc, p); !errors.Is(err, kernel.ErrInvalid) {
@@ -818,10 +820,10 @@ func (openFault) Open(context.Context, string) (io.ReadSeekCloser, blob.Info, er
 	return nil, blob.Info{}, errBoom
 }
 
-// TestUnitEvidenceSubject: a subject is a file of a local or federated
-// repository outside the evidence folder; a virtual repository gives the
-// first of its local and federated members that holds the file, and a
-// file only a remote's cache holds is refused, not missing.
+// TestUnitEvidenceSubject: a subject is a file outside the evidence folder
+// of a local or federated repository, or of a remote repository's cache; a
+// virtual repository gives the first of its members that holds the file,
+// the local and federated ones before the caches.
 func TestUnitEvidenceSubject(t *testing.T) {
 	ctx := t.Context()
 	w, _ := evidenceWorld(t)
@@ -840,8 +842,8 @@ func TestUnitEvidenceSubject(t *testing.T) {
 	inLibs := put(w.loc, false, "pkg/both.bin", "libs")
 	put(fed, false, "pkg/both.bin", "fed")
 	inFed := put(fed, false, "pkg/fed.bin", "fed-only")
-	put(up, true, "pkg/both.bin", "up")
-	put(up, true, "pkg/cached.bin", "cached")
+	inUpBoth := put(up, true, "pkg/both.bin", "up")
+	inUp := put(up, true, "pkg/cached.bin", "cached")
 	put(up, true, "dir/file.bin", "cached")
 	put(w.loc, false, "dir/sub/file.bin", "below")
 	// A folder in one member, a file in a later one.
@@ -864,6 +866,9 @@ func TestUnitEvidenceSubject(t *testing.T) {
 		{"a virtual's local member before its remote", virt, "pkg/both.bin", want(w.loc, inLibs)},
 		{"a virtual's federated member", virt, "pkg/fed.bin/", want(fed, inFed)},
 		{"a file behind another member's folder", virt, "mixed", want(fed, inFedMixed)},
+		{"a remote repository's cached file", up, "pkg/cached.bin", want(up, inUp)},
+		{"a virtual's cached file", virt, "pkg/cached.bin", want(up, inUp)},
+		{"a virtual of remotes only", onlyUp, "pkg/both.bin", want(up, inUpBoth)},
 	} {
 		got, err := w.svc.LocateEvidenceSubject(ctx, tc.c, tc.path)
 		if err != nil || got != tc.want {
@@ -888,10 +893,9 @@ func TestUnitEvidenceSubject(t *testing.T) {
 		{"the evidence folder", w.loc, ".evidence", kernel.ErrInvalid},
 		{"no path", w.loc, "", kernel.ErrInvalid},
 		{"a path that is no item's", w.loc, "pkg/../x", kernel.ErrInvalid},
-		{"a remote repository", up, "pkg/cached.bin", kernel.ErrInvalid},
+		{"a file a remote repository has not cached", up, "pkg/fed.bin", kernel.ErrNotFound},
+		{"a remote repository's folder", up, "pkg", kernel.ErrInvalid},
 		{"a virtual's missing file", virt, "pkg/none.bin", kernel.ErrNotFound},
-		{"a virtual's cached file", virt, "pkg/cached.bin", kernel.ErrInvalid},
-		{"a virtual of remotes only", onlyUp, "pkg/both.bin", kernel.ErrInvalid},
 		{"a virtual's folder", virt, "pkg", kernel.ErrInvalid},
 		{"a virtual's folder in two members", virt, "dir", kernel.ErrInvalid},
 		{"a virtual's evidence file", virt, ".evidence/aa/doc.json", kernel.ErrInvalid},
@@ -979,12 +983,23 @@ func TestUnitLockEvidenceSubject(t *testing.T) {
 		{"a folder", w.loc, "pkg", kernel.ErrInvalid},
 		{"an evidence file", w.loc, ".evidence/aa/doc.json", kernel.ErrInvalid},
 		{"no path", w.loc, "", kernel.ErrInvalid},
-		{"a remote repository", up, "pkg/app.bin", kernel.ErrInvalid},
+		{"a file a remote repository has not cached", up, "pkg/app.bin", kernel.ErrNotFound},
 		{"a virtual repository", virt, "pkg/app.bin", kernel.ErrInvalid},
 	} {
 		if _, err := w.svc.LockEvidenceSubject(ctx, tc.c, tc.path); !errors.Is(err, tc.want) {
 			t.Errorf("lock of %s: %v, want %v", tc.name, err, tc.want)
 		}
+	}
+	// A remote repository's subject is the item of its cache.
+	cached, err := w.svc.Deploy(ctx, Deploy{Target: Target{Repo: up, Cached: true, Path: "pkg/cached.bin"}, Body: strings.NewReader("cached")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inCache := artapi.EvidenceSubject{
+		Repository: "up", Class: repo.Remote, Path: "pkg/cached.bin", SHA256: cached.Actual.SHA256, Size: cached.Size,
+	}
+	if got, err := w.svc.LockEvidenceSubject(ctx, up, "pkg/cached.bin"); err != nil || got != inCache {
+		t.Errorf("lock in a cache = %+v, %v; want %+v", got, err, inCache)
 	}
 
 	gone := func(model.Item) (model.Item, error) { return model.Item{}, kernel.ErrNotFound }
@@ -1013,8 +1028,8 @@ func TestUnitLockEvidenceSubject(t *testing.T) {
 
 // TestUnitCurrentEvidenceDigests: each path that holds a file gives the
 // file's SHA-256 under the spelling asked; a missing path, a folder, an
-// evidence file and no path give no entry; and only a local or federated
-// repository is read.
+// evidence file and no path give no entry; a remote repository answers
+// for its cache, and a virtual one is refused.
 func TestUnitCurrentEvidenceDigests(t *testing.T) {
 	ctx := t.Context()
 	w, _ := evidenceWorld(t)
@@ -1031,8 +1046,18 @@ func TestUnitCurrentEvidenceDigests(t *testing.T) {
 	if got, err := w.svc.CurrentEvidenceDigests(ctx, w.loc, nil); err != nil || len(got) != 0 {
 		t.Errorf("digests of no path = %v, %v", got, err)
 	}
-	if _, err := w.svc.CurrentEvidenceDigests(ctx, up, []string{"pkg/app.bin"}); !errors.Is(err, kernel.ErrInvalid) {
-		t.Errorf("digests in a remote repository: %v, want kernel.ErrInvalid", err)
+	virt := w.addRepo(repo.Config{Key: "virt", Class: repo.Virtual, Repositories: []string{"libs"}})
+	if _, err := w.svc.CurrentEvidenceDigests(ctx, virt, []string{"pkg/app.bin"}); !errors.Is(err, kernel.ErrInvalid) {
+		t.Errorf("digests in a virtual repository: %v, want kernel.ErrInvalid", err)
+	}
+	// A remote repository answers for what its cache holds.
+	cached, err := w.svc.Deploy(ctx, Deploy{Target: Target{Repo: up, Cached: true, Path: "pkg/cached.bin"}, Body: strings.NewReader("cached")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = w.svc.CurrentEvidenceDigests(ctx, up, []string{"pkg/cached.bin", "pkg/app.bin"})
+	if want := map[string]string{"pkg/cached.bin": cached.Actual.SHA256}; err != nil || !maps.Equal(got, want) {
+		t.Errorf("digests in a remote repository = %v, %v; want %v", got, err, want)
 	}
 	w.svc.Store = faulty{w.db, "get"}
 	if _, err := w.svc.CurrentEvidenceDigests(ctx, w.loc, []string{"pkg/app.bin"}); !errors.Is(err, errBoom) {

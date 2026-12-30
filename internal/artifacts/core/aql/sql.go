@@ -64,19 +64,20 @@ const repoExpr = "(CASE WHEN items.cached THEN items.repo_key || '" + model.Cach
 // is found, whoever asks and whatever the query names, so the folder is
 // out of AQL, the REST searches, cleanup and archive selection and the
 // walks that rebuild package indexes. SelectItems applies the same rule
-// (excludesEvidence). A remote's cache keeps its own .evidence, which is
-// its upstream's content. The folder is a row of path "." and name
+// (excludesEvidence). A remote's cache is no exception: its .evidence is
+// the server's too, never its upstream's (P23 LIFE-01b). The folder is a
+// row of path "." and name
 // ".evidence"; everything below it has a path that is ".evidence" or
 // starts with ".evidence/". substr compares bytes exactly on both
 // engines, where SQLite's LIKE would ignore case and match ".Evidence/".
-var evidenceExcluded = "(items.cached OR NOT ((items.path = '" + kernel.RootPath +
+var evidenceExcluded = "(NOT ((items.path = '" + kernel.RootPath +
 	"' AND items.name = '" + artapi.EvidenceFolder + "') OR items.path = '" + artapi.EvidenceFolder +
 	"' OR substr(items.path, 1, " + strconv.Itoa(len(artapi.EvidenceFolder)+1) + ") = '" +
 	artapi.EvidenceFolder + "/'))"
 
 // excludesEvidence is evidenceExcluded for a row in memory.
 func excludesEvidence(it model.Item) bool {
-	return !it.Cached && artapi.IsEvidencePath(it.FullPath())
+	return artapi.IsEvidencePath(it.FullPath())
 }
 
 type compiler struct {

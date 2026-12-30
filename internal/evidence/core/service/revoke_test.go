@@ -219,7 +219,7 @@ func TestUnitRevokeRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.files.invalid["virt/cached.bin"] = true
+	w.files.invalid["virt/dir"] = true
 	w.file("libs-local", "private/app.jar", "content")
 	w.files.located["virt/private/app.jar"] = w.files.subjects["libs-local/private/app.jar"]
 	orgOnly := as("olga", grant{accessapi.ResourceArtifact, "libs-local", "org/", revoke})
@@ -231,22 +231,23 @@ func TestUnitRevokeRefusals(t *testing.T) {
 		status    int
 		text      string
 	}{
-		"an unknown repository":                     {eve(), "nowhere", subjectPath, 404, "Repository nowhere not found"},
-		"an unknown repository, without rights":     {as("nobody"), "nowhere", subjectPath, 404, "Repository nowhere not found"},
-		"a remote repository":                       {eve(), "up", subjectPath, 400, "evidence of a file of the remote repository up cannot be revoked"},
-		"Read and Annotate without Delete":          {alice(), "libs-local", subjectPath, 403, "Forbidden"},
-		"Read alone":                                {as("bob", grant{accessapi.ResourceArtifact, "libs-local", "", read}), "libs-local", subjectPath, 403, "Forbidden"},
-		"Delete without Read":                       {as("dan", grant{accessapi.ResourceArtifact, "libs-local", "", accessapi.ActionDelete}), "libs-local", subjectPath, 403, "Forbidden"},
-		"no rights":                                 {as("nobody"), "libs-local", subjectPath, 403, "Forbidden"},
-		"no rights, a missing file":                 {as("nobody"), "libs-local", "org/none.jar", 403, "Forbidden"},
-		"rights in the build section":               {as("bea", grant{accessapi.ResourceBuild, "libs-local", "", revoke}), "libs-local", subjectPath, 403, "Forbidden"},
-		"rights on another path":                    {orgOnly, "libs-local", "private/app.jar", 403, "Forbidden"},
-		"anonymous":                                 {anonymous, "libs-local", subjectPath, 401, "Authentication is required"},
-		"a virtual repository, no member holds it":  {eve(), "virt", "org/none.jar", 403, "Forbidden"},
-		"a virtual repository, only a cache has it": {eve(), "virt", "cached.bin", 403, "Forbidden"},
-		"a virtual repository, unreadable there":    {orgOnly, "virt", "private/app.jar", 403, "Forbidden"},
-		"a virtual repository, without Delete":      {alice(), "virt", subjectPath, 403, "Forbidden"},
-		"a virtual repository, anonymous":           {anonymous, "virt", "org/none.jar", 401, "Authentication is required"},
+		"an unknown repository":                        {eve(), "nowhere", subjectPath, 404, "Repository nowhere not found"},
+		"an unknown repository, without rights":        {as("nobody"), "nowhere", subjectPath, 404, "Repository nowhere not found"},
+		"a remote repository, without rights":          {eve(), "up", subjectPath, 403, "Forbidden"},
+		"the cache of a repository that is not remote": {eve(), "libs-local-cache", subjectPath, 404, "Repository libs-local-cache not found"},
+		"Read and Annotate without Delete":             {alice(), "libs-local", subjectPath, 403, "Forbidden"},
+		"Read alone":                                   {as("bob", grant{accessapi.ResourceArtifact, "libs-local", "", read}), "libs-local", subjectPath, 403, "Forbidden"},
+		"Delete without Read":                          {as("dan", grant{accessapi.ResourceArtifact, "libs-local", "", accessapi.ActionDelete}), "libs-local", subjectPath, 403, "Forbidden"},
+		"no rights":                                    {as("nobody"), "libs-local", subjectPath, 403, "Forbidden"},
+		"no rights, a missing file":                    {as("nobody"), "libs-local", "org/none.jar", 403, "Forbidden"},
+		"rights in the build section":                  {as("bea", grant{accessapi.ResourceBuild, "libs-local", "", revoke}), "libs-local", subjectPath, 403, "Forbidden"},
+		"rights on another path":                       {orgOnly, "libs-local", "private/app.jar", 403, "Forbidden"},
+		"anonymous":                                    {anonymous, "libs-local", subjectPath, 401, "Authentication is required"},
+		"a virtual repository, no member holds it":     {eve(), "virt", "org/none.jar", 403, "Forbidden"},
+		"a virtual repository, a folder":               {eve(), "virt", "dir", 403, "Forbidden"},
+		"a virtual repository, unreadable there":       {orgOnly, "virt", "private/app.jar", 403, "Forbidden"},
+		"a virtual repository, without Delete":         {alice(), "virt", subjectPath, 403, "Forbidden"},
+		"a virtual repository, anonymous":              {anonymous, "virt", "org/none.jar", 401, "Authentication is required"},
 	} {
 		err := w.svc.Revoke(c.ctx, c.key, c.path, e.Name)
 		wantRefusal(t, name, err, c.status, c.text)

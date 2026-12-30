@@ -36,11 +36,32 @@ func EvidenceRefusal(c repo.Config) *format.RejectionError {
 }
 
 // ReservesEvidence reports whether the server keeps artapi.EvidenceFolder
-// of c to itself: in a local or federated repository. A remote's cache
-// holds what its upstream served, which may be another server's evidence
-// folder, and stays an ordinary cache.
+// of c to itself: in a local or federated repository, and in the cache of
+// a remote one (P23 LIFE-01b, #2783). The folder of a cache is never
+// filled from the upstream, which may be a server with an evidence folder
+// of its own: a read below it is answered from the cache alone
+// (source.Service.Read), so what it holds is what this server wrote.
 func ReservesEvidence(c repo.Config, cached bool) bool {
+	if c.Class == repo.Remote {
+		return cached
+	}
 	return !cached && (c.Class == repo.Local || c.Class == repo.Federated)
+}
+
+// holdsFiles reports whether c stores files evidence can be about, and
+// with them evidence files: a local or federated repository in its own
+// items, a remote one in its cache.
+func holdsFiles(c repo.Config) bool {
+	return c.Class == repo.Local || c.Class == repo.Federated || c.Class == repo.Remote
+}
+
+// inCache reports whether the files of c that evidence is about, and its
+// evidence files, are items of a cache.
+func inCache(c repo.Config) bool { return c.Class == repo.Remote }
+
+// errNoFiles is the refusal of a repository that stores no files.
+func errNoFiles(c repo.Config) error {
+	return fmt.Errorf("%w: repository %s is %s, not local, federated or remote", kernel.ErrInvalid, c.Key, c.Class)
 }
 
 // EvidenceGate refuses a client's write to p of c when p is the evidence
@@ -83,8 +104,8 @@ func withoutEvidence(ctx context.Context, c repo.Config, cached bool, its []mode
 // evidencePath is p as an evidence file's or folder's path in c: below
 // artapi.EvidenceFolder, or the folder itself when root is set.
 func evidencePath(c repo.Config, p string, root bool) (string, error) {
-	if c.Class != repo.Local && c.Class != repo.Federated {
-		return "", fmt.Errorf("%w: repository %s is %s, not local or federated", kernel.ErrInvalid, c.Key, c.Class)
+	if !holdsFiles(c) {
+		return "", errNoFiles(c)
 	}
 	full := strings.Trim(p, "/")
 	if !artapi.IsEvidencePath(full) || full == artapi.EvidenceFolder && !root {
@@ -110,7 +131,7 @@ func (s *Service) PutEvidence(ctx context.Context, c repo.Config, f artapi.Evide
 		return err
 	}
 	d := Deploy{
-		Target: Target{Repo: c, Path: full}, Properties: model.Properties(f.Properties),
+		Target: Target{Repo: c, Cached: inCache(c), Path: full}, Properties: model.Properties(f.Properties),
 		By: f.CreatedBy, Trusted: true, IfAbsent: true,
 	}
 	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the callback names its failures
@@ -175,7 +196,7 @@ func (s *Service) evidenceContent(ctx context.Context, f artapi.EvidenceFile) (k
 // evidenceFile reads the evidence file at full of c; a folder there is as
 // missing as nothing.
 func (s *Service) evidenceFile(ctx context.Context, c repo.Config, full string) (model.Item, error) {
-	it, err := s.Store.Items().Get(ctx, c.Key, false, full)
+	it, err := s.Store.Items().Get(ctx, c.Key, inCache(c), full)
 	switch {
 	case err != nil:
 		return model.Item{}, fmt.Errorf("item: get %s:%s: %w", c.Key, full, err)
@@ -247,7 +268,7 @@ func (s *Service) DeleteEvidence(ctx context.Context, c repo.Config, p string, f
 		return err
 	}
 	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the callback names its failures
-		it, err := s.Store.Items().Get(ctx, c.Key, false, full)
+		it, err := s.Store.Items().Get(ctx, c.Key, inCache(c), full)
 		switch {
 		case errors.Is(err, kernel.ErrNotFound):
 			return nil
@@ -258,7 +279,7 @@ func (s *Service) DeleteEvidence(ctx context.Context, c repo.Config, p string, f
 		case !it.Folder && folder:
 			return fmt.Errorf("%w: %w: %s is a file", kernel.ErrConflict, ErrConflict, full)
 		}
-		res, err := s.Store.Items().Delete(ctx, c.Key, false, full)
+		res, err := s.Store.Items().Delete(ctx, c.Key, inCache(c), full)
 		if err != nil {
 			return fmt.Errorf("item: delete %s:%s: %w", c.Key, full, err)
 		}
@@ -272,17 +293,18 @@ func (s *Service) DeleteEvidence(ctx context.Context, c repo.Config, p string, f
 }
 
 // EvidenceSubject returns the file at p of c, a local or federated
-// repository (artapi.EvidenceFiles.Subject).
+// repository or a remote one, whose file is the one its cache holds
+// (artapi.EvidenceFiles.Subject). Nothing is fetched: a file the cache
+// does not hold is missing.
 func (s *Service) EvidenceSubject(ctx context.Context, c repo.Config, p string) (artapi.EvidenceSubject, error) {
-	if c.Class != repo.Local && c.Class != repo.Federated {
-		return artapi.EvidenceSubject{}, fmt.Errorf("%w: repository %s is %s, not local or federated",
-			kernel.ErrInvalid, c.Key, c.Class)
+	if !holdsFiles(c) {
+		return artapi.EvidenceSubject{}, errNoFiles(c)
 	}
 	full, err := subjectPath(p)
 	if err != nil {
 		return artapi.EvidenceSubject{}, err
 	}
-	it, err := s.Store.Items().Get(ctx, c.Key, false, full)
+	it, err := s.Store.Items().Get(ctx, c.Key, inCache(c), full)
 	switch {
 	case err != nil:
 		return artapi.EvidenceSubject{}, fmt.Errorf("item: get %s:%s: %w", c.Key, full, err)
@@ -306,16 +328,15 @@ const subjectLockAttempts = 3
 // gives the path a new id: the lock then finds no row, or a row that is no
 // longer this file, and the path is read again.
 func (s *Service) LockEvidenceSubject(ctx context.Context, c repo.Config, p string) (artapi.EvidenceSubject, error) {
-	if c.Class != repo.Local && c.Class != repo.Federated {
-		return artapi.EvidenceSubject{}, fmt.Errorf("%w: repository %s is %s, not local or federated",
-			kernel.ErrInvalid, c.Key, c.Class)
+	if !holdsFiles(c) {
+		return artapi.EvidenceSubject{}, errNoFiles(c)
 	}
 	full, err := subjectPath(p)
 	if err != nil {
 		return artapi.EvidenceSubject{}, err
 	}
 	for range subjectLockAttempts {
-		it, err := s.Store.Items().Get(ctx, c.Key, false, full)
+		it, err := s.Store.Items().Get(ctx, c.Key, inCache(c), full)
 		switch {
 		case err != nil:
 			return artapi.EvidenceSubject{}, fmt.Errorf("item: get %s:%s: %w", c.Key, full, err)
@@ -328,7 +349,7 @@ func (s *Service) LockEvidenceSubject(ctx context.Context, c repo.Config, p stri
 			continue
 		case err != nil:
 			return artapi.EvidenceSubject{}, fmt.Errorf("item: lock %s:%s: %w", c.Key, full, err)
-		case locked.Folder || locked.Cached || locked.RepoKey != c.Key || locked.FullPath() != full:
+		case locked.Folder || locked.Cached != inCache(c) || locked.RepoKey != c.Key || locked.FullPath() != full:
 			continue
 		}
 		return subjectOf(c, locked), nil
@@ -337,15 +358,15 @@ func (s *Service) LockEvidenceSubject(ctx context.Context, c repo.Config, p stri
 }
 
 // CurrentEvidenceDigests returns the SHA-256 of the file at each of paths
-// in c, a local or federated repository, keyed by the path as given
+// in c, a local, federated or remote repository, keyed by the path as given
 // (artapi.EvidenceFiles.CurrentDigests). A path that holds no file, holds a
 // folder or cannot be a subject's has no entry.
 //
 // It reads each path by the repository's path index, one read a path: the
 // store has no read of several paths, and a caller's batch is one page.
 func (s *Service) CurrentEvidenceDigests(ctx context.Context, c repo.Config, paths []string) (map[string]string, error) {
-	if c.Class != repo.Local && c.Class != repo.Federated {
-		return nil, fmt.Errorf("%w: repository %s is %s, not local or federated", kernel.ErrInvalid, c.Key, c.Class)
+	if !holdsFiles(c) {
+		return nil, errNoFiles(c)
 	}
 	out := make(map[string]string, len(paths))
 	for _, p := range paths {
@@ -356,7 +377,7 @@ func (s *Service) CurrentEvidenceDigests(ctx context.Context, c repo.Config, pat
 		if err != nil {
 			continue
 		}
-		it, err := s.Store.Items().Get(ctx, c.Key, false, full)
+		it, err := s.Store.Items().Get(ctx, c.Key, inCache(c), full)
 		switch {
 		case errors.Is(err, kernel.ErrNotFound):
 		case err != nil:
@@ -389,8 +410,8 @@ func subjectOf(c repo.Config, it model.Item) artapi.EvidenceSubject {
 }
 
 // LocateEvidenceSubject is EvidenceSubject, resolving a virtual repository
-// to the first of its local and federated members that holds a file at p
-// (artapi.EvidenceFiles.Locate). The members are those the storage API
+// to the first of its members that holds a file at p, a remote member in
+// its cache (artapi.EvidenceFiles.Locate). The members are those the storage API
 // lists (virtual.Stored), which applies no include or exclude pattern: the
 // caller's permission on the member decides, not the virtual's patterns.
 func (s *Service) LocateEvidenceSubject(ctx context.Context, c repo.Config, p string) (artapi.EvidenceSubject, error) {
@@ -423,8 +444,6 @@ func (s *Service) LocateEvidenceSubject(ctx context.Context, c repo.Config, p st
 			return artapi.EvidenceSubject{}, fmt.Errorf("item: get %s:%s: %w", m.Repo.Key, full, err)
 		case it.Folder:
 			refuse(fmt.Errorf("%w: %s:%s is a folder", kernel.ErrInvalid, m.Repo.Key, full))
-		case cached:
-			refuse(fmt.Errorf("%w: %s:%s is held by a remote repository's cache", kernel.ErrInvalid, m.Repo.Key, full))
 		default:
 			return subjectOf(m.Repo, it), nil
 		}

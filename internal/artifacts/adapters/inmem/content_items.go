@@ -579,3 +579,25 @@ func (i items) PutStats(ctx context.Context, id int64, st model.ItemStats) error
 		return nil
 	})
 }
+
+func (i items) PropertyValuesBelow(
+	ctx context.Context, repoKey string, cached bool, key, prefix string,
+) ([]string, error) {
+	var out []string
+	err := i.s.Do(ctx, func() error {
+		for id, props := range i.props().Rows {
+			it, ok := i.t().Get(id)
+			if !ok || it.RepoKey != repoKey || it.Cached != cached {
+				continue
+			}
+			for _, v := range props[key] {
+				if prefix == "" || v == prefix || strings.HasPrefix(v, prefix+"/") {
+					out = append(out, v)
+				}
+			}
+		}
+		return nil
+	})
+	slices.Sort(out)
+	return slices.Compact(out), err
+}

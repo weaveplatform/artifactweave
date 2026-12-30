@@ -74,7 +74,7 @@ func TestUnitBySubject(t *testing.T) {
 		{"a virtual's missing file", reader, "virt", "none.bin", service.SubjectQuery{}, nil},
 		{"a virtual's unreadable file", nothing, "virt", subjectPath, service.SubjectQuery{}, nil},
 		{"a virtual's file in a member that is gone", reader, "virt", "gone.bin", service.SubjectQuery{}, nil},
-		{"a remote repository", nothing, "up", subjectPath, service.SubjectQuery{}, nil},
+		{"a file a remote repository has not cached", as("uma", grant{accessapi.ResourceArtifact, "up", "", read}), "up", subjectPath, service.SubjectQuery{}, nil},
 	} {
 		got, err := w.svc.BySubject(tc.ctx, tc.repo, tc.path, tc.query)
 		var ids []string

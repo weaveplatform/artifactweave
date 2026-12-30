@@ -144,7 +144,8 @@
 // into a local or federated repository other than artifactory-edge-uploads
 // is a 403.
 // P23 FND-03 (#2763) reserves the folder .evidence at the root of a local or
-// federated repository (evidence.go). EvidenceGate refuses a client's write
+// federated repository (evidence.go), and LIFE-01b (#2783) at the root of
+// a remote repository's cache. EvidenceGate refuses a client's write
 // to it with 7.x's 403, asked wherever EdgeGate is and again of every path a
 // write chooses for itself: an archive's entries, a transfer's planned
 // destinations, the path a format admits, a worker's modifiedRepoPath, a
@@ -163,6 +164,52 @@
 // overwritten content.
 // NAT-01 (#2775) adds DeployWithCompanion (companion.go), which stores a
 // published file and its companion in one transaction.
+// P23 LIFE-01 (#2780) makes a file's evidence its companion
+// (evidence_lifecycle.go): the files below .evidence/<SHA-256 of the
+// file's path>. A delete trashes or removes them with the file, under the
+// file's own trash time and caller; a copy writes those about the content
+// copied at the target's folder, and a move takes them all and leaves the
+// source's folder empty; RestoreEvidence is the trash can's way back. Each
+// runs in the file's transaction, asks no gate, hook or right of its own,
+// is in no count the operation reports, and publishes
+// artifacts/api.EvidenceFileChanged in place of any artifact or property
+// event (events.go, core/events). A repository whose root has no .evidence
+// folder pays one read and nothing else. A copy or move that names a path
+// below .evidence as its source is refused as a write there is. A
+// different file already at a companion's target is ErrConflict, and the
+// whole operation rolls back: evidence is never replaced.
+// P23 LIFE-01a (#2781) makes that evidence part of the file's archive unit
+// (archive_evidence.go). The mover lists it once the unit's files are
+// locked, stages it with them, stores its records under the files'
+// execution and times with no package version, and removes it one file at
+// a time, into the trash can when the files go there. The restorer finds
+// those records by execution and original evidence folder, verifies their
+// content, and writes them below the folder of the path the file returns
+// to, after the file and before the hot references are taken. Evidence is
+// in neither's result, limit, rights, gates or format hooks, no selection
+// names its records, and an evidence file is refused as a unit of its own.
+// P23 LIFE-01c (#2782) adds three rules. Target.KeepEvidence makes a
+// removal one half of an overwrite: a delete, a purge and a move's source
+// that set it leave the evidence where it is, and the move gives what it
+// moved a copy of the evidence of its content (the registry's push to an
+// existing tag, with and without Tag Retention; ShareEvidence copies it
+// to a retained version that was not moved). A delete or a move of a
+// folder takes the evidence that names a path at or below the folder
+// though no file is there (removeEvidenceBelow, moveEvidenceBelow), found
+// by ItemStore.PropertyValuesBelow on the evidence files' subject property
+// and only in a repository that has an evidence folder; a move takes it
+// only when the whole folder went. And underive removes a file's evidence
+// with the file, for good.
+// P23 LIFE-01b (#2783) reserves the folder in a remote repository's cache
+// too (ReservesEvidence), and the port's reads and writes take the cache
+// as a remote repository's files. What the cache removes on its own keeps
+// the evidence (KeepEvidence): the unused clean-up, which also passes the
+// folder's files over since by age they are always unused, removeFiles
+// and underive on a cached file, and a refetch, which is an overwrite.
+// A client's delete removes it as in a local repository, with no trash
+// can; and a delete of a cache path that holds no item still removes the
+// evidence that names it or a path below it (removeEvidenceAt), because
+// an evicted file's path is the only name its evidence has left.
 //
 // # Testing
 //
@@ -196,4 +243,28 @@
 //     copied and moved around the folder; and the port's writes, refusals,
 //     faults and subject lookups. TestUnitCurrentEvidenceDigests: files,
 //     folders, missing paths and a failing store.
+//   - evidence_lifecycle_test.go: TestUnitEvidenceFollowsDelete and
+//     TestUnitEvidenceFollowsTransfer, a file's evidence trashed, removed,
+//     copied and moved with it; TestUnitEvidenceFollowsOrNothingDoes, each
+//     store failure leaving file and evidence as they were;
+//     TestUnitCompanionsCostOneRead, the one read a repository without
+//     evidence pays; TestUnitRestoreEvidence, TestUnitEvidenceFileInfo and
+//     TestUnitEvidenceFileEventsOfAMember.
+//   - archive_evidence_test.go: TestAccArchiveTakesEvidence and
+//     TestAccArchiveRestoreBringsEvidence, a file's evidence archived and
+//     restored with it; TestAccArchiveCompanionsRollBack, each store
+//     failure leaving file and evidence wholly hot or wholly archived;
+//     TestAccArchiveCompanionsChangeDuringStaging;
+//     TestUnitArchivedEvidenceIsHidden, the restore selections;
+//     TestUnitArchiveWithoutEvidenceCostsOneRead and
+//     TestUnitArchiveCompanionEdges.
+//   - evidence_overwrite_test.go: TestAccUnderiveRemovesEvidence;
+//     TestUnitKeepEvidence, a removal that is half of an overwrite;
+//     TestUnitFolderDeleteTakesEvidenceBelow and
+//     TestUnitFolderMoveTakesEvidenceBelow, evidence about paths that hold
+//     no file, by whole path segments; TestUnitShareEvidence.
+//   - evidence_cache_test.go: TestUnitCacheKeepsEvidence, every removal a
+//     cache makes on its own; TestUnitCacheDeletionTakesEvidence, a
+//     client's delete of a cached file, an evicted path and a folder, and
+//     its store failures; TestUnitCopyFromCacheCarriesEvidence.
 package item

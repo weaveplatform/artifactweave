@@ -16,7 +16,11 @@ import (
 type archiveSnapshot struct {
 	repository model.RepositoryIncarnation
 	files      []model.Item
-	version    artapi.IndexVersion
+	// evidence is the evidence of files, which is staged, recorded and
+	// removed with them and is in none of the unit's counts or checks of
+	// its version (P23 LIFE-01a).
+	evidence []model.Item
+	version  artapi.IndexVersion
 }
 
 func versionKey(req artapi.ArchiveRequest) port.ArchivedVersionKey {
@@ -70,7 +74,18 @@ func (m archiveMover) archiveRepository(ctx context.Context, key string) (repo.C
 	return cfg, source.Repository, nil
 }
 
+// loadArchiveUnit reads and locks the unit's files, then lists their
+// evidence.
 func (m archiveMover) loadArchiveUnit(ctx context.Context, req artapi.ArchiveRequest) (archiveSnapshot, error) {
+	snap, err := m.loadArchiveFiles(ctx, req)
+	if err != nil {
+		return snap, err
+	}
+	snap.evidence, err = m.archiveCompanions(ctx, req.Repository, snap.files)
+	return snap, err
+}
+
+func (m archiveMover) loadArchiveFiles(ctx context.Context, req artapi.ArchiveRequest) (archiveSnapshot, error) {
 	var snap archiveSnapshot
 	if req.Item != nil {
 		it, err := m.archiveItem(ctx, req.Repository, req.Item.ID)
@@ -128,6 +143,12 @@ func (m archiveMover) archiveItem(ctx context.Context, repository string, id int
 	}
 	if it.RepoKey != repository || it.Folder || it.Cached {
 		return it, fmt.Errorf("archive item %d is not a file in %s: %w", id, repository, kernel.ErrConflict)
+	}
+	// No selection names one (every items search leaves the evidence
+	// folder out), and archived alone it would leave the file it is about
+	// hot without it.
+	if artapi.IsEvidencePath(it.FullPath()) {
+		return it, fmt.Errorf("archive item %d is evidence, which is archived with the file it is about: %w", id, kernel.ErrInvalid)
 	}
 	return it, nil
 }

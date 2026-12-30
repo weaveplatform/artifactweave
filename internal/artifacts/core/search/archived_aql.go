@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
@@ -123,7 +124,9 @@ func scanArchivedAQL(
 			return nil, fmt.Errorf("read archived AQL page: %w", err)
 		}
 		for _, record := range batch {
-			if record.Expired(at) {
+			// Archived evidence is restored with the file it is about and
+			// found by no search, as hot evidence is.
+			if record.Expired(at) || artifactsapi.IsEvidencePath(record.Item.FullPath()) {
 				continue
 			}
 			row, err := archivedRow(record)

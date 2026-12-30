@@ -8,13 +8,19 @@ import (
 	"strings"
 	"time"
 
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
-func (m archiveRestorer) restoreRecords(ctx context.Context, files []stagedRestoreFile, by string) ([]model.Item, error) {
+// restoreRecords creates the unit's files and, beside them, the evidence
+// archived with them, and returns the files alone: what the version's
+// membership and the unit's result count.
+func (m archiveRestorer) restoreRecords(
+	ctx context.Context, cfg repo.Config, files []stagedRestoreFile, evidence []restoreCompanion, by string,
+) ([]model.Item, error) {
 	at := m.items.now()
 	ctx = artifactevents.WithActor(ctx, by)
 	inserted := make([]model.Item, 0, len(files))
@@ -25,14 +31,29 @@ func (m archiveRestorer) restoreRecords(ctx context.Context, files []stagedResto
 		}
 		inserted = append(inserted, it)
 	}
+	written, err := m.writeRestoredEvidence(ctx, cfg, evidence, at)
+	if err != nil {
+		return nil, err
+	}
 	// Normal item writes acquire item locks before touching hot refs. Sort
 	// the latter among ourselves to keep overlapping package restores safe.
-	ordered := slices.Clone(files)
-	slices.SortStableFunc(ordered, func(a, b stagedRestoreFile) int {
-		return strings.Compare(a.record.ColdBlobSHA256, b.record.ColdBlobSHA256)
+	// An evidence file that was written owes a reference as a file does.
+	type owed struct {
+		blob restoreBlob
+		item model.Item
+	}
+	ordered := make([]owed, 0, len(files)+len(written))
+	for _, f := range files {
+		ordered = append(ordered, owed{f.blob, f.record.Item})
+	}
+	for _, companion := range written {
+		ordered = append(ordered, owed{companion.blob, companion.record.Item})
+	}
+	slices.SortStableFunc(ordered, func(a, b owed) int {
+		return strings.Compare(a.item.Actual.SHA256, b.item.Actual.SHA256)
 	})
-	for _, f := range ordered {
-		if err := f.blob.reference(ctx, m.store.Blobs(), f.record.Item, at); err != nil {
+	for _, o := range ordered {
+		if err := o.blob.reference(ctx, m.store.Blobs(), o.item, at); err != nil {
 			return nil, err
 		}
 	}

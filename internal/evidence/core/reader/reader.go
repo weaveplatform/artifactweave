@@ -10,6 +10,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	artrepo "github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/authority"
@@ -147,10 +148,39 @@ func (v *view) shown(rows []evidenceapi.Evidence) ([]evidenceapi.Evidence, error
 	return out, nil
 }
 
+// scoped returns q with the key of a remote repository's cache
+// ("<key>-cache") replaced by the repository's own, which is the one its
+// records carry: the two name one repository. A repository that has the
+// key as its own keeps it.
+func (v *view) scoped(q evidenceapi.Query) (evidenceapi.Query, error) {
+	stored, cached := artrepo.ResolveKey(q.Repository)
+	if !cached {
+		return q, nil
+	}
+	for _, key := range []string{q.Repository, stored} {
+		found, err := v.r.Repositories.ProjectRepository(v.ctx, key)
+		switch {
+		case errors.Is(err, kernel.ErrNotFound):
+			continue
+		case err != nil:
+			return q, fmt.Errorf("repository %s of an evidence search: %w", key, err)
+		}
+		if key == stored && found.Class == artrepo.Remote {
+			q.Repository = stored
+		}
+		break
+	}
+	return q, nil
+}
+
 // each calls take with every record q selects that the caller is shown, in
 // order, from the position p continues after, reading the store p.Limit
 // records at a time. It stops when take returns false.
 func (v *view) each(q evidenceapi.Query, p kernel.Page, take func(evidenceapi.Evidence) bool) error {
+	q, err := v.scoped(q)
+	if err != nil {
+		return err
+	}
 	for {
 		rows, next, err := v.r.Store.EvidenceRecords().Search(v.ctx, q, p)
 		if err != nil {

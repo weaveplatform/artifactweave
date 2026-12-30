@@ -450,7 +450,7 @@ func TestUnitReaderHidesEvidenceOfOverwrittenContent(t *testing.T) {
 	delete(w.files.digests, "libs-local")
 	shown("with the repository's files gone")
 	w.files.digests["libs-local"] = held
-	w.files.err = fmt.Errorf("a remote repository: %w", kernel.ErrInvalid)
+	w.files.err = fmt.Errorf("a virtual repository: %w", kernel.ErrInvalid)
 	shown("with a repository that stores no subject")
 	w.files.err = nil
 
@@ -689,5 +689,37 @@ func TestUnitReaderDocuments(t *testing.T) {
 	w.files.broken["libs-local/.evidence/envelope.json"] = true
 	if _, err := w.r.Documents(reads(), []string{"envelope"}); !errors.Is(err, kernel.ErrStore) {
 		t.Errorf("a file cut short: %v, want kernel.ErrStore", err)
+	}
+}
+
+// TestUnitReaderNamesARemoteByItsCache: a search and a count of a remote
+// repository's cache ("<key>-cache") are those of the repository, whose
+// key its records carry; a repository that has such a key as its own
+// keeps it, and the cache of a repository that is not remote names
+// nothing (#2783, LIFE-01b).
+func TestUnitReaderNamesARemoteByItsCache(t *testing.T) {
+	w := newWorld(t)
+	w.repos.classes["up"] = "remote"
+	w.repos.classes["own-cache"] = "local"
+	w.add("r1", 1, evidenceapi.SubjectArtifact, "up", "pkg/a.bin")
+	w.add("r2", 2, evidenceapi.SubjectArtifact, "own-cache", "pkg/a.bin")
+	w.add("r3", 3, evidenceapi.SubjectArtifact, "libs-local", "open/a.bin")
+	for key, want := range map[string][]string{
+		"up": {"r1"}, "up-cache": {"r1"}, "own-cache": {"r2"}, "libs-local-cache": nil, "nowhere-cache": nil,
+	} {
+		got, _, err := w.r.Search(admin(), evidenceapi.Query{Repository: key}, kernel.Page{})
+		if err != nil || !slices.Equal(ids(got), want) {
+			t.Errorf("a search of %s = %v, %v; want %v", key, ids(got), err, want)
+		}
+		if n, err := w.r.Count(admin(), evidenceapi.Query{Repository: key}); err != nil || n != len(want) {
+			t.Errorf("a count of %s = %d, %v; want %d", key, n, err, len(want))
+		}
+	}
+	w.repos.err = errBroken
+	if _, _, err := w.r.Search(admin(), evidenceapi.Query{Repository: "up-cache"}, kernel.Page{}); !errors.Is(err, errBroken) {
+		t.Errorf("a search of a cache over a failing repository read = %v", err)
+	}
+	if _, err := w.r.Count(admin(), evidenceapi.Query{Repository: "up-cache"}); !errors.Is(err, errBroken) {
+		t.Errorf("a count of a cache over a failing repository read = %v", err)
 	}
 }

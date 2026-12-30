@@ -1039,9 +1039,11 @@ func TestAccEvidenceFileCarriesFacts(t *testing.T) {
 // with a create and a read, for alice, whose permission names libs-local
 // alone. Through the virtual repository she creates and reads, and the
 // evidence is the member's; a file no member holds and one she may not
-// read give the same answer; a file only the remote's cache holds is
-// refused. A federated repository takes evidence as a local one does, and
-// a remote one takes none.
+// read give the same answer; a file only the remote's cache holds takes
+// evidence there and through the virtual repository, and the evidence is
+// the remote repository's. A federated repository takes evidence as a
+// local one does. TestAccEvidenceCached* hold the rest of what a remote
+// repository does.
 func TestAccEvidenceRepositoryClasses(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		w := newFileWorld(t, st)
@@ -1096,15 +1098,25 @@ func TestAccEvidenceRepositoryClasses(t *testing.T) {
 
 		// Only the remote's cache holds it.
 		cached := envelopeOf(statementFor(sha256Hex("cached"), ""), "", w.sign(statementFor(sha256Hex("cached"), ""), "signer"))
-		refused(t, "a cached file through the virtual repository", w.send(http.MethodPost, subjectBase+"virt/org/cached.jar", "admin", cached), 400,
-			"virt/org/cached.jar is not a file evidence can be attached to")
-		refused(t, "a cached file in the remote repository", w.send(http.MethodPost, subjectBase+"up/org/cached.jar", "admin", cached), 400,
-			"evidence cannot be attached to a file of the remote repository up")
-		for _, p := range []string{"up/org/cached.jar", "virt/org/cached.jar"} {
-			rec := w.must(w.send(http.MethodGet, subjectBase+p, "admin", ""), http.StatusOK)
-			if strings.TrimSpace(rec.Body.String()) != `{"evidence":[]}` {
-				t.Errorf("GET %s: %s, want an empty list", p, rec.Body)
+		// alice holds nothing on up, so the file is one no member holds.
+		refused(t, "alice creates on a cached file through the virtual repository",
+			w.send(http.MethodPost, subjectBase+"virt/org/cached.jar", "alice", cached), 404, "File not found: virt/org/cached.jar")
+		refused(t, "alice creates on a cached file", w.send(http.MethodPost, subjectBase+"up/org/cached.jar", "alice", cached), 403, "Forbidden")
+		refused(t, "alice reads a cached file's evidence", w.send(http.MethodGet, subjectBase+"up/org/cached.jar", "alice", ""), 403, "Forbidden")
+		inCache := w.created("admin", "virt/org/cached.jar", cached)
+		cachedURI, _ := inCache["uri"].(string)
+		if inCache["repository"] != "up" || inCache["path"] != "org/cached.jar" ||
+			!strings.HasPrefix(cachedURI, "up/"+register.Folder("org/cached.jar", sha256Hex("cached"))+"/") {
+			t.Errorf("created on a cached file through the virtual repository: %v, want the remote repository's evidence", inCache)
+		}
+		refused(t, "the same document in the remote repository", w.send(http.MethodPost, subjectBase+"up/org/cached.jar", "admin", cached), 409, "")
+		for _, p := range []string{"up/org/cached.jar", "up-cache/org/cached.jar", "virt/org/cached.jar"} {
+			if list := w.listed("admin", p); len(list) != 1 || !reflect.DeepEqual(list[0], any(inCache)) {
+				t.Errorf("GET %s: %v, want the record created on the cached file", p, list)
 			}
+		}
+		if list := w.listed("alice", "virt/org/cached.jar"); len(list) != 0 {
+			t.Errorf("alice reads a cached file's evidence through the virtual repository: %v", list)
 		}
 
 		// A federated repository.
@@ -1117,8 +1129,8 @@ func TestAccEvidenceRepositoryClasses(t *testing.T) {
 			t.Errorf("read in a federated repository: %v", list)
 		}
 		refused(t, "alice creates in the federated repository", w.send(http.MethodPost, subjectBase+"fed-local/"+appPath, "alice", body), 403, "Forbidden")
-		if n := len(w.records()); n != 2 {
-			t.Errorf("%d records stored, want the member's and the federated repository's", n)
+		if n := len(w.records()); n != 3 {
+			t.Errorf("%d records stored, want the member's, the remote repository's and the federated repository's", n)
 		}
 	})
 }

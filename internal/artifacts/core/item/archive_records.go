@@ -90,11 +90,16 @@ const maxManifestShifts = 1000
 
 // persistArchiveRecords runs in the publication transaction. The cold index
 // locks rows on Ref, so take those locks in digest order across repositories.
+//
+// companions are the records of the unit's evidence. They are referenced
+// and stored with the unit's and left out of the result: the run refuses a
+// unit whose result differs from what it selected, and a run's reported
+// size excludes evidence, as 7.x's does.
 func (m archiveMover) persistArchiveRecords(
-	ctx context.Context, records []model.ArchivedItem, staged map[string]stagedArchiveBlob,
+	ctx context.Context, records, companions []model.ArchivedItem, staged map[string]stagedArchiveBlob,
 ) (artapi.ArchiveResult, error) {
 	cold := m.store.ColdBlobs()
-	ordered := slices.Clone(records)
+	ordered := slices.Concat(records, companions)
 	slices.SortStableFunc(ordered, func(a, b model.ArchivedItem) int {
 		return strings.Compare(a.ColdBlobSHA256, b.ColdBlobSHA256)
 	})
@@ -118,6 +123,11 @@ func (m archiveMover) persistArchiveRecords(
 		}
 		result.Files++
 		result.Bytes += record.Item.Size
+	}
+	for _, record := range companions {
+		if _, err := archived.AddItem(ctx, record); err != nil {
+			return artapi.ArchiveResult{}, fmt.Errorf("archive record for %s: %w", record.Item.FullPath(), err)
+		}
 	}
 	return result, nil
 }

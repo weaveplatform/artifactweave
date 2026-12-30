@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
@@ -261,7 +262,10 @@ func (s *Service) cleanupCachedItem(
 	cursor cacheCleanupCursor,
 	candidate model.Item,
 ) error {
-	if candidate.Folder {
+	// An evidence file has no retrieval entry and is never downloaded
+	// through the upstream, so by age it would always be unused: it stays
+	// until a client deletes its subject's path (P23 ruling R16).
+	if candidate.Folder || artapi.IsEvidencePath(candidate.FullPath()) {
 		return nil
 	}
 	// Cache cleanup is the server's delete, which no BEFORE_DELETE worker
@@ -304,9 +308,11 @@ func (s *Service) cleanupCachedItem(
 				return cacheMaintenanceError(err)
 			}
 		}
+		// An eviction is not the client's deletion: the evidence about the
+		// file stays, hidden, for the same content to come back to.
 		_, err = s.Delete(
 			ctx,
-			Target{Repo: c, Cached: true, Path: item.FullPath()},
+			Target{Repo: c, Cached: true, Path: item.FullPath(), KeepEvidence: true},
 			"remote-cache-cleanup",
 		)
 		return cacheMaintenanceError(err)

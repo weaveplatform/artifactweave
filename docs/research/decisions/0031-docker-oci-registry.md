@@ -576,7 +576,11 @@ Unique Tags and Tag Retention follow Artifactory's documented rules (R23 5.3):
   manifest, as Helm 3.18 and later leave one for every chart, goes with the tag that Max
   Unique Tags removes, and becomes the tag's retained version when a push replaces the
   manifest under Tag Retention of 2 or more; one that another tag holds or a list names
-  stays. Decision [0039](0039-helm.md#helm-oci) sets these rules, and a tag of a Helm
+  stays. A push to an existing tag is an overwrite of the tag's files for evidence
+  (P23, [research 46](../46-evidence.md)): the evidence about the replaced image stays,
+  hidden, and a retained version takes a copy of it, whether the tag folder moved to its
+  digest folder or a twin was adopted. A delete of the tag removes the evidence about
+  every path below its folder ([#2782](https://github.com/weaveplatform/artifactweave/issues/2782)). Decision [0039](0039-helm.md#helm-oci) sets these rules, and a tag of a Helm
   chart records the chart's name, version and `appVersion` as the version's metadata.
 
 ## Rationale

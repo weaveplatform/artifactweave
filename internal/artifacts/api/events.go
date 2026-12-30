@@ -29,6 +29,14 @@ const (
 	RepositoryCreated = "repository.created"
 	RepositoryUpdated = "repository.updated"
 	RepositoryDeleted = "repository.deleted"
+	// EvidenceFileChanged says that a file below EvidenceFolder was written
+	// or removed by something other than the evidence module's own port: a
+	// copy, move, delete, restore or purge of its subject, a repository's
+	// deletion or a federated member's change. It stands in place of every
+	// artifact.* and property.* event for such a file, so no webhook and no
+	// worker, which subscribe to those, ever sees an evidence file. The
+	// evidence module corrects its index from it.
+	EvidenceFileChanged = "evidence_file.changed"
 )
 
 // EventMetadata is a committed outcome and sanitized actor. It intentionally
@@ -159,4 +167,11 @@ type BuildEvent struct {
 	Build  EventBuild       `json:"build"`
 	Target *EventRepository `json:"target,omitempty"`
 	Copy   bool             `json:"copy,omitempty"`
+}
+
+// EvidenceFileEvent says that an evidence file was written or removed.
+// It does not say which: read the file.
+type EvidenceFileEvent struct {
+	Repository string `json:"repository"`
+	Path       string `json:"path"`
 }

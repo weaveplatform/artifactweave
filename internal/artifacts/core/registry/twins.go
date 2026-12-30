@@ -70,3 +70,35 @@ func (s *Service) adoptTwin(
 	}
 	return nil
 }
+
+// shareEvidence gives the digest folder to, which already held the
+// manifest a push is replacing in folder of p's image, a copy of the
+// evidence about the tag's files, when that folder is the tag's retained
+// version: the twin adoptTwin just adopted, or a version retained before,
+// which a push of the same image back to the tag and then over it meets
+// again. Where keep would have moved the tag folder and its evidence
+// along, nothing moves here, so the retained version would otherwise show
+// none of what was attached through the tag. A digest folder that is
+// another tag's, or a list's platform manifest, takes nothing.
+func (s *Service) shareEvidence(
+	ctx context.Context,
+	items *item.Service,
+	p Push,
+	folder, to string,
+) error {
+	m, ok, err := layout.FolderManifest(ctx, s.Store.Items(), p.Repo.Key, false, to)
+	if err != nil || !ok {
+		return err //nolint:wrapcheck // the layout names itself
+	}
+	props, err := s.Store.Items().Properties(ctx, m.ID)
+	if err != nil {
+		return fmt.Errorf("registry: properties of %s: %w", m.FullPath(), err)
+	}
+	if first(props, layout.ManifestProperty) != folder {
+		return nil
+	}
+	if err := items.ShareEvidence(ctx, p.Repo, p.Name+"/"+folder, to); err != nil {
+		return fmt.Errorf("registry: retain evidence of %s: %w", to, err)
+	}
+	return nil
+}

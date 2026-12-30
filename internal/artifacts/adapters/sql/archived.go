@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
@@ -218,6 +219,13 @@ func (a archivedItemStore) Items(
 	}
 	if f.ManifestsOnly {
 		where = append(where, "manifest_name IS NOT NULL")
+	}
+	if f.Below != "" {
+		// path is the folder a record's file was in. substr and not LIKE,
+		// as for hot items: a path's wildcards are literal.
+		prefix := f.Below + "/"
+		where = append(where, "(path = ? OR substr(path, 1, ?) = ?)")
+		args = append(args, f.Below, utf8.RuneCountInString(prefix), prefix)
 	}
 	if f.Project != nil {
 		projectCond, projectArgs := archiveProjectPredicate(*f.Project)

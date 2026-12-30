@@ -149,6 +149,13 @@ type Target struct {
 	// ExactCache limits retrieval invalidation to this file and its normal
 	// format companions. It is not recursive user deletion or a folder target.
 	ExactCache bool
+	// KeepEvidence leaves the evidence about what a delete removes, or
+	// about what a move takes from here, where it is: the removal is one
+	// half of an overwrite, and an overwrite hides evidence without
+	// destroying it (decision 62). A move still takes a copy of the
+	// evidence of the content it moves. The registry sets it when a push
+	// replaces a tag's image.
+	KeepEvidence bool
 	// CheckCurrent rechecks the original client's operation inside publication,
 	// using its transaction context and the actual admitted path. The owning
 	// adapter supplies it for client writes; server-derived metadata keeps its
@@ -1249,12 +1256,19 @@ func (s *Service) remove(
 			return err
 		}
 		removed, err := s.affected(ctx, t, full)
-		if errors.Is(err, kernel.ErrNotFound) && invalidated > 0 {
-			return nil
+		if errors.Is(err, kernel.ErrNotFound) {
+			evidence, err := s.removeEvidenceAt(ctx, t, full, now)
+			if err != nil {
+				return err
+			}
+			if invalidated > 0 || evidence {
+				return nil
+			}
 		}
 		if err != nil {
 			return err
 		}
+		below := folderNamed(full, removed)
 		removed, top, keepEvidence := s.aroundEvidence(ctx, t, full, removed)
 		// A file's sidecars go with it (format.SidecarKeeper), through the
 		// same hooks and into the trash can at the same moment, which is
@@ -1320,15 +1334,7 @@ func (s *Service) remove(
 		if err := hooks.Deleted(ctx, env, t.Repo, removed); err != nil {
 			return err //nolint:wrapcheck // the format's own error
 		}
-		for _, it := range res.Removed {
-			if it.Folder {
-				continue
-			}
-			if err := s.emitArtifact(ctx, artapi.ArtifactDeleted, it, nil, by, now); err != nil {
-				return err
-			}
-		}
-		if err := s.feedRemoved(ctx, res.Removed); err != nil {
+		if err := s.afterRemoval(ctx, t, res.Removed, below, trash, by, now); err != nil {
 			return err
 		}
 		if trash {

@@ -334,7 +334,8 @@ func TestAccRevokeIsRepeatable(t *testing.T) {
 // TestAccRevokeRights: a revocation needs Read and Delete on the subject's
 // path, and a caller without them is answered the same 403 whether the
 // evidence exists, the file exists, or neither. An unknown repository is
-// 404 for every caller and a remote one 400. Through a virtual repository
+// 404 for every caller, and a remote one is judged as a local one is, by
+// the caller's rights on it. Through a virtual repository
 // the member that holds the file decides, and no such member is 403. A
 // build's document is judged in the build section. An edge node refuses
 // every revocation.
@@ -383,11 +384,16 @@ func TestAccRevokeRights(t *testing.T) {
 			refused(t, user+" revokes in an unknown repository",
 				w.send(http.MethodDelete, revokeBase+"nowhere/"+appPath+"/none.json", user, ""), 404, "Repository nowhere not found")
 		}
-		for _, user := range []string{"rita", "admin"} {
-			refused(t, user+" revokes in a remote repository",
-				w.send(http.MethodDelete, revokeBase+"up/"+appPath+"/none.json", user, ""), 400,
-				"evidence of a file of the remote repository up cannot be revoked")
+		// The remote repository: rita holds nothing on it, and the
+		// administrator revokes evidence that does not exist, as in a local
+		// one. Its cache's key names the same repository.
+		for _, key := range []string{"up", "up-cache"} {
+			refused(t, "rita revokes in the remote repository "+key,
+				w.send(http.MethodDelete, revokeBase+key+"/"+appPath+"/none.json", "rita", ""), 403, "Forbidden")
+			w.must(w.send(http.MethodDelete, revokeBase+key+"/"+appPath+"/none.json", "admin", ""), http.StatusNoContent)
 		}
+		refused(t, "the cache of a repository that is not remote",
+			w.send(http.MethodDelete, revokeBase+"libs-local-cache/"+appPath+"/none.json", "admin", ""), 404, "Repository libs-local-cache not found")
 
 		// The virtual repository: its member's permissions decide, and a
 		// path no member holds a file at is refused, for the administrator

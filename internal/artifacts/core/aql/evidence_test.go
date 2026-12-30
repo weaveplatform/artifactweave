@@ -15,12 +15,13 @@ import (
 // criteria of every items query, in both dialects, and SelectItems, which
 // the in-memory store calls and Select wraps, passes the same rows over,
 // a query that names the path included. Only the folder at the root of a
-// repository's own content is left out, compared by case.
+// repository's content is left out, a remote one's cache included,
+// compared by case.
 func TestUnitEvidenceExcluded(t *testing.T) {
 	// The folder itself is the row of path "." and name ".evidence"; what
 	// is below it has a path that is ".evidence" or starts ".evidence/".
 	// The 10 is the length of ".evidence/".
-	const rule = "(items.cached OR NOT ((items.path = '.' AND items.name = '.evidence') OR " +
+	const rule = "(NOT ((items.path = '.' AND items.name = '.evidence') OR " +
 		"items.path = '.evidence' OR substr(items.path, 1, 10) = '.evidence/'))"
 	for _, d := range []Dialect{SQLite, PostgreSQL} {
 		for _, src := range []string{
@@ -75,21 +76,22 @@ func TestUnitEvidenceExcluded(t *testing.T) {
 	add("libs-local", false, ".Evidence/doc.json", false)      // 5: another case
 	add("libs-local", false, ".evidencex", false)              // 6: the name as a prefix
 	add("libs-local", false, "libs/.evidence/doc.json", false) // 7: not at the root
-	add("remote", true, ".evidence/doc.json", false)           // 8: a cache's, its upstream's content
+	add("remote", true, ".evidence/doc.json", false)           // 8: a cache's, the server's as well
 	add("libs-local", false, "doc.json", false)                // 9
+	add("remote", true, "pkg/doc.json", false)                 // 10: a cached file
 	for src, want := range map[string][]int64{
-		`items.find({"type":"any"})`:                                {5, 6, 7, 8, 9},
-		`items.find({"name":"doc.json"})`:                           {5, 7, 8, 9},
+		`items.find({"type":"any"})`:                                {5, 6, 7, 9, 10},
+		`items.find({"name":"doc.json"})`:                           {5, 7, 9, 10},
 		`items.find({"type":"folder"})`:                             nil,
 		`items.find({"type":"any","name":".evidence"})`:             nil,
-		`items.find({"type":"any","path":{"$match":".evidence*"}})`: {8},
+		`items.find({"type":"any","path":{"$match":".evidence*"}})`: nil,
 		`items.find({"path":".evidence/aa","name":"doc.json"})`:     nil,
-		`items.find({"@k":"v"}).include("property")`:                {5, 6, 7, 8, 9},
-		`items.find({"$or":[{"path":".evidence"},{"path":"."}]})`:   {6, 8, 9},
+		`items.find({"@k":"v"}).include("property")`:                {5, 6, 7, 9, 10},
+		`items.find({"$or":[{"path":".evidence"},{"path":"."}]})`:   {6, 9},
 		// The window counts what is left: with the folder's rows it would
 		// start one row earlier and return another file.
 		`items.find({"type":"any"}).sort({"$desc":["name"]}).limit(2)`:                {5, 7},
-		`items.find({"depth":{"$gte":2}}).sort({"$asc":["path"]}).offset(1).limit(1)`: {8},
+		`items.find({"depth":{"$gte":2}}).sort({"$asc":["path"]}).offset(1).limit(1)`: {7},
 	} {
 		q := mustParse(t, src)
 		for name, got := range map[string][]Hit{
