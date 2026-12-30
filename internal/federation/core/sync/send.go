@@ -166,7 +166,7 @@ func (e *Engine) dispatchTo(ctx context.Context, self string, p model.Peer, k Ki
 		case pushErr != nil:
 			return e.pushFailed(ctx, k, send.cursor, pushErr)
 		}
-		var more bool
+		var more, stale bool
 		var notice *outbox.PeerCursor
 		err = e.withDelivery(ctx, k, key, func(ctx context.Context) error {
 			v, err := e.verifyPush(ctx, key.Peer, send.batch, at, pushErr)
@@ -174,10 +174,17 @@ func (e *Engine) dispatchTo(ctx context.Context, self string, p model.Peer, k Ki
 				return err
 			}
 			if v == foreign || diverged != nil {
+				c, err := e.cursor(ctx, key.Peer, stream)
+				if err != nil {
+					return err
+				}
+				if stale = overtaken(send.cursor, c, at); stale {
+					return nil
+				}
 				if err := e.markSender(ctx, k, key.Peer, stream, at); err != nil {
 					return err
 				}
-				c, err := e.cursor(ctx, key.Peer, stream)
+				c, err = e.cursor(ctx, key.Peer, stream)
 				notice = &c
 				return err
 			}
@@ -186,6 +193,9 @@ func (e *Engine) dispatchTo(ctx context.Context, self string, p model.Peer, k Ki
 		})
 		if err != nil {
 			return err
+		}
+		if stale {
+			return e.enqueue(ctx, SendKind, key)
 		}
 		if notice != nil {
 			return e.sendNotice(ctx, self, p, *notice)

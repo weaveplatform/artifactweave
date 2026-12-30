@@ -123,6 +123,43 @@ func compareID(left, right string) verdict {
 	return foreign
 }
 
+// replaced reports the position a completed recovery of c replaced: the one
+// its divergence was recorded at, on a cursor an adopted snapshot has since
+// cleared. Only that acknowledgement clears DivergedAt, and it keeps the
+// notice's position. The entry id is not kept, and need not be: a match
+// refuses nothing by itself, it only moves the judgement to an exchange
+// that is known to follow the recovery.
+func replaced(c outbox.PeerCursor, at outbox.StreamPosition) bool {
+	return c.DivergedAt.IsZero() && c.NoticeStreamID != "" && at.StreamID == c.NoticeStreamID && at.Seq == c.NoticeSeq
+}
+
+// overtaken reports a push answer that a recovery overtook: the peer
+// reported the position that recovery replaced, and the cursor read when
+// the push was prepared does not show the recovery yet. The peer answered
+// before it adopted the snapshot, so its answer says nothing about where it
+// is now, and marking on it would undo the recovery (#2810). The push is
+// sent again instead, and that answer is judged: a peer restored to the
+// replaced position after the recovery gives the same answer to a push
+// prepared after it, which is marked. Every acknowledgement stores its
+// time, so LastSent also tells a second recovery from the same position.
+func overtaken(prepared, now outbox.PeerCursor, at outbox.StreamPosition) bool {
+	return replaced(now, at) &&
+		(prepared.NoticeStreamID != now.NoticeStreamID || prepared.NoticeSeq != now.NoticeSeq || !prepared.LastSent.Equal(now.LastSent))
+}
+
+// departed reports whether this instance's applied position on peer's
+// stream has moved from sent, the position a pull answered 410 carried.
+// A snapshot adopted while the pull was in flight owns the new position,
+// and the 410 was for the one it replaced: starting a full sync on it
+// would repeat the one just finished.
+func (e *Engine) departed(ctx context.Context, peer, stream string, sent outbox.StreamPosition) (bool, error) {
+	m, err := e.Store.Outbox().Applied(ctx, peer, stream)
+	if err != nil {
+		return false, fmt.Errorf("applied position on %s: %w", stream, err)
+	}
+	return m.Position() != sent, nil
+}
+
 func (e *Engine) warn(ctx context.Context, msg string) {
 	log := e.Log
 	if log == nil {
