@@ -37,12 +37,23 @@ func (m archiveMover) publishArchive(
 	for i := range records {
 		records[i].Project = &project
 	}
-	result, err := m.persistArchiveRecords(ctx, records, staged)
+	var companions []model.ArchivedItem
+	if len(records) != 0 {
+		// After the project is set, and after a version's records took
+		// their manifest's time: a companion copies both.
+		if companions, err = m.companionRecords(ctx, snap.evidence, records[0]); err != nil {
+			return artapi.ArchiveResult{}, err
+		}
+	}
+	result, err := m.persistArchiveRecords(ctx, records, companions, staged)
 	if err != nil {
 		return artapi.ArchiveResult{}, err
 	}
 	ctx = artifactevents.WithActor(ctx, req.Actor)
 	if err := m.removeArchivedFiles(ctx, cfg, snap, records, req.Actor, at, trash); err != nil {
+		return artapi.ArchiveResult{}, err
+	}
+	if err := m.removeArchivedEvidence(ctx, cfg, companions, req.Actor, at, trash); err != nil {
 		return artapi.ArchiveResult{}, err
 	}
 	return result, nil

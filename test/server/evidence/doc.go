@@ -110,4 +110,12 @@
 // through the retention module, a registry manifest delete, the CRAN
 // archive migration and a root delete. file_events_test.go's
 // TestAccEvidenceFileEvents reads every event the world published.
+//
+// archive_test.go (LIFE-01a, #2781) adds a cold tier and the artifacts and
+// retention modules over it, so an archive is a policy's run:
+// TestAccEvidenceArchive, a file, an npm version and a policy that keeps
+// the trash can; TestAccEvidenceArchiveRestore, through the restorer's
+// plan and units; TestAccEvidenceArchiveHidden, the archive searches, a
+// run's units and the restore selections; and TestAccEvidenceArchiveExpiry,
+// the cold collector's sweep.
 package evidence

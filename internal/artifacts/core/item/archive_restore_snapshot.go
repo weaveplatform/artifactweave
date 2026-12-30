@@ -21,6 +21,10 @@ type restoreSnapshot struct {
 	config  repo.Config
 	actor   string
 	records []model.ArchivedItem
+	// evidence is the archived evidence of records, which returns with
+	// them (P23 LIFE-01a). It is asked no right, gate or format and is in
+	// none of the unit's counts.
+	evidence []restoreCompanion
 	// caller is the authorised restoring user, whom the unit's
 	// BEFORE_CREATE workers see (HOOK-03).
 	caller func(context.Context) context.Context
@@ -51,9 +55,13 @@ func (m archiveRestorer) snapshotRestore(
 			snap.target = target
 			snap.config, err = m.checkRestoreTarget(current, target, snap.records, unit.WholeVersion)
 			if err == nil || i != 0 || target.Rule != "original" || !canFallbackRestore(err) {
-				return err
+				break
 			}
 		}
+		if err != nil {
+			return err
+		}
+		snap.evidence, err = m.restoreCompanions(current, snap.records, snap.target.Prefix)
 		return err
 	})
 	if err != nil {
@@ -64,7 +72,7 @@ func (m archiveRestorer) snapshotRestore(
 
 func (m archiveRestorer) commitRestore(
 	ctx context.Context, snap restoreSnapshot, unit artapi.ArchiveRestoreUnit,
-	files []stagedRestoreFile, checks artapi.ArchiveRestoreChecks,
+	files []stagedRestoreFile, evidence []restoreCompanion, checks artapi.ArchiveRestoreChecks,
 ) error {
 	err := m.store.Tx(ctx, func(ctx context.Context) error {
 		current, err := checks.Authorize(ctx)
@@ -82,7 +90,17 @@ func (m archiveRestorer) commitRestore(
 		if !reflect.DeepEqual(cfg, snap.config) {
 			return fmt.Errorf("archive restore destination changed during verification: %w", kernel.ErrConflict)
 		}
-		inserted, err := m.restoreRecords(current, files, snap.actor)
+		// Evidence archived with the unit is immutable until it expires,
+		// so what differs here is a record an expiry sweep took since the
+		// unit was staged: the unit is tried again without it.
+		found, err := m.restoreCompanions(current, records, snap.target.Prefix)
+		if err != nil {
+			return err
+		}
+		if !sameRestoreCompanions(evidence, found) {
+			return fmt.Errorf("archived evidence changed during verification: %w", kernel.ErrConflict)
+		}
+		inserted, err := m.restoreRecords(current, cfg, files, evidence, snap.actor)
 		if err != nil {
 			return err
 		}

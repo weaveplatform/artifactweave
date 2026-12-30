@@ -17,6 +17,7 @@ func runArchivedItems(t *testing.T, newStore Factory) {
 	t.Run("ArchivedProjectScope", func(t *testing.T) { testArchivedProjectScope(t, newStore(t)) })
 	t.Run("ArchiveRestoreLookup", func(t *testing.T) { archiveRestoreLookup(t, newStore(t)) })
 	t.Run("ArchivedManifests", func(t *testing.T) { archivedManifests(t, newStore(t)) })
+	t.Run("ArchivedBelow", func(t *testing.T) { archivedBelow(t, newStore(t)) })
 }
 
 // archivedManifests covers the Smart Archiving manifest name: kept on its one
@@ -287,4 +288,44 @@ func archiveRestoreLookup(t *testing.T, s port.Store) {
 		storekit.Same(t, "non-positive limit returns no files", []model.ArchivedItem{},
 			storekit.Get[[]model.ArchivedItem](t)(reader.RestoreVersion(ctx, key, first.ExecutionID, limit)))
 	}
+}
+
+// archivedBelow holds ArchivedFilter.Below: the records of the files below
+// a folder at any depth, by whole segments, with a path's wildcard
+// characters literal, and combined with the other filters.
+func archivedBelow(t *testing.T, s port.Store) {
+	t.Helper()
+	ctx := t.Context()
+	a := s.ArchivedItems()
+	add := func(repoKey, full string, i int, execution int64) model.ArchivedItem {
+		t.Helper()
+		record := fxArchived(repoKey, full, i)
+		record.ExecutionID = execution
+		return storekit.Get[model.ArchivedItem](t)(a.AddItem(ctx, record))
+	}
+	direct := add("libs", ".evidence/a_/d1/doc.json", 1, 7)
+	deep := add("libs", ".evidence/a_/d1/attachments/scan.pdf", 2, 7)
+	other := add("libs", ".evidence/a_/d2/doc.json", 3, 8)
+	// A sibling whose name only starts with the folder's, one "_" would
+	// match as a wildcard, a file at the folder's own level, another
+	// repository and the root.
+	add("libs", ".evidence/a_x/d1/doc.json", 4, 7)
+	add("libs", ".evidence/ab/d1/doc.json", 5, 7)
+	add("libs", ".evidence/a_", 6, 7)
+	add("other", ".evidence/a_/d1/doc.json", 7, 7)
+	add("libs", "top.bin", 8, 7)
+	list := func(f port.ArchivedFilter) []model.ArchivedItem {
+		t.Helper()
+		return storekit.Pages(t, 1, func(p kernel.Page) ([]model.ArchivedItem, string, error) {
+			return a.Items(ctx, f, p)
+		})
+	}
+	storekit.Same(t, "below a folder", []model.ArchivedItem{direct, deep, other},
+		list(port.ArchivedFilter{RepoKey: "libs", Below: ".evidence/a_"}))
+	storekit.Same(t, "below a folder, one execution", []model.ArchivedItem{direct, deep},
+		list(port.ArchivedFilter{RepoKey: "libs", ExecutionID: 7, Below: ".evidence/a_"}))
+	storekit.Same(t, "below a deeper folder", []model.ArchivedItem{deep},
+		list(port.ArchivedFilter{RepoKey: "libs", Below: ".evidence/a_/d1/attachments"}))
+	storekit.Same(t, "below a folder with nothing", []model.ArchivedItem(nil),
+		list(port.ArchivedFilter{RepoKey: "libs", Below: ".evidence/a"}))
 }

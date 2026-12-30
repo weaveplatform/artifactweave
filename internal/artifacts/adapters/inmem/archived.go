@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
@@ -129,6 +130,7 @@ func (a archivedItemStore) Items(
 				(f.PolicyKey == "" || v.PolicyKey == f.PolicyKey) &&
 				(f.ExecutionID == 0 || v.ExecutionID == f.ExecutionID) &&
 				(!f.ManifestsOnly || v.ManifestName != "") &&
+				(f.Below == "" || archivedBelow(v.Item, f.Below)) &&
 				matchArchiveProject(v.Project, f.Project)
 		}, func(x, y model.ArchivedItem) int { return cmp.Compare(x.ID, y.ID) },
 			p,
@@ -185,4 +187,10 @@ func expiredLimit(limit int) int {
 		return kernel.DefaultLimit
 	}
 	return min(limit, kernel.MaxLimit)
+}
+
+// archivedBelow reports whether it was a file below folder, at any depth.
+func archivedBelow(it model.Item, folder string) bool {
+	parent, _, err := archivedLocation(it)
+	return err == nil && (parent == folder || strings.HasPrefix(parent, folder+"/"))
 }

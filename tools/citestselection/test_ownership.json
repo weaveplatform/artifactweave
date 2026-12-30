@@ -676,6 +676,7 @@
       "streams_test.go"
     ],
     "test/server/evidence": [
+      "archive_test.go",
       "evidence_test.go",
       "file_events_test.go",
       "lifecycle_formats_test.go",

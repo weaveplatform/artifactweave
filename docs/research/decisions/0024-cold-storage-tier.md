@@ -105,6 +105,12 @@ store or blob-store detail reaches the history.
 **Expiry.** `expirationTimeInMonths` purges archived records and their cold blobs once
 they reach the age; purging is a run with its own status.
 
+**Evidence.** The evidence about an archived file (P23, `.evidence/<SHA-256 of the file's
+path>/`) is part of the file's unit (LIFE-01a, #2781): staged, recorded, removed, restored
+and expired with it, in the same transactions and under the same execution and times. Its
+records carry no package version, are in no count, search, preview or restore selection,
+and a restore to another path rewrites the path of the subject they name.
+
 **Initial binding boundary.** P16's internal tier does not bind a separate instance;
 the initial peer design proposes 404 for `artifactory-cold`. Current pairing operations
 remain stubs. P37 must implement separate cold-instance pairing, transfer and restore

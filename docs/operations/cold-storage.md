@@ -186,6 +186,39 @@ Without `projectKey` both routes need a platform administrator and cover
 global archives. With `projectKey` a project administrator covers that
 project's archives and restores only into its repositories.
 
+## Evidence of archived files
+
+Evidence about a file is archived and restored with it. When a run archives
+a file or a package version, every evidence file about those files leaves
+the hot repository in the same transaction: the documents, their
+attachments, and evidence about content the file held before it was
+overwritten. A read of that evidence by subject, by search or by id then
+finds nothing until the file is restored. Reading the evidence of an
+archived file is not offered; restore the file first.
+
+- **Counts.** A run's file count and size, the preview and the history
+  cover the selected files only. Evidence is in none of them, so the cold
+  store holds more bytes than a run reports.
+- **Search and restore.** No archive search, package search or restore
+  selection names an evidence file, and a restore request for a path below
+  `.evidence/` answers as for a path that was never archived. A restore of
+  the file brings its evidence back beside it. Restored to the original
+  place, the evidence has the ids it had. Restored to another repository or
+  path, it is evidence about the file there and has new ids. Verdicts,
+  revocations and attachments return unchanged. Evidence does not count
+  towards a restore's file limit. An evidence file already at the
+  destination with the same content is kept, and one with other content
+  fails that unit.
+- **Trash can.** A policy that keeps the trash can leaves the evidence
+  there with the file, and a trash restore of the file returns both.
+- **Expiry.** Evidence has its file's expiry time and is purged in the same
+  sweep. The purge counts each evidence record as it counts a file's.
+- **Federation.** As for the file, only the member that runs the policy
+  archives the evidence. The other members keep their hot copies.
+
+Files archived before evidence was archived with them restore as before,
+without evidence.
+
 ## Expiry, recovery and evidence
 
 Set legacy `expirationTimeInMonths` deliberately. Omitting it retains the

@@ -177,6 +177,16 @@
 // below .evidence as its source is refused as a write there is. A
 // different file already at a companion's target is ErrConflict, and the
 // whole operation rolls back: evidence is never replaced.
+// P23 LIFE-01a (#2781) makes that evidence part of the file's archive unit
+// (archive_evidence.go). The mover lists it once the unit's files are
+// locked, stages it with them, stores its records under the files'
+// execution and times with no package version, and removes it one file at
+// a time, into the trash can when the files go there. The restorer finds
+// those records by execution and original evidence folder, verifies their
+// content, and writes them below the folder of the path the file returns
+// to, after the file and before the hot references are taken. Evidence is
+// in neither's result, limit, rights, gates or format hooks, no selection
+// names its records, and an evidence file is refused as a unit of its own.
 //
 // # Testing
 //
@@ -217,4 +227,12 @@
 //     TestUnitCompanionsCostOneRead, the one read a repository without
 //     evidence pays; TestUnitRestoreEvidence, TestUnitEvidenceFileInfo and
 //     TestUnitEvidenceFileEventsOfAMember.
+//   - archive_evidence_test.go: TestAccArchiveTakesEvidence and
+//     TestAccArchiveRestoreBringsEvidence, a file's evidence archived and
+//     restored with it; TestAccArchiveCompanionsRollBack, each store
+//     failure leaving file and evidence wholly hot or wholly archived;
+//     TestAccArchiveCompanionsChangeDuringStaging;
+//     TestUnitArchivedEvidenceIsHidden, the restore selections;
+//     TestUnitArchiveWithoutEvidenceCostsOneRead and
+//     TestUnitArchiveCompanionEdges.
 package item

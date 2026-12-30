@@ -128,4 +128,7 @@
 // the adapter and this package: the store and layout failures whose labels
 // SearchRun.Internal carries, and the upstream searches against fake
 // upstreams (the searches_upstream*_test.go suites).
+// TestUnitArchiveAQLHidesEvidence: the archive search skips the records of
+// archived evidence files, which return with the file they are about
+// (P23 LIFE-01a, #2781).
 package search
