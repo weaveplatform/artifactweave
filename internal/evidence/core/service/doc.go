@@ -70,6 +70,9 @@
 //     document.
 //   - A verdict never refuses a create (P23 ruling 61); a failure to read
 //     the trusted keys does.
+//   - A Sigstore bundle is judged as a bundle, by its certificate or by
+//     the key its hint names, and a plain envelope by its keyid: the
+//     judge is given the document as it was detected, never both ways.
 //   - An edge node refuses every write first.
 //   - A read by subject asks for the file's current digest, so evidence of
 //     overwritten content is not returned (P23 ruling 62).
@@ -99,6 +102,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2772
 //   - https://github.com/weaveplatform/artifactweave/issues/2773
 //   - https://github.com/weaveplatform/artifactweave/issues/2771
+//   - https://github.com/weaveplatform/artifactweave/issues/2768
 //
 // # Status
 //
@@ -107,12 +111,14 @@
 // and the documents of found records. EVD-05 (#2773): revoke, and
 // reactivation by a create. EVD-03 (#2771): prepare, for artifacts,
 // packages and builds; release bundles, application versions and entities
-// are refused by name.
+// are refused by name. SIG-04 (#2768): a bundle's verdict comes from the
+// judge, by trust root and signer rule or by trusted key.
 //
 // # Testing
 //
 // create_test.go: TestUnitCreateStoresEvidence, the record, the file and
-// its properties; TestUnitCreateVerdicts; TestUnitCreateSubjects, every
+// its properties; TestUnitCreateVerdicts, envelopes and bundles of both
+// kinds; TestUnitCreateSubjects, every
 // class of repository and each refusal; TestUnitCreateRefusesBadDocuments;
 // TestUnitCreateAttachments; TestUnitCreateTransaction, the checks and
 // failures inside the transaction. read_test.go: TestUnitBySubject.

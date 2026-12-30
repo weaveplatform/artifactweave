@@ -493,7 +493,9 @@ func TestAccEvidenceStoresUnverifiedWithReason(t *testing.T) {
 			{"an unknown alias", envelopeOf(payload, "", unknown), evidenceapi.SignatureUnchecked, evidenceapi.ReasonUnknownKey, "nobody"},
 			{"an OpenPGP key", envelopeOf(payload, "", unsupported), evidenceapi.SignatureUnchecked, evidenceapi.ReasonUnsupportedKey, "release"},
 			{"another key's signature", envelopeOf(payload, "", mismatch), evidenceapi.SignatureInvalid, evidenceapi.ReasonSignatureMismatch, "signer"},
-			{"a Sigstore bundle", bundleOf(payload, "bundle-key"), evidenceapi.SignatureUnchecked, evidenceapi.ReasonBundleUnchecked, "bundle-key"},
+			// A bundle signed with a key is judged by the trusted key its
+			// hint names, as an envelope is by its keyid.
+			{"a Sigstore bundle under a hint no key has", bundleOf(payload, "bundle-key"), evidenceapi.SignatureUnchecked, evidenceapi.ReasonUnknownKey, "bundle-key"},
 			{"unknown after unnamed", envelopeOf(payload, "", unnamed, unknown), evidenceapi.SignatureUnchecked, evidenceapi.ReasonUnknownKey, "nobody"},
 			{"unsupported before unknown", envelopeOf(payload, "", unsupported, unknown), evidenceapi.SignatureUnchecked, evidenceapi.ReasonUnsupportedKey, "release"},
 			{
@@ -515,7 +517,7 @@ func TestAccEvidenceStoresUnverifiedWithReason(t *testing.T) {
 			if v.Signature != c.result || v.Reason != c.reason || v.KeyAlias != c.alias || v.KeyFingerprint != "" || v.DecidedAt.IsZero() {
 				t.Errorf("%s: verdict %+v, want %s for %s under %q", c.name, v, c.result, c.reason, c.alias)
 			}
-			if name, _ := got["name"].(string); strings.HasSuffix(name, ".sigstore.json") != (c.reason == evidenceapi.ReasonBundleUnchecked) {
+			if name, _ := got["name"].(string); strings.HasSuffix(name, ".sigstore.json") != attest.IsBundle([]byte(c.body)) {
 				t.Errorf("%s: file name %q", c.name, name)
 			}
 		}

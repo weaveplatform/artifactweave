@@ -204,8 +204,11 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 		NativeLogin: NativeLogin{
 			Enabled: true, Origin: "https://login.example.com", SessionIdle: 45 * time.Minute, SessionLifetime: 12 * time.Hour,
 		},
-		SCIM:         SCIM{SignInProvider: "saml:corp"},
-		Evidence:     Evidence{TrustedRootFile: "/trust/sigstore-roots.jsonl"},
+		SCIM: SCIM{SignInProvider: "saml:corp"},
+		Evidence: Evidence{TrustedRootFile: "/trust/sigstore-roots.jsonl", TrustedSigners: TrustedSigners{
+			{Name: "release-workflow", Issuer: "https://oidc.ci.example", Subject: "https://git.example/acme/app/.github/workflows/release.yml@refs/heads/main"},
+			{Name: "any-workflow", Issuer: "https://oidc.ci.example", SubjectRegexp: `https://git\.example/acme/[^/]+/\.github/workflows/.+`},
+		}},
 		Token:        Token{AllowBasicAuth: true},
 		MFA:          MFA{Enabled: true},
 		Deploy:       Deploy{EnforceIdenticalChecksumDeploy: true},
@@ -272,6 +275,9 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 			strings.HasPrefix(k, "native_login.session_"),
 			strings.HasPrefix(k, "nuget."), strings.HasPrefix(k, "federation."), strings.HasPrefix(k, "database.conn_max_"):
 			env[envName(k)] = "45s"
+		case k == "evidence.trusted_signers":
+			// The one key whose value is a JSON array.
+			env[envName(k)] = `[{"name":"ci","issuer":"https://oidc.ci.example","subject":"builder"}]`
 		case k == "metrics.enabled":
 			env[envName(k)] = "false"
 		case k == "webhooks.retry_count":
@@ -312,6 +318,7 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 		cfg.XZ.DictionaryBudget != 8<<20 ||
 		cfg.SCIM.SignInProvider != "true" ||
 		cfg.Evidence.TrustedRootFile != "true" ||
+		!reflect.DeepEqual(cfg.Evidence.TrustedSigners, TrustedSigners{{Name: "ci", Issuer: "https://oidc.ci.example", Subject: "builder"}}) ||
 		cfg.Database.MaxOpenConns != 3 || cfg.Database.MaxIdleConns != 3 ||
 		cfg.Database.ConnMaxLifetime != 45*time.Second ||
 		cfg.Database.ConnMaxIdleTime != 45*time.Second || cfg.Virtual.MetadataCache.MaxEntries != 3 ||

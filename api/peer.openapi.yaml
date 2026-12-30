@@ -671,7 +671,7 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '410':
           description: >-
-            Events after the position have been pruned or an authorized full sync is pending; the caller needs a full sync from GET /streams/{stream}/snapshot.
+            Events after the position have been pruned, an authorized full sync is pending, or the position is one a completed full sync replaced; a caller still at that position needs a full sync from GET /streams/{stream}/snapshot.
           content:
             application/json:
               schema:

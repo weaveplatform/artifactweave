@@ -13,7 +13,10 @@ import (
 	evidencehttp "github.com/weaveplatform/artifactweave/internal/evidence/adapters/http"
 	evinmem "github.com/weaveplatform/artifactweave/internal/evidence/adapters/inmem"
 	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest/attesttest"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/authority"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/verify"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/events"
 	evidencegen "github.com/weaveplatform/artifactweave/internal/platform/gen/evidence"
@@ -144,9 +147,9 @@ type nothingKeys struct{ accessapi.TrustedKeys }
 
 // TestUnitModuleServesWritesOnlyOverFiles: the operations that store a file
 // are served where the module was given the evidence files and nowhere
-// else, with the node's role, the clock and the trusted keys it was given;
-// without trusted keys the judge has none, never a nil contract it would
-// call.
+// else, with the node's role, the clock, the trusted keys, the trust roots
+// and the signer rules it was given; without trusted keys the judge has
+// none, never a nil contract it would call.
 func TestUnitModuleServesWritesOnlyOverFiles(t *testing.T) {
 	base := Deps{Store: nothingStore{}, Repositories: nothingRepositories{}}
 	m, err := New(base)
@@ -172,6 +175,29 @@ func TestUnitModuleServesWritesOnlyOverFiles(t *testing.T) {
 	withFiles.Access.TrustedKeys = nothingKeys{}
 	if m, err = New(withFiles); err != nil || m.HTTP().Service.Judge.Keys == nil {
 		t.Fatalf("the judge of a module with trusted keys has none: %v", err)
+	}
+	// The trust the judge of a bundle is given is the trust app read at
+	// start: without it no root is configured and no signer is named.
+	if j := m.HTTP().Service.Judge; j.Roots != nil {
+		t.Fatal("the judge of a module without trust roots has some")
+	} else if _, ok := j.Signers.Match(attesttest.Issuer, attesttest.Subject); ok {
+		t.Fatal("the judge of a module without signer rules trusts a signer")
+	}
+	roots, err := attest.LoadRoots(attesttest.NewAuthority("trusted", false).RootJSON(nil, attesttest.NewServices().TSA()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules, err := verify.NewSigners([]verify.SignerRule{{Name: "builder", Issuer: attesttest.Issuer, Subject: attesttest.Subject}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	withFiles.TrustRoots, withFiles.TrustedSigners = roots, rules
+	if m, err = New(withFiles); err != nil {
+		t.Fatal(err)
+	}
+	j := m.HTTP().Service.Judge
+	if rule, _ := j.Signers.Match(attesttest.Issuer, attesttest.Subject); j.Roots != roots || rule != "builder" || j.Keys == nil {
+		t.Fatalf("the judge of a module with roots and rules = %+v", j)
 	}
 }
 

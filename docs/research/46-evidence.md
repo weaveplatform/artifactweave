@@ -356,8 +356,10 @@ through `github.com/sigstore/sigstore-go`.
   envelope rules of this page apply to it. A bundle with a message signature is refused:
   evidence needs a statement.
 - A bundle carries a certificate or names a key by a hint. A key-signed bundle with an
-  empty hint is refused. One with a hint is looked up among the trusted keys by
-  [SIG-04](https://github.com/weaveplatform/artifactweave/issues/2768).
+  empty hint is refused. One with a hint is judged by the trusted key whose alias is the
+  hint, exactly as an envelope is by its `keyid` `[I]`: the envelope's own `keyid` is not
+  read, and neither a trust root nor a signer rule plays a part. A server key pair of that
+  name is no trusted key.
 - A certificate-signed bundle is checked against the trust roots of
   `evidence.trusted_root_file`: one Sigstore trusted root document, or several with one on
   each line, as `gh attestation trusted-root` prints them. The file is read at start. The
@@ -372,9 +374,25 @@ through `github.com/sigstore/sigstore-go`.
   deployment may list only a timestamp authority. In a merged set a certificate of the
   first could pass with the weaker proof of the second.
 - Verification returns the OIDC issuer and the subject alternative name of the certificate,
-  and the SHA-256 of the root document that verified it. It applies no identity rule:
-  [SIG-04](https://github.com/weaveplatform/artifactweave/issues/2768) decides whether
-  that signer is trusted.
+  and the SHA-256 of the root document that verified it. The verdict records all three, and
+  only for a certificate that verified.
+- A verified certificate proves who signed, not that the signer is trusted: anyone can get
+  a certificate from a public authority. `evidence.trusted_signers` lists the trusted
+  signers as rules, each a name, an issuer and either a subject or an RE2 expression that
+  must match the whole subject. The first rule that matches, in the order they are
+  written, is recorded with the verdict, and only then is the evidence `verified`
+  ([DV-225](../implementation/deviations.md#security)).
+
+| Bundle | `signature` | Reason | `verified` |
+|---|---|---|---|
+| Certificate-signed, no trust root file | `unchecked` | `no_trust_root` | false |
+| The signature does not match the payload | `invalid` | `signature_mismatch` | false |
+| The certificate, its log entry or its signing time fails every root | `invalid` | `certificate_untrusted` | false |
+| A root verifies it, no rule matches the signer | `valid` | `signer_not_trusted` | false |
+| A root verifies it, a rule matches | `valid` | none | true |
+
+The verdict is decided at upload and kept: a restart with other rules or another root
+changes no stored verdict, and evidence uploaded again is judged by the new trust.
 
 ## Permissions
 
@@ -433,7 +451,7 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | Create: server-owned fields | `created_by` is the caller and `created_at` the server's clock. The statement's `createdBy` and `createdAt` are claims, kept in the document and not in the record | [I] |
 | Create: subject type | `build` for a file in a build-info repository, judged in the build section of a permission; `artifact` for every other file | [I] |
 | Create: not a file | 400 `<repo>/<path> is not a file evidence can be attached to` for a folder and a path inside `.evidence` | [I] |
-| Create: virtual repository | The first local or federated member that holds the file is asked for the permission and stores the evidence. A file no member holds and one the caller may not read both answer 404 `File not found: <virtual>/<path>`; Read without Annotate answers 403 | The 404's text: captured for `prepare`. The rest: [I] |
+| Create: virtual repository | The first member that holds the file is asked for the permission and stores the evidence. A file no member holds and one the caller may not read both answer 404 `File not found: <virtual>/<path>`; Read without Annotate answers 403; a remote member holds the files in its cache | The 404's text: captured for `prepare`. The rest: [I] |
 | Create: refusals | 403 `Forbidden` before the file is looked up in a local or federated repository; 401 for the anonymous user. 403 `Evidence cannot be changed on an edge node` on an edge node, before anything else | [I] |
 | Create: digest | 400 when the statement's `sha256` is not the file's, also when the file is overwritten while the request runs. A subject replaced by another file each of the three times the create reads it answers 409 | [I] |
 | Create: 412 and 413 | 412 is never answered: attachments are always supported. 413 for a body over 16 MiB (R18) | Statuses: [deployEvidence](https://docs.jfrog.com/governance/reference/deployevidence). Limit: [I] |
@@ -442,7 +460,7 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | Attachment name and type | Those of the statement's entry with the attachment's digest. A statement that lists attachments and none with that digest is 400. A statement that lists none gives the source file's name and no type. A statement that lists attachments while the request brings none is stored without them | [I] |
 | Attachment refusals | One 400 text for a file that does not exist, one the caller may not read and one with another digest, so the answer discloses nothing about a file. More than one attachment is 400 | [I] |
 | Verdict of several failing signatures | The reason and alias of the one that came furthest: `signature_mismatch`, then `unsupported_key`, `unknown_key`, `no_key_id`; the first in the document on a tie. An OpenPGP trusted key is `unsupported_key` | [I] |
-| Bundle verdict before SIG-04 | `unchecked` with the reason `bundle_unchecked`; `signing_key.alias` is the hint the bundle gives its key | [I] |
+| Bundle verdict | The table of [Sigstore bundles](#sigstore-bundles). `signing_key.alias` is the hint of a key-signed bundle and empty for a certificate-signed one. A record stored before signer rules existed keeps its reason `bundle_unchecked` and reads as unverified | [I] |
 | Evidence file properties | `evidence.subject` (the subject's path), `evidence.record` and `evidence.verdict` (JSON) on the evidence file, and `evidence.subject` on an attachment: the facts the record is rebuilt from. `evidence.revocation` (JSON: who and when) is written by a revocation and removed by a reactivation, which also rewrites `evidence.verdict`; a record rebuilt from the file is revoked when the file carries it. No client writes them | [I] |
 | Read by subject: no file | 200 with an empty list for a readable path with no file or a folder, for a file a remote repository has not cached, and for a virtual repository when no member holds the file or the caller may not read it there. 403 without Read on the path in a local, federated or remote repository, whether or not a file is there | The empty list: captured. The rest: [I] |
 | Read by subject: path | A path that is no repository key and path is 400. `include_revoked` that is no boolean is 400 | [I] |
@@ -478,7 +496,7 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | Revoke: selector | The first segment is the repository key, the last the evidence file's name and what lies between the subject's path. Fewer than three segments is 400 `the selector is not a repository key, a subject path and an evidence file name` | Form: [deleteEvidence](https://docs.jfrog.com/governance/reference/deleteevidence.md). The refusal: [I] |
 | Revoke: what is revoked | Every active record with that file name among the evidence of the path, whatever content it is about: evidence of overwritten content too, or it would come back active with that content. A record whose evidence file is gone is revoked without the property | [I] |
 | Revoke: refusals | 404 for an unknown repository, before the permission; then 403 `Forbidden` without Read and Delete on the subject's path, 401 for the anonymous user, the same whether or not the file or the evidence exists. A remote repository is judged as a local one, under its key or its cache's. A build's document is judged in the build section. 403 `Evidence cannot be changed on an edge node` before anything else | Permissions: [deleteEvidence](https://docs.jfrog.com/governance/reference/deleteevidence.md). The rest: [I] |
-| Revoke: virtual repository | The first local or federated member that holds a file at the path is asked for the permission and its records are revoked. A path no member holds a file at answers 403, for every caller: a 404 would tell a caller without rights which paths hold files | [I] |
+| Revoke: virtual repository | The first member that holds a file at the path is asked for the permission and its records are revoked. A path no member holds a file at answers 403, for every caller: a 404 would tell a caller without rights which paths hold files; a remote member holds the files in its cache | [I] |
 | Revoke: 503 | `REVOCATION_NOT_PROPAGATED` with the message `The revocation was not stored; try again.` and `Retry-After: 1`, for every failure inside the transaction that is not a refusal. Nothing is changed. A failure before the transaction, reading the repository or the permission, is a 500 | Code and status: [deleteEvidence](https://docs.jfrog.com/governance/reference/deleteevidence.md). Message, header and scope: [I] |
 | Revoke: repeated | Evidence already revoked keeps the user and time of its first revocation, also when two revocations run at once: the file's property is written from the stored record | [I] |
 | Revoked record in a read | `revoked: true`, `revoked_at` and `revoked_by`, only on a revoked record; `verified` stays what the last upload decided | Members: [searchEvidence](https://docs.jfrog.com/governance/reference/searchevidence). Absent on active evidence, and `verified`: [I] |

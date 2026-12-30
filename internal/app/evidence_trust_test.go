@@ -126,3 +126,82 @@ func TestUnitEvidenceTrustRootStart(t *testing.T) {
 		}
 	})
 }
+
+// TestUnitEvidenceSignerRulesStart checks that the rules of
+// evidence.trusted_signers are prepared at start with the trust roots, and
+// that a rule the judge could not apply stops the start with an error
+// naming the key and the rule, also in a Config that config.Load never
+// checked. Starting without the rule would trust no signer and say nothing.
+func TestUnitEvidenceSignerRulesStart(t *testing.T) {
+	var oneLine bytes.Buffer
+	if err := json.Compact(&oneLine, repopath.Read(t, "internal/evidence/core/attest/testdata/public-good.json")); err != nil {
+		t.Fatal(err)
+	}
+	roots := filepath.Join(t.TempDir(), "roots.jsonl")
+	if err := os.WriteFile(roots, oneLine.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const issuer, subject = "https://oidc.ci.example", "https://git.example/acme/app/.github/workflows/release.yml@refs/heads/main"
+	with := func(rules ...config.TrustedSigner) config.Config {
+		cfg := testConfig(t)
+		cfg.Evidence.TrustedRootFile, cfg.Evidence.TrustedSigners = roots, rules
+		return cfg
+	}
+
+	trust, err := loadEvidenceTrust(testConfig(t))
+	if err != nil || trust.roots != nil {
+		t.Fatalf("no trust configured: roots %v, %v", trust.roots, err)
+	}
+	if rule, ok := trust.signers.Match(issuer, subject); ok {
+		t.Fatalf("no rules configured, and the signer matches %q", rule)
+	}
+	trust, err = loadEvidenceTrust(with(
+		config.TrustedSigner{Name: "release-workflow", Issuer: issuer, Subject: subject},
+		config.TrustedSigner{Name: "any-workflow", Issuer: issuer, SubjectRegexp: `https://git\.example/acme/[^/]+/\.github/workflows/.+`},
+	))
+	if err != nil || trust.roots == nil {
+		t.Fatalf("roots and rules: roots %v, %v", trust.roots, err)
+	}
+	for _, tc := range []struct{ subject, rule string }{
+		{subject, "release-workflow"},
+		{"https://git.example/acme/lib/.github/workflows/ci.yml@refs/tags/v1", "any-workflow"},
+		{"https://elsewhere.example/?" + subject, ""},
+	} {
+		if rule, _ := trust.signers.Match(issuer, tc.subject); rule != tc.rule {
+			t.Errorf("%s matched %q, want %q", tc.subject, rule, tc.rule)
+		}
+	}
+
+	bad := with(config.TrustedSigner{Name: "ci", Issuer: issuer, SubjectRegexp: "a(b"})
+	wants := []string{"evidence.trusted_signers", `rule "ci" has a subject_regexp that is no RE2 expression`}
+	trust, err = loadEvidenceTrust(bad)
+	if err == nil || trust.roots != nil {
+		t.Fatalf("a rule that does not compile: roots %v, %v; want an error and no trust", trust.roots, err)
+	}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	rt, startErr := OpenRuntime(t.Context(), bad, log, RuntimeOptions{})
+	if startErr == nil {
+		_ = rt.Close(context.Background())
+		t.Fatal("OpenRuntime started with a signer rule it cannot apply")
+	}
+	for _, e := range []error{err, startErr} {
+		if !errors.Is(e, config.ErrInvalidValue) {
+			t.Errorf("error = %v, want config.ErrInvalidValue", e)
+		}
+		for _, want := range wants {
+			if !strings.Contains(e.Error(), want) {
+				t.Errorf("error = %q, want it to hold %q", e, want)
+			}
+		}
+	}
+	// The failed start closed what it had opened: the same data directory
+	// starts once the rule is sound.
+	bad.Evidence.TrustedSigners[0].SubjectRegexp = "a(b)"
+	rt, err = OpenRuntime(t.Context(), bad, log, RuntimeOptions{})
+	if err != nil {
+		t.Fatalf("OpenRuntime on the same data directory with a sound rule: %v", err)
+	}
+	if err := rt.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}

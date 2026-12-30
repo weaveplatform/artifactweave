@@ -539,6 +539,7 @@ var keys = append(append(append(append(append([]string{
 	"native_login.session_lifetime",
 	"scim.sign_in_provider",
 	"evidence.trusted_root_file",
+	"evidence.trusted_signers",
 	"listen",
 	"base_url",
 	"data_dir",
@@ -954,6 +955,7 @@ func (c Config) Validate() error {
 	}
 	errs = append(errs, c.NativeLogin.validate()...)
 	errs = append(errs, c.SCIM.validate()...)
+	errs = append(errs, c.Evidence.validate()...)
 	errs = append(errs, c.HTTPSSO.validate()...)
 	return errors.Join(errs...)
 }

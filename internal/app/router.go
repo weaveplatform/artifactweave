@@ -75,6 +75,8 @@ import (
 	configapi "github.com/weaveplatform/artifactweave/internal/configuration/api"
 	"github.com/weaveplatform/artifactweave/internal/evidence"
 	evidencehttp "github.com/weaveplatform/artifactweave/internal/evidence/adapters/http"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/verify"
 	"github.com/weaveplatform/artifactweave/internal/federation"
 	federationhttp "github.com/weaveplatform/artifactweave/internal/federation/adapters/http"
 	federationpeer "github.com/weaveplatform/artifactweave/internal/federation/adapters/peer"
@@ -321,6 +323,13 @@ type RouterConfig struct {
 	// alone, serves the same two from an adapter of the router's own: both
 	// are constants of the build and need no module.
 	Evidence *evidence.Module
+	// EvidenceTrustRoots and EvidenceSigners are what a router that builds
+	// its own evidence module, having been given none, verifies a
+	// certificate-signed bundle against: what evidence.trusted_root_file and
+	// evidence.trusted_signers are to a server. Neither is read when Evidence
+	// is set, since that module was built with its own.
+	EvidenceTrustRoots *attest.Roots
+	EvidenceSigners    verify.Signers
 	// ReleaseBundles reads the release bundle versions the AQL releases and
 	// release_artifacts domains answer over: the artifacts module's
 	// Deps.Releases. Nil reads them through Releases when it is set, and
@@ -1995,6 +2004,7 @@ func withEvidence(cfg RouterConfig) RouterConfig {
 		Store: cfg.Store, Access: cfg.Access, EdgeRole: cfg.EdgeRole,
 		Repositories: repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects),
 		Packages:     pkgindex.NewReader(cfg.Store, formats),
+		TrustRoots:   cfg.EvidenceTrustRoots, TrustedSigners: cfg.EvidenceSigners,
 	}
 	if cfg.Blobs != nil {
 		d.Files = artifacts.EvidenceFilesOver(cfg.Store, cfg.Blobs, formats, cfg.Access.Keys)

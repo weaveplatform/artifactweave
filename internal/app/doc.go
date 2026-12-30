@@ -133,6 +133,12 @@
 // the line, and what had opened is closed again.
 // TestUnitEvidenceTrustRootStart covers it.
 //
+// P23 SIG-04 (#2768) prepares the rules of evidence.trusted_signers in the
+// same step and hands both to the evidence module; a rule that cannot be
+// applied stops the start. RouterConfig.EvidenceTrustRoots and
+// EvidenceSigners give the same trust to a router that builds its own
+// evidence module. TestUnitEvidenceSignerRulesStart covers the start.
+//
 // API-01 (#2394) holds every error row of the status table to its
 // envelope and drives every flat operation through its generated client.
 //

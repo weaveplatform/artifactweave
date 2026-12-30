@@ -2,6 +2,7 @@ package evidence_test
 
 import (
 	"context"
+	"crypto"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/x509"
@@ -466,9 +467,9 @@ func TestAccRevokeRights(t *testing.T) {
 	})
 }
 
-// trustedKey stores an Ed25519 public key as a trusted key under alias and
-// returns the id that removes it.
-func (w *fileWorld) trustedKey(alias string, pub ed25519.PublicKey) string {
+// trustedKey stores a public key as a trusted key under alias and returns
+// the id that removes it.
+func (w *fileWorld) trustedKey(alias string, pub crypto.PublicKey) string {
 	w.t.Helper()
 	der, err := x509.MarshalPKIXPublicKey(pub)
 	if err != nil {

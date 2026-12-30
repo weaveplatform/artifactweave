@@ -9,6 +9,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/verify"
 	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
@@ -40,19 +41,44 @@ func loadEvidenceRoots(cfg config.Config) (*attest.Roots, error) {
 	return roots, nil
 }
 
-// loadTrustFiles loads what the configuration names by path and the server
-// reads at start to decide whom it trusts: the evidence trust roots and the
-// outbound TLS revocation lists. It is one call so that openRuntime, which
-// is at its complexity limit, handles one failure for both. The roots come
-// first: reading them has no effect to undo.
-func loadTrustFiles(cfg config.Config, meters metric.MeterProvider, log *slog.Logger) (*revocation.Set, *attest.Roots, error) {
+// evidenceTrust is whom the server trusts to sign an evidence bundle with a
+// certificate: the roots that vouch for the certificate, and the rules that
+// name the signers in it. Both are fixed at start.
+type evidenceTrust struct {
+	roots   *attest.Roots
+	signers verify.Signers
+}
+
+// loadEvidenceTrust reads the trust root file and prepares the signer rules
+// of evidence.trusted_signers. config.Load has checked the rules already;
+// they are checked again here because a Config can be built without it, and
+// a rule that cannot be applied must stop the start, not trust nobody in
+// silence.
+func loadEvidenceTrust(cfg config.Config) (evidenceTrust, error) {
 	roots, err := loadEvidenceRoots(cfg)
 	if err != nil {
-		return nil, nil, err
+		return evidenceTrust{}, err
+	}
+	signers, err := cfg.Evidence.SignerRules()
+	if err != nil {
+		return evidenceTrust{}, err //nolint:wrapcheck // names evidence.trusted_signers and the rule
+	}
+	return evidenceTrust{roots: roots, signers: signers}, nil
+}
+
+// loadTrustFiles loads what the server reads at start to decide whom it
+// trusts: the evidence trust roots and signer rules, and the outbound TLS
+// revocation lists. It is one call so that openRuntime, which is at its
+// complexity limit, handles one failure for all of them. The evidence trust
+// comes first: reading it has no effect to undo.
+func loadTrustFiles(cfg config.Config, meters metric.MeterProvider, log *slog.Logger) (*revocation.Set, evidenceTrust, error) {
+	trust, err := loadEvidenceTrust(cfg)
+	if err != nil {
+		return nil, evidenceTrust{}, err
 	}
 	set, err := loadRevocation(cfg, meters, log)
 	if err != nil {
-		return nil, nil, err
+		return nil, evidenceTrust{}, err
 	}
-	return set, roots, nil
+	return set, trust, nil
 }

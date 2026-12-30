@@ -28,6 +28,7 @@ var flagKeys = map[string]string{
 	"outbound_tls.crl_issuer_files": "outbound_tls.crl_issuer_files",
 	"http_sso.trusted_proxies":      "http_sso.trusted_proxies",
 	"evidence.trusted_root_file":    "evidence.trusted_root_file",
+	"evidence.trusted_signers":      "evidence.trusted_signers",
 }
 
 func main() {
@@ -57,6 +58,7 @@ func newRoot() *cobra.Command {
 
 	pf.String("http_sso.trusted_proxies", "", "comma-separated CIDR prefixes of reverse proxies trusted to assert the HTTP SSO user")
 	pf.String("evidence.trusted_root_file", "", "path to the file of Sigstore trusted roots that evidence bundles are verified against")
+	pf.String("evidence.trusted_signers", "", "JSON array of the signer rules whose evidence bundles count as verified: name, issuer, and subject or subject_regexp")
 
 	load := func(cmd *cobra.Command, file string) (config.Config, error) {
 		if file == "" {

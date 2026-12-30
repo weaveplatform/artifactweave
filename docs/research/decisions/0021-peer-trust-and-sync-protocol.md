@@ -241,7 +241,7 @@ leaves it out. Its operations:
 | `PUT /token-keys` | 1.1: replace the token keys the receiver holds from an `access-federation` caller with `{token_keys}`, at most 64; 204, 403 when the caller does not hold `access-federation`. Natural on the signature, since a repeat sets the same keys. |
 | `PUT /trusted-keys` | 1.2: add a `distribution` caller's public bundle signing keys `{keys[{alias, public_key}]}`, 1 to 64 with distinct aliases, to the receiver's trusted keys ([0023](0023-release-bundles-and-distribution.md), KEY-04), all or none in one transaction; 204, 403 when the caller does not hold `distribution`, 409 naming the alias when another key is trusted under it. A key already trusted under its alias with the same fingerprint is kept, so the operation is natural on the body. |
 | `POST /streams/{stream}/events` | A signed batch identifies its stream and previous entry, and each event has an `id`. An empty batch checks the position. A 200 returns `applied_seq`, `stream_id` and `applied_id`. Both 409 codes, `CONFLICT` and `DIVERGED`, report `expected_seq`, `stream_id` and `applied_id`. An empty `divergence_notice` requests confirmation that the peer recorded divergence. |
-| `GET /streams/{stream}/events` | The signed query reports `after`, `stream_id`, `after_id` and an optional adoption `receipt`. The page identifies its stream, predecessor stream and preceding entry. A foreign position answers 409 `DIVERGED`. A pruned range or an operator-authorized reset answers 410. |
+| `GET /streams/{stream}/events` | The signed query reports `after`, `stream_id`, `after_id` and an optional adoption `receipt`. The page identifies its stream, predecessor stream and preceding entry. A foreign position answers 409 `DIVERGED`. A pruned range or an operator-authorized reset answers 410, as does the position a completed reset replaced, which records nothing. |
 | `GET /streams/{stream}/snapshot` | The first request reports the receiver’s `after`, `stream_id` and `after_id`. Later requests use the opaque page cursor. Every page names the same `stream_id`, `sequence` and `sequence_id`. Every authorized reset page also carries the one-time `receipt` and `reset_forced`. A refused or expired reset answers 409 `DIVERGED`. An expired ordinary snapshot answers 410. |
 | `POST /streams/{stream}/resync` | Ask the receiver to start a full sync of the stream from the caller, `{forced}`; 204 once started, or when one is already running, which `forced` makes forced. The caller's operator ran `fullSync` or `forceFullSync` ([0022](0022-federated-repositories.md)). |
 | `GET /blobs/{sha256}` | Pull one blob. |
@@ -473,6 +473,29 @@ one-time receipt on its catch-up pull. In one transaction the sender verifies th
 peer, receipt and checkpoint, records the acknowledgement and consumes the reset,
 receipt and pending notice. A matching position alone leaves the divergence set.
 An authorized pull-only member receives 410 and starts its own snapshot.
+
+A request sent before the receiver adopted the snapshot can reach the sender
+after that acknowledgement, still carrying the position the reset replaced
+(#2810). The sender keeps that position, the stream id and sequence of the
+divergence notice, on the recovered cursor. Nothing in such a request tells it
+from a receiver that was restored to the same position after the reset, so the
+sender records no divergence on it and passes the judgement to an exchange that
+follows the reset:
+
+- A pull answers 410 and sets no flag. A receiver whose applied position moved
+  while the pull was in flight drops the answer and pulls again. A receiver
+  still at that position starts a full sync, and its first snapshot request,
+  which reports the position it holds when it is sent, is refused with
+  `DIVERGED` and recorded on both sides as any foreign position is.
+- A push answer is dropped when the cursor read before the push did not yet
+  show that reset, and the push is sent again. The answer to a push prepared
+  after the reset is judged as usual, so a receiver restored to the replaced
+  position is recorded as diverged on both sides.
+
+The first snapshot request has no later exchange to pass to. A copy of it
+that arrives after the acknowledgement records divergence again, and telling
+it from a restored receiver would need the request to name the reset it
+belongs to, a protocol change.
 The sender saves the operator's force flag with the request. A full member
 uses that mode from the first reset page even if the sender cannot deliver
 the resync request. Ordinary catch-up stays non-forced. A healthy peer can

@@ -67,8 +67,9 @@ const (
 // Reason says why a verdict is not verified.
 type Reason string
 
-// The reasons. ReasonBundleUnchecked is what a Sigstore bundle is stored
-// with until signer rules can judge it (SIG-04, #2768).
+// The reasons. A record of a Sigstore bundle stored before signer rules
+// existed (SIG-04, #2768) holds a reason that is no longer listed here and
+// that nothing writes any more: like every reason, it reads as not verified.
 const (
 	ReasonNoKeyID              Reason = "no_key_id"
 	ReasonUnknownKey           Reason = "unknown_key"
@@ -77,7 +78,6 @@ const (
 	ReasonNoTrustRoot          Reason = "no_trust_root"
 	ReasonCertificateUntrusted Reason = "certificate_untrusted"
 	ReasonSignerNotTrusted     Reason = "signer_not_trusted"
-	ReasonBundleUnchecked      Reason = "bundle_unchecked"
 )
 
 // Verdict is the server's decision about a document's signature, made once
