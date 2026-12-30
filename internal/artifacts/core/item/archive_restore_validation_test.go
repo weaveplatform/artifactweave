@@ -16,6 +16,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 )
 
@@ -215,6 +216,12 @@ func TestAccArchiveRestoreRefusesStaleOrIneligibleTargetsBeforeStaging(t *testin
 				var rejected *format.RejectionError
 				if !errors.As(err, &rejected) {
 					t.Fatalf("want edge rejection, got %v", err)
+				}
+				// The routes answer the first API error of the chain, which must
+				// say why and not only "Forbidden".
+				var answer *apierror.Error
+				if !errors.As(err, &answer) || answer.Message != rejected.Message || !errors.Is(err, kernel.ErrForbidden) {
+					t.Fatalf("a client is answered %+v, want the 403 %q", answer, rejected.Message)
 				}
 			} else {
 				storekit.WantErr(t, err, tc.want)
