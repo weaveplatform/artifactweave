@@ -1730,7 +1730,7 @@ components:
         keep_evidence:
           type: boolean
           description: >-
-            Optional within this object, on a tombstone of a repository stream. True when the deletion left the evidence about the item where it was, as a push over a Docker tag does: the receiver then keeps that evidence too. Absent is false, and a receiver that does not know the field removes the evidence with the item, as every receiver did before the field existed.
+            Optional within this object. Sent on a tombstone of a repository stream. True when the deletion left the evidence about the item where it was, as a push over a Docker tag does: the receiver then keeps that evidence too. Absent is false, and a receiver that does not know the field removes the evidence with the item, as every receiver did before the field existed.
     SnapshotPage:
       type: object
       description: >-
