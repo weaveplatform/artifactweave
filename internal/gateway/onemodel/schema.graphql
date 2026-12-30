@@ -1,0 +1,153 @@
+# The evidence queries of OneModel, exact in names, arguments and nullability as
+# 7.x answers them by introspection (docs/research/46-evidence.md, "GraphQL").
+# TestUnitEvidenceSchema holds both to that page. There is no mutation.
+
+schema {
+  query: Query
+}
+
+# 64 lower-case hexadecimal characters.
+scalar Sha256
+scalar JSON
+# ISO 8601 with milliseconds and time zone.
+scalar Date
+scalar Cursor
+
+# 7.x has the other services' fields here too (P24 to P26).
+type Query {
+  evidence: EvidenceQueries!
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: Cursor
+  endCursor: Cursor
+}
+
+enum SortOrderDirection {
+  ASC
+  DESC
+}
+
+type EvidenceQueries {
+  getEvidenceById(id: String!, includeRevoked: Boolean): Evidence
+  getEvidence(
+    repositoryKey: String!
+    path: String!
+    name: String!
+    sha256: Sha256
+    includeRevoked: Boolean
+  ): Evidence
+  searchEvidence(where: EvidenceWhereInput, first: Int, after: Cursor): EvidenceConnection!
+}
+
+input EvidenceWhereInput {
+  hasSubjectWith: EvidenceSubjectWhereInput!
+  includeRevoked: Boolean
+}
+
+input EvidenceSubjectWhereInput {
+  repositoryKey: String
+  projectKey: String
+  applicationKey: String
+  path: String
+  name: String
+  sha256: Sha256
+  entityType: String
+  entityId: String
+}
+
+input EvidenceSubjectToEvidenceWhereInput {
+  predicateCategory: String
+  predicateType: String
+  predicateSlug: String
+  verified: Boolean
+  createdBy: String
+  providerId: String
+  stageName: String
+  createdAfter: Date
+  createdBefore: Date
+  includeRevoked: Boolean
+}
+
+input EvidenceOrderInput {
+  field: EvidenceOrderField!
+  direction: SortOrderDirection!
+}
+
+enum EvidenceOrderField {
+  CREATED_AT
+  NAME
+  PREDICATE_CATEGORY
+  PREDICATE_TYPE
+  VERIFIED
+}
+
+type EvidenceConnection {
+  edges: [EvidenceEdge!]
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type EvidenceEdge {
+  node: Evidence
+  cursor: Cursor
+}
+
+type Evidence {
+  evidenceId: String
+  downloadPath: String
+  name: String
+  sha256: Sha256
+  subject: EvidenceSubject
+  predicateCategory: String
+  predicateType: String
+  predicateSlug: String
+  predicate: JSON
+  createdAt: Date
+  createdBy: String
+  verified: Boolean
+  systemEvidence: Boolean
+  signingKey: EvidenceSigningKey
+  providerId: String
+  stageName: String
+  attachments: [EvidenceAttachment!]!
+  revoked: Boolean!
+  revocation: EvidenceRevocation
+}
+
+type EvidenceSubject {
+  fullPath: String!
+  repositoryKey: String
+  projectKey: String
+  applicationKey: String
+  path: String
+  name: String
+  sha256: Sha256
+  entityType: String
+  entityId: String
+  evidenceConnection(
+    where: EvidenceSubjectToEvidenceWhereInput
+    orderBy: EvidenceOrderInput
+    first: Int
+    after: Cursor
+  ): EvidenceConnection!
+}
+
+type EvidenceRevocation {
+  revokedAt: Date
+  revokedBy: String
+}
+
+type EvidenceAttachment {
+  name: String!
+  sha256: Sha256!
+  type: String
+  downloadPath: String!
+}
+
+type EvidenceSigningKey {
+  alias: String
+  publicKey: String
+}

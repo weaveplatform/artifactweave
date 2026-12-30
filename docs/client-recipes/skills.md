@@ -30,17 +30,21 @@ export JFROG_CLI_REPORT_USAGE=false
 jf config add aw --url "$AW_URL" --artifactory-url "$AW_URL/artifactory" --access-token "$AW_TOKEN" --interactive=false
 ```
 
+The key pair signs evidence about each skill you publish. AW_KEY_ALIAS is a name that no trusted key of the server has yet. Uploading the public key needs an administrator's token, and a failed upload is only a warning: check that GET /artifactory/api/security/keys/trusted lists the alias. Keep evidence.key to sign later versions; AW_WORK is temporary.
+
 ```sh
-export JFROG_SKILLS_DISABLE_QUIET_FAILURE=true
 mkdir -p "$AW_WORK/install"
+jf evd generate-key-pair --server-id aw --key-alias "$AW_KEY_ALIAS" --upload-public-key=true --key-file-path "$AW_WORK/keys" --key-file-name evidence
 ```
 
 ## Publish
 
 Classes: **local**. Publish uses the indexed skills API. --skip-scan avoids invoking the separately scoped security-scanning service.
 
+--signing-key and --key-alias attach signed evidence. A failed attachment is only a warning, so check that GET /evidence/api/v1/subject/$AW_REPO/review-skill/1.0.0/review-skill-1.0.0.zip lists it.
+
 ```sh
-jf agent skills publish review-skill --repo "$AW_REPO" --server-id aw --skip-scan
+jf agent skills publish review-skill --repo "$AW_REPO" --server-id aw --skip-scan --signing-key "$AW_WORK/keys/evidence.key" --key-alias "$AW_KEY_ALIAS"
 ```
 
 ## Install or resolve
@@ -56,6 +60,7 @@ jf agent skills install review-skill --repo "$AW_REPO" --version 1.0.0 --path "$
 
 Classes outside **local, federated** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
 
+- Without a terminal, or with CI=true, jf installs and updates only skills whose evidence it can verify with a trusted key of the server, so publish them signed. Evidence commands refuse a server configured with a password: use an access token.
 - Only local repositories are served. A federated repository can be created, as Artifactory 7.x allows, but the skills API does not serve it yet. This recipe does not claim malware or policy scanning.
 
 ## Verification sources

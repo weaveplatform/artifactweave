@@ -13,7 +13,9 @@
 // preparation (prepare_test.go) use the same world. The suites of the
 // verdicts (verdicts_test.go) give the router a trust root and signer
 // rules, as a server reads them at start, and post Sigstore bundles that
-// attesttest's certificate authorities and transparency log signed.
+// attesttest's certificate authorities and transparency log signed. The
+// suites of the evidence queries over GraphQL (onemodel_test.go) send the
+// OneModel gateway, through the same router, the bodies jf sends.
 //
 // # Role
 //
@@ -60,6 +62,10 @@
 // reason, alias, rule and signer identity stored for each kind of upload,
 // the verified each answers and reads with, and that neither a deleted
 // key nor a restart with other trust changes a stored verdict.
+// For the GraphQL queries: the fields jf asks for, the callers'
+// different answers to one query, the null that hides evidence they may
+// not read, revoked evidence with and without its flag, and pages in two
+// orders.
 // For the module: a write judged by the caller's authority inside
 // its transaction, and the reader's pages, counts and by-id reads for
 // callers with different permissions.
@@ -75,6 +81,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2773.
 //   - https://github.com/weaveplatform/artifactweave/issues/2771.
 //   - https://github.com/weaveplatform/artifactweave/issues/2768.
+//   - https://github.com/weaveplatform/artifactweave/issues/2778.
 //
 // # Status
 //
@@ -85,6 +92,7 @@
 // EVD-05: the revocation and the reactivation. P23 EVD-03: the statement
 // preparation for artifacts, packages and builds. P23 SIG-04: the verdict
 // of a Sigstore bundle, by trust root and signer rule or by trusted key.
+// P23 GQL-01: the evidence queries over GraphQL.
 //
 // # Testing
 //
@@ -152,4 +160,8 @@
 // TestAccEvidenceCachedDeletion, a cached file, an evicted path, a folder
 // with both, and the repository; TestAccEvidenceCachedNeverFetched; and
 // TestAccEvidenceCachedCopy.
+//
+// onemodel_test.go (GQL-01, #2778) sends the GraphQL queries jf builds:
+// TestAccOneModelClientQueries, TestAccOneModelPermissions,
+// TestAccOneModelRevoked and TestAccOneModelPages.
 package evidence

@@ -46,6 +46,8 @@ func TestAccP8ErrorProfiles(t *testing.T) {
 		// Evidence's errors carry a message alone (research 46, #2761).
 		"/evidence/api/v1/config":                     apierror.ProfileEvidence,
 		"/evidence/api/v1/subject/libs-local/a/b.txt": apierror.ProfileEvidence,
+		// OneModel names the status in words (#2778).
+		"/onemodel/api/v1/graphql":                    apierror.ProfileOneModel,
 		"/artifactory/api/npm/r/reindex":              apierror.ProfileArtifactory,
 		"/artifactory/api/go/r/example.com/m/@v/list": apierror.ProfileText,
 	} {

@@ -337,9 +337,19 @@ partition run the [pinned JFrog CLI](ci-native-client-inventory.md) against the 
 CLI's home directory and cover Cursor v1 install/v2 update, byte-identical
 ZIP downloads, path-over-manifest identity, Claude marketplace and ZIP reads,
 denied credentials and token expiry, and installs without `--version`, which
-wait until the storage API shows the stored marketplace files. Install sets
-`JFROG_AGENT_PLUGINS_DISABLE_QUIET_FAILURE=true` because signed Evidence
-verification belongs to P23; this does not mark Evidence support complete.
+wait until the storage API shows the stored marketplace files. They publish
+signed plugins, whose evidence the CLI verifies when it installs or updates, and
+prove that it refuses an unsigned one. The `@skills` scenarios do the same for
+Agent Skills.
+
+`evidence_jf.feature` (`@jf @evidence`) runs the same pinned CLI's evidence
+commands against the local server. `jf evd get` reads what `jf evd create`
+attached. `jf evd verify` passes with the server's trusted key and with a local
+public key, for a file at the repository's root, one in a folder and evidence
+with an attachment. It fails for another key, a file without evidence, an alias
+the server does not know and a payload changed after signing, and a user without
+Read finds no evidence. No scenario verifies a Sigstore bundle with the CLI,
+which would fetch the public trust root over the network.
 
 The required native acceptance job installs checksum-verified Microsoft APM
 0.35.0 from its release and sets `ARTIFACTWEAVE_APM_BIN`. The `@apm` scenario

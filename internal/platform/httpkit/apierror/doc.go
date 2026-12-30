@@ -53,7 +53,7 @@
 //     API key with, and under ProfilePub any 403. A positive
 //     RetryAfterSeconds sets Retry-After, and Allow sets Allow, as a 405
 //     names the methods its resource takes.
-//   - Profile and its seventeen values; Error, with New, NotSupported and
+//   - Profile and its nineteen values; Error, with New, NotSupported and
 //     ErrNotImplemented; and BasicChallenge, Artifactory's realm.
 //
 // # Invariants

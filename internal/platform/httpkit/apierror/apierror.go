@@ -65,10 +65,14 @@ const (
 	// "REST reads"). A 503 whose error names a code of its own adds it as
 	// code: the documented REVOCATION_NOT_PROPAGATED, which a client reads
 	// to know the revocation can be retried. The documented details member
-	// is never sent. It is the last profile: tests iterate to it by name,
-	// and one added in the middle would renumber the profiles other
-	// packages name.
+	// is never sent.
 	ProfileEvidence
+	// ProfileOneModel is {"code":"Bad Request","message":"..."}, the
+	// OneModel service's envelope (/onemodel): code is the text of the
+	// status, where ProfileGrid's is a symbol. It is the last profile:
+	// tests iterate to it by name, and one added in the middle would
+	// renumber the profiles other packages name.
+	ProfileOneModel
 )
 
 // Error carries everything needed to render with any profile. Code is the
@@ -344,6 +348,8 @@ func envelope(s Profile, e *Error) any {
 			item["code"] = e.Code
 		}
 		return map[string]any{"errors": []map[string]any{item}}
+	case ProfileOneModel:
+		return map[string]any{"code": http.StatusText(e.Status), "message": e.Message}
 	case ProfilePub:
 		return map[string]any{"error": map[string]any{
 			"code": e.Code, "message": e.Message,
