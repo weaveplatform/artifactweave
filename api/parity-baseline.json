@@ -298,6 +298,7 @@
     "POST /runtime/api/v1/dashboard/vulnerabilities/unique-count",
     "POST /runtime/api/v1/detected",
     "POST /runtime/api/v1/images/running",
+    "POST /runtime/api/v1/images/running/distinct",
     "POST /runtime/api/v1/images/tags",
     "POST /runtime/api/v1/registration_token",
     "POST /runtime/api/v1/scan_list/images/status",
