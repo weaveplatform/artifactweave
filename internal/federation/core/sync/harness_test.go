@@ -73,6 +73,9 @@ type world struct {
 	// onPull, when set, is called with each pull's position before it is
 	// served.
 	onPull func(after int64)
+	// noFirstCursor answers snapshot pages as a peer of a protocol minor
+	// without SnapshotPage.FirstCursor does.
+	noFirstCursor bool
 }
 
 // faults are what the remote does wrong. Each is consumed by the call it
@@ -399,7 +402,13 @@ func (r remote) Snapshot(ctx context.Context, peer model.Peer, s, cursor string,
 	if hook != nil {
 		hook(cursor)
 	}
-	return to.engine.Snapshot(ctx, c, s, cursor, at, limit)
+	page, err := to.engine.Snapshot(ctx, c, s, cursor, at, limit)
+	r.w.mu.Lock()
+	if r.w.noFirstCursor {
+		page.FirstCursor = ""
+	}
+	r.w.mu.Unlock()
+	return page, err
 }
 
 func (r remote) FetchBlob(ctx context.Context, peer model.Peer, sha256 string, into func(io.Reader) error) error {

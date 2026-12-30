@@ -823,9 +823,9 @@ func TestUnitEvidenceFileInfo(t *testing.T) {
 }
 
 // TestUnitEvidenceFileEventsOfAMember: an evidence file a federated member
-// wrote, changed or deleted publishes no event at all, neither an artifact
-// or property event a webhook would see nor evidence_file.changed: its
-// verdict is the sender's, and this member has not judged it. The
+// wrote, changed or deleted publishes evidence_file.changed, by which the
+// evidence module judges and indexes it, and no artifact or property event
+// a webhook would see. The verdict the member sent is not stored. The
 // server's own removal of an evidence file publishes the internal topic.
 func TestUnitEvidenceFileEventsOfAMember(t *testing.T) {
 	ctx := t.Context()
@@ -847,11 +847,16 @@ func TestUnitEvidenceFileEventsOfAMember(t *testing.T) {
 	if got := w.propsIn(w.loc, change.Path)["evidence.revocation"]; len(got) != 1 {
 		t.Fatalf("the member's property change was not applied: %v", got)
 	}
-	if err := w.svc.DeleteFederated(ctx, w.loc, change.Path, false); err != nil {
+	if got := w.propsIn(w.loc, change.Path)["evidence.verdict"]; len(got) != 0 {
+		t.Fatalf("the verdict a member sent was stored: %v", got)
+	}
+	if err := w.svc.DeleteFederated(ctx, w.loc, change.Path, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if got := read()[before:]; len(got) != 0 {
-		t.Errorf("a member's evidence file published %d events, first %s %s", len(got), got[0].Topic, got[0].Payload)
+	// The file, its revocation and its removal: one event each.
+	member := "libs:" + change.Path
+	if files, topics := evidenceEvents(t, read()[before:]); !slices.Equal(files, []string{member, member, member}) || len(topics) != 0 {
+		t.Errorf("a member's evidence file published evidence files %q and topics %q", files, topics)
 	}
 
 	if err := w.svc.PutEvidence(ctx, w.loc, artapi.EvidenceFile{Path: ".evidence/cc/doc.json", Content: []byte("own"), CreatedBy: "server"}); err != nil {

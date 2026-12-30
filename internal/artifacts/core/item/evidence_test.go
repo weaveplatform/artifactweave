@@ -536,7 +536,7 @@ func TestUnitEvidenceSurvivesRootOperations(t *testing.T) {
 	})
 	t.Run("a member's delete and a purge", func(t *testing.T) {
 		w, _, _ := fill(t)
-		if err := w.svc.DeleteFederated(ctx, w.loc, ".evidence/aa/doc.json", false); err != nil {
+		if err := w.svc.DeleteFederated(ctx, w.loc, ".evidence/aa/doc.json", false, false); err != nil {
 			t.Fatal(err)
 		}
 		if _, ok := w.get(w.loc, ".evidence/aa/doc.json"); ok {

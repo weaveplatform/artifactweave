@@ -213,6 +213,17 @@ package index ([0018](0018-package-index.md)) and the format metadata (Maven met
 npm packuments, Helm index and the like) are recomputed locally on each member from the
 applied items rather than shipped, so every member's metadata reflects its own content.
 
+Evidence travels as the files it is ([research 46](../46-evidence.md), P23 ruling R1):
+the documents and attachments below `.evidence/`, with their properties except
+`evidence.verdict`, which each member decides for itself (P23 decision 72) and which a
+change to alone is not sent. A member applies such a file without format hooks and
+without the artifact and property events, and publishes `evidence_file.changed`, from
+which its evidence index follows. A delete or a move sends the subjects it removed before
+their evidence, and a move its new files before those it removed. A removal that left
+the evidence about the item where it was, as a push over a Docker tag does, says so
+(`keep_evidence`), on the entry and on the tombstone a full sync reads (LIFE-02,
+[#2784](https://github.com/weaveplatform/artifactweave/issues/2784)).
+
 **Conflicts** follow 0021: last writer by hybrid logical clock time per item path, origin
 `instance_id` as the tie-break, tombstones for deletes.
 
@@ -307,6 +318,15 @@ them against a live 7.x in P19):
   folder. A tombstone pruned past the retention window is no longer in the snapshot,
   so only a forced run removes the members' copies of an item deleted during a
   partition longer than the window.
+- A run walks the snapshot three times (LIFE-02, #2784) [I]: everything outside
+  `.evidence/`, then the evidence the sender holds, then the evidence it does not, a
+  tombstone or what only the member holds. One walk in byte order would reach
+  `.evidence/` before most subjects: evidence removed before its subject is not in the
+  subject's trash entry, and evidence discarded before the copy a move made of it
+  arrives leaves the member no verdict to give that copy. What a forced run discards
+  outside `.evidence/` leaves its evidence, which the last walk discards by its own
+  path where the sender does not hold it. A sender that does not name the snapshot's
+  first page (`first_cursor`, 0021) is walked once, as before.
 - `propagateCreatedTime` is the sender's instance-wide setting: while it is off, a
   snapshot carries no creation time, and the member gives an item a full sync creates
   the time it arrives; an item it already holds keeps its own.

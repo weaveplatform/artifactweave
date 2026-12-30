@@ -2,6 +2,7 @@ package evidence
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/resolve"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/service"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/verify"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
 
 // Store is the part of the metadata store the module is built over: its
@@ -68,11 +70,17 @@ type Deps struct {
 	// checked at start. A bundle the roots verify counts as verified only
 	// when one of them names its signer; the zero value names none.
 	TrustedSigners verify.Signers
+	// Work is the queue a document a federated member sent waits on for
+	// this member's judgement (RegisterWork registers the handler). Nil
+	// judges none: such a document has a record only when one this member
+	// already holds lends it its verdict.
+	Work *work.Queue
 }
 
 var (
 	errNoStore        = errors.New("evidence: Deps.Store is required")
 	errNoRepositories = errors.New("evidence: Deps.Repositories is required")
+	errNoQueue        = errors.New("evidence: judging received evidence needs a work queue")
 )
 
 // Module owns evidence: the records, their verdicts and who may create,
@@ -106,13 +114,7 @@ func New(d Deps) (*Module, error) {
 	if d.Files != nil {
 		svc := &service.Service{
 			Store: d.Store, Files: d.Files, Repositories: d.Repositories, Authority: m.Authority(),
-			Reader: m.api.Reader, EdgeRole: d.EdgeRole, Now: d.Now,
-			Judge: verify.Judge{Roots: d.TrustRoots, Signers: d.TrustedSigners},
-		}
-		// Only when set: a nil contract in the interface would not be nil
-		// to the judge.
-		if d.Access.TrustedKeys != nil {
-			svc.Judge.Keys = d.Access.TrustedKeys
+			Reader: m.api.Reader, EdgeRole: d.EdgeRole, Now: d.Now, Judge: m.judge(),
 		}
 		svc.Leads, svc.Builds = d.Leads, d.Builds
 		if d.Packages != nil {
@@ -149,5 +151,45 @@ func (m *Module) Subscribe(bus lifecycle.Subscriber) error {
 	if m.deps.Files == nil {
 		return nil
 	}
-	return lifecycle.Reconciler{Store: m.deps.Store, Files: m.deps.Files, Log: m.deps.Log}.Subscribe(bus) //nolint:wrapcheck // the reconciler names the topic
+	return m.reconciler().Subscribe(bus) //nolint:wrapcheck // the reconciler names the topic
+}
+
+// judge is the one judge of the module: a create and the judgement of a
+// document a member sent decide by the same keys, roots and signer rules.
+func (m *Module) judge() verify.Judge {
+	j := verify.Judge{Roots: m.deps.TrustRoots, Signers: m.deps.TrustedSigners}
+	// Only when set: a nil contract in the interface would not be nil to
+	// the judge.
+	if m.deps.Access.TrustedKeys != nil {
+		j.Keys = m.deps.Access.TrustedKeys
+	}
+	return j
+}
+
+func (m *Module) reconciler() lifecycle.Reconciler {
+	r := lifecycle.Reconciler{Store: m.deps.Store, Files: m.deps.Files, Log: m.deps.Log}
+	// Only when set: a nil queue in the interface would not be nil to the
+	// reconciler.
+	if m.deps.Work != nil {
+		r.Work = m.deps.Work
+	}
+	return r
+}
+
+// RegisterWork registers the handler that judges the documents federated
+// members sent (lifecycle.JudgeKind), before the application starts the
+// queue. It leases no work and starts no goroutine. A module without
+// evidence files has no document to judge and registers nothing.
+func (m *Module) RegisterWork(queue *work.Queue) error {
+	if m.deps.Files == nil {
+		return nil
+	}
+	if queue == nil {
+		return errNoQueue
+	}
+	j := lifecycle.Judger{Reconciler: m.reconciler(), Judge: m.judge(), Now: m.deps.Now}
+	if err := queue.Handle(lifecycle.JudgeKind, j.Run); err != nil {
+		return fmt.Errorf("evidence: register %s: %w", lifecycle.JudgeKind, err)
+	}
+	return nil
 }

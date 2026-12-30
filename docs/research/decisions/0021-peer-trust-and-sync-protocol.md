@@ -443,7 +443,15 @@ In normal mode the conflict rule decides each item, so the receiver keeps what i
 on its side; a forced run takes the snapshot's item and discards items the snapshot does
 not hold. After the last page the receiver's applied position becomes the snapshot's
 sequence and it pulls the entries after it until it has caught up; a 410 on the way
-takes a new snapshot. An operator starts runs through FED-04's `fullSync` and
+takes a new snapshot. A stream's kind may have a run walk the snapshot more than once,
+applying on each walk the entries the kind gives that pass
+([0022](0022-federated-repositories.md) walks a repository three times): a page then
+carries `first_cursor`, the cursor of the snapshot's first page, the run's row records
+the pass with its position, and a sender that leaves `first_cursor` out, one of an
+earlier build, is walked once. A snapshot entry that is a tombstone may carry
+`keep_evidence`, which the receiver passes to the kind. Both members were added within
+1.3 and are optional, so absence is the earlier behaviour (LIFE-02,
+[#2784](https://github.com/weaveplatform/artifactweave/issues/2784)). An operator starts runs through FED-04's `fullSync` and
 `forceFullSync` on the sender, which asks each member with `POST
 /streams/{stream}/resync` to start one from it (`Engine.FullSync` on the member); a
 forced request restarts a normal run that is under way, since the pages it applied kept

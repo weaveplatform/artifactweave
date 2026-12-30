@@ -21,7 +21,7 @@ type snapshotStore struct{ s *Store }
 
 const (
 	snapshotCols      = "stream, receiver, sequence, taken_at, read_at, stream_id, sequence_id, receipt"
-	snapshotEntryCols = "snapshot_id, item_key, hlc_wall, hlc_logical, origin, deleted, payload, blob_sha256, blob_size"
+	snapshotEntryCols = "snapshot_id, item_key, hlc_wall, hlc_logical, origin, deleted, payload, blob_sha256, blob_size, keep_evidence"
 )
 
 func (n snapshotStore) CreateSnapshot(ctx context.Context, sn model.StreamSnapshot) (model.StreamSnapshot, error) {
@@ -84,7 +84,7 @@ func (n snapshotStore) AddSnapshotEntries(ctx context.Context, id int64, entries
 			if _, err := n.s.Exec(ctx, "add snapshot entry",
 				dialect.Insert("stream_snapshot_entries", strings.Split(snapshotEntryCols, ", ")),
 				id, e.Key, e.Time.Wall, int64(e.Time.Logical), e.Origin, e.Deleted, payload,
-				e.BlobSHA256, e.BlobSize); err != nil {
+				e.BlobSHA256, e.BlobSize, e.KeepEvidence); err != nil {
 				return err
 			}
 		}
@@ -109,7 +109,7 @@ func (n snapshotStore) SnapshotEntries(
 				logical int64
 			)
 			err := r.Scan(&sid, &e.Key, &e.Time.Wall, &logical, &e.Origin, &e.Deleted, &e.Payload,
-				&e.BlobSHA256, &e.BlobSize)
+				&e.BlobSHA256, &e.BlobSize, &e.KeepEvidence)
 			e.Time.Logical = uint32(logical) // #nosec G115 -- written from a uint32
 			if len(e.Payload) == 0 {
 				e.Payload = nil

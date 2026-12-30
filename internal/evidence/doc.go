@@ -33,6 +33,10 @@
 //     as a record; nil is the default logger.
 //   - The event bus app passes to Module.Subscribe, on which the artifacts
 //     module publishes artifacts/api.EvidenceFileChanged.
+//   - Deps.Work, the work queue the index's consumer asks to judge a
+//     document a federated member sent, and the queue app passes to
+//     Module.RegisterWork. Without Deps.Work such a document is not judged
+//     and has no record.
 //
 // # Outputs
 //
@@ -51,6 +55,10 @@
 //     (core/lifecycle), which makes the index say what each evidence file
 //     the artifacts module moved, restored or removed says now. Without
 //     Files it subscribes nothing.
+//   - Module.RegisterWork: the handler of evidence.judge (core/lifecycle),
+//     which decides the verdict of a document a federated member sent with
+//     this instance's trusted keys, trust roots and signer rules. Without
+//     Files it registers nothing.
 //
 // # Invariants
 //
@@ -91,13 +99,16 @@
 // revocation and the reactivation. EVD-03 (#2771): the statement
 // preparation for artifacts, packages and builds, over Deps.Leads and
 // Deps.Builds. LIFE-01 (#2780): Module.Subscribe and the index's consumer.
+// LIFE-02 (#2784): Deps.Work and Module.RegisterWork, a federated member's
+// evidence judged here.
 // EVD-06 (#2774): entities, and the Reader's reserved entity types.
 //
 // # Testing
 //
 // module_test.go: TestUnitNewRefusesMissingDepsAndDoesNoIO,
 // TestUnitModuleBindsItsStoreAndAccess,
-// TestUnitModuleServesWritesOnlyOverFiles and
-// TestUnitModuleSubscribesOnlyOverFiles. test/server/evidence runs the
+// TestUnitModuleServesWritesOnlyOverFiles,
+// TestUnitModuleSubscribesOnlyOverFiles and
+// TestUnitModuleRegistersTheJudgement. test/server/evidence runs the
 // module over both databases with the real access and artifacts modules.
 package evidence

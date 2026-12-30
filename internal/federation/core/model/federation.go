@@ -203,6 +203,11 @@ type FullSyncRun struct {
 	Cursor string
 	// LastKey is the key of the last applied page's last entry.
 	LastKey string
+	// Pass is which of the stream kind's passes over the snapshot the run
+	// is in, from 1, and 0 for a run that walks the snapshot once: its kind
+	// has one pass, or the peer cannot serve a snapshot from its start
+	// again.
+	Pass int
 	// Message is why the run last failed, or stopped.
 	Message string
 }

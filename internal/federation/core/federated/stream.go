@@ -44,6 +44,11 @@ type payload struct {
 	Modified   time.Time                  `json:"modified,omitzero"`
 	ModifiedBy string                     `json:"modified_by,omitempty"`
 	Properties map[string][]string        `json:"properties,omitempty"`
+	// KeepEvidence is on a delete whose member kept the evidence about the
+	// item (artifactsapi.ItemChange.KeepEvidence). A member that does not
+	// know it removes that evidence, as every member did before it was
+	// sent.
+	KeepEvidence bool `json:"keep_evidence,omitempty"`
 }
 
 // errRaced reports a record another transaction changed between the
@@ -262,7 +267,7 @@ func (s Stream) ItemChanged(ctx context.Context, c artifactsapi.ItemChange) erro
 	en := outbox.OutboxEntry{Stream: model.RepositoryStream(c.Repository), EventType: EventPut}
 	p := payload{Path: c.Path, Folder: c.Folder, Operation: c.Operation}
 	if c.Deleted {
-		en.EventType = EventDelete
+		en.EventType, p.KeepEvidence = EventDelete, c.KeepEvidence
 	} else {
 		p.Actual, p.Original, p.Properties = c.Actual, c.Original, c.Properties
 		p.Created, p.CreatedBy, p.Modified, p.ModifiedBy = c.Created, c.CreatedBy, c.Modified, c.ModifiedBy
@@ -280,6 +285,7 @@ func (s Stream) ItemChanged(ctx context.Context, c artifactsapi.ItemChange) erro
 	if err := s.Store.Stamps().Record(ctx, model.ItemStamp{
 		RepoKey: c.Repository, Path: c.Path, Stamp: model.Stamp{Time: stored.Time, Origin: stored.Origin},
 		Deleted: c.Deleted, Folder: c.Folder, SHA256: en.BlobSHA256, Size: en.BlobSize,
+		KeepEvidence: c.Deleted && c.KeepEvidence,
 	}); err != nil {
 		return fmt.Errorf("record stamp of %s:%s: %w", c.Repository, c.Path, err)
 	}
@@ -321,10 +327,13 @@ func (s Stream) Apply(ctx context.Context, e outbox.OutboxEntry, held bool) erro
 		RepoKey: k, Path: p.Path, Stamp: stamp, Deleted: e.EventType == EventDelete, Folder: p.Folder,
 		SHA256: e.BlobSHA256, Size: e.BlobSize,
 	}
+	// Recorded with the tombstone, so that a member synchronising from this
+	// one, which never sees the entry, keeps the evidence as well.
+	next.KeepEvidence = next.Deleted && p.KeepEvidence
 	err = nil
 	switch {
 	case next.Deleted:
-		err = s.Items.Delete(ctx, k, p.Path, p.Folder)
+		err = s.Items.Delete(ctx, k, p.Path, p.Folder, p.KeepEvidence)
 	case !p.Folder && !held:
 		next.Pending = e.Payload
 	default:

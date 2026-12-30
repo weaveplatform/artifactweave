@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/pull"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -37,10 +38,18 @@ func unsupportedInfo(err error) bool {
 // Storage API has no offset/limit wire contract; every page scans a complete
 // document. Entries with complete computed facts are returned as listed; any
 // other selected entry is inspected individually before the page returns.
+//
+// A path of the evidence folder is never returned: the peer's evidence is
+// not pulled (pull.selectionState.selects), and left in a page it would
+// take the place of a file that is, so a tree with much evidence would
+// cost pages that select nothing.
 func (r *Reader) Files(ctx context.Context, page kernel.Page) ([]pull.Entry, string, error) {
 	page, last, err := r.page(page)
 	if err != nil {
 		return nil, "", err
+	}
+	if api.IsEvidencePath(r.root) {
+		return []pull.Entry{}, "", nil
 	}
 	anchor, err := r.info(ctx, r.root)
 	if unsupportedInfo(err) {
@@ -208,7 +217,7 @@ func (r *Reader) listEntries(ctx context.Context, decoder *json.Decoder, last st
 			return nil, err
 		}
 		key := r.canonical(path)
-		if key <= last || exact != "" && path != exact || r.filePath != nil && !within(r.selection, key) {
+		if r.unlisted(path, key, last, exact) {
 			continue
 		}
 		entry.key = key
@@ -236,6 +245,20 @@ func (r *Reader) listEntries(ctx context.Context, decoder *json.Decoder, last st
 		return nil, invalid()
 	}
 	return entries, nil
+}
+
+// unlisted reports whether a listing leaves out the row at path, whose
+// canonical form is key: one at or before last, one an exact lookup did
+// not ask for, one outside a mapped selection, and the peer's evidence.
+//
+// Evidence is dropped here, before the window is filled, so the page limit
+// counts only files a pull may select. An exact lookup names its one path
+// itself.
+func (r *Reader) unlisted(path, key, last, exact string) bool {
+	if exact == "" && api.IsEvidencePath(path) {
+		return true
+	}
+	return key <= last || exact != "" && path != exact || r.filePath != nil && !within(r.selection, key)
 }
 
 func listedFile(row artifactory.FileListItem, path string) (listedEntry, error) {

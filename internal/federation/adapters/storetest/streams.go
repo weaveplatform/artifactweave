@@ -53,11 +53,11 @@ func testFullSyncProgress(t *testing.T, s port.Store) {
 		PeerInstanceID: peerID(1), Stream: "test:s", Phase: model.FullSyncSnapshot,
 		Started: storekit.At(1), Status: retentionapi.RunInProgress,
 	}))
-	r.Cursor, r.LastKey, r.SnapshotSeq = "c2", "k/9", 12
+	r.Cursor, r.LastKey, r.SnapshotSeq, r.Pass = "c2", "k/9", 12, 2
 	storekit.Must(t, fs.UpdateFullSync(ctx, r))
 	storekit.Same(t, "a run part way through its snapshot", r,
 		storekit.Get[model.FullSyncRun](t)(fs.FullSync(ctx, r.ID)))
-	r.Phase, r.Cursor, r.LastKey = model.FullSyncStream, "", ""
+	r.Phase, r.Cursor, r.LastKey, r.Pass = model.FullSyncStream, "", "", 0
 	r.Status, r.Message, r.Finished = retentionapi.RunFailed, "the peer refused", storekit.At(2)
 	storekit.Must(t, fs.UpdateFullSync(ctx, r))
 	storekit.Same(t, "a stopped run", r, storekit.Get[model.FullSyncRun](t)(fs.FullSync(ctx, r.ID)))
@@ -101,7 +101,9 @@ func testSnapshots(t *testing.T, s port.Store) {
 	storekit.Same(t, "SnapshotFor with receipt", first, storekit.Get[model.StreamSnapshot](t)(ss.SnapshotFor(ctx, a, first.Stream)))
 
 	// Byte order: "B" before "a", "a" before "a/b", which is before "ab".
-	tomb := model.SnapshotEntry{Key: "a/b", Time: outbox.HLC{Wall: 7}, Origin: b, Deleted: true}
+	// The tombstone's deletion kept the item's evidence, which the entry
+	// carries to the receiver; the other entries carry no such mark.
+	tomb := model.SnapshotEntry{Key: "a/b", Time: outbox.HLC{Wall: 7}, Origin: b, Deleted: true, KeepEvidence: true}
 	content := snapshotEntry("ab", 3)
 	content.BlobSHA256, content.BlobSize = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", 9
 	storekit.Must(t, ss.AddSnapshotEntries(ctx, first.ID, []model.SnapshotEntry{snapshotEntry("a", 1), content}))

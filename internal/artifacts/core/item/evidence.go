@@ -287,6 +287,11 @@ func (s *Service) OpenEvidence(ctx context.Context, c repo.Config, p string) (io
 // SetEvidenceProperties sets the named properties of the evidence file at
 // p of c, removing those given no value (artapi.EvidenceFiles.SetProperties),
 // in ctx's transaction or one of its own.
+//
+// A change of the verdict alone is not reported to the item feed: the
+// verdict is not sent (sentProperties), so the members would be told of a
+// change that changed nothing for them, and a member that judges a
+// document it received would send it back to where it came from.
 func (s *Service) SetEvidenceProperties(ctx context.Context, c repo.Config, p string, set map[string][]string) error {
 	full, err := evidencePath(c, p, false)
 	if err != nil {
@@ -309,6 +314,11 @@ func (s *Service) SetEvidenceProperties(ctx context.Context, c repo.Config, p st
 		}
 		if err := s.Store.Items().PatchProperties(ctx, it.ID, put, remove, s.now()); err != nil {
 			return fmt.Errorf("item: properties of %s:%s: %w", c.Key, full, err)
+		}
+		if len(set) == 1 {
+			if _, verdict := set[artapi.EvidenceVerdictProperty]; verdict {
+				return nil
+			}
 		}
 		return s.feed(ctx, it, artapi.ItemProperties)
 	})
@@ -344,7 +354,7 @@ func (s *Service) DeleteEvidence(ctx context.Context, c repo.Config, p string, f
 				return fmt.Errorf("item: release blob %s: %w", sha, err)
 			}
 		}
-		return s.feedRemoved(ctx, res.Removed)
+		return s.feedRemoved(ctx, res.Removed, false)
 	})
 }
 

@@ -806,6 +806,7 @@ column federation_item_stamps.folder boolean NOT NULL DEFAULT false
 column federation_item_stamps.sha256 text NOT NULL DEFAULT ''::text
 column federation_item_stamps.size bigint NOT NULL DEFAULT 0
 column federation_item_stamps.pending text
+column federation_item_stamps.keep_evidence boolean NOT NULL DEFAULT false
 constraint federation_item_stamps.federation_item_stamps_pkey PRIMARY KEY (repo_key, path)
 index federation_item_stamps.federation_item_stamps_pkey CREATE UNIQUE INDEX federation_item_stamps_pkey ON federation_item_stamps USING btree (repo_key, path)
 index federation_item_stamps.federation_item_stamps_sha256 CREATE INDEX federation_item_stamps_sha256 ON federation_item_stamps USING btree (repo_key, sha256)
@@ -835,6 +836,7 @@ column full_sync_runs.phase text NOT NULL DEFAULT ''::text
 column full_sync_runs.page_cursor text NOT NULL DEFAULT ''::text
 column full_sync_runs.last_key text NOT NULL DEFAULT ''::text
 column full_sync_runs.message text NOT NULL DEFAULT ''::text
+column full_sync_runs.snapshot_pass bigint NOT NULL DEFAULT 0
 constraint full_sync_runs.full_sync_runs_pkey PRIMARY KEY (id)
 index full_sync_runs.full_sync_runs_pkey CREATE UNIQUE INDEX full_sync_runs_pkey ON full_sync_runs USING btree (id)
 index full_sync_runs.full_sync_runs_repo CREATE INDEX full_sync_runs_repo ON full_sync_runs USING btree (repo_key, id)
@@ -1515,6 +1517,7 @@ column stream_snapshot_entries.deleted boolean NOT NULL DEFAULT false
 column stream_snapshot_entries.payload bytea
 column stream_snapshot_entries.blob_sha256 text NOT NULL DEFAULT ''::text
 column stream_snapshot_entries.blob_size bigint NOT NULL DEFAULT 0
+column stream_snapshot_entries.keep_evidence boolean NOT NULL DEFAULT false
 constraint stream_snapshot_entries.stream_snapshot_entries_pkey PRIMARY KEY (snapshot_id, item_key)
 index stream_snapshot_entries.stream_snapshot_entries_pkey CREATE UNIQUE INDEX stream_snapshot_entries_pkey ON stream_snapshot_entries USING btree (snapshot_id, item_key)
 table stream_snapshots

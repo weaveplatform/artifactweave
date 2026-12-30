@@ -448,7 +448,7 @@ func (f federationStore) ReplaceConfigStamp(ctx context.Context, repoKey string,
 }
 
 const fullSyncCols = "repo_key, peer, forced, snapshot_seq, started_at, finished_at, status, result_paths, " +
-	"stream, phase, page_cursor, last_key, message"
+	"stream, phase, page_cursor, last_key, message, snapshot_pass"
 
 func scanFullSync(r dialect.PeersScanner) (model.FullSyncRun, error) {
 	var (
@@ -459,7 +459,7 @@ func scanFullSync(r dialect.PeersScanner) (model.FullSyncRun, error) {
 	)
 	if err := r.Scan(&run.ID, &run.RepoKey, &run.PeerInstanceID, &run.Forced, &run.SnapshotSeq,
 		&started, &finished, &status, &paths, &run.Stream, &run.Phase, &run.Cursor, &run.LastKey,
-		&run.Message); err != nil {
+		&run.Message, &run.Pass); err != nil {
 		return run, err //nolint:wrapcheck // wrapped by the caller
 	}
 	run.Started, run.Finished, run.Status = dialect.FromMicros(
@@ -477,7 +477,7 @@ func fullSyncArgs(r model.FullSyncRun) []any {
 	return []any{
 		r.RepoKey, r.PeerInstanceID, r.Forced, r.SnapshotSeq,
 		dialect.Micros(r.Started), dialect.Micros(r.Finished), string(r.Status),
-		peersDoc(r.ResultPaths), r.Stream, string(r.Phase), r.Cursor, r.LastKey, r.Message,
+		peersDoc(r.ResultPaths), r.Stream, string(r.Phase), r.Cursor, r.LastKey, r.Message, r.Pass,
 	}
 }
 
@@ -520,7 +520,7 @@ func (f federationStore) FullSync(ctx context.Context, id int64) (model.FullSync
 func (f federationStore) UpdateFullSync(ctx context.Context, r model.FullSyncRun) error {
 	return f.s.ExecOne(ctx, fmt.Sprintf("update full sync %d", r.ID), "UPDATE full_sync_runs SET "+
 		"repo_key = ?, peer = ?, forced = ?, snapshot_seq = ?, started_at = ?, finished_at = ?, "+
-		"status = ?, result_paths = ?, stream = ?, phase = ?, page_cursor = ?, last_key = ?, message = ? WHERE id = ?",
+		"status = ?, result_paths = ?, stream = ?, phase = ?, page_cursor = ?, last_key = ?, message = ?, snapshot_pass = ? WHERE id = ?",
 		append(fullSyncArgs(r), r.ID)...)
 }
 

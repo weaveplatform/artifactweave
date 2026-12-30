@@ -171,6 +171,13 @@
 //
 // # Status
 //
+// P23 LIFE-02 (#2784): EvidenceVerdictProperty, the one property of an
+// evidence file a federated member keeps to itself; ItemChange.KeepEvidence
+// and FederatedItems.Delete's keepEvidence; FederatedPasses and
+// FederatedPass, the order of a full synchronisation; EvidenceFiles.Open and
+// SetProperties serve the evidence module's judgement of a member's
+// document.
+//
 // Repositories, Layouts and API implemented in P9d. Not created, because no
 // other module calls them today (decision 0044): the target layout's Items,
 // Packages, Builds and Search; the deploy gates of P17; and

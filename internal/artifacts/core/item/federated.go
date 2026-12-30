@@ -42,7 +42,7 @@ func (s *Service) feed(ctx context.Context, it model.Item, operation artapi.Item
 		return err
 	}
 	c := change(it)
-	c.Properties, c.Operation = props, operation
+	c.Properties, c.Operation = sentProperties(it, props), operation
 	if err := f.ItemChanged(ctx, c); err != nil {
 		return fmt.Errorf("item: feed %s:%s: %w", it.RepoKey, it.FullPath(), err)
 	}
@@ -51,8 +51,14 @@ func (s *Service) feed(ctx context.Context, it model.Item, operation artapi.Item
 
 // feedRemoved reports each removed item, the files first and then the
 // folders deepest first, so a member that applies them in this order finds
-// each folder empty when its turn comes.
-func (s *Service) feedRemoved(ctx context.Context, removed []model.Item) error {
+// each folder empty when its turn comes. What lies outside the evidence
+// folder goes before what lies in it: a member that removed evidence
+// before its subject would trash it alone, and a restore of the subject
+// there would leave it behind.
+//
+// keepEvidence says the removal left the evidence of what it removed
+// where it was (Target.KeepEvidence), which the members must do too.
+func (s *Service) feedRemoved(ctx context.Context, removed []model.Item, keepEvidence bool) error {
 	if s.Store == nil || isFederated(ctx) || len(removed) == 0 {
 		return nil
 	}
@@ -62,6 +68,12 @@ func (s *Service) feedRemoved(ctx context.Context, removed []model.Item) error {
 	}
 	ordered := slices.Clone(removed)
 	slices.SortStableFunc(ordered, func(a, b model.Item) int {
+		if ae, be := artapi.IsEvidencePath(a.FullPath()), artapi.IsEvidencePath(b.FullPath()); ae != be {
+			if ae {
+				return 1
+			}
+			return -1
+		}
 		if a.Folder != b.Folder {
 			if a.Folder {
 				return 1
@@ -75,12 +87,26 @@ func (s *Service) feedRemoved(ctx context.Context, removed []model.Item) error {
 			continue
 		}
 		c := change(it)
-		c.Deleted, c.Operation = true, artapi.ItemDelete
+		c.Deleted, c.Operation, c.KeepEvidence = true, artapi.ItemDelete, keepEvidence
 		if err := f.ItemChanged(ctx, c); err != nil {
 			return fmt.Errorf("item: feed removal of %s:%s: %w", it.RepoKey, it.FullPath(), err)
 		}
 	}
 	return nil
+}
+
+// sentProperties is props, the properties of it, as another member is sent
+// them: an evidence file's without its verdict, which each member decides
+// for itself (P23 decision 72). Leaving it out is also what stops two
+// members sending each other a document for ever, each one's verdict a
+// change to the other.
+func sentProperties(it model.Item, props model.Properties) model.Properties {
+	if _, has := props[artapi.EvidenceVerdictProperty]; !has || !artifactevents.IsEvidenceFile(it) {
+		return props
+	}
+	out := maps.Clone(props)
+	delete(out, artapi.EvidenceVerdictProperty)
+	return out
 }
 
 func change(it model.Item) artapi.ItemChange {
@@ -98,6 +124,10 @@ func change(it model.Item) artapi.ItemChange {
 // could rename or refuse the path, which would leave the members
 // different. It runs the hooks a deploy runs, so the format recomputes its
 // own metadata and index here.
+//
+// An evidence file is the server's own and is applied as the server writes
+// one (applyEvidence): no hook, and no event but
+// artapi.EvidenceFileChanged.
 func (s *Service) ApplyFederated(ctx context.Context, cfg repo.Config, c artapi.ItemChange) error {
 	ctx = federated(ctx)
 	full := strings.Trim(c.Path, "/")
@@ -113,6 +143,9 @@ func (s *Service) ApplyFederated(ctx context.Context, cfg repo.Config, c artapi.
 		}
 		if err := s.ensureFolders(ctx, t, path.Dir(full), c.ModifiedBy, now); err != nil {
 			return conflict(err)
+		}
+		if ReservesEvidence(cfg, false) && artapi.IsEvidencePath(full) {
+			return s.applyEvidence(ctx, t, c, now)
 		}
 		items := s.Store.Items()
 		old, err := items.Get(ctx, cfg.Key, false, full)
@@ -169,6 +202,128 @@ func (s *Service) ApplyFederated(ctx context.Context, cfg repo.Config, c artapi.
 	})
 	if err != nil {
 		return err //nolint:wrapcheck // the transaction returns ours
+	}
+	return nil
+}
+
+// applyEvidence makes the evidence file at t.Path what another member's
+// change c left it, but for its verdict. The file is the server's own, as
+// one the evidence module writes is: no format hook runs, and the one
+// event is artapi.EvidenceFileChanged, by which the evidence module
+// indexes the file.
+//
+// The verdict is this member's (P23 decision 72). A verdict in c is
+// dropped whoever put it there, and the one this member wrote on a file
+// of the same content stays through every change of the other
+// properties, a revocation among them. A file of other content is another
+// document, which this member has not judged, so it has no verdict until
+// the evidence module gives it one.
+func (s *Service) applyEvidence(ctx context.Context, t Target, c artapi.ItemChange, now time.Time) error {
+	items := s.Store.Items()
+	want := model.Properties{}
+	for k, v := range c.Properties {
+		if k != artapi.EvidenceVerdictProperty {
+			want[k] = slices.Clone(v)
+		}
+	}
+	old, err := items.Get(ctx, t.Repo.Key, false, t.Path)
+	switch {
+	case err == nil && old.Folder:
+		return conflict(fmt.Errorf("%w: %s is a folder", ErrConflict, t.Path))
+	case err == nil && old.Actual.SHA256 == c.Actual.SHA256:
+		return s.applySameEvidence(ctx, old, c, want, now)
+	case err != nil && !errors.Is(err, kernel.ErrNotFound):
+		return fmt.Errorf("item: get %s: %w", t.Path, err)
+	}
+	actual, err := s.federatedChecksums(ctx, c)
+	if err != nil {
+		return err
+	}
+	stored, err := items.Put(ctx, model.Item{
+		RepoKey: t.Repo.Key, Name: t.Path, Size: c.Size, Actual: actual, Original: c.Original,
+		MimeType: MimeType(t.Path), Created: c.Created, CreatedBy: c.CreatedBy,
+		Modified: c.Modified, ModifiedBy: c.ModifiedBy, Updated: now,
+	})
+	if err != nil {
+		return fmt.Errorf("item: put %s: %w", t.Path, err)
+	}
+	if err := s.reference(ctx, actual, c.Size, now); err != nil {
+		return err
+	}
+	if old.ID != 0 && old.Actual.SHA256 != "" {
+		if _, err := s.Store.Blobs().Unref(ctx, old.Actual.SHA256, 1); err != nil {
+			return fmt.Errorf("item: release replaced blob: %w", err)
+		}
+	}
+	if err := s.settle(ctx, stored, want, old.ID != 0, true, now); err != nil {
+		return err
+	}
+	return s.evidenceChanged(ctx, t.Repo.Key, t.Path, now)
+}
+
+// applySameEvidence gives old, an evidence file whose content the change
+// c left as it is here, c's original checksums and the properties want,
+// with the verdict old has. Nothing to change publishes nothing, so a
+// change that arrives twice is heard once.
+func (s *Service) applySameEvidence(
+	ctx context.Context, old model.Item, c artapi.ItemChange, want model.Properties, now time.Time,
+) error {
+	have, err := s.propertySnapshot(ctx, old)
+	if err != nil {
+		return err
+	}
+	if own, judged := have[artapi.EvidenceVerdictProperty]; judged {
+		want[artapi.EvidenceVerdictProperty] = own
+	}
+	if old.Original != c.Original {
+		old.Original = c.Original
+		if _, err := s.Store.Items().Put(ctx, old); err != nil {
+			return fmt.Errorf("item: put %s: %w", old.FullPath(), err)
+		}
+	}
+	if maps.EqualFunc(have, want, slices.Equal[[]string]) {
+		return nil
+	}
+	if err := s.Store.Items().SetProperties(ctx, old.ID, want, now); err != nil {
+		return fmt.Errorf("item: properties of %s: %w", old.FullPath(), err)
+	}
+	return s.evidenceChanged(ctx, old.RepoKey, old.FullPath(), now)
+}
+
+// evidenceChanged publishes artapi.EvidenceFileChanged for the evidence
+// file at full of the repository key.
+func (s *Service) evidenceChanged(ctx context.Context, key, full string, at time.Time) error {
+	if err := artifactevents.EmitEvidenceFile(ctx, s.Store, key, full, at); err != nil {
+		return fmt.Errorf("item: stage evidence file event: %w", err)
+	}
+	return nil
+}
+
+// removeMemberEvidence removes the evidence file or folder at full of cfg
+// that another member removed, with everything below a folder, as the
+// server removes its own (DeleteEvidence): for good, with the content's
+// references released, and heard of only on artapi.EvidenceFileChanged.
+//
+// It keeps no trash entry. Evidence is restored with its subject, from
+// the entry the subject's deletion made for it; an entry of its own would
+// be found by no restore.
+func (s *Service) removeMemberEvidence(ctx context.Context, cfg repo.Config, full string, now time.Time) error {
+	res, err := s.Store.Items().Delete(ctx, cfg.Key, false, full)
+	if err != nil {
+		return fmt.Errorf("item: delete %s:%s: %w", cfg.Key, full, err)
+	}
+	for sha, n := range res.BlobRefs {
+		if _, err := s.Store.Blobs().Unref(ctx, sha, n); err != nil {
+			return fmt.Errorf("item: release blob %s: %w", sha, err)
+		}
+	}
+	for _, it := range res.Removed {
+		if it.Folder {
+			continue
+		}
+		if err := s.evidenceChanged(ctx, cfg.Key, it.FullPath(), now); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -282,7 +437,10 @@ func (s *Service) applyProperties(ctx context.Context, t Target, it model.Item, 
 // DeleteFederated removes the file at p of cfg, into the trash can when it
 // is on, as a client's delete does, or the folder at p once nothing is
 // left in it (artapi.FederatedItems.Delete). Nothing at p is not an error.
-func (s *Service) DeleteFederated(ctx context.Context, cfg repo.Config, p string, folder bool) error {
+// With keepEvidence the evidence about a removed file stays
+// (Target.KeepEvidence); an evidence file goes as removeMemberEvidence
+// removes it.
+func (s *Service) DeleteFederated(ctx context.Context, cfg repo.Config, p string, folder, keepEvidence bool) error {
 	ctx = federated(ctx)
 	full := strings.Trim(p, "/")
 	if full == "" {
@@ -309,7 +467,10 @@ func (s *Service) DeleteFederated(ctx context.Context, cfg repo.Config, p string
 				return nil
 			}
 		}
-		_, err = s.Delete(ctx, Target{Repo: cfg, Path: full}, "")
+		if ReservesEvidence(cfg, false) && artapi.IsEvidencePath(full) {
+			return s.removeMemberEvidence(ctx, cfg, full, s.now())
+		}
+		_, err = s.Delete(ctx, Target{Repo: cfg, Path: full, KeepEvidence: keepEvidence}, "")
 		return err
 	})
 }
@@ -317,6 +478,12 @@ func (s *Service) DeleteFederated(ctx context.Context, cfg repo.Config, p string
 // DiscardFederated removes whatever is at p of cfg, a folder with
 // everything below it, as a client's delete does
 // (artapi.FederatedItems.Discard). Nothing at p is not an error.
+//
+// The evidence about what goes stays (Target.KeepEvidence). The member
+// resynchronised from may hold evidence about a path it no longer holds,
+// as a push over a Docker tag leaves it, and the full synchronisation
+// discards the evidence that member does not hold by its own path, after
+// it has applied the evidence that member does hold.
 func (s *Service) DiscardFederated(ctx context.Context, cfg repo.Config, p string) error {
 	ctx = federated(ctx)
 	full := strings.Trim(p, "/")
@@ -331,7 +498,10 @@ func (s *Service) DiscardFederated(ctx context.Context, cfg repo.Config, p strin
 		case err != nil:
 			return fmt.Errorf("item: get %s: %w", full, err)
 		}
-		_, err = s.Delete(ctx, Target{Repo: cfg, Path: full}, "")
+		if ReservesEvidence(cfg, false) && artapi.IsEvidencePath(full) {
+			return s.removeMemberEvidence(ctx, cfg, full, s.now())
+		}
+		_, err = s.Delete(ctx, Target{Repo: cfg, Path: full, KeepEvidence: true}, "")
 		return err
 	})
 }
@@ -347,6 +517,7 @@ func (s *Service) ListFederated(
 
 // ListRepositoryItems is the shared item-state reader for snapshots and legacy
 // federation monitoring, which also accepts local repositories and remote caches.
+// An evidence file is listed without its verdict, as feed reports it.
 func (s *Service) ListRepositoryItems(ctx context.Context, cfg repo.Config, cached bool, after string, limit int, properties bool) ([]artapi.ItemChange, error) {
 	page := kernel.Page{Limit: limit}
 	if after != "" {
@@ -360,9 +531,11 @@ func (s *Service) ListRepositoryItems(ctx context.Context, cfg repo.Config, cach
 	for _, it := range items {
 		c := change(it)
 		if properties {
-			if c.Properties, err = s.propertySnapshot(ctx, it); err != nil {
+			props, err := s.propertySnapshot(ctx, it)
+			if err != nil {
 				return nil, err
 			}
+			c.Properties = sentProperties(it, props)
 		}
 		out = append(out, c)
 	}

@@ -122,6 +122,10 @@ type SnapshotPage struct {
 	Sequence                      int64
 	Entries                       []model.SnapshotEntry
 	NextCursor                    string
+	// FirstCursor reads the same snapshot again from its first entry, which
+	// a full sync in several passes (Phased) asks for. A peer of a protocol
+	// minor that does not send it leaves it empty.
+	FirstCursor string
 }
 
 // Remote calls a peer's stream and blob operations through the signed peer

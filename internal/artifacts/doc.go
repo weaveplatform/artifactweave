@@ -116,6 +116,9 @@
 //
 // # Status
 //
+// P23 LIFE-02 (#2784): the FederatedItems binding passes a removal's
+// keepEvidence to the item service (bind_federated.go).
+//
 // P18 records upstream exchanges, completed remote reads and circuit state.
 //
 // Implemented in P18 (SEC-06). Remote source resolution receives the runtime’s outbound CRL set.

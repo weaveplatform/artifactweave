@@ -321,7 +321,7 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		Files: artifactsAPI.EvidenceFiles, Packages: artifactsAPI.PackageIndex, EdgeRole: cfg.Distribution.EdgeRole,
 		Leads: artifactsAPI.LeadFiles, Builds: artifactsAPI.BuildSubjects,
 		TrustRoots: d.evidenceTrust.roots, TrustedSigners: d.evidenceTrust.signers,
-		Log: d.logging.Logger("artifactweave.evidence"),
+		Log: d.logging.Logger("artifactweave.evidence"), Work: d.work,
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("evidence: %w", err)

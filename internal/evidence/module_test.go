@@ -16,11 +16,13 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest/attesttest"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/authority"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/lifecycle"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/verify"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/events"
 	evidencegen "github.com/weaveplatform/artifactweave/internal/platform/gen/evidence"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
 
 // nothingStore is a Store whose every call panics, because its embedded
@@ -250,5 +252,62 @@ func TestUnitModuleSubscribesOnlyOverFiles(t *testing.T) {
 	}
 	if err := m.Subscribe(&heardBus{fail: errors.New("frozen")}); err == nil {
 		t.Fatal("a bus that refuses the subscription was not reported")
+	}
+}
+
+// queueStore is a work queue's store that is never called: registering a
+// handler reads and writes nothing.
+type queueStore struct{ work.Store }
+
+func (queueStore) WorkQueue() work.WorkQueue { return nil }
+
+// TestUnitModuleRegistersTheJudgement: the handler that judges the
+// documents federated members sent is registered where the module was
+// given the evidence files, once, under the kind its queued work is stored
+// by; a module without files has nothing to judge, and one with files
+// needs the queue.
+func TestUnitModuleRegistersTheJudgement(t *testing.T) {
+	queue, err := work.New(queueStore{}, work.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := Deps{Store: nothingStore{}, Repositories: nothingRepositories{}}
+	m, err := New(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.RegisterWork(nil); err != nil {
+		t.Fatalf("a module without files and without a queue: %v", err)
+	}
+	if err := m.RegisterWork(queue); err != nil {
+		t.Fatalf("a module without files: %v", err)
+	}
+	// With the queue as a dependency too, which the consumer enqueues on.
+	base.Files, base.Work = nothingFiles{}, queue
+	if m, err = New(base); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.RegisterWork(nil); !errors.Is(err, errNoQueue) {
+		t.Fatalf("a module over files without a queue: %v", err)
+	}
+	// The module without files registered nothing, so this is the first.
+	if err := m.RegisterWork(queue); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.RegisterWork(queue); !errors.Is(err, work.ErrDuplicateHandler) {
+		t.Fatalf("a second registration of the kind: %v", err)
+	}
+	if got := m.reconciler().Work; got != lifecycle.Enqueuer(queue) {
+		t.Fatalf("the consumer asks %v, want the module's queue", got)
+	}
+	base.Work = nil
+	if m, err = New(base); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.reconciler().Work; got != nil {
+		t.Fatalf("a module without a queue gives its consumer %v, want none", got)
+	}
+	if err := m.Subscribe(&heardBus{}); err != nil {
+		t.Fatal(err)
 	}
 }

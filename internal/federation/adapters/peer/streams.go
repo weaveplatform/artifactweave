@@ -223,6 +223,9 @@ func (s StreamServer) GetSnapshot(
 	if page.NextCursor != "" {
 		out.NextCursor = &page.NextCursor
 	}
+	if page.FirstCursor != "" {
+		out.FirstCursor = &page.FirstCursor
+	}
 	return out, nil
 }
 
@@ -264,6 +267,9 @@ func snapshotEntryOf(en model.SnapshotEntry) peergen.SnapshotEntry {
 	if en.BlobSHA256 != "" {
 		out.Blob = &peergen.BlobReference{Sha256: en.BlobSHA256, Size: en.BlobSize}
 	}
+	if en.KeepEvidence {
+		out.KeepEvidence = &en.KeepEvidence
+	}
 	return out
 }
 
@@ -281,6 +287,9 @@ func snapshotEntryFrom(w peergen.SnapshotEntry) (model.SnapshotEntry, bool) {
 	if w.Blob != nil {
 		en.BlobSHA256, en.BlobSize = w.Blob.Sha256, w.Blob.Size
 	}
+	// Absent is false: a sender of a protocol minor without the field keeps
+	// no evidence, and neither does its receiver.
+	en.KeepEvidence = w.KeepEvidence != nil && *w.KeepEvidence
 	return en, true
 }
 

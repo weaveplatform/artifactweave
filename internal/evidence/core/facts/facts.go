@@ -19,7 +19,9 @@ const (
 	// it takes a file's evidence to another path.
 	Subject = artifactsapi.EvidenceSubjectProperty
 	Record  = "evidence.record"
-	Verdict = "evidence.verdict"
+	// Verdict is the one property a federated member never sends or takes
+	// (artifactsapi.EvidenceVerdictProperty): each member writes its own.
+	Verdict = artifactsapi.EvidenceVerdictProperty
 	// Revocation is written when the evidence is revoked and removed when
 	// it is reactivated (EVD-05, #2773).
 	Revocation = "evidence.revocation"
@@ -115,6 +117,13 @@ func OfRevocation(by string, at time.Time) map[string][]string {
 	return map[string][]string{Revocation: {encode(revocation{RevokedBy: by, RevokedAt: at.UTC()})}}
 }
 
+// OfVerdict returns the property that records the verdict v on a document
+// that has none: one a federated member sent, which this member has now
+// judged (P23 decision 72).
+func OfVerdict(v evidenceapi.Verdict) map[string][]string {
+	return map[string][]string{Verdict: {verdictOf(v)}}
+}
+
 // OfReactivation returns the properties a reactivation sets on the
 // document: the verdict of the new upload, and no revocation. The empty
 // list removes the property (artifacts/api.EvidenceFiles.SetProperties).
@@ -142,6 +151,34 @@ func OfAttachment(subjectPath string) map[string][]string {
 func RecordOf(
 	repository, documentPath, sha256 string, size int64, props map[string][]string,
 ) (evidenceapi.Evidence, error) {
+	e, err := ClaimOf(repository, documentPath, sha256, size, props)
+	if err != nil {
+		return evidenceapi.Evidence{}, err
+	}
+	var ver verdict
+	if err := decode(props, Verdict, &ver); err != nil {
+		return evidenceapi.Evidence{}, fmt.Errorf("%s: %w", documentPath, err)
+	}
+	e.Verdict = evidenceapi.Verdict{
+		Signature: evidenceapi.SignatureResult(ver.Signature), KeyAlias: ver.KeyAlias,
+		KeyFingerprint: ver.KeyFingerprint, SignerRule: ver.SignerRule,
+		CertificateIssuer: ver.CertificateIssuer, CertificateSubject: ver.CertificateSubject,
+		TrustRootDigest: ver.TrustRootDigest, Reason: evidenceapi.Reason(ver.Reason),
+	}
+	if ver.DecidedAt != nil {
+		e.Verdict.DecidedAt = ver.DecidedAt.UTC()
+	}
+	return e, nil
+}
+
+// ClaimOf is RecordOf without the verdict: everything a document says of
+// itself, which is all a document a federated member sent has before this
+// member judges it. Whoever wrote the properties chose these facts, so they
+// are claims, and the caller tests them against the signed statement or a
+// record this member already holds. A Verdict property is not read.
+func ClaimOf(
+	repository, documentPath, sha256 string, size int64, props map[string][]string,
+) (evidenceapi.Evidence, error) {
 	folder, name := path.Split(documentPath)
 	folder = strings.TrimSuffix(folder, "/")
 	// .evidence/<A>/<B>/<name>: B is the subject's SHA-256.
@@ -157,10 +194,6 @@ func RecordOf(
 	if err := decode(props, Record, &rec); err != nil {
 		return evidenceapi.Evidence{}, fmt.Errorf("%s: %w", documentPath, err)
 	}
-	var ver verdict
-	if err := decode(props, Verdict, &ver); err != nil {
-		return evidenceapi.Evidence{}, fmt.Errorf("%s: %w", documentPath, err)
-	}
 	e := evidenceapi.Evidence{
 		ID: register.ID(repository, documentPath),
 		Subject: evidenceapi.Subject{
@@ -171,15 +204,6 @@ func RecordOf(
 		Name: name, Path: documentPath, SHA256: sha256, Size: size,
 		PredicateType: rec.PredicateType, PredicateSlug: rec.PredicateSlug, PredicateCategory: rec.PredicateCategory,
 		ProviderID: rec.ProviderID, Stage: rec.Stage, CreatedAt: rec.CreatedAt.UTC(), CreatedBy: rec.CreatedBy,
-		Verdict: evidenceapi.Verdict{
-			Signature: evidenceapi.SignatureResult(ver.Signature), KeyAlias: ver.KeyAlias,
-			KeyFingerprint: ver.KeyFingerprint, SignerRule: ver.SignerRule,
-			CertificateIssuer: ver.CertificateIssuer, CertificateSubject: ver.CertificateSubject,
-			TrustRootDigest: ver.TrustRootDigest, Reason: evidenceapi.Reason(ver.Reason),
-		},
-	}
-	if ver.DecidedAt != nil {
-		e.Verdict.DecidedAt = ver.DecidedAt.UTC()
 	}
 	if len(props[Revocation]) > 0 {
 		var rev revocation

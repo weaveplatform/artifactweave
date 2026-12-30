@@ -64,6 +64,11 @@
 //
 // # Status
 //
+// LIFE-02 (#2784): Migration 0028 adds keep_evidence to federation_item_stamps
+// and stream_snapshot_entries, a removal's mark that the evidence about the
+// item stayed, and snapshot_pass to full_sync_runs, the walk of the snapshot
+// a run's cursor belongs to.
+//
 // #2711: Migration 0027 adds federation_config_stamps, the counter and
 // origin that order a federated repository's configurations (decision 0022,
 // "Configuration order").

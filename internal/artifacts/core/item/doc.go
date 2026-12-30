@@ -114,6 +114,18 @@
 //
 // # Status
 //
+// P23 LIFE-02 (#2784): evidence in a federated repository (federated.go).
+// The feed and ListFederated leave evidence.verdict out, and a change to it
+// alone is not fed. ApplyFederated and DeleteFederated on an evidence path
+// keep this member's verdict, run no format hook and publish
+// evidence_file.changed in place of the artifact and property events.
+// feedRemoved sends subjects before evidence, and a move its new files
+// before its removed ones; a removal says whether the evidence stayed
+// (ItemChange.KeepEvidence), which DeleteFederated repeats and
+// DiscardFederated always does. federated_evidence_test.go:
+// TestUnitMemberEvidenceVerdict, TestUnitMemberEvidenceRemoval,
+// TestUnitMemberEvidenceFaults and TestUnitEvidenceFeedOrder.
+//
 // Implemented P3 to P9c. Moved here in P9d. P11 adds typed durable producers
 // (events.go). P17 HOOK-03 (#2258) adds the write gates (gate.go): with
 // Service.Gate set, Deploy, Upload, DeployByChecksum and Explode ask

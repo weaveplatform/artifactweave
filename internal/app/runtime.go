@@ -416,9 +416,11 @@ func openRuntime(
 		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	// Release bundle signing enqueues the copy of a signed version into its
-	// storing repository; its kind must be known before Run leases.
+	// storing repository, and the evidence module the judgement of a
+	// document a federated member sent; their kinds must be known before
+	// Run leases.
 	if err := registerWork(queue, mods.retention.RegisterWork, mods.retention.RegisterRestoreWork,
-		mods.releases.RegisterWork, mods.startWorkers(ctx)); err != nil {
+		mods.releases.RegisterWork, mods.evidence.RegisterWork, mods.startWorkers(ctx)); err != nil {
 		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	scheduler := &schedule.Service{Store: st, Now: opts.ScheduleClock, Meters: telemetry.Meters()}

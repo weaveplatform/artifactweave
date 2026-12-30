@@ -79,6 +79,9 @@
 //
 // # Status
 //
+// P23 LIFE-02 (#2784): keep_evidence on item stamps and snapshot entries and
+// snapshot_pass on full sync runs (migration 0028).
+//
 // #2711: federation_config_stamps holds each federated repository's
 // configuration stamp (migration 0027). ReplaceConfigStamp is a guarded
 // UPDATE, or an INSERT that does nothing when a row appeared, because the

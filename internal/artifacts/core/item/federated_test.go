@@ -240,7 +240,7 @@ func TestUnitDeleteFederated(t *testing.T) {
 		{"a/one.txt", false, []string{"a"}},
 		{"a", true, nil},
 	} {
-		if err := w.svc.DeleteFederated(ctx, fed, s.path, s.folder); err != nil {
+		if err := w.svc.DeleteFederated(ctx, fed, s.path, s.folder, false); err != nil {
 			t.Fatalf("delete %s: %v", s.path, err)
 		}
 		if got := present(); !slices.Equal(got, s.left) {
@@ -248,7 +248,7 @@ func TestUnitDeleteFederated(t *testing.T) {
 		}
 	}
 	wantHeard(t, f)
-	if err := w.svc.DeleteFederated(ctx, fed, "", false); !errors.Is(err, kernel.ErrInvalidItemPath) {
+	if err := w.svc.DeleteFederated(ctx, fed, "", false, false); !errors.Is(err, kernel.ErrInvalidItemPath) {
 		t.Fatalf("empty path: %v", err)
 	}
 }

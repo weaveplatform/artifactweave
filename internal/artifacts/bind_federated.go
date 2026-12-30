@@ -40,12 +40,12 @@ func (f federatedItems) Put(ctx context.Context, c artifactsapi.ItemChange) erro
 	return f.items.ApplyFederated(ctx, cfg, c) //nolint:wrapcheck // the item service names the item
 }
 
-func (f federatedItems) Delete(ctx context.Context, repoKey, path string, folder bool) error {
+func (f federatedItems) Delete(ctx context.Context, repoKey, path string, folder, keepEvidence bool) error {
 	cfg, err := f.repository(ctx, repoKey)
 	if err != nil {
 		return err
 	}
-	return f.items.DeleteFederated(ctx, cfg, path, folder) //nolint:wrapcheck // the item service names the item
+	return f.items.DeleteFederated(ctx, cfg, path, folder, keepEvidence) //nolint:wrapcheck // the item service names the item
 }
 
 func (f federatedItems) Discard(ctx context.Context, repoKey, path string) error {

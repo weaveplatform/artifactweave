@@ -657,6 +657,7 @@
       "federated_test.go",
       "monitor_test.go",
       "pull_catalog_test.go",
+      "pull_evidence_test.go",
       "pull_failures_test.go",
       "pull_registry_test.go",
       "push_bridge_test.go",

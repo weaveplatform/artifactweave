@@ -40,6 +40,11 @@
 //
 // # Status
 //
+// P23 LIFE-02 (#2784): Files and the virtual listing leave the peer's
+// evidence folder out before the page limit is counted, and a root inside
+// it lists nothing without asking the peer; an exact lookup is unchanged.
+// TestAccPullListingLeavesEvidenceOut.
+//
 // Ordinary read-only discovery is implemented. Durable pull orchestration,
 // native content admission and public execution are separate consumers; this
 // package does not claim a completed replication run.

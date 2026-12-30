@@ -247,6 +247,13 @@ components:
           allOf:
             - $ref: '#/components/schemas/BlobReference'
           description: Optional within this object. The item's content, absent on a tombstone and on a folder.
+        keep_evidence:
+          type: boolean
+          description: >-
+            Optional within this object, on a tombstone of a repository stream. True when the deletion left the
+            evidence about the item where it was, as a push over a Docker tag does: the receiver then keeps that
+            evidence too. Absent is false, and a receiver that does not know the field removes the evidence with
+            the item, as every receiver did before the field existed.
     SnapshotPage:
       type: object
       description: >-
@@ -289,6 +296,13 @@ components:
           type: string
           description: >-
             Optional within this object. Present only when more entries remain: the cursor of the next request.
+        first_cursor:
+          type: string
+          description: >-
+            Optional within this object. A cursor that reads this snapshot again from its first entry, under the
+            checks every page of it passes. A caller that must apply some items after all the others, as the
+            evidence of a repository after the files it is about, reads the snapshot once for each such group. A
+            caller that gets no such cursor reads the snapshot once and applies the items in the order of key.
 paths:
   /streams/{stream}/events:
     post:

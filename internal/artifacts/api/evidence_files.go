@@ -31,6 +31,14 @@ func IsEvidencePath(path string) bool {
 // (its facts package) to rebuild a record.
 const EvidenceSubjectProperty = "evidence.subject"
 
+// EvidenceVerdictProperty is the property of an evidence document that
+// holds what this server decided about its signature. It is the one
+// property of an evidence file that never leaves the server: each member of
+// a federated repository decides it for itself (P23 decision 72), so the
+// item feed and a full synchronisation leave it out, and a change another
+// member sends never sets it.
+const EvidenceVerdictProperty = "evidence.verdict"
+
 // EvidenceSubjectFolder is the folder that holds every evidence file about
 // the file at subjectPath, whatever content the file had when the evidence
 // was made: EvidenceFolder/<SHA-256 of the path>. It is found from the

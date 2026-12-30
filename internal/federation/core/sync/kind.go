@@ -123,6 +123,27 @@ type Reconciler interface {
 	Discard(ctx context.Context, origin, stream, key string) error
 }
 
+// Phased is the part of a Reconciler whose items must not all apply in the
+// order of their keys: some must wait until every other item has applied,
+// as the evidence of a repository waits for the files it is about. A full
+// sync of such a kind walks the snapshot once for each pass and applies in
+// each walk only the differences of that pass, a page to a transaction as
+// in a single walk, so a run stopped by a restart resumes in the pass and
+// at the page it had reached.
+//
+// The walks after the first need the peer to serve its snapshot from the
+// start again (SnapshotPage.FirstCursor). A peer that cannot is walked
+// once, in the order of the keys.
+type Phased interface {
+	// SnapshotPasses is how many passes stream takes; fewer than two is one
+	// walk.
+	SnapshotPasses(stream string) int
+	// SnapshotPass is the pass, from 1 to SnapshotPasses, that applies the
+	// entry at key or, with removed, removes the item there: by a tombstone,
+	// or because a forced run found it in no entry.
+	SnapshotPass(stream, key string, removed bool) int
+}
+
 // EventWithheld is the event type of an entry a Selector keeps from a
 // peer (outbox.EventWithheld): the peer's position moves past it and the
 // peer applies nothing.

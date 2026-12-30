@@ -132,7 +132,14 @@ func (e *Engine) readPage(ctx context.Context, self string, sn model.StreamSnaps
 	if err != nil {
 		return SnapshotPage{}, fmt.Errorf("read snapshot of %s: %w", stream, err)
 	}
-	page := SnapshotPage{Origin: self, Stream: stream, Sequence: sn.Sequence, StreamID: sn.StreamID, SequenceID: sn.SequenceID, Receipt: sn.Receipt, Entries: entries}
+	// The same cursor without its position: the snapshot from its start,
+	// under the checks every later page of it passes.
+	first := cursor
+	first.After = ""
+	page := SnapshotPage{
+		Origin: self, Stream: stream, Sequence: sn.Sequence, StreamID: sn.StreamID, SequenceID: sn.SequenceID,
+		Receipt: sn.Receipt, Entries: entries, FirstCursor: first.String(),
+	}
 	if len(entries) > limit {
 		page.Entries = entries[:limit]
 		cursor.After = entries[limit-1].Key

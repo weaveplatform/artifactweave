@@ -39,6 +39,10 @@
 //
 // # Status
 //
+// P23 LIFE-02 (#2784): Kind.Passes and Kind.Pass make the kind
+// streamsync.Phased, and Kind.Trace hears each reconciled and discarded key
+// in the order the run applied them.
+//
 // Implemented P13 (PEER-04, PEER-05).
 //
 // # Testing

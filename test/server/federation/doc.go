@@ -88,6 +88,11 @@
 // evidence file through the artifacts module's port: no client request
 // writes that folder, and the target is another process.
 //
+// TestAccPullSkipsEvidence (P23 LIFE-02, #2784) pulls a whole repository
+// from a peer that holds evidence files, beside a file and alone: the
+// listing gives the evidence no place in a page, and the run fetches none
+// and ends complete.
+//
 // Every top-level test runs in parallel (#1882). Each builds its own runtimes,
 // target processes, httptest servers, temporary directories and PostgreSQL
 // scratch schemas, and none sets process environment or package state, so

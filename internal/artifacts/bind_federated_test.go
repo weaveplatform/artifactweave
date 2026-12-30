@@ -34,7 +34,7 @@ func TestUnitFederatedItems(t *testing.T) {
 	if _, err := m.store.Items().Get(ctx, "fed", false, "a/b"); err != nil {
 		t.Fatalf("applied folder: %v", err)
 	}
-	if err := fi.Delete(ctx, "fed", "a/b", true); err != nil {
+	if err := fi.Delete(ctx, "fed", "a/b", true, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.store.Items().Get(ctx, "fed", false, "a/b"); !errors.Is(err, kernel.ErrNotFound) {
@@ -93,7 +93,7 @@ func TestUnitFederatedItems(t *testing.T) {
 		if err := fi.Put(ctx, folder); !errors.Is(err, kernel.ErrNotFound) {
 			t.Fatalf("put into %s: %v", key, err)
 		}
-		if err := fi.Delete(ctx, key, "a", true); !errors.Is(err, kernel.ErrNotFound) {
+		if err := fi.Delete(ctx, key, "a", true, false); !errors.Is(err, kernel.ErrNotFound) {
 			t.Fatalf("delete from %s: %v", key, err)
 		}
 		if _, err := fi.Holds(ctx, key, "x"); !errors.Is(err, kernel.ErrNotFound) {

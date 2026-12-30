@@ -16,12 +16,12 @@ func (s *Store) Stamps() port.ItemStampStore { return stampStore{s} }
 
 type stampStore struct{ s *Store }
 
-const stampCols = "repo_key, path, hlc_wall, hlc_logical, origin, deleted, folder, sha256, size, pending"
+const stampCols = "repo_key, path, hlc_wall, hlc_logical, origin, deleted, folder, sha256, size, pending, keep_evidence"
 
 func stampArgs(v model.ItemStamp) []any {
 	return []any{
 		v.RepoKey, v.Path, v.Time.Wall, int64(v.Time.Logical), v.Origin, v.Deleted, v.Folder,
-		v.SHA256, v.Size, dialect.RawJSON(v.Pending),
+		v.SHA256, v.Size, dialect.RawJSON(v.Pending), v.KeepEvidence,
 	}
 }
 
@@ -32,7 +32,7 @@ func scanStamp(r interface{ Scan(...any) error }) (model.ItemStamp, error) {
 		pending sql.NullString
 	)
 	err := r.Scan(&v.RepoKey, &v.Path, &v.Time.Wall, &logical, &v.Origin, &v.Deleted, &v.Folder,
-		&v.SHA256, &v.Size, &pending)
+		&v.SHA256, &v.Size, &pending, &v.KeepEvidence)
 	v.Time.Logical, v.Pending = uint32(logical), dialect.FromRaw(pending) //nolint:gosec // stored from a uint32
 	return v, err                                                         //nolint:wrapcheck // wrapped by the caller
 }
@@ -64,7 +64,7 @@ func (st stampStore) Replace(ctx context.Context, prev *model.Stamp, next model.
 	args = append(args, next.RepoKey, next.Path, prev.Time.Wall, int64(prev.Time.Logical), prev.Origin)
 	n, err := st.s.Exec(ctx, "replace item stamp",
 		"UPDATE federation_item_stamps SET hlc_wall = ?, hlc_logical = ?, origin = ?, deleted = ?, folder = ?, "+
-			"sha256 = ?, size = ?, pending = ? "+
+			"sha256 = ?, size = ?, pending = ?, keep_evidence = ? "+
 			"WHERE repo_key = ? AND path = ? AND hlc_wall = ? AND hlc_logical = ? AND origin = ?", args...)
 	return n == 1, err
 }

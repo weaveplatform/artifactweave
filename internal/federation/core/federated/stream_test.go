@@ -29,6 +29,8 @@ type items struct {
 	put       []artifactsapi.ItemChange
 	deleted   []string
 	discarded []string
+	// kept is the deletes that were told to keep the evidence.
+	kept []string
 	// held is what List lists, in order of path.
 	held    []artifactsapi.ItemChange
 	listErr error
@@ -53,9 +55,12 @@ func (i *items) Put(ctx context.Context, c artifactsapi.ItemChange) error {
 	return nil
 }
 
-func (i *items) Delete(_ context.Context, repoKey, path string, _ bool) error {
+func (i *items) Delete(_ context.Context, repoKey, path string, _, keepEvidence bool) error {
 	if i.err != nil {
 		return i.err
+	}
+	if keepEvidence {
+		i.kept = append(i.kept, repoKey+":"+path)
 	}
 	i.deleted = append(i.deleted, repoKey+":"+path)
 	return nil
