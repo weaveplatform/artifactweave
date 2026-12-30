@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -178,5 +179,50 @@ func TestUnitFlagEvidenceTrustedRootFile(t *testing.T) {
 		if result.Evidence.TrustedRootFile != tc.want {
 			t.Fatalf("%v: evidence.trusted_root_file = %q, want %q", tc.args, result.Evidence.TrustedRootFile, tc.want)
 		}
+	}
+}
+
+// TestUnitFlagEvidenceTrustedSigners checks that the flag takes the rules as
+// a JSON array, replaces the whole list of the environment, and that a rule
+// the server could not apply fails the command with the rule's name.
+func TestUnitFlagEvidenceTrustedSigners(t *testing.T) {
+	t.Setenv("ARTIFACTWEAVE_EVIDENCE_TRUSTED_ROOT_FILE", "roots.jsonl")
+	t.Setenv("ARTIFACTWEAVE_EVIDENCE_TRUSTED_SIGNERS",
+		`[{"name":"env-a","issuer":"https://oidc.ci.example","subject":"a"},{"name":"env-b","issuer":"https://oidc.ci.example","subject":"b"}]`)
+	const flagRules = `[{"name":"flag","issuer":"https://oidc.ci.example","subject_regexp":"builder@.+"}]`
+	for _, tc := range []struct {
+		args []string
+		want config.TrustedSigners
+	}{
+		{[]string{"config", "validate"}, config.TrustedSigners{
+			{Name: "env-a", Issuer: "https://oidc.ci.example", Subject: "a"},
+			{Name: "env-b", Issuer: "https://oidc.ci.example", Subject: "b"},
+		}},
+		{[]string{"config", "validate", "--evidence.trusted_signers", flagRules}, config.TrustedSigners{
+			{Name: "flag", Issuer: "https://oidc.ci.example", SubjectRegexp: "builder@.+"},
+		}},
+		{[]string{"config", "validate", "--evidence.trusted_signers", "[]"}, nil},
+	} {
+		cmd := newRoot()
+		var out bytes.Buffer
+		cmd.SetOut(&out)
+		cmd.SetArgs(tc.args)
+		if err := cmd.ExecuteContext(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		var result config.Config
+		if err := yaml.Unmarshal(out.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(result.Evidence.TrustedSigners, tc.want) {
+			t.Fatalf("%v: evidence.trusted_signers = %+v, want %+v", tc.args, result.Evidence.TrustedSigners, tc.want)
+		}
+	}
+	cmd := newRoot()
+	cmd.SetOut(&bytes.Buffer{})
+	cmd.SetErr(&bytes.Buffer{})
+	cmd.SetArgs([]string{"config", "validate", "--evidence.trusted_signers", `[{"name":"ci","issuer":"https://oidc.ci.example"}]`})
+	if err := cmd.ExecuteContext(t.Context()); err == nil || !strings.Contains(err.Error(), `rule "ci" sets neither subject nor subject_regexp`) {
+		t.Fatalf("a rule without a subject: %v, want the command to fail naming the rule", err)
 	}
 }

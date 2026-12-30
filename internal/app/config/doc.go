@@ -79,10 +79,16 @@
 //
 // # Status
 //
-// P23 SIG-03 (#2766) adds the evidence section and its one key,
+// P23 SIG-03 (#2766) adds the evidence section and its key
 // evidence.trusted_root_file (evidence.go; research 46, "Sigstore bundles").
 // The path is not opened here: app reads the file at start.
 // TestUnitEvidenceConfig covers it.
+//
+// P23 SIG-04 (#2768) adds evidence.trusted_signers, the one key that is a
+// list of rules: YAML in the file and a JSON array in the environment and
+// the flag, each refusing unknown and repeated members. The rules are
+// checked by the evidence module's own verify.NewSigners, and rules without
+// a trust root file are refused. TestUnitEvidenceTrustedSigners covers it.
 //
 // P22 LIFE-01a (#2689) adds the scim section and its one key,
 // scim.sign_in_provider (scim.go; research 45, "First sign-in of a

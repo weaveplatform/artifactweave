@@ -15,7 +15,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/facts"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/register"
-	"github.com/weaveplatform/artifactweave/internal/evidence/core/verify"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
@@ -169,13 +168,18 @@ func (s *Service) attachment(ctx context.Context, doc document) (*evidenceapi.At
 	return nil, badRequestf("the statement names no attachment with the sha256 of the request's attachment")
 }
 
-// verdict judges the document at the time at. A bundle's alias is the hint
-// it gives its key, and empty for one that carries a certificate.
+// verdict judges the document at the time at: a bundle whole, with its
+// certificate or its key hint, and any other document by its envelope.
 func (s *Service) verdict(ctx context.Context, doc document, at time.Time) (evidenceapi.Verdict, error) {
+	var (
+		v   evidenceapi.Verdict
+		err error
+	)
 	if doc.bundle {
-		return verify.Unchecked(doc.keyHint, at), nil
+		v, err = s.Judge.Bundle(ctx, doc.sigstore, at)
+	} else {
+		v, err = s.Judge.Envelope(ctx, doc.envelope, at)
 	}
-	v, err := s.Judge.Envelope(ctx, doc.envelope, at)
 	if err != nil {
 		return evidenceapi.Verdict{}, fmt.Errorf("judge evidence: %w", err)
 	}

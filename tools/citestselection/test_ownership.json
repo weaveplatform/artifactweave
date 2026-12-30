@@ -681,7 +681,8 @@
       "prepare_test.go",
       "revoke_test.go",
       "search_test.go",
-      "subject_test.go"
+      "subject_test.go",
+      "verdicts_test.go"
     ],
     "test/server/notifications": [
       "subscriptions_test.go"

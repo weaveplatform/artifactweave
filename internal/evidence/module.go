@@ -13,6 +13,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/port"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/reader"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/service"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/verify"
 )
 
 // Store is the part of the metadata store the module is built over: its
@@ -56,6 +57,10 @@ type Deps struct {
 	// verified against, read by app from evidence.trusted_root_file at start.
 	// Nil is no roots: no such bundle verifies.
 	TrustRoots *attest.Roots
+	// TrustedSigners are the rules of evidence.trusted_signers, which app
+	// checked at start. A bundle the roots verify counts as verified only
+	// when one of them names its signer; the zero value names none.
+	TrustedSigners verify.Signers
 }
 
 var (
@@ -94,6 +99,7 @@ func New(d Deps) (*Module, error) {
 		svc := &service.Service{
 			Store: d.Store, Files: d.Files, Repositories: d.Repositories, Authority: m.Authority(),
 			Reader: m.api.Reader, EdgeRole: d.EdgeRole, Now: d.Now,
+			Judge: verify.Judge{Roots: d.TrustRoots, Signers: d.TrustedSigners},
 		}
 		// Only when set: a nil contract in the interface would not be nil
 		// to the judge.

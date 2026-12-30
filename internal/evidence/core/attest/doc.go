@@ -122,7 +122,7 @@
 //     TestUnitEnvelopeAlgorithms and TestUnitStatementParses.
 //   - bundle_test.go: TestUnitBundleVerifies, TestUnitBundleRefused,
 //     TestUnitBundleSeveralRoots, TestUnitLoadRootsRefusals and
-//     TestUnitBundleVerificationIsOffline. sigstore_test.go builds their
+//     TestUnitBundleVerificationIsOffline. attesttest builds their
 //     bundles and roots from a certificate authority and a certificate
 //     transparency log of its own, with the library's test transparency log
 //     and timestamp authority. testdata holds one real bundle and Sigstore's

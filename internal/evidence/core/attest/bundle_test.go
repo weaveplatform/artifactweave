@@ -19,6 +19,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest/attesttest"
 )
 
 // The real bundle is the provenance of sigstore-js 2.0.0 and the real root
@@ -74,17 +75,17 @@ func parseBundle(t *testing.T, raw []byte) attest.Bundle {
 // weak one, whose root lists only a timestamp authority, as the root of a
 // private deployment does.
 type world struct {
-	s            *sigstoreServices
-	strong, weak *authority
+	s            *attesttest.Services
+	strong, weak *attesttest.Authority
 	strongRoot   []byte
 	weakRoot     []byte
 }
 
 func newWorld() world {
-	s := newServices()
-	w := world{s: s, strong: newAuthority("strong", true), weak: newAuthority("weak", false)}
-	w.strongRoot = w.strong.rootJSON(s.log(), nil)
-	w.weakRoot = w.weak.rootJSON(nil, s.tsa())
+	s := attesttest.NewServices()
+	w := world{s: s, strong: attesttest.NewAuthority("strong", true), weak: attesttest.NewAuthority("weak", false)}
+	w.strongRoot = w.strong.RootJSON(s.Log(), nil)
+	w.weakRoot = w.weak.RootJSON(nil, s.TSA())
 	return w
 }
 
@@ -124,15 +125,15 @@ func wantRefused(t *testing.T, roots *attest.Roots, b attest.Bundle, want error)
 func TestUnitBundleVerifies(t *testing.T) {
 	w := newWorld()
 	testSigner := func(root []byte) attest.Signer {
-		return attest.Signer{Issuer: testIssuer, Subject: testSubject, RootDigest: digestOf(root)}
+		return attest.Signer{Issuer: attesttest.Issuer, Subject: attesttest.Subject, RootDigest: digestOf(root)}
 	}
 
 	t.Run("after the certificate expired", func(t *testing.T) {
-		raw := w.s.bundleJSON(bundleSpec{from: w.strong, logged: true, signedAt: longAgo()})
+		raw := w.s.BundleJSON(attesttest.Spec{From: w.strong, Logged: true, SignedAt: longAgo()})
 		b := parseBundle(t, raw)
 		wantSigner(t, loadRoots(t, w.strongRoot), b, testSigner(w.strongRoot))
 		env := b.Envelope()
-		if env.PayloadType != attest.PayloadType || !bytes.Equal(env.Payload, testStatement) || len(env.Signatures) != 1 {
+		if env.PayloadType != attest.PayloadType || !bytes.Equal(env.Payload, attesttest.Statement) || len(env.Signatures) != 1 {
 			t.Fatalf("Envelope = %+v, want the signed statement and one signature", env)
 		}
 		if b.KeyHint() != "" {
@@ -145,7 +146,7 @@ func TestUnitBundleVerifies(t *testing.T) {
 			`"subject":[{"digest":{"sha256":"2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae"}}],` +
 			`"predicateType":"https://evidence.test/approval/v1","predicate":{"approved":true},` +
 			`"createdAt":"2026-01-02T03:04:05.006Z","createdBy":"builder","markdown":"# approved","stage":"dev"}`)
-		b := parseBundle(t, w.s.bundleJSON(bundleSpec{from: w.strong, logged: true, signedAt: longAgo(), payload: payload}))
+		b := parseBundle(t, w.s.BundleJSON(attesttest.Spec{From: w.strong, Logged: true, SignedAt: longAgo(), Payload: payload}))
 		wantSigner(t, loadRoots(t, w.strongRoot), b, testSigner(w.strongRoot))
 		st, err := attest.ParseStatement(b.Envelope().Payload)
 		if err != nil {
@@ -157,7 +158,7 @@ func TestUnitBundleVerifies(t *testing.T) {
 	})
 
 	t.Run("a signed timestamp under a root without a log", func(t *testing.T) {
-		b := parseBundle(t, w.s.bundleJSON(bundleSpec{from: w.weak, stamped: true}))
+		b := parseBundle(t, w.s.BundleJSON(attesttest.Spec{From: w.weak, Stamped: true}))
 		wantSigner(t, loadRoots(t, w.weakRoot), b, testSigner(w.weakRoot))
 	})
 
@@ -174,8 +175,8 @@ func TestUnitBundleVerifies(t *testing.T) {
 
 	t.Run("a key-signed bundle parses and gives its hint", func(t *testing.T) {
 		hint := "evidence-signer"
-		b := parseBundle(t, w.s.bundleJSON(bundleSpec{keyHint: &hint}))
-		if b.KeyHint() != hint || !bytes.Equal(b.Envelope().Payload, testStatement) {
+		b := parseBundle(t, w.s.BundleJSON(attesttest.Spec{KeyHint: &hint}))
+		if b.KeyHint() != hint || !bytes.Equal(b.Envelope().Payload, attesttest.Statement) {
 			t.Fatalf("KeyHint = %q, payload %q; want the hint and the statement", b.KeyHint(), b.Envelope().Payload)
 		}
 	})
@@ -186,17 +187,17 @@ func TestUnitBundleRefused(t *testing.T) {
 	strong, weak := loadRoots(t, w.strongRoot), loadRoots(t, w.weakRoot)
 	// The strong root with the timestamp authority as well: a signed
 	// timestamp proves the time, and the log entry is still demanded.
-	strongStamped := loadRoots(t, w.strong.rootJSON(w.s.log(), w.s.tsa()))
+	strongStamped := loadRoots(t, w.strong.RootJSON(w.s.Log(), w.s.TSA()))
 
 	t.Run("a changed payload", func(t *testing.T) {
 		for name, tc := range map[string]struct {
-			spec  bundleSpec
+			spec  attesttest.Spec
 			roots *attest.Roots
 		}{
-			"under a root with a log": {bundleSpec{from: w.strong, logged: true}, strong},
-			"under a root without":    {bundleSpec{from: w.weak, stamped: true}, weak},
+			"under a root with a log": {attesttest.Spec{From: w.strong, Logged: true}, strong},
+			"under a root without":    {attesttest.Spec{From: w.weak, Stamped: true}, weak},
 		} {
-			pb := w.s.build(tc.spec)
+			pb := w.s.Build(tc.spec)
 			env := pb.GetDsseEnvelope()
 			env.Payload = bytes.Replace(env.GetPayload(), []byte("true"), []byte("null"), 1)
 			raw, err := protojson.Marshal(pb)
@@ -204,7 +205,7 @@ func TestUnitBundleRefused(t *testing.T) {
 				t.Fatal(err)
 			}
 			b := parseBundle(t, raw)
-			if bytes.Equal(b.Envelope().Payload, testStatement) {
+			if bytes.Equal(b.Envelope().Payload, attesttest.Statement) {
 				t.Fatalf("%s: the payload was not changed", name)
 			}
 			wantRefused(t, tc.roots, b, attest.ErrSignature)
@@ -212,7 +213,7 @@ func TestUnitBundleRefused(t *testing.T) {
 	})
 
 	t.Run("a changed signature", func(t *testing.T) {
-		pb := w.s.build(bundleSpec{from: w.strong, logged: true})
+		pb := w.s.Build(attesttest.Spec{From: w.strong, Logged: true})
 		sig := pb.GetDsseEnvelope().GetSignatures()[0]
 		sig.Sig = append([]byte{}, sig.GetSig()...)
 		sig.Sig[len(sig.Sig)-1] ^= 1
@@ -225,28 +226,28 @@ func TestUnitBundleRefused(t *testing.T) {
 
 	hint := "evidence-signer"
 	for name, tc := range map[string]struct {
-		spec  bundleSpec
+		spec  attesttest.Spec
 		roots *attest.Roots
 	}{
 		"a certificate from another authority": {
-			bundleSpec{from: newAuthority("other", true), logged: true}, strong,
+			attesttest.Spec{From: attesttest.NewAuthority("other", true), Logged: true}, strong,
 		},
 		"a certificate from another authority, under a root without a log": {
-			bundleSpec{from: newAuthority("other", false), stamped: true}, weak,
+			attesttest.Spec{From: attesttest.NewAuthority("other", false), Stamped: true}, weak,
 		},
-		"no proof of the signing time":        {bundleSpec{from: w.weak}, weak},
-		"no log entry":                        {bundleSpec{from: w.strong}, strong},
-		"no log entry, with a signed time":    {bundleSpec{from: w.strong, stamped: true}, strongStamped},
-		"no certificate timestamp":            {bundleSpec{from: w.strong, logged: true, noSCT: true}, strong},
-		"a key-signed bundle":                 {bundleSpec{keyHint: &hint}, strong},
-		"a key-signed bundle, without a log":  {bundleSpec{keyHint: &hint}, weak},
-		"logged after the certificate's life": {bundleSpec{from: w.strong, logged: true, loggedAfter: time.Hour}, strong},
+		"no proof of the signing time":        {attesttest.Spec{From: w.weak}, weak},
+		"no log entry":                        {attesttest.Spec{From: w.strong}, strong},
+		"no log entry, with a signed time":    {attesttest.Spec{From: w.strong, Stamped: true}, strongStamped},
+		"no certificate timestamp":            {attesttest.Spec{From: w.strong, Logged: true, NoSCT: true}, strong},
+		"a key-signed bundle":                 {attesttest.Spec{KeyHint: &hint}, strong},
+		"a key-signed bundle, without a log":  {attesttest.Spec{KeyHint: &hint}, weak},
+		"logged after the certificate's life": {attesttest.Spec{From: w.strong, Logged: true, LoggedAfter: time.Hour}, strong},
 		"logged before the certificate's life": {
-			bundleSpec{from: w.strong, logged: true, signedAt: longAgo(), loggedAfter: -time.Hour}, strong,
+			attesttest.Spec{From: w.strong, Logged: true, SignedAt: longAgo(), LoggedAfter: -time.Hour}, strong,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			wantRefused(t, tc.roots, parseBundle(t, w.s.bundleJSON(tc.spec)), attest.ErrCertificate)
+			wantRefused(t, tc.roots, parseBundle(t, w.s.BundleJSON(tc.spec)), attest.ErrCertificate)
 		})
 	}
 
@@ -254,21 +255,21 @@ func TestUnitBundleRefused(t *testing.T) {
 	// for a fault of the fixture.
 	t.Run("the same bundles, whole", func(t *testing.T) {
 		for _, tc := range []struct {
-			spec  bundleSpec
+			spec  attesttest.Spec
 			roots *attest.Roots
 		}{
-			{bundleSpec{from: w.strong, logged: true}, strong},
-			{bundleSpec{from: w.strong, logged: true, stamped: true}, strongStamped},
-			{bundleSpec{from: w.weak, stamped: true}, weak},
+			{attesttest.Spec{From: w.strong, Logged: true}, strong},
+			{attesttest.Spec{From: w.strong, Logged: true, Stamped: true}, strongStamped},
+			{attesttest.Spec{From: w.weak, Stamped: true}, weak},
 		} {
-			if _, err := tc.roots.Verify(parseBundle(t, w.s.bundleJSON(tc.spec))); err != nil {
+			if _, err := tc.roots.Verify(parseBundle(t, w.s.BundleJSON(tc.spec))); err != nil {
 				t.Fatalf("Verify of %+v: %v", tc.spec, err)
 			}
 		}
 	})
 
 	t.Run("no roots and no bundle", func(t *testing.T) {
-		b := parseBundle(t, w.s.bundleJSON(bundleSpec{from: w.strong, logged: true}))
+		b := parseBundle(t, w.s.BundleJSON(attesttest.Spec{From: w.strong, Logged: true}))
 		var none *attest.Roots
 		wantRefused(t, none, b, attest.ErrCertificate)
 		wantRefused(t, strong, attest.Bundle{}, attest.ErrCertificate)
@@ -346,29 +347,29 @@ func TestUnitBundleSeveralRoots(t *testing.T) {
 	file := lines(w.strongRoot, nil, realRoot, w.weakRoot)
 	roots := loadRoots(t, file)
 
-	ofStrong := parseBundle(t, w.s.bundleJSON(bundleSpec{from: w.strong, logged: true, signedAt: longAgo()}))
-	ofWeak := parseBundle(t, w.s.bundleJSON(bundleSpec{from: w.weak, stamped: true}))
-	wantSigner(t, roots, ofStrong, attest.Signer{Issuer: testIssuer, Subject: testSubject, RootDigest: digestOf(w.strongRoot)})
-	wantSigner(t, roots, ofWeak, attest.Signer{Issuer: testIssuer, Subject: testSubject, RootDigest: digestOf(w.weakRoot)})
+	ofStrong := parseBundle(t, w.s.BundleJSON(attesttest.Spec{From: w.strong, Logged: true, SignedAt: longAgo()}))
+	ofWeak := parseBundle(t, w.s.BundleJSON(attesttest.Spec{From: w.weak, Stamped: true}))
+	wantSigner(t, roots, ofStrong, attest.Signer{Issuer: attesttest.Issuer, Subject: attesttest.Subject, RootDigest: digestOf(w.strongRoot)})
+	wantSigner(t, roots, ofWeak, attest.Signer{Issuer: attesttest.Issuer, Subject: attesttest.Subject, RootDigest: digestOf(w.weakRoot)})
 	wantSigner(t, roots, parseBundle(t, testdata(t, realBundleFile)),
 		attest.Signer{Issuer: realIssuer, Subject: realSubject, RootDigest: digestOf(realRoot)})
 
 	// The order of the file does not decide which root verifies a bundle.
 	reversed := loadRoots(t, lines(w.weakRoot, w.strongRoot))
-	wantSigner(t, reversed, ofStrong, attest.Signer{Issuer: testIssuer, Subject: testSubject, RootDigest: digestOf(w.strongRoot)})
+	wantSigner(t, reversed, ofStrong, attest.Signer{Issuer: attesttest.Issuer, Subject: attesttest.Subject, RootDigest: digestOf(w.strongRoot)})
 
 	// The strong root's certificate with only what the weak root demands:
 	// a signed timestamp, and no log entry. The strong root refuses it for
 	// the missing entry and the weak root for the certificate. A merged
 	// root would hold both the authority and the timestamp authority.
-	crossed := parseBundle(t, w.s.bundleJSON(bundleSpec{from: w.strong, stamped: true}))
+	crossed := parseBundle(t, w.s.BundleJSON(attesttest.Spec{From: w.strong, Stamped: true}))
 	wantRefused(t, roots, crossed, attest.ErrCertificate)
 	wantRefused(t, reversed, crossed, attest.ErrCertificate)
 	// The timestamp itself is sound: the weak root's own certificate
 	// passes with one, as ofWeak did, and the strong root's passes once
 	// its root lists the timestamp authority and the bundle has its entry.
-	stamped := loadRoots(t, w.strong.rootJSON(w.s.log(), w.s.tsa()))
-	if _, err := stamped.Verify(parseBundle(t, w.s.bundleJSON(bundleSpec{from: w.strong, logged: true, stamped: true}))); err != nil {
+	stamped := loadRoots(t, w.strong.RootJSON(w.s.Log(), w.s.TSA()))
+	if _, err := stamped.Verify(parseBundle(t, w.s.BundleJSON(attesttest.Spec{From: w.strong, Logged: true, Stamped: true}))); err != nil {
 		t.Fatalf("Verify with a log entry and a timestamp: %v", err)
 	}
 
@@ -394,7 +395,7 @@ func TestUnitLoadRootsRefusals(t *testing.T) {
 		"an empty object":       {[]byte("{}"), 1, "not a Sigstore trusted root"},
 		"an unknown member":     {[]byte(`{"mediaType":"application/vnd.dev.sigstore.trustedroot+json;version=0.1","extra":1}`), 1, "not a Sigstore trusted root"},
 		"no authority":          {[]byte(rootMedia), 1, "names no certificate authority"},
-		"neither log nor clock": {w.strong.rootJSON(nil, nil), 1, "neither a transparency log nor a timestamp authority"},
+		"neither log nor clock": {w.strong.RootJSON(nil, nil), 1, "neither a transparency log nor a timestamp authority"},
 		"a bad second root":     {lines(w.strongRoot, []byte(rootMedia)), 2, "names no certificate authority"},
 		"a bad root after blank lines": {
 			lines(w.strongRoot, nil, w.weakRoot, nil, nil, []byte("]")), 6, "not a JSON document",
@@ -421,8 +422,8 @@ func TestUnitLoadRootsRefusals(t *testing.T) {
 	// Each root above that is refused for what it lacks loads once it has
 	// it, and a file may end with or without a line end.
 	for name, file := range map[string][]byte{
-		"a log alone":                    w.strong.rootJSON(w.s.log(), nil),
-		"a timestamp authority alone":    w.strong.rootJSON(nil, w.s.tsa()),
+		"a log alone":                    w.strong.RootJSON(w.s.Log(), nil),
+		"a timestamp authority alone":    w.strong.RootJSON(nil, w.s.TSA()),
 		"line ends around the documents": append(append([]byte("\r\n"), lines(w.strongRoot, w.weakRoot)...), "\r\n\r\n"...),
 	} {
 		if _, err := attest.LoadRoots(file); err != nil {
@@ -495,22 +496,22 @@ func TestUnitBundleVerificationIsOffline(t *testing.T) {
 	if _, err := roots.Verify(parseBundle(t, testdata(t, realBundleFile))); err != nil {
 		t.Fatalf("Verify of the real bundle: %v", err)
 	}
-	if _, err := roots.Verify(parseBundle(t, w.s.bundleJSON(bundleSpec{from: w.strong, logged: true}))); err != nil {
+	if _, err := roots.Verify(parseBundle(t, w.s.BundleJSON(attesttest.Spec{From: w.strong, Logged: true}))); err != nil {
 		t.Fatalf("Verify under a root with a log: %v", err)
 	}
-	if _, err := roots.Verify(parseBundle(t, w.s.bundleJSON(bundleSpec{from: w.weak, stamped: true}))); err != nil {
+	if _, err := roots.Verify(parseBundle(t, w.s.BundleJSON(attesttest.Spec{From: w.weak, Stamped: true}))); err != nil {
 		t.Fatalf("Verify under a root with a timestamp authority: %v", err)
 	}
 	// A bundle without its proofs is refused, not looked up.
 	hint := "evidence-signer"
-	for _, spec := range []bundleSpec{
-		{from: w.strong},
-		{from: w.strong, logged: true, noSCT: true},
-		{from: w.weak},
-		{from: newAuthority("other", true), logged: true},
-		{keyHint: &hint},
+	for _, spec := range []attesttest.Spec{
+		{From: w.strong},
+		{From: w.strong, Logged: true, NoSCT: true},
+		{From: w.weak},
+		{From: attesttest.NewAuthority("other", true), Logged: true},
+		{KeyHint: &hint},
 	} {
-		wantRefused(t, roots, parseBundle(t, w.s.bundleJSON(spec)), attest.ErrCertificate)
+		wantRefused(t, roots, parseBundle(t, w.s.BundleJSON(spec)), attest.ErrCertificate)
 	}
 	if got := seen.take(); len(got) != 0 {
 		t.Fatalf("verification reached for the network: %v", got)

@@ -867,6 +867,13 @@ restrictions are left alone ([DV-212](../../implementation/deviations.md#hosting
 it, and Distribution 1.x documented exactly that. Archiving adds only the `archived` mark
 the reads already carry, so no archive store or restore route is invented.
 
+The trusted key store also judges evidence: an envelope, or a Sigstore bundle signed with a
+key, is verified by the trusted key of its alias. A bundle signed with a certificate has no
+stored key to be judged by, and a valid certificate alone names a signer without making it
+trusted, so such a bundle is verified only against the administrator's trust root file and
+signer rules, `evidence.trusted_root_file` and `evidence.trusted_signers`
+([DV-225](../../implementation/deviations.md#security)).
+
 Alternatives considered:
 
 - *One long-lived stream per edge.* A failed or aborted job would block every later

@@ -16,7 +16,9 @@ func TestUnitVerdictVerified(t *testing.T) {
 		evidenceapi.ReasonNoKeyID, evidenceapi.ReasonUnknownKey, evidenceapi.ReasonUnsupportedKey,
 		evidenceapi.ReasonSignatureMismatch, evidenceapi.ReasonNoTrustRoot,
 		evidenceapi.ReasonCertificateUntrusted, evidenceapi.ReasonSignerNotTrusted,
-		evidenceapi.ReasonBundleUnchecked,
+		// Stored before signer rules judged bundles (SIG-04, #2768), and
+		// written by nothing since: a row that holds it stays unverified.
+		"bundle_unchecked",
 	}
 	// The wire values are fixed by the ticket; a renamed constant would
 	// change what is stored.

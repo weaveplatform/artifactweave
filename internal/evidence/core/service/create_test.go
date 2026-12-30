@@ -1,7 +1,9 @@
 package service_test
 
 import (
+	"bytes"
 	"context"
+	"crypto/ed25519"
 	"encoding/base64"
 	"errors"
 	"reflect"
@@ -12,10 +14,13 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/attest/attesttest"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/facts"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/port"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/register"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/service"
+	"github.com/weaveplatform/artifactweave/internal/evidence/core/verify"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -66,8 +71,10 @@ func TestUnitCreateStoresEvidence(t *testing.T) {
 }
 
 // TestUnitCreateVerdicts: a document whose signature does not verify is
-// stored with its reason, and a Sigstore bundle as unchecked under its
-// hint, in a file named as a bundle.
+// stored with its reason. A Sigstore bundle is stored in a file named as a
+// bundle and judged whole: one signed with a key by the trusted key its
+// hint names, and one with a certificate by the trust roots and the signer
+// rules.
 func TestUnitCreateVerdicts(t *testing.T) {
 	w := newWorld(t)
 	payload := statement(sha("content"), "")
@@ -77,22 +84,89 @@ func TestUnitCreateVerdicts(t *testing.T) {
 		t.Errorf("unknown key: %+v, %v", unknown.Verdict, err)
 	}
 
-	bundle := func(hint string) []byte {
+	bundle := func(hint string, sig []byte) []byte {
 		return []byte(`{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json","verificationMaterial":{"publicKey":{"hint":"` +
 			hint + `"}},"dsseEnvelope":{"payload":"` + base64.StdEncoding.EncodeToString(payload) +
-			`","payloadType":"application/vnd.in-toto+json","signatures":[{"sig":"c2ln"}]}}`)
+			`","payloadType":"application/vnd.in-toto+json","signatures":[{"sig":"` + base64.StdEncoding.EncodeToString(sig) + `"}]}}`)
 	}
-	got, err := w.create(alice(), "libs-local", subjectPath, bundle("bundle-key"))
-	want := evidenceapi.Verdict{
-		Signature: evidenceapi.SignatureUnchecked, KeyAlias: "bundle-key",
-		Reason: evidenceapi.ReasonBundleUnchecked, DecidedAt: clock,
-	}
-	if err != nil || got.Verdict != want || !strings.HasSuffix(got.Name, ".sigstore.json") {
-		t.Errorf("bundle: %+v named %q, %v; want %+v in a .sigstore.json file", got.Verdict, got.Name, err, want)
+	good := ed25519.Sign(w.priv, attest.PAE(attest.PayloadType, payload))
+	for _, tc := range []struct {
+		name string
+		body []byte
+		want evidenceapi.Verdict
+	}{
+		{"a hint no trusted key has", bundle("bundle-key", good), evidenceapi.Verdict{
+			Signature: evidenceapi.SignatureUnchecked, KeyAlias: "bundle-key", Reason: evidenceapi.ReasonUnknownKey, DecidedAt: clock,
+		}},
+		{"a signature the hinted key did not make", bundle("signer", []byte("sig")), evidenceapi.Verdict{
+			Signature: evidenceapi.SignatureInvalid, KeyAlias: "signer", Reason: evidenceapi.ReasonSignatureMismatch, DecidedAt: clock,
+		}},
+		{"the hinted trusted key's signature", bundle("signer", good), evidenceapi.Verdict{
+			Signature: evidenceapi.SignatureValid, KeyAlias: "signer", KeyFingerprint: "fp-signer", DecidedAt: clock,
+		}},
+	} {
+		got, err := w.create(alice(), "libs-local", subjectPath, tc.body)
+		if err != nil || got.Verdict != tc.want || !strings.HasSuffix(got.Name, ".sigstore.json") {
+			t.Errorf("%s: %+v named %q, %v; want %+v in a .sigstore.json file", tc.name, got.Verdict, got.Name, err, tc.want)
+		}
 	}
 	// A key-signed bundle without a hint is refused by the parser.
-	_, err = w.create(alice(), "libs-local", subjectPath, bundle(""))
+	_, err = w.create(alice(), "libs-local", subjectPath, bundle("", good))
 	wantRefusal(t, "a bundle without a hint", err, 400, "bundle")
+	// The trusted keys cannot be read: no verdict, so no evidence.
+	before := len(w.records())
+	if _, err = w.create(alice(), "libs-local", subjectPath, bundle("broken", good)); !errors.Is(err, errBoom) || len(w.records()) != before {
+		t.Errorf("a failing key read: %v with %d records, want the store's error and %d", err, len(w.records()), before)
+	}
+
+	// Certificate-signed bundles, first on a server without a trust root.
+	const issuer, workflow = "https://issuer.test", "https://ci.test/app/release@refs/heads/main"
+	services := attesttest.NewServices()
+	authority := attesttest.NewAuthority("trusted", true)
+	rootDoc := authority.RootJSON(services.Log(), nil)
+	roots, err := attest.LoadRoots(rootDoc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules, err := verify.NewSigners([]verify.SignerRule{{Name: "release", Issuer: issuer, Subject: workflow}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	certified := func(subject string) []byte {
+		return services.BundleJSON(attesttest.Spec{From: authority, Logged: true, Payload: payload, Signer: subject, OIDCIssuer: issuer})
+	}
+	got, err := w.create(alice(), "libs-local", subjectPath, certified(workflow))
+	if want := (evidenceapi.Verdict{
+		Signature: evidenceapi.SignatureUnchecked, Reason: evidenceapi.ReasonNoTrustRoot, DecidedAt: clock,
+	}); err != nil || got.Verdict != want {
+		t.Errorf("no trust root: %+v, %v; want %+v", got.Verdict, err, want)
+	}
+
+	w.svc.Judge.Roots, w.svc.Judge.Signers = roots, rules
+	identified := func(subject string) evidenceapi.Verdict {
+		return evidenceapi.Verdict{
+			Signature: evidenceapi.SignatureValid, CertificateIssuer: issuer, CertificateSubject: subject,
+			TrustRootDigest: sha(string(bytes.TrimSpace(rootDoc))), DecidedAt: clock,
+		}
+	}
+	trusted := identified(workflow)
+	trusted.SignerRule = "release"
+	got, err = w.create(alice(), "libs-local", subjectPath, certified(workflow))
+	if err != nil || got.Verdict != trusted || !got.Verdict.Verified() || !strings.HasSuffix(got.Name, ".sigstore.json") {
+		t.Errorf("a trusted signer: %+v named %q, %v; want %+v", got.Verdict, got.Name, err, trusted)
+	}
+	// What is stored is what was decided: the record and the file's
+	// property both carry the rule and the signer.
+	if stored := w.files.stored["libs-local/"+got.Path]; !reflect.DeepEqual(stored.Properties, facts.Of(got)) {
+		t.Errorf("the bundle's file holds %v, want the record's properties", stored.Properties)
+	}
+	const stranger = "https://ci.test/other/release@refs/heads/main"
+	other := identified(stranger)
+	other.Reason = evidenceapi.ReasonSignerNotTrusted
+	got, err = w.create(alice(), "libs-local", subjectPath, certified(stranger))
+	if err != nil || got.Verdict != other || got.Verdict.Verified() {
+		t.Errorf("another signer of the same root: %+v, %v; want %+v", got.Verdict, err, other)
+	}
 }
 
 // TestUnitCreateSubjects: who may create, in each class of repository, and

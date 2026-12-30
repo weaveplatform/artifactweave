@@ -27,9 +27,9 @@ type document struct {
 	raw    []byte
 	sha256 string
 	// bundle is set for a Sigstore bundle, whose file name and verdict
-	// differ; keyHint is then the name it gives its key.
+	// differ; sigstore is then the bundle, which the judge verifies.
 	bundle      bool
-	keyHint     string
+	sigstore    attest.Bundle
 	envelope    attest.Envelope
 	statement   attest.Statement
 	attachments []attachmentInput
@@ -53,11 +53,10 @@ func parseDocument(raw []byte) (document, error) {
 	}
 	var err error
 	if attest.IsBundle(raw) {
-		var b attest.Bundle
-		if b, err = attest.ParseBundle(raw); err != nil {
+		if doc.sigstore, err = attest.ParseBundle(raw); err != nil {
 			return document{}, refused(err)
 		}
-		doc.bundle, doc.envelope, doc.keyHint = true, b.Envelope(), b.KeyHint()
+		doc.bundle, doc.envelope = true, doc.sigstore.Envelope()
 	} else {
 		if doc.envelope, err = attest.ParseEnvelope(raw); err != nil {
 			return document{}, refused(err)

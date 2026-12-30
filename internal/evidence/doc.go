@@ -14,8 +14,10 @@
 //     records and the module event stream over the shared unit of work),
 //     the access module's API, for the authority's current checks, the
 //     artifacts module's Repositories, which give a subject's repository
-//     its class, and TrustRoots, the Sigstore trust roots app read from
-//     evidence.trusted_root_file at start, nil when the key is unset.
+//     its class, TrustRoots, the Sigstore trust roots app read from
+//     evidence.trusted_root_file at start, nil when the key is unset, and
+//     TrustedSigners, the rules of evidence.trusted_signers. The judge of
+//     an uploaded bundle is given both.
 //   - Deps.Files, the artifacts module's evidence files, with EdgeRole and
 //     Now: the subjects evidence is about, what each holds now, and the
 //     documents stored beside them. Without Files the module serves no
@@ -67,8 +69,8 @@
 // Implemented P23: the contract and the two reads (FND-01, #2761); the
 // module, its store and its permission checks (FND-02, #2762). The write,
 // read and search operations follow in the P23 tickets that depend on
-// these. SIG-03 (#2766) adds Deps.TrustRoots, which SIG-04 (#2768) reads
-// when it verifies an uploaded bundle. EVD-01 (#2767): the create for a
+// these. SIG-03 (#2766) adds Deps.TrustRoots, and SIG-04 (#2768)
+// Deps.TrustedSigners: the create verifies an uploaded bundle against both. EVD-01 (#2767): the create for a
 // file and the read by subject, over Deps.Files. EVD-04 (#2772): the
 // search and the read by id, and Deps.Packages. EVD-05 (#2773): the
 // revocation and the reactivation. EVD-03 (#2771): the statement

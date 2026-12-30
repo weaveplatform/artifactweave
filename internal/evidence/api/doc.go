@@ -31,9 +31,11 @@
 //     exactly one of a trusted key's fingerprint and a trusted signer rule.
 //     The zero Verdict is not verified, and KeyAlias is never proof: it is
 //     the name the document gave (P23 rulings 59 and 61).
-//   - The reasons are a closed list: no_key_id, unknown_key,
+//   - The reasons written are a closed list: no_key_id, unknown_key,
 //     unsupported_key, signature_mismatch, no_trust_root,
-//     certificate_untrusted, signer_not_trusted and bundle_unchecked.
+//     certificate_untrusted and signer_not_trusted. A stored verdict with
+//     any other reason, as a Sigstore bundle uploaded before SIG-04 (#2768)
+//     has, is not verified.
 //   - A Reader answers only for the caller in the context, and refuses a
 //     context without a decider.
 //   - A Reader shows a record only while the file at its subject's path
@@ -62,7 +64,8 @@
 // Implemented P23: the types, Verdict.Verified, Query, Reader and API
 // (FND-02, #2762); the filters by folder, file name, entity, document,
 // predicate, creator, provider, stage, verdict and time, Order, Match,
-// Document and Reader.Documents (EVD-04, #2772). The subject types release_bundle and application_version
+// Document and Reader.Documents (EVD-04, #2772); the reason of an unjudged
+// bundle removed (SIG-04, #2768). The subject types release_bundle and application_version
 // arrive with P24 and P25. Planned: the module's events (LIFE-01, #2780).
 //
 // # Testing

@@ -5,6 +5,7 @@ import (
 	"crypto"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,10 +24,19 @@ type Keys interface {
 	ByAlias(ctx context.Context, alias string) (accessapi.TrustedKey, crypto.PublicKey, error)
 }
 
-// Judge decides verdicts against the trusted keys. A nil Keys is a server
-// with no trusted keys: every keyid is unknown.
+// Judge decides verdicts against what the administrator trusts: the trusted
+// keys, and for a certificate-signed bundle the trust roots and the signer
+// rules. The zero Judge trusts nothing.
 type Judge struct {
+	// Keys are the trusted keys. Nil is a server with none: every keyid is
+	// unknown.
 	Keys Keys
+	// Roots are the trust roots of evidence.trusted_root_file. Nil is no
+	// file configured, which is recorded as its own reason: no bundle was
+	// checked, so none is called invalid.
+	Roots *attest.Roots
+	// Signers are the rules of evidence.trusted_signers.
+	Signers Signers
 }
 
 // rank orders the reasons by how far a signature came: the higher, the
@@ -102,12 +112,57 @@ func (j Judge) key(ctx context.Context, keyid string) (accessapi.TrustedKey, cry
 	return trusted, key, err //nolint:wrapcheck // the caller names what was asked
 }
 
-// Unchecked is the verdict of a Sigstore bundle, which nothing judges until
-// signer rules exist (SIG-04, #2768). alias is the bundle's key hint, empty
-// for one that carries a certificate.
-func Unchecked(alias string, at time.Time) evidenceapi.Verdict {
-	return evidenceapi.Verdict{
-		Signature: evidenceapi.SignatureUnchecked, KeyAlias: alias,
-		Reason: evidenceapi.ReasonBundleUnchecked, DecidedAt: at,
+// Bundle judges a Sigstore bundle. at is the time recorded as DecidedAt and
+// plays no part in the checks: a certificate is judged at its proven
+// signing time (attest.Roots.Verify).
+//
+// A bundle signed with a key is judged as an envelope whose one signature
+// names the bundle's hint: the hint is all such a bundle says of its key,
+// and the keyid inside its envelope is not read [I].
+//
+// A bundle with a certificate is verified only when the roots vouch for it
+// and a signer rule matches the identity in the certificate. Issuer, subject
+// and root digest are recorded whenever the certificate was verified, and
+// left empty otherwise: an unverified certificate proves nothing about its
+// signer.
+func (j Judge) Bundle(ctx context.Context, b attest.Bundle, at time.Time) (evidenceapi.Verdict, error) {
+	if hint := b.KeyHint(); hint != "" {
+		env := b.Envelope()
+		// A copy: the bundle keeps the envelope the client sent.
+		env.Signatures = slices.Clone(env.Signatures)
+		for i := range env.Signatures {
+			env.Signatures[i].KeyID = hint
+		}
+		return j.Envelope(ctx, env, at)
 	}
+	if j.Roots == nil {
+		return evidenceapi.Verdict{
+			Signature: evidenceapi.SignatureUnchecked, Reason: evidenceapi.ReasonNoTrustRoot, DecidedAt: at,
+		}, nil
+	}
+	signer, err := j.Roots.Verify(b)
+	switch {
+	case errors.Is(err, attest.ErrSignature):
+		return evidenceapi.Verdict{
+			Signature: evidenceapi.SignatureInvalid, Reason: evidenceapi.ReasonSignatureMismatch, DecidedAt: at,
+		}, nil
+	case err != nil:
+		// Verify has no other outcome than these two and a signer, so
+		// whatever else it may one day return is not trusted either.
+		return evidenceapi.Verdict{
+			Signature: evidenceapi.SignatureInvalid, Reason: evidenceapi.ReasonCertificateUntrusted, DecidedAt: at,
+		}, nil
+	}
+	v := evidenceapi.Verdict{
+		Signature:         evidenceapi.SignatureValid,
+		CertificateIssuer: signer.Issuer, CertificateSubject: signer.Subject, TrustRootDigest: signer.RootDigest,
+		DecidedAt: at,
+	}
+	rule, trusted := j.Signers.Match(signer.Issuer, signer.Subject)
+	if !trusted {
+		v.Reason = evidenceapi.ReasonSignerNotTrusted
+		return v, nil
+	}
+	v.SignerRule = rule
+	return v, nil
 }
