@@ -677,6 +677,9 @@
     ],
     "test/server/evidence": [
       "evidence_test.go",
+      "file_events_test.go",
+      "lifecycle_formats_test.go",
+      "lifecycle_test.go",
       "module_test.go",
       "prepare_test.go",
       "revoke_test.go",

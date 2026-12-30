@@ -89,7 +89,7 @@ func ID(repository, documentPath string) string {
 // Folder is where the evidence of one content of one subject is kept:
 // .evidence/<SHA-256 of the subject's path>/<the subject's SHA-256>.
 func Folder(subjectPath, subjectSHA256 string) string {
-	return path.Join(artifactsapi.EvidenceFolder, hexSHA256(subjectPath), subjectSHA256)
+	return path.Join(artifactsapi.EvidenceSubjectFolder(subjectPath), subjectSHA256)
 }
 
 // FileName is a document's file name: <slug>-<millis>-<8 hex>.json, the

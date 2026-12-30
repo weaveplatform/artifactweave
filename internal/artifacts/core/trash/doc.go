@@ -71,6 +71,17 @@
 //     removed it released, so no reference is released twice.
 //   - Nothing expires while the trash can is off, as 7.x's small garbage
 //     collection does not run then.
+//   - A trashed file's evidence, the entries below .evidence/<SHA-256 of
+//     its path> its delete made (same time and caller), is restored and
+//     purged with it and never in its own right (evidence.go, P23 LIFE-01):
+//     a restore brings it back in the file's own transaction, whatever the
+//     batch size, to the folder of the path the file returns to; a purge
+//     removes a file's entry and its evidence's in one transaction. Neither
+//     counts evidence apart from what Clean, Empty and PurgeExpired purged.
+//     A restore that names a path below .evidence is refused as a write
+//     there is, and evidence whose file is not in the trash can is purged
+//     with the selection that holds it. A repository with no .evidence
+//     entry or folder pays one read.
 //   - Walk yields exactly Below's nodes in Below's order, holding one store
 //     page and the answers for the current path's prefixes: before an
 //     entry's node it asks whether each prefix the path continues with a
@@ -116,7 +127,9 @@
 // the sidecars a format keeps with a file
 // (https://github.com/weaveplatform/artifactweave/issues/533). Moved here in
 // P9d, which narrowed the service's store to Store
-// (https://github.com/weaveplatform/artifactweave/issues/1088).
+// (https://github.com/weaveplatform/artifactweave/issues/1088). P23 LIFE-01
+// restores and purges a file's evidence with it
+// (https://github.com/weaveplatform/artifactweave/issues/2780).
 //
 // # Testing
 //
@@ -139,4 +152,9 @@
 //     the tree, and what a filter keeps of it.
 //   - TestUnitStoreFailures and TestUnitDefaultClock: every store failure
 //     surfaces, and a service with no clock uses the current time.
+//   - TestUnitRestoreTakesEvidence, TestUnitPurgeTakesEvidence and
+//     TestUnitCompanionsCostOneRead (evidence_test.go): a file's evidence
+//     restored and purged with it, of the right deletion, one file a
+//     batch, with every store failure; and the one read a repository
+//     without evidence pays.
 package trash

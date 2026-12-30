@@ -201,6 +201,12 @@ func TestUnitEvidenceGateRefusesClientWrites(t *testing.T) {
 			_, err := w.svc.Transfer(ctx, Transfer{From: at("held.txt"), To: at(".evidence"), IntoFolder: true})
 			return err
 		},
+		// An evidence file is copied with its subject and never by a
+		// request that names it: the copy would be evidence of nothing.
+		"copy from": func() error {
+			_, err := w.svc.Transfer(ctx, Transfer{From: at(".evidence/aa/doc.json"), To: Target{Repo: other, Path: "copies/doc.json"}})
+			return err
+		},
 		"move from": func() error {
 			_, err := w.svc.Transfer(ctx, Transfer{
 				From: at(".evidence/aa/doc.json"), To: Target{Repo: other, Path: "doc.json"}, Move: true,
@@ -259,11 +265,6 @@ func TestUnitEvidenceGateRefusesClientWrites(t *testing.T) {
 		t.Errorf("trash %v, %v", entries, err)
 	}
 
-	// A copy out reads the file and is no write of the folder.
-	res := w.transfer(Transfer{From: at(".evidence/aa/doc.json"), To: Target{Repo: other, Path: "copies/doc.json"}})
-	if res.Failed != 0 {
-		t.Errorf("copy out of the folder: %+v", res)
-	}
 	// One folder down, and in another case, the name is ordinary.
 	for _, p := range []string{"libs/.evidence/y", ".Evidence/y", ".evidencex"} {
 		if _, err := w.svc.Deploy(ctx, body(p)); err != nil {

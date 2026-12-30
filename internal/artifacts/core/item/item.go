@@ -1320,15 +1320,7 @@ func (s *Service) remove(
 		if err := hooks.Deleted(ctx, env, t.Repo, removed); err != nil {
 			return err //nolint:wrapcheck // the format's own error
 		}
-		for _, it := range res.Removed {
-			if it.Folder {
-				continue
-			}
-			if err := s.emitArtifact(ctx, artapi.ArtifactDeleted, it, nil, by, now); err != nil {
-				return err
-			}
-		}
-		if err := s.feedRemoved(ctx, res.Removed); err != nil {
+		if err := s.afterRemoval(ctx, t, res.Removed, trash, by, now); err != nil {
 			return err
 		}
 		if trash {

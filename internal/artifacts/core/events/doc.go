@@ -25,7 +25,12 @@
 // WithServerWrite/IsServerWrite, a write the server makes of its own (a
 // build-info document, a virtual registry's import, generated package
 // metadata), which no item write gate asks a worker about (HOOK-03). All
-// three exempt a write from the item gates.
+// three exempt a write from the item gates. A change of a file below a
+// repository's .evidence folder is published as
+// artifacts/api.EvidenceFileChanged and under no artifact or property topic
+// (evidence.go, P23 LIFE-01 #2780): EmitArtifact turns every such event
+// into that one, so no webhook or worker hears of a file no client
+// uploaded. One a federated member made publishes nothing.
 //
 // # Invariants
 //
@@ -46,7 +51,8 @@
 //
 // P11 EVT-02 producer support. Vendor envelopes/signatures remain in P19a.
 // P15 RB-04 adds the bundle-write marker (bundle.go). P17 HOOK-03 (#2258)
-// adds the server-write marker (server.go).
+// adds the server-write marker (server.go). P23 LIFE-01 (#2780) adds the
+// evidence file topic (evidence.go).
 //
 // # Testing
 //

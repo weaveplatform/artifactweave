@@ -108,3 +108,11 @@ func (e evidenceFiles) DeleteFolder(ctx context.Context, repository, path string
 	}
 	return e.items.DeleteEvidence(ctx, c, path, true) //nolint:wrapcheck // the item service names the item
 }
+
+func (e evidenceFiles) File(ctx context.Context, repository, path string) (artifactsapi.EvidenceFile, error) {
+	c, err := e.repository(ctx, repository)
+	if err != nil {
+		return artifactsapi.EvidenceFile{}, err
+	}
+	return e.items.EvidenceFileInfo(ctx, c, path) //nolint:wrapcheck // the item service names the item
+}

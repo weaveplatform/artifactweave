@@ -16,8 +16,11 @@
 //
 // # Outputs
 //
-// Slug and Category; ID; Folder, FileName and AttachmentPath. All are pure
-// functions.
+// Slug and Category; ID; Folder, FileName and AttachmentPath; and the
+// entity rule (entity.go): EntitiesFolder, EntityPath and EntityRepository,
+// where an entity's placeholder file is, Placed, whether a subject is at a
+// path its kind may have, and Scoped, the scope its repository grants it.
+// All are pure functions.
 //
 // # Invariants
 //
@@ -30,6 +33,10 @@
 //     content: a file already at the path is the same attachment.
 //   - An attachment's name is reduced to its last path segment before it
 //     is used in a path.
+//   - Evidence about an entity is indexed only at that entity's own
+//     placeholder path, and evidence about anything else never below
+//     EntitiesFolder: a copy between the two is a file and no record. A
+//     scope a record names holds only in that scope's entity repository.
 //
 // # References
 //
@@ -39,12 +46,13 @@
 //
 // # Status
 //
-// P23 EVD-01 (#2767): the rules for evidence about a file.
+// P23 EVD-01 (#2767): the rules for evidence about a file. LIFE-01
+// (#2780): the entity rule, which EVD-06 (#2774) creates entities by.
 //
 // # Testing
 //
 // register_test.go: TestUnitSlug and TestUnitCategory, the documented and
 // captured values and the general rule's edges; TestUnitID;
 // TestUnitPaths, the folder, the two file name forms and the attachment
-// path.
+// path. entity_test.go: TestUnitEntityRule.
 package register

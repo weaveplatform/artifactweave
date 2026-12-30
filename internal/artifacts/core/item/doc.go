@@ -163,6 +163,20 @@
 // overwritten content.
 // NAT-01 (#2775) adds DeployWithCompanion (companion.go), which stores a
 // published file and its companion in one transaction.
+// P23 LIFE-01 (#2780) makes a file's evidence its companion
+// (evidence_lifecycle.go): the files below .evidence/<SHA-256 of the
+// file's path>. A delete trashes or removes them with the file, under the
+// file's own trash time and caller; a copy writes those about the content
+// copied at the target's folder, and a move takes them all and leaves the
+// source's folder empty; RestoreEvidence is the trash can's way back. Each
+// runs in the file's transaction, asks no gate, hook or right of its own,
+// is in no count the operation reports, and publishes
+// artifacts/api.EvidenceFileChanged in place of any artifact or property
+// event (events.go, core/events). A repository whose root has no .evidence
+// folder pays one read and nothing else. A copy or move that names a path
+// below .evidence as its source is refused as a write there is. A
+// different file already at a companion's target is ErrConflict, and the
+// whole operation rolls back: evidence is never replaced.
 //
 // # Testing
 //
@@ -196,4 +210,11 @@
 //     copied and moved around the folder; and the port's writes, refusals,
 //     faults and subject lookups. TestUnitCurrentEvidenceDigests: files,
 //     folders, missing paths and a failing store.
+//   - evidence_lifecycle_test.go: TestUnitEvidenceFollowsDelete and
+//     TestUnitEvidenceFollowsTransfer, a file's evidence trashed, removed,
+//     copied and moved with it; TestUnitEvidenceFollowsOrNothingDoes, each
+//     store failure leaving file and evidence as they were;
+//     TestUnitCompanionsCostOneRead, the one read a repository without
+//     evidence pays; TestUnitRestoreEvidence, TestUnitEvidenceFileInfo and
+//     TestUnitEvidenceFileEventsOfAMember.
 package item

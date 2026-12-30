@@ -15,6 +15,7 @@ import (
 	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/events"
 	evidencegen "github.com/weaveplatform/artifactweave/internal/platform/gen/evidence"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 )
@@ -171,5 +172,43 @@ func TestUnitModuleServesWritesOnlyOverFiles(t *testing.T) {
 	withFiles.Access.TrustedKeys = nothingKeys{}
 	if m, err = New(withFiles); err != nil || m.HTTP().Service.Judge.Keys == nil {
 		t.Fatalf("the judge of a module with trusted keys has none: %v", err)
+	}
+}
+
+// heardBus records the subscriptions it is asked for.
+type heardBus struct {
+	subscribed []string
+	fail       error
+}
+
+func (b *heardBus) Subscribe(topic, consumer string, _ events.Handler) error {
+	b.subscribed = append(b.subscribed, topic+" as "+consumer)
+	return b.fail
+}
+
+// TestUnitModuleSubscribesOnlyOverFiles: the consumer of evidence file
+// events is registered where the module was given the evidence files,
+// under the name its position is stored by, and nowhere else: a module
+// without files has no record a file could lead.
+func TestUnitModuleSubscribesOnlyOverFiles(t *testing.T) {
+	base := Deps{Store: nothingStore{}, Repositories: nothingRepositories{}}
+	m, err := New(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bus := &heardBus{}
+	if err := m.Subscribe(bus); err != nil || len(bus.subscribed) != 0 {
+		t.Fatalf("a module without files subscribed %q, %v", bus.subscribed, err)
+	}
+	base.Files = nothingFiles{}
+	if m, err = New(base); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Subscribe(bus); err != nil || len(bus.subscribed) != 1 ||
+		bus.subscribed[0] != artifactsapi.EvidenceFileChanged+" as evidence.lifecycle" {
+		t.Fatalf("a module over files subscribed %q, %v", bus.subscribed, err)
+	}
+	if err := m.Subscribe(&heardBus{fail: errors.New("frozen")}); err == nil {
+		t.Fatal("a bus that refuses the subscription was not reported")
 	}
 }

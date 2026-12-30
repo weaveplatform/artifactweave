@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
@@ -217,11 +218,16 @@ func (s *Service) Restore(
 	permit func(rec model.TrashRecord, to string) bool,
 ) (int, error) {
 	from = strings.Trim(from, "/")
+	// Evidence returns with the file it is about and by no request of its
+	// own: one that names the folder is a client's write into it.
+	if artapi.IsEvidencePath(from) && item.ReservesEvidence(dst.Repo, false) {
+		return 0, item.EvidenceRefusal(dst.Repo) //nolint:wrapcheck // the item service's refusal is the answer
+	}
 	entries, err := s.Entries(ctx, repoKey, from)
 	if err != nil {
 		return 0, err
 	}
-	newest := Newest(entries)
+	newest := Newest(slices.DeleteFunc(entries, isEvidence))
 	if len(newest) == 0 {
 		return 0, ErrNothingTrashed
 	}
@@ -253,6 +259,10 @@ func (s *Service) Restore(
 			return 0, err //nolint:wrapcheck // the item service's refusal is the answer
 		}
 	}
+	evidence, err := s.holdsEvidence(ctx, repoKey)
+	if err != nil {
+		return 0, err
+	}
 	for chunk := range slices.Chunk(selected, s.batch()) {
 		err := s.Store.Tx(ctx, func(ctx context.Context) error {
 			if s.AuthorizeBatch != nil {
@@ -271,6 +281,15 @@ func (s *Service) Restore(
 				}
 				if err := s.Store.Trash().Delete(ctx, r.entry.ID); err != nil {
 					return fmt.Errorf("trash: drop restored entry %d: %w", r.entry.ID, err)
+				}
+				if !evidence {
+					continue
+				}
+				// In the file's own transaction, whatever the batch size: a
+				// restore that stops between two batches must leave no file
+				// back without its evidence.
+				if err := s.restoreEvidence(ctx, dst, r); err != nil {
+					return err
 				}
 			}
 			return nil
@@ -357,18 +376,26 @@ func (s *Service) Clean(ctx context.Context, repoKey, prefix string) (int, error
 	if err != nil {
 		return 0, err
 	}
-	return s.purge(ctx, entries)
+	evidence, err := s.holdsEvidence(ctx, repoKey)
+	if err != nil {
+		return 0, err
+	}
+	return s.purge(ctx, entries, evidence, false)
 }
 
 // Empty purges the whole trash can and returns how many entries it purged.
 func (s *Service) Empty(ctx context.Context) (int, error) {
 	total := 0
+	evidence, err := s.holdsEvidence(ctx, "")
+	if err != nil {
+		return 0, err
+	}
 	for {
 		entries, _, err := s.Store.Trash().List(ctx, "", "", kernel.Page{Limit: s.batch()})
 		if err != nil {
 			return total, fmt.Errorf("trash: list: %w", err)
 		}
-		n, err := s.purge(ctx, entries)
+		n, err := s.purge(ctx, entries, evidence, true)
 		total += n
 		// A batch that purged nothing was emptied concurrently; stop rather
 		// than spin on entries another pass is removing.
@@ -392,12 +419,16 @@ func (s *Service) PurgeExpired(ctx context.Context) (int, error) {
 	}
 	before := s.now().Add(-time.Duration(cfg.RetentionDays) * 24 * time.Hour)
 	total := 0
+	evidence, err := s.holdsEvidence(ctx, "")
+	if err != nil {
+		return 0, err
+	}
 	for {
 		entries, err := s.Store.Trash().Expired(ctx, before, s.batch())
 		if err != nil {
 			return total, fmt.Errorf("trash: expired: %w", err)
 		}
-		n, err := s.purge(ctx, entries)
+		n, err := s.purge(ctx, entries, evidence, true)
 		total += n
 		if err != nil || len(entries) < s.batch() || n == 0 {
 			return total, err
@@ -408,18 +439,33 @@ func (s *Service) PurgeExpired(ctx context.Context) (int, error) {
 // purge drops entries and releases the blob references their files held,
 // one transaction per batch. An entry already gone was purged concurrently;
 // its reference was released by whoever removed it, so it is skipped here.
-func (s *Service) purge(ctx context.Context, entries []model.TrashEntry) (int, error) {
+//
+// A file is purged in one transaction with the evidence its delete trashed
+// with it (together), so a batch may hold more entries than its size. With
+// pull, an evidence entry among entries brings its file along; evidence
+// says whether any evidence is trashed at all.
+func (s *Service) purge(ctx context.Context, entries []model.TrashEntry, evidence, pull bool) (int, error) {
+	groups, err := s.together(ctx, entries, evidence, pull)
+	if err != nil {
+		return 0, err
+	}
 	purged := 0
-	for chunk := range slices.Chunk(entries, s.batch()) {
+	for chunk := range slices.Chunk(groups, s.batch()) {
 		n := 0
 		err := s.Store.Tx(ctx, func(ctx context.Context) error {
 			if s.AuthorizeBatch != nil {
-				if err := s.AuthorizeBatch(ctx, chunk); err != nil {
+				// Asked about what leads each group: the right to purge a
+				// file covers the evidence that goes with it.
+				leads := make([]model.TrashEntry, 0, len(chunk))
+				for _, group := range chunk {
+					leads = append(leads, group[0])
+				}
+				if err := s.AuthorizeBatch(ctx, leads); err != nil {
 					return fmt.Errorf("trash: current purge authority: %w", err)
 				}
 			}
 			n = 0
-			for _, e := range chunk {
+			for _, e := range slices.Concat(chunk...) {
 				err := s.Store.Trash().Delete(ctx, e.ID)
 				if errors.Is(err, kernel.ErrNotFound) {
 					continue

@@ -15,7 +15,9 @@ import (
 
 // The properties of an evidence file. Subject is on attachments too.
 const (
-	Subject = "evidence.subject"
+	// Subject is also read by the artifacts module, which rewrites it when
+	// it takes a file's evidence to another path.
+	Subject = artifactsapi.EvidenceSubjectProperty
 	Record  = "evidence.record"
 	Verdict = "evidence.verdict"
 	// Revocation is written when the evidence is revoked and removed when

@@ -97,4 +97,17 @@
 // TestAccPrepareSignAndPost, TestAccPreparePreAuthenticationEncoding,
 // TestAccPrepareErrors, TestAccPrepareRefusesLaterPhases and
 // TestAccPrepareHidesUnreadable.
+//
+// lifecycle_test.go and lifecycle_formats_test.go (LIFE-01, #2780) add a
+// world with the event bus and the module's consumer on it, driven by the
+// test so that a read of the index follows every event, and a store that
+// fails the writes a test arms: TestAccEvidenceLifecycleCopyAndMove,
+// TestAccEvidenceLifecycleHiddenOnTransfer,
+// TestAccEvidenceLifecycleOverwrite, TestAccEvidenceLifecycleTrashRestore,
+// TestAccEvidenceLifecyclePurge, TestAccEvidenceLifecycleBatches,
+// TestAccEvidenceLifecycleRightsAndRollback and
+// TestAccEvidenceLifecycleCleanupAndRegistry, which runs a cleanup policy
+// through the retention module, a registry manifest delete, the CRAN
+// archive migration and a root delete. file_events_test.go's
+// TestAccEvidenceFileEvents reads every event the world published.
 package evidence

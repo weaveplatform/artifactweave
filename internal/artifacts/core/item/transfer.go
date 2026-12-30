@@ -122,9 +122,12 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 		if err := s.EdgeGate(ctx, t.From.Repo, t.From.Cached); err != nil {
 			return res, err
 		}
-		if err := s.EvidenceGate(ctx, t.From.Repo, t.From.Cached, t.From.Path); err != nil {
-			return res, err
-		}
+	}
+	// An evidence file is no source, of a copy either: it goes where its
+	// subject goes (carryEvidence), with the path of what it is about
+	// rewritten, and a copy made by hand would be evidence of nothing.
+	if err := s.EvidenceGate(ctx, t.From.Repo, t.From.Cached, t.From.Path); err != nil {
+		return res, err
 	}
 	// Only signing and distribution place content in a release bundles
 	// repository (decision 0023), and neither copies or moves, so the
@@ -612,6 +615,12 @@ func (s *Service) apply(ctx context.Context, t Transfer, steps []step, res *Tran
 	hooks, env := s.format(t.To.Repo.PackageType), s.env()
 	var applied []step
 	res.Files, res.Folders = 0, 0
+	// One read for the whole transfer: a source without an evidence folder
+	// has nothing to send along with any file.
+	holds, err := s.holdsEvidence(ctx, t.From.Repo, t.From.Cached)
+	if err != nil {
+		return err
+	}
 	for _, st := range steps {
 		props := st.props
 		if st.src.Folder {
@@ -676,9 +685,16 @@ func (s *Service) apply(ctx context.Context, t Transfer, steps []step, res *Tran
 			res.Files++
 		}
 		applied = append(applied, st)
+		// A move takes its evidence once the source is deleted, in
+		// removeSources.
+		if holds && !t.Move && carriesEvidence(t, st) {
+			if err := s.carryEvidence(ctx, t, st, false, now); err != nil {
+				return err
+			}
+		}
 	}
 	if t.Move {
-		return s.removeSources(ctx, t, applied)
+		return s.removeSources(ctx, t, applied, holds, now)
 	}
 	return nil
 }
@@ -826,7 +842,7 @@ func (s *Service) land(
 // removeSources deletes what a move transferred: each file (releasing the
 // reference the target now holds a new one of), then each moved folder left
 // empty, deepest first. Items that failed to move stay, with their folders.
-func (s *Service) removeSources(ctx context.Context, t Transfer, steps []step) error {
+func (s *Service) removeSources(ctx context.Context, t Transfer, steps []step, holds bool, now time.Time) error {
 	ctx = artifactevents.WithActor(ctx, t.By)
 	items := s.Store.Items()
 	hooks, env := s.format(t.From.Repo.PackageType), s.env()
@@ -857,6 +873,19 @@ func (s *Service) removeSources(ctx context.Context, t Transfer, steps []step) e
 			if _, err := s.Store.Blobs().Unref(ctx, sha, n); err != nil {
 				return fmt.Errorf("item: release blob %s: %w", sha, err)
 			}
+		}
+		if !holds || !carriesEvidence(t, st) {
+			continue
+		}
+		// After the source is deleted, as a delete does it and for its
+		// reason (removeEvidenceOf): the listing then holds every evidence
+		// file the source will ever have.
+		if err := s.carryEvidence(ctx, t, st, true, now); err != nil {
+			return err
+		}
+		source := Target{Repo: t.From.Repo, Cached: t.From.Cached}
+		if err := s.dropEvidence(ctx, source, artapi.EvidenceSubjectFolder(st.src.FullPath()), nil, now); err != nil {
+			return err
 		}
 	}
 	for _, f := range slices.Backward(folders) {

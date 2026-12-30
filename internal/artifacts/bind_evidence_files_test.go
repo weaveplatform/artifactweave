@@ -304,6 +304,12 @@ func TestUnitEvidenceFilesFeedAndEvents(t *testing.T) {
 		!slices.Equal(feed.got[0].Properties["evidence.verified"], []string{"true"}) {
 		t.Fatalf("the feed heard %+v of the property change", feed.got)
 	}
+	file, err := files.File(ctx, "libs", doc)
+	if err != nil || file.Repository != "libs" || file.Path != doc || file.SHA256 != sha256Hex("evidence") || file.Size != 8 ||
+		file.CreatedBy != "server" || file.Content != nil || !slices.Equal(file.Properties["evidence.verified"], []string{"true"}) ||
+		!slices.Equal(file.Properties["evidence.kind"], []string{"sbom"}) {
+		t.Fatalf("the port reads the file as %+v, %v", file, err)
+	}
 	feed.heard()
 	if err := files.Delete(ctx, "libs", doc); err != nil {
 		t.Fatal(err)
@@ -344,6 +350,7 @@ func TestUnitEvidenceFilesFeedAndEvents(t *testing.T) {
 			return files.Put(ctx, artifactsapi.EvidenceFile{Repository: "gone", Path: doc, Content: []byte("x")})
 		},
 		"open":           func() error { _, err := files.Open(ctx, "gone", doc); return err },
+		"file":           func() error { _, err := files.File(ctx, "gone", doc); return err },
 		"set properties": func() error { return files.SetProperties(ctx, "gone", doc, map[string][]string{"k": {"v"}}) },
 		"delete":         func() error { return files.Delete(ctx, "gone", doc) },
 		"delete folder":  func() error { return files.DeleteFolder(ctx, "gone", ".evidence") },

@@ -55,6 +55,15 @@ func (s *Service) emitPropertyChanges(ctx context.Context, it model.Item, before
 	if len(changed) == 0 {
 		return nil
 	}
+	if artifactevents.IsEvidenceFile(it) {
+		// A property of an evidence file is a fact of its record, such as
+		// a revocation a federated member applied: the index follows, and
+		// no property event names the file.
+		if err := artifactevents.EmitEvidenceChange(ctx, s.Store, it, at); err != nil {
+			return fmt.Errorf("item: stage evidence file event: %w", err)
+		}
+		return nil
+	}
 	repository, err := artifactevents.Repository(ctx, s.Store, it.RepoKey)
 	if err != nil {
 		return fmt.Errorf("item: capture property repository: %w", err)

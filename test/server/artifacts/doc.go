@@ -138,4 +138,8 @@
 // stored, the operations on a whole repository passing it over, and no
 // search or build operation finding it. Its files are stored through the
 // artifacts module's evidence files port, as the evidence module does.
+// P23 LIFE-01 (#2780) changes two of its statements: a copy that names a
+// path below the folder as its source is refused as a move is, and an
+// operation on a whole repository takes the evidence of the files it
+// touches with them and leaves the rest of the folder.
 package artifacts

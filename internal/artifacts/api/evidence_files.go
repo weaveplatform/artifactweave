@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"strings"
 
@@ -20,6 +22,25 @@ const EvidenceFolder = ".evidence"
 func IsEvidencePath(path string) bool {
 	path = strings.Trim(path, "/")
 	return path == EvidenceFolder || strings.HasPrefix(path, EvidenceFolder+"/")
+}
+
+// EvidenceSubjectProperty is the property of every evidence file that
+// names the path of the file it is about. A copy, move or restore that
+// takes evidence to another path rewrites it; the evidence module reads it
+// (its facts package) to rebuild a record.
+const EvidenceSubjectProperty = "evidence.subject"
+
+// EvidenceSubjectFolder is the folder that holds every evidence file about
+// the file at subjectPath, whatever content the file had when the evidence
+// was made: EvidenceFolder/<SHA-256 of the path>. It is found from the
+// path alone, which is how a delete, copy, move or restore of a file takes
+// its evidence along without reading what the evidence says. Below it is
+// one folder for each content of the subject, named by that content's
+// SHA-256. subjectPath is repository-relative without a leading slash, as
+// an item's full path is: the hash is of exactly these bytes.
+func EvidenceSubjectFolder(subjectPath string) string {
+	sum := sha256.Sum256([]byte(subjectPath))
+	return EvidenceFolder + "/" + hex.EncodeToString(sum[:])
 }
 
 // EvidenceSubject is a stored file evidence can be about, as
@@ -101,6 +122,12 @@ type EvidenceFiles interface {
 	// tells evidence of a file's present content from evidence of content
 	// since overwritten, for a page of records at a time.
 	CurrentDigests(ctx context.Context, repository string, paths []string) (map[string]string, error)
+	// File returns the evidence file at path with its SHA-256, size and
+	// properties, without content. It reads the store only. Nothing at
+	// path, a folder there, and a repository that is gone or holds no
+	// evidence are kernel.ErrNotFound: to the reader of an
+	// EvidenceFileEvent they all mean that the file is no longer there.
+	File(ctx context.Context, repository, path string) (EvidenceFile, error)
 	// Put creates the file f.Path of f.Repository, with the folders above
 	// it, from f.Content or from the stored content f.SHA256 names. It is
 	// kernel.ErrConflict when anything is at the path: evidence files are
