@@ -263,6 +263,11 @@ func (s *Service) Restore(
 	if err != nil {
 		return 0, err
 	}
+	if evidence {
+		if err := s.withStrays(ctx, repoKey, from, selected); err != nil {
+			return 0, err
+		}
+	}
 	for chunk := range slices.Chunk(selected, s.batch()) {
 		err := s.Store.Tx(ctx, func(ctx context.Context) error {
 			if s.AuthorizeBatch != nil {
@@ -306,6 +311,9 @@ func (s *Service) Restore(
 type restoration struct {
 	entry model.TrashEntry
 	path  string
+	// strays is, for a folder, the evidence about paths below it that its
+	// delete trashed without a file (withStrays).
+	strays []stray
 }
 
 // withSidecars places each of selected at its destination and adds, after
@@ -330,7 +338,7 @@ func (s *Service) withSidecars(
 	for _, e := range selected {
 		it := e.Record.Item
 		to := destination(it.FullPath(), from, dst.Path)
-		out = append(out, restoration{e, to})
+		out = append(out, restoration{entry: e, path: to})
 		if it.Folder {
 			continue
 		}
@@ -348,7 +356,7 @@ func (s *Service) withSidecars(
 				if !sc.Record.Item.Folder && sc.DeletedAt.Equal(e.DeletedAt) &&
 					sc.DeletedBy == e.DeletedBy {
 					have[it.RepoKey+"/"+p] = true
-					out = append(out, restoration{sc, beside[i]})
+					out = append(out, restoration{entry: sc, path: beside[i]})
 					break
 				}
 			}
@@ -370,7 +378,10 @@ func destination(original, from, to string) string {
 }
 
 // Clean purges every entry trashed from repoKey at or below prefix and
-// returns how many it purged.
+// returns how many it purged. With a prefix it also purges the trashed
+// evidence about a path at or below the prefix: a file's goes with the
+// file (together), and what a folder's delete trashed without a file
+// (stray) is named by no other entry, so no clean would ever reach it.
 func (s *Service) Clean(ctx context.Context, repoKey, prefix string) (int, error) {
 	entries, err := s.Entries(ctx, repoKey, prefix)
 	if err != nil {
@@ -379,6 +390,21 @@ func (s *Service) Clean(ctx context.Context, repoKey, prefix string) (int, error
 	evidence, err := s.holdsEvidence(ctx, repoKey)
 	if err != nil {
 		return 0, err
+	}
+	if below := strings.Trim(prefix, "/"); evidence && below != "" {
+		about, err := s.evidenceBelow(ctx, repoKey, below)
+		if err != nil {
+			return 0, err
+		}
+		listed := make(map[int64]bool, len(entries))
+		for _, e := range entries {
+			listed[e.ID] = true
+		}
+		for _, st := range about {
+			if !listed[st.entry.ID] {
+				entries = append(entries, st.entry)
+			}
+		}
 	}
 	return s.purge(ctx, entries, evidence, false)
 }

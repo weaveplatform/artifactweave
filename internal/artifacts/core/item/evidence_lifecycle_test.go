@@ -70,6 +70,13 @@ func (i probedItems) Get(ctx context.Context, k string, c bool, path string) (mo
 	return i.ItemStore.Get(ctx, k, c, path)
 }
 
+func (i probedItems) PropertyValuesBelow(ctx context.Context, k string, c bool, key, prefix string) ([]string, error) {
+	if err := i.p.hit("values", prefix); err != nil {
+		return nil, err
+	}
+	return i.ItemStore.PropertyValuesBelow(ctx, k, c, key, prefix)
+}
+
 func (i probedItems) Descendants(ctx context.Context, k string, c bool, path string, pg kernel.Page) ([]model.Item, string, error) {
 	i.p.read(path)
 	if err := i.p.hit("descendants", path); err != nil {

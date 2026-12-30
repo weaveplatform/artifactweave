@@ -259,6 +259,13 @@ type ItemStore interface {
 	// DockerPages reads the image layout a page at a time (docker_page.go).
 	DockerPages() DockerPageStore
 
+	// PropertyValuesBelow returns, sorted and distinct, the values of the
+	// property key on the items of (repoKey, cached) that are the path
+	// prefix or lie below it by whole segments: "app/1" finds "app/1" and
+	// "app/1/x", never "app/10". An empty prefix finds every value. It is
+	// how a folder's delete finds the evidence that names a file below it
+	// when that file is gone (P23 LIFE-01c).
+	PropertyValuesBelow(ctx context.Context, repoKey string, cached bool, key, prefix string) ([]string, error)
 	// Properties returns the item's properties (empty when it has none). This
 	// and the other property and statistics methods return kernel.ErrNotFound
 	// for a missing item. A key given with no values is not stored.

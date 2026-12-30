@@ -118,4 +118,11 @@
 // plan and units; TestAccEvidenceArchiveHidden, the archive searches, a
 // run's units and the restore selections; and TestAccEvidenceArchiveExpiry,
 // the cold collector's sweep.
+//
+// docker_test.go (LIFE-01c, #2782) pushes images as a registry client
+// does: TestAccEvidenceDockerTagOverwrite, at Tag Retention 1 and 2;
+// TestAccEvidenceDockerTagRetention, a moved tag folder and a digest
+// folder that was already there; TestAccEvidenceDockerTagDeletedAfterOverwrite,
+// another layer set and a list replaced by an image, with a restore and a
+// clean; and TestAccEvidenceDockerTagPrefix.
 package evidence

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -906,3 +907,44 @@ func (i items) PutStats(ctx context.Context, id int64, st model.ItemStats) error
 		return err
 	})
 }
+
+// PropertyValuesBelow reads through item_properties_value. The values are
+// compared as a byte range, which both engines order alike (SQLite's
+// default collation and PostgreSQL's "C" on the column): everything below
+// prefix starts with prefix and "/", and "0" is the byte after "/".
+// PostgreSQL indexes the first valuePrefixLen characters only, so there
+// each comparison names that expression too, with equality allowed where
+// cutting can make two values equal, and the whole values decide.
+func (i items) PropertyValuesBelow(
+	ctx context.Context, repoKey string, cached bool, key, prefix string,
+) ([]string, error) {
+	q := "SELECT DISTINCT p.value FROM item_properties p JOIN items i ON i.id = p.item_id" +
+		" WHERE p.key = ? AND i.repo_key = ? AND i.cached = ?"
+	args := []any{key, repoKey, cached}
+	if prefix != "" {
+		low, high := prefix+"/", prefix+"0"
+		q += " AND (p.value = ? OR (p.value >= ? AND p.value < ?))"
+		args = append(args, prefix, low, high)
+		if i.s.Dialect().Name == "postgres" {
+			n := strconv.Itoa(valuePrefixLen)
+			q += " AND (left(p.value, " + n + ") = left(?, " + n + ") OR (left(p.value, " + n +
+				") >= left(?, " + n + ") AND left(p.value, " + n + ") <= left(?, " + n + ")))"
+			args = append(args, prefix, low, high)
+		}
+	}
+	var out []string
+	err := i.s.Rows(ctx, "property values below "+prefix, q+" ORDER BY p.value", args, func(rs *sql.Rows) error {
+		var v string
+		if err := rs.Scan(&v); err != nil {
+			return err //nolint:wrapcheck // wrapped by Rows
+		}
+		out = append(out, v)
+		return nil
+	})
+	return out, err
+}
+
+// valuePrefixLen is the number of characters of a property value the
+// PostgreSQL baseline indexes (item_properties_value); it must match that
+// migration and aql's constant of the same name.
+const valuePrefixLen = 255

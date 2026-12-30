@@ -33,6 +33,7 @@ func runContent(t *testing.T, newStore Factory) {
 	t.Run("ItemStats", func(t *testing.T) { testItemStats(t, newStore(t).Items()) })
 	t.Run("ItemSearch", func(t *testing.T) { testItemSearch(t, newStore(t)) })
 	t.Run("LongPropertyValues", func(t *testing.T) { testLongPropertyValues(t, newStore(t)) })
+	t.Run("PropertyValuesBelow", func(t *testing.T) { testPropertyValuesBelow(t, newStore(t)) })
 	t.Run("LongPropertyKeys", func(t *testing.T) { testLongPropertyKeys(t, newStore(t)) })
 	t.Run("Trash", func(t *testing.T) { testTrash(t, newStore(t).Trash()) })
 	t.Run("TrashByPath", func(t *testing.T) { testTrashByPath(t, newStore(t).Trash()) })

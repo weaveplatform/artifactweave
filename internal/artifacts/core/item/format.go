@@ -144,7 +144,10 @@ func (s *Service) derive(ctx context.Context, d format.Derived) (model.Item, err
 }
 
 // underive removes a file a format derived, in ctx's transaction or one of
-// its own, with no hook and no trash, and releases its content.
+// its own, with no hook and no trash, and releases its content. The
+// file's evidence goes with it, for good as the file does: Nix removes a
+// file a client uploaded this way, and nothing would ever name the
+// evidence left about it.
 func (s *Service) underive(ctx context.Context, c repo.Config, cached bool, p string) error {
 	full := strings.Trim(p, "/")
 	err := s.Store.Tx(ctx, func(ctx context.Context) error {
@@ -174,7 +177,7 @@ func (s *Service) underive(ctx context.Context, c repo.Config, cached bool, p st
 				return fmt.Errorf("item: release blob %s: %w", sha, err)
 			}
 		}
-		return nil
+		return s.removeEvidenceOf(ctx, Target{Repo: c, Cached: cached}, res.Removed, nil, nil, s.now())
 	})
 	if err != nil {
 		return err //nolint:wrapcheck // the transaction returns ours

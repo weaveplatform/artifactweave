@@ -233,3 +233,60 @@ func wideText(n int) string {
 	}
 	return b.String()
 }
+
+// testPropertyValuesBelow finds a key's values by path prefix: whole
+// segments only, one repository and cache at a time, each value once, and
+// values that differ only past the prefix PostgreSQL indexes.
+func testPropertyValuesBelow(t *testing.T, st port.Store) {
+	ctx := context.Background()
+	s := st.Items()
+	// Two values alike for their first 300 characters, so the indexed
+	// prefix cannot tell them apart and the whole value must.
+	deep := "app/1/" + LongText(300)
+	set := []struct {
+		repo, name string
+		cached     bool
+		props      model.Properties
+	}{
+		{"r", "a", false, model.Properties{"subject": {"app/1"}, "other": {"app/1/else"}}},
+		{"r", "b", false, model.Properties{"subject": {"app/1/x.jar", "app/10/x.jar"}}},
+		{"r", "c", false, model.Properties{"subject": {"app/1/x.jar"}}},
+		{"r", "d", false, model.Properties{"subject": {"app/1-x", "app/1.x", "app/1", "app/2/y"}}},
+		{"r", "e", false, model.Properties{"subject": {deep + "/a", deep + "/b", deep + "0"}}},
+		{"r", "f", true, model.Properties{"subject": {"app/1/cached"}}},
+		{"q", "a", false, model.Properties{"subject": {"app/1/elsewhere"}}},
+	}
+	for n, f := range set {
+		it := fileItem(f.repo, f.name, n+1)
+		it.Cached = f.cached
+		it = storekit.Get[model.Item](t)(s.Put(ctx, it))
+		storekit.Must(t, s.SetProperties(ctx, it.ID, f.props, storekit.At(1)))
+	}
+	values := storekit.Get[[]string](t)
+	for _, c := range []struct {
+		name, repo, prefix string
+		cached             bool
+		want               []string
+	}{
+		{"a folder", "r", "app/1", false, []string{"app/1", "app/1/x.jar", deep + "/a", deep + "/b", deep + "0"}},
+		{"a sibling with the same start", "r", "app/10", false, []string{"app/10/x.jar"}},
+		{"the parent", "r", "app", false, []string{
+			"app/1", "app/1-x", "app/1.x", "app/1/x.jar", deep + "/a", deep + "/b", deep + "0",
+			"app/10/x.jar", "app/2/y",
+		}},
+		{"past the indexed prefix", "r", deep, false, []string{deep + "/a", deep + "/b"}},
+		{"one value", "r", deep + "/b", false, []string{deep + "/b"}},
+		{"every value", "r", "", false, []string{
+			"app/1", "app/1-x", "app/1.x", "app/1/x.jar", deep + "/a", deep + "/b", deep + "0",
+			"app/10/x.jar", "app/2/y",
+		}},
+		{"the cache", "r", "app", true, []string{"app/1/cached"}},
+		{"another repository", "q", "app/1", false, []string{"app/1/elsewhere"}},
+		{"nothing", "r", "app/3", false, nil},
+		{"no such repository", "none", "", false, nil},
+	} {
+		got := values(s.PropertyValuesBelow(ctx, c.repo, c.cached, "subject", c.prefix))
+		slices.Sort(c.want)
+		storekit.Same(t, c.name, c.want, got)
+	}
+}

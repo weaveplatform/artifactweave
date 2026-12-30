@@ -3,6 +3,7 @@ package trash
 import (
 	"context"
 	"fmt"
+	"path"
 	"strings"
 
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -180,6 +181,112 @@ func (s *Service) restoreEvidence(ctx context.Context, dst Destination, r restor
 		if err := s.Store.Trash().Delete(ctx, c.ID); err != nil {
 			return fmt.Errorf("trash: drop restored entry %d: %w", c.ID, err)
 		}
+	}
+	// A folder's strays land as evidence about the same path below the
+	// place the folder returned to.
+	for _, st := range r.strays {
+		subject := r.path + strings.TrimPrefix(st.subject, r.entry.Record.Item.FullPath())
+		from, to := artapi.EvidenceSubjectFolder(st.subject), artapi.EvidenceSubjectFolder(subject)
+		t := item.Target{Repo: dst.Repo, Path: to + strings.TrimPrefix(st.entry.Record.Item.FullPath(), from)}
+		if err := s.Items.RestoreEvidence(ctx, t, st.entry.Record, subject); err != nil {
+			return err //nolint:wrapcheck // the item service's typed errors
+		}
+		if err := s.Store.Trash().Delete(ctx, st.entry.ID); err != nil {
+			return fmt.Errorf("trash: drop restored entry %d: %w", st.entry.ID, err)
+		}
+	}
+	return nil
+}
+
+// stray is a trashed evidence file whose subject no delete trashed with
+// it: the delete of a folder takes the evidence that names a path below
+// it whether or not a file is there (item.Target.KeepEvidence tells why
+// one may not be). subject is the path it is about.
+type stray struct {
+	entry   model.TrashEntry
+	subject string
+}
+
+// evidenceBelow returns the trashed evidence files of repoKey that are
+// about a path at or below prefix, each with that path. As in subjectOf,
+// the path is the one the file's own property names and must hash to the
+// folder the file lies in.
+//
+// It reads every trashed evidence file of the repository: an entry's
+// properties are not indexed, and its own path holds only a digest of the
+// path it is about.
+func (s *Service) evidenceBelow(ctx context.Context, repoKey, prefix string) ([]stray, error) {
+	var out []stray
+	page := kernel.Page{Limit: kernel.MaxLimit}
+	for {
+		batch, next, err := s.Store.Trash().List(ctx, repoKey, artapi.EvidenceFolder, page)
+		if err != nil {
+			return nil, fmt.Errorf("trash: list %s/%s: %w", repoKey, artapi.EvidenceFolder, err)
+		}
+		for _, e := range batch {
+			it := e.Record.Item
+			named := e.Record.Properties[artapi.EvidenceSubjectProperty]
+			if it.Folder || len(named) != 1 ||
+				!strings.HasPrefix(it.FullPath(), artapi.EvidenceSubjectFolder(named[0])+"/") {
+				continue
+			}
+			if prefix == "" || named[0] == prefix || strings.HasPrefix(named[0], prefix+"/") {
+				out = append(out, stray{e, named[0]})
+			}
+		}
+		if next == "" {
+			return out, nil
+		}
+		page.After = next
+	}
+}
+
+// withStrays gives each restored folder among selected the stray evidence
+// its delete trashed: evidence about a path below the folder that has no
+// trashed file of that delete to return with. A stray joins the deepest
+// selected folder at or above the path it is about, and only when one
+// delete trashed both, so of two deletes of a folder a restore returns
+// the evidence of the one whose folder it restores, and a path gets the
+// strays of one delete at most. Evidence about a path in the repository's
+// root has no folder entry to join and stays in the trash can.
+func (s *Service) withStrays(ctx context.Context, repoKey, from string, selected []restoration) error {
+	folders, files := map[string]int{}, map[string]model.TrashEntry{}
+	for i, r := range selected {
+		if r.entry.Record.Item.Folder {
+			folders[r.entry.Record.Item.FullPath()] = i
+		} else {
+			files[r.entry.Record.Item.FullPath()] = r.entry
+		}
+	}
+	if len(folders) == 0 {
+		return nil
+	}
+	found, err := s.evidenceBelow(ctx, repoKey, from)
+	if err != nil {
+		return err
+	}
+	for _, st := range found {
+		if file, ok := files[st.subject]; ok && sameDelete(file, st.entry) {
+			continue
+		}
+		at, ok := -1, false
+		for p := st.subject; p != "." && p != "/" && p != ""; p = path.Dir(p) {
+			if at, ok = folders[p]; ok {
+				break
+			}
+		}
+		if !ok || !sameDelete(selected[at].entry, st.entry) {
+			continue
+		}
+		// A file of the same delete that the restore did not select, a
+		// newer entry of its path having been, keeps its evidence.
+		if _, kept, err := s.subjectOf(ctx, st.entry); err != nil || kept {
+			if err != nil {
+				return err
+			}
+			continue
+		}
+		selected[at].strays = append(selected[at].strays, st)
 	}
 	return nil
 }

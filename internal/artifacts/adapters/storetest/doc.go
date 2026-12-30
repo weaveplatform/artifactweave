@@ -51,7 +51,9 @@
 //     ItemProperties, RepositoryRoot, ItemStats, ItemSearch, ItemsByFullPath
 //     (a folder's descendants in full path byte order, the storage file
 //     list's, #1409),
-//     LongPropertyValues, LongPropertyKeys, Trash, TrashByPath (the trash
+//     LongPropertyValues, PropertyValuesBelow (a key's values by path
+//     prefix, whole segments, past the prefix PostgreSQL indexes; P23
+//     LIFE-01c), LongPropertyKeys, Trash, TrashByPath (the trash
 //     can's tree in path byte order, #1409), Packages, GitLFSLocks,
 //     BowerRegistrations, UploadDigests, RemoteCache, RemoteCacheFences, RemoteCacheAtomic,
 //     RemoteCacheEvict, RemoteCacheConcurrent, RemoteCacheUsage,

@@ -179,6 +179,9 @@ func (s *Service) replace(
 			if err := s.adoptTwin(ctx, items, p, folder, old.Actual.SHA256); err != nil {
 				return err
 			}
+			if err := s.shareEvidence(ctx, items, p, folder, to); err != nil {
+				return err
+			}
 		}
 	}
 	var tags, orphans []string
@@ -188,17 +191,22 @@ func (s *Service) replace(
 			return err
 		}
 	}
-	if _, err := items.Purge(ctx, item.Target{Repo: p.Repo, Path: dir}); err != nil {
+	// An overwrite of each file the tag held, not their deletion: the
+	// evidence about them stays, hidden, and shows again if the same image
+	// returns to the tag (P23 decision 62). A delete of the tag takes it.
+	if _, err := items.Purge(ctx, item.Target{Repo: p.Repo, Path: dir, KeepEvidence: true}); err != nil {
 		return fmt.Errorf("registry: replace %s: %w", dir, err)
 	}
 	return removeFolders(ctx, items, p.Owner, slices.Concat(tags, orphans))
 }
 
 // keep moves a tag folder to the digest folder to, keeping its times and
-// properties, as Tag Retention keeps a previous version.
+// properties, as Tag Retention keeps a previous version. The retained
+// version takes a copy of the evidence of its files, and the tag keeps
+// its own for the push that brings the same image back (KeepEvidence).
 func (s *Service) keep(ctx context.Context, items *item.Service, p Push, dir, to string) error {
 	res, err := items.Transfer(ctx, item.Transfer{
-		From: item.Target{Repo: p.Repo, Path: dir},
+		From: item.Target{Repo: p.Repo, Path: dir, KeepEvidence: true},
 		To:   item.Target{Repo: p.Repo, Path: to},
 		Move: true, FailFast: true, By: p.By,
 	})

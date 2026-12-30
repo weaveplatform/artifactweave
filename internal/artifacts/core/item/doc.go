@@ -187,6 +187,18 @@
 // to, after the file and before the hot references are taken. Evidence is
 // in neither's result, limit, rights, gates or format hooks, no selection
 // names its records, and an evidence file is refused as a unit of its own.
+// P23 LIFE-01c (#2782) adds three rules. Target.KeepEvidence makes a
+// removal one half of an overwrite: a delete, a purge and a move's source
+// that set it leave the evidence where it is, and the move gives what it
+// moved a copy of the evidence of its content (the registry's push to an
+// existing tag, with and without Tag Retention; ShareEvidence copies it
+// to a retained version that was not moved). A delete or a move of a
+// folder takes the evidence that names a path at or below the folder
+// though no file is there (removeEvidenceBelow, moveEvidenceBelow), found
+// by ItemStore.PropertyValuesBelow on the evidence files' subject property
+// and only in a repository that has an evidence folder; a move takes it
+// only when the whole folder went. And underive removes a file's evidence
+// with the file, for good.
 //
 // # Testing
 //
@@ -235,4 +247,9 @@
 //     TestUnitArchivedEvidenceIsHidden, the restore selections;
 //     TestUnitArchiveWithoutEvidenceCostsOneRead and
 //     TestUnitArchiveCompanionEdges.
+//   - evidence_overwrite_test.go: TestAccUnderiveRemovesEvidence;
+//     TestUnitKeepEvidence, a removal that is half of an overwrite;
+//     TestUnitFolderDeleteTakesEvidenceBelow and
+//     TestUnitFolderMoveTakesEvidenceBelow, evidence about paths that hold
+//     no file, by whole path segments; TestUnitShareEvidence.
 package item

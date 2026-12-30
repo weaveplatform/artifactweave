@@ -82,6 +82,16 @@
 //     there is, and evidence whose file is not in the trash can is purged
 //     with the selection that holds it. A repository with no .evidence
 //     entry or folder pays one read.
+//   - A folder's delete also trashes the evidence about paths below it
+//     that hold no file (P23 LIFE-01c, #2782), with the folder's time and
+//     caller. A restore of that folder brings it back with the folder,
+//     about the same path below the place the folder lands (withStrays):
+//     of two deletes, the evidence of the one whose folder is restored.
+//     A clean of a path purges the trashed evidence about every path at
+//     or below it, which no other entry it selects names. Evidence about
+//     a path in the repository's root has no folder entry to return with
+//     and waits for a clean, an emptying or its expiry. Both read every
+//     trashed evidence entry of the repository, and only when it has one.
 //   - Walk yields exactly Below's nodes in Below's order, holding one store
 //     page and the answers for the current path's prefixes: before an
 //     entry's node it asks whether each prefix the path continues with a
@@ -157,4 +167,7 @@
 //     restored and purged with it, of the right deletion, one file a
 //     batch, with every store failure; and the one read a repository
 //     without evidence pays.
+//   - TestUnitRestoreTakesStrays and TestUnitCleanTakesStrays
+//     (stray_test.go): evidence a folder's delete trashed without a file,
+//     restored with the folder and purged with a clean of it.
 package trash

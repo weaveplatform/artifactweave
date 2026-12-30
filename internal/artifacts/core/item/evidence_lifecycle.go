@@ -57,13 +57,56 @@ type trashing struct {
 // The evidence asks nothing of its own. The right to delete the subject
 // covers it, no format hook or worker hears of it, and it is in no count
 // the delete reports.
+//
+// below, when set, is the folder the delete named ("" for the whole
+// repository), and the evidence that names a path at or below it goes as
+// well, whether or not a file is there (removeEvidenceBelow).
 func (s *Service) removeEvidenceOf(
-	ctx context.Context, t Target, subjects []model.Item, keep *trashing, at time.Time,
+	ctx context.Context, t Target, subjects []model.Item, below *string, keep *trashing, at time.Time,
 ) error {
+	if t.KeepEvidence {
+		return nil
+	}
 	holds, err := s.holdsEvidence(ctx, t.Repo, t.Cached)
 	if err != nil || !holds {
 		return err
 	}
+	if err := s.dropEvidenceOf(ctx, t, subjects, keep, at); err != nil || below == nil {
+		return err
+	}
+	return s.removeEvidenceBelow(ctx, t, *below, keep, at)
+}
+
+// removeEvidenceBelow removes the evidence in t's repository that names a
+// path at or below folder, found by what each evidence file says it is
+// about and not by the files a delete removed. An overwrite hides a
+// file's evidence and keeps it (decision 62), and a push to a Docker tag
+// need not write the paths the image before it had: other layers, or
+// manifest.json where list.manifest.json was. Evidence of those files
+// names nothing a later delete of the tag would list, and without this
+// it would stay for good, about a path that is gone.
+//
+// A property anybody may set decides nothing here that the delete did not:
+// the value names a path below folder, and the folder removed is the
+// server's own for that path, which goes with the path whoever named it.
+func (s *Service) removeEvidenceBelow(ctx context.Context, t Target, folder string, keep *trashing, at time.Time) error {
+	subjects, err := s.Store.Items().PropertyValuesBelow(
+		ctx, t.Repo.Key, t.Cached, artapi.EvidenceSubjectProperty, folder)
+	if err != nil {
+		return fmt.Errorf("item: evidence below %s:%s: %w", t.Repo.Key, folder, err)
+	}
+	for _, subject := range subjects {
+		if err := s.dropEvidence(ctx, t, artapi.EvidenceSubjectFolder(subject), keep, at); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// dropEvidenceOf removes the evidence of each file among subjects.
+func (s *Service) dropEvidenceOf(
+	ctx context.Context, t Target, subjects []model.Item, keep *trashing, at time.Time,
+) error {
 	for _, subject := range subjects {
 		if subject.Folder || InEvidenceFolder(t.Repo, t.Cached, subject) {
 			continue
@@ -150,9 +193,20 @@ func (s *Service) dropEvidence(ctx context.Context, t Target, folder string, kee
 // The target format, the transfer gate and the caller's permissions are
 // not asked: each was asked about the subject.
 func (s *Service) carryEvidence(ctx context.Context, t Transfer, st step, all bool, now time.Time) error {
-	from, to := artapi.EvidenceSubjectFolder(st.src.FullPath()), artapi.EvidenceSubjectFolder(st.dst)
-	if !all {
-		from, to = from+"/"+st.src.Actual.SHA256, to+"/"+st.src.Actual.SHA256
+	sha := st.src.Actual.SHA256
+	if all {
+		sha = ""
+	}
+	return s.carryEvidenceOf(ctx, t, st.src.FullPath(), st.dst, sha, now)
+}
+
+// carryEvidenceOf is carryEvidence by path: the evidence about subject in
+// t's source lands as evidence about target in t's target, all of it or,
+// with sha, only that of the content with that SHA-256.
+func (s *Service) carryEvidenceOf(ctx context.Context, t Transfer, subject, target, sha string, now time.Time) error {
+	from, to := artapi.EvidenceSubjectFolder(subject), artapi.EvidenceSubjectFolder(target)
+	if sha != "" {
+		from, to = from+"/"+sha, to+"/"+sha
 	}
 	listed, err := s.affected(ctx, t.From, from)
 	if errors.Is(err, kernel.ErrNotFound) {
@@ -170,8 +224,8 @@ func (s *Service) carryEvidence(ctx context.Context, t Transfer, st step, all bo
 			return fmt.Errorf("item: properties of %s: %w", it.FullPath(), err)
 		}
 		rec := model.TrashRecord{Item: it, Properties: props}
-		target := Target{Repo: t.To.Repo, Path: to + strings.TrimPrefix(it.FullPath(), from)}
-		written, err := s.writeEvidence(ctx, target, rec, st.dst, now)
+		dst := Target{Repo: t.To.Repo, Path: to + strings.TrimPrefix(it.FullPath(), from)}
+		written, err := s.writeEvidence(ctx, dst, rec, target, now)
 		if err != nil {
 			return err
 		}
@@ -288,7 +342,9 @@ func carriesEvidence(t Transfer, st step) bool {
 // provenance file can be a subject in its own right. trash says the delete
 // kept trash entries, which the evidence then gets under the same time and
 // caller.
-func (s *Service) afterRemoval(ctx context.Context, t Target, removed []model.Item, trash bool, by string, now time.Time) error {
+func (s *Service) afterRemoval(
+	ctx context.Context, t Target, removed []model.Item, below *string, trash bool, by string, now time.Time,
+) error {
 	for _, it := range removed {
 		if it.Folder {
 			continue
@@ -304,5 +360,110 @@ func (s *Service) afterRemoval(ctx context.Context, t Target, removed []model.It
 	if trash {
 		keep = &trashing{at: now, by: by}
 	}
-	return s.removeEvidenceOf(ctx, t, removed, keep, now)
+	return s.removeEvidenceOf(ctx, t, removed, below, keep, now)
+}
+
+// folderNamed returns full when a delete or a move of it names a folder,
+// the repository's root included: removed is what the path held, the item
+// at full first. Evidence about paths below a folder goes with the folder
+// (removeEvidenceBelow); a file takes its own alone.
+func folderNamed(full string, removed []model.Item) *string {
+	if full != "" && (len(removed) == 0 || !removed[0].Folder) {
+		return nil
+	}
+	return &full
+}
+
+// moveEvidenceBelow takes, after a move of a folder, the evidence that
+// names a path below the folder and that no moved file took with it:
+// evidence of files an overwrite elsewhere left behind
+// (removeEvidenceBelow). It lands as evidence about the same path below
+// the folder's target.
+//
+// It acts only when the whole folder went. Items that failed to move stay
+// with their folder, and what names a path there stays with them; a move
+// that translates between layouts plans no folder and a move of a whole
+// repository none either, so neither has one place for such a path to go,
+// and both leave it at the source.
+func (s *Service) moveEvidenceBelow(ctx context.Context, t Transfer, steps []step, now time.Time) error {
+	from := strings.Trim(t.From.Path, "/")
+	if t.From.KeepEvidence || len(steps) == 0 || from == "" {
+		return nil
+	}
+	root := steps[0]
+	if !root.src.Folder || root.src.FullPath() != from {
+		return nil
+	}
+	_, err := s.Store.Items().Get(ctx, t.From.Repo.Key, t.From.Cached, from)
+	switch {
+	case err == nil:
+		return nil
+	case !errors.Is(err, kernel.ErrNotFound):
+		return fmt.Errorf("item: get %s: %w", from, err)
+	}
+	subjects, err := s.Store.Items().PropertyValuesBelow(
+		ctx, t.From.Repo.Key, t.From.Cached, artapi.EvidenceSubjectProperty, from)
+	if err != nil {
+		return fmt.Errorf("item: evidence below %s:%s: %w", t.From.Repo.Key, from, err)
+	}
+	source := Target{Repo: t.From.Repo, Cached: t.From.Cached}
+	for _, subject := range subjects {
+		if err := s.carryEvidenceOf(ctx, t, subject, root.dst+strings.TrimPrefix(subject, from), "", now); err != nil {
+			return err
+		}
+		if err := s.dropEvidence(ctx, source, artapi.EvidenceSubjectFolder(subject), nil, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ShareEvidence copies the evidence of each file below the folder from of
+// c to the file at the same place below the folder to, when that file has
+// the same content, in ctx's transaction or one of its own. It is for two
+// folders that hold one image: Docker's Tag Retention keeps a tag's
+// previous manifest in a digest folder that a push by digest had already
+// made, so no move carries the tag's evidence there. Evidence already at
+// the target is kept, and the source keeps its own.
+func (s *Service) ShareEvidence(ctx context.Context, c repo.Config, from, to string) error {
+	from, to = strings.Trim(from, "/"), strings.Trim(to, "/")
+	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+		holds, err := s.holdsEvidence(ctx, c, false)
+		if err != nil || !holds {
+			return err
+		}
+		source := Target{Repo: c, Path: from}
+		listed, err := s.affected(ctx, source, from)
+		if errors.Is(err, kernel.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		now := s.now()
+		for _, it := range listed {
+			if it.Folder {
+				continue
+			}
+			target := to + strings.TrimPrefix(it.FullPath(), from)
+			twin, err := s.Store.Items().Get(ctx, c.Key, false, target)
+			switch {
+			case errors.Is(err, kernel.ErrNotFound):
+				continue
+			case err != nil:
+				return fmt.Errorf("item: get %s: %w", target, err)
+			case twin.Folder || twin.Actual.SHA256 != it.Actual.SHA256:
+				continue
+			}
+			t := Transfer{From: source, To: Target{Repo: c}}
+			if err := s.carryEvidenceOf(ctx, t, it.FullPath(), target, it.Actual.SHA256, now); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err //nolint:wrapcheck // the transaction returns ours
+	}
+	return nil
 }

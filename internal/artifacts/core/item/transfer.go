@@ -877,6 +877,14 @@ func (s *Service) removeSources(ctx context.Context, t Transfer, steps []step, h
 		if !holds || !carriesEvidence(t, st) {
 			continue
 		}
+		if t.From.KeepEvidence {
+			// The source's evidence stays for the content that may return
+			// to its path; what moved takes a copy of its own.
+			if err := s.carryEvidence(ctx, t, st, false, now); err != nil {
+				return err
+			}
+			continue
+		}
 		// After the source is deleted, as a delete does it and for its
 		// reason (removeEvidenceOf): the listing then holds every evidence
 		// file the source will ever have.
@@ -911,7 +919,13 @@ func (s *Service) removeSources(ctx context.Context, t Transfer, steps []step, h
 	}
 	// A move reaches a federated source's members as the deletes it made
 	// there (decision 0022); the landing was reported as it happened.
-	return s.feedRemoved(ctx, removed)
+	if err := s.feedRemoved(ctx, removed); err != nil {
+		return err
+	}
+	if !holds {
+		return nil
+	}
+	return s.moveEvidenceBelow(ctx, t, steps, now)
 }
 
 // moveFile is Env.Move: a move of the file at from to to within c, as
