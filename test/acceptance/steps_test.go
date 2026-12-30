@@ -124,6 +124,9 @@ type world struct {
 	// outbound is the scenario's allow-listed host for workers' axios, nil
 	// unless a step starts it; its origin is {outbound}.
 	outbound *outboundServer
+	// evidenceSigning signs the scenario's Sigstore bundles, nil unless a step
+	// started a registry that trusts it.
+	evidenceSigning *evidenceSigning
 	// webhooks is the scenario's webhook receiver, nil unless a step starts
 	// it; its origin is {receiver}.
 	webhooks *webhookReceiver

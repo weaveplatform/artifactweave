@@ -137,4 +137,9 @@
 // subject's copy, move, delete and restore, a push over a Docker tag, also
 // across a gap longer than the retention window, and the members' change
 // counts at rest.
+//
+// P23 LIFE-03 (#2785) adds TestAccFederatedEvidenceJFrogCLI: the pinned jf
+// creates evidence on one of two members and reads and verifies it on the
+// other, on both databases. It runs with the distribution scenarios, whose
+// job installs the CLI.
 package peers

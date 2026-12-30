@@ -439,7 +439,8 @@ jobs:
     env: &peer-selection
       PEER_RESTORE_TESTS: '^TestAcc(FederatedRestore|FederatedClone|AccessFederationRestore)(SQLite|Postgres)$'
       # Peer[A-Z] keeps the Peers* harness and diagnostics scenarios in acceptance-peers.
-      PEER_DISTRIBUTION_TESTS: '^TestAcc(Peer[A-Z]|Distribution|ReleaseBundle|BundleItems|WebhookRelease)'
+      # FederatedEvidenceJFrogCLI needs the JFrog CLI, which only the distribution job installs.
+      PEER_DISTRIBUTION_TESTS: '^TestAcc(Peer[A-Z]|Distribution|ReleaseBundle|BundleItems|WebhookRelease|FederatedEvidenceJFrogCLI)'
     runs-on: ubuntu-latest
     # The Go suite has its own timeout. Leave time for compilation and
     # artifact uploads around that test budget.
