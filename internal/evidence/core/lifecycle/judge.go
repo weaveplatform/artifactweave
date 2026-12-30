@@ -8,6 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
+	"slices"
+	"strings"
 	"time"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -160,13 +163,14 @@ type parsed struct {
 // the claimed type and id and the statement's digest exactly that type and
 // id; elsewhere a claim to be an entity's is refused and the statement's
 // digest must be the SHA-256 the folder is named for (register.Placed and
-// register.Names, the rules a create is held to).
+// register.Names, the rules a create is held to). The rest of what a create
+// takes from the statement must be what it says too (described).
 func (j Judger) claim(ctx context.Context, f artifactsapi.EvidenceFile) (claimed, error) {
 	c, err := facts.ClaimOf(f.Repository, f.Path, f.SHA256, f.Size, f.Properties)
 	if err != nil {
 		return claimed{}, err //nolint:wrapcheck // names the property
 	}
-	if !register.Placed(c.Subject) {
+	if !register.Placed(c.Subject) || !filed(c) {
 		return claimed{}, fmt.Errorf("%w: its subject is not at the place its type names", kernel.ErrInvalid)
 	}
 	if c.Subject.Type == evidenceapi.SubjectEntity && c.Subject.SHA256 != register.EntityDigest(c.Subject.EntityID) {
@@ -187,7 +191,56 @@ func (j Judger) claim(ctx context.Context, f artifactsapi.EvidenceFile) (claimed
 	if !register.Names(c.Subject, statement.Subject[0].Digest) {
 		return claimed{}, fmt.Errorf("%w: its statement is not about its subject", kernel.ErrInvalid)
 	}
+	if err := described(c, statement); err != nil {
+		return claimed{}, err
+	}
 	return claimed{record: c, doc: doc}, nil
+}
+
+// filed reports whether e's document lies in the folder of the subject it
+// names. A deletion finds evidence by its folder, so a document that named
+// another subject would be shown for a file it does not go with.
+func filed(e evidenceapi.Evidence) bool {
+	return path.Dir(e.Path) == register.Folder(e.Subject.Path, e.Subject.SHA256)
+}
+
+// described refuses a claim that does not say of the document what its
+// statement does: the predicate type with the slug and category that follow
+// from it, the stage, and each attachment the statement names. Readers show
+// these beside the verdict, so a member could otherwise pass a verified
+// document off as one of another kind.
+//
+// An attachment is not tested when the statement names none, since a create
+// takes one the signer said nothing of (service.attachment). The creator,
+// the time and the provider are in no statement: they stay the member's
+// word.
+func described(c evidenceapi.Evidence, st attest.Statement) error {
+	slug := register.Slug(st.PredicateType)
+	if c.PredicateType != st.PredicateType || c.PredicateSlug != slug || c.PredicateCategory != register.Category(slug) ||
+		c.Stage != st.Stage {
+		return fmt.Errorf("%w: its predicate type or stage is not its statement's", kernel.ErrInvalid)
+	}
+	if len(st.Attachments) == 0 {
+		return nil
+	}
+	for _, a := range c.Attachments {
+		if !slices.ContainsFunc(st.Attachments, func(named attest.AttachmentRef) bool {
+			return strings.EqualFold(named.SHA256, a.SHA256) && named.Type == a.Type && (named.Name == "" || named.Name == a.Name)
+		}) {
+			return fmt.Errorf("%w: its statement does not name its attachment", kernel.ErrInvalid)
+		}
+	}
+	return nil
+}
+
+// alike reports whether a and b, records of one document, say the same of
+// it in what described tests.
+func alike(a, b evidenceapi.Evidence) bool {
+	return a.PredicateType == b.PredicateType && a.PredicateSlug == b.PredicateSlug &&
+		a.PredicateCategory == b.PredicateCategory && a.Stage == b.Stage &&
+		slices.EqualFunc(a.Attachments, b.Attachments, func(x, y evidenceapi.Attachment) bool {
+			return x.SHA256 == y.SHA256 && x.Name == y.Name && x.Type == y.Type
+		})
 }
 
 // claimed is a document with what it claims, found to be about its subject.

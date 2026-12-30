@@ -246,7 +246,7 @@ func evidence() evidenceapi.Evidence {
 	e := evidenceapi.Evidence{
 		Subject: evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, SHA256: subjectSHA},
 		Name:    docName, SHA256: docSHA, Size: 321,
-		PredicateType: "https://cyclonedx.org/bom/v1.4", PredicateSlug: "bom", PredicateCategory: "Workflow",
+		PredicateType: "https://slsa.dev/provenance/v1", PredicateSlug: "slsa-provenance", PredicateCategory: "Workflow",
 		ProviderID: "scanner", Stage: "PROD", CreatedAt: created, CreatedBy: "alice",
 		Attachments: []evidenceapi.Attachment{{Name: "report.pdf", SHA256: attSHA, Type: "application/pdf"}},
 		Verdict: evidenceapi.Verdict{

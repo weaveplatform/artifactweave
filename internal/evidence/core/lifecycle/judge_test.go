@@ -84,14 +84,24 @@ func newBench(t *testing.T) *bench {
 	return b
 }
 
-// statement is a signed statement's payload about the digest given.
+// statement is a signed statement's payload about the digest given, which
+// says of the document what evidence() claims.
 func statement(digest map[string]string) []byte {
-	raw, _ := json.Marshal(map[string]any{
+	return statementWith(digest, map[string]any{})
+}
+
+// statementWith is statement with the members of change in place of its own.
+func statementWith(digest map[string]string, change map[string]any) []byte {
+	members := map[string]any{
 		"_type":         "https://in-toto.io/Statement/v1",
 		"subject":       []map[string]any{{"digest": digest}},
-		"predicateType": "https://cyclonedx.org/bom/v1.4",
+		"predicateType": "https://slsa.dev/provenance/v1",
 		"predicate":     map[string]any{},
-	})
+		"stage":         "PROD",
+		"attachments":   []map[string]any{{"name": "report.pdf", "sha256": attSHA, "type": "application/pdf"}},
+	}
+	maps.Copy(members, change)
+	raw, _ := json.Marshal(members)
 	return raw
 }
 
@@ -223,6 +233,17 @@ func TestUnitJudgeJobOutcomes(t *testing.T) {
 		want.Verdict = trusted()
 		b.wantRecord(want)
 	})
+	t.Run("an attachment the statement says nothing of", func(t *testing.T) {
+		// A create accepts it, so the members must.
+		b := newBench(t)
+		e := b.received(evidence(), b.envelope(statementWith(file, map[string]any{"attachments": []map[string]any{}}), "signer"))
+		if err := b.run(e); err != nil {
+			t.Fatal(err)
+		}
+		want := e
+		want.Verdict = trusted()
+		b.wantRecord(want)
+	})
 	t.Run("an entity", func(t *testing.T) {
 		b := newBench(t)
 		e := b.received(checkout(), b.envelope(statement(map[string]string{"service": "checkout"}), "signer"))
@@ -297,6 +318,25 @@ func TestUnitJudgeJobOutcomes(t *testing.T) {
 			"an entity whose statement names it and a file": {checkout(), func(b *bench) []byte {
 				return b.envelope(statement(map[string]string{"service": "checkout", "sha256": register.EntityDigest("checkout")}), "signer")
 			}, nil},
+			"a predicate type the statement does not have": {evidence(), func(b *bench) []byte {
+				return b.envelope(statementWith(file, map[string]any{"predicateType": "https://cyclonedx.org/bom/v1.4"}), "signer")
+			}, nil},
+			"a slug that is not the predicate type's": {func() evidenceapi.Evidence {
+				e := evidence()
+				e.PredicateSlug = "approval"
+				return e
+			}(), func(b *bench) []byte { return b.envelope(statement(file), "signer") }, nil},
+			"a stage the statement does not have": {evidence(), func(b *bench) []byte {
+				return b.envelope(statementWith(file, map[string]any{"stage": "DEV"}), "signer")
+			}, nil},
+			"an attachment the statement does not name": {evidence(), func(b *bench) []byte {
+				return b.envelope(statementWith(file, map[string]any{
+					"attachments": []map[string]any{{"name": "report.pdf", "sha256": subjectSHA, "type": "application/pdf"}},
+				}), "signer")
+			}, nil},
+			"another subject than its folder's": {evidence(), func(b *bench) []byte {
+				return b.envelope(statement(file), "signer")
+			}, func(f *artifactsapi.EvidenceFile) { f.Properties[facts.Subject] = []string{"org/other.jar"} }},
 			"properties that do not parse": {evidence(), func(b *bench) []byte {
 				return b.envelope(statement(file), "signer")
 			}, func(f *artifactsapi.EvidenceFile) { f.Properties[facts.Record] = []string{"{not json"} }},
@@ -601,6 +641,28 @@ func TestUnitEvidenceUnjudged(t *testing.T) {
 		scoped := same
 		scoped.Subject.Project = ""
 		b.wantRecord(scoped)
+	})
+	t.Run("a claim that describes the document otherwise", func(t *testing.T) {
+		for name, change := range map[string]func(e *evidenceapi.Evidence){
+			"predicate type": func(e *evidenceapi.Evidence) { e.PredicateType = "https://example.test/approval/v1" },
+			"slug":           func(e *evidenceapi.Evidence) { e.PredicateSlug = "approval" },
+			"category":       func(e *evidenceapi.Evidence) { e.PredicateCategory = "" },
+			"stage":          func(e *evidenceapi.Evidence) { e.Stage = "DEV" },
+			"attachment":     func(e *evidenceapi.Evidence) { e.Attachments = nil },
+		} {
+			b := newBench(t)
+			e := evidence()
+			hold(t, b.world, e)
+			copied := at(e, "releases-local", "final/app.jar")
+			change(&copied)
+			unjudged(b.world, copied)
+			b.reconcile(copied)
+			// The verdict held is of the document as it was signed; the
+			// judge reads that again and compares.
+			if _, ok := b.record(copied.ID); ok || len(b.files.sets) != 0 || len(b.q.asked) != 1 {
+				t.Errorf("%s: took the held verdict, or asked %+v", name, b.q.asked)
+			}
+		}
 	})
 	t.Run("nothing to take a verdict from", func(t *testing.T) {
 		b := newBench(t)

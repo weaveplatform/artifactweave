@@ -223,8 +223,8 @@ func reactivated(have evidenceapi.Evidence, f artifactsapi.EvidenceFile) bool {
 //   - A file with no record property either is not this server's evidence,
 //     a remote repository's cached file for one: nothing is done.
 //   - Properties that do not parse: logged, nothing is done.
-//   - A subject that is not what the properties name (register.Placed): no
-//     record.
+//   - A subject that is not what the properties name (register.Placed), or
+//     whose folder the document is not in: no record.
 //   - A record this member holds of the same document about the same
 //     content: its verdict is written to the file and the record created
 //     (ruling R17: the copy of evidence decides nothing again, on whichever
@@ -232,6 +232,8 @@ func reactivated(have evidenceapi.Evidence, f artifactsapi.EvidenceFile) bool {
 //     member checked, so the new place is tested against that record's type
 //     and entity, not only against the sender's claim: an entity's digest
 //     is its id's alone, and a second type's folder would fit it as well.
+//     A claim that describes the document otherwise than that record does
+//     (alike) takes nothing from it: the judge reads the document.
 //   - Otherwise the judge is asked (JudgeKind), in this transaction, so
 //     the request is made exactly when the event is acknowledged.
 //
@@ -249,14 +251,14 @@ func (r Reconciler) unjudged(ctx context.Context, f artifactsapi.EvidenceFile) e
 			"repository", repository, "path", path, "error", err)
 		return nil
 	}
-	if !register.Placed(claim.Subject) {
+	if !register.Placed(claim.Subject) || !filed(claim) {
 		return r.drop(ctx, id)
 	}
 	held, ok, err := r.held(ctx, claim)
 	if err != nil {
 		return err
 	}
-	if !ok {
+	if !ok || !alike(held, claim) {
 		if err := r.dropOther(ctx, id, f.SHA256); err != nil {
 			return err
 		}
