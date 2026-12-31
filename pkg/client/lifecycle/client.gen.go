@@ -1744,7 +1744,7 @@ type ReceivedBundleVersionList struct {
 
 // ReleaseBundleSourceItem One release bundle version named as a source; all its files are sources.
 type ReleaseBundleSourceItem struct {
-	// Project Optional within this object. The project of the source release bundle, as the JFrog CLI names `project_key`. Read when `project_key` is omitted.
+	// Project Optional within this object. The project of the source release bundle, under the member name `jf` sends in place of `project_key`. Read when `project_key` is omitted.
 	Project *string `json:"project,omitempty"`
 
 	// ProjectKey Optional within this object. The project of the source release bundle. The default project when omitted.

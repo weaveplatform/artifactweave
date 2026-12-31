@@ -5645,7 +5645,7 @@ components:
       description: One release bundle version named as a source; all its files are sources.
       properties:
         project:
-          description: Optional within this object. The project of the source release bundle, as the JFrog CLI names `project_key`. Read when `project_key` is omitted.
+          description: Optional within this object. The project of the source release bundle, under the member name `jf` sends in place of `project_key`. Read when `project_key` is omitted.
           type: string
         project_key:
           description: Optional within this object. The project of the source release bundle. The default project when omitted.
