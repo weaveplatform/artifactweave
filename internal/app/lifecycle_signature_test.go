@@ -158,7 +158,7 @@ func TestAccDefaultLifecycleKeyCreatedOnce(t *testing.T) {
 			if err := json.Unmarshal(rec.Body.Bytes(), &listed); err != nil {
 				t.Fatalf("decode %s: %v", rec.Body, err)
 			}
-			if len(listed) != 1 || listed[0].PairName != model.DefaultKeyName || listed[0].PairType != "RSA" ||
+			if len(listed) != 1 || listed[0].PairName != model.DefaultKeyName || listed[0].PairType != "GPG" ||
 				listed[0].Alias != model.DefaultKeyName || listed[0].PublicKey != stored.PublicKey {
 				t.Fatalf("key pairs = %+v", listed)
 			}

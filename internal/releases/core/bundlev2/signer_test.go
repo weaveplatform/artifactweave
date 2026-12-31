@@ -286,9 +286,10 @@ func (f failingEnsurer) EnsureKeypair(context.Context, accessapi.Keypair) (acces
 
 // TestUnitBundleV2SealWithDefaultPair: with no key name the pair
 // default-lifecycle-key signs. Resolve and Seal create nothing, so a Seal
-// without the pair is 404; Prepare creates it once, as an RSA 2048 pair the
-// key pair API would accept, and reuses it. Prepare refuses a context that
-// carries a transaction before it reads anything.
+// without the pair is 404; Prepare creates it once, as a GPG pair the
+// key pair API would accept, holding an RSA 2048 key that never expires, and
+// reuses it. Prepare refuses a context that carries a transaction before it
+// reads anything.
 func TestUnitBundleV2SealWithDefaultPair(t *testing.T) {
 	w := newWorld(t)
 	ctx := t.Context()
@@ -334,20 +335,21 @@ func TestUnitBundleV2SealWithDefaultPair(t *testing.T) {
 		t.Fatalf("Prepare left %d key pairs, want one", len(all))
 	}
 	pair := all[0]
-	if pair.Name != model.DefaultKeyName || pair.Alias != model.DefaultKeyName || pair.Type != accessapi.KeypairRSA || pair.Passphrase != "" {
+	if pair.Name != model.DefaultKeyName || pair.Alias != model.DefaultKeyName || pair.Type != accessapi.KeypairGPG || pair.Passphrase != "" {
 		t.Fatalf("the default pair is %q, alias %q, type %q", pair.Name, pair.Alias, pair.Type)
 	}
-	must(t, keymaterial.CheckPair(keymaterial.RSA, pair.PrivateKey, pair.PublicKey, ""))
-	key, err := keymaterial.RSAPrivateKey(pair.PrivateKey, "")
+	must(t, keymaterial.CheckPair(keymaterial.GPG, pair.PrivateKey, pair.PublicKey, ""))
+	ring, err := openpgp.ReadArmoredKeyRing(strings.NewReader(pair.PublicKey))
 	must(t, err)
-	if key.N.BitLen() != 2048 {
-		t.Fatalf("the default pair is RSA %d, want 2048", key.N.BitLen())
+	if len(ring) != 1 || ring[0].PrivateKey != nil || len(ring[0].Subkeys) != 0 {
+		t.Fatalf("the default public key is not one public key without subkeys: %d keys", len(ring))
 	}
-	if block, _ := pem.Decode([]byte(pair.PrivateKey)); block == nil || block.Type != "PRIVATE KEY" {
-		t.Fatal("the default pair's private key is not PKCS#8 PEM")
-	}
-	if block, _ := pem.Decode([]byte(pair.PublicKey)); block == nil || block.Type != "PUBLIC KEY" {
-		t.Fatal("the default pair's public key is not PKIX PEM")
+	bits, err := ring[0].PrimaryKey.BitLength()
+	must(t, err)
+	self, _ := ring[0].PrimarySelfSignature()
+	if ring[0].PrimaryKey.PubKeyAlgo != packet.PubKeyAlgoRSA || bits != 2048 || self == nil || self.KeyLifetimeSecs != nil {
+		t.Fatalf("the default pair has algorithm %d, %d bits, self-signature %+v; want RSA 2048 without expiry",
+			ring[0].PrimaryKey.PubKeyAlgo, bits, self)
 	}
 
 	if name, err := w.signer.Prepare(ctx, ""); err != nil || name != model.DefaultKeyName {
@@ -362,8 +364,8 @@ func TestUnitBundleV2SealWithDefaultPair(t *testing.T) {
 	if keyID != model.DefaultKeyName || env.keyID != model.DefaultKeyName {
 		t.Fatalf("keyid = %q, envelope keyid = %q", keyID, env.keyID)
 	}
-	sum := sha256.Sum256(pae(env.payload))
-	must(t, rsa.VerifyPKCS1v15(&key.PublicKey, crypto.SHA256, sum[:], env.sig))
+	_, err = openpgp.CheckArmoredDetachedSignature(ring, bytes.NewReader(pae(env.payload)), bytes.NewReader(env.sig), nil)
+	must(t, err)
 }
 
 func wantRefusal(t *testing.T, what string, err error, status int, text string) {

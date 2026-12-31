@@ -1,22 +1,24 @@
 package bundlev2
 
 import (
+	"bytes"
 	"context"
 	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
-	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/ProtonMail/go-crypto/openpgp"
+	"github.com/ProtonMail/go-crypto/openpgp/armor"
+	"github.com/ProtonMail/go-crypto/openpgp/packet"
 	"github.com/secure-systems-lab/go-securesystemslib/dsse"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
@@ -27,8 +29,8 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/releases/core/signing"
 )
 
-// defaultKeyBits is the size of the default pair (ruling R4): the size of
-// the pair the captured signature was made with.
+// defaultKeyBits is the size of the RSA key inside the default pair (ruling
+// R4), as captured.
 const defaultKeyBits = 2048
 
 // errPrepareInTx refuses a Prepare that would create the default pair
@@ -130,21 +132,42 @@ func (s Signer) createDefault(ctx context.Context) (accessapi.Keypair, error) {
 	return stored, nil
 }
 
-// newDefaultPair generates the default pair: RSA, PKCS#8 and PKIX PEM, the
-// forms keymaterial.CheckPair accepts for an uploaded pair.
+// newDefaultPair generates the default pair as JFrog makes its own: an
+// OpenPGP key, RSA, that never expires and has no passphrase. The encryption
+// subkey the library adds is left out, since the pair only signs.
 func newDefaultPair() (accessapi.Keypair, error) {
-	key, err := rsa.GenerateKey(rand.Reader, defaultKeyBits)
+	e, err := openpgp.NewEntity(model.DefaultKeyName, "", "", &packet.Config{
+		Algorithm: packet.PubKeyAlgoRSA, RSABits: defaultKeyBits,
+	})
 	if err != nil {
 		return accessapi.Keypair{}, fmt.Errorf("generate the key pair %s: %w", model.DefaultKeyName, err)
 	}
-	// Neither encoding can fail for a key GenerateKey returned.
-	private, _ := x509.MarshalPKCS8PrivateKey(key)
-	public, _ := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	e.Subkeys = nil
+	private, err := armoured(openpgp.PrivateKeyType, func(w io.Writer) error { return e.SerializePrivateWithoutSigning(w, nil) })
+	if err != nil {
+		return accessapi.Keypair{}, err
+	}
+	public, err := armoured(openpgp.PublicKeyType, e.Serialize)
+	if err != nil {
+		return accessapi.Keypair{}, err
+	}
 	return accessapi.Keypair{
-		Name: model.DefaultKeyName, Type: accessapi.KeypairRSA, Alias: model.DefaultKeyName,
-		PublicKey:  string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: public})),
-		PrivateKey: string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: private})),
+		Name: model.DefaultKeyName, Type: accessapi.KeypairGPG, Alias: model.DefaultKeyName,
+		PublicKey: public, PrivateKey: private,
 	}, nil
+}
+
+// armoured is what write writes, as an armoured block of blockType.
+func armoured(blockType string, write func(io.Writer) error) (string, error) {
+	var out bytes.Buffer
+	w, err := armor.Encode(&out, blockType, nil)
+	if err == nil {
+		err = errors.Join(write(w), w.Close())
+	}
+	if err != nil {
+		return "", fmt.Errorf("write the key pair %s: %w", model.DefaultKeyName, err)
+	}
+	return out.String(), nil
 }
 
 // usable refuses a pair that cannot sign a release bundle: one that is

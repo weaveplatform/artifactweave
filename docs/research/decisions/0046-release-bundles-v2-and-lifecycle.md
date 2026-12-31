@@ -79,9 +79,9 @@ that names only v1's `release-bundles` grants nothing on v2 (R31).
 
 A version is signed with a key pair of `/artifactory/api/security/keypair`, named by the
 header `X-JFrog-Signing-Key-Name`. With no header the pair `default-lifecycle-key` is used,
-and created on first use as RSA 2048 (R4). An RSA pair signs the DSSE pre-authentication
-encoding with RSASSA-PKCS1-v1_5 and SHA-256; a GPG pair signs the same bytes with an
-ASCII-armoured detached signature.
+and created on first use as a GPG pair with an RSA 2048 key and no expiry (R4). An RSA pair
+signs the DSSE pre-authentication encoding with RSASSA-PKCS1-v1_5 and SHA-256; a GPG pair
+signs the same bytes with an ASCII-armoured detached signature.
 
 ### v1 and v2 share nothing
 
@@ -138,7 +138,7 @@ words.
 | R1 | Captured behaviour (research 47) is followed as seen, over documented pages; documented pages over client source. Client-only calls that `jf` or Terraform make are built: `release_bundle/existence`, `DELETE promotion/records/{name}/{version}/{created}`, properties through the storage API on `release-bundle.json.evd`, the signing header on promote and finalize. |
 | R2 | Stage order is not enforced. Repeat promotion to one stage adds a record. `release_status` is `RELEASED` only while the current stage is the lifecycle's release stage. |
 | R3 | Creating a version writes no evidence file; each promotion writes one `promotion-<created millis>.json` (captured). Distribution evidence is documented only: **[I]**. |
-| R4 | With no signing header the key pair `default-lifecycle-key` is used, and created on first use as RSA 2048 (name captured; type **[I]**). An RSA pair signs the DSSE pre-authentication encoding with RSASSA-PKCS1-v1_5 and SHA-256 (verified from a capture). A GPG pair signs the same bytes with an ASCII-armoured detached signature, base64 in `sig` (documented). v2 never reads the v1 `bundle_signing_keys`. |
+| R4 | With no signing header the key pair `default-lifecycle-key` is used, and created on first use as a GPG pair with an RSA 2048 key and no expiry (captured). An RSA pair signs the DSSE pre-authentication encoding with RSASSA-PKCS1-v1_5 and SHA-256 (verified from a capture). A GPG pair signs the same bytes with an ASCII-armoured detached signature, base64 in `sig` (documented). v2 never reads the v1 `bundle_signing_keys`. |
 | R5 | Mirror the contract, not its bugs: an empty or incomplete cleanup `searchCriteria` answers 400 **[I]**, not JFrog's 500. |
 | R6 | Version status words: `DRAFT`, `COMPLETED`, `FAILED` (captured), `STARTED` while work is in progress and `DELETING` during an asynchronous delete (documented). A failed create leaves a FAILED version that answers 409 to a new create until it is deleted **[I]**. |
 | R7 | A file a promotion placed is protected on every path that could remove or replace it: client delete and deploy, move, cleanup policies, archive policies and trash operations skip it and report it (the client answers 409 with the captured text; a policy run records it as skipped **[I]**). Deleting the promotion, rolling it back or deleting the version lifts the protection. Deleting a whole repository is allowed and removes its promoted files **[I]**. |
