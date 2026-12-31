@@ -134,6 +134,54 @@ func TestUnitEdgeGateAdmits(t *testing.T) {
 	}
 }
 
+// On an edge the gate lets a client's write into a release bundle v2
+// storing repository through, local or federated, so the answer is the
+// repository's own: its format's for a write, the storing gate's 400 for a
+// delete, not the edge's 403. The exemption is by package type and key
+// together: a generic repository under such a key and a releasebundles
+// repository under another are read-only like any other.
+func TestUnitEdgeGateExemptsStoringRepositories(t *testing.T) {
+	ctx := t.Context()
+	w := newWorld(t)
+	w.svc.EdgeRole = true
+	for _, c := range []repo.Config{
+		{Key: "release-bundles-v2", Class: repo.Local, PackageType: repo.ReleaseBundles},
+		{Key: "p-release-bundles-v2", Class: repo.Federated, PackageType: repo.ReleaseBundles},
+	} {
+		c = w.addRepo(c)
+		if err := w.svc.EdgeGate(ctx, c, false); err != nil {
+			t.Fatalf("the gate on %s: %v", c.Key, err)
+		}
+		// The world's service has no releasebundles format, so what the
+		// gate lets through lands: the format's refusal is its own test's.
+		it, err := w.svc.Deploy(ctx, Deploy{Target: Target{Repo: c, Path: "app/1/a.txt"}, Body: strings.NewReader("a")})
+		if err != nil {
+			t.Fatalf("deploy into %s: %v", c.Key, err)
+		}
+		if err := w.svc.Annotate(ctx, c, it, model.Properties{"k": {"v"}}, nil); err != nil {
+			t.Fatalf("annotate in %s: %v", c.Key, err)
+		}
+		_, err = w.svc.Delete(ctx, Target{Repo: c, Path: "app/1/a.txt"}, "alice")
+		var rejected *format.RejectionError
+		if !errors.As(err, &rejected) || rejected.Status != http.StatusBadRequest ||
+			rejected.Message != "Undeploy of path: '"+c.Key+"/app/1/a.txt' was canceled: "+
+				"Forbidden to delete artifacts from Release Bundles repository "+c.Key+"/app/1/a.txt" {
+			t.Fatalf("delete from %s: %v", c.Key, err)
+		}
+		if _, ok := w.get(c, "app/1/a.txt"); !ok {
+			t.Fatalf("the refused delete removed the file of %s", c.Key)
+		}
+	}
+	for _, c := range []repo.Config{
+		{Key: "x-release-bundles-v2", Class: repo.Local, PackageType: repo.Generic},
+		{Key: "other-bundles", Class: repo.Local, PackageType: repo.ReleaseBundles},
+	} {
+		c = w.addRepo(c)
+		_, err := w.svc.Deploy(ctx, Deploy{Target: Target{Repo: c, Path: "a.txt"}, Body: strings.NewReader("a")})
+		wantEdgeRefusal(t, "deploy into "+c.Key, c.Key, err)
+	}
+}
+
 // A Smart Remote's cache fill passes the gate on an edge.
 func TestUnitEdgeGateAdmitsRemoteCache(t *testing.T) {
 	w, u := remoteWorld(t)

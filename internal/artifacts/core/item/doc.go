@@ -155,6 +155,12 @@
 // P15 DIST-02 (#2094) adds EdgeGate (edge.go): on an edge a client's write
 // into a local or federated repository other than artifactory-edge-uploads
 // is a 403.
+// P24 FND-03 (#2835) adds the release bundle v2 storing repositories
+// (storing.go): the 400s captured from 7.x against release-bundles-v2,
+// which the releasebundles format and Transfer answer with, and
+// StoringGate, which refuses a client's delete there before any item is
+// read, so a folder that holds no file is refused too. EdgeGate exempts
+// them, as it exempts release-bundles.
 // P23 FND-03 (#2763) reserves the folder .evidence at the root of a local or
 // federated repository (evidence.go), and LIFE-01b (#2783) at the root of
 // a remote repository's cache. EvidenceGate refuses a client's write
@@ -233,6 +239,8 @@
 //     all.
 //   - transfer*_test.go, archive_test.go and sidecar_test.go: copy and move,
 //     explode and checksum sidecars.
+//   - storing_test.go: the storing gate's refusal and what passes it, and
+//     the transfer text with a v2 storing repository on either side.
 //   - cache_test.go, cache_check_test.go, cache_fault_test.go,
 //     cache_hook_test.go, cache_maintenance_test.go, smart_test.go and
 //     restore_test.go: the remote cache, a failed read of its copy under

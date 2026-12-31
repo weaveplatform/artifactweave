@@ -1171,6 +1171,11 @@ func (s *Service) Delete(ctx context.Context, t Target, by string) (port.DeleteR
 	if err := s.EdgeGate(ctx, t.Repo, t.Cached); err != nil {
 		return port.DeleteResult{}, err
 	}
+	// Before the evidence gate, so that a storing repository answers every
+	// path alike.
+	if err := s.StoringGate(ctx, t.Repo, t.Cached, t.Path); err != nil {
+		return port.DeleteResult{}, err
+	}
 	if err := s.EvidenceGate(ctx, t.Repo, t.Cached, t.Path); err != nil {
 		return port.DeleteResult{}, err
 	}

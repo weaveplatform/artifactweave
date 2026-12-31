@@ -12,7 +12,9 @@
 // the instance settings and the work queue), the access module's API, the
 // artifacts module's BundleQueries (without which the version operations
 // answer 501) and BundleItems (without which the Artifactory bundle view
-// answers 501), the access module's BundleSigningKeys (without which the
+// answers 501), its ReleaseBundleRepositories (the storing repositories of
+// release bundles v2, which no operation reads yet), the access module's
+// BundleSigningKeys (without which the
 // keys/pgp operations answer 501) and TrustedKeys, the artifacts module's
 // Repositories and the work queue (without which a sign answers 501, and
 // which with BundleItems an edge needs to receive distributed versions),

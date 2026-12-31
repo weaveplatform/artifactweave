@@ -22,6 +22,9 @@ type API struct {
 	// BundleItems places and removes release bundle content, for the
 	// releases module's signing and distribution.
 	BundleItems BundleItems
+	// ReleaseBundleRepositories finds and creates the storing repositories
+	// of release bundles v2, for the releases module's Lifecycle operations.
+	ReleaseBundleRepositories ReleaseBundleRepositories
 	// EvidenceFiles reads evidence subjects and keeps the files below
 	// EvidenceFolder, for the evidence module.
 	EvidenceFiles EvidenceFiles

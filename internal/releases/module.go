@@ -59,6 +59,11 @@ type Deps struct {
 	// bundle view answers 501, as a router built without the module does.
 	// An edge also holds and places received content through it.
 	BundleItems artifactsapi.BundleItems
+	// BundleRepositories finds and creates the storing repositories of
+	// release bundles v2 (decision 0046), the whole of what the module asks
+	// about repositories of its own. No operation reads it yet: RB-02
+	// onwards do.
+	BundleRepositories artifactsapi.ReleaseBundleRepositories
 	// BundleKeys keeps the bundle signing keys. Without it the keys/pgp
 	// operations answer 501.
 	BundleKeys accessapi.BundleSigningKeys
