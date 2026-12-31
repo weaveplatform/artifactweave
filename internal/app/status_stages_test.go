@@ -1,21 +1,25 @@
 package app
 
-// Lifecycle stages (research 47, "Stages and lifecycle"). The rows create,
-// change, rename and delete one stage of their own, so they leave the
-// fixture's environments as they found them. TestAccStages proves the bodies,
-// the project scope and the error texts on SQLite and PostgreSQL.
+// Lifecycle stages and the lifecycle (research 47, "Stages and lifecycle").
+// The rows create, change, rename and delete one stage of their own and set
+// the global lifecycle to its default, so they leave the fixture's environments
+// as they found them. TestAccStages and TestAccLifecycle prove the bodies, the
+// project scope and the error texts on SQLite and PostgreSQL.
 
 const (
-	stStageList   = "GET /access/api/v2/stages"
-	stStageCreate = "POST /access/api/v2/stages"
-	stStageGet    = "GET /access/api/v2/stages/{stageName}"
-	stStageUpdate = "PATCH /access/api/v2/stages/{stageName}"
-	stStageRename = "POST /access/api/v2/stages/{stageName}/rename"
-	stStageDelete = "DELETE /access/api/v2/stages/{stageName}"
+	stStageList    = "GET /access/api/v2/stages"
+	stStageCreate  = "POST /access/api/v2/stages"
+	stStageGet     = "GET /access/api/v2/stages/{stageName}"
+	stStageUpdate  = "PATCH /access/api/v2/stages/{stageName}"
+	stStageRename  = "POST /access/api/v2/stages/{stageName}/rename"
+	stStageDelete  = "DELETE /access/api/v2/stages/{stageName}"
+	stLifecycleGet = "GET /access/api/v2/lifecycle"
+	stLifecycleSet = "PATCH /access/api/v2/lifecycle"
 
 	stStages     = "/access/api/v2/stages"
 	stStageMade  = stStages + "/P24-STAGE"
 	stStageMoved = stStages + "/P24-MOVED"
+	stLifecycle  = "/access/api/v2/lifecycle"
 	stStageBody  = `{"name":"P24-STAGE"}`
 )
 
@@ -52,6 +56,18 @@ var stagesStatusPart = statusPart{
 			{stStageUpdate, stStageMade, "", `{"category":"none"}`, 401},
 			{stStageUpdate, stStageMade, "user", `{"category":"none"}`, 403},
 
+			{stLifecycleGet, stLifecycle, "admin", "", 200},
+			{stLifecycleGet, stLifecycle + "/", "admin", "", 200},
+			{stLifecycleGet, stLifecycle + "?project_key=absent", "admin", "", 404},
+			{stLifecycleGet, stLifecycle, "", "", 401},
+			{stLifecycleGet, stLifecycle, "user", "", 403},
+			{stLifecycleSet, stLifecycle, "admin", `{"promote_stages":["DEV"]}`, 200},
+			{stLifecycleSet, stLifecycle, "admin", `{}`, 400},
+			{stLifecycleSet, stLifecycle, "admin", `{"promote_stages":["PROD"]}`, 400},
+			{stLifecycleSet, stLifecycle, "admin", `{"promote_stages":["P24-MOVED"]}`, 404},
+			{stLifecycleSet, stLifecycle, "", `{"promote_stages":["DEV"]}`, 401},
+			{stLifecycleSet, stLifecycle, "user", `{"promote_stages":["DEV"]}`, 403},
+
 			{stStageRename, stStageMade + "/rename", "", `{"new_name":"P24-MOVED"}`, 401},
 			{stStageRename, stStageMade + "/rename", "user", `{"new_name":"P24-MOVED"}`, 403},
 			{stStageRename, stStageMade + "/rename", "admin", `{"new_name":"bad name"}`, 400},
@@ -80,6 +96,10 @@ var stagesMatrixPart = matrixPart{
 			row(stStageUpdate, own, `{"category":"none"}`, administrators, 200),
 			row(stStageRename, own+"/rename", `{"new_name":"T-{p}"}`, administrators, 200),
 			row(stStageDelete, own, "", administrators, 204),
+			at(stLifecycleGet, "", administrators, 200),
+			// DEV alone: a principal's own stage in the one global lifecycle
+			// could no longer be renamed or deleted by the rows after this.
+			at(stLifecycleSet, `{"promote_stages":["DEV"]}`, administrators, 200),
 		}
 	},
 }

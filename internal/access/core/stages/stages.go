@@ -49,13 +49,17 @@ type Service struct {
 	GlobalLimit int
 }
 
-// Stage is a stage with the repositories assigned to it.
+// Stage is a stage with the repositories assigned to it and the lifecycles it
+// is in.
 type Stage struct {
 	model.Environment
 	// Repositories are the keys of the repositories whose environments hold
 	// the stage, in order: one project's when the read named it, every
 	// repository's otherwise.
 	Repositories []string
+	// Lifecycles are the keys of the projects whose lifecycle holds the stage,
+	// in order: the one project when the read named it, every one otherwise.
+	Lifecycles []string
 }
 
 // Filter narrows a list; the zero Filter keeps every stage.
@@ -209,7 +213,8 @@ func (s Service) Create(
 }
 
 // Update gives a stage of projectKey itself another category and a new
-// modified time. With "" it changes nothing.
+// modified time. With "" it changes nothing. A stage in a lifecycle keeps its
+// category: roles.InLifecycleError otherwise, for a stage of either scope.
 func (s Service) Update(
 	ctx context.Context, projectKey, name string, category accessapi.StageCategory,
 ) (Stage, error) {
@@ -218,6 +223,15 @@ func (s Service) Update(
 		e, err := s.owned(ctx, projectKey, name)
 		if err != nil {
 			return err
+		}
+		if category != "" && category != e.Category {
+			naming, err := s.Store.Projects().LifecyclesNaming(ctx, e.Name)
+			if err != nil {
+				return fmt.Errorf("stages: lifecycles: %w", err)
+			}
+			if len(naming) > 0 {
+				return &roles.InLifecycleError{Environment: e.Name}
+			}
 		}
 		if category != "" {
 			e.Category = category
@@ -274,7 +288,8 @@ func (s Service) describe(ctx context.Context, projectKey string, e model.Enviro
 }
 
 // described joins the repositories of projectKey, or every repository for "",
-// to the stages their environments name. One listing serves every stage.
+// to the stages their environments name, and the lifecycles each stage is in.
+// One listing serves every stage.
 func (s Service) described(ctx context.Context, projectKey string, envs ...model.Environment) ([]Stage, error) {
 	all, err := s.Repositories.List(ctx, artifactsapi.RepoFilter{ProjectKey: projectKey})
 	if err != nil {
@@ -287,11 +302,15 @@ func (s Service) described(ctx context.Context, projectKey string, envs ...model
 			assigned[name] = append(assigned[name], c.Key)
 		}
 	}
+	lifecycles, err := s.lifecyclesOf(ctx, projectKey, envs)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Stage, 0, len(envs))
 	for _, e := range envs {
 		keys := assigned[strings.ToUpper(e.Name)]
 		slices.Sort(keys)
-		out = append(out, Stage{Environment: e, Repositories: slices.Compact(keys)})
+		out = append(out, Stage{Environment: e, Repositories: slices.Compact(keys), Lifecycles: lifecycles[e.Name]})
 	}
 	return out, nil
 }

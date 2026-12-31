@@ -20,7 +20,8 @@ import (
 func (s *Store) Projects() port.ProjectStore { return projectStore{s} }
 
 // projectStore keeps projects, roles, environments, project_members,
-// project_repositories and project_repository_shares. Roles of every scope
+// project_repositories, project_repository_shares, lifecycles and
+// lifecycle_stages. Roles of every scope
 // share one table keyed by (project_key, name) with ” for global roles,
 // which is research 15's roles and project_roles in one.
 type projectStore struct{ s *Store }
@@ -140,6 +141,9 @@ func (p projectStore) Delete(ctx context.Context, key string) error {
 			if _, err := p.s.Exec(ctx, "delete project "+key, q, key); err != nil {
 				return err
 			}
+		}
+		if err := p.deleteLifecycle(ctx, "delete project "+key, key); err != nil {
+			return err
 		}
 		return p.s.changed(ctx, api.IdentityProjects, key, true)
 	})
@@ -434,6 +438,10 @@ func (p projectStore) DeleteEnvironment(ctx context.Context, projectKey, name st
 	return p.tx(ctx, func(ctx context.Context) error {
 		if err := p.s.ExecOne(ctx, fmt.Sprintf("delete environment %s/%s", projectKey, name),
 			"DELETE FROM environments WHERE name = ? AND project_key = ?", name, projectKey); err != nil {
+			return err
+		}
+		if _, err := p.s.Exec(ctx, "delete environment from lifecycles",
+			"DELETE FROM lifecycle_stages WHERE stage = ?", name); err != nil {
 			return err
 		}
 		if err := p.scopeChanged(ctx, projectKey, api.EnvironmentKey(name), true); err != nil {

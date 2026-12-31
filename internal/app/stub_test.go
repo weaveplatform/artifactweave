@@ -417,6 +417,8 @@ var generatedRoutes = map[string]bool{
 	"POST /access/api/v1/environments":                                        true,
 	"DELETE /access/api/v1/environments/{environmentName}":                    true,
 	"POST /access/api/v1/environments/{environmentName}/rename":               true,
+	"GET /access/api/v2/lifecycle":                                            true,
+	"PATCH /access/api/v2/lifecycle":                                          true,
 	"GET /access/api/v2/stages":                                               true,
 	"POST /access/api/v2/stages":                                              true,
 	"GET /access/api/v2/stages/{stageName}":                                   true,

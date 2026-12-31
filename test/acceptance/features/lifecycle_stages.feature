@@ -1,7 +1,8 @@
 Feature: Lifecycle stages
   A stage and an environment are one record: the stage operations add a
   category and times to the environments repositories are assigned to
-  (Access API, issue #2836).
+  (Access API, issues #2836 and #2837). A lifecycle is the stages a project
+  promotes through.
 
   Background:
     Given the registry is running
@@ -72,4 +73,42 @@ Feature: Lifecycle stages
     When I GET "/access/api/v2/stages/stagep-QA" as admin
     Then the response status is 404
     When I DELETE "/access/api/v2/stages/stagep-QA?project_key=stagep" as admin
+    Then the response status is 204
+
+  Scenario: A project's lifecycle
+    When I POST "/access/api/v1/projects" as admin with body:
+      """
+      {"project_key": "lifep", "display_name": "Lifecycle project"}
+      """
+    Then the response status is 201
+    When I GET "/access/api/v2/lifecycle?project_key=lifep" as admin
+    Then the response status is 200
+    And the JSON field "project_key" equals "lifep"
+    And the JSON field "release_stage" equals "PROD"
+    And the response body contains "DEV"
+    When I POST "/access/api/v2/stages" as admin with body:
+      """
+      {"name": "lifep-QA", "project_key": "lifep"}
+      """
+    Then the response status is 201
+    When I PATCH "/access/api/v2/lifecycle?project_key=lifep" as admin with body:
+      """
+      {"promote_stages": ["DEV", "lifep-QA"]}
+      """
+    Then the response status is 200
+    And the response body contains "lifep-QA"
+    When I DELETE "/access/api/v2/stages/lifep-QA?project_key=lifep" as admin
+    Then the response status is 409
+    And the response body contains "is used in lifecycles and can not be modified"
+    When I PATCH "/access/api/v2/lifecycle?project_key=lifep" as admin with body:
+      """
+      {"promote_stages": ["PROD"]}
+      """
+    Then the response status is 400
+    When I PATCH "/access/api/v2/lifecycle?project_key=lifep" as admin with body:
+      """
+      {"promote_stages": ["DEV"]}
+      """
+    Then the response status is 200
+    When I DELETE "/access/api/v2/stages/lifep-QA?project_key=lifep" as admin
     Then the response status is 204

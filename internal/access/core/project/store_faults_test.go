@@ -163,6 +163,20 @@ func (s faultProjects) CreateEnvironment(ctx context.Context, e model.Environmen
 	return s.ProjectStore.CreateEnvironment(ctx, e) //nolint:wrapcheck // transparent test double
 }
 
+func (s faultProjects) UpdateEnvironment(ctx context.Context, e model.Environment) error {
+	if err := s.f.fail("UpdateEnvironment"); err != nil {
+		return err
+	}
+	return s.ProjectStore.UpdateEnvironment(ctx, e) //nolint:wrapcheck // transparent test double
+}
+
+func (s faultProjects) LifecyclesNaming(ctx context.Context, stage string) ([]string, error) {
+	if err := s.f.fail("LifecyclesNaming"); err != nil {
+		return nil, err
+	}
+	return s.ProjectStore.LifecyclesNaming(ctx, stage) //nolint:wrapcheck // transparent test double
+}
+
 func (s faultProjects) RenameEnvironment(ctx context.Context, key, from, to string) error {
 	if err := s.f.fail("RenameEnvironment"); err != nil {
 		return err
@@ -280,11 +294,14 @@ func TestUnitProjectServiceStorageFailuresKeepTheirCause(t *testing.T) {
 		{"create environment global names", "Environments", 1, createEnv},
 		{"create environment write", "CreateEnvironment", 0, createEnv},
 		{"rename environment lookup", "Environments", 0, renameStage},
+		{"rename environment lifecycles", "LifecyclesNaming", 0, renameStage},
 		{"rename environment names", "List", 0, renameStage},
 		{"rename environment write", "RenameEnvironment", 0, renameStage},
+		{"rename environment date", "UpdateEnvironment", 0, renameStage},
 		{"rename environment repositories", "Repositories.List", 0, renameStage},
 		{"rename environment repository update", "Repositories.Update", 0, renameStage},
 		{"delete environment lookup", "Environments", 0, deleteSpare},
+		{"delete environment lifecycles", "LifecyclesNaming", 0, deleteSpare},
 		{"delete environment repositories", "Repositories.List", 0, deleteSpare},
 		{"delete environment roles", "Roles", 0, deleteSpare},
 		{"delete environment assignments", "Assignments", 0, deleteSpare},

@@ -463,6 +463,7 @@ record contracts; they do not imply configuration persistence or operational eff
 | Global role | `name (req), description, type ADMIN\|PREDEFINED\|CUSTOM_GLOBAL (create: CUSTOM_GLOBAL), environments[], actions[]` | `name`; predefined roles are read-only | `POST/GET /access/api/v1/roles`, `GET/PUT/DELETE .../{role}` |
 | Environment | `{name}`; rename `{new_name}` | `name`; `DEV` and `PROD` built in | global and `/projects/{key}/environments` |
 | Lifecycle stage | `name (req), category promote\|none, project_key`; response adds `scope, repositories[], total_repository_count, used_in_lifecycles[], created, modified` | the environment of the same name | `POST/GET /access/api/v2/stages`, `GET/PATCH/DELETE .../{name}`, `POST .../{name}/rename` |
+| Lifecycle | `promote_stages[]`; answer `project_key, release_stage, categories[{category, stages[{name, scope}]}]` | one per project and a global one; `release_stage` is `PROD` | `GET/PATCH /access/api/v2/lifecycle[?project_key=]` |
 | OIDC configuration | `name, issuer_url, audience, description, provider_type, token_issuer, enable_permissive_configuration, use_default_proxy, azure_app_id` (+ `organization`, `project_key` sent by the provider) | `name` | `POST/GET /access/api/v1/oidc`, `GET/PUT/DELETE .../{name}` |
 | OIDC identity mapping | `name, description, claims{} (free-form), token_spec{username, scope, audience, expires_in, username_pattern, groups_pattern, self_revocable}, priority`; response adds `project_key` | `(provider, name)` | `.../oidc/{provider}/identity_mappings[/{name}]` |
 | OIDC token exchange | request `{grant_type, subject_token_type, subject_token, provider_name, project_key, application_key, identity_mapping_name, include_reference_token, provider_type, job_id, run_id, repo, revision, branch}` → `{access_token, token_type, expires_in, issued_token_type, username, reference_token}` | stateless | `POST /access/api/v1/oidc/token` (no auth) |
@@ -721,6 +722,8 @@ timestamps are UTC; identifiers are the wire identities above.
 | `certificates` | `alias PK, pem, private_key (sealed), issued_to, issued_by, issued_on, valid_until, fingerprint` | | derived columns parsed once; `pem` holds the certificate chain and `private_key` its key (migration 0008) |
 | `roles` | `name PK, type, description` | `environments[], actions[]` | global roles |
 | `environments` | `name PK, project_key ("" = global), category (default promote), created_ms, modified_ms` | | also the lifecycle stages, one record ([47](47-release-lifecycle.md#stages-and-lifecycle)); times 0 are unknown and read as the seed time (migration 0016) |
+| `lifecycles` | `project_key PK ("" = global)` | | a lifecycle that was ever set; without a row it is the default, `DEV` then `PROD` (migration 0017) |
+| `lifecycle_stages` | `(project_key, position) PK, stage` | | the promote stages in order; unique `(project_key, stage)` and an index on `stage`. The release stage is always `PROD` and is not stored |
 | `projects` | `key PK, display_name, description, storage_quota_bytes, soft_limit, quota_email` | `admin_privileges` | |
 | `project_roles` | `project_key, name, type, description` | `environments[], actions[]` | |
 | `project_members` | `project_key, principal_type, principal_name` | `roles[]` | |

@@ -340,7 +340,12 @@ func stagesDelete(t *testing.T, w *stageWorld) {
 // refused checks the whole body of a refusal, envelope included.
 func (w *stageWorld) refused(method, path, body string, status int, code, message string) {
 	w.t.Helper()
-	rec := support.Do(w.t, w.h, method, stagesURL+path, stageHeaders(), body)
+	w.refusedAt(method, stagesURL+path, body, status, code, message)
+}
+
+func (w *stageWorld) refusedAt(method, path, body string, status int, code, message string) {
+	w.t.Helper()
+	rec := support.Do(w.t, w.h, method, path, stageHeaders(), body)
 	text, err := json.Marshal(message)
 	storekit.Must(w.t, err)
 	want := fmt.Sprintf(`{"errors":[{"code":%q,"message":%s}]}`, code, text)

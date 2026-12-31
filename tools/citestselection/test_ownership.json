@@ -484,6 +484,7 @@
       "ldap_login_test.go",
       "ldap_reorder_test.go",
       "ldap_test.go",
+      "lifecycle_test.go",
       "lock_events_test.go",
       "mfa_test.go",
       "native_login_fault_test.go",

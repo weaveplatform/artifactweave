@@ -141,6 +141,7 @@ func SlashCollections() map[string]string {
 		"/access/api/v1/ldap/settings/":      "/access/api/v1/ldap/settings",
 		"/access/api/v1/ldap/groups/":        "/access/api/v1/ldap/groups",
 		"/access/api/v2/stages/":             stagesPath,
+		"/access/api/v2/lifecycle/":          lifecyclePath,
 	}
 }
 

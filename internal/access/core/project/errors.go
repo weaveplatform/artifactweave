@@ -48,3 +48,19 @@ func (e *LimitError) Error() string {
 
 // Unwrap makes the refusal an ErrInvalid.
 func (e *LimitError) Unwrap() error { return ErrInvalid }
+
+// InLifecycleError refuses to rename or delete a project environment that a
+// lifecycle promotes through.
+type InLifecycleError struct {
+	// Environment is the environment's stored name.
+	Environment string
+}
+
+// Error is the Access API's v1 answer, which clients see as it is. It has
+// the words of the global environments' refusal.
+func (e *InLifecycleError) Error() string {
+	return fmt.Sprintf("environment %q is used in a lifecycle: in use", e.Environment)
+}
+
+// Unwrap makes the refusal an ErrInUse.
+func (e *InLifecycleError) Unwrap() error { return ErrInUse }

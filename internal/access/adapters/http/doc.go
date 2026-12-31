@@ -134,6 +134,8 @@
 // the trailing-slash collection) through access/core/stages. rewriteStageBody
 // refuses a body that is not a JSON object before the generated decoder does,
 // in the captured text.
+// P24 STG-02 (#2837) adds the lifecycle (/access/api/v2/lifecycle,
+// lifecycle.go) under the same rules.
 //
 // # Testing
 //

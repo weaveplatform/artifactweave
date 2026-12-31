@@ -78,6 +78,19 @@ func (s Service) environmentNameAvailable(ctx context.Context, name string) erro
 	return nil
 }
 
+// inLifecycle refuses a change to an environment that its project's lifecycle
+// promotes through.
+func (s Service) inLifecycle(ctx context.Context, name string) error {
+	naming, err := s.Store.Projects().LifecyclesNaming(ctx, name)
+	if err != nil {
+		return fmt.Errorf("project: check environment lifecycle: %w", err)
+	}
+	if len(naming) > 0 {
+		return &InLifecycleError{Environment: name}
+	}
+	return nil
+}
+
 // CreateEnvironment stores the fully prefixed name sent by the native project
 // provider. The prefix participates in the documented 32-character name bound.
 func (s Service) CreateEnvironment(ctx context.Context, key, name string) (model.Environment, error) {
@@ -123,6 +136,9 @@ func (s Service) RenameEnvironment(ctx context.Context, key, name, to string) (m
 	err = s.tx(ctx, func(ctx context.Context) error {
 		from, err := s.projectEnvironment(ctx, key, name)
 		if err != nil {
+			return err
+		}
+		if err := s.inLifecycle(ctx, from.Name); err != nil {
 			return err
 		}
 		if !strings.EqualFold(from.Name, to) {
@@ -171,6 +187,9 @@ func (s Service) DeleteEnvironment(ctx context.Context, key, name string) error 
 	return s.tx(ctx, func(ctx context.Context) error {
 		e, err := s.projectEnvironment(ctx, key, name)
 		if err != nil {
+			return err
+		}
+		if err := s.inLifecycle(ctx, e.Name); err != nil {
 			return err
 		}
 		all, err := s.Repositories.List(ctx, artifactsapi.RepoFilter{})

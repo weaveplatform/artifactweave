@@ -28,6 +28,7 @@
 //   - ErrInvalid, ErrBuiltin, ErrNotFound, ErrConflict and ErrInUse, whose
 //     text the Access API returns as it is; store errors come back wrapped
 //     with "roles: ".
+//   - InLifecycleError: an ErrInUse for a stage a lifecycle holds.
 //   - InUseError and LimitError: an ErrInUse and an ErrInvalid that carry
 //     what refused the change, which the stage operations (core/stages) word
 //     differently.

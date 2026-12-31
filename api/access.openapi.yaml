@@ -6803,7 +6803,7 @@ paths:
       x-cost: expensive
   /api/v2/lifecycle:
     get:
-      description: Returns the global lifecycle, or with `project_key` that project's. Not implemented; answers 501.
+      description: Returns the global lifecycle, or with `project_key` that project's. One never set is `DEV`, then `PROD`. Requires a platform administrator, or with `project_key` an administrator of that project.
       operationId: getLifecycle
       parameters:
         - $ref: '#/components/parameters/StageProjectKey'
@@ -6819,15 +6819,9 @@ paths:
         "403":
           description: The caller is neither an administrator nor, for a project's stages, an administrator of that project.
         "404":
-          description: The stage or the project does not exist.
+          description: The project does not exist.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Get a lifecycle
@@ -6836,9 +6830,8 @@ paths:
       x-cost: ordinary
       x-idempotency: safe
       x-oracle-source: https://docs.jfrog.com/governance/reference/getlifecycle-1.md
-      x-tier: stub
     patch:
-      description: Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+      description: Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. The global lifecycle takes global stages only, and a stage in a lifecycle can no longer be renamed, deleted or given another category. Requires a platform administrator, or with `project_key` an administrator of that project.
       operationId: updateLifecycle
       parameters:
         - $ref: '#/components/parameters/StageProjectKey'
@@ -6866,12 +6859,6 @@ paths:
           description: A listed stage or the project does not exist.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Set the promote stages of a lifecycle
@@ -6882,7 +6869,6 @@ paths:
       x-idempotency-natural:
         - query:project_key
       x-oracle-source: https://docs.jfrog.com/governance/reference/updatelifecycle-1.md
-      x-tier: stub
   /api/v2/permissions:
     get:
       description: Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin, a holder of the Manage Resources role or the system:permissions:r scope.
@@ -7507,7 +7493,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/governance/reference/createlifecyclestage-1.md
   /api/v2/stages/{stageName}:
     delete:
-      description: Deletes a stage that no repository and no role names. Requires a platform administrator, or with `project_key` an administrator of that project.
+      description: Deletes a stage that no repository, no role and no lifecycle names. Requires a platform administrator, or with `project_key` an administrator of that project.
       operationId: deleteLifecycleStage
       parameters:
         - $ref: '#/components/parameters/StageName'
@@ -7524,7 +7510,7 @@ paths:
         "404":
           description: The stage or the project does not exist.
         "409":
-          description: A repository or a role names the stage.
+          description: A repository, a role or a lifecycle names the stage.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -7596,7 +7582,7 @@ paths:
         "404":
           description: The stage or the project does not exist.
         "409":
-          description: Not returned.
+          description: A lifecycle names the stage, which keeps its category.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -7640,7 +7626,7 @@ paths:
         "404":
           description: The stage or the project does not exist.
         "409":
-          description: A stage or an environment of any scope has the new name, compared without regard to case.
+          description: A stage or an environment of any scope has the new name, compared without regard to case, or a lifecycle names the stage.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -10847,7 +10833,7 @@ components:
           type: string
       type: object
     UpdateLifecycleRequest:
-      description: The stages a lifecycle promotes through. The members a lifecycle answer carries beside `promote_stages` are accepted and ignored.
+      description: The stages a lifecycle promotes through. The members a lifecycle answer carries beside `promote_stages` are accepted; `categories` and `project_key` are ignored.
       properties:
         categories:
           description: Optional within this object. Ignored; `promote_stages` gives the order.
@@ -10858,13 +10844,13 @@ components:
           description: Optional within this object. Ignored; the `project_key` query parameter names the project.
           type: string
         promote_stages:
-          description: Optional within this object. The names of the `promote` stages, in promotion order, each once. The release stage is not listed.
+          description: Optional within this object. The names of the `promote` stages, in promotion order, each once. The release stage is not listed. An empty list leaves the release stage alone; a request without the member is refused with 400.
           items:
             description: A stage name.
             type: string
           type: array
         release_stage:
-          description: Optional within this object. Ignored; the release stage is `PROD`.
+          description: Optional within this object. `PROD` when it is given; another stage is refused with 400.
           type: string
       type: object
     UpdateStageRequest:

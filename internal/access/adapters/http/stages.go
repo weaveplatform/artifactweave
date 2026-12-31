@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/project"
 	"github.com/weaveplatform/artifactweave/internal/access/core/roles"
 	"github.com/weaveplatform/artifactweave/internal/access/core/stages"
@@ -25,7 +26,8 @@ import (
 // shows are in the page's "Artifactweave choices".
 
 const (
-	stagesPath = "/access/api/v2/stages"
+	stagesPath    = "/access/api/v2/stages"
+	lifecyclePath = "/access/api/v2/lifecycle"
 	// errStageInput is JFrog's answer to a body or a value it cannot read.
 	errStageInput = "Error occurred when parsing the json input"
 )
@@ -35,7 +37,7 @@ const (
 // of 32 characters.
 var stageName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]{0,31}$`)
 
-// rewriteStageBody refuses a stage write whose body is not a JSON object, in
+// rewriteStageBody refuses a stage or lifecycle write whose body is not a JSON object, in
 // JFrog's words. The generated decoder would refuse it first otherwise, in
 // its own. Every other request passes unchanged.
 func rewriteStageBody(r *http.Request) error {
@@ -55,8 +57,11 @@ func rewriteStageBody(r *http.Request) error {
 	return nil
 }
 
-// stageWrite reports a stage operation that takes a body.
+// stageWrite reports a stage or lifecycle operation that takes a body.
 func stageWrite(method, path string) bool {
+	if path == lifecyclePath {
+		return method == http.MethodPatch
+	}
 	rest, ok := strings.CutPrefix(path, stagesPath)
 	switch {
 	case !ok:
@@ -133,12 +138,27 @@ func badStageName(name string) error {
 // what the request gave: for a create or a rename, the wanted name.
 func (s AccessService) stageError(ctx context.Context, op, projectKey, name string, err error) error {
 	var (
-		globalUse    *roles.InUseError
-		projectUse   *project.InUseError
-		globalLimit  *roles.LimitError
-		projectLimit *project.LimitError
+		globalUse        *roles.InUseError
+		projectUse       *project.InUseError
+		globalLimit      *roles.LimitError
+		projectLimit     *project.LimitError
+		globalLifecycle  *roles.InLifecycleError
+		projectLifecycle *project.InLifecycleError
+		unknown          *stages.UnknownStageError
+		category         *stages.CategoryError
 	)
 	switch {
+	case errors.As(err, &globalLifecycle):
+		return stageInLifecycle(globalLifecycle.Environment)
+	case errors.As(err, &projectLifecycle):
+		return stageInLifecycle(projectLifecycle.Environment)
+	case errors.As(err, &unknown):
+		return apierror.New(http.StatusNotFound, fmt.Sprintf("Could not find stage `%s`", unknown.Name))
+	case errors.As(err, &category):
+		return httpkit.BadRequestf("Can not assign stage `%s` with type `%s` to lifecycle category `promote`",
+			category.Name, category.Category)
+	case errors.Is(err, stages.ErrRepeated):
+		return httpkit.BadRequestf("Stages for category PROMOTE must be unique")
 	case errors.As(err, &globalUse):
 		return stageInUse(globalUse.Environment, globalUse.Repository, globalUse.Role)
 	case errors.As(err, &projectUse):
@@ -182,19 +202,33 @@ func stageInUse(stage, repository, role string) error {
 		fmt.Sprintf("Stage `%s` is assigned to %s `%s` and can not be deleted", stage, what, by))
 }
 
+// stageInLifecycle prints the stage's name where JFrog prints an internal
+// identifier, which artifactweave has none of.
+func stageInLifecycle(stage string) error {
+	return apierror.New(http.StatusConflict,
+		fmt.Sprintf("Stage `%s` is used in lifecycles and can not be modified", stage))
+}
+
+func stageScope(e model.Environment) *accessgen.StageScope {
+	if e.ProjectKey != "" {
+		return new(accessgen.StageScope("project"))
+	}
+	return new(accessgen.StageScope("global"))
+}
+
 func stageWire(v stages.Stage) accessgen.Stage {
-	scope := accessgen.StageScope("global")
 	var projectKey *string
 	if v.ProjectKey != "" {
-		scope, projectKey = "project", &v.ProjectKey
+		projectKey = &v.ProjectKey
 	}
 	// Both arrays are present when empty, as JFrog sends them.
 	repositories := append([]string{}, v.Repositories...)
+	lifecycles := append([]string{}, v.Lifecycles...)
 	return accessgen.Stage{
-		Name: &v.Name, Scope: &scope, ProjectKey: projectKey,
+		Name: &v.Name, Scope: stageScope(v.Environment), ProjectKey: projectKey,
 		Category:     new(accessgen.StageCategory(v.Category)),
 		Repositories: &repositories, TotalRepositoryCount: new(len(repositories)),
-		UsedInLifecycles: &[]string{},
+		UsedInLifecycles: &lifecycles,
 		Created:          new(v.Created.UnixMilli()), Modified: new(v.Modified.UnixMilli()),
 	}
 }

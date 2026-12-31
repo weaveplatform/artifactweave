@@ -203,6 +203,9 @@ func (s Service) RenameEnvironment(ctx context.Context, name, to string) error {
 		if err != nil {
 			return err
 		}
+		if err := s.inLifecycle(ctx, from.Name); err != nil {
+			return err
+		}
 		// A change of case keeps the same environment; anything else must be free.
 		if !strings.EqualFold(from.Name, to) {
 			taken, err := s.taken(ctx, to)
@@ -238,6 +241,9 @@ func (s Service) DeleteEnvironment(ctx context.Context, name string) error {
 		if err != nil {
 			return err
 		}
+		if err := s.inLifecycle(ctx, env); err != nil {
+			return err
+		}
 		if err := s.inUse(ctx, env); err != nil {
 			return err
 		}
@@ -257,6 +263,19 @@ func (s Service) DeleteEnvironment(ctx context.Context, name string) error {
 		}
 		return nil
 	})
+}
+
+// inLifecycle refuses a change to a global environment that the global
+// lifecycle or a project's promotes through.
+func (s Service) inLifecycle(ctx context.Context, env string) error {
+	naming, err := s.Store.Projects().LifecyclesNaming(ctx, env)
+	if err != nil {
+		return fmt.Errorf("roles: lifecycles: %w", err)
+	}
+	if len(naming) > 0 {
+		return &InLifecycleError{Environment: env}
+	}
+	return nil
 }
 
 // inUse refuses an environment a repository belongs to, through its

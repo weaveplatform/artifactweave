@@ -38,10 +38,30 @@ type Stage struct {
 	Modified time.Time
 }
 
+// Lifecycle is the stages a version passes through before release. Its order
+// is shown and not enforced (P24 ruling R2).
+type Lifecycle struct {
+	// ProjectKey is the project whose lifecycle it is, "" for the global one.
+	ProjectKey string
+	// ReleaseStage is the stage a version is released at, always PROD.
+	ReleaseStage string
+	// PromoteStages are the names of the promote stages in order. It can be
+	// empty.
+	PromoteStages []string
+}
+
 // Stages reads lifecycle stages for the other modules. Every call joins the
 // transaction ctx carries.
 type Stages interface {
 	// Stage finds a stage visible to project: a global one, or the project's
 	// own; kernel.ErrNotFound otherwise. Names compare without regard to case.
 	Stage(ctx context.Context, project, name string) (Stage, error)
+	// Lifecycle returns the lifecycle of project, "" for the global one;
+	// kernel.ErrNotFound for an unknown project.
+	Lifecycle(ctx context.Context, project string) (Lifecycle, error)
+	// InLifecycle reports whether name is a promote stage or the release stage
+	// of project's lifecycle, "" for the global one; kernel.ErrNotFound for an
+	// unknown project. Names compare without regard to case, and a name that is
+	// no stage at all is in no lifecycle.
+	InLifecycle(ctx context.Context, project, name string) (bool, error)
 }

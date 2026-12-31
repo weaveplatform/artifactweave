@@ -129,6 +129,9 @@
 // P37 CLONE-01 (#2395): PrepareClone deletes the token records whose origin is
 // a peer, and TokenFilter.Subjects lists the tokens of any of several
 // subjects.
+// P24 STG-01 (#2836) adds an environment's category and times (migration
+// 0016). P24 STG-02 (#2837) adds lifecycles and lifecycle_stages (migration
+// 0017, lifecycles.go).
 //
 // # Testing
 //

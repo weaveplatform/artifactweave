@@ -84,8 +84,29 @@ type ProjectStore interface {
 	// RenameEnvironment renames an environment and every reference to it in
 	// roles and repository assignments; kernel.ErrConflict when to is taken.
 	RenameEnvironment(ctx context.Context, projectKey, from, to string) error
-	// DeleteEnvironment removes an environment.
+	// DeleteEnvironment removes an environment, from the stored lifecycles that
+	// name it too. The services refuse to delete one a lifecycle names, but
+	// identity federation follows its sender and calls this directly.
 	DeleteEnvironment(ctx context.Context, projectKey, name string) error
+
+	// Lifecycle returns the promote stages of the lifecycle of projectKey, ""
+	// for the global one, in order. stored is false when none was ever set, and
+	// the caller then uses the default; it is true with no stages for a
+	// lifecycle set to empty.
+	Lifecycle(ctx context.Context, projectKey string) (stages []string, stored bool, err error)
+	// PutLifecycle sets the promote stages, the empty list included, and marks
+	// the lifecycle stored; kernel.ErrNotFound for an unknown project. The
+	// names are kept as given: the caller has checked that they are stages.
+	// A lifecycle grants nothing and is not federated, so it changes no policy
+	// revision and announces no identity change.
+	PutLifecycle(ctx context.Context, projectKey string, stages []string) error
+	// StoredLifecycles returns the keys whose lifecycle was ever set, "" for
+	// the global one, in order.
+	StoredLifecycles(ctx context.Context) ([]string, error)
+	// LifecyclesNaming returns the keys whose stored lifecycle names stage, ""
+	// for the global one, in order. A default lifecycle is not stored, so DEV
+	// is in lifecycles this does not return.
+	LifecyclesNaming(ctx context.Context, stage string) ([]string, error)
 
 	// PutMember creates or replaces a membership.
 	PutMember(ctx context.Context, m model.ProjectMember) error

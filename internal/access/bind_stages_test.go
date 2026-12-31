@@ -2,6 +2,7 @@ package access_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/access"
@@ -13,7 +14,8 @@ import (
 )
 
 // TestUnitStagesBinding checks which stages a project sees through the
-// published contract: the global ones and its own, never another project's.
+// published contract, the global ones and its own and never another
+// project's, and which lifecycles hold them.
 func TestUnitStagesBinding(t *testing.T) {
 	st := inmem.New()
 	ctx := t.Context()
@@ -33,6 +35,28 @@ func TestUnitStagesBinding(t *testing.T) {
 	if got, err := m.API().Stages.Stage(ctx, "alpha", "prod"); err != nil ||
 		got.Name != "PROD" || got.ProjectKey != "" || got.Category != accessapi.StageRelease {
 		t.Errorf("Stage of a built-in one = %+v, %v", got, err)
+	}
+	if got, err := m.API().Stages.Lifecycle(ctx, "alpha"); err != nil || got.ProjectKey != "alpha" ||
+		got.ReleaseStage != "PROD" || !slices.Equal(got.PromoteStages, []string{"DEV"}) {
+		t.Errorf("Lifecycle = %+v, %v; want DEV then PROD", got, err)
+	}
+	must(t, st.Projects().PutLifecycle(ctx, "", []string{}))
+	if got, err := m.API().Stages.Lifecycle(ctx, ""); err != nil || got.ProjectKey != "" || got.ReleaseStage != "PROD" || len(got.PromoteStages) != 0 {
+		t.Errorf("the global Lifecycle set to empty = %+v, %v", got, err)
+	}
+	for _, c := range []struct {
+		project, name string
+		want          bool
+	}{{"alpha", "dev", true}, {"alpha", "PROD", true}, {"alpha", "alpha-QA", false}, {"", "DEV", false}, {"", "prod", true}} {
+		if in, err := m.API().Stages.InLifecycle(ctx, c.project, c.name); err != nil || in != c.want {
+			t.Errorf("InLifecycle(%q, %q) = %v, %v; want %v", c.project, c.name, in, err, c.want)
+		}
+	}
+	if got, err := m.API().Stages.Lifecycle(ctx, "nope"); !errors.Is(err, kernel.ErrNotFound) || got.ReleaseStage != "" {
+		t.Errorf("Lifecycle of an unknown project = %+v, %v", got, err)
+	}
+	if in, err := m.API().Stages.InLifecycle(ctx, "nope", "PROD"); in || !errors.Is(err, kernel.ErrNotFound) {
+		t.Errorf("InLifecycle of an unknown project = %v, %v", in, err)
 	}
 	for _, project := range []string{"", "beta"} {
 		if got, err := m.API().Stages.Stage(ctx, project, "alpha-QA"); !errors.Is(err, kernel.ErrNotFound) || got != (accessapi.Stage{}) {

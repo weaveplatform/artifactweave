@@ -20,6 +20,7 @@ func runProjects(t *testing.T, newStore Factory) {
 	t.Run("ProjectStorage", func(t *testing.T) { RunProjectStorage(t, newStore) })
 	t.Run("Roles", func(t *testing.T) { testRoles(t, newStore(t)) })
 	t.Run("Environments", func(t *testing.T) { testEnvironments(t, newStore(t)) })
+	t.Run("Lifecycles", func(t *testing.T) { testLifecycles(t, newStore(t)) })
 	t.Run("ProjectMembers", func(t *testing.T) { testProjectMembers(t, newStore(t)) })
 	t.Run("Assignments", func(t *testing.T) { testAssignments(t, newStore(t)) })
 	t.Run("ProjectAuthorities", func(t *testing.T) { testProjectAuthorities(t, newStore) })

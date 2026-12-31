@@ -28,7 +28,8 @@
 //     BundleSigningKeys (create, conflict, default exclusivity, rename and
 //     delete), BundleKeysApartFromTokenKeys (bundle key writes leave every
 //     token key row as it was), Projects,
-//     Roles, Environments, ProjectMembers, Assignments, APIRestrictions,
+//     Roles, Environments, Lifecycles, ProjectMembers, Assignments,
+//     APIRestrictions,
 //     APIRestrictionConcurrentAudit and PermissionPages (PermissionStore.Page,
 //     the Access v2 permissions list's page, #1408).
 //

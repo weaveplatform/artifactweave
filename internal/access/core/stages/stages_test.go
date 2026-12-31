@@ -52,6 +52,48 @@ func (p failingProjects) Environments(ctx context.Context, key string) ([]model.
 	return p.ProjectStore.Environments(ctx, key) //nolint:wrapcheck // test double
 }
 
+func (p failingProjects) Get(ctx context.Context, key string) (model.Project, error) {
+	if err := p.f.err("Get"); err != nil {
+		return model.Project{}, err
+	}
+	return p.ProjectStore.Get(ctx, key) //nolint:wrapcheck // test double
+}
+
+func (p failingProjects) List(ctx context.Context) ([]model.Project, error) {
+	if err := p.f.err("Projects.List"); err != nil {
+		return nil, err
+	}
+	return p.ProjectStore.List(ctx) //nolint:wrapcheck // test double
+}
+
+func (p failingProjects) Lifecycle(ctx context.Context, key string) ([]string, bool, error) {
+	if err := p.f.err("Lifecycle"); err != nil {
+		return nil, false, err
+	}
+	return p.ProjectStore.Lifecycle(ctx, key) //nolint:wrapcheck // test double
+}
+
+func (p failingProjects) PutLifecycle(ctx context.Context, key string, names []string) error {
+	if err := p.f.err("PutLifecycle"); err != nil {
+		return err
+	}
+	return p.ProjectStore.PutLifecycle(ctx, key, names) //nolint:wrapcheck // test double
+}
+
+func (p failingProjects) StoredLifecycles(ctx context.Context) ([]string, error) {
+	if err := p.f.err("StoredLifecycles"); err != nil {
+		return nil, err
+	}
+	return p.ProjectStore.StoredLifecycles(ctx) //nolint:wrapcheck // test double
+}
+
+func (p failingProjects) LifecyclesNaming(ctx context.Context, stage string) ([]string, error) {
+	if err := p.f.err("LifecyclesNaming"); err != nil {
+		return nil, err
+	}
+	return p.ProjectStore.LifecyclesNaming(ctx, stage) //nolint:wrapcheck // test double
+}
+
 func (p failingProjects) UpdateEnvironment(ctx context.Context, e model.Environment) error {
 	if err := p.f.err("UpdateEnvironment"); err != nil {
 		return err
@@ -214,6 +256,9 @@ func TestUnitStagesStoreFailures(t *testing.T) {
 	create := func(s stages.Service) error { _, err := s.Create(ctx, "", "NEW", accessapi.StageNone); return err }
 	update := func(s stages.Service) error { _, err := s.Update(ctx, "", "QA", accessapi.StageNone); return err }
 	remove := func(s stages.Service) error { return s.Delete(ctx, "", "QA") }
+	dev := func(s stages.Service) error { _, err := s.Stage(ctx, "", "DEV"); return err }
+	lifecycle := func(s stages.Service) error { _, err := s.Lifecycle(ctx, "alpha"); return err }
+	set := func(s stages.Service) error { _, err := s.SetLifecycle(ctx, "alpha", []string{"QA"}); return err }
 	for _, c := range []struct {
 		call string
 		op   func(stages.Service) error
@@ -228,6 +273,17 @@ func TestUnitStagesStoreFailures(t *testing.T) {
 		{"Environments", update},
 		{"UpdateEnvironment", update},
 		{"List", remove},
+		{"LifecyclesNaming", update},
+		{"LifecyclesNaming", dev},
+		{"StoredLifecycles", dev},
+		{"Projects.List", dev},
+		{"Lifecycle", list},
+		{"Get", lifecycle},
+		{"Lifecycle", lifecycle},
+		{"Environments", lifecycle},
+		{"Get", set},
+		{"Environments", set},
+		{"PutLifecycle", set},
 	} {
 		s, f := world(t)
 		_, err := s.Create(ctx, "", "QA", accessapi.StagePromote)
@@ -238,7 +294,8 @@ func TestUnitStagesStoreFailures(t *testing.T) {
 		}
 		f.call = ""
 		all, err := s.List(ctx, "", stages.Filter{})
-		if err != nil || !slices.Equal(names(all), []string{"DEV", "PROD", "QA"}) || all[2].Category != accessapi.StagePromote {
+		if err != nil || !slices.Equal(names(all), []string{"DEV", "PROD", "QA"}) ||
+			all[2].Category != accessapi.StagePromote || len(all[2].Lifecycles) != 0 {
 			t.Errorf("after failing %s the stages are %+v, %v", c.call, all, err)
 		}
 	}

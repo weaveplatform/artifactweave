@@ -27,6 +27,8 @@
 // repository references atomically; deletion refuses references still in use.
 // InUseError and LimitError carry what refused a change, which the stage
 // operations (core/stages) word differently.
+// InLifecycleError refuses to rename or delete an environment a lifecycle
+// promotes through.
 // access/adapters/http binds administration with explicit wire conversions.
 // Every compound operation takes the project snapshot guard before its records,
 // and no transaction spans network I/O or streaming.

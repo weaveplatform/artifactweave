@@ -159,6 +159,41 @@ func TestAccProjectsFaults(t *testing.T) {
 			func(ctx context.Context, s port.Store) error { return ps(s).DeleteAssignment(ctx, "repo-a") },
 		},
 		{
+			"lifecycle row read",
+			[]string{"DELETE FROM lifecycle_stages", sqltest.DropTable("lifecycles")},
+			func(ctx context.Context, s port.Store) error {
+				_, _, err := ps(s).Lifecycle(ctx, "p1")
+				return err
+			},
+		},
+		{
+			"put lifecycle clear",
+			[]string{sqltest.DropTable("lifecycle_stages")},
+			func(ctx context.Context, s port.Store) error { return ps(s).PutLifecycle(ctx, "p1", nil) },
+		},
+		{
+			"put lifecycle row",
+			[]string{sqltest.FailTrigger("INSERT", "lifecycles")},
+			func(ctx context.Context, s port.Store) error { return ps(s).PutLifecycle(ctx, "p1", nil) },
+		},
+		{
+			"put lifecycle stage",
+			[]string{sqltest.FailTrigger("INSERT", "lifecycle_stages")},
+			func(ctx context.Context, s port.Store) error {
+				return ps(s).PutLifecycle(ctx, "p1", []string{"p1-E"})
+			},
+		},
+		{
+			"delete environment from lifecycles",
+			[]string{sqltest.DropTable("lifecycle_stages")},
+			func(ctx context.Context, s port.Store) error { return ps(s).DeleteEnvironment(ctx, "p1", "p1-E") },
+		},
+		{
+			"delete project lifecycle",
+			[]string{sqltest.DropTable("lifecycles")},
+			func(ctx context.Context, s port.Store) error { return ps(s).Delete(ctx, "p1") },
+		},
+		{
 			"corrupt role document",
 			[]string{"UPDATE roles SET environments = 'not json'"},
 			func(ctx context.Context, s port.Store) error {
@@ -191,6 +226,7 @@ func TestAccProjectsUnmigrated(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	ps := accsql.New(dialect.New(db, sqlite.Dialect, nil)).Projects()
 	errOf := func(_ any, err error) error { return err }
+	errOf2 := func(_ []string, _ bool, err error) error { return err }
 	ops := map[string]error{
 		"project authority":  errOf(ps.Authority(ctx, "p")),
 		"sharing authority":  errOf(ps.SharingAuthority(ctx, "r")),
@@ -209,6 +245,10 @@ func TestAccProjectsUnmigrated(t *testing.T) {
 		"update environment": ps.UpdateEnvironment(ctx, model.Environment{Name: "E"}),
 		"rename environment": ps.RenameEnvironment(ctx, "", "E", "F"),
 		"delete environment": ps.DeleteEnvironment(ctx, "", "E"),
+		"lifecycle":          errOf2(ps.Lifecycle(ctx, "")),
+		"put lifecycle":      ps.PutLifecycle(ctx, "", nil),
+		"stored lifecycles":  errOf(ps.StoredLifecycles(ctx)),
+		"lifecycles naming":  errOf(ps.LifecyclesNaming(ctx, "E")),
 		"put member":         ps.PutMember(ctx, model.ProjectMember{Name: "m"}),
 		"member":             errOf(ps.Member(ctx, "", model.PrincipalUser, "m")),
 		"members":            errOf(ps.Members(ctx, "", model.PrincipalUser)),

@@ -115,6 +115,7 @@ func (p projectStore) Delete(ctx context.Context, key string) error {
 		}
 		p.authorities().Del(key)
 		p.storage().Del(key)
+		p.lifecycles().Del(key)
 		p.roles().DeleteWhere(func(k roleKey, _ model.Role) bool { return k.project == key })
 		p.environments().
 			DeleteWhere(func(_ string, e model.Environment) bool { return e.ProjectKey == key })
@@ -295,6 +296,7 @@ func (p projectStore) DeleteEnvironment(ctx context.Context, projectKey, name st
 			return memtx.NotFound("environment", projectKey+"/"+name)
 		}
 		p.environments().Del(name)
+		p.forgetStage(name)
 		p.rotatePolicy(projectKey)
 		p.scopeChanged(ctx, projectKey, api.EnvironmentKey(name), true)
 		return nil
