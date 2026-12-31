@@ -10,7 +10,7 @@ type InUseError struct {
 	Environment string
 	// Repository is the repository that names it, "" when a role does.
 	Repository string
-	// Role is the global role that names it, "" when a repository does.
+	// Role is the global or project role that names it, "" when a repository does.
 	Role string
 }
 

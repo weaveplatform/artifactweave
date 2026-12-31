@@ -230,8 +230,8 @@ func (s Service) RenameEnvironment(ctx context.Context, name, to string) error {
 	})
 }
 
-// DeleteEnvironment removes a global environment that no repository or global
-// role names.
+// DeleteEnvironment removes a global environment that no repository and no role
+// names, a project's role included.
 func (s Service) DeleteEnvironment(ctx context.Context, name string) error {
 	if model.IsBuiltinEnvironment(name) {
 		return fmt.Errorf("environment %q cannot be deleted: %w", name, ErrBuiltin)
@@ -246,17 +246,6 @@ func (s Service) DeleteEnvironment(ctx context.Context, name string) error {
 		}
 		if err := s.inUse(ctx, env); err != nil {
 			return err
-		}
-		// Stored roles are the custom ones and the predefined overrides; the
-		// built-in defaults name only DEV and PROD, which cannot be deleted.
-		stored, err := s.Store.Projects().Roles(ctx, "")
-		if err != nil {
-			return fmt.Errorf("roles: roles: %w", err)
-		}
-		for _, r := range stored {
-			if slices.Contains(r.Environments, env) {
-				return &InUseError{Environment: env, Role: r.Name}
-			}
 		}
 		if err := s.Store.Projects().DeleteEnvironment(ctx, "", env); err != nil {
 			return fmt.Errorf("roles: delete environment: %w", err)
@@ -279,7 +268,9 @@ func (s Service) inLifecycle(ctx context.Context, env string) error {
 }
 
 // inUse refuses an environment a repository belongs to, through its
-// configuration or a project assignment.
+// configuration or a project assignment, and one that a global role or a
+// role of any project names: a project's roles may name the global
+// environments as well as its own.
 func (s Service) inUse(ctx context.Context, env string) error {
 	repos, err := s.Repositories.List(ctx, artifactsapi.RepoFilter{})
 	if err != nil {
@@ -290,11 +281,17 @@ func (s Service) inUse(ctx context.Context, env string) error {
 			return &InUseError{Environment: env, Repository: c.Key}
 		}
 	}
+	if err := s.roleNames(ctx, "", env); err != nil {
+		return err
+	}
 	projects, err := s.Store.Projects().List(ctx)
 	if err != nil {
 		return fmt.Errorf("roles: projects: %w", err)
 	}
 	for _, p := range projects {
+		if err := s.roleNames(ctx, p.Key, env); err != nil {
+			return err
+		}
 		as, err := s.Store.Projects().Assignments(ctx, p.Key)
 		if err != nil {
 			return fmt.Errorf("roles: assignments: %w", err)
@@ -303,6 +300,23 @@ func (s Service) inUse(ctx context.Context, env string) error {
 			if slices.Contains(a.Environments, env) {
 				return &InUseError{Environment: env, Repository: a.RepoKey}
 			}
+		}
+	}
+	return nil
+}
+
+// roleNames refuses an environment that a role of projectKey names, or for ""
+// a global one. Stored global roles are the custom ones and the predefined
+// overrides; the built-in defaults name only DEV and PROD, which cannot be
+// deleted.
+func (s Service) roleNames(ctx context.Context, projectKey, env string) error {
+	stored, err := s.Store.Projects().Roles(ctx, projectKey)
+	if err != nil {
+		return fmt.Errorf("roles: roles: %w", err)
+	}
+	for _, r := range stored {
+		if slices.Contains(r.Environments, env) {
+			return &InUseError{Environment: env, Role: r.Name}
 		}
 	}
 	return nil

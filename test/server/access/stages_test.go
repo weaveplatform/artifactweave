@@ -335,6 +335,16 @@ func stagesDelete(t *testing.T, w *stageWorld) {
 	if body := w.admin("GET", v1Envs, "", 200).Body.String(); strings.Contains(body, "QA") {
 		t.Fatalf("a deleted stage is still an environment: %s", body)
 	}
+
+	// A project's role may name a global stage, and holds it as a global role
+	// does, through the environment operation too.
+	w.admin("POST", stagesURL, `{"name":"SHARED"}`, 201)
+	w.admin("POST", "/access/api/v1/projects/alpha/roles",
+		`{"name":"tester","type":"CUSTOM","environments":["SHARED"]}`, 201)
+	w.refused("DELETE", "/SHARED", "", 409, "CONFLICT", "Stage `SHARED` is assigned to role `tester` and can not be deleted")
+	w.refusedAt("DELETE", v1Envs+"/SHARED", "", 400, "BAD_REQUEST", `environment "SHARED" is assigned to role tester: in use`)
+	w.admin("DELETE", "/access/api/v1/projects/alpha/roles/tester", "", 204)
+	w.admin("DELETE", stagesURL+"/SHARED", "", 204)
 }
 
 // refused checks the whole body of a refusal, envelope included.

@@ -84,11 +84,15 @@ issue #77, `internal/access/core/roles`):
   project environments.
 - **Rename** updates roles, project assignments and repository configurations in one
   transaction.
-- **Delete** refuses, with 400, DEV, PROD, and any environment a repository or global role
-  still names.
+- **Delete** refuses, with 400, DEV, PROD, and any environment a repository or a role still
+  names. A project's role counts as a global one does, because it may name a global
+  environment.
+  - JFrog documents both refusals
+    ([Delete a Custom Environment](https://docs.jfrog.com/administration/docs/delete-a-custom-environment)):
+    "A custom environment cannot be deleted if any roles or repositories are assigned to
+    it", and "The predefined DEV and PROD global environments cannot be deleted".
   - **To verify against a live Artifactory:** JFrog's spec lists only 204, 401, 403 and
-    404 for this operation, so both 400 cases are artifactweave's choices: refusing
-    built-ins, and refusing an environment still in use rather than detaching it.
+    404 for this operation, so the status 400 and its texts are artifactweave's choice.
 - **Custom global roles:**
   - At most 30, as JFrog allows. Stored changes to predefined roles don't count.
   - Actions are checked against the 25-value global vocabulary, and environments must

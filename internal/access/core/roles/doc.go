@@ -40,7 +40,7 @@
 //     context of the Store's transaction, so they join it and roll back with
 //     it (decision 0013).
 //   - DEV and PROD, and the ADMIN role, never change; an environment a
-//     repository or a global role still names is not deleted.
+//     repository or a role, global or a project's, still names is not deleted.
 //   - Environment names are compared without regard to case, across global
 //     and project environments.
 //
