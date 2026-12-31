@@ -38,7 +38,7 @@ components:
           - build
           type: string
         key:
-          description: Required within this object. The policy key, unique per item type, at least three characters
+          description: Required within this object. The policy key, unique across the package, build and release bundle policies, at least three characters
             of letters, digits, underscore and hyphen. Must equal the policyKey path parameter.
           type: string
         projectKey:
@@ -576,7 +576,7 @@ components:
             omitted.
           type: string
         key:
-          description: Required within this object. The policy key, unique per item type, at least three characters
+          description: Required within this object. The policy key, unique across the package, build and release bundle policies, at least three characters
             of letters, digits, underscore and hyphen. Must equal the policyKey path parameter.
           type: string
         projectKey:
@@ -786,7 +786,7 @@ components:
           - releaseBundle
           type: string
         key:
-          description: Required within this object. The policy key, unique per item type, at least three characters
+          description: Required within this object. The policy key, unique across the package, build and release bundle policies, at least three characters
             of letters, digits, underscore and hyphen. Must equal the policyKey path parameter.
           type: string
         projectKey:
@@ -1112,7 +1112,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: A policy with this key already exists for this item type.
+          description: A policy of any item type already has this key.
         '500':
           content:
             application/json:
@@ -1566,7 +1566,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: A policy with this key already exists for this item type.
+          description: A policy of any item type already has this key.
         '500':
           content:
             application/json:
@@ -2017,7 +2017,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: A policy with this key already exists for this item type.
+          description: A policy of any item type already has this key.
         '500':
           content:
             application/json:

@@ -3,6 +3,7 @@ package cleanup
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -47,7 +48,7 @@ func (s Service) OpenItemReport(ctx context.Context, policyKey string, trigger i
 		if !report.Snapshot.Run.Status.Terminal() || report.Totals.Items == 0 {
 			return kernel.ErrNotFound
 		}
-		first, err := s.itemReportPage(ctx, trigger, "")
+		first, err := s.itemReportPage(ctx, trigger, report.Snapshot.Policy.ItemType, "")
 		if err != nil {
 			return err
 		}
@@ -75,7 +76,7 @@ func (s Service) ReadItemReport(ctx context.Context, policyKey string, trigger i
 		if !run.Run.Status.Terminal() {
 			return kernel.ErrNotFound
 		}
-		out, err = s.itemReportPage(ctx, trigger, after)
+		out, err = s.itemReportPage(ctx, trigger, run.Policy.ItemType, after)
 		return err
 	})
 	if err != nil {
@@ -101,8 +102,13 @@ func (s Service) CompleteItemReport(ctx context.Context, policyKey string, trigg
 	})
 }
 
-func (s Service) itemReportPage(ctx context.Context, run int64, after string) (ItemReportPage, error) {
-	entries, next, err := s.Store.Cleanup().Entries(ctx, port.CleanupEntryQuery{RunID: run, Kind: model.CleanupItemEntry}, kernel.Page{Limit: itemReportPageSize, After: after})
+func (s Service) itemReportPage(ctx context.Context, run int64, itemType model.CleanupItemType, after string) (ItemReportPage, error) {
+	// A run is of one type, so its report rows are of one entry kind.
+	kind := model.CleanupItemEntry
+	if subjectType(itemType) {
+		kind = model.CleanupSubjectEntry
+	}
+	entries, next, err := s.Store.Cleanup().Entries(ctx, port.CleanupEntryQuery{RunID: run, Kind: kind}, kernel.Page{Limit: itemReportPageSize, After: after})
 	if err != nil {
 		return ItemReportPage{}, fmt.Errorf("read cleanup report page: %w", err)
 	}
@@ -112,7 +118,7 @@ func (s Service) itemReportPage(ctx context.Context, run int64, after string) (I
 	items := make([]ReportItem, 0, len(entries))
 	versions := map[int64]artifactsapi.IndexVersion{}
 	for _, entry := range entries {
-		if entry.RunID != run || entry.Kind != model.CleanupItemEntry {
+		if entry.RunID != run || entry.Kind != kind {
 			return ItemReportPage{}, fmt.Errorf("cleanup report returned another run or entry kind: %w", kernel.ErrStore)
 		}
 		item, err := s.reportItem(ctx, entry, versions)
@@ -127,6 +133,9 @@ func (s Service) itemReportPage(ctx context.Context, run int64, after string) (I
 func (s Service) reportItem(ctx context.Context, e model.CleanupEntry, versions map[int64]artifactsapi.IndexVersion) (ReportItem, error) {
 	if err := e.Validate(); err != nil {
 		return ReportItem{}, fmt.Errorf("invalid cleanup report outcome: %w", kernel.ErrStore)
+	}
+	if e.Kind == model.CleanupSubjectEntry {
+		return subjectReportItem(e)
 	}
 	file := e.Snapshot
 	if file.ID != e.EntityID || file.Version.ID != e.VersionID {
@@ -155,6 +164,22 @@ func (s Service) reportItem(ctx context.Context, e model.CleanupEntry, versions 
 	}
 	if out.Repository == "" || out.Path == "" || out.Size < 0 {
 		return ReportItem{}, fmt.Errorf("cleanup report has incomplete item facts: %w", kernel.ErrStore)
+	}
+	return out, nil
+}
+
+// subjectReportItem fills the six report columns for a release bundle version
+// or a build run [I]: the storing or build-info repository, <name>/<version>,
+// the bytes its removal frees and no checksum. A removal that kept paths names
+// them after its reason, since the CSV has no column of its own for them.
+func subjectReportItem(e model.CleanupEntry) (ReportItem, error) {
+	s := e.Subject
+	out := ReportItem{Repository: s.Repository, Path: s.Name + "/" + s.Version, Size: s.Bytes, Outcome: e.State, Reason: e.Reason}
+	if e.Reason == ReasonRemovedWithKeptPaths && len(s.Kept) != 0 {
+		out.Reason += ": " + strings.Join(s.Kept, ", ")
+	}
+	if s.Repository == "" || s.Name == "" || s.Version == "" || out.Size < 0 {
+		return ReportItem{}, fmt.Errorf("cleanup report has incomplete subject facts: %w", kernel.ErrStore)
 	}
 	return out, nil
 }

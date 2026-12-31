@@ -732,7 +732,12 @@
       "selection_criteria_test.go",
       "selection_test.go",
       "smart_archive_report_scope_test.go",
-      "smart_archive_runs_test.go"
+      "smart_archive_runs_test.go",
+      "subject_lifecycle_test.go",
+      "subject_policies_test.go",
+      "subject_runs_test.go",
+      "subject_views_test.go",
+      "subjects_test.go"
     ]
   },
   "format_dependencies": {

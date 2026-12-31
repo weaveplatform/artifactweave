@@ -21,6 +21,7 @@ func runCleanup(t *testing.T, newStore Factory) {
 	t.Run("CleanupRunPages", func(t *testing.T) { testCleanupRunPages(t, newStore(t)) })
 	t.Run("CleanupOutcomeTotals", func(t *testing.T) { testCleanupOutcomeTotals(t, newStore(t)) })
 	t.Run("CleanupReportDownload", func(t *testing.T) { testCleanupReportDownload(t, newStore(t)) })
+	t.Run("CleanupSubjects", func(t *testing.T) { testCleanupSubjects(t, newStore(t)) })
 }
 
 func cleanupPolicy(key string, item model.CleanupItemType, project string) model.CleanupPolicy {

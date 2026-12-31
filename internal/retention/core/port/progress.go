@@ -38,4 +38,7 @@ type CleanupProgressStore interface {
 	// PendingEntry selects one file, non-leads first, then ascending lead
 	// rank/tie/ID, so a format's chosen single lead is removed last.
 	PendingEntry(context.Context, int64, int64) (model.CleanupEntry, error)
+	// PendingSubject selects the pending subject entry with the lowest position;
+	// kernel.ErrNotFound when none is pending.
+	PendingSubject(ctx context.Context, runID int64) (model.CleanupEntry, error)
 }

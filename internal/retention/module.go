@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/retention/core/archive"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/caller"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/cleanup"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/port"
 )
 
@@ -76,9 +77,14 @@ func (m *Module) NamespaceID(ctx context.Context) (string, error) {
 }
 
 // Policies supplies package configuration and the queued-generation fence.
-func (m *Module) Policies() cleanup.Service {
+func (m *Module) Policies() cleanup.Service { return m.PoliciesOf(model.CleanupPackage) }
+
+// PoliciesOf supplies one item type's configuration and run admission. Until
+// a release bundle or build binding supplies its Criteria, that service
+// refuses every policy it is asked to store.
+func (m *Module) PoliciesOf(itemType model.CleanupItemType) cleanup.Service {
 	d := m.deps
-	s := cleanup.Service{Store: d.Store, Schedules: d.Store.Schedules(), Repositories: d.Repositories, Zone: d.Zone, Authorize: d.currentPolicy}
+	s := cleanup.Service{ItemType: itemType, Store: d.Store, Schedules: d.Store.Schedules(), Repositories: d.Repositories, Zone: d.Zone, Authorize: d.currentPolicy}
 	s.Restore = d.restorePolicyCaller
 	s.Work = d.Store.WorkQueue()
 	s.PackageIndex = d.PackageIndex
@@ -158,7 +164,10 @@ func (m *Module) Executor() (cleanup.Executor, error) {
 	if !ok || m.deps.ItemRemoval == nil || m.deps.PackageIndex == nil || m.deps.Access.Projects == nil || m.deps.Access.Authenticator == nil || m.deps.Access.Authorizer == nil {
 		return cleanup.Executor{}, fmt.Errorf("cleanup execution contracts unavailable: %w", kernel.ErrStore)
 	}
-	return cleanup.Executor{Store: store, Policies: m.Policies(), Removal: m.deps.ItemRemoval}, nil
+	// CLN-01b and CLN-02 add the release bundle and build subjects; until then
+	// such a run fails with kernel.ErrStore, which REST cannot admit yet.
+	subjects := map[model.CleanupItemType]cleanup.Subjects{}
+	return cleanup.Executor{Store: store, Policies: m.Policies(), Removal: m.deps.ItemRemoval, Subjects: subjects}, nil
 }
 
 // RegisterWork binds the persisted run kind before the application starts its
@@ -180,10 +189,9 @@ func (m *Module) RegisterWork(queue *work.Queue) error {
 	return nil
 }
 
-// ScheduleHandlers supplies the shared scheduler's package-policy admission
-// handler. The occurrence and run queue writes share its final lease fence.
+// ScheduleHandlers supplies the shared scheduler's cleanup admission handlers,
+// one for each item type. The occurrence and run queue writes share its final lease fence.
 func (m *Module) ScheduleHandlers() map[string]schedule.Handler {
-	policies := m.Policies()
 	runs := m.ArchiveRuns()
 	archiveHandler := func(ctx context.Context, trigger schedule.Trigger) error {
 		if _, err := runs.ScheduledRun(ctx, trigger); err != nil {
@@ -191,16 +199,20 @@ func (m *Module) ScheduleHandlers() map[string]schedule.Handler {
 		}
 		return nil
 	}
-	return map[string]schedule.Handler{
-		cleanup.ScheduleKind: func(ctx context.Context, trigger schedule.Trigger) error {
-			if _, err := policies.ScheduledRun(ctx, trigger); err != nil {
-				return fmt.Errorf("admit scheduled package cleanup: %w", err)
-			}
-			return nil
-		},
+	handlers := map[string]schedule.Handler{
 		archive.RetentionScheduleKind: archiveHandler,
 		archive.SmartScheduleKind:     archiveHandler,
 	}
+	for _, itemType := range []model.CleanupItemType{model.CleanupPackage, model.CleanupBuild, model.CleanupReleaseBundle} {
+		policies := m.PoliciesOf(itemType)
+		handlers[cleanup.ScheduleKindOf(itemType)] = func(ctx context.Context, trigger schedule.Trigger) error {
+			if _, err := policies.ScheduledRun(ctx, trigger); err != nil {
+				return fmt.Errorf("admit scheduled %s cleanup: %w", itemType, err)
+			}
+			return nil
+		}
+	}
+	return handlers
 }
 
 func (d Deps) currentPolicy(ctx context.Context) (cleanup.Policy, error) {

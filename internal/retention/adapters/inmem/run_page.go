@@ -55,8 +55,9 @@ func (c cleanupStore) RunPage(ctx context.Context, q port.RunListing) (port.RunP
 
 func cleanupRunVisible(r model.CleanupRun, e model.CleanupExecution, q port.RunListing) bool {
 	identity := e.RunID == r.ID && r.TriggerID == r.ID && e.Policy.Key == r.PolicyKey
-	packageRun := r.ItemType == model.CleanupPackage && e.Policy.ItemType == model.CleanupPackage
-	if !identity || !packageRun || !packageRunStatus(r.Status) {
+	cleanupRun := e.Policy.ItemType == r.ItemType &&
+		(r.ItemType == model.CleanupPackage || r.ItemType == model.CleanupBuild || r.ItemType == model.CleanupReleaseBundle)
+	if !identity || !cleanupRun || !packageRunStatus(r.Status) {
 		return false
 	}
 	visible := slices.ContainsFunc(q.Scopes, func(scope port.RunScope) bool {

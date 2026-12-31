@@ -77,6 +77,21 @@ func summaryWire(report cleanup.RunReport) (artgen.CleanupRunSummary, error) {
 		days := (at.Unix() - at.AddDate(0, -months, 0).Unix()) / (24 * 60 * 60)
 		criteria.LastDownloadedBeforeInDays = &days
 	}
+	target := artgen.CleanupTarget{
+		ReposIncluded:      optionalList(p.Criteria.Repos),
+		ReposExcluded:      optionalList(p.Criteria.ExcludedRepos),
+		PackageTypes:       optionalList(p.Criteria.PackageTypes),
+		PackagesIncluded:   optionalList(p.Criteria.IncludedPackages),
+		PackagesExcluded:   optionalList(p.Criteria.ExcludedPackages),
+		IncludeAllProjects: &p.Criteria.IncludeAllProjects,
+		ProjectsIncluded:   optionalList(coveredProjects(p)),
+	}
+	if p.ItemType == model.CleanupBuild || p.ItemType == model.CleanupReleaseBundle {
+		// A release bundle or build policy has no package target, keep count or
+		// download age: its summary carries only what it was configured with [I].
+		target = artgen.CleanupTarget{IncludeAllProjects: &p.Criteria.IncludeAllProjects, ProjectsIncluded: optionalList(coveredProjects(p))}
+		criteria = artgen.CleanupRunCriteria{CreatedBefore: criteria.CreatedBefore}
+	}
 	return artgen.CleanupRunSummary{
 		PolicySummary: &artgen.CleanupPolicySummary{
 			PolicyName:  &p.Key,
@@ -105,15 +120,7 @@ func summaryWire(report cleanup.RunReport) (artgen.CleanupRunSummary, error) {
 			SkipTrashCan:    &p.SkipTrashcan,
 			Schedule:        &schedule,
 			CleanupCriteria: &criteria,
-			Target: &artgen.CleanupTarget{
-				ReposIncluded:      optionalList(p.Criteria.Repos),
-				ReposExcluded:      optionalList(p.Criteria.ExcludedRepos),
-				PackageTypes:       optionalList(p.Criteria.PackageTypes),
-				PackagesIncluded:   optionalList(p.Criteria.IncludedPackages),
-				PackagesExcluded:   optionalList(p.Criteria.ExcludedPackages),
-				IncludeAllProjects: &p.Criteria.IncludeAllProjects,
-				ProjectsIncluded:   optionalList(coveredProjects(p)),
-			},
+			Target:          &target,
 		},
 	}, nil
 }

@@ -2442,7 +2442,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: A policy with this key already exists for this item type.
+          description: A policy of any item type already has this key.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -2922,7 +2922,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: A policy with this key already exists for this item type.
+          description: A policy of any item type already has this key.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -3389,7 +3389,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: A policy with this key already exists for this item type.
+          description: A policy of any item type already has this key.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -26035,7 +26035,7 @@ components:
             - build
           type: string
         key:
-          description: Required within this object. The policy key, unique per item type, at least three characters of letters, digits, underscore and hyphen. Must equal the policyKey path parameter.
+          description: Required within this object. The policy key, unique across the package, build and release bundle policies, at least three characters of letters, digits, underscore and hyphen. Must equal the policyKey path parameter.
           type: string
         projectKey:
           description: Optional within this object. Project key for a project-level policy. Omitted for a global policy. Project admins may only manage policies of their own projects; the key cannot change after creation.
@@ -29075,7 +29075,7 @@ components:
           description: Optional within this object. Always package for this policy kind. Defaults to package when omitted.
           type: string
         key:
-          description: Required within this object. The policy key, unique per item type, at least three characters of letters, digits, underscore and hyphen. Must equal the policyKey path parameter.
+          description: Required within this object. The policy key, unique across the package, build and release bundle policies, at least three characters of letters, digits, underscore and hyphen. Must equal the policyKey path parameter.
           type: string
         projectKey:
           description: Optional within this object. Project key for a project-level policy. Omitted for a global policy. Project admins may only manage policies of their own projects; the key cannot change after creation.
@@ -30260,7 +30260,7 @@ components:
             - releaseBundle
           type: string
         key:
-          description: Required within this object. The policy key, unique per item type, at least three characters of letters, digits, underscore and hyphen. Must equal the policyKey path parameter.
+          description: Required within this object. The policy key, unique across the package, build and release bundle policies, at least three characters of letters, digits, underscore and hyphen. Must equal the policyKey path parameter.
           type: string
         projectKey:
           description: Optional within this object. Project key for a project-level policy. Omitted for a global policy. Project admins may only manage policies of their own projects; the key cannot change after creation.

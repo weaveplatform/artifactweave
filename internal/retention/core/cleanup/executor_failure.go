@@ -42,7 +42,13 @@ func (x Executor) beginFailure(ctx context.Context, id int64, fence func(context
 			return err
 		}
 		return x.publish(ctx, e, p, fence, false, func(ctx context.Context, _ *model.CleanupRun, current *model.CleanupProgress) error {
-			if p.Phase == model.CleanupRemoving {
+			if p.Phase == model.CleanupRemoving && subjectType(e.Policy.ItemType) {
+				// A subject run has no package version to decide, and an entry
+				// for version 0 would be refused: record only the subject.
+				if err := x.failPendingSubject(ctx, id); err != nil {
+					return err
+				}
+			} else if p.Phase == model.CleanupRemoving {
 				entry, err := x.Store.Cleanup().PendingEntry(ctx, id, p.Version.ID)
 				if err != nil && !errors.Is(err, kernel.ErrNotFound) {
 					return fmt.Errorf("read failed cleanup intent: %w", err)
@@ -72,6 +78,10 @@ func (x Executor) beginFailure(ctx context.Context, id int64, fence func(context
 // failureStep retires at most one page of unattempted intents before FAILED.
 // Previously acknowledged effects remain intact and are never counted again.
 func (x Executor) failureStep(ctx context.Context, e model.CleanupExecution, p model.CleanupProgress, fence func(context.Context) error) error {
+	kind := model.CleanupItemEntry
+	if subjectType(e.Policy.ItemType) {
+		kind = model.CleanupSubjectEntry
+	}
 	return x.publish(ctx, e, p, fence, false, func(ctx context.Context, r *model.CleanupRun, current *model.CleanupProgress) error {
 		if r.Status == api.RunStopping {
 			r.Status, r.Ended = api.RunStopped, x.Policies.now()
@@ -80,7 +90,7 @@ func (x Executor) failureStep(ctx context.Context, e model.CleanupExecution, p m
 		}
 		for _, state := range []model.CleanupEntryState{model.CleanupPending, model.CleanupSelected} {
 			rows, _, err := x.Store.Cleanup().
-				Entries(ctx, port.CleanupEntryQuery{RunID: e.RunID, Kind: model.CleanupItemEntry, State: state}, kernel.Page{Limit: executionPageSize})
+				Entries(ctx, port.CleanupEntryQuery{RunID: e.RunID, Kind: kind, State: state}, kernel.Page{Limit: executionPageSize})
 			if err != nil {
 				return fmt.Errorf("read unattempted cleanup intents: %w", err)
 			}
@@ -120,4 +130,23 @@ func (x Executor) settleFailure(ctx context.Context, e model.CleanupExecution, p
 		return false, fmt.Errorf("read failed cleanup settlement: %w", err)
 	}
 	return r.Status.Terminal(), nil
+}
+
+// failPendingSubject records the subject whose removal exhausted the retries.
+// Nothing is pending when the run failed while listing.
+func (x Executor) failPendingSubject(ctx context.Context, id int64) error {
+	entry, err := x.Store.Cleanup().PendingSubject(ctx, id)
+	if errors.Is(err, kernel.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read failed cleanup subject: %w", err)
+	}
+	old := entry.Revision
+	entry.Revision++
+	entry.State, entry.Reason = model.CleanupEntryFailed, "work_retries_exhausted"
+	if err := x.Store.Cleanup().AdvanceEntry(ctx, old, entry); err != nil {
+		return fmt.Errorf("record failed cleanup subject: %w", err)
+	}
+	return nil
 }

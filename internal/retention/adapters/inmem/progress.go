@@ -215,3 +215,24 @@ func pendingCleanupOrder(a, b model.CleanupEntry) int {
 	}
 	return cmp.Compare(a.EntityID, b.EntityID)
 }
+
+func (c cleanupStore) PendingSubject(ctx context.Context, run int64) (model.CleanupEntry, error) {
+	var out model.CleanupEntry
+	err := c.s.Do(ctx, func() error {
+		found := false
+		for _, entry := range c.entries().Rows {
+			if entry.RunID != run || entry.Kind != model.CleanupSubjectEntry || entry.State != model.CleanupPending {
+				continue
+			}
+			if !found || entry.EntityID < out.EntityID {
+				out, found = entry, true
+			}
+		}
+		if !found {
+			return memtx.NotFound("pending cleanup subject", run)
+		}
+		out = kernel.Clone(out)
+		return nil
+	})
+	return out, err
+}

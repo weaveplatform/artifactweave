@@ -25,7 +25,18 @@ func (c cleanupStore) runContent(rows []model.CleanupRunSnapshot) error {
 	seen := map[contentKey]int64{}
 	for key, entry := range c.entries().Rows {
 		i, visible := indices[key.run]
-		if !visible || key.kind != model.CleanupItemEntry || entry.State != model.CleanupDeleted {
+		if !visible || entry.State != model.CleanupDeleted {
+			continue
+		}
+		if key.kind == model.CleanupSubjectEntry {
+			// A removed subject frees its own bytes; it shares no checksum.
+			if entry.Subject == nil || entry.Subject.Bytes < 0 || entry.Subject.Bytes > math.MaxInt64-rows[i].CleanedContentBytes {
+				return fmt.Errorf("invalid cleanup report subject content: %w", kernel.ErrStore)
+			}
+			rows[i].CleanedContentBytes += entry.Subject.Bytes
+			continue
+		}
+		if key.kind != model.CleanupItemEntry {
 			continue
 		}
 		if entry.Removed == nil || entry.Removed.Size < 0 {

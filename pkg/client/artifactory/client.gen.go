@@ -3631,7 +3631,7 @@ type BuildCleanupPolicyRequest struct {
 	// ItemType Required within this object. Must be build.
 	ItemType BuildCleanupPolicyRequestItemType `json:"itemType"`
 
-	// Key Required within this object. The policy key, unique per item type, at least three characters of letters, digits, underscore and hyphen. Must equal the policyKey path parameter.
+	// Key Required within this object. The policy key, unique across the package, build and release bundle policies, at least three characters of letters, digits, underscore and hyphen. Must equal the policyKey path parameter.
 	Key string `json:"key"`
 
 	// ProjectKey Optional within this object. Project key for a project-level policy. Omitted for a global policy. Project admins may only manage policies of their own projects; the key cannot change after creation.
@@ -5581,7 +5581,7 @@ type PackageCleanupPolicyRequest struct {
 	// ItemType Optional within this object. Always package for this policy kind. Defaults to package when omitted.
 	ItemType *string `json:"itemType,omitempty"`
 
-	// Key Required within this object. The policy key, unique per item type, at least three characters of letters, digits, underscore and hyphen. Must equal the policyKey path parameter.
+	// Key Required within this object. The policy key, unique across the package, build and release bundle policies, at least three characters of letters, digits, underscore and hyphen. Must equal the policyKey path parameter.
 	Key string `json:"key"`
 
 	// ProjectKey Optional within this object. Project key for a project-level policy. Omitted for a global policy. Project admins may only manage policies of their own projects; the key cannot change after creation.
@@ -6236,7 +6236,7 @@ type ReleaseBundleCleanupPolicyRequest struct {
 	// ItemType Required within this object. Must be releaseBundle.
 	ItemType ReleaseBundleCleanupPolicyRequestItemType `json:"itemType"`
 
-	// Key Required within this object. The policy key, unique per item type, at least three characters of letters, digits, underscore and hyphen. Must equal the policyKey path parameter.
+	// Key Required within this object. The policy key, unique across the package, build and release bundle policies, at least three characters of letters, digits, underscore and hyphen. Must equal the policyKey path parameter.
 	Key string `json:"key"`
 
 	// ProjectKey Optional within this object. Project key for a project-level policy. Omitted for a global policy. Project admins may only manage policies of their own projects; the key cannot change after creation.

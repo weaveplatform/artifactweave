@@ -20,6 +20,16 @@ import (
 // ScheduleKind identifies package-policy occurrences on the shared scheduler.
 const ScheduleKind = "cleanup:package"
 
+// ScheduleKindOf identifies one item type's policy occurrences on the shared
+// scheduler: cleanup:package, cleanup:build or cleanup:releaseBundle. Each kind
+// has its own handler, so a service admits only occurrences of its own type.
+func ScheduleKindOf(t model.CleanupItemType) string {
+	if t == "" {
+		t = model.CleanupPackage
+	}
+	return "cleanup:" + string(t)
+}
+
 // Policy is current administration authority, refreshed under the project
 // guard before any policy or repository read. Global collection access requires
 // Allows(""); project administrators must supply their own project explicitly.
@@ -35,7 +45,8 @@ type RepositoryReader interface {
 	ProjectRepository(context.Context, string) (artifactsapi.ProjectRepository, error)
 }
 
-// Service owns package-policy configuration and its durable execution fence.
+// Service owns one item type's policy configuration and its durable execution
+// fence; views, run reads and reports serve every type on every service.
 // Authorize acquires the shared project guard and refreshes current identity
 // and authority inside Store's transaction, before policy/schedule locks.
 // Guard acquires that same guard for a worker's revision admission. Neither
@@ -43,6 +54,13 @@ type RepositoryReader interface {
 // inside the transaction. Selection reads metadata in short transactions and
 // collects federated peer evidence outside them; CLN-04 owns execution.
 type Service struct {
+	// ItemType scopes policy administration and run admission; empty is package,
+	// so a service built before item types existed keeps its meaning.
+	ItemType model.CleanupItemType
+	// Criteria checks what only this item type's policies carry, after the checks
+	// every type shares. Nil uses the package check on a package service and
+	// refuses every policy on a service of another type.
+	Criteria           func(ctx context.Context, p *model.CleanupPolicy) error
 	Federation         federationapi.Cleanup
 	Store              port.Store
 	Schedules          schedule.Store
@@ -60,6 +78,13 @@ type Service struct {
 	Now     func() time.Time
 	// Zone is the server's configured IANA timezone; empty uses deterministic UTC.
 	Zone string
+}
+
+func (s Service) itemType() model.CleanupItemType {
+	if s.ItemType == "" {
+		return model.CleanupPackage
+	}
+	return s.ItemType
 }
 
 func (s Service) now() time.Time {
@@ -100,14 +125,16 @@ func (s Service) policy(ctx context.Context, key string, authority Policy) (mode
 	if !authority.Allows(p.ProjectKey) {
 		return model.CleanupPolicy{}, kernel.ErrForbidden
 	}
-	if p.ItemType != model.CleanupPackage {
-		return model.CleanupPolicy{}, fmt.Errorf("package cleanup policy %q: %w", key, kernel.ErrNotFound)
+	if p.ItemType != s.itemType() {
+		return model.CleanupPolicy{}, fmt.Errorf("%s cleanup policy %q: %w", s.itemType(), key, kernel.ErrNotFound)
 	}
 	return p, nil
 }
 
-// Create always stores an inactive package policy; enablement is a separate
-// operation. The schedule and private generation commit with the policy.
+// Create always stores an inactive policy of the service's type; enablement is
+// a separate operation. The schedule and private generation commit with the
+// policy. Keys are one space across item types: the store refuses a key that
+// a policy of any type holds, as it refuses a duplicate of this type (R29).
 func (s Service) Create(ctx context.Context, key string, in model.CleanupPolicy) (model.CleanupPolicy, error) {
 	var out model.CleanupPolicy
 	err := s.run(ctx, func(ctx context.Context, authority Policy) error {
@@ -208,14 +235,15 @@ func (s Service) Get(ctx context.Context, key string, checkAvailability bool) (m
 }
 
 // List returns global policies when project is empty, or only that project's
-// package policies. An empty store filter must not turn global into all projects.
+// policies of the service's type. An empty store filter must not turn global
+// into all projects.
 func (s Service) List(ctx context.Context, project string) ([]model.CleanupPolicy, error) {
 	out := []model.CleanupPolicy{}
 	err := s.run(ctx, func(ctx context.Context, authority Policy) error {
 		if !authority.Allows(project) {
 			return kernel.ErrForbidden
 		}
-		all, err := s.Store.Cleanup().Policies(ctx, port.PolicyFilter{ItemType: model.CleanupPackage, ProjectKey: project})
+		all, err := s.Store.Cleanup().Policies(ctx, port.PolicyFilter{ItemType: s.itemType(), ProjectKey: project})
 		if err != nil {
 			return fmt.Errorf("list cleanup policies: %w", err)
 		}
@@ -258,7 +286,8 @@ func (s Service) Enable(ctx context.Context, key string, enabled bool) error {
 
 // DisableAll is the emergency switch for the requested global/project scope,
 // including stored future item types. It retains history and requests a stop for
-// admitted package runs in that scope, including a run whose policy was deleted.
+// admitted runs of every item type in that scope, including a run whose policy
+// was deleted.
 func (s Service) DisableAll(ctx context.Context, project string) error {
 	return s.run(ctx, func(ctx context.Context, authority Policy) error {
 		if !authority.Allows(project) {
@@ -305,7 +334,7 @@ func (s Service) Delete(ctx context.Context, key string) error {
 func (s Service) requireIdlePolicy(ctx context.Context, key string) error {
 	page := kernel.Page{Limit: 100}
 	for {
-		runs, next, err := s.Store.Cleanup().Runs(ctx, port.RunFilter{PolicyKey: key, ItemType: model.CleanupPackage, Statuses: activeStatuses}, page)
+		runs, next, err := s.Store.Cleanup().Runs(ctx, port.RunFilter{PolicyKey: key, ItemType: s.itemType(), Statuses: activeStatuses}, page)
 		if err != nil {
 			return fmt.Errorf("read active cleanup policy runs: %w", err)
 		}
@@ -331,7 +360,12 @@ func configuration(p model.CleanupPolicy) model.CleanupPolicy {
 	// SQL JSON omits empty optional collections; the in-memory adapter retains
 	// them. Compare their stored meaning so an identical PUT cannot invalidate
 	// queued work merely because a backend round-trip changed [] into nil.
-	for _, list := range []*[]string{&c.ExcludedRepos, &c.ExcludedPackages, &c.IncludedProjects, &c.IncludedStages, &c.IncludedPackageVersions, &c.ExcludedPackageVersions, &c.IncludedFolderPaths, &c.ExcludedFolderPaths} {
+	for _, list := range []*[]string{&c.ExcludePromotedEnvironments, &c.ExcludedRepos, &c.ExcludedPackages, &c.IncludedProjects, &c.IncludedStages, &c.IncludedPackageVersions, &c.ExcludedPackageVersions, &c.IncludedFolderPaths, &c.ExcludedFolderPaths} {
+		if len(*list) == 0 {
+			*list = nil
+		}
+	}
+	for _, list := range []*[]model.CleanupTarget{&c.Bundles, &c.Builds} {
 		if len(*list) == 0 {
 			*list = nil
 		}
@@ -369,7 +403,7 @@ func (s Service) publishSchedule(ctx context.Context, p model.CleanupPolicy) err
 	if s.Schedules == nil {
 		return fmt.Errorf("cleanup scheduling store is unavailable: %w", kernel.ErrStore)
 	}
-	ref := schedule.Reference{Kind: "cleanup:" + string(p.ItemType), Key: p.Key}
+	ref := schedule.Reference{Kind: ScheduleKindOf(p.ItemType), Key: p.Key}
 	if p.CronExp == "" {
 		return s.removeSchedule(ctx, ref)
 	}
@@ -402,9 +436,10 @@ func (s Service) removeSchedule(ctx context.Context, ref schedule.Reference) err
 	return nil
 }
 
-// WithPolicy admits a new run only for a currently enabled package policy and
-// the exact queued revision. The callback records its durable run start under
-// the same transaction/guard as disable, edit and deletion. Every queued run
+// WithPolicy admits a new run only for a currently enabled policy of the
+// service's type and the exact queued revision. The callback records its
+// durable run start under the same transaction/guard as disable, edit and
+// deletion. Every queued run
 // requires fresh admission; a run already admitted continues under its own run
 // state, rather than consulting this enablement fence for each later batch.
 // CLN-04 owns artifact authority, work leases and the explicit stop operation.
@@ -425,7 +460,7 @@ func (s Service) WithPolicy(ctx context.Context, key, revision string, effect fu
 		if err != nil {
 			return fmt.Errorf("read cleanup admission: %w", err)
 		}
-		if p.ItemType != model.CleanupPackage || !p.Enabled || revision == "" || p.Revision != revision {
+		if p.ItemType != s.itemType() || !p.Enabled || revision == "" || p.Revision != revision {
 			return nil
 		}
 		if err := s.currentProject(ctx, p); err != nil {

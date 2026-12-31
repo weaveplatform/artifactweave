@@ -24,11 +24,18 @@ func (c cleanupStore) OutcomeTotals(ctx context.Context, run int64) (model.Clean
 		type contentGroup struct{ count, virtual, size int64 }
 		groups := map[contentKey]contentGroup{}
 		for entryKey, entry := range c.entries().Rows {
-			if entryKey.run != run || entryKey.kind != model.CleanupItemEntry {
+			if entryKey.run != run || entryKey.kind != model.CleanupItemEntry && entryKey.kind != model.CleanupSubjectEntry {
 				continue
 			}
 			size, hash := entry.Snapshot.Size, entry.Snapshot.Actual.SHA256
-			if entry.State == model.CleanupDeleted {
+			switch {
+			case entryKey.kind == model.CleanupSubjectEntry:
+				// A subject has no checksum: each is its own content group.
+				if entry.Subject == nil {
+					return fmt.Errorf("cleanup report subject is missing: %w", kernel.ErrStore)
+				}
+				size, hash = entry.Subject.Bytes, ""
+			case entry.State == model.CleanupDeleted:
 				if entry.Removed == nil {
 					return fmt.Errorf("cleanup report effect is missing: %w", kernel.ErrStore)
 				}

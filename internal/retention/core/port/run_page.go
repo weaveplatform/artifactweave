@@ -46,12 +46,13 @@ func (o RunOrder) Valid() bool {
 	}
 }
 
-// RunListing filters known package executions before counting or paging.
-// Scopes is mandatory visibility: an empty set admits no runs. ItemTypes and
-// Statuses are optional narrowing filters; unsupported execution families and
-// archive warming states are never substituted for package work. Start bounds
-// use stored UTC microseconds, inclusive From and exclusive To. Missing times
-// sort before real times in ascending order, and after them in descending order.
+// RunListing filters known cleanup executions of the package, build and
+// release bundle types before counting or paging. Scopes is mandatory
+// visibility: an empty set admits no runs. ItemTypes and Statuses are optional
+// narrowing filters; archive warming states are never substituted for cleanup.
+// Start bounds use stored UTC microseconds, inclusive From and exclusive To.
+// Missing times sort before real times in ascending order, and after them in
+// descending order.
 type RunListing struct {
 	Scopes       []RunScope
 	PolicyKey    string
