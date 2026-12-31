@@ -295,12 +295,12 @@ tests run as part of `make deploy-check`.
 | `acceptance-gradle` | `ubuntu-latest` | P9 | Runs the `@gradle` scenario independently as informational evidence, records its outcome and uploads `cover-gradle` when available. Its outcome does not gate merge |
 | `parity` | `ubuntu-latest` | P0 | Restores or fetches the gitignored `.specoracle` cache of JFrog's published OpenAPI blocks and runs `TestAccSpecParity` against `api/parity-baseline.json`. Required since P1 (in the gate's `needs`): the baseline records unimplemented product contracts and explicitly assigned gaps, including the project-scoped remote fields and admin endpoints in [#487](https://github.com/weaveplatform/artifactweave/issues/487). Passing parity means no unrecorded drift, not that every operation is implemented. docs.jfrog.com is contacted only on a cache miss. The cache key carries the ISO week as well as the hash of the discovery code and committed inventory, so the first run of each week crawls afresh and a page JFrog changed reaches the check within a week ([#419](https://github.com/weaveplatform/artifactweave/issues/419)); a new family in the index list is crawled at once. A local `.specoracle` is never refreshed by itself: run `make oracle-fetch` again after the index list changes. When a family's own `llms.txt` fails, the fetch takes the family's pages from the section of its parent index that lists the pages `api/oracle-inventory.json` records for it. Groups, Artifactory System, AWS IAM and Access Federation instead follow evidenced current pages to their endorsed full definitions when old indexes fail; only verified current operation membership establishes their canonical ownership (#1988). The last three of those indexes are retired, so the fetch reports their 404s as notes, not a failure; the definition file each page names is pinned, and a renamed file leaves the family missing until the fetch follows it ([#2270](https://github.com/weaveplatform/artifactweave/issues/2270)). The title of the page and the title of the definition are pinned separately, because JFrog gave the Groups definition the title of the REST APIs family while its pages kept theirs ([#2788](https://github.com/weaveplatform/artifactweave/issues/2788)). Manifest-backed loads ignore orphan files from older publications and reject unsafe, absent, corrupt or checksum-mismatched declared blocks. A family that still has no page in the cache fails `TestAccSpecParity`, which names the family and its index URL, and `make parity-baseline` and `make oracle-inventory` refuse that cache; `actions/cache` saves only after a passing job, so such a crawl is not kept for the week ([#1308](https://github.com/weaveplatform/artifactweave/issues/1308)). `api/oracle-sources.json` and `TestUnitSourceCatalogue` (a unit test of `tools/specoracle`, so it runs in the unit jobs) hold the index list, the inventory and the catalogue together. The fetch also records the family indexes the site index `https://docs.jfrog.com/llms.txt` lists, and `TestAccSpecParity` calls `CheckListed`: it fails, naming each index, while JFrog lists a family the catalogue has no row for or calls `withdrawn`, and fails when the site index could not be read (rerun the job). The remedy for an uncatalogued family is one row in `api/oracle-sources.json`, `prose-only` or `duplicate` when no page of it adds a definition, otherwise `fetched` with the index added to `Indexes` and the three committed files regenerated. A family whose index and pages JFrog took down, with no other family giving its operations, is a `withdrawn` row with its reason, the operations it held and the day that was verified; it is not fetched, and its operations leave the inventory and the baseline while our routes stay ([#2788](https://github.com/weaveplatform/artifactweave/issues/2788)). Never use that status for a family a crawl merely failed to read. `TestAccSpecParity` also calls `CheckWithdrawn` and fails while any crawled family holds an operation of a `withdrawn` row; take the operation, or the whole row, out of the catalogue, then run `make oracle-inventory` and `make parity-baseline` |
 | `oci-conformance` (`OCI conformance`) | `ubuntu-latest` | P6 | Builds `opencontainers/distribution-spec`'s conformance suite at the commit of tag `v1.1.1`, starts one `-cover` binary on SQLite and the fs blob store with two local `docker` repositories and a user with Read, Deploy and Delete on both, and runs the categories switched on in the Makefile; see [OCI conformance](#oci-conformance). Uploads the JUnit and HTML reports as `oci-conformance-report` and the coverage as `cover-oci` |
-| `terraform` | `ubuntu-latest` | P3 | Installs the pinned `jfrog/artifactory`, `jfrog/platform` and `jfrog/project` providers from a filesystem mirror of their release zips (checked against the release SHA-256s and the committed lock files) and validates all 21 scenarios in `deploy/artifactweave/terraform`: `repositories`, `identity`, `oidc`, `cdn-repositories`, `remote-repositories`, `virtual-repositories`, `webhooks`, `single-replication`, `projects`, `package-cleanup`, `archive-policy`, `configuration`, `reverse-proxy`, `general-security`, `ldap-groups`, `trashcan`, `federated-repositories`, `distribution-keys`, `workers`, `enterprise-authentication` and `scim`. Then it starts one `-cover` binary, mints an admin access token, and for each scenario applies, requires an empty `terraform plan` and destroys (`make terraform TERRAFORM_MODE=apply`, from P4, #69, #85 and #83); uploads `cover-terraform`. |
+| `terraform` | `ubuntu-latest` | P3 | Installs the pinned `jfrog/artifactory`, `jfrog/platform` and `jfrog/project` providers from a filesystem mirror of their release zips (checked against the release SHA-256s and the committed lock files) and validates all 22 scenarios in `deploy/artifactweave/terraform`: `repositories`, `identity`, `oidc`, `cdn-repositories`, `remote-repositories`, `virtual-repositories`, `webhooks`, `single-replication`, `projects`, `package-cleanup`, `archive-policy`, `configuration`, `reverse-proxy`, `general-security`, `ldap-groups`, `trashcan`, `federated-repositories`, `distribution-keys`, `workers`, `enterprise-authentication`, `scim` and `lifecycle`. Then it starts one `-cover` binary, mints an admin access token, and for each scenario applies, requires an empty `terraform plan` and destroys (`make terraform TERRAFORM_MODE=apply`, from P4, #69, #85 and #83); uploads `cover-terraform`. |
 | `acceptance-peers` (`Go acceptance (Linux, multi-instance peers)`) | `ubuntu-latest` | P13 | Runs all [multi-instance scenarios](#multi-instance-scenarios-acceptance-peers) outside the restore and distribution groups: federation, Access Federation, platform federation, topology and the harness's own scenarios. Uploads `cover-accept-peers` and, on failure, `peer-logs` |
 | `acceptance-peers-distribution` (`Go acceptance (Linux, peer protocol and distribution)`) | `ubuntu-latest` | P20 | Runs the peer protocol, stream, event time, liveness and native client scenarios, the distribution, release bundle and release webhook scenarios and the federated evidence scenario of the JFrog CLI, with the pinned Maven tools, JFrog CLI, crane and Node and Maven client images they need. Uploads `cover-accept-peers-distribution` and, on failure, `peer-distribution-logs` |
 | `acceptance-peers-restore` (`Go acceptance (Linux, peer restores)`) | `ubuntu-latest` | P18 | Runs repository, clone and Access Federation restore scenarios on SQLite and PostgreSQL. Uploads `cover-accept-peers-restore` and, on failure, `peer-restore-logs` |
 | `deploy-terraform` | `ubuntu-latest` | P4b | `make deploy-check`: the `prove-matrix` table test and the reference-deployment contract lint, then over every Terraform root in `deploy/` and `test/terraform`: `terraform fmt -check`, `terraform validate`, tflint with the aws, google and azurerm rulesets, `trivy config`, `terraform test` against mocked providers, and the terraform-docs drift check (#124, decision 0030). Needs no cloud credentials |
-| `release-image` | `ubuntu-latest` | P18 | Runs the [release smoke list](#release-smoke-list) and all 21 Terraform scenarios against the GoReleaser snapshot and supplies its result to the full-profile gate |
+| `release-image` | `ubuntu-latest` | P18 | Runs the [release smoke list](#release-smoke-list) and all 22 Terraform scenarios against the GoReleaser snapshot and supplies its result to the full-profile gate |
 
 The required native acceptance partitions, `oci-conformance`, `terraform` and
 the three peer jobs are listed in the coverage job's `needs` and in the `gate` job's
@@ -1800,12 +1800,12 @@ for example `make oci-conformance OCI_TEST_CONTENT_MANAGEMENT=0`, runs without t
 
 All deployment roots require Terraform **1.17 or later**; CI pins **1.17.1**.
 
-`make terraform` runs `test/terraform/run.sh` over `TERRAFORM_SCENARIOS`: the 21 references
+`make terraform` runs `test/terraform/run.sh` over `TERRAFORM_SCENARIOS`: the 22 references
 in `deploy/artifactweave/terraform/` named `repositories`, `identity`, `oidc`,
 `cdn-repositories`, `remote-repositories`, `virtual-repositories`, `webhooks`,
 `single-replication`, `projects`, `package-cleanup`, `archive-policy`, `configuration`,
 `reverse-proxy`, `general-security`, `ldap-groups`, `trashcan`,
-`federated-repositories`, `distribution-keys`, `workers`, `enterprise-authentication` and `scim`.
+`federated-repositories`, `distribution-keys`, `workers`, `enterprise-authentication`, `scim` and `lifecycle`.
 `configuration`,
 `reverse-proxy` and `ldap-groups` qualify the seven P12 resources (#1837):
 `artifactory_proxy`, `artifactory_property_set`, `artifactory_backup`,
@@ -1837,6 +1837,11 @@ empty, imported into a separate state by `username` and by the group's `id`, and
 Each read goes through the SCIM API and the Access API, and neither user has an internal
 password. After the destroy both users and the group must answer 404 and the state must be
 empty. Sign-in of a provisioned user, and revocation on deactivation, have their own proofs.
+`lifecycle` qualifies `platform_lifecycle_stage` and `platform_lifecycle` (#2838): two global
+stages, one project stage and the project's lifecycle in three revisions. Its checker,
+`tools/lifecycleproof`, is Go: after each revision it compares the stages and the order of
+the lifecycle on the server with the scenario's `fixture` output. The global lifecycle is not
+managed here; `TestAccLifecycle` proves it through the API.
 - It downloads `terraform-provider-artifactory_<version>_<os>_<arch>.zip` and
   `terraform-provider-platform_<version>_<os>_<arch>.zip` and
   `terraform-provider-project_<version>_<os>_<arch>.zip` once into a filesystem mirror,
@@ -2054,6 +2059,18 @@ signature committed in `deploy/ci/testdata/jfrog-providers`.
      empty. Import both users by `username` and the group by `id` into a separate state: that
      plan must be empty too. After the destroy, every SCIM and Access read of both users and
      the group must answer 404 and the state must be empty (#2696).
+   - **lifecycle:** apply three revisions, each followed by an empty plan and by
+     `tools/lifecycleproof`, which reads the stages, the project's lifecycle and the
+     project's environments from the Access API. Revision 1 lists `DEV`, `TFQA` and
+     `tflc-UAT`, with the stage `TFSPARE` in category `none`. Revision 2 changes `TFSPARE`
+     to `promote`, in place (the same `created`, a later `modified`), and lists it instead
+     of `TFQA`. The five resources are then imported into a separate state by `tflc`,
+     `TFQA`, `TFSPARE`, `tflc-UAT:tflc` and `tflc`. Revision 3 leaves `DEV` alone, because
+     the provider's delete of a lifecycle sends nothing and a stage in a lifecycle cannot be
+     deleted. After the destroy, the three stages must answer 404 and the global lifecycle
+     must still be `DEV` then `PROD`. The inventory at the top of `run.sh` fails when the
+     scenario loses a resource type, its `TERRAFORM_SCENARIOS` entry or its `case` line
+     (#2838).
 4. Require `terraform plan -detailed-exitcode` to exit 0.
 5. Destroy.
 
@@ -2296,7 +2313,7 @@ Run `test/smoke/run.sh --list` to print the item IDs and titles without installi
 
 The run needs Docker, Go, curl, OpenSSL, Python 3, jq, Perl and zip. Set `ARTIFACTWEAVE_JF_BIN`, `ARTIFACTWEAVE_TERRAFORM_BIN`, `ARTIFACTWEAVE_NODE_IMAGE`, `ARTIFACTWEAVE_MAVEN_IMAGE`, `ARTIFACTWEAVE_PYTHON_IMAGE` and `ARTIFACTWEAVE_MAVEN_TOOLS` to the pinned tools, images and verified tool cache used by acceptance. Published runs also require `ARTIFACTWEAVE_COSIGN_BIN`.
 
-The same dispatch runs all 21 Terraform scenarios. Use a release tag that includes the workflow as `--ref` so the checkout matches the commit embedded in the image. Replace `<V>` with the numeric version (for example, `1.2.3`).
+The same dispatch runs all 22 Terraform scenarios. Use a release tag that includes the workflow as `--ref` so the checkout matches the commit embedded in the image. Replace `<V>` with the numeric version (for example, `1.2.3`).
 
 ```sh
 gh workflow run release-image.yml --ref 'v<V>' -f 'image=ghcr.io/weaveplatform/artifactweave:<V>' -f 'version=<V>'

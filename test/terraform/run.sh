@@ -154,6 +154,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# The inventory of the lifecycle reference, whose checker is Go. It is built,
+# not run with go run, because the stand-in go of the driver's own tests only
+# builds; apply_lifecycle then uses the same binary.
+(cd "$root" && GOWORK=off go build -o "$work/lifecycleproof" ./tools/lifecycleproof)
+"$work/lifecycleproof" inventory "$root"
+
 platform="$(go env GOOS)_$(go env GOARCH)"
 
 # mirror_provider fetches one provider's zip into the packed mirror layout,
@@ -940,6 +946,32 @@ apply_scim() {
 	tf plan -state="$state" -detailed-exitcode 2>&1 | tee -a "$log"
 }
 
+# Stages and a project's lifecycle in three revisions. Revision 3 takes the
+# stages out of the lifecycle: the provider's delete of platform_lifecycle
+# sends nothing, and a stage that a lifecycle names answers 409 to a delete,
+# so the shared destroy would fail without it. The imports use a separate
+# state, as above. No empty plan is required of it: jfrog/project 1.9.9 leaves
+# its four use_project_*_resource switches unset on import and then plans to
+# set them, whatever the server answers.
+apply_lifecycle_revision() {
+	export TF_VAR_revision=$1
+	tf apply -auto-approve
+	tf plan -detailed-exitcode
+	tf output -json fixture >"$work/lifecycle-fixture.json"
+	"$work/lifecycleproof" "revision-$1" "$work/lifecycle-fixture.json" "$work/lifecycleproof.json"
+}
+apply_lifecycle() {
+	local state="$work/lifecycle-import.tfstate"
+	apply_lifecycle_revision 1
+	apply_lifecycle_revision 2
+	tf import -state="$state" project.lifecycle tflc
+	tf import -state="$state" platform_lifecycle_stage.global TFQA
+	tf import -state="$state" platform_lifecycle_stage.spare TFSPARE
+	tf import -state="$state" platform_lifecycle_stage.project tflc-UAT:tflc
+	tf import -state="$state" platform_lifecycle.project tflc
+	apply_lifecycle_revision 3
+}
+
 for scenario in "${scenarios[@]}"; do
 	dir="$work/scenarios/$scenario"
 	case $scenario in
@@ -964,6 +996,7 @@ for scenario in "${scenarios[@]}"; do
 	deploy/artifactweave/terraform/workers) apply_workers ;;
 	deploy/artifactweave/terraform/enterprise-authentication) apply_enterprise_authentication ;;
 	deploy/artifactweave/terraform/scim) apply_scim ;;
+	deploy/artifactweave/terraform/lifecycle) apply_lifecycle ;;
 	*)
 		echo "run.sh has no apply steps for $scenario" >&2
 		exit 1
@@ -1036,6 +1069,10 @@ for scenario in "${scenarios[@]}"; do
 		tf state list >"$work/scim-remaining-resources.txt"
 		test ! -s "$work/scim-remaining-resources.txt"
 		unset TF_VAR_update
+	fi
+	if [ "$scenario" = deploy/artifactweave/terraform/lifecycle ]; then
+		"$work/lifecycleproof" destroyed "$work/lifecycle-fixture.json" "$work/lifecycleproof.json"
+		unset TF_VAR_revision
 	fi
 	if [ "$scenario" = deploy/artifactweave/terraform/remote-repositories ]; then
 		python3 -I "$here/check-remotes.py" --remove-proxy
