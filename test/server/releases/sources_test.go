@@ -862,7 +862,7 @@ func TestAccBundleV2ManifestResolution(t *testing.T) {
 		w.refused("a layer that is gone", w.create("admin", "", single("holed", nil)), http.StatusNotFound,
 			"Release Bundle source artifact not found: docker-local:"+gone)
 		w.wantState("a layer that is gone", global("img", "holed"), "FAILED", "Release Bundle source artifact not found: docker-local:"+gone)
-		w.created("without the manifest's files", w.create("admin", "async=false", single("skipped", map[string]any{skipOCI: true})),
+		w.created("without the manifest's files", w.create("admin", "async=false", single("skipped", map[string]any{skipDocker: true})),
 			http.StatusCreated, global("img", "skipped"))
 	})
 }
