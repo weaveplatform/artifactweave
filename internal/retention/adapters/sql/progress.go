@@ -260,3 +260,11 @@ func (c cleanupStore) PendingEntry(ctx context.Context, run, version int64) (mod
 	)
 	return e, c.s.Wrap("read pending cleanup entry", err)
 }
+
+func (c cleanupStore) PendingSubject(ctx context.Context, run int64) (model.CleanupEntry, error) {
+	e, err := scanCleanupEntry(
+		c.s.Q(ctx).
+			QueryRowContext(ctx, c.s.Dialect().Rebind("SELECT "+cleanupEntryCols+" FROM cleanup_entries WHERE run_id = ? AND kind = ? AND state = ? ORDER BY entity_id LIMIT 1"), run, model.CleanupSubjectEntry, model.CleanupPending),
+	)
+	return e, c.s.Wrap("read pending cleanup subject", err)
+}

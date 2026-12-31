@@ -59,9 +59,8 @@ func (s Service) readRun(ctx context.Context, policyKey string, trigger int64, a
 	}
 	sameRun := execution.RunID == trigger && run.ID == trigger && run.TriggerID == trigger
 	samePolicy := policy.Key == policyKey && run.PolicyKey == policyKey
-	packageRun := policy.ItemType == model.CleanupPackage && run.ItemType == model.CleanupPackage
 	supportedStatus := run.Status.Terminal() || slices.Contains(activeStatuses, run.Status)
-	if !sameRun || !samePolicy || !packageRun || !supportedStatus {
+	if !sameRun || !samePolicy || policy.ItemType != run.ItemType || !supportedStatus {
 		return model.CleanupRunSnapshot{}, kernel.ErrNotFound
 	}
 	return model.CleanupSnapshot(run, policy, execution.DisplayProject), nil

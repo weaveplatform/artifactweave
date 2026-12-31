@@ -100,7 +100,7 @@ func (s Service) ScheduledRun(ctx context.Context, trigger schedule.Trigger) (mo
 	if s.Store == nil || s.Guard == nil || s.Authorize == nil || s.Restore == nil {
 		return model.CleanupRun{}, fmt.Errorf("cleanup scheduling is unavailable: %w", kernel.ErrStore)
 	}
-	if trigger.Reference.Kind != ScheduleKind || trigger.ID == "" || trigger.Revision == "" || trigger.Fire.IsZero() || trigger.Fence == nil {
+	if trigger.Reference.Kind != ScheduleKindOf(s.itemType()) || trigger.ID == "" || trigger.Revision == "" || trigger.Fire.IsZero() || trigger.Fence == nil {
 		return model.CleanupRun{}, fmt.Errorf("invalid cleanup schedule occurrence: %w", kernel.ErrInvalid)
 	}
 	var out model.CleanupRun
@@ -115,7 +115,7 @@ func (s Service) ScheduledRun(ctx context.Context, trigger schedule.Trigger) (mo
 		if err != nil {
 			return fmt.Errorf("read scheduled cleanup policy: %w", err)
 		}
-		if !p.Enabled || p.Revision != trigger.Revision || p.ItemType != model.CleanupPackage {
+		if !p.Enabled || p.Revision != trigger.Revision || p.ItemType != s.itemType() {
 			return nil
 		}
 		if err := model.ValidateCleanupCredential(p.ExecutionCredential); err != nil {
@@ -168,7 +168,7 @@ func (s Service) admitRun(ctx context.Context, p model.CleanupPolicy, authority 
 	if err := s.currentProject(ctx, p); err != nil {
 		return model.CleanupRun{}, err
 	}
-	active, _, err := s.Store.Cleanup().Runs(ctx, port.RunFilter{PolicyKey: p.Key, ItemType: model.CleanupPackage, Statuses: activeStatuses}, kernel.Page{Limit: 1})
+	active, _, err := s.Store.Cleanup().Runs(ctx, port.RunFilter{PolicyKey: p.Key, ItemType: s.itemType(), Statuses: activeStatuses}, kernel.Page{Limit: 1})
 	if err != nil {
 		return model.CleanupRun{}, fmt.Errorf("read active cleanup runs: %w", err)
 	}
@@ -180,7 +180,7 @@ func (s Service) admitRun(ctx context.Context, p model.CleanupPolicy, authority 
 		return model.CleanupRun{}, err
 	}
 	r, err := s.Store.Cleanup().CreateRun(ctx, model.CleanupRun{
-		PolicyKey: p.Key, ItemType: model.CleanupPackage, Status: api.RunInProgress,
+		PolicyKey: p.Key, ItemType: p.ItemType, Status: api.RunInProgress,
 		DryRun: dryRun, Manual: manual, TriggeredBy: authority.Name(),
 	})
 	if err != nil {
@@ -278,7 +278,7 @@ func (s Service) StopAll(ctx context.Context) error {
 func (s Service) stopRuns(ctx context.Context, project *string) error {
 	page := kernel.Page{Limit: kernel.MaxLimit}
 	for {
-		runs, next, err := s.Store.Cleanup().Runs(ctx, port.RunFilter{ItemType: model.CleanupPackage, Statuses: activeStatuses}, page)
+		runs, next, err := s.Store.Cleanup().Runs(ctx, port.RunFilter{Statuses: activeStatuses}, page)
 		if err != nil {
 			return fmt.Errorf("list cleanup stop requests: %w", err)
 		}

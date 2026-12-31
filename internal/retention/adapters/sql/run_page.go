@@ -79,8 +79,9 @@ func (c cleanupStore) runListingWhere(q port.RunListing) (string, []any) {
 	incarnation := c.runSnapshotField("ProjectIncarnation")
 	where := []string{
 		"r.trigger_id = r.id",
-		"r.item_type = 'package'",
-		c.runSnapshotField("Policy", "ItemType") + " = 'package'",
+		// A run and the policy it froze are of one cleanup item type.
+		"r.item_type IN ('package', 'build', 'releaseBundle')",
+		c.runSnapshotField("Policy", "ItemType") + " = r.item_type",
 		c.runSnapshotField("Policy", "Key") + " = r.policy_key",
 	}
 	args := []any{}

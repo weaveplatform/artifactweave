@@ -41,6 +41,9 @@ type CleanupProgress struct {
 	HadErrors                                              bool
 	Federation                                             *federationapi.CleanupEvidence
 	CleanupIntentID                                        string
+	// Subjects counts the entries a release bundle or build run has listed so
+	// far; the next listed subject takes the following position.
+	Subjects int64
 }
 
 // ValidateCleanupProgressAdvance rejects a stale continuation or terminal
@@ -58,7 +61,7 @@ func ValidateCleanupProgressAdvance(old, next CleanupProgress) error {
 
 // Validate checks persisted identity, references and bounded continuations.
 func (p CleanupProgress) Validate() error {
-	if p.RunID <= 0 || p.Revision <= 0 {
+	if p.RunID <= 0 || p.Revision <= 0 || p.Subjects < 0 {
 		return fmt.Errorf("invalid cleanup progress identity: %w", kernel.ErrInvalid)
 	}
 	for _, value := range []string{p.RepositoryAfter, p.PackageAfter, p.VersionAfter, p.FileAfter, p.Reason} {
@@ -92,7 +95,13 @@ func (p CleanupProgress) Validate() error {
 		if p.Package.ID <= 0 {
 			return fmt.Errorf("cleanup progress has no package: %w", kernel.ErrInvalid)
 		}
-	case CleanupCandidates, CleanupRemoving, CleanupSkipping:
+	case CleanupRemoving:
+		// A release bundle or build run removes its listed subjects without a
+		// package version; Validate sees only the progress, so the count decides.
+		if p.Version.ID <= 0 && p.Subjects <= 0 {
+			return fmt.Errorf("cleanup progress has no version: %w", kernel.ErrInvalid)
+		}
+	case CleanupCandidates, CleanupSkipping:
 		if p.Version.ID <= 0 {
 			return fmt.Errorf("cleanup progress has no version: %w", kernel.ErrInvalid)
 		}
@@ -113,6 +122,7 @@ type (
 const (
 	CleanupItemEntry    CleanupEntryKind  = "item"
 	CleanupVersionEntry CleanupEntryKind  = "version"
+	CleanupSubjectEntry CleanupEntryKind  = "subject"
 	CleanupPending      CleanupEntryState = "pending"
 	CleanupSelected     CleanupEntryState = "selected"
 	CleanupDeleted      CleanupEntryState = "deleted"
@@ -120,16 +130,20 @@ const (
 	CleanupEntryFailed  CleanupEntryState = "failed"
 )
 
-// CleanupEntry keeps one selected item or one explained version decision.
-// Snapshot is immutable. Removed records the normal item service's actual
-// effect, including a companion not previously enumerated as a candidate.
-// Revision and a unique (run,kind,entity) key prevent duplicate acknowledgements.
+// CleanupEntry keeps one selected item, one explained version decision or one
+// listed release bundle or build subject. Snapshot and Subject are immutable,
+// except Subject.Kept, which the removal sets. Removed records the normal item
+// service's actual effect, including a companion not previously enumerated as
+// a candidate. Revision and a unique (run,kind,entity) key prevent duplicate
+// acknowledgements. A subject entry's EntityID and VersionID are both its
+// position among the run's listed subjects: a subject has no numeric identity.
 type CleanupEntry struct {
 	RunID, EntityID, VersionID, Revision int64            `json:"-"`
 	Kind                                 CleanupEntryKind `json:"-"`
 	State                                CleanupEntryState
 	Snapshot                             artifactsapi.IndexFile
 	Removed                              *artifactsapi.RemovedItem
+	Subject                              *CleanupSubject
 	Reason                               string
 }
 
@@ -139,7 +153,10 @@ func (e CleanupEntry) Validate() error {
 		len(e.Reason) > 256 || !utf8.ValidString(e.Reason) || strings.ContainsRune(e.Reason, 0) {
 		return fmt.Errorf("invalid cleanup entry identity: %w", kernel.ErrInvalid)
 	}
-	if e.Kind != CleanupItemEntry && e.Kind != CleanupVersionEntry {
+	if e.Kind == CleanupSubjectEntry {
+		return e.validateSubject()
+	}
+	if e.Kind != CleanupItemEntry && e.Kind != CleanupVersionEntry || e.Subject != nil {
 		return fmt.Errorf("invalid cleanup entry kind: %w", kernel.ErrInvalid)
 	}
 	switch e.State {
@@ -160,20 +177,41 @@ func (e CleanupEntry) Validate() error {
 	return nil
 }
 
+// A subject entry has no indexed file and no item effect, in any state: its
+// removal is acknowledged by its state, and its bytes are Subject.Bytes.
+func (e CleanupEntry) validateSubject() error {
+	s := e.Subject
+	if s == nil || e.EntityID != e.VersionID || e.Removed != nil || e.Snapshot.ID != 0 || e.Snapshot.Version.ID != 0 || e.Snapshot.Path != "" {
+		return fmt.Errorf("cleanup subject entry has no subject: %w", kernel.ErrInvalid)
+	}
+	if s.ItemType != CleanupBuild && s.ItemType != CleanupReleaseBundle || s.Repository == "" || s.Name == "" || s.Version == "" || s.Files < 0 || s.Bytes < 0 {
+		return fmt.Errorf("cleanup subject is incomplete: %w", kernel.ErrInvalid)
+	}
+	switch e.State {
+	case CleanupPending, CleanupSelected, CleanupDeleted, CleanupSkipped, CleanupEntryFailed:
+	default:
+		return fmt.Errorf("invalid cleanup entry state: %w", kernel.ErrInvalid)
+	}
+	return nil
+}
+
 // SameCleanupIntent ignores mutable outcome/revision while retaining every
 // original indexed fact. Re-enumeration may find an already acknowledged row.
 func SameCleanupIntent(a, b CleanupEntry) bool {
 	return a.RunID == b.RunID && a.Kind == b.Kind && a.EntityID == b.EntityID && a.VersionID == b.VersionID &&
-		reflect.DeepEqual(a.Snapshot, b.Snapshot)
+		reflect.DeepEqual(a.Snapshot, b.Snapshot) && sameCleanupSubject(a.Subject, b.Subject)
 }
 
 // ValidateCleanupEntryAdvance fences stale acknowledgements and intent changes.
+// A subject follows an item's rules: once attempted, only a selected intent
+// may still become skipped.
 func ValidateCleanupEntryAdvance(old, next CleanupEntry) error {
 	if err := next.Validate(); err != nil {
 		return err
 	}
+	settled := old.Kind == CleanupItemEntry || old.Kind == CleanupSubjectEntry
 	if !SameCleanupIntent(old, next) || next.Revision != old.Revision+1 || old.State == CleanupDeleted ||
-		old.State != CleanupPending && next.State != CleanupDeleted && old.Kind == CleanupItemEntry && (old.State != CleanupSelected || next.State != CleanupSkipped) {
+		old.State != CleanupPending && next.State != CleanupDeleted && settled && (old.State != CleanupSelected || next.State != CleanupSkipped) {
 		return fmt.Errorf("stale cleanup entry: %w", kernel.ErrConflict)
 	}
 	return nil

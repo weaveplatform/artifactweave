@@ -20,7 +20,7 @@ type PolicyViewQuery struct {
 }
 
 // PolicyOverview keeps schedule and last-run metadata under current authority.
-// A configured future policy family never gains a fabricated package run.
+// Each policy shows only its own runs and its own type's schedule position.
 type PolicyOverview struct {
 	Policy         model.CleanupPolicy
 	DisplayProject string
@@ -85,9 +85,6 @@ func (s Service) policyOverview(ctx context.Context, p model.CleanupPolicy, scop
 		return PolicyOverview{}, err
 	}
 	view := PolicyOverview{Policy: model.CleanupSnapshot(model.CleanupRun{}, p, display).Policy, DisplayProject: display}
-	if p.ItemType != model.CleanupPackage {
-		return view, nil
-	}
 	rows, err := s.Store.Cleanup().RunPage(ctx, port.RunListing{Scopes: []port.RunScope{scope}, PolicyKey: p.Key, Limit: 1, Order: port.RunOrderID, Descending: true})
 	if err != nil {
 		return PolicyOverview{}, fmt.Errorf("read policy last run: %w", err)
@@ -101,7 +98,7 @@ func (s Service) policyOverview(ctx context.Context, p model.CleanupPolicy, scop
 	if s.Schedules == nil {
 		return PolicyOverview{}, fmt.Errorf("cleanup schedules unavailable: %w", kernel.ErrStore)
 	}
-	position, err := s.Schedules.Get(ctx, schedule.Reference{Kind: ScheduleKind, Key: p.Key})
+	position, err := s.Schedules.Get(ctx, schedule.Reference{Kind: ScheduleKindOf(p.ItemType), Key: p.Key})
 	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
 		return PolicyOverview{}, fmt.Errorf("read policy next run: %w", err)
 	}

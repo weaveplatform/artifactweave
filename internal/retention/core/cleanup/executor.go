@@ -24,6 +24,9 @@ type Executor struct {
 	Store    port.CleanupExecutionStore
 	Policies Service
 	Removal  artifactsapi.ItemRemoval
+	// Subjects lists and removes what a release bundle or build policy deletes.
+	// A run of a type with no entry fails with kernel.ErrStore.
+	Subjects map[model.CleanupItemType]Subjects
 }
 
 type executionRefusal struct{ cause error }
@@ -84,7 +87,7 @@ func (x Executor) Execute(ctx context.Context, item work.WorkItem) error {
 // queue workers bind it to GuardLease. Publication runs that fence after domain
 // finalizers, so no later domain lock follows the lease.
 func (x Executor) Step(ctx context.Context, id int64, fence func(context.Context) error) (bool, error) {
-	if x.Store == nil || x.Policies.Guard == nil || x.Policies.Restore == nil || x.Removal == nil || fence == nil {
+	if x.Store == nil || x.Policies.Guard == nil || x.Policies.Restore == nil || fence == nil {
 		return false, fmt.Errorf("cleanup executor unavailable: %w", kernel.ErrStore)
 	}
 	if x.Store.InTx(ctx) {
@@ -118,6 +121,12 @@ func (x Executor) Step(ctx context.Context, id int64, fence func(context.Context
 		return x.settleFailure(ctx, e, p, fence)
 	}
 	e.Policy.ProjectIncarnation = e.ProjectIncarnation
+	if subjectType(e.Policy.ItemType) {
+		return x.subjectStep(ctx, e, p, fence)
+	}
+	if x.Removal == nil {
+		return false, fmt.Errorf("cleanup executor has no item removal: %w", kernel.ErrStore)
+	}
 	selection, err := x.Policies.selection(SelectionSnapshot{Policy: e.Policy, At: e.At})
 	if err != nil {
 		return false, err
@@ -207,7 +216,7 @@ func (x Executor) currentRun(ctx context.Context, e model.CleanupExecution) (mod
 	if err != nil {
 		return model.CleanupRun{}, fmt.Errorf("read current cleanup policy: %w", err)
 	}
-	if current.ProjectKey != e.Policy.ProjectKey || current.ItemType != model.CleanupPackage {
+	if current.ProjectKey != e.Policy.ProjectKey || current.ItemType != e.Policy.ItemType {
 		return model.CleanupRun{}, &authorityRefusal{kernel.ErrForbidden}
 	}
 	fresh, err := x.Store.Cleanup().Run(ctx, e.RunID)

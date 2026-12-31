@@ -19,18 +19,16 @@ import (
 var policyKey = regexp.MustCompile(`^[A-Za-z0-9_-]{3,}$`)
 
 func (s Service) validate(ctx context.Context, key string, p *model.CleanupPolicy) error {
-	if p.Key != key || !policyKey.MatchString(key) || schedule.ValidateReference(schedule.Reference{Kind: ScheduleKind, Key: key}) != nil {
+	itemType := s.itemType()
+	if p.Key != key || !policyKey.MatchString(key) || schedule.ValidateReference(schedule.Reference{Kind: ScheduleKindOf(itemType), Key: key}) != nil {
 		return fmt.Errorf("policy key must match the path and contain at least three letters, digits, underscores or hyphens: %w", kernel.ErrInvalid)
 	}
 	if p.ItemType == "" {
-		p.ItemType = model.CleanupPackage
+		p.ItemType = itemType
 	}
-	if p.ItemType != model.CleanupPackage {
-		return fmt.Errorf("itemType must be package: %w", kernel.ErrInvalid)
+	if p.ItemType != itemType {
+		return fmt.Errorf("itemType must be %s: %w", itemType, kernel.ErrInvalid)
 	}
-	defaultConditions(&p.Criteria)
-	p.Criteria.IncludedFolderPaths = selection.NormalizeFolders(p.Criteria.IncludedFolderPaths)
-	p.Criteria.ExcludedFolderPaths = selection.NormalizeFolders(p.Criteria.ExcludedFolderPaths)
 	if !utf8.ValidString(p.Description) || utf8.RuneCountInString(p.Description) > 256 || p.DurationMinutes < 0 {
 		return fmt.Errorf("description must have at most 256 characters and duration must be nonnegative: %w", kernel.ErrInvalid)
 	}
@@ -49,6 +47,22 @@ func (s Service) validate(ctx context.Context, key string, p *model.CleanupPolic
 			return fmt.Errorf("read cleanup project: %w", err)
 		}
 	}
+	switch {
+	case s.Criteria != nil:
+		return s.Criteria(ctx, p)
+	case itemType == model.CleanupPackage:
+		return s.packageCriteria(ctx, p)
+	default:
+		return fmt.Errorf("%s cleanup policies have no criteria check: %w", itemType, kernel.ErrInvalid)
+	}
+}
+
+// packageCriteria is the package policy's own check. A release bundle or build
+// policy must not pass through it: it would receive the package age default.
+func (s Service) packageCriteria(ctx context.Context, p *model.CleanupPolicy) error {
+	defaultConditions(&p.Criteria)
+	p.Criteria.IncludedFolderPaths = selection.NormalizeFolders(p.Criteria.IncludedFolderPaths)
+	p.Criteria.ExcludedFolderPaths = selection.NormalizeFolders(p.Criteria.ExcludedFolderPaths)
 	if err := validateCriteria(p.ProjectKey, p.Criteria); err != nil {
 		return err
 	}

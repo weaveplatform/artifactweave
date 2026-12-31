@@ -20,10 +20,14 @@ func (c cleanupStore) OutcomeTotals(ctx context.Context, run int64) (model.Clean
 func (c cleanupStore) outcomeTotals(ctx context.Context, run int64) (model.CleanupOutcomeTotals, error) {
 	removedSize, selectedSize := c.outcomeField("Removed", "Size"), c.outcomeField("Snapshot", "Size")
 	removedHash, selectedHash := c.outcomeField("Removed", "SHA256"), c.outcomeField("Snapshot", "Actual", "sha256")
+	// A release bundle or build subject counts as one item of Subject.Bytes,
+	// with no checksum, so each subject is a content group of its own. Its
+	// size is always written, 0 included: a NULL size fails the group below.
+	subjectSize := c.outcomeField("Subject", "Bytes")
 	facts := `SELECT state, entity_id,
-CAST(CASE WHEN state = 'deleted' THEN ` + removedSize + ` ELSE ` + selectedSize + ` END AS BIGINT) AS size,
-CASE WHEN state = 'deleted' THEN ` + removedHash + ` ELSE ` + selectedHash + ` END AS hash
-FROM cleanup_entries o WHERE run_id = ? AND kind = 'item'`
+CAST(CASE WHEN kind = 'subject' THEN ` + subjectSize + ` WHEN state = 'deleted' THEN ` + removedSize + ` ELSE ` + selectedSize + ` END AS BIGINT) AS size,
+CASE WHEN kind = 'subject' THEN NULL WHEN state = 'deleted' THEN ` + removedHash + ` ELSE ` + selectedHash + ` END AS hash
+FROM cleanup_entries o WHERE run_id = ? AND kind IN ('item', 'subject')`
 	content := `SELECT state, COUNT(*) AS items, SUM(size) AS virtual_bytes, MAX(size) AS content_bytes,
 CASE WHEN COUNT(size) <> COUNT(*) OR MIN(size) < 0 OR MIN(size) <> MAX(size) THEN 1 ELSE 0 END AS invalid
 FROM (` + facts + `) facts

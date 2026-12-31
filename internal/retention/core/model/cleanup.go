@@ -17,10 +17,18 @@ const (
 	CleanupReleaseBundle CleanupItemType = "releaseBundle"
 )
 
-// CleanupCriteria select what a package cleanup policy removes. Stored as the
-// policy's document; the legacy month fields are kept so a policy written by
-// an old client round-trips.
+// CleanupCriteria select what a cleanup policy removes. Stored as the policy's
+// document; the legacy month fields are kept so a policy written by an old
+// client round-trips. Bundles, Builds and the exclusions after them belong to
+// release bundle and build policies; the package fields to package policies.
 type CleanupCriteria struct {
+	Bundles                         []CleanupTarget `json:"bundles,omitempty"`
+	Builds                          []CleanupTarget `json:"builds,omitempty"`
+	ExcludePromotedEnvironments     []string        `json:"exclude_promoted_environments,omitempty"`
+	ExcludeAllPromotedEnvironments  bool            `json:"exclude_all_promoted_environments,omitempty"`
+	ExcludeBuildsWithReleaseBundles bool            `json:"exclude_builds_with_release_bundles,omitempty"`
+	DeleteArtifacts                 bool            `json:"delete_artifacts,omitempty"`
+
 	PackageTypes                 []string            `json:"package_types,omitempty"`
 	Repos                        []string            `json:"repos,omitempty"`
 	ExcludedRepos                []string            `json:"excluded_repos,omitempty"`
