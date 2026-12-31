@@ -25,6 +25,10 @@ const DefaultSnapshotBatch = 100
 // failed since it began: there is nothing left to do.
 var errSettled = errors.New("the version is no longer waiting for its files")
 
+// errNoStatement is a version recorded without the signed statement that is
+// stored with it.
+var errNoStatement = errors.New("the signed statement is not stored")
+
 // contentGone is a file of a version whose content the blob store no longer
 // holds: its source was removed and collected between the request and the
 // copy.
@@ -163,12 +167,13 @@ func (s Snapshotter) waiting(ctx context.Context, k model.VersionKey) error {
 // millis>.json of its folder. No record lists them: the signed statement
 // does, so it is read back and each document it names is put by its
 // SHA-256. A put of content already at its path changes nothing, so the
-// step is safe to repeat. A version whose statement is not stored names no
-// document here.
+// step is safe to repeat. The statement is stored in the transaction that
+// records the version, so one that is missing is a fault: the version must
+// not become COMPLETED without its signature.
 func (s Snapshotter) documents(ctx context.Context, k model.VersionKey) error {
 	r, err := s.Items.Open(ctx, k.Repository, k.ManifestPath())
 	if errors.Is(err, kernel.ErrNotFound) {
-		return nil
+		return fmt.Errorf("release bundle %s: %w", k, errNoStatement)
 	}
 	if err != nil {
 		return fmt.Errorf("open the statement of release bundle %s: %w", k, err)

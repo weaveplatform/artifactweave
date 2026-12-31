@@ -2,12 +2,15 @@ package bundlev2
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	relinmem "github.com/weaveplatform/artifactweave/internal/releases/adapters/inmem"
@@ -46,6 +49,13 @@ func newSnapshotWorld(t *testing.T) *snapshotWorld {
 		})
 	}
 	must(t, w.store.Store.VersionFiles().Add(ctx, w.key, files))
+	statement, err := NewStatement(w.version(t), files, nil, Filters{}).Encode()
+	must(t, err)
+	signed, err := json.Marshal(envelope{Payload: base64.StdEncoding.EncodeToString(statement), PayloadType: PayloadType})
+	must(t, err)
+	w.items.put = map[string]artifactsapi.BundlePut{
+		w.key.Repository + "/" + w.key.ManifestPath(): {Content: signed},
+	}
 	return w
 }
 

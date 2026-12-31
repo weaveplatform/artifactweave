@@ -9,8 +9,8 @@ import (
 
 // buildSegmentDecoding reverses the encoding of a build name or number in
 // the path of its build-info document: the percent escapes the JFrog CLI
-// writes for the characters AQL treats specially (EncodeBuildSegment, which this must stay the
-// reverse of). %22 is the apostrophe, as the CLI writes it.
+// writes for the characters AQL treats specially (EncodeBuildSegment, which
+// this must stay the reverse of). %22 is the apostrophe, as the CLI writes it.
 var buildSegmentDecoding = map[string]byte{
 	"%2F": '/', "%5C": '\\', "%7C": '|', "%2A": '*', "%3F": '?',
 	"%22": '\'', "%3A": ':', "%3B": ';', "%25": '%', "%20": ' ',
