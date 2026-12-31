@@ -639,16 +639,6 @@ Terraform: `artifactory_release_bundle_v2`, `artifactory_release_bundle_v2_promo
 `platform_lifecycle_stage` and `platform_lifecycle` (`jfrog/platform`, which requires Access
 7.155.0 or later for the lifecycle).
 
-## Artifactweave choices
-
-Answers the trial could not capture, marked **[I]** and listed on #216.
-
-| Ticket | Choice |
-|---|---|
-| CLN-01a | Cleanup policy keys are one key space across the package, build and release bundle policies (ruling R29). Creating a policy with a key a policy of another type holds answers the same 409 as a duplicate of its own type |
-| CLN-01a | A release bundle version or build run removed with paths left in place is recorded with reason `removed_with_kept_paths`, and its report row names the kept paths after the reason (ruling R46) |
-| CLN-01a | A release bundle or build run's downloaded report keeps the six package columns, one row per version or build run: `repository` is the storing or build-info repository, `path` is `<name>/<version>` (bundle name and version, or build name and number), `size` the bytes its removal frees, `sha256` empty, then the outcome and the reason. Its summary's target carries only `includeAllProjects` and `projectsIncluded`, and its criteria only `createdBefore` |
-
 ## Decisions taken with the owner
 
 | # | Decision |
@@ -698,3 +688,6 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Property delete and AQL property update in a storing repository | Both answer as the captured property set does: 400 `Forbidden to create properties in Release Bundles repository`. | [I] | [FND-03](https://github.com/weaveplatform/artifactweave/issues/2835) |
 | Copy in and move with a storing repository | A copy into a storing repository and a move in either direction answer as the captured copy out does. A move out gets the transfer's text, not the delete's. | [I] | [FND-03](https://github.com/weaveplatform/artifactweave/issues/2835) |
 | Deleting `release-bundles-v2` | Deleting the global storing repository answers 200 and removes its content, as the captured delete of a project's does: neither key is a protected repository. | [I] | [FND-03](https://github.com/weaveplatform/artifactweave/issues/2835) |
+| One key space for cleanup policies | Cleanup policy keys are one key space across the package, build and release bundle policies (ruling R29). Creating a policy with a key a policy of another type holds answers the same 409 as a duplicate of its own type. | [I] | [CLN-01a](https://github.com/weaveplatform/artifactweave/issues/2855) |
+| Subject removed with paths kept | A release bundle version or build run removed with paths left in place is recorded with reason `removed_with_kept_paths`, and its report row names the kept paths after the reason (ruling R46). | [I] | [CLN-01a](https://github.com/weaveplatform/artifactweave/issues/2855) |
+| Report of a subject run | A release bundle or build run's downloaded report keeps the six package columns, one row per version or build run: `repository` is the storing or build-info repository, `path` is `<name>/<version>` (bundle name and version, or build name and number), `size` the bytes its removal frees, `sha256` empty, then the outcome and the reason. Its summary's target carries only `includeAllProjects` and `projectsIncluded`, and its criteria only `createdBefore`. | [I] | [CLN-01a](https://github.com/weaveplatform/artifactweave/issues/2855) |
