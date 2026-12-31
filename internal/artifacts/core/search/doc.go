@@ -117,6 +117,8 @@
 // adds BundleQuery.Sources and File (bundle_sources.go), which return each
 // file with its repository's configuration for a release bundle v2 source,
 // and CanBeSource, the repositories a named source file may come from.
+// RB-03 (#2841) adds BundleQuery.Stored, the same for a file another read
+// already found (TestUnitBundleQueryStored).
 //
 // # Testing
 //

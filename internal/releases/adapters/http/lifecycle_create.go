@@ -5,7 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 
 	lifecyclegen "github.com/weaveplatform/artifactweave/internal/platform/gen/lifecycle"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
@@ -49,10 +51,14 @@ var (
 	errBadTag        = badRequest("Release Bundle tag must consist of {letters | _ | . | - | digits} and be at most 128 characters")
 	errMalformedJSON = apierror.New(http.StatusBadRequest, "An error has occurred while attempting to parse the sent JSON")
 	errNoDrafts      = apierror.New(http.StatusNotImplemented, "Draft Release Bundles are not available yet")
+
+	errBothSourceForms = badRequest("Only one of 'sources' and 'source_type' may be given")
+	errNoSources       = badRequest("The 'sources' must not be empty")
 )
 
-func sourceTypeNotAvailable(sourceType string) error {
-	return apierror.New(http.StatusNotImplemented, "Release Bundle source type "+sourceType+" is not available yet")
+// errMissing refuses an entry of a source without a member it requires.
+func errMissing(member string) error {
+	return badRequest("The '" + member + "' must be non-null")
 }
 
 // checkTag is the rule of a version's tag, on create and on the tag
@@ -81,7 +87,7 @@ func (a LifecycleAPI) createRequest(req lifecyclegen.CreateBundleVersionRequestO
 	case len(body.ReleaseBundleVersion) > maxBundleName || !bundleVersion.MatchString(body.ReleaseBundleVersion):
 		return bundlev2.CreateRequest{}, errBadVersion
 	}
-	items, err := sourceItems(body)
+	items, err := a.sourceItems(body)
 	if err != nil {
 		return bundlev2.CreateRequest{}, err
 	}
@@ -110,6 +116,9 @@ func (a LifecycleAPI) createRequest(req lifecyclegen.CreateBundleVersionRequestO
 		FailFast: params.FailFast == nil || *params.FailFast,
 		DryRun:   params.DryRun != nil && *params.DryRun,
 		Wait:     params.Async != nil && !*params.Async,
+
+		SkipDockerManifest: body.SkipDockerManifestResolution != nil && *body.SkipDockerManifestResolution,
+		SkipOCIManifest:    body.SkipOciManifestResolution != nil && *body.SkipOciManifestResolution,
 	}
 	if params.XJFrogSigningKeyName != nil {
 		in.KeyName = *params.XJFrogSigningKeyName
@@ -117,26 +126,74 @@ func (a LifecycleAPI) createRequest(req lifecyclegen.CreateBundleVersionRequestO
 	return in, nil
 }
 
-// sourceItems reads the sources of a create's body. The list form, three
-// of the five source types and drafts are refused as not available until
-// their tickets (RB-03, RB-05) serve them.
-func sourceItems(body *lifecyclegen.CreateBundleVersionJSONRequestBody) ([]bundlev2.SourceItem, error) {
-	if body.Sources != nil {
-		return nil, sourceTypeNotAvailable("sources")
-	}
-	if body.SourceType == nil {
+// sourceItems reads the sources of a create's body: the one source that
+// source_type and source name, or the sources list, never both. A draft is
+// refused as not available until its ticket (RB-05) serves it.
+func (a LifecycleAPI) sourceItems(body *lifecyclegen.CreateBundleVersionJSONRequestBody) ([]bundlev2.SourceItem, error) {
+	var items []bundlev2.SourceItem
+	switch {
+	case body.Sources != nil && (body.SourceType != nil || body.Source != nil):
+		return nil, errBothSourceForms
+	case body.Sources != nil && len(*body.Sources) == 0:
+		return nil, errNoSources
+	case body.Sources != nil:
+		for _, s := range *body.Sources {
+			item, err := a.sourceItem(string(s.SourceType), lifecyclegen.BundleSourceConfig{
+				Aql: s.Aql, Artifacts: s.Artifacts, Builds: s.Builds, Packages: s.Packages, ReleaseBundles: s.ReleaseBundles,
+			})
+			if err != nil {
+				return nil, err
+			}
+			item.SkipDockerManifest, item.SkipOCIManifest = s.SkipDockerManifestResolution, s.SkipOciManifestResolution
+			items = append(items, item)
+		}
+	case body.SourceType == nil:
 		return nil, errBadSourceType
+	default:
+		source := lifecyclegen.BundleSourceConfig{}
+		if body.Source != nil {
+			source = *body.Source
+		}
+		item, err := a.sourceItem(string(*body.SourceType), source)
+		if err != nil {
+			return nil, err
+		}
+		items = []bundlev2.SourceItem{item}
 	}
-	source := lifecyclegen.BundleSourceConfig{}
-	if body.Source != nil {
-		source = *body.Source
+	// A draft query parameter is ignored, as captured; the body's member
+	// asks for one.
+	if body.Draft != nil && *body.Draft {
+		return nil, errNoDrafts
 	}
-	var item bundlev2.SourceItem
-	switch *body.SourceType {
-	case lifecyclegen.CreateBundleSourceRequestSourceTypeArtifacts:
-		item.Type = bundlev2.TypeArtifacts
-		if source.Artifacts != nil {
-			for _, f := range *source.Artifacts {
+	return items, nil
+}
+
+// buildStartedLayout is how a build-info document writes its started time.
+const buildStartedLayout = "2006-01-02T15:04:05.000-0700"
+
+// buildStarted reads a build_started: the document's own form, or digits,
+// the milliseconds since the epoch.
+func buildStarted(value string) (time.Time, error) {
+	if t, err := time.Parse(buildStartedLayout, value); err == nil {
+		return t, nil
+	}
+	if value != "" && strings.Trim(value, "0123456789") == "" {
+		if ms, err := strconv.ParseInt(value, 10, 64); err == nil {
+			return time.UnixMilli(ms).UTC(), nil
+		}
+	}
+	return time.Time{}, badRequest("Invalid 'build_started': " + value)
+}
+
+// sourceItem reads one source of sourceType out of the members c holds. A
+// member that the type requires and an entry lacks is refused in the
+// captured form of a missing name.
+func (a LifecycleAPI) sourceItem(sourceType string, c lifecyclegen.BundleSourceConfig) (bundlev2.SourceItem, error) {
+	item := bundlev2.SourceItem{Type: sourceType}
+	switch sourceType {
+	case bundlev2.TypeArtifacts:
+		if c.Artifacts != nil {
+			for _, f := range *c.Artifacts {
 				named := bundlev2.SourceArtifact{Path: f.Path}
 				if f.Sha256 != nil {
 					named.SHA256 = *f.Sha256
@@ -144,24 +201,81 @@ func sourceItems(body *lifecyclegen.CreateBundleVersionJSONRequestBody) ([]bundl
 				item.Artifacts = append(item.Artifacts, named)
 			}
 		}
-	case lifecyclegen.CreateBundleSourceRequestSourceTypeAql:
-		item.Type = bundlev2.TypeAQL
-		if source.Aql != nil {
-			item.AQL = *source.Aql
+	case bundlev2.TypeAQL:
+		if c.Aql != nil {
+			item.AQL = *c.Aql
 		}
-	case lifecyclegen.CreateBundleSourceRequestSourceTypeBuilds,
-		lifecyclegen.CreateBundleSourceRequestSourceTypePackages,
-		lifecyclegen.CreateBundleSourceRequestSourceTypeReleaseBundles:
-		return nil, sourceTypeNotAvailable(string(*body.SourceType))
+	case bundlev2.TypeBuilds:
+		if c.Builds == nil {
+			break
+		}
+		for _, b := range *c.Builds {
+			ref := bundlev2.SourceBuildRef{
+				Name: b.BuildName, Number: b.BuildNumber,
+				Dependencies: b.IncludeDependencies != nil && *b.IncludeDependencies,
+			}
+			switch {
+			case b.BuildName == "":
+				return item, errMissing("build_name")
+			case b.BuildNumber == "":
+				return item, errMissing("build_number")
+			}
+			if b.BuildRepository != nil {
+				ref.Repository = *b.BuildRepository
+			}
+			if b.BuildStarted != nil && *b.BuildStarted != "" {
+				started, err := buildStarted(*b.BuildStarted)
+				if err != nil {
+					return item, err
+				}
+				ref.Started = started
+			}
+			item.Builds = append(item.Builds, ref)
+		}
+	case bundlev2.TypeReleaseBundles:
+		if c.ReleaseBundles == nil {
+			break
+		}
+		for _, b := range *c.ReleaseBundles {
+			switch {
+			case b.ReleaseBundleName == "":
+				return item, errNoName
+			case b.ReleaseBundleVersion == "":
+				return item, errNoVersion
+			}
+			// jf names the member project; the documented name wins.
+			project := b.ProjectKey
+			if project == nil {
+				project = b.Project
+			}
+			repository, _ := a.scope(project, b.RepositoryKey)
+			item.ReleaseBundles = append(item.ReleaseBundles, bundlev2.SourceBundleRef{
+				Repository: repository, Name: b.ReleaseBundleName, Version: b.ReleaseBundleVersion,
+			})
+		}
+	case bundlev2.TypePackages:
+		if c.Packages == nil {
+			break
+		}
+		for _, p := range *c.Packages {
+			switch {
+			case p.PackageName == "":
+				return item, errMissing("package_name")
+			case p.PackageVersion == "":
+				return item, errMissing("package_version")
+			case p.PackageType == "":
+				return item, errMissing("package_type")
+			case p.RepositoryKey == "":
+				return item, errMissing("repository_key")
+			}
+			item.Packages = append(item.Packages, bundlev2.SourcePackageRef{
+				Repository: p.RepositoryKey, Type: p.PackageType, Name: p.PackageName, Version: p.PackageVersion,
+			})
+		}
 	default:
-		return nil, errBadSourceType
+		return item, errBadSourceType
 	}
-	// A draft query parameter is ignored, as captured; the body's member
-	// asks for one.
-	if body.Draft != nil && *body.Draft {
-		return nil, errNoDrafts
-	}
-	return []bundlev2.SourceItem{item}, nil
+	return item, nil
 }
 
 // CreateBundleVersion creates a version from artifacts or an AQL query.

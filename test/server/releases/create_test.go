@@ -280,12 +280,17 @@ func TestAccBundleV2CreateRefusals(t *testing.T) {
 			{"an unknown source type", "", createBody("app", "1", "files", map[string]any{}), nil, 400, badSource},
 			{"no source type", "", `{"release_bundle_name":"app","release_bundle_version":"1"}`, nil, 400, badSource},
 			{
-				"a source of builds", "", createBody("app", "1", "builds", map[string]any{}), nil, 501,
-				"Release Bundle source type builds is not available yet",
+				"an empty list of sources", "", `{"release_bundle_name":"app","release_bundle_version":"1","sources":[]}`, nil, 400,
+				"Bad request: [`The 'sources' must not be empty`]",
 			},
 			{
-				"a list of sources", "", `{"release_bundle_name":"app","release_bundle_version":"1","sources":[]}`, nil, 501,
-				"Release Bundle source type sources is not available yet",
+				"a list of sources beside a source", "",
+				`{"release_bundle_name":"app","release_bundle_version":"1","sources":[{"source_type":"aql","aql":"items.find()"}],` + source + `}`,
+				nil, 400, "Bad request: [`Only one of 'sources' and 'source_type' may be given`]",
+			},
+			{
+				"a list with an unknown source type", "",
+				`{"release_bundle_name":"app","release_bundle_version":"1","sources":[{"source_type":"files"}]}`, nil, 400, badSource,
 			},
 			{
 				"a draft", "", `{"release_bundle_name":"app","release_bundle_version":"1","draft":true,` + source + `}`, nil, 501,

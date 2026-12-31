@@ -37,11 +37,14 @@
 //   - docs/research/47-release-lifecycle.md.
 //   - Decision 0046: docs/research/decisions/0046-release-bundles-v2-and-lifecycle.md.
 //   - https://github.com/weaveplatform/artifactweave/issues/2840.
+//   - https://github.com/weaveplatform/artifactweave/issues/2841.
 //
 // # Status
 //
 // P24 RB-02 (#2840): the create from artifacts and from an AQL query, and
-// the status read. RB-03 to RB-06 and PRO-01 add their suites here.
+// the status read. RB-03 (#2841): the create from builds, packages and
+// release bundles, from a list of sources, and with the files a registry
+// manifest links. RB-04 to RB-06 and PRO-01 add their suites here.
 //
 // # Testing
 //
@@ -52,7 +55,12 @@
 // TestAccBundleV2CreateConflict, TestAccBundleV2CreateCollision,
 // TestAccBundleV2CreateFailFastAndDryRun, TestAccBundleV2CreateInProject,
 // TestAccBundleV2CreateSurvivesSourceDeletion, TestAccBundleV2CreateRights
-// and TestAccBundleV2CreateFirstKeyConcurrent. The wiring of the module in
+// and TestAccBundleV2CreateFirstKeyConcurrent. sources_test.go:
+// TestAccBundleV2FromBuild, TestAccBundleV2FromBuildOfProject,
+// TestAccBundleV2FromBuildRefusals, TestAccBundleV2FromBundles,
+// TestAccBundleV2FromPackage, TestAccBundleV2SourcesMixed,
+// TestAccBundleV2ManifestResolution and TestAccBundleV2ClientBodies, the
+// last over the bodies in testdata as jf sends them. The wiring of the module in
 // internal/app/modules.go is not covered here; internal/app's status and
 // permission tables send the same operations through the application's own
 // modules.

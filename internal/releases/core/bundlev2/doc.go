@@ -23,7 +23,10 @@
 //     artifacts/api.BundleSources as the caller, finds or creates the
 //     storing repository through artifacts/api.ReleaseBundleRepositories,
 //     writes through artifacts/api.BundleItems and the store, and queues the
-//     copy on the work queue.
+//     copy on the work queue. A source is named artifacts, an AQL query,
+//     runs of builds, package versions or other release bundle versions;
+//     a registry manifest among the files of any of them brings the files
+//     it links unless the request or the item says to skip its kind.
 //   - Snapshotter takes a version's key, from the work queue (Handle) or
 //     from a create that waits (Run).
 //
@@ -106,8 +109,13 @@
 //
 // P24 RB-01 (#2839): the statement, Signer and Verify; DST-02a (#2850) is
 // the first caller of Verify. RB-02 (#2840): Service, with the sources
-// ARTIFACTS and AQL, and Snapshotter. Builds, packages, other release
-// bundles and the sources list are RB-03's (#2841), drafts RB-05's.
+// ARTIFACTS and AQL, and Snapshotter. RB-03 (#2841): the sources BUILDS,
+// PACKAGES and RELEASE_BUNDLES, several sources in one request, the files
+// a registry manifest links, and the copy of each build's document, which
+// Snapshotter reads out of the stored statement
+// (TestUnitBundleV2ResolveBuilds, TestUnitBundleV2ResolveBundles,
+// TestUnitBundleV2ResolvePackages, TestUnitBundleV2ResolveManifests and
+// TestUnitBundleV2SnapshotDocuments). Drafts are RB-05's.
 //
 // # Testing
 //

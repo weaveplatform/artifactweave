@@ -83,7 +83,10 @@
 // anything: a manifest asks BEFORE_UPLOAD once and BEFORE_CREATE for its
 // file in each folder, before PutManifest's transaction; a blob asks
 // BEFORE_CREATE alone at its commit or mount, since a chunked session learns
-// its path only then [I]. A refusal is the registry's DENIED.
+// its path only then [I]. A refusal is the registry's DENIED. P24 RB-03
+// (#2841) added LinkedFiles (linked.go): the config and layers of a stored
+// manifest and, for a list, each platform manifest with its own, for a
+// release bundle v2 that holds the image (TestUnitLinkedFiles).
 //
 // # Testing
 //

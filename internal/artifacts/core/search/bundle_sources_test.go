@@ -208,3 +208,33 @@ func TestUnitBundleQueryFile(t *testing.T) {
 		t.Error("CanBeSource does not keep to local and federated repositories that store no release bundles")
 	}
 }
+
+// Stored turns a file another read already found into a source file, with
+// its repository and every property, asking no permission. A repository
+// that is gone and a fault of either read are errors.
+func TestUnitBundleQueryStored(t *testing.T) {
+	st := bundleWorld(t)
+	ctx := t.Context()
+	it, err := st.Items().Get(ctx, "libs", false, "a/one.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := BundleQuery{Store: st}.Stored(ctx, it)
+	if err != nil || got.Repo.Key != "libs" || got.Repo.Class != repo.Local || got.Hit.Item.ID != it.ID ||
+		!slices.Equal(got.Hit.Properties["multi"], []string{"x", "y"}) {
+		t.Fatalf("Stored = %+v, %v", got, err)
+	}
+	gone := it
+	gone.RepoKey = "nowhere"
+	if _, err := (BundleQuery{Store: st}).Stored(ctx, gone); !errors.Is(err, kernel.ErrNotFound) {
+		t.Errorf("a file of a repository that is gone: %v", err)
+	}
+	for name, s := range map[string]sourceStore{
+		"the repository's read fails": {Store: st, getErr: map[string]error{"libs": errSourceStore}},
+		"the properties' read fails":  {Store: st, propsErr: errSourceStore},
+	} {
+		if _, err := (BundleQuery{Store: s}).Stored(ctx, it); !errors.Is(err, errSourceStore) {
+			t.Errorf("%s: %v, want the store's fault", name, err)
+		}
+	}
+}

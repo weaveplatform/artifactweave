@@ -105,6 +105,9 @@
 // builds, signs and verifies a version's statement, and the signature read is
 // served. RB-02 (#2840): the create from artifacts and from an AQL query,
 // the copy of a version's files on the work queue, and the status read.
+// RB-03 (#2841): the create from builds, packages and other release bundle
+// versions, from several sources at once, and with the files a registry
+// manifest links.
 //
 // P37 CLONE-01 (#2395): PrepareClone fails every source job that was not final
 // with GeneralCloned, "Instance was cloned" [I], through Distributor.Received

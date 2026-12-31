@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -33,12 +34,20 @@ import (
 // taken; and each storing repository exists.
 type bundlePorts struct {
 	artifactsapi.BundleItems
+	// BundleSources is nil: the handler's tests read no build, package or
+	// manifest, which the server tests do against the real module.
+	artifactsapi.BundleSources
 	put, queued []string
 }
 
 func (p *bundlePorts) Put(_ context.Context, in artifactsapi.BundlePut) error {
 	p.put = append(p.put, in.Repository+"/"+in.Path)
 	return nil
+}
+
+// Open has no statement to give: a version of these tests names no build.
+func (p *bundlePorts) Open(context.Context, string, string) (io.ReadCloser, error) {
+	return nil, kernel.ErrNotFound
 }
 
 func (p *bundlePorts) File(_ context.Context, repository, path string) (artifactsapi.BundleSource, error) {
@@ -148,6 +157,10 @@ func TestUnitLifecycleCreateForm(t *testing.T) {
 		badTag     = "Bad request: [`Release Bundle tag must consist of {letters | _ | . | - | digits} and be at most 128 characters`]"
 	)
 	long := strings.Repeat("a", 256)
+	of := func(sourceType, source string) string {
+		return `{"release_bundle_name":"app","release_bundle_version":"1","source_type":"` + sourceType + `","source":` + source + `}`
+	}
+	missing := func(member string) string { return "Bad request: [`The '" + member + "' must be non-null`]" }
 	// A caller who holds nothing, and a service that fails if it is reached.
 	nobody := accessapi.WithCaller(t.Context(), kernel.Principal{Name: "bob"}, &accessapitest.Decider{})
 	api := LifecycleAPI{Bundles: &bundlev2.Service{}}
@@ -157,42 +170,58 @@ func TestUnitLifecycleCreateForm(t *testing.T) {
 		status int
 		text   string
 	}{
-		"no name":                {`{"release_bundle_version":"1",` + fromArtifact + `}`, params{}, 400, "Bad request: [`The 'release_bundle_name' must be non-null`]"},
-		"a null name":            {`{"release_bundle_name":null,"release_bundle_version":"1",` + fromArtifact + `}`, params{}, 400, "Bad request: [`The 'release_bundle_name' must be non-null`]"},
-		"no version":             {`{"release_bundle_name":"app",` + fromArtifact + `}`, params{}, 400, "Bad request: [`The 'release_bundle_version' must be non-null`]"},
-		"a name from a hyphen":   {named("-app", "1"), params{}, 400, badName},
-		"a name with a space":    {named("my app", "1"), params{}, 400, badName},
-		"a name with a slash":    {named("a/b", "1"), params{}, 400, badName},
-		"a name with a plus":     {named("a+b", "1"), params{}, 400, badName},
-		"a name too long":        {named(long, "1"), params{}, 400, badName},
-		"a version from a dot":   {named("app", ".1"), params{}, 400, badVersion},
-		"a version with a colon": {named("app", "1:0"), params{}, 400, badVersion},
-		"a version too long":     {named("app", long), params{}, 400, badVersion},
-		"no source type":         {`{"release_bundle_name":"app","release_bundle_version":"1"}`, params{}, 400, badSource},
-		"an unknown source type": {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"files"}`, params{}, 400, badSource},
-		"builds": {
-			`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"builds"}`,
+		"no name":                  {`{"release_bundle_version":"1",` + fromArtifact + `}`, params{}, 400, "Bad request: [`The 'release_bundle_name' must be non-null`]"},
+		"a null name":              {`{"release_bundle_name":null,"release_bundle_version":"1",` + fromArtifact + `}`, params{}, 400, "Bad request: [`The 'release_bundle_name' must be non-null`]"},
+		"no version":               {`{"release_bundle_name":"app",` + fromArtifact + `}`, params{}, 400, "Bad request: [`The 'release_bundle_version' must be non-null`]"},
+		"a name from a hyphen":     {named("-app", "1"), params{}, 400, badName},
+		"a name with a space":      {named("my app", "1"), params{}, 400, badName},
+		"a name with a slash":      {named("a/b", "1"), params{}, 400, badName},
+		"a name with a plus":       {named("a+b", "1"), params{}, 400, badName},
+		"a name too long":          {named(long, "1"), params{}, 400, badName},
+		"a version from a dot":     {named("app", ".1"), params{}, 400, badVersion},
+		"a version with a colon":   {named("app", "1:0"), params{}, 400, badVersion},
+		"a version too long":       {named("app", long), params{}, 400, badVersion},
+		"no source type":           {`{"release_bundle_name":"app","release_bundle_version":"1"}`, params{}, 400, badSource},
+		"an unknown source type":   {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"files"}`, params{}, 400, badSource},
+		"a build without a name":   {of("builds", `{"builds":[{"build_number":"1"}]}`), params{}, 400, missing("build_name")},
+		"a build without a number": {of("builds", `{"builds":[{"build_name":"b"}]}`), params{}, 400, missing("build_number")},
+		"a build started in words": {of("builds", `{"builds":[{"build_name":"b","build_number":"1","build_started":"today"}]}`), params{}, 400, "Bad request: [`Invalid 'build_started': today`]"},
+		"a build started in the far future": {
+			of("builds", `{"builds":[{"build_name":"b","build_number":"1","build_started":"99999999999999999999"}]}`),
 			params{},
-			501,
-			"Release Bundle source type builds is not available yet",
+			400,
+			"Bad request: [`Invalid 'build_started': 99999999999999999999`]",
 		},
-		"packages": {
-			`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"packages"}`,
-			params{},
-			501,
-			"Release Bundle source type packages is not available yet",
+		"a package without a name":       {of("packages", `{"packages":[{"package_version":"1","package_type":"npm","repository_key":"r"}]}`), params{}, 400, missing("package_name")},
+		"a package without a version":    {of("packages", `{"packages":[{"package_name":"p","package_type":"npm","repository_key":"r"}]}`), params{}, 400, missing("package_version")},
+		"a package without a type":       {of("packages", `{"packages":[{"package_name":"p","package_version":"1","repository_key":"r"}]}`), params{}, 400, missing("package_type")},
+		"a package without a repository": {of("packages", `{"packages":[{"package_name":"p","package_version":"1","package_type":"npm"}]}`), params{}, 400, missing("repository_key")},
+		"a source bundle without a name": {
+			of("release_bundles", `{"release_bundles":[{"release_bundle_version":"1"}]}`), params{}, 400, missing("release_bundle_name"),
 		},
-		"release bundles": {
-			`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"release_bundles"}`,
-			params{},
-			501,
-			"Release Bundle source type release_bundles is not available yet",
+		"a source bundle without a version": {
+			of("release_bundles", `{"release_bundles":[{"release_bundle_name":"a"}]}`), params{}, 400, missing("release_bundle_version"),
 		},
-		"the list of sources": {
-			`{"release_bundle_name":"app","release_bundle_version":"1","sources":[]}`,
+		"an empty list of sources": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","sources":[]}`, params{}, 400, "Bad request: [`The 'sources' must not be empty`]",
+		},
+		"a list of sources and a source type": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","sources":[{"source_type":"aql","aql":"q"}],"source_type":"aql"}`,
 			params{},
-			501,
-			"Release Bundle source type sources is not available yet",
+			400, "Bad request: [`Only one of 'sources' and 'source_type' may be given`]",
+		},
+		"a list of sources and a source": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","sources":[{"source_type":"aql","aql":"q"}],"source":{"aql":"q"}}`,
+			params{},
+			400, "Bad request: [`Only one of 'sources' and 'source_type' may be given`]",
+		},
+		"a list with an unknown source type": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","sources":[{"source_type":"files"}]}`, params{}, 400, badSource,
+		},
+		"a draft from a list": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","draft":true,"sources":[{"source_type":"aql","aql":"q"}]}`,
+			params{},
+			501, "Draft Release Bundles are not available yet",
 		},
 		"a draft": {
 			`{"release_bundle_name":"app","release_bundle_version":"1","draft":true,` + fromArtifact + `}`,
@@ -231,6 +260,14 @@ func TestUnitLifecycleCreateForm(t *testing.T) {
 		"artifacts without a list":          {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"artifacts","source":{}}`, params{}},
 		"a tag of 128 characters":           {`{"release_bundle_name":"app","release_bundle_version":"1","tag":"` + long[:128] + `",` + fromArtifact + `}`, params{}},
 		"draft false":                       {`{"release_bundle_name":"app","release_bundle_version":"1","draft":false,` + fromArtifact + `}`, params{}},
+		"builds without a list":             {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"builds"}`, params{}},
+		"packages without a list":           {of("packages", `{}`), params{}},
+		"release bundles without a list":    {of("release_bundles", `{}`), params{}},
+		"a list of every source type": {`{"release_bundle_name":"app","release_bundle_version":"1","sources":[
+			{"source_type":"aql","aql":"q"},{"source_type":"artifacts","artifacts":[{"path":"r/p"}]},
+			{"source_type":"builds","builds":[{"build_name":"b","build_number":"1"}],"skip_docker_manifest_resolution":true},
+			{"source_type":"packages","packages":[{"package_name":"p","package_version":"1","package_type":"npm","repository_key":"r"}]},
+			{"source_type":"release_bundles","release_bundles":[{"release_bundle_name":"a","release_bundle_version":"1"}]}]}`, params{}},
 	} {
 		_, err := api.CreateBundleVersion(nobody, createRequest(t, c.body, c.params))
 		if !errors.Is(err, kernel.ErrForbidden) {
@@ -481,5 +518,81 @@ func TestUnitLifecycleCreateBindingError(t *testing.T) {
 	handler(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/lifecycle/api/v2/release_bundle/", nil), decode)
 	if !errors.Is(seen, errMalformedJSON) {
 		t.Errorf("the create route with a trailing slash: %v", seen)
+	}
+}
+
+// TestUnitLifecycleCreateSources: the handler passes each source on as the
+// request gave it. A build's start is read from the build-info form and
+// from epoch milliseconds, and an empty one means the latest run; a source
+// bundle's repository comes from repository_key, then project_key, then
+// the member jf names project, then the default; a skip flag of an item is
+// kept apart from the request's, so the service can tell unset from false;
+// and the list form gives one item per member, in order.
+func TestUnitLifecycleCreateSources(t *testing.T) {
+	api := LifecycleAPI{}
+	parse := func(body string) bundlev2.CreateRequest {
+		t.Helper()
+		in, err := api.createRequest(createRequest(t, body, lifecyclegen.CreateBundleVersionParams{}))
+		if err != nil {
+			t.Fatalf("%s: %v", body, err)
+		}
+		return in
+	}
+	in := parse(`{"release_bundle_name":"app","release_bundle_version":"1","skip_docker_manifest_resolution":true,
+		"source_type":"builds","source":{"builds":[
+		{"build_name":"b","build_number":"1","build_started":"2026-12-30T19:24:33.091+0100","build_repository":"p1-build-info","include_dependencies":true},
+		{"build_name":"b","build_number":"2","build_started":"1798654173091"},
+		{"build_name":"b","build_number":"3","build_started":""}]}}`)
+	at := time.Date(2026, 12, 30, 18, 24, 33, 91_000_000, time.UTC)
+	builds := in.Items[0].Builds
+	if len(in.Items) != 1 || in.Items[0].Type != bundlev2.TypeBuilds || len(builds) != 3 ||
+		!builds[0].Started.Equal(at) || builds[0].Repository != "p1-build-info" || !builds[0].Dependencies ||
+		builds[1].Started.UnixMilli() != 1798654173091 || builds[1].Repository != "" || builds[1].Dependencies ||
+		!builds[2].Started.IsZero() || builds[2].Number != "3" {
+		t.Fatalf("builds %+v", in.Items)
+	}
+	if !in.SkipDockerManifest || in.SkipOCIManifest || in.Items[0].SkipDockerManifest != nil {
+		t.Fatalf("skip flags %+v", in)
+	}
+
+	in = parse(`{"release_bundle_name":"app","release_bundle_version":"1","skip_oci_manifest_resolution":true,
+		"source_type":"release_bundles","source":{"release_bundles":[
+		{"release_bundle_name":"a","release_bundle_version":"1"},
+		{"release_bundle_name":"a","release_bundle_version":"2","project_key":"p1"},
+		{"release_bundle_name":"a","release_bundle_version":"3","project":"p2"},
+		{"release_bundle_name":"a","release_bundle_version":"4","project_key":"p1","project":"p2"},
+		{"release_bundle_name":"a","release_bundle_version":"5","project_key":"p1","repository_key":"mine"},
+		{"release_bundle_name":"a","release_bundle_version":"6","project_key":"default"}]}}`)
+	var from []string
+	for _, b := range in.Items[0].ReleaseBundles {
+		from = append(from, b.Repository+"/"+b.Name+"/"+b.Version)
+	}
+	want := []string{
+		"release-bundles-v2/a/1", "p1-release-bundles-v2/a/2", "p2-release-bundles-v2/a/3", "p1-release-bundles-v2/a/4",
+		"mine/a/5", "release-bundles-v2/a/6",
+	}
+	if strings.Join(from, " ") != strings.Join(want, " ") || !in.SkipOCIManifest || in.SkipDockerManifest {
+		t.Fatalf("source bundles %q, want %q (%+v)", from, want, in)
+	}
+
+	in = parse(`{"release_bundle_name":"app","release_bundle_version":"1","sources":[
+		{"source_type":"packages","packages":[{"package_name":"p","package_version":"1.0.0","package_type":"npm","repository_key":"npm-local"}],
+		 "skip_docker_manifest_resolution":false,"skip_oci_manifest_resolution":true},
+		{"source_type":"aql","aql":"items.find()"},
+		{"source_type":"artifacts","artifacts":[{"path":"libs-local/app/a.txt","sha256":"sha-a"}]},
+		{"source_type":"builds","builds":[{"build_name":"b","build_number":"1"}]},
+		{"source_type":"release_bundles","release_bundles":[{"release_bundle_name":"a","release_bundle_version":"1"}]}]}`)
+	if len(in.Items) != 5 {
+		t.Fatalf("items %+v", in.Items)
+	}
+	first := in.Items[0]
+	if first.Type != bundlev2.TypePackages || len(first.Packages) != 1 ||
+		first.Packages[0] != (bundlev2.SourcePackageRef{Repository: "npm-local", Type: "npm", Name: "p", Version: "1.0.0"}) ||
+		first.SkipDockerManifest == nil || *first.SkipDockerManifest || first.SkipOCIManifest == nil || !*first.SkipOCIManifest {
+		t.Fatalf("the packages item is %+v", first)
+	}
+	if in.Items[1].AQL != "items.find()" || in.Items[2].Artifacts[0] != (bundlev2.SourceArtifact{Path: "libs-local/app/a.txt", SHA256: "sha-a"}) ||
+		in.Items[3].Builds[0].Name != "b" || in.Items[3].SkipDockerManifest != nil || in.Items[4].ReleaseBundles[0].Version != "1" {
+		t.Fatalf("items %+v", in.Items)
 	}
 }

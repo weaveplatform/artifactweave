@@ -9,6 +9,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -104,6 +105,21 @@ func (b BundleQuery) File(ctx context.Context, repository, path string) (SourceF
 	props, err := b.Store.Items().Properties(ctx, it.ID)
 	if err != nil {
 		return SourceFile{}, fmt.Errorf("properties of release bundle source %s:%s: %w", repository, full, err)
+	}
+	return SourceFile{Hit: aql.Hit{Item: it, Properties: props}, Repo: c}, nil
+}
+
+// Stored returns it, a file some other read already found and judged
+// readable, as a source file: with every property and its repository.
+// kernel.ErrNotFound when the repository is gone.
+func (b BundleQuery) Stored(ctx context.Context, it model.Item) (SourceFile, error) {
+	c, err := b.Store.Repos().Get(ctx, it.RepoKey)
+	if err != nil {
+		return SourceFile{}, fmt.Errorf("repository %s of a release bundle source: %w", it.RepoKey, err)
+	}
+	props, err := b.Store.Items().Properties(ctx, it.ID)
+	if err != nil {
+		return SourceFile{}, fmt.Errorf("properties of release bundle source %s:%s: %w", it.RepoKey, it.FullPath(), err)
 	}
 	return SourceFile{Hit: aql.Hit{Item: it, Properties: props}, Repo: c}, nil
 }

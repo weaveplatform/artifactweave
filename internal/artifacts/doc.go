@@ -135,7 +135,11 @@
 // P24 RB-01 (#2839) adds its Open, the read of a stored file
 // (TestUnitBundleItemsOpen). RB-02 (#2840) binds BundleSources
 // (bind_bundle_sources.go), the files a release bundle v2 version is made
-// from, over the same query settings as BundleQueries.
+// from, over the same query settings as BundleQueries. RB-03 (#2841) adds
+// its Build, Package and ManifestFiles, over the build service, the lead
+// files with the package index, and the registry service
+// (TestUnitBundleSourcesBuild, TestUnitBundleSourcesPackage and
+// TestUnitBundleSourcesManifestFiles).
 // DIST-02 (#2094) applies the edge role: the repositories binding's
 // refusals, the remote policies' and EnsureEdgeUploads at start. P17
 // HOOK-07 (#2262) binds BuildDocuments (bind_build_documents.go), a run's

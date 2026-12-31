@@ -132,6 +132,12 @@
 //     version is made from, read as the caller in the context. File reads
 //     one file of a local or federated repository; Query resolves an
 //     items.find query as BundleQueries does and refuses no repository.
+//     Build returns one run of a build with its stored document and the
+//     files a promotion would move (BundleBuild); Package every file the
+//     package index links to a package version (BundlePackage); and
+//     ManifestFiles the files a registry manifest links (IsManifest).
+//     ProjectOfBuildRepository names the project of a build-info
+//     repository key.
 //     Each file comes with its repository's package type and class and the
 //     time it was last deployed, which settle a collision between two
 //     sources. A file that is absent and one the caller may not read both
@@ -212,7 +218,10 @@
 // DIST-03 (#2095), and PruneFolder by DIST-06 (#2100). P24 RB-01 (issue
 // #2839) adds its Open, and EncodeBuildSegment and BuildDocumentPath, the
 // writer BuildOfDocument reads back (TestUnitBuildDocumentPath). RB-02
-// (issue #2840) adds BundleSources (TestUnitBundleSourcesFile). EvidenceFiles
+// (issue #2840) adds BundleSources (TestUnitBundleSourcesFile), and RB-03
+// (issue #2841) its Build, Package and ManifestFiles with
+// ProjectOfBuildRepository (TestUnitProjectOfBuildRepository,
+// TestUnitBundleSourceIsManifest and TestUnitBundleSourceErrors). EvidenceFiles
 // implemented P23 (FND-03, issue #2763), its LockSubject by EVD-01 (issue
 // #2767), and LeadFiles P23 (EVD-02, issue #2770). EVD-04 (issue #2772)
 // adds EvidenceFiles.CurrentDigests, PackageIndex.VersionsOfFile and

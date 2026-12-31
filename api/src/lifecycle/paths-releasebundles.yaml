@@ -444,7 +444,11 @@ components:
           type: string
         skip_docker_manifest_resolution:
           default: false
-          description: Optional within this object. Whether a Docker manifest named as a source is taken alone, without the layers it refers to.
+          description: Optional within this object. Whether a Docker manifest named as a source is taken alone, without the layers it refers to. An entry of `sources` that gives its own value uses that.
+          type: boolean
+        skip_oci_manifest_resolution:
+          default: false
+          description: Optional within this object. Whether an OCI manifest named as a source is taken alone, without the blobs it refers to. An entry of `sources` that gives its own value uses that.
           type: boolean
         source:
           allOf:
@@ -613,6 +617,9 @@ components:
     ReleaseBundleSourceItem:
       description: One release bundle version named as a source; all its files are sources.
       properties:
+        project:
+          description: Optional within this object. The project of the source release bundle, as the JFrog CLI names `project_key`. Read when `project_key` is omitted.
+          type: string
         project_key:
           description: Optional within this object. The project of the source release bundle. The default project when omitted.
           type: string
@@ -916,7 +923,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: A draft was asked for, or a source of builds, packages or release bundles, or the `sources` list; these are not available yet.
+          description: A draft was asked for; drafts are not available yet.
       summary: Create a release bundle version
       tags:
         - management

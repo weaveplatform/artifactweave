@@ -298,7 +298,9 @@ func New(d Deps) (*Module, error) {
 	m.api.LeadFiles = LeadFilesOver(d.Store, d.Blobs, formats.For)
 	queries := newBundleQueries(d.Store, d.Access.Authorizer, d.Settings)
 	m.api.BundleQueries = queries
-	m.api.BundleSources = bundleSources(queries)
+	m.api.BundleSources = bundleSources{
+		query: queries.query, store: d.Store, blobs: d.Blobs, leads: m.api.LeadFiles, index: m.api.PackageIndex,
+	}
 	m.api.PropertyReader = propertyReader{store: d.Store}
 	m.api.BuildDocuments = buildDocuments{store: d.Store}
 	m.api.BuildSubjects = BuildSubjectsOver(d.Store, m.api.EvidenceFiles)

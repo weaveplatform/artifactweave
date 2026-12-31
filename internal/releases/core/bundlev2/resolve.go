@@ -4,21 +4,28 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
 
 // The source types of a request, as source_type spells them.
 const (
-	TypeArtifacts = "artifacts"
-	TypeAQL       = "aql"
+	TypeArtifacts      = "artifacts"
+	TypeAQL            = "aql"
+	TypeBuilds         = "builds"
+	TypeReleaseBundles = "release_bundles"
+	TypePackages       = "packages"
 )
 
 // SourceRequest is what a create or a draft update asks to resolve.
@@ -34,15 +41,45 @@ type SourceRequest struct {
 	Manual bool
 	// FirstID is the first sourceId to give: 1 on create.
 	FirstID int
+	// Project is the request's project, "" for none: where a build that
+	// names no build-info repository is read.
+	Project string
+	// SkipDockerManifest and SkipOCIManifest are the request's own flags,
+	// for the items that give none: a manifest of that kind is taken
+	// alone, without the files it links.
+	SkipDockerManifest, SkipOCIManifest bool
 }
 
 // SourceItem is one source of a request.
 type SourceItem struct {
-	// Type is TypeArtifacts or TypeAQL.
-	Type      string
-	Artifacts []SourceArtifact
-	AQL       string
+	// Type is one of the five source types; the list of that type is read.
+	Type           string
+	Artifacts      []SourceArtifact
+	AQL            string
+	Builds         []SourceBuildRef
+	ReleaseBundles []SourceBundleRef
+	Packages       []SourcePackageRef
+	// SkipDockerManifest and SkipOCIManifest are the item's own flags,
+	// nil when it gave none and the request's decide.
+	SkipDockerManifest, SkipOCIManifest *bool
 }
+
+// SourceBuildRef names one run of a build. Repository is the request's
+// build_repository, "" when it gave none; the zero Started is the latest
+// run of the number.
+type SourceBuildRef struct {
+	Repository, Name, Number string
+	Started                  time.Time
+	Dependencies             bool
+}
+
+// SourceBundleRef names one release bundle version. Repository is its
+// storing repository, which the handler resolved from the entry's project
+// and repository key as it resolves a request's.
+type SourceBundleRef struct{ Repository, Name, Version string }
+
+// SourcePackageRef names one package version of a repository.
+type SourcePackageRef struct{ Repository, Type, Name, Version string }
 
 // SourceArtifact names one file of an artifacts source: Path is
 // "<repository>/<path>", SHA256 "" when the request gave none.
@@ -99,7 +136,14 @@ func textNotSource(repository, path string) string {
 // candidate is a file a source supplied, before collisions are settled.
 type candidate struct {
 	file artifactsapi.BundleSource
-	ids  []int
+	// packageName and packageVersion are set for a file of a package
+	// source, and for one a source bundle recorded them for.
+	packageName, packageVersion string
+	// taken marks a file of a source bundle: it is what that version
+	// recorded, whatever its repository holds now, so nothing is read for
+	// it again.
+	taken bool
+	ids   []int
 }
 
 // Resolve turns a request's sources into the version's files in subject
@@ -115,7 +159,10 @@ func (s Service) Resolve(ctx context.Context, in SourceRequest) ([]model.Version
 	)
 	for i, item := range in.Items {
 		id := in.FirstID + i
-		files, source, err := s.resolveItem(ctx, id, item, in.FailFast, &failed)
+		files, source, err := s.resolveItem(ctx, id, item, in, &failed)
+		if err == nil {
+			files, err = s.withLinked(ctx, files, item, in, &failed)
+		}
 		if err != nil {
 			return nil, nil, err
 		}
@@ -123,8 +170,9 @@ func (s Service) Resolve(ctx context.Context, in SourceRequest) ([]model.Version
 			return nil, nil, failed.err()
 		}
 		sources = append(sources, source)
-		for _, f := range files {
-			found = append(found, candidate{file: f, ids: []int{id}})
+		for _, c := range files {
+			c.ids = []int{id}
+			found = append(found, c)
 		}
 	}
 	if err := failed.err(); err != nil {
@@ -139,6 +187,7 @@ func (s Service) Resolve(ctx context.Context, in SourceRequest) ([]model.Version
 		files = append(files, model.VersionFile{
 			PackageType: string(c.file.PackageType), Path: c.file.Path, SourceRepository: c.file.Repository,
 			SHA256: c.file.Checksums.SHA256, Size: c.file.Size, Role: RoleStandalone,
+			PackageName: c.packageName, PackageVersion: c.packageVersion,
 			SourceIDs: c.ids, Position: position, Properties: fileProperties(c.file.Properties),
 		})
 	}
@@ -148,12 +197,18 @@ func (s Service) Resolve(ctx context.Context, in SourceRequest) ([]model.Version
 // resolveItem reads one source. A failure of the source goes to failed; the
 // error is for what is no failure of a source.
 func (s Service) resolveItem(
-	ctx context.Context, id int, item SourceItem, failFast bool, failed *failures,
-) ([]artifactsapi.BundleSource, Source, error) {
+	ctx context.Context, id int, item SourceItem, in SourceRequest, failed *failures,
+) ([]candidate, Source, error) {
 	switch item.Type {
 	case TypeAQL:
 		files, err := s.query(ctx, item.AQL, failed)
-		return files, Source{ID: id, Type: SourceAQL, AQL: item.AQL}, err
+		return plain(files), Source{ID: id, Type: SourceAQL, AQL: item.AQL}, err
+	case TypeBuilds:
+		return s.builds(ctx, id, item, in, failed)
+	case TypeReleaseBundles:
+		return s.bundles(ctx, id, item, in.FailFast, failed)
+	case TypePackages:
+		return s.packages(ctx, id, item, in.FailFast, failed)
 	default:
 		source := Source{ID: id, Type: SourceArtifacts, Artifacts: make([]string, 0, len(item.Artifacts))}
 		if len(item.Artifacts) == 0 {
@@ -169,15 +224,248 @@ func (s Service) resolveItem(
 				return nil, Source{}, err
 			}
 			if len(failed.texts) > before {
-				if failFast {
+				if in.FailFast {
 					return nil, source, nil
 				}
 				continue
 			}
 			files = append(files, f)
 		}
-		return files, source, nil
+		return plain(files), source, nil
 	}
+}
+
+func plain(files []artifactsapi.BundleSource) []candidate {
+	out := make([]candidate, 0, len(files))
+	for _, f := range files {
+		out = append(out, candidate{file: f})
+	}
+	return out
+}
+
+// usable keeps the files of a source that names no repository itself when
+// each is in a repository that can be a source, and fails the source by
+// the first that is not, as a named artifact of that repository fails.
+func usable(files []artifactsapi.BundleSource, failed *failures) bool {
+	for _, f := range files {
+		if !sourceRepository(f) {
+			failed.add(http.StatusBadRequest, textNotSource(f.Repository, f.Path))
+			return false
+		}
+	}
+	return true
+}
+
+// builds reads the runs a builds source names: each run's artifacts, with
+// its dependencies when asked for. A build that does not exist, one in a
+// project the repository does not name and one the caller may not read
+// answer alike. A run with an entry found as no file fails the source: an
+// immutable release is not made from a build with a hole in it.
+func (s Service) builds(
+	ctx context.Context, id int, item SourceItem, in SourceRequest, failed *failures,
+) ([]candidate, Source, error) {
+	source := Source{ID: id, Type: SourceBuilds, Builds: make([]SourceBuild, 0, len(item.Builds))}
+	if len(item.Builds) == 0 {
+		failed.add(http.StatusNotFound, textNoArtifacts)
+		return nil, source, nil
+	}
+	var files []artifactsapi.BundleSource
+	for _, ref := range item.Builds {
+		b, err := s.Sources.Build(ctx, in.Project, ref.Repository, ref.Name, ref.Number, ref.Started, ref.Dependencies)
+		run := ref.Name + "/" + ref.Number
+		switch {
+		case errors.Is(err, kernel.ErrNotFound):
+			failed.add(http.StatusNotFound, "Release Bundle source build not found: "+run)
+		case err != nil:
+			return nil, Source{}, err //nolint:wrapcheck // the port names the build
+		case len(b.Missing) > 0:
+			for _, entry := range b.Missing {
+				failed.add(http.StatusNotFound, textNotFound(run, entry))
+				if in.FailFast {
+					break
+				}
+			}
+		case len(b.Files) == 0:
+			failed.add(http.StatusNotFound, textNoArtifacts)
+		case usable(b.Files, failed):
+			source.Builds = append(source.Builds, SourceBuild{
+				Name: ref.Name, Number: ref.Number, Repository: b.Repository, SHA256: b.SHA256, Started: b.Started,
+			})
+			files = append(files, b.Files...)
+		}
+		if in.FailFast && len(failed.texts) > 0 {
+			return nil, source, nil
+		}
+	}
+	return plain(files), source, nil
+}
+
+// bundles reads the versions a release bundles source names: each one's
+// recorded files in their order, with the source repository, checksum and
+// properties that version recorded. A version that does not exist, one
+// that is not COMPLETED and one the caller may not read answer alike.
+func (s Service) bundles(
+	ctx context.Context, id int, item SourceItem, failFast bool, failed *failures,
+) ([]candidate, Source, error) {
+	source := Source{ID: id, Type: SourceReleaseBundles, ReleaseBundles: make([]SourceBundle, 0, len(item.ReleaseBundles))}
+	if len(item.ReleaseBundles) == 0 {
+		failed.add(http.StatusNotFound, textNoArtifacts)
+		return nil, source, nil
+	}
+	var out []candidate
+	for _, ref := range item.ReleaseBundles {
+		key := model.VersionKey{Repository: ref.Repository, Name: ref.Name, Version: ref.Version}
+		rows, ok, err := s.bundleFiles(ctx, key)
+		if err != nil {
+			return nil, Source{}, err
+		}
+		if !ok {
+			failed.add(http.StatusNotFound, "Release Bundle source version not found: "+key.String())
+			if failFast {
+				return nil, source, nil
+			}
+			continue
+		}
+		source.ReleaseBundles = append(source.ReleaseBundles, SourceBundle{
+			Name: ref.Name, Version: ref.Version, RepositoryKey: ref.Repository,
+		})
+		for _, row := range rows {
+			props := make(map[string][]string, len(row.Properties))
+			for _, p := range row.Properties {
+				props[p.Key] = p.Values
+			}
+			out = append(out, candidate{
+				file: artifactsapi.BundleSource{
+					BundleItem: artifactsapi.BundleItem{
+						Repository: row.SourceRepository, Path: row.Path,
+						Checksums: kernel.Checksums{SHA256: row.SHA256}, Size: row.Size, Properties: props,
+					},
+					PackageType: repo.PackageType(row.PackageType), Class: repo.Local,
+				},
+				packageName: row.PackageName, packageVersion: row.PackageVersion, taken: true,
+			})
+		}
+	}
+	return out, source, nil
+}
+
+// bundleFiles lists the files of the source version k, when the caller may
+// read it and it is COMPLETED. Read on the bundle is asked first, so the
+// answer is the same for a version that exists and one that does not.
+func (s Service) bundleFiles(ctx context.Context, k model.VersionKey) ([]model.VersionFile, bool, error) {
+	if s.Authority.Allow(ctx, k, authority.Read) != nil {
+		// Allow reads the request's decider and refuses or not; it has no
+		// fault to tell apart.
+		return nil, false, nil
+	}
+	v, err := s.Store.Versions().Get(ctx, k)
+	if errors.Is(err, kernel.ErrNotFound) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read source version %s: %w", k, err)
+	}
+	if v.Status != model.VersionCompleted {
+		return nil, false, nil
+	}
+	var rows []model.VersionFile
+	for {
+		page, total, err := s.Store.VersionFiles().List(ctx, k, port.Window{Offset: len(rows), Limit: bundleFilesPage})
+		if err != nil {
+			return nil, false, fmt.Errorf("list the files of source version %s: %w", k, err)
+		}
+		rows = append(rows, page...)
+		if len(page) == 0 || len(rows) >= total {
+			return rows, true, nil
+		}
+	}
+}
+
+// bundleFilesPage is how many files of a source version one read lists.
+const bundleFilesPage = 1000
+
+// packages reads the package versions a packages source names: every file
+// of each, with the name and version the package index gives them.
+func (s Service) packages(
+	ctx context.Context, id int, item SourceItem, failFast bool, failed *failures,
+) ([]candidate, Source, error) {
+	source := Source{ID: id, Type: SourcePackages, Packages: make([]SourcePackage, 0, len(item.Packages))}
+	if len(item.Packages) == 0 {
+		failed.add(http.StatusNotFound, textNoArtifacts)
+		return nil, source, nil
+	}
+	var out []candidate
+	for _, ref := range item.Packages {
+		named := ref.Repository + ":" + ref.Name + "/" + ref.Version
+		p, err := s.Sources.Package(ctx, ref.Repository, ref.Type, ref.Name, ref.Version)
+		var wrongType *artifactsapi.PackageTypeError
+		switch {
+		case errors.As(err, &wrongType):
+			failed.add(http.StatusBadRequest,
+				"Invalid source package: "+named+"; repository package type is "+string(wrongType.Type))
+		case errors.Is(err, artifactsapi.ErrNoLeadFile):
+			failed.add(http.StatusBadRequest,
+				"Invalid source package: "+named+"; package type "+ref.Type+" cannot be a source")
+		case errors.Is(err, kernel.ErrNotFound):
+			failed.add(http.StatusNotFound, "Release Bundle source package not found: "+named)
+		case err != nil:
+			return nil, Source{}, err //nolint:wrapcheck // the port names the package
+		case len(p.Files) == 0:
+			failed.add(http.StatusNotFound, "Release Bundle source package not found: "+named)
+		case usable(p.Files, failed):
+			source.Packages = append(source.Packages, SourcePackage{
+				Name: ref.Name, Version: ref.Version, Type: ref.Type, RepositoryKey: ref.Repository,
+			})
+			for _, f := range p.Files {
+				out = append(out, candidate{file: f, packageName: p.Name, packageVersion: p.Version})
+			}
+		}
+		if failFast && len(failed.texts) > 0 {
+			return nil, source, nil
+		}
+	}
+	return out, source, nil
+}
+
+// withLinked adds, after each registry manifest among files, the files the
+// manifest links: an image's config and layers, and a list's platform
+// manifests with theirs (default on, as documented). The item's skip flag
+// for the manifest's kind turns it off, or the request's when the item
+// gave none. A file of a source bundle is left as that version recorded
+// it. A linked file that is missing fails the source as a missing artifact
+// does, by the path it would have.
+func (s Service) withLinked(
+	ctx context.Context, files []candidate, item SourceItem, in SourceRequest, failed *failures,
+) ([]candidate, error) {
+	skipDocker, skipOCI := in.SkipDockerManifest, in.SkipOCIManifest
+	if item.SkipDockerManifest != nil {
+		skipDocker = *item.SkipDockerManifest
+	}
+	if item.SkipOCIManifest != nil {
+		skipOCI = *item.SkipOCIManifest
+	}
+	out := make([]candidate, 0, len(files))
+	for _, c := range files {
+		out = append(out, c)
+		manifest, docker := c.file.IsManifest()
+		if c.taken || !manifest || (docker && skipDocker) || (!docker && skipOCI) {
+			continue
+		}
+		linked, err := s.Sources.ManifestFiles(ctx, c.file)
+		var missing *artifactsapi.MissingLinkedFileError
+		switch {
+		case errors.As(err, &missing):
+			failed.add(http.StatusNotFound, textNotFound(missing.Repository, missing.Path))
+			if in.FailFast {
+				return out, nil
+			}
+		case err != nil:
+			return nil, err //nolint:wrapcheck // the port names the manifest
+		case usable(linked, failed):
+			out = append(out, plain(linked)...)
+		}
+	}
+	return out, nil
 }
 
 // file reads one named artifact as the caller.
@@ -259,6 +547,9 @@ func settle(found []candidate, manual, failFast bool, failed *failures) []candid
 		switch {
 		case held.file.Repository == c.file.Repository:
 			held.ids = mergeIDs(held.ids, c.ids)
+			if held.packageName == "" {
+				held.packageName, held.packageVersion = c.packageName, c.packageVersion
+			}
 			left[i] = true
 		case manual:
 			winner, loser := c, held

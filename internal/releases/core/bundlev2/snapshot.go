@@ -2,10 +2,13 @@ package bundlev2
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"strings"
 	"time"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -122,10 +125,19 @@ func (s Snapshotter) Run(ctx context.Context, k model.VersionKey) error {
 		case cur.Status != model.VersionStarted:
 			return nil
 		}
+		// Under the same lock as the completion, so a version is never
+		// COMPLETED without the documents its statement names.
+		if err := s.documents(ctx, k); err != nil {
+			return err
+		}
 		cur.Status, cur.Updated = model.VersionCompleted, s.now()
 		return s.Store.Versions().Update(ctx, cur) //nolint:wrapcheck // named below
 	})
-	if err != nil {
+	var gone *contentGone
+	switch {
+	case errors.As(err, &gone):
+		return s.collected(ctx, k, gone)
+	case err != nil:
 		return fmt.Errorf("complete release bundle %s: %w", k, err)
 	}
 	return nil
@@ -142,6 +154,56 @@ func (s Snapshotter) waiting(ctx context.Context, k model.VersionKey) error {
 		return fmt.Errorf("read release bundle %s: %w", k, err)
 	case cur.Status != model.VersionStarted:
 		return errSettled
+	}
+	return nil
+}
+
+// documents copies the build-info document of each build the version was
+// made from to builds/<build repository>/<name>/<number>-<started
+// millis>.json of its folder. No record lists them: the signed statement
+// does, so it is read back and each document it names is put by its
+// SHA-256. A put of content already at its path changes nothing, so the
+// step is safe to repeat. A version whose statement is not stored names no
+// document here.
+func (s Snapshotter) documents(ctx context.Context, k model.VersionKey) error {
+	r, err := s.Items.Open(ctx, k.Repository, k.ManifestPath())
+	if errors.Is(err, kernel.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("open the statement of release bundle %s: %w", k, err)
+	}
+	raw, err := io.ReadAll(r)
+	if cerr := r.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return fmt.Errorf("read the statement of release bundle %s: %w", k, err)
+	}
+	var env envelope
+	if err := json.Unmarshal(raw, &env); err != nil {
+		return fmt.Errorf("the stored statement of release bundle %s is no envelope: %w", k, err)
+	}
+	payload, err := base64.StdEncoding.DecodeString(env.Payload)
+	if err != nil {
+		return fmt.Errorf("the stored statement of release bundle %s: %w", k, err)
+	}
+	st, err := ParseStatement(payload)
+	if err != nil {
+		return fmt.Errorf("the stored statement of release bundle %s: %w", k, err)
+	}
+	for _, doc := range st.Documents() {
+		err := s.Items.Put(ctx, artifactsapi.BundlePut{
+			Repository: k.Repository, Path: k.Folder() + "/" + doc.Path, SHA256: doc.SHA256,
+		})
+		// The document is named as a file is: by its repository and path.
+		repository, path, _ := strings.Cut(strings.TrimPrefix(doc.Path, documentsFolder+"/"), "/")
+		switch {
+		case errors.Is(err, artifactsapi.ErrNoContent):
+			return &contentGone{file: model.VersionFile{SourceRepository: repository, Path: path}}
+		case err != nil:
+			return fmt.Errorf("store %s/%s of release bundle %s: %w", repository, path, k, err)
+		}
 	}
 	return nil
 }

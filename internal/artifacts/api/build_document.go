@@ -105,6 +105,36 @@ func EncodeBuildSegment(s string) string {
 	return strings.ReplaceAll(out, " "+slash, "%20"+slash)
 }
 
+// The key of the default project's build-info repository, and what ends
+// every other project's (core/model's BuildInfoRepo writes both).
+const (
+	defaultBuildRepository = "artifactory-build-info"
+	buildRepositorySuffix  = "-build-info"
+)
+
+// ProjectOfBuildRepository returns the project whose build-info repository
+// key is: "" for artifactory-build-info, the default project's, and for
+// <segment>-build-info the project key the segment encodes. ok is false for
+// any other key, and for a segment the encoding would not have written, so
+// that a key maps to a project only when that project's repository has
+// exactly this key.
+func ProjectOfBuildRepository(key string) (project string, ok bool) {
+	if key == defaultBuildRepository {
+		return "", true
+	}
+	segment, found := strings.CutSuffix(key, buildRepositorySuffix)
+	if !found || segment == "" {
+		return "", false
+	}
+	project, decoded := decodeBuildSegment(segment)
+	// "default" is another name of the default project, whose repository
+	// is not default-build-info.
+	if !decoded || project == "" || project == "default" || EncodeBuildSegment(project) != segment {
+		return "", false
+	}
+	return project, true
+}
+
 // BuildDocumentPath returns the path of a run's document in its build-info
 // repository, "<name>/<number>-<started, in milliseconds>.json" with both
 // names encoded: the path core/model's Build.DocumentItem gives, and the one

@@ -1,6 +1,7 @@
 package bundlev2
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -119,6 +120,9 @@ type fakeItems struct {
 	failAt    int
 	calls     int
 	folderErr error
+	// openErr fails every Open; reader, when set, is what Open answers.
+	openErr error
+	reader  io.ReadCloser
 	// onPut runs after each recorded put, in its transaction.
 	onPut func(ctx context.Context, calls int)
 }
@@ -143,8 +147,18 @@ func (f *fakeItems) Put(ctx context.Context, p artifactsapi.BundlePut) error {
 	return nil
 }
 
-func (f *fakeItems) Open(context.Context, string, string) (io.ReadCloser, error) {
-	return nil, kernel.ErrNotFound
+// Open reads back what was put with its content, as the statement is.
+func (f *fakeItems) Open(_ context.Context, repository, path string) (io.ReadCloser, error) {
+	p, ok := f.put[repository+"/"+path]
+	switch {
+	case f.openErr != nil:
+		return nil, f.openErr
+	case !ok || p.Content == nil:
+		return nil, kernel.ErrNotFound
+	case f.reader != nil:
+		return f.reader, nil
+	}
+	return io.NopCloser(bytes.NewReader(p.Content)), nil
 }
 
 func (f *fakeItems) Delete(context.Context, string, string) error { return nil }
@@ -164,13 +178,68 @@ func (f *fakeItems) Hold(context.Context, artifactsapi.BundleContent) error { re
 func (f *fakeItems) Release(context.Context, string) error { return nil }
 
 // fakeSources answers the source reads from what a test lists: files by
-// "<repository>/<path>" and queries by their text. A repository in refused
-// is no source; fileErr and queryErr fail every read.
+// "<repository>/<path>", queries by their text, builds by
+// "<project>|<repository>|<name>/<number>", packages by
+// "<repository>:<name>/<version>" and what a manifest links by the
+// manifest's "<repository>/<path>". A repository in refused is no source;
+// fileErr and queryErr fail every read of theirs, and an entry of buildErrs,
+// packageErrs or linkedErrs the read with its key.
 type fakeSources struct {
 	files             map[string]artifactsapi.BundleSource
 	queries           map[string][]artifactsapi.BundleSource
 	refused           map[string]bool
 	fileErr, queryErr error
+
+	builds      map[string]artifactsapi.BundleBuild
+	buildErrs   map[string]error
+	packages    map[string]artifactsapi.BundlePackage
+	packageErrs map[string]error
+	linked      map[string][]artifactsapi.BundleSource
+	linkedErrs  map[string]error
+	// asked lists the builds read, with what was asked of each.
+	asked []string
+}
+
+func (f *fakeSources) Build(
+	_ context.Context, project, repository, name, number string, started time.Time, dependencies bool,
+) (artifactsapi.BundleBuild, error) {
+	key := project + "|" + repository + "|" + name + "/" + number
+	f.asked = append(f.asked, fmt.Sprintf("%s started=%d dependencies=%t", key, started.UnixMilli(), dependencies))
+	if err := f.buildErrs[key]; err != nil {
+		return artifactsapi.BundleBuild{}, err
+	}
+	b, ok := f.builds[key]
+	if !ok {
+		return artifactsapi.BundleBuild{}, fmt.Errorf("build %s: %w", key, kernel.ErrNotFound)
+	}
+	return b, nil
+}
+
+func (f *fakeSources) Package(
+	_ context.Context, repository, packageType, name, version string,
+) (artifactsapi.BundlePackage, error) {
+	key := repository + ":" + name + "/" + version
+	if err := f.packageErrs[key]; err != nil {
+		return artifactsapi.BundlePackage{}, err
+	}
+	p, ok := f.packages[key]
+	if !ok {
+		return artifactsapi.BundlePackage{}, fmt.Errorf("package %s: %w", key, kernel.ErrNotFound)
+	}
+	if len(p.Files) > 0 && string(p.Files[0].PackageType) != packageType {
+		return artifactsapi.BundlePackage{}, &artifactsapi.PackageTypeError{Type: p.Files[0].PackageType}
+	}
+	return p, nil
+}
+
+func (f *fakeSources) ManifestFiles(
+	_ context.Context, manifest artifactsapi.BundleSource,
+) ([]artifactsapi.BundleSource, error) {
+	key := manifest.Repository + "/" + manifest.Path
+	if err := f.linkedErrs[key]; err != nil {
+		return nil, err
+	}
+	return f.linked[key], nil
 }
 
 func (f *fakeSources) File(_ context.Context, repository, path string) (artifactsapi.BundleSource, error) {

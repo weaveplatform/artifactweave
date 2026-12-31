@@ -706,7 +706,8 @@
     ],
     "test/server/releases": [
       "create_test.go",
-      "releases_test.go"
+      "releases_test.go",
+      "sources_test.go"
     ],
     "test/server/retention": [
       "archive_policies_test.go",

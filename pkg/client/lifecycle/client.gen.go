@@ -1141,8 +1141,11 @@ type CreateBundleSourceRequest struct {
 	// ReleaseBundleVersion Required within this object. The version: it starts with a letter, digit or `_` and holds letters, digits, `_`, `.`, `-` and `+`, at most 255 characters.
 	ReleaseBundleVersion string `json:"release_bundle_version"`
 
-	// SkipDockerManifestResolution Optional within this object. Whether a Docker manifest named as a source is taken alone, without the layers it refers to.
+	// SkipDockerManifestResolution Optional within this object. Whether a Docker manifest named as a source is taken alone, without the layers it refers to. An entry of `sources` that gives its own value uses that.
 	SkipDockerManifestResolution *bool `json:"skip_docker_manifest_resolution,omitempty"`
+
+	// SkipOciManifestResolution Optional within this object. Whether an OCI manifest named as a source is taken alone, without the blobs it refers to. An entry of `sources` that gives its own value uses that.
+	SkipOciManifestResolution *bool `json:"skip_oci_manifest_resolution,omitempty"`
 
 	// Source Optional within this object. The sources, when `source_type` is given.
 	Source *BundleSourceConfig `json:"source,omitempty"`
@@ -1741,6 +1744,9 @@ type ReceivedBundleVersionList struct {
 
 // ReleaseBundleSourceItem One release bundle version named as a source; all its files are sources.
 type ReleaseBundleSourceItem struct {
+	// Project Optional within this object. The project of the source release bundle, as the JFrog CLI names `project_key`. Read when `project_key` is omitted.
+	Project *string `json:"project,omitempty"`
+
 	// ProjectKey Optional within this object. The project of the source release bundle. The default project when omitted.
 	ProjectKey *string `json:"project_key,omitempty"`
 
