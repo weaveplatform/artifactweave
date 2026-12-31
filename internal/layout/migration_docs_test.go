@@ -51,6 +51,7 @@ func TestUnitMigrationDocsRuleDetectsViolations(t *testing.T) {
 	for _, tc := range []struct {
 		name, doc string
 		postgres  string // a further PostgreSQL migration
+		sqlite    string // a further SQLite migration
 		want      string // the one problem expected, or empty for none
 	}{
 		{name: "conforming", doc: conforming},
@@ -67,6 +68,16 @@ func TestUnitMigrationDocsRuleDetectsViolations(t *testing.T) {
 		{
 			name: "table no migration leaves", doc: strings.Replace(conforming, "job_runs", "job_runs, job_old", 1),
 			want: "names job_old, which no migration leaves",
+		},
+		{
+			name: "table named with a digit", doc: strings.Replace(
+				strings.Replace(conforming, "owns 2", "owns 3", 1), "job_runs", "job_runs, job_v2_locks", 1),
+			postgres: "-- +up\nCREATE TABLE job_v2_locks (id INT);\n-- +down\nDROP TABLE job_v2_locks;\n",
+			sqlite:   "-- +up\nCREATE TABLE job_v2_locks (id INT);\n-- +down\nDROP TABLE job_v2_locks;\n",
+		},
+		{
+			name: "digit table no migration leaves", doc: strings.Replace(conforming, "job_runs", "job_runs, job_v2_old", 1),
+			want: "names job_v2_old, which no migration leaves",
 		},
 		{
 			name: "one count per store", doc: strings.Replace(
@@ -89,6 +100,9 @@ func TestUnitMigrationDocsRuleDetectsViolations(t *testing.T) {
 			if tc.postgres != "" {
 				write(t, filepath.Join(dir, "postgres", "0003_more.sql"), tc.postgres)
 			}
+			if tc.sqlite != "" {
+				write(t, filepath.Join(dir, "sqlite", "0003_more.sql"), tc.sqlite)
+			}
 			write(t, filepath.Join(dir, "doc.go"), "// Package migrations.\n//\n"+tc.doc+"//\n// # References\npackage migrations\n")
 			problems := checkMigrationDoc(dir)
 			if tc.want == "" && problems != nil {
@@ -107,8 +121,9 @@ var (
 	// ownsTables is the count a stream's comment opens its list with: one
 	// for both stores, or PostgreSQL's and then SQLite's.
 	ownsTables = regexp.MustCompile(`The stream owns (\d+) tables(?: on PostgreSQL and (\d+) on SQLite)?`)
-	// docName is a name in the list that cannot be an English word.
-	docName = regexp.MustCompile(`[a-z]+(?:_[a-z]+)+`)
+	// docName is a name in the list that cannot be an English word. A digit
+	// may follow an underscore's letter, as in release_bundle_v2_files.
+	docName = regexp.MustCompile(`[a-z]+(?:_[a-z0-9]+)+`)
 	// tableChange is a statement that changes which tables or functions exist.
 	tableChange = regexp.MustCompile(
 		`(?im)^\s*(?:(CREATE|DROP) (TABLE|FUNCTION) (?:IF (?:NOT )?EXISTS )?(\w+)|ALTER TABLE (\w+) RENAME TO (\w+))`)
