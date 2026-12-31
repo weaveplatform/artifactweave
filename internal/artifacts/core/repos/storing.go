@@ -1,4 +1,4 @@
-package artifacts
+package repos
 
 import (
 	"context"
@@ -11,11 +11,26 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
-// releaseBundleRepositories is ReleaseBundleRepositories over the module's
-// Repositories binding, so a storing repository is created as any other
-// is: with its project binding and its lifetime, in one transaction.
+// UnitOfWork is the transaction a storing repository is found or created in.
+type UnitOfWork interface {
+	Tx(ctx context.Context, fn func(context.Context) error) error
+	InTx(ctx context.Context) bool
+}
+
+// NewReleaseBundleRepositories returns the artifacts module's
+// ReleaseBundleRepositories over its Repositories, so a storing repository is
+// created as any other is: with its project binding and its lifetime, in one
+// transaction of store. Without projects no project is known.
+func NewReleaseBundleRepositories(
+	store UnitOfWork,
+	repositories artifactsapi.Repositories,
+	projects accessapi.Projects,
+) artifactsapi.ReleaseBundleRepositories {
+	return releaseBundleRepositories{store: store, repos: repositories, projects: projects}
+}
+
 type releaseBundleRepositories struct {
-	store    Store
+	store    UnitOfWork
 	repos    artifactsapi.Repositories
 	projects accessapi.Projects
 }
@@ -45,7 +60,7 @@ func storingConfig(project string) repo.Config {
 	return *repo.Defaults(&c)
 }
 
-// known reports whether project exists, as repos.CheckEnvironments learns
+// known reports whether project exists, as CheckEnvironments learns
 // it: kernel.ErrNotFound for an unknown one. No project always exists.
 func (b releaseBundleRepositories) known(ctx context.Context, project string) error {
 	switch {

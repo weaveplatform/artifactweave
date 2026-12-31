@@ -12,6 +12,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/repos"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -307,7 +308,7 @@ func TestUnitEnsureAfterLosingTheCreate(t *testing.T) {
 	}
 	lost := &losingRepositories{Repositories: m.API().Repositories}
 	projects := accesstest.Over(t, st).API().Projects
-	rb := releaseBundleRepositories{store: st, repos: lost, projects: projects}
+	rb := repos.NewReleaseBundleRepositories(st, lost, projects)
 	got, err := rb.Ensure(ctx, "p")
 	if err != nil || got.Key != winner.Key || got.ProjectKey != "p" {
 		t.Fatalf("Ensure after losing the create = %+v, %v", got, err)
@@ -317,13 +318,13 @@ func TestUnitEnsureAfterLosingTheCreate(t *testing.T) {
 	}
 	wantStoring(t, lost.created[0], "p-release-bundles-v2", "p")
 
-	rb.repos = &losingRepositories{Repositories: m.API().Repositories, gone: true}
+	rb = repos.NewReleaseBundleRepositories(st, &losingRepositories{Repositories: m.API().Repositories, gone: true}, projects)
 	if _, err := rb.Ensure(ctx, "p"); !errors.Is(err, kernel.ErrConflict) || errors.Is(err, kernel.ErrNotFound) {
 		t.Fatalf("Ensure after a create that met an unreadable holder: %v", err)
 	}
 
 	var none accessapi.Projects
-	rb = releaseBundleRepositories{store: st, repos: m.API().Repositories, projects: none}
+	rb = repos.NewReleaseBundleRepositories(st, m.API().Repositories, none)
 	if _, err := rb.Ensure(ctx, "p"); !errors.Is(err, kernel.ErrNotFound) {
 		t.Fatalf("Ensure of a project without a project reader: %v", err)
 	}

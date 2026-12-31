@@ -142,7 +142,7 @@
 // item adapter over a store and item service it opened itself.
 //
 // P24 FND-03 (#2835) binds ReleaseBundleRepositories
-// (bind_release_bundle_repositories.go): the storing repositories of
+// (core/repos, storing.go): the storing repositories of
 // release bundles v2, found and, on first use, created through the
 // Repositories binding as the system, in a transaction of the binding's
 // own (decision 0046).
@@ -197,7 +197,7 @@
 //     failed to run as the server's fault.
 //   - TestUnitFederatedItems and TestUnitBundleItems: the two item-write
 //     contracts over the module's item service and formats.
-//   - bind_release_bundle_repositories_test.go:
+//   - release_bundle_repositories_test.go:
 //     TestAccReleaseBundleRepositoriesEnsure and
 //     TestAccReleaseBundleRepositoriesEnsureConcurrently, over the
 //     in-memory store, SQLite and PostgreSQL: the storing repository
