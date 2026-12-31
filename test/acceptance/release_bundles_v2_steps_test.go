@@ -26,7 +26,7 @@ type bundleStatement struct {
 	} `json:"subject"`
 	Predicate struct {
 		Sources []struct {
-			Type string `json:"type"`
+			Type string `json:"sourceType"`
 		} `json:"sources"`
 	} `json:"predicate"`
 }

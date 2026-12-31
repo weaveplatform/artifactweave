@@ -1,6 +1,7 @@
 package releaseshttp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -38,16 +39,27 @@ type bundlePorts struct {
 	// manifest, which the server tests do against the real module.
 	artifactsapi.BundleSources
 	put, queued []string
+	// content is what was put with its bytes, the signed statements.
+	content map[string][]byte
 }
 
 func (p *bundlePorts) Put(_ context.Context, in artifactsapi.BundlePut) error {
 	p.put = append(p.put, in.Repository+"/"+in.Path)
+	if in.Content != nil {
+		if p.content == nil {
+			p.content = map[string][]byte{}
+		}
+		p.content[in.Repository+"/"+in.Path] = in.Content
+	}
 	return nil
 }
 
-// Open has no statement to give: a version of these tests names no build.
-func (p *bundlePorts) Open(context.Context, string, string) (io.ReadCloser, error) {
-	return nil, kernel.ErrNotFound
+func (p *bundlePorts) Open(_ context.Context, repository, path string) (io.ReadCloser, error) {
+	content, ok := p.content[repository+"/"+path]
+	if !ok {
+		return nil, kernel.ErrNotFound
+	}
+	return io.NopCloser(bytes.NewReader(content)), nil
 }
 
 func (p *bundlePorts) File(_ context.Context, repository, path string) (artifactsapi.BundleSource, error) {
