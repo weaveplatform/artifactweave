@@ -247,7 +247,7 @@ func TestAccBundleV2SignatureRead(t *testing.T) {
 			const (
 				present = bundleSignaturePath + "/app/1.0.0"
 				absent  = bundleSignaturePath + "/app/2.0.0"
-				missing = `{"errors":[{"status":404,"message":"Path not found: release-bundles-v2/app/2.0.0/release-bundle.json.evd"}]}`
+				missing = `{"errors":[{"message":"Path not found: release-bundles-v2/app/2.0.0/release-bundle.json.evd","status":404}]}`
 			)
 			var answers strings.Builder
 			call := func(path string, headers map[string]string, want int) string {
