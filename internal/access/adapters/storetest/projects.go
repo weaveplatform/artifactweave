@@ -185,12 +185,14 @@ func testEnvironments(t *testing.T, s port.Store) {
 	// PROD is given no category and no times, as a writer that knows names
 	// alone gives none: it is stored as promote with unknown times.
 	prod := model.Environment{Name: "PROD", Category: accessapi.StagePromote}
+	// The API shows a stage's times in milliseconds, and so the store keeps them.
+	at := func(n int) time.Time { return storekit.At(n).Truncate(time.Millisecond) }
 	dev := model.Environment{
-		Name: "DEV", Category: accessapi.StageNone, Created: storekit.At(1), Modified: storekit.At(2),
+		Name: "DEV", Category: accessapi.StageNone, Created: at(1), Modified: at(2),
 	}
 	stage := model.Environment{
 		ProjectKey: "p1", Name: "p1-STAGE", Category: accessapi.StagePromote,
-		Created: storekit.At(3), Modified: storekit.At(3),
+		Created: at(3), Modified: at(3),
 	}
 	for _, e := range []model.Environment{{Name: "PROD"}, dev, stage} {
 		storekit.Must(t, ps.CreateEnvironment(ctx, e))
@@ -214,9 +216,9 @@ func testEnvironments(t *testing.T, s port.Store) {
 	// An update changes the category and the modified time of the one stage
 	// of that scope, and nothing else of it.
 	change := stage
-	change.Category, change.Created, change.Modified = accessapi.StageNone, storekit.At(9), storekit.At(4)
+	change.Category, change.Created, change.Modified = accessapi.StageNone, at(9), at(4)
 	storekit.Must(t, ps.UpdateEnvironment(ctx, change))
-	stage.Category, stage.Modified = accessapi.StageNone, storekit.At(4)
+	stage.Category, stage.Modified = accessapi.StageNone, at(4)
 	storekit.Same(t, "updated", []model.Environment{stage},
 		storekit.Get[[]model.Environment](t)(ps.Environments(ctx, "p1")))
 	storekit.Same(t, "global after a project update", []model.Environment{dev, prod},
