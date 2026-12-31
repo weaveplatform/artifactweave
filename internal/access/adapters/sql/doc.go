@@ -129,6 +129,9 @@
 // P37 CLONE-01 (#2395): PrepareClone deletes the token records whose origin is
 // a peer, and TokenFilter.Subjects lists the tokens of any of several
 // subjects.
+// P24 STG-01 (#2836) adds an environment's category and times (migration
+// 0016). P24 STG-02 (#2837) adds lifecycles and lifecycle_stages (migration
+// 0017, lifecycles.go).
 //
 // # Testing
 //
@@ -152,6 +155,9 @@
 //     TestAccSignInPendingUpgrade (users stored before migration 0015 are
 //     not pending, the column round-trips, and the migration rolls back,
 //     on SQLite and on PostgreSQL).
+//   - stage_upgrade_test.go: TestAccStageCategoryUpgrade (environments
+//     stored before migration 0016 are promote stages with unknown times,
+//     and the migration rolls back, on SQLite and on PostgreSQL).
 //   - list_pages_test.go: TestAccAccessListsAtScale (first and late pages
 //     of the v2 permissions, every one and one user's, of the group names
 //     and of the API restriction audit, each over 5000 rows, with their

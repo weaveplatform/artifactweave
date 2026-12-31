@@ -65,6 +65,20 @@ func (p failingProjects) CreateEnvironment(ctx context.Context, e model.Environm
 	return p.ProjectStore.CreateEnvironment(ctx, e) //nolint:wrapcheck // test double
 }
 
+func (p failingProjects) UpdateEnvironment(ctx context.Context, e model.Environment) error {
+	if err := p.err("UpdateEnvironment"); err != nil {
+		return err
+	}
+	return p.ProjectStore.UpdateEnvironment(ctx, e) //nolint:wrapcheck // test double
+}
+
+func (p failingProjects) LifecyclesNaming(ctx context.Context, stage string) ([]string, error) {
+	if err := p.err("LifecyclesNaming"); err != nil {
+		return nil, err
+	}
+	return p.ProjectStore.LifecyclesNaming(ctx, stage) //nolint:wrapcheck // test double
+}
+
 func (p failingProjects) RenameEnvironment(ctx context.Context, key, from, to string) error {
 	if err := p.err("RenameEnvironment"); err != nil {
 		return err
@@ -198,6 +212,15 @@ func TestUnitStoreFailures(t *testing.T) {
 			"RenameEnvironment",
 			func(s roles.Service) error { return s.RenameEnvironment(ctx, "QA", "NEW") },
 		},
+		{
+			"LifecyclesNaming",
+			func(s roles.Service) error { return s.RenameEnvironment(ctx, "QA", "NEW") },
+		},
+		{
+			"UpdateEnvironment",
+			func(s roles.Service) error { return s.RenameEnvironment(ctx, "QA", "NEW") },
+		},
+		{"LifecyclesNaming", func(s roles.Service) error { return s.DeleteEnvironment(ctx, "QA") }},
 		{
 			"Repos.List",
 			func(s roles.Service) error { return s.RenameEnvironment(ctx, "QA", "NEW") },

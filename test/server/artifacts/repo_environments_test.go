@@ -39,7 +39,7 @@ func TestAccRepositoryEnvironments(t *testing.T) {
 		t.Helper()
 		rec := w.do(method, path, "admin", body)
 		if rec.Code != 400 ||
-			!strings.Contains(rec.Body.String(), "Environment 'nope' does not exist") {
+			!strings.Contains(rec.Body.String(), "Undefined environment 'nope' in the project 'proj'") {
 			t.Fatalf("%s: %d %s", name, rec.Code, rec.Body)
 		}
 	}

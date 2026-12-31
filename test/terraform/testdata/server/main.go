@@ -27,6 +27,12 @@ func main() {
 		spy(os.Args[2:])
 		return
 	}
+	// The stand-in go commands give this binary for every build, so run.sh
+	// also starts it as tools/lifecycleproof to check the repository, which
+	// must not count as the fixture's server.
+	if len(os.Args) > 1 && os.Args[1] == "inventory" {
+		return
+	}
 	app()
 }
 
