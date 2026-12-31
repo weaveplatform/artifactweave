@@ -30,8 +30,8 @@
 //
 //   - Module, whose API returns one binding of each access/api contract:
 //     Authenticator, Authorizer, Tokens, Keys, TrustedKeys,
-//     BundleSigningKeys, Identity, Restrictions, Projects, Grants,
-//     DestinationPermissions, AnonymousAccess, LDAP and Security, with
+//     BundleSigningKeys, Identity, Restrictions, Projects, Stages,
+//     Grants, DestinationPermissions, AnonymousAccess, LDAP and Security, with
 //     the Settings.
 //   - KeysOf, TrustedKeysOf, BundleSigningKeysOf, ProjectsOf,
 //     AnonymousAccessOf, LDAPSettingsOf,
@@ -178,6 +178,9 @@
 //     and SecurityPoliciesOf read the defaults, refuse with the REST rules,
 //     write inside the caller's transaction, unlock when locking is turned
 //     off, and drop the authenticator's cached policies.
+//   - TestUnitStagesBinding: API().Stages finds the global stages and the
+//     project's own and no other project's, and API().Stages reads a
+//     project's lifecycle and the global one.
 //   - TestUnitItemGrants, TestUnitAccessChange: the scans' target order and
 //     paging, their error texts, and AccessChange at exactly its limit and
 //     one past it.

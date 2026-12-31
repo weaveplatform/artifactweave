@@ -205,6 +205,17 @@ that plan must exit 0, since neither resource has a write-only attribute. After 
 `--deleted` requires all six reads to answer 404 and `terraform state list` to print nothing.
 The driver's log `scim.log` holds the checker's output.
 
+The required `lifecycle` reference manages three `platform_lifecycle_stage` resources and the
+`platform_lifecycle` of one project, in three revisions. Its checker is Go,
+`tools/lifecycleproof` over `internal/devtools/lifecycleproof`, built once at the top of
+`run.sh`, where its `inventory` step runs on every invocation. After each apply the step
+`revision-<n>` compares the server with the scenario's `fixture` output, so the checker holds
+no expected stage of its own; `revision-1` keeps the spare stage's times in
+`lifecycleproof.json`, and `revision-2` requires the same `created` and a later `modified`.
+Between revisions 2 and 3 the driver imports all five resources into a separate state. After
+the destroy, `destroyed` requires the three stages to answer 404 and the global lifecycle to
+keep its default.
+
 The required `trashcan` reference applies pinned `artifactory_trashcan_config` in two
 revisions (off with 3 days, on with 0 days), and after each requires an empty refreshed plan
 and runs `check-trashcan.py`. That script reads the XML descriptor back and checks what a

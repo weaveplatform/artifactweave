@@ -639,16 +639,6 @@ Terraform: `artifactory_release_bundle_v2`, `artifactory_release_bundle_v2_promo
 `platform_lifecycle_stage` and `platform_lifecycle` (`jfrog/platform`, which requires Access
 7.155.0 or later for the lifecycle).
 
-## Artifactweave choices
-
-Answers the trial could not capture, marked **[I]** and listed on #216.
-
-| Ticket | Choice |
-|---|---|
-| CLN-01a | Cleanup policy keys are one key space across the package, build and release bundle policies (ruling R29). Creating a policy with a key a policy of another type holds answers the same 409 as a duplicate of its own type |
-| CLN-01a | A release bundle version or build run removed with paths left in place is recorded with reason `removed_with_kept_paths`, and its report row names the kept paths after the reason (ruling R46) |
-| CLN-01a | A release bundle or build run's downloaded report keeps the six package columns, one row per version or build run: `repository` is the storing or build-info repository, `path` is `<name>/<version>` (bundle name and version, or build name and number), `size` the bytes its removal frees, `sha256` empty, then the outcome and the reason. Its summary's target carries only `includeAllProjects` and `projectsIncluded`, and its criteria only `createdBefore` |
-
 ## Decisions taken with the owner
 
 | # | Decision |
@@ -731,3 +721,35 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Property delete and AQL property update in a storing repository | Both answer as the captured property set does: 400 `Forbidden to create properties in Release Bundles repository`. | [I] | [FND-03](https://github.com/weaveplatform/artifactweave/issues/2835) |
 | Copy in and move with a storing repository | A copy into a storing repository and a move in either direction answer as the captured copy out does. A move out gets the transfer's text, not the delete's. | [I] | [FND-03](https://github.com/weaveplatform/artifactweave/issues/2835) |
 | Deleting `release-bundles-v2` | Deleting the global storing repository answers 200 and removes its content, as the captured delete of a project's does: neither key is a protected repository. | [I] | [FND-03](https://github.com/weaveplatform/artifactweave/issues/2835) |
+| One key space for cleanup policies | Cleanup policy keys are one key space across the package, build and release bundle policies (ruling R29). Creating a policy with a key a policy of another type holds answers the same 409 as a duplicate of its own type. | [I] | [CLN-01a](https://github.com/weaveplatform/artifactweave/issues/2855) |
+| Subject removed with paths kept | A release bundle version or build run removed with paths left in place is recorded with reason `removed_with_kept_paths`, and its report row names the kept paths after the reason (ruling R46). | [I] | [CLN-01a](https://github.com/weaveplatform/artifactweave/issues/2855) |
+| Report of a subject run | A release bundle or build run's downloaded report keeps the six package columns, one row per version or build run: `repository` is the storing or build-info repository, `path` is `<name>/<version>` (bundle name and version, or build name and number), `size` the bytes its removal frees, `sha256` empty, then the outcome and the reason. Its summary's target carries only `includeAllProjects` and `projectsIncluded`, and its criteria only `createdBefore`. | [I] | [CLN-01a](https://github.com/weaveplatform/artifactweave/issues/2855) |
+| Trailing slash on the stage list | `/access/api/v2/stages/` answers as `/access/api/v2/stages` does. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| Stage list without a project | Without `project_key` the list is the global stages. `scope=global` and `category` filter it, `DEV` and `PROD` included, and `scope=project` is `[]`. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| `scope=global` with a project | With `project_key`, `scope=global` keeps only the global stages. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| Unknown list filter | An unknown `scope` or `category` answers 400 `Error occurred when parsing the json input`, as an unknown category in a body does. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| Repositories of a stage | Without `project_key`, `repositories` and `total_repository_count` cover every repository that names the stage, whatever its project. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| Times of a stage without any | `DEV` and `PROD`, and an environment stored before stages had times, show the time the installation was seeded as `created` and `modified`. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| Category `release` | A create or update with the category `release` answers 400 ``Stage category `release` is not enabled``: `PROD` is the only release stage. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| One stage more than the limit | 400 `at most 10 global environments may exist` or `at most 10 project environments may exist`, the texts of the environment operations. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| Unknown project of a stage | An unknown `project_key` answers 404 ``Could not find project `<key>` ``. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| Change of `DEV` or `PROD` | An update, rename or delete answers 400 ``Stage `<name>` is built in and can not be modified``. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| Delete of an assigned stage | A stage a repository or a role names, a project's role included, cannot be deleted (Documented: [Delete a Custom Environment](https://docs.jfrog.com/administration/docs/delete-a-custom-environment)). The text is the choice: 409 ``Stage `<name>` is assigned to repository `<key>` and can not be deleted``, or `to role`, with the first found. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| Who manages stages | A platform administrator manages global stages, and an administrator of the project its own, reads included, as on the environment operations. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| Stage of category `none` | A repository may name a stage of category `none`. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| Global stage with a project's prefix | A stage created without `project_key` is global, whatever its name starts with. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| Global stage through a project | An update, rename or delete of a global stage with a `project_key` answers the 404 of an unknown stage, so a project administrator cannot change it. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| Update that changes no category | A PATCH without `category` answers the stage unchanged. One whose `name` is another name answers 400 `Stage/Environment name can not be changed by an update. name: <name>`. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| Trailing slash on the lifecycle | `/access/api/v2/lifecycle/` answers as `/access/api/v2/lifecycle` does, for `GET` and `PATCH`. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
+| Default and empty lifecycle | A lifecycle that was never set reads as `DEV` then `PROD`, the global one too. One set to an empty list is stored and reads as `PROD` alone. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
+| Body without `promote_stages` | A lifecycle change without the member, or whose body is not a JSON object, answers 400 `Error occurred when parsing the json input`. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
+| Members beside `promote_stages` | `categories` and a body `project_key` are ignored: the query names the project. `release_stage` may be absent, empty or `PROD`; another stage answers 400 ``Release stage `<name>` can not be assigned; the release stage is `PROD` ``. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
+| `none` stage in a lifecycle | 400 ``Can not assign stage `<name>` with type `none` to lifecycle category `promote` ``. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
+| Project stage in the global lifecycle | 404 ``Could not find stage `<name>` ``: the global lifecycle takes global stages only. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
+| First fault of a lifecycle | The stages are checked in the order given, and the first at fault gives the answer. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
+| Name in the 409 of a stage in a lifecycle | ``Stage `<name>` is used in lifecycles and can not be modified`` prints the stage's name where JFrog prints an internal identifier. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
+| Category of a stage in a lifecycle | A change of its category answers the 409 of a rename; the category it has already is no change. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
+| Environment operations on a stage in a lifecycle | The v1 rename and delete refuse as well, with 400 `environment "<name>" is used in a lifecycle: in use`, the status they give an environment in use. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
+| Lifecycles of a stage without a project | Without `project_key`, `used_in_lifecycles` holds every project whose lifecycle names the stage, the default ones included, in ascending order. The global lifecycle has no key and adds none. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
+| Who manages a lifecycle | A platform administrator the global one, and an administrator of the project its own, reads included. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
+| Lifecycles and Access Federation | A lifecycle is each member's own. An environment that a federated change deletes leaves the lifecycles that name it. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |

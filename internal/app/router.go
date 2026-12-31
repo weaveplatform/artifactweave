@@ -520,7 +520,7 @@ func accessUnset(a accessapi.API) bool {
 		a.NativeLogin == nil &&
 		a.Keys == nil && a.KeypairEnsurer == nil && a.TrustedKeys == nil && a.BundleSigningKeys == nil &&
 		a.Identity == nil && a.Restrictions == nil &&
-		a.Projects == nil && a.Grants == nil && a.DestinationPermissions == nil &&
+		a.Projects == nil && a.Stages == nil && a.Grants == nil && a.DestinationPermissions == nil &&
 		a.AnonymousAccess == nil && a.LDAP == nil &&
 		a.LDAPGroups == nil && a.HTTPSSO == nil &&
 		a.Crowd == nil && a.SAML == nil && a.OAuth == nil &&

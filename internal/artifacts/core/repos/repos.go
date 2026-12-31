@@ -360,8 +360,8 @@ func OwesReindex(stored, updated repo.Config) bool {
 // In a project it reads the global and the project's environment names
 // through projects, with ctx, so inside a store transaction the reads take
 // part in it; an unknown project is refused before it can acquire a binding.
-// An unknown name answers 400 "Environment '<name>'
-// does not exist"; an error reading the names is wrapped as "repos: global
+// An unknown name answers 400 "Undefined environment '<name>' in the
+// project '<key>'" (captured, research 47); an error reading the names is wrapped as "repos: global
 // environments: %w" or "repos: environments of project <key>: %w".
 func CheckEnvironments(ctx context.Context, projects accessapi.Projects, c *repo.Config) error {
 	if c.ProjectKey == "" {
@@ -393,7 +393,7 @@ func CheckEnvironments(ctx context.Context, projects accessapi.Projects, c *repo
 	for _, name := range c.Environments {
 		i := slices.IndexFunc(known, func(k string) bool { return strings.EqualFold(k, name) })
 		if i < 0 {
-			return badRequestf("Environment '%s' does not exist", name)
+			return badRequestf("Undefined environment '%s' in the project '%s'", name, c.ProjectKey)
 		}
 		if !slices.Contains(out, known[i]) {
 			out = append(out, known[i])

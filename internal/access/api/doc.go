@@ -120,6 +120,9 @@
 //     opaque lifetime identity used to fence durable background work.
 //     EnvironmentDev, EnvironmentProd and BuiltinEnvironments are the
 //     built-in environments, which are not stored.
+//   - Stages, with Stage and StageCategory: finding a lifecycle stage, which
+//     is an environment with a category, and with Lifecycle the lifecycle of a
+//     project.
 //   - Grants, with PathPair and ErrScanLimit: who holds what on an item,
 //     and whether moving content changes who may reach it.
 //   - AnonymousAccess: reading and switching the anonymous access setting.
@@ -221,6 +224,7 @@
 // rule that access/core/model applies. Added by #1408: RepoSet,
 // RepoVisibility and Decider.VisibleRepos. P11 events.go publishes the typed
 // user.locked transition with public identity and sanitized actor facts.
+// P24 STG-01 (#2836) adds stages.go and STG-02 (#2837) its Lifecycle.
 // P17 HOOK-08 (#2263) adds token_gate.go, the target layout's token gate:
 // TokenGate with its requests, decisions and TokenRefusal, and
 // WithoutTokenGate for the tokens the platform makes for itself. P12 LDAP-01 adds

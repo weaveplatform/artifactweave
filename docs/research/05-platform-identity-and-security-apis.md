@@ -488,6 +488,10 @@ padding (`cliSafe`, `internal/auth/token/jwt.go`; decision 0005, "As implemented
 | GET | `/access/api/v1/environments` | 200 | |
 | POST | `/access/api/v1/environments/{name}/rename` | 200 | `{"new_name":"..."}` |
 | DELETE | `/access/api/v1/environments/{name}` | 204 | 404 when absent |
+| GET, POST | `/access/api/v2/stages` | 200, **201** | an environment is a lifecycle stage: the same record with a category and two times, so what one path creates the other lists ([47](47-release-lifecycle.md#stages-and-lifecycle)); `?project_key=` for a project's |
+| GET, PATCH, DELETE | `/access/api/v2/stages/{name}` | 200, 200, 204 | |
+| POST | `/access/api/v2/stages/{name}/rename` | 200 | `{"new_name":"..."}` |
+| GET, PATCH | `/access/api/v2/lifecycle` | 200 | the promote stages in order, `PROD` after them; `{"promote_stages":[...]}`. An environment a lifecycle names cannot be renamed or deleted through either path |
 | POST / GET | `/access/api/v1/oidc` | **200** | create returns 200, not 201; body `{name,issuer_url,audience,description,provider_type,token_issuer,enable_permissive_configuration,use_default_proxy,azure_app_id,organization,project_key}`; `provider_type` in `generic | GitHub | GitHub Enterprise | Azure`; `organization` is required for GitHub types |
 | GET / PUT / DELETE | `/access/api/v1/oidc/{name}` | 200 | |
 | POST / GET | `/access/api/v1/oidc/{provider}/identity_mappings[?project_key=]` | 200 | `{name,description,priority,claims{...},token_spec{username,scope,audience,expires_in,username_pattern,groups_pattern,self_revocable}}` |

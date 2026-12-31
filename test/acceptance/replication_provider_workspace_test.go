@@ -20,9 +20,17 @@ func TestUnitReplicationProviderFollowsDriverWorkspace(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The driver calls go for the platform pair before it validates.
-	write(filepath.Join(bin, "go"), "#!/bin/sh\ncase $2 in GOOS) echo darwin;; GOARCH) echo arm64;; "+
-		"*) exit 1;; esac\n")
+	// Before it validates, the driver calls go to build the checker of the
+	// lifecycle reference, whose inventory is not this test's subject, and for
+	// the platform pair.
+	write(filepath.Join(bin, "go"), `#!/bin/sh
+case "$*" in
+"env GOOS") echo darwin ;;
+"env GOARCH") echo arm64 ;;
+"build -o "*" ./tools/lifecycleproof") printf '#!/bin/sh\n' >"$3" && chmod 700 "$3" ;;
+*) exit 1 ;;
+esac
+`)
 	program := filepath.Join(bin, "terraform")
 	write(program, `#!/usr/bin/env python3
 import json, os, pathlib, sys

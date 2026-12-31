@@ -1027,17 +1027,32 @@
     "route": "DELETE /access/api/v2/stages/{stageName}",
     "spec": "access.openapi.yaml",
     "operation_id": "deleteLifecycleStage",
-    "state": "stub: 501",
-    "contract": "Deletes a stage that no lifecycle uses. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Deletes a stage that no repository, no role and no lifecycle names. Requires a platform administrator, or with `project_key` an administrator of that project.",
+    "handler": "internal/access/adapters/http/stages.go: AccessService.DeleteLifecycleStage",
+    "direct_calls": [
+      "apierror.New",
+      "errors.Is",
+      "fmt.Sprintf",
+      "httpkit.Deref",
+      "s.stageAccess",
+      "s.stageError",
+      "svc.Delete"
+    ],
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:stageName, query:project_key",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:stageName, query:project_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -4756,20 +4771,33 @@
     "route": "GET /access/api/v2/lifecycle",
     "spec": "access.openapi.yaml",
     "operation_id": "getLifecycle",
-    "state": "stub: 501",
-    "contract": "Returns the global lifecycle, or with `project_key` that project's. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Returns the global lifecycle, or with `project_key` that project's. One never set is `DEV`, then `PROD`. Requires a platform administrator, or with `project_key` an administrator of that project.",
+    "handler": "internal/access/adapters/http/lifecycle.go: AccessService.GetLifecycle",
+    "direct_calls": [
+      "accessgen.GetLifecycle200JSONResponse",
+      "httpkit.Deref",
+      "s.stageAccess",
+      "s.stageError",
+      "svc.Lifecycle"
+    ],
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.categories[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -4917,41 +4945,67 @@
     "route": "GET /access/api/v2/stages",
     "spec": "access.openapi.yaml",
     "operation_id": "getLifecycleStages",
-    "state": "stub: 501",
-    "contract": "Lists the global stages, and with `project_key` that project's stages as well. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Lists the global stages, `DEV` and `PROD` first, and with `project_key` that project's stages after them. Requires a platform administrator, or with `project_key` an administrator of that project.",
+    "handler": "internal/access/adapters/http/stages.go: AccessService.GetLifecycleStages",
+    "direct_calls": [
+      "fmt.Errorf",
+      "httpkit.Deref",
+      "s.stageAccess",
+      "s.stageError",
+      "svc.List"
+    ],
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: bounded by the global and project environment limits (P24 ruling R8) plus DEV and PROD, and filtered after it is read; identity: legacy full lists keep their complete contracts; users, groups, locked users, permissions and tokens are written from store pages; configuration lists collect; source contract declares paged variants",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /access/api/v2/stages/{stageName}",
     "spec": "access.openapi.yaml",
     "operation_id": "getLifecycleStage",
-    "state": "stub: 501",
-    "contract": "Returns one stage. A project's stage is found only with its `project_key`. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Returns one stage. A project's stage is found only with its `project_key`, a global one with or without. Requires a platform administrator, or with `project_key` an administrator of that project.",
+    "handler": "internal/access/adapters/http/stages.go: AccessService.GetLifecycleStage",
+    "direct_calls": [
+      "accessgen.GetLifecycleStage200JSONResponse",
+      "httpkit.Deref",
+      "s.stageAccess",
+      "s.stageError",
+      "svc.Stage"
+    ],
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.repositories[]",
       "200 application/json.used_in_lifecycles[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -18059,20 +18113,35 @@
     "route": "PATCH /access/api/v2/lifecycle",
     "spec": "access.openapi.yaml",
     "operation_id": "updateLifecycle",
-    "state": "stub: 501",
-    "contract": "Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. The global lifecycle takes global stages only, and a stage in a lifecycle can no longer be renamed, deleted or given another category. Requires a platform administrator, or with `project_key` an administrator of that project.",
+    "handler": "internal/access/adapters/http/lifecycle.go: AccessService.UpdateLifecycle",
+    "direct_calls": [
+      "accessgen.UpdateLifecycle200JSONResponse",
+      "httpkit.BadRequestf",
+      "httpkit.Deref",
+      "s.stageAccess",
+      "s.stageError",
+      "strings.EqualFold",
+      "svc.SetLifecycle"
+    ],
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on query:project_key",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on query:project_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.categories[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -18109,21 +18178,37 @@
     "route": "PATCH /access/api/v2/stages/{stageName}",
     "spec": "access.openapi.yaml",
     "operation_id": "updateLifecycleStage",
-    "state": "stub: 501",
-    "contract": "Changes a stage's category and returns the stage. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Changes a stage's category and returns the stage. `DEV` and `PROD` are built in and cannot be changed. Requires a platform administrator, or with `project_key` an administrator of that project.",
+    "handler": "internal/access/adapters/http/stages.go: AccessService.UpdateLifecycleStage",
+    "direct_calls": [
+      "accessapi.StageCategory",
+      "accessgen.UpdateLifecycleStage200JSONResponse",
+      "httpkit.BadRequestf",
+      "httpkit.Deref",
+      "s.stageAccess",
+      "s.stageError",
+      "strings.EqualFold",
+      "svc.Update"
+    ],
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:stageName, query:project_key",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on path:stageName, query:project_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.repositories[]",
       "200 application/json.used_in_lifecycles[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -19527,38 +19612,65 @@
     "route": "POST /access/api/v2/stages",
     "spec": "access.openapi.yaml",
     "operation_id": "createLifecycleStage",
-    "state": "stub: 501",
-    "contract": "Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.",
+    "handler": "internal/access/adapters/http/stages.go: AccessService.CreateLifecycleStage",
+    "direct_calls": [
+      "accessapi.StageCategory",
+      "accessgen.CreateLifecycleStage201JSONResponse",
+      "httpkit.Deref",
+      "s.stageAccess",
+      "s.stageError",
+      "svc.Create"
+    ],
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/name",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on body:/name: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "201 application/json.repositories[]",
       "201 application/json.used_in_lifecycles[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /access/api/v2/stages/{stageName}/rename",
     "spec": "access.openapi.yaml",
     "operation_id": "renameLifecycleStage",
-    "state": "stub: 501",
-    "contract": "Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Gives a stage a new name, which the repositories and roles that name it take too, and returns the name. `DEV` and `PROD` are built in and cannot be renamed. Requires a platform administrator, or with `project_key` an administrator of that project.",
+    "handler": "internal/access/adapters/http/stages.go: AccessService.RenameLifecycleStage",
+    "direct_calls": [
+      "errors.Is",
+      "httpkit.Deref",
+      "s.stageAccess",
+      "s.stageError",
+      "svc.Rename"
+    ],
     "review_family": "identity",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:stageName, query:project_key",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on path:stageName, query:project_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/access/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
