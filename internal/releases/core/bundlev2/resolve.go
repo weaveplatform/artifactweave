@@ -524,8 +524,11 @@ func sourceRepository(f artifactsapi.BundleSource) bool {
 
 // settle reduces the files the sources supplied to the version's, in the
 // order they were supplied (decision 78). A file named twice from one
-// repository is one file, of every source that named it. Two files of one
-// package type and path from two repositories collide: the one deployed
+// repository is one file, of every source that named it. Its content must be
+// the same: a release bundle source holds what the file was when that version
+// was made, so one path of one repository can be supplied with two contents,
+// and taking those for one file would drop one without a word. They collide,
+// as two files of one package type and path from two repositories do: the one deployed
 // later is kept where it was named and the other left out, and of two
 // deployed at the same instant the one named later is kept. With manual the
 // collision is a failure that names the kept repository first, whether or
@@ -545,7 +548,7 @@ func settle(found []candidate, manual, failFast bool, failed *failures) []candid
 		}
 		held := &found[h]
 		switch {
-		case held.file.Repository == c.file.Repository:
+		case held.file.Repository == c.file.Repository && held.file.Checksums.SHA256 == c.file.Checksums.SHA256:
 			held.ids = mergeIDs(held.ids, c.ids)
 			if held.packageName == "" {
 				held.packageName, held.packageVersion = c.packageName, c.packageVersion

@@ -436,6 +436,19 @@ func TestAccBundleV2FromBundles(t *testing.T) {
 		w.created("with the client's member", w.create("admin", "async=false",
 			fromBundles("client", "1.0.0", with(bundle("three", "1.0.0"), "project", "alpha"))), http.StatusCreated, byClient)
 
+		// Two bundles that recorded one file before and after it changed.
+		w.put("libs-local/cfg/d.txt", "before")
+		w.created("before the change", w.create("admin", "async=false", fromArtifacts("before", "1.0.0", named("libs-local/cfg/d.txt")...)),
+			http.StatusCreated, global("before", "1.0.0"))
+		w.put("libs-local/cfg/d.txt", "after")
+		w.created("after the change", w.create("admin", "async=false", fromArtifacts("after", "1.0.0", named("libs-local/cfg/d.txt")...)),
+			http.StatusCreated, global("after", "1.0.0"))
+		both := fromBundles("both", "1.0.0", bundle("before", "1.0.0"), bundle("after", "1.0.0"))
+		w.refused("two contents of one file, manual", w.create("admin", "dry_run=true&conflict_resolution=manual", both), http.StatusBadRequest,
+			"Conflicting source artifacts: multiple source repositories for the same package type and path: libs-local/cfg/d.txt vs libs-local/cfg/d.txt")
+		w.created("two contents of one file", w.create("admin", "async=false", both), http.StatusCreated, global("both", "1.0.0"))
+		w.holds("two contents of one file", global("both", "1.0.0"), map[string]string{"cfg/d.txt": "after"})
+
 		// The source bundles and every original file go.
 		for _, k := range []model.VersionKey{one, two, three} {
 			w.deleteVersion(k)

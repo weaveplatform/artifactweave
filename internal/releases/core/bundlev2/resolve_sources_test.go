@@ -202,6 +202,31 @@ func TestUnitBundleV2ResolveBundles(t *testing.T) {
 		t.Fatalf("sources %+v", sources)
 	}
 
+	// Two versions recorded one path of one repository with two contents.
+	recorded := func(version, sha256 string) SourceBundleRef {
+		k := bundleKey(version)
+		w.seedVersion(t, k, model.VersionCompleted, model.VersionFile{
+			PackageType: "generic", Path: "cfg.txt", SourceRepository: "libs-local", SHA256: sha256, Role: RoleStandalone, SourceIDs: []int{1},
+		})
+		return ref(k)
+	}
+	older, newer := recorded("older", "sha-old"), recorded("newer", "sha-new")
+	for _, c := range []struct {
+		refs []SourceBundleRef
+		want string
+	}{{[]SourceBundleRef{older, newer}, "sha-new"}, {[]SourceBundleRef{newer, older}, "sha-old"}} {
+		files, _, err := resolve(ctx, true, c.refs...)
+		if err != nil || len(files) != 2 || files[1].SHA256 != c.want {
+			t.Fatalf("two contents of one path: %+v, %v, want the one named later, %s", files, err, c.want)
+		}
+	}
+	_, _, err = w.svc.Resolve(ctx, SourceRequest{
+		Key: bundleKey("1"), FailFast: true, Manual: true, FirstID: 1,
+		Items: []SourceItem{{Type: TypeReleaseBundles, ReleaseBundles: []SourceBundleRef{older, newer}}},
+	})
+	wantRefusal(t, "two contents of one path, manual", err, http.StatusBadRequest,
+		"Conflicting source artifacts: multiple source repositories for the same package type and path: libs-local/cfg.txt vs libs-local/cfg.txt")
+
 	const notFound = "Release Bundle source version not found: "
 	_, _, err = resolve(ctx, true)
 	wantRefusal(t, "no source version", err, http.StatusNotFound, "Source artifacts not found")
@@ -545,6 +570,7 @@ func TestUnitBundleV2SnapshotDocuments(t *testing.T) {
 	}
 
 	for name, arm := range map[string]func(*fakeItems){
+		"the statement is not stored":    func(f *fakeItems) { delete(f.put, folder+"release-bundle.json.evd") },
 		"the statement cannot be opened": func(f *fakeItems) { f.openErr = errFault },
 		"the statement cannot be read":   func(f *fakeItems) { f.reader = failingReader{Reader: noRead{}} },
 		"the statement cannot be closed": func(f *fakeItems) { f.reader = failingReader{Reader: strings.NewReader("{}"), closeErr: errFault} },
