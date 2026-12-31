@@ -95,7 +95,9 @@
 // distribution, artifactory_release_bundle and destination events,
 // committed with their writes (DIST-08). The deletes' archive flag marks
 // the versions archived and keeps them, as Distribution 1.x documented it
-// (#2146). Release bundles v2 and lifecycle are P24's.
+// (#2146). Release bundles v2 and lifecycle are P24's. RB-01 (#2839): core/bundlev2
+// builds, signs and verifies a version's statement, and the signature read is
+// served.
 //
 // P37 CLONE-01 (#2395): PrepareClone fails every source job that was not final
 // with GeneralCloned, "Instance was cloned" [I], through Distributor.Received

@@ -264,7 +264,13 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 	if view.View != nil && m.metrics != nil {
 		view.View.Metrics = m.metrics
 	}
-	return dist, view, &releaseshttp.LifecycleAPI{}
+	return dist, view, m.lifecycle()
+}
+
+// lifecycle is the Lifecycle partial over what the module holds. A port the
+// module was built without stays nil, and its operations answer 501.
+func (m *Module) lifecycle() *releaseshttp.LifecycleAPI {
+	return &releaseshttp.LifecycleAPI{Authority: m.authority(), Items: m.deps.BundleItems}
 }
 
 // exporter is the export service, nil without the blob store, the queue

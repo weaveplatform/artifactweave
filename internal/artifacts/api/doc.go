@@ -115,6 +115,7 @@
 //     project kernel.ErrNotFound.
 //   - BundleItems, with BundlePut: release bundle content placed or removed
 //     by SHA-256, or from given bytes (Content) such as a signed manifest,
+//     and a stored file read back (Open),
 //     for signing and distribution, as an ordinary local change
 //     under the bundle-write marker, in the caller's transaction and
 //     without a caller permission check (its callers authorise the bundle
@@ -199,7 +200,9 @@
 // core/search's BundleQuery. ReleaseBundleRepositories implemented P24
 // (FND-03, issue #2835). BundleItems implemented P15 (RB-04, issue
 // #2083); its DeleteFolder by RB-06 (#2089), Hold and Release by
-// DIST-03 (#2095), and PruneFolder by DIST-06 (#2100). EvidenceFiles
+// DIST-03 (#2095), and PruneFolder by DIST-06 (#2100). P24 RB-01 (issue
+// #2839) adds its Open, and EncodeBuildSegment and BuildDocumentPath, the
+// writer BuildOfDocument reads back (TestUnitBuildDocumentPath). EvidenceFiles
 // implemented P23 (FND-03, issue #2763), its LockSubject by EVD-01 (issue
 // #2767), and LeadFiles P23 (EVD-02, issue #2770). EVD-04 (issue #2772)
 // adds EvidenceFiles.CurrentDigests, PackageIndex.VersionsOfFile and

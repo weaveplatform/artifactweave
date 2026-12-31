@@ -3107,7 +3107,7 @@ type ClientInterface interface {
 
 	// GetBundleVersionSignature Get the signed envelope of a version
 	//
-	// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle.
 	//
 	// Corresponds with GET /api/v2/release_bundle/signatures/{name}/{version} (the `GetBundleVersionSignature` operationId).
 	GetBundleVersionSignature(ctx context.Context, name string, version string, params *GetBundleVersionSignatureParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3981,7 +3981,7 @@ func (c *Client) GetBundlesByArtifact(ctx context.Context, params *GetBundlesByA
 
 // GetBundleVersionSignature Get the signed envelope of a version
 //
-// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle.
 //
 // Corresponds with GET /api/v2/release_bundle/signatures/{name}/{version} (the `GetBundleVersionSignature` operationId).
 func (c *Client) GetBundleVersionSignature(ctx context.Context, name string, version string, params *GetBundleVersionSignatureParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8826,7 +8826,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBundleVersionSignatureWithResponse Get the signed envelope of a version
 	//
-	// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -12913,8 +12913,6 @@ type GetBundleVersionSignatureResponse struct {
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *ErrorResponse
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -12956,11 +12954,6 @@ func (r GetBundleVersionSignatureResponse) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r GetBundleVersionSignatureResponse) GetJSON500() *ErrorResponse {
 	return r.JSON500
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetBundleVersionSignatureResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -13942,7 +13935,7 @@ func (c *ClientWithResponses) GetBundlesByArtifactWithResponse(ctx context.Conte
 
 // GetBundleVersionSignatureWithResponse Get the signed envelope of a version
 //
-// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -18812,13 +18805,6 @@ func ParseGetBundleVersionSignatureResponse(rsp *http.Response) (*GetBundleVersi
 			return nil, err
 		}
 		response.JSON500 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

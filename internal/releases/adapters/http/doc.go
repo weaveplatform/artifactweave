@@ -82,8 +82,14 @@
 //     Link.
 //   - apiError answers a kept version's direct delete while retention is
 //     enabled with 403, and retention while disabled with 405.
-//   - LifecycleAPI (lifecycle.go): no operation yet, so each answers the
-//     generated 501. Its scope gives every later handler the storing
+//   - LifecycleAPI (lifecycle.go): an operation without a handler answers
+//     the generated 501. lifecycle_signature.go serves the signature read,
+//     GetBundleVersionSignature: the bytes of a version's
+//     release-bundle.json.evd as they are stored, after Read on the bundle;
+//     404 "Path not found: <repository>/<name>/<version>/
+//     release-bundle.json.evd" without the file. Its allow answers a
+//     refusal of the authority as 401 without a user and 403 with one. Its
+//     scope gives every handler the storing
 //     repository and the project of a request: repository_key as sent,
 //     else <project>-release-bundles-v2, else release-bundles-v2; the
 //     project is the project parameter and never read out of the key.
@@ -133,5 +139,7 @@
 // (HOOK-08, #2263).
 //
 // P24: LifecycleAPI and its scope (FND-01, #2833); the Lifecycle operations
-// are specified and answer 501 until their tickets.
+// are specified and answer 501 until their tickets. RB-01 (#2839) serves
+// the signature read (TestUnitLifecycleSignature; internal/app's
+// TestAccBundleV2SignatureRead on SQLite and PostgreSQL).
 package releaseshttp

@@ -30,6 +30,7 @@ var implemented = routeUnion(append(
 // generatedRoutes are the generated operations with real handlers outside
 // the formats' parts.
 var generatedRoutes = map[string]bool{
+	"GET /lifecycle/api/v2/release_bundle/signatures/{name}/{version}":                                                           true,
 	"GET /artifactory/api/v1/metrics":                                                                                            true,
 	"POST /artifactory/api/retention/restore":                                                                                    true,
 	"GET /artifactory/api/retention/restore/executions":                                                                          true,

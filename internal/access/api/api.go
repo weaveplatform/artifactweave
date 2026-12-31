@@ -7,12 +7,15 @@ package api
 // authenticator and Tokens without a token service; a caller tests the field
 // and answers as it does when that service is absent.
 type API struct {
-	Authenticator          Authenticator
-	Authorizer             Authorizer
-	Tokens                 Tokens
-	TokenKeys              TokenKeys
-	NativeLogin            NativeLogin
-	Keys                   Keys
+	Authenticator Authenticator
+	Authorizer    Authorizer
+	Tokens        Tokens
+	TokenKeys     TokenKeys
+	NativeLogin   NativeLogin
+	Keys          Keys
+	// KeypairEnsurer creates a key pair when its name is free: the default
+	// signing pair of release bundles v2, on first use.
+	KeypairEnsurer         KeypairEnsurer
 	TrustedKeys            TrustedKeys
 	BundleSigningKeys      BundleSigningKeys
 	Identity               Identity

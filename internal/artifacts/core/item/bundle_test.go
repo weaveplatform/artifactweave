@@ -3,6 +3,7 @@ package item
 import (
 	"context"
 	"errors"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -426,5 +427,53 @@ func TestUnitPutBundleContent(t *testing.T) {
 	}
 	if _, ok := w.get(w.loc, "app/1/other.json"); ok {
 		t.Fatal("a refused put stored the file")
+	}
+}
+
+// unopenable is a blob store whose Open fails with err.
+type unopenable struct {
+	blob.Store
+	err error
+}
+
+func (u unopenable) Open(context.Context, string) (io.ReadSeekCloser, blob.Info, error) {
+	return nil, blob.Info{}, u.err
+}
+
+// OpenBundle returns a file's bytes. Nothing at the path, a folder and a
+// file whose content the blob store lost are all not found, so a caller
+// answers them alike; any other fault of the blob store is not.
+func TestUnitOpenBundle(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	it, err := w.deploy("app/1/release-bundle.json.evd", `{"payload":"e30="}`, kernel.Checksums{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"app/1/release-bundle.json.evd", "/app/1/release-bundle.json.evd/"} {
+		rc, err := w.svc.OpenBundle(ctx, w.loc, p)
+		if err != nil {
+			t.Fatalf("OpenBundle(%q): %v", p, err)
+		}
+		got, err := io.ReadAll(rc)
+		if cerr := rc.Close(); err != nil || cerr != nil || string(got) != `{"payload":"e30="}` {
+			t.Fatalf("OpenBundle(%q) read %q, %v, %v", p, got, err, cerr)
+		}
+	}
+	for name, p := range map[string]string{"nothing at the path": "app/1/missing.evd", "a folder": "app/1"} {
+		if rc, err := w.svc.OpenBundle(ctx, w.loc, p); !errors.Is(err, kernel.ErrNotFound) || rc != nil {
+			t.Errorf("OpenBundle of %s = %v, %v; want kernel.ErrNotFound", name, rc, err)
+		}
+	}
+	if err := w.svc.Blobs.Delete(ctx, it.Actual.SHA256); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.svc.OpenBundle(ctx, w.loc, "app/1/release-bundle.json.evd"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Errorf("OpenBundle of a file whose content is gone = %v, want kernel.ErrNotFound", err)
+	}
+	errBlobs := errors.New("the blob store is down")
+	w.svc.Blobs = unopenable{Store: w.svc.Blobs, err: errBlobs}
+	if _, err := w.svc.OpenBundle(ctx, w.loc, "app/1/release-bundle.json.evd"); !errors.Is(err, errBlobs) || errors.Is(err, kernel.ErrNotFound) {
+		t.Errorf("OpenBundle over a failing blob store = %v", err)
 	}
 }

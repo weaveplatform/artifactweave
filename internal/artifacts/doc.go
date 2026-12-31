@@ -132,6 +132,8 @@
 // stay in the server; the multipart upload service and the garbage
 // collector stay built by app. P15 RB-02 (#2082) binds BundleQueries, and
 // RB-04 (#2083) binds BundleItems, the release bundle content writes.
+// P24 RB-01 (#2839) adds its Open, the read of a stored file
+// (TestUnitBundleItemsOpen).
 // DIST-02 (#2094) applies the edge role: the repositories binding's
 // refusals, the remote policies' and EnsureEdgeUploads at start. P17
 // HOOK-07 (#2262) binds BuildDocuments (bind_build_documents.go), a run's

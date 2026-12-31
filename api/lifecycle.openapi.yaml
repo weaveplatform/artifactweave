@@ -3739,7 +3739,7 @@ paths:
       x-tier: stub
   /api/v2/release_bundle/signatures/{name}/{version}:
     get:
-      description: 'Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle. Not implemented; answers 501.'
+      description: 'Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle.'
       operationId: getBundleVersionSignature
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -3809,12 +3809,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Not returned.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Get the signed envelope of a version
@@ -3824,7 +3818,6 @@ paths:
       x-idempotency: safe
       x-oracle-source: https://docs.jfrog.com/governance/reference/getbundleversionsignature.md
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/release_bundle/statuses/{name}/{version}:
     get:
       description: Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.

@@ -518,7 +518,7 @@ func httpSSOCount(cfg RouterConfig) func() int {
 func accessUnset(a accessapi.API) bool {
 	return a.Authenticator == nil && a.Authorizer == nil && a.Tokens == nil && a.TokenKeys == nil &&
 		a.NativeLogin == nil &&
-		a.Keys == nil && a.TrustedKeys == nil && a.BundleSigningKeys == nil &&
+		a.Keys == nil && a.KeypairEnsurer == nil && a.TrustedKeys == nil && a.BundleSigningKeys == nil &&
 		a.Identity == nil && a.Restrictions == nil &&
 		a.Projects == nil && a.Grants == nil && a.DestinationPermissions == nil &&
 		a.AnonymousAccess == nil && a.LDAP == nil &&

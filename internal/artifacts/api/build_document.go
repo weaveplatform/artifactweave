@@ -1,14 +1,16 @@
 package api
 
 import (
+	"strconv"
 	"strings"
+	"time"
+	"unicode"
 )
 
 // buildSegmentDecoding reverses the encoding of a build name or number in
 // the path of its build-info document: the percent escapes the JFrog CLI
-// writes for the characters AQL treats specially (core/model's
-// EncodeBuildInfoSegment, which this must stay the reverse of). %22 is the
-// apostrophe, as the CLI writes it.
+// writes for the characters AQL treats specially (EncodeBuildSegment, which this must stay the
+// reverse of). %22 is the apostrophe, as the CLI writes it.
 var buildSegmentDecoding = map[string]byte{
 	"%2F": '/', "%5C": '\\', "%7C": '|', "%2A": '*', "%3F": '?',
 	"%22": '\'', "%3A": ':', "%3B": ';', "%25": '%', "%20": ' ',
@@ -61,4 +63,53 @@ func decodeBuildSegment(s string) (string, bool) {
 		i += 2
 	}
 	return b.String(), true
+}
+
+// buildInfoEncoding is jfrog-client-go's specialAqlCharacters
+// (artifactory/services/utils/aqlquerybuilder.go). The apostrophe maps to
+// %22, not %27, in the client; it is kept, because the item path must match
+// what the CLI queries for.
+var buildInfoEncoding = map[rune]string{
+	'/':  "%2F",
+	'\\': "%5C",
+	'|':  "%7C",
+	'*':  "%2A",
+	'?':  "%3F",
+	'\'': "%22",
+	':':  "%3A",
+	';':  "%3B",
+	'%':  "%25",
+}
+
+// EncodeBuildSegment encodes a build name, number or project key as the
+// CLI's encodeForBuildInfoRepository does: every whitespace rune becomes a
+// space, the AQL-special characters are percent-encoded, and a space next
+// to an encoded slash becomes %20. It is here, beside the decoder it must
+// stay the reverse of, so that a module that may import only this package
+// can name a build-info document; core/model's EncodeBuildInfoSegment calls
+// it, so there is one encoder.
+func EncodeBuildSegment(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if unicode.IsSpace(r) {
+			r = ' '
+		}
+		if enc, ok := buildInfoEncoding[r]; ok {
+			b.WriteString(enc)
+			continue
+		}
+		b.WriteRune(r)
+	}
+	slash := buildInfoEncoding['/']
+	out := strings.ReplaceAll(b.String(), slash+" ", slash+"%20")
+	return strings.ReplaceAll(out, " "+slash, "%20"+slash)
+}
+
+// BuildDocumentPath returns the path of a run's document in its build-info
+// repository, "<name>/<number>-<started, in milliseconds>.json" with both
+// names encoded: the path core/model's Build.DocumentItem gives, and the one
+// BuildOfDocument reads back.
+func BuildDocumentPath(name, number string, started time.Time) string {
+	return EncodeBuildSegment(name) + "/" + EncodeBuildSegment(number) + "-" +
+		strconv.FormatInt(started.UnixMilli(), 10) + ".json"
 }

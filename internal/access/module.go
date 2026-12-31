@@ -127,6 +127,7 @@ func New(d Deps) (*Module, error) {
 			Authorizer:             authorizer{st: d.Store, repositories: d.ProjectRepositories, authenticator: d.Authenticator},
 			Tokens:                 TokensOf(d.Store, d.Tokens),
 			Keys:                   KeysOf(d.Store),
+			KeypairEnsurer:         keys{st: d.Store},
 			TrustedKeys:            TrustedKeysOf(d.Store),
 			BundleSigningKeys:      BundleSigningKeysOf(d.Store),
 			Identity:               identity{st: d.Store},

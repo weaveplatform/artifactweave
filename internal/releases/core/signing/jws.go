@@ -48,7 +48,11 @@ type JWSArtifact struct {
 // The JWS is built at signing time and stored (RB-05): an edge never holds
 // the private key, so it cannot rebuild it when the version is read.
 func SignJWS(canonical []byte, claims JWSClaims, key accessapi.BundleSigningKey, passphrase string) (string, error) {
-	signer, err := unlock(key, passphrase)
+	chosen, err := choose(key, passphrase)
+	if err != nil {
+		return "", err
+	}
+	signer, err := unlock(key.PrivateKey, chosen)
 	if err != nil {
 		return "", err
 	}

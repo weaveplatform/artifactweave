@@ -96,7 +96,9 @@
 //     password. DefaultRefreshGrace and RegistryTokenExpiry are the token
 //     lifetimes other modules apply: how long a token record outlives its
 //     expiry, and a registry token's lifetime.
-//   - Keys: reading key pairs and certificates.
+//   - Keys: reading key pairs and certificates. KeypairEnsurer: storing a
+//     key pair unless its name is held, for the default pair a release
+//     bundle v2 is signed with.
 //   - TrustedKeys, with TrustedKey: adding, ensuring, listing and removing
 //     the public keys an administrator trusts, verifying a detached release
 //     bundle signature against the OpenPGP ones, and finding a key by its
@@ -240,6 +242,7 @@
 // the API's TrustedKeys field, which KEY-04 (#2096) writes propagated keys
 // through and DIST-03 (#2095) verifies received manifests through.
 // P23 SIG-02 (#2765) adds TrustedKey.Type and TrustedKeys.ByAlias.
+// P24 RB-01 (#2839) adds KeypairEnsurer and the API's KeypairEnsurer field.
 // P15 RB-09 (#2091) adds destinations.go: DestinationPermissions (with
 // Covers), DestinationPermission, Destination and its Matches, NarrowedToken
 // (the token-mint narrowing rule, for a module that may not read a
