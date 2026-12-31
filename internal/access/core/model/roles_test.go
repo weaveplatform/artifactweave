@@ -76,8 +76,31 @@ func TestUnitRoleActions(t *testing.T) {
 	if got := RoleActions(admin.Actions, api.ResourceArtifact); got != want {
 		t.Errorf("Project Admin on artifacts %v, want %v", got, want)
 	}
-	if got := RoleActions(slices.Clone(admin.Actions), api.ResourceReleaseBundle); got != 0 {
-		t.Errorf("Release Bundle actions grant nothing here: %v", got)
+	// Project Admin holds the five release bundle actions that grant
+	// something; the sixth, for Xray's data, grants nothing before P26.
+	bundle := api.ActionRead | api.ActionAnnotate | api.ActionWrite | api.ActionExecute | api.ActionDelete
+	if got := RoleActions(slices.Clone(admin.Actions), api.ResourceReleaseBundle); got != bundle {
+		t.Errorf("Project Admin on release bundles %v, want %v", got, bundle)
+	}
+	for name, want := range map[string]api.Actions{
+		"READ_RELEASE_BUNDLE":           api.ActionRead,
+		"ANNOTATE_RELEASE_BUNDLE":       api.ActionAnnotate,
+		"CREATE_RELEASE_BUNDLE":         api.ActionWrite,
+		"DISTRIBUTE_RELEASE_BUNDLE":     api.ActionExecute,
+		"DELETE_RELEASE_BUNDLE":         api.ActionDelete,
+		"MANAGE_XRAY_MD_RELEASE_BUNDLE": 0,
+	} {
+		if got := RoleActions([]string{name}, api.ResourceReleaseBundle); got != want {
+			t.Errorf("%s on release bundles %v, want %v", name, got, want)
+		}
+		for _, other := range []api.ResourceType{api.ResourceArtifact, api.ResourceBuild} {
+			if got := RoleActions([]string{name}, other); got != 0 {
+				t.Errorf("%s on %s %v, want nothing", name, other, got)
+			}
+		}
+	}
+	if got := RoleActions(actions, api.ResourceReleaseBundle); got != 0 {
+		t.Errorf("repository and build actions on release bundles %v", got)
 	}
 }
 

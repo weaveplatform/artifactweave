@@ -219,3 +219,32 @@ Feature: Release bundle v1 versions
     When I GET "/distribution/api/v1/release_bundle/app/4.0/distribution" as admin
     Then the response status is 200
     And the response body contains "[]"
+
+  # A release bundle v2 storing repository is a releasebundles repository
+  # whose key is release-bundles-v2 or ends in -release-bundles-v2 (decision
+  # 0046). It refuses a client with the 400s captured from 7.x against
+  # release-bundles-v2, not with v1's answers. The copy out is the captured
+  # direction and needs a file only a bundle write can place, so the copy
+  # here is the copy in, which answers the same by this server's choice [I].
+  Scenario: A release bundle v2 storing repository refuses a deploy, a property set and a copy in [I]
+    When I PUT "/artifactory/api/repositories/acc-release-bundles-v2" as admin with body:
+      """
+      {"rclass": "local", "packageType": "releasebundles"}
+      """
+    Then the response status is 200
+    When I PUT "/artifactory/acc-release-bundles-v2/app/1.0/a.jar" as admin with body:
+      """
+      a
+      """
+    Then the response status is 400
+    And the response body contains "org.artifactory.exception.CancelException: Forbidden to deploy artifacts to Release Bundles repository"
+    When I PUT "/artifactory/api/storage/acc-release-bundles-v2?properties=k=v" as admin
+    Then the response status is 400
+    And the response body contains "Forbidden to create properties in Release Bundles repository"
+    When I POST "/artifactory/api/copy/rb-local/app/a.jar?to=/acc-release-bundles-v2/app/1.0/a.jar" as admin
+    Then the response status is 400
+    And the response body contains "Forbidden to copy/move artifacts from/to Release Bundles repository"
+    When I GET "/artifactory/api/storage/acc-release-bundles-v2/app" as admin
+    Then the response status is 404
+    When I GET "/artifactory/rb-local/app/a.jar" as admin
+    Then the response status is 200

@@ -1,0 +1,521 @@
+# Stages and lifecycles (research 47, "Stages and lifecycle"). A stage and an
+# environment are one record. Structure follows the published reference
+# (x-oracle-source), the captures and the Terraform provider's requests; prose is
+# ours. Every operation is a 501 stub until STG-01 or STG-02 of P24 removes x-tier.
+components:
+  parameters:
+    StageName:
+      description: Required path parameter. The stage's name.
+      in: path
+      name: stageName
+      required: true
+      schema:
+        type: string
+    StageProjectKey:
+      description: Optional query parameter. The project whose stages or lifecycle are meant. The global ones when omitted.
+      in: query
+      name: project_key
+      required: false
+      schema:
+        type: string
+  schemas:
+    CreateStageRequest:
+      description: A new stage. The members a stage answer carries beside these are accepted and ignored, so a stage read back can be sent as it is.
+      properties:
+        category:
+          allOf:
+            - $ref: '#/components/schemas/StageCategory'
+          description: Optional within this object. The stage's category. Defaults to `promote`. `code` is refused with 400.
+        created:
+          description: Optional within this object. Ignored; set by the server.
+          format: int64
+          type: integer
+        modified:
+          description: Optional within this object. Ignored; set by the server.
+          format: int64
+          type: integer
+        name:
+          description: 'Required within this object. The stage''s name: it starts with a letter and holds letters, digits and `-`. A project stage''s name starts with `<project key>-`.'
+          type: string
+        project_key:
+          description: Optional within this object. The project the stage belongs to. A global stage when omitted.
+          type: string
+        scope:
+          allOf:
+            - $ref: '#/components/schemas/StageScope'
+          description: Optional within this object. Ignored; the scope follows from `project_key`.
+        total_repository_count:
+          description: Optional within this object. Ignored; computed by the server.
+          type: integer
+      required:
+        - name
+      type: object
+    Lifecycle:
+      description: The ordered stages of the global lifecycle or of one project's.
+      properties:
+        categories:
+          description: Optional within this object. The stages by category, `promote` before `release`, each in promotion order.
+          items:
+            $ref: '#/components/schemas/LifecycleCategory'
+          type: array
+        project_key:
+          description: Optional within this object. The project whose lifecycle this is; absent for the global lifecycle.
+          type: string
+        release_stage:
+          description: Optional within this object. The stage a version is released at; `PROD`.
+          type: string
+      type: object
+    LifecycleCategory:
+      description: The stages of one category, in order.
+      properties:
+        category:
+          allOf:
+            - $ref: '#/components/schemas/StageCategory'
+          description: Optional within this object. The category.
+        stages:
+          description: Optional within this object. The stages, in promotion order.
+          items:
+            $ref: '#/components/schemas/LifecycleStage'
+          type: array
+      type: object
+    LifecycleStage:
+      description: One stage of a lifecycle.
+      properties:
+        name:
+          description: Optional within this object. The stage's name.
+          type: string
+        scope:
+          allOf:
+            - $ref: '#/components/schemas/StageScope'
+          description: Optional within this object. Whether the stage is global or belongs to the project.
+      type: object
+    RenameStageRequest:
+      description: The new name of a stage.
+      properties:
+        new_name:
+          description: Required within this object. The new name, under the rules of a stage's name.
+          type: string
+      required:
+        - new_name
+      type: object
+    RenamedStage:
+      description: The name a stage has after a rename.
+      properties:
+        name:
+          description: Optional within this object. The stage's new name.
+          type: string
+      type: object
+    Stage:
+      description: One stage, which is also an environment.
+      properties:
+        category:
+          allOf:
+            - $ref: '#/components/schemas/StageCategory'
+          description: Optional within this object. The stage's category.
+        created:
+          description: Optional within this object. When the stage was created, in milliseconds since the Unix epoch.
+          format: int64
+          type: integer
+        modified:
+          description: Optional within this object. When the stage was last changed, in milliseconds since the Unix epoch.
+          format: int64
+          type: integer
+        name:
+          description: Optional within this object. The stage's name.
+          type: string
+        project_key:
+          description: Optional within this object. The project the stage belongs to; absent on a global stage.
+          type: string
+        repositories:
+          description: Optional within this object. The keys of the repositories assigned to the stage. In a list for one project, only that project's.
+          items:
+            description: A repository key.
+            type: string
+          type: array
+        scope:
+          allOf:
+            - $ref: '#/components/schemas/StageScope'
+          description: Optional within this object. `global`, or `project` for a stage that belongs to a project.
+        total_repository_count:
+          description: Optional within this object. The number of repositories assigned to the stage.
+          type: integer
+        used_in_lifecycles:
+          description: Optional within this object. The keys of the projects whose lifecycle holds the stage.
+          items:
+            description: A project key.
+            type: string
+          type: array
+      type: object
+    StageCategory:
+      description: 'What a stage is for: `promote` for a step before release, `release` for the release stage. `none` and `code` are not enabled.'
+      enum:
+        - none
+        - code
+        - promote
+        - release
+      type: string
+    StageScope:
+      description: Whether a stage is `global` or belongs to a `project`.
+      enum:
+        - global
+        - project
+      type: string
+    UpdateLifecycleRequest:
+      description: The stages a lifecycle promotes through. The members a lifecycle answer carries beside `promote_stages` are accepted and ignored.
+      properties:
+        categories:
+          description: Optional within this object. Ignored; `promote_stages` gives the order.
+          items:
+            $ref: '#/components/schemas/LifecycleCategory'
+          type: array
+        project_key:
+          description: Optional within this object. Ignored; the `project_key` query parameter names the project.
+          type: string
+        promote_stages:
+          description: Optional within this object. The names of the `promote` stages, in promotion order, each once. The release stage is not listed.
+          items:
+            description: A stage name.
+            type: string
+          type: array
+        release_stage:
+          description: Optional within this object. Ignored; the release stage is `PROD`.
+          type: string
+      type: object
+    UpdateStageRequest:
+      description: The members of a stage to change.
+      properties:
+        category:
+          allOf:
+            - $ref: '#/components/schemas/StageCategory'
+          description: Optional within this object. The stage's new category.
+        name:
+          description: Optional within this object. The stage's name; it must equal the name in the path. The rename operation changes a name.
+          type: string
+      type: object
+paths:
+  /api/v2/lifecycle:
+    get:
+      description: Returns the global lifecycle, or with `project_key` that project's. Not implemented; answers 501.
+      operationId: getLifecycle
+      parameters:
+        - $ref: '#/components/parameters/StageProjectKey'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lifecycle'
+          description: Success.
+        "401":
+          description: Credentials were missing or rejected.
+        "403":
+          description: The caller is neither an administrator nor, for a project's stages, an administrator of that project.
+        "404":
+          description: The stage or the project does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Get a lifecycle
+      tags:
+        - stages
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getlifecycle-1.md
+      x-tier: stub
+    patch:
+      description: Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+      operationId: updateLifecycle
+      parameters:
+        - $ref: '#/components/parameters/StageProjectKey'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLifecycleRequest'
+        description: The request, as JSON.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lifecycle'
+          description: Success.
+        "400":
+          description: The request was malformed or failed validation; the message says which.
+        "401":
+          description: Credentials were missing or rejected.
+        "403":
+          description: The caller is neither an administrator nor, for a project's stages, an administrator of that project.
+        "404":
+          description: A listed stage or the project does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Set the promote stages of a lifecycle
+      tags:
+        - stages
+      x-cost: expensive
+      x-idempotency: natural
+      x-idempotency-natural:
+        - query:project_key
+      x-oracle-source: https://docs.jfrog.com/governance/reference/updatelifecycle-1.md
+      x-tier: stub
+  /api/v2/stages:
+    get:
+      description: Lists the global stages, and with `project_key` that project's stages as well. Not implemented; answers 501.
+      operationId: getLifecycleStages
+      parameters:
+        - $ref: '#/components/parameters/StageProjectKey'
+        - description: Optional query parameter. Keeps only stages of this scope.
+          in: query
+          name: scope
+          required: false
+          schema:
+            $ref: '#/components/schemas/StageScope'
+        - description: Optional query parameter. Keeps only stages of this category.
+          in: query
+          name: category
+          required: false
+          schema:
+            $ref: '#/components/schemas/StageCategory'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                description: The stages.
+                items:
+                  $ref: '#/components/schemas/Stage'
+                type: array
+          description: Success.
+        "400":
+          description: The request was malformed or failed validation; the message says which.
+        "401":
+          description: Credentials were missing or rejected.
+        "403":
+          description: The caller is neither an administrator nor, for a project's stages, an administrator of that project.
+        "404":
+          description: The stage or the project does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: List stages
+      tags:
+        - stages
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getlifecyclestages.md
+      x-pagination: complete
+      x-pagination-next: none
+      x-tier: stub
+    post:
+      description: Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+      operationId: createLifecycleStage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStageRequest'
+        description: The request, as JSON.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stage'
+          description: The stage was created.
+        "400":
+          description: The request was malformed or failed validation; the message says which.
+        "401":
+          description: Credentials were missing or rejected.
+        "403":
+          description: The caller is neither an administrator nor, for a project's stages, an administrator of that project.
+        "404":
+          description: The stage or the project does not exist.
+        "409":
+          description: The name is taken, or the stage is used in a lifecycle and cannot change.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Create a stage
+      tags:
+        - stages
+      x-cost: expensive
+      x-idempotency: natural
+      x-idempotency-natural:
+        - body:/name
+      x-oracle-source: https://docs.jfrog.com/governance/reference/createlifecyclestage-1.md
+      x-tier: stub
+  /api/v2/stages/{stageName}:
+    delete:
+      description: Deletes a stage that no lifecycle uses. Not implemented; answers 501.
+      operationId: deleteLifecycleStage
+      parameters:
+        - $ref: '#/components/parameters/StageName'
+        - $ref: '#/components/parameters/StageProjectKey'
+      responses:
+        "204":
+          description: Done; no body.
+        "401":
+          description: Credentials were missing or rejected.
+        "403":
+          description: The caller is neither an administrator nor, for a project's stages, an administrator of that project.
+        "404":
+          description: The stage or the project does not exist.
+        "409":
+          description: The name is taken, or the stage is used in a lifecycle and cannot change.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Delete a stage
+      tags:
+        - stages
+      x-cost: expensive
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:stageName
+        - query:project_key
+      x-oracle-source: https://docs.jfrog.com/governance/reference/deletelifecyclestage-1.md
+      x-tier: stub
+    get:
+      description: Returns one stage. A project's stage is found only with its `project_key`. Not implemented; answers 501.
+      operationId: getLifecycleStage
+      parameters:
+        - $ref: '#/components/parameters/StageName'
+        - $ref: '#/components/parameters/StageProjectKey'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stage'
+          description: Success.
+        "401":
+          description: Credentials were missing or rejected.
+        "403":
+          description: The caller is neither an administrator nor, for a project's stages, an administrator of that project.
+        "404":
+          description: The stage or the project does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Get a stage
+      tags:
+        - stages
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getlifecyclestage.md
+      x-tier: stub
+    patch:
+      description: Changes a stage's category and returns the stage. Not implemented; answers 501.
+      operationId: updateLifecycleStage
+      parameters:
+        - $ref: '#/components/parameters/StageName'
+        - $ref: '#/components/parameters/StageProjectKey'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateStageRequest'
+        description: The request, as JSON.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stage'
+          description: Success.
+        "400":
+          description: The request was malformed or failed validation; the message says which.
+        "401":
+          description: Credentials were missing or rejected.
+        "403":
+          description: The caller is neither an administrator nor, for a project's stages, an administrator of that project.
+        "404":
+          description: The stage or the project does not exist.
+        "409":
+          description: The name is taken, or the stage is used in a lifecycle and cannot change.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Update a stage
+      tags:
+        - stages
+      x-cost: expensive
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:stageName
+        - query:project_key
+      x-oracle-source: https://docs.jfrog.com/governance/reference/updatelifecyclestage.md
+      x-tier: stub
+  /api/v2/stages/{stageName}/rename:
+    post:
+      description: Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+      operationId: renameLifecycleStage
+      parameters:
+        - $ref: '#/components/parameters/StageName'
+        - $ref: '#/components/parameters/StageProjectKey'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameStageRequest'
+        description: The request, as JSON.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenamedStage'
+          description: Success.
+        "400":
+          description: The request was malformed or failed validation; the message says which.
+        "401":
+          description: Credentials were missing or rejected.
+        "403":
+          description: The caller is neither an administrator nor, for a project's stages, an administrator of that project.
+        "404":
+          description: The stage or the project does not exist.
+        "409":
+          description: The name is taken, or the stage is used in a lifecycle and cannot change.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Rename a stage
+      tags:
+        - stages
+      x-cost: expensive
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:stageName
+        - query:project_key
+      x-oracle-source: https://docs.jfrog.com/governance/reference/renamelifecyclestage.md
+      x-tier: stub

@@ -192,7 +192,7 @@ func testReleaseBundleSigning(t *testing.T, backend string) {
 	}
 
 	// The record and its work item roll back together.
-	dist, _ := rt.modules.releases.HTTP()
+	dist, _, _ := rt.modules.releases.HTTP()
 	failing := *dist.Bundles
 	failing.Work = failAfter{dist.Bundles.Work}
 	if _, err := failing.Sign(ctx, "app", "1.0", nil, passphrase); !errors.Is(err, errAfterEnqueue) {

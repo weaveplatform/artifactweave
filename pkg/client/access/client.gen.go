@@ -275,6 +275,48 @@ func (e SharePermissions) Valid() bool {
 	}
 }
 
+// Defines values for StageCategory.
+const (
+	Code    StageCategory = "code"
+	None    StageCategory = "none"
+	Promote StageCategory = "promote"
+	Release StageCategory = "release"
+)
+
+// Valid indicates whether the value is a known member of the StageCategory enum.
+func (e StageCategory) Valid() bool {
+	switch e {
+	case Code:
+		return true
+	case None:
+		return true
+	case Promote:
+		return true
+	case Release:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StageScope.
+const (
+	StageScopeGlobal  StageScope = "global"
+	StageScopeProject StageScope = "project"
+)
+
+// Valid indicates whether the value is a known member of the StageScope enum.
+func (e StageScope) Valid() bool {
+	switch e {
+	case StageScopeGlobal:
+		return true
+	case StageScopeProject:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TokenCreateRequestGrantType.
 const (
 	ClientCredentials TokenCreateRequestGrantType = "client_credentials"
@@ -528,6 +570,30 @@ type AwsIamRoleAssignment struct {
 
 	// Username Required within this object. User the role is mapped to.
 	Username string `json:"username"`
+}
+
+// CreateStageRequest A new stage. The members a stage answer carries beside these are accepted and ignored, so a stage read back can be sent as it is.
+type CreateStageRequest struct {
+	// Category Optional within this object. The stage's category. Defaults to `promote`. `code` is refused with 400.
+	Category *StageCategory `json:"category,omitempty"`
+
+	// Created Optional within this object. Ignored; set by the server.
+	Created *int64 `json:"created,omitempty"`
+
+	// Modified Optional within this object. Ignored; set by the server.
+	Modified *int64 `json:"modified,omitempty"`
+
+	// Name Required within this object. The stage's name: it starts with a letter and holds letters, digits and `-`. A project stage's name starts with `<project key>-`.
+	Name string `json:"name"`
+
+	// ProjectKey Optional within this object. The project the stage belongs to. A global stage when omitted.
+	ProjectKey *string `json:"project_key,omitempty"`
+
+	// Scope Optional within this object. Ignored; the scope follows from `project_key`.
+	Scope *StageScope `json:"scope,omitempty"`
+
+	// TotalRepositoryCount Optional within this object. Ignored; computed by the server.
+	TotalRepositoryCount *int `json:"total_repository_count,omitempty"`
 }
 
 // CrowdConfiguration Atlassian Crowd integration settings. The application password is sealed and never returned. With enable_integration on, Crowd users sign in with their Crowd password and, unless direct_authentication is on, through the Crowd SSO cookie on the approval page.
@@ -1180,6 +1246,36 @@ type LdapSettingsCreate struct {
 	UserDnPattern *string `json:"user_dn_pattern,omitempty"`
 }
 
+// Lifecycle The ordered stages of the global lifecycle or of one project's.
+type Lifecycle struct {
+	// Categories Optional within this object. The stages by category, `promote` before `release`, each in promotion order.
+	Categories *[]LifecycleCategory `json:"categories,omitempty"`
+
+	// ProjectKey Optional within this object. The project whose lifecycle this is; absent for the global lifecycle.
+	ProjectKey *string `json:"project_key,omitempty"`
+
+	// ReleaseStage Optional within this object. The stage a version is released at; `PROD`.
+	ReleaseStage *string `json:"release_stage,omitempty"`
+}
+
+// LifecycleCategory The stages of one category, in order.
+type LifecycleCategory struct {
+	// Category Optional within this object. The category.
+	Category *StageCategory `json:"category,omitempty"`
+
+	// Stages Optional within this object. The stages, in promotion order.
+	Stages *[]LifecycleStage `json:"stages,omitempty"`
+}
+
+// LifecycleStage One stage of a lifecycle.
+type LifecycleStage struct {
+	// Name Optional within this object. The stage's name.
+	Name *string `json:"name,omitempty"`
+
+	// Scope Optional within this object. Whether the stage is global or belongs to the project.
+	Scope *StageScope `json:"scope,omitempty"`
+}
+
 // OidcConfiguration An external OpenID Connect identity provider whose ID tokens may be exchanged for access tokens.
 type OidcConfiguration struct {
 	// Audience Optional within this object. When set, ID tokens must carry this value in aud.
@@ -1699,6 +1795,18 @@ type ProjectUserUpdate struct {
 	Roles *[]string `json:"roles,omitempty"`
 }
 
+// RenameStageRequest The new name of a stage.
+type RenameStageRequest struct {
+	// NewName Required within this object. The new name, under the rules of a stage's name.
+	NewName string `json:"new_name"`
+}
+
+// RenamedStage The name a stage has after a rename.
+type RenamedStage struct {
+	// Name Optional within this object. The stage's new name.
+	Name *string `json:"name,omitempty"`
+}
+
 // SamlGeneralSettings The instance-wide SAML switch.
 type SamlGeneralSettings struct {
 	// CertificateIsPresent Optional within this object. Whether a service provider certificate is installed. Set by the server.
@@ -2157,6 +2265,42 @@ type ServiceTrustMessage struct {
 // SharePermissions How a repository is shared. READ_WRITE and READ_ONLY give the consumer projects' members direct permissions, READ_ONLY limiting them to reads. READ_ONLY_PROXIED and READ_WRITE_PROXIED give no direct permissions; access goes through a project-scoped smart-remote repository instead.
 type SharePermissions string
 
+// Stage One stage, which is also an environment.
+type Stage struct {
+	// Category Optional within this object. The stage's category.
+	Category *StageCategory `json:"category,omitempty"`
+
+	// Created Optional within this object. When the stage was created, in milliseconds since the Unix epoch.
+	Created *int64 `json:"created,omitempty"`
+
+	// Modified Optional within this object. When the stage was last changed, in milliseconds since the Unix epoch.
+	Modified *int64 `json:"modified,omitempty"`
+
+	// Name Optional within this object. The stage's name.
+	Name *string `json:"name,omitempty"`
+
+	// ProjectKey Optional within this object. The project the stage belongs to; absent on a global stage.
+	ProjectKey *string `json:"project_key,omitempty"`
+
+	// Repositories Optional within this object. The keys of the repositories assigned to the stage. In a list for one project, only that project's.
+	Repositories *[]string `json:"repositories,omitempty"`
+
+	// Scope Optional within this object. `global`, or `project` for a stage that belongs to a project.
+	Scope *StageScope `json:"scope,omitempty"`
+
+	// TotalRepositoryCount Optional within this object. The number of repositories assigned to the stage.
+	TotalRepositoryCount *int `json:"total_repository_count,omitempty"`
+
+	// UsedInLifecycles Optional within this object. The keys of the projects whose lifecycle holds the stage.
+	UsedInLifecycles *[]string `json:"used_in_lifecycles,omitempty"`
+}
+
+// StageCategory What a stage is for: `promote` for a step before release, `release` for the release stage. `none` and `code` are not enabled.
+type StageCategory string
+
+// StageScope Whether a stage is `global` or belongs to a `project`.
+type StageScope string
+
 // TokenCreateRequest An access token request. Accepted as JSON or form-encoded. Every field is optional; the defaults mint an identity token for the caller that expires after the configured default expiry (31536000 seconds, one year, until an admin changes it).
 type TokenCreateRequest struct {
 	// Audience Optional within this object. Which services accept the token, as <service type>@<service id> patterns. Defaults to *@*, every service.
@@ -2286,6 +2430,30 @@ type TokenSpec struct {
 
 	// UsernamePattern Optional within this object. Pattern that builds the subject's username from the ID token's claims. It must yield exactly one name.
 	UsernamePattern *string `json:"username_pattern,omitempty"`
+}
+
+// UpdateLifecycleRequest The stages a lifecycle promotes through. The members a lifecycle answer carries beside `promote_stages` are accepted and ignored.
+type UpdateLifecycleRequest struct {
+	// Categories Optional within this object. Ignored; `promote_stages` gives the order.
+	Categories *[]LifecycleCategory `json:"categories,omitempty"`
+
+	// ProjectKey Optional within this object. Ignored; the `project_key` query parameter names the project.
+	ProjectKey *string `json:"project_key,omitempty"`
+
+	// PromoteStages Optional within this object. The names of the `promote` stages, in promotion order, each once. The release stage is not listed.
+	PromoteStages *[]string `json:"promote_stages,omitempty"`
+
+	// ReleaseStage Optional within this object. Ignored; the release stage is `PROD`.
+	ReleaseStage *string `json:"release_stage,omitempty"`
+}
+
+// UpdateStageRequest The members of a stage to change.
+type UpdateStageRequest struct {
+	// Category Optional within this object. The stage's new category.
+	Category *StageCategory `json:"category,omitempty"`
+
+	// Name Optional within this object. The stage's name; it must equal the name in the path. The rename operation changes a name.
+	Name *string `json:"name,omitempty"`
 }
 
 // UserCreateRequest A new internal user.
@@ -2519,6 +2687,12 @@ type VaultConfigRequestType string
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
+// StageName defines model for StageName.
+type StageName = string
+
+// StageProjectKey defines model for StageProjectKey.
+type StageProjectKey = string
+
 // EnvironmentName defines model for environmentName.
 type EnvironmentName = string
 
@@ -2732,6 +2906,18 @@ type UpdateGroupMembersJSONBody struct {
 	Remove *[]string `json:"remove,omitempty"`
 }
 
+// GetLifecycleParams defines parameters for GetLifecycle.
+type GetLifecycleParams struct {
+	// ProjectKey Optional query parameter. The project whose stages or lifecycle are meant. The global ones when omitted.
+	ProjectKey *StageProjectKey `form:"project_key,omitempty" json:"project_key,omitempty"`
+}
+
+// UpdateLifecycleParams defines parameters for UpdateLifecycle.
+type UpdateLifecycleParams struct {
+	// ProjectKey Optional query parameter. The project whose stages or lifecycle are meant. The global ones when omitted.
+	ProjectKey *StageProjectKey `form:"project_key,omitempty" json:"project_key,omitempty"`
+}
+
 // GetPermissionsParams defines parameters for GetPermissions.
 type GetPermissionsParams struct {
 	// Cursor Optional query parameter. The cursor from the previous page; omitted starts at the first page.
@@ -2783,6 +2969,42 @@ type GetProjectsForRoleParams struct {
 
 	// Cursor Optional query parameter. The cursor from the previous page. Omitted starts at the first page.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetLifecycleStagesParams defines parameters for GetLifecycleStages.
+type GetLifecycleStagesParams struct {
+	// ProjectKey Optional query parameter. The project whose stages or lifecycle are meant. The global ones when omitted.
+	ProjectKey *StageProjectKey `form:"project_key,omitempty" json:"project_key,omitempty"`
+
+	// Scope Optional query parameter. Keeps only stages of this scope.
+	Scope *StageScope `form:"scope,omitempty" json:"scope,omitempty"`
+
+	// Category Optional query parameter. Keeps only stages of this category.
+	Category *StageCategory `form:"category,omitempty" json:"category,omitempty"`
+}
+
+// DeleteLifecycleStageParams defines parameters for DeleteLifecycleStage.
+type DeleteLifecycleStageParams struct {
+	// ProjectKey Optional query parameter. The project whose stages or lifecycle are meant. The global ones when omitted.
+	ProjectKey *StageProjectKey `form:"project_key,omitempty" json:"project_key,omitempty"`
+}
+
+// GetLifecycleStageParams defines parameters for GetLifecycleStage.
+type GetLifecycleStageParams struct {
+	// ProjectKey Optional query parameter. The project whose stages or lifecycle are meant. The global ones when omitted.
+	ProjectKey *StageProjectKey `form:"project_key,omitempty" json:"project_key,omitempty"`
+}
+
+// UpdateLifecycleStageParams defines parameters for UpdateLifecycleStage.
+type UpdateLifecycleStageParams struct {
+	// ProjectKey Optional query parameter. The project whose stages or lifecycle are meant. The global ones when omitted.
+	ProjectKey *StageProjectKey `form:"project_key,omitempty" json:"project_key,omitempty"`
+}
+
+// RenameLifecycleStageParams defines parameters for RenameLifecycleStage.
+type RenameLifecycleStageParams struct {
+	// ProjectKey Optional query parameter. The project whose stages or lifecycle are meant. The global ones when omitted.
+	ProjectKey *StageProjectKey `form:"project_key,omitempty" json:"project_key,omitempty"`
 }
 
 // GetUserListParams defines parameters for GetUserList.
@@ -3004,6 +3226,9 @@ type ReplaceGroupJSONRequestBody = GroupCreateRequest
 // UpdateGroupMembersJSONRequestBody defines body for UpdateGroupMembers for application/json ContentType.
 type UpdateGroupMembersJSONRequestBody UpdateGroupMembersJSONBody
 
+// UpdateLifecycleJSONRequestBody defines body for UpdateLifecycle for application/json ContentType.
+type UpdateLifecycleJSONRequestBody = UpdateLifecycleRequest
+
 // CreatePermissionJSONRequestBody defines body for CreatePermission for application/json ContentType.
 type CreatePermissionJSONRequestBody = PermissionCreateRequest
 
@@ -3012,6 +3237,15 @@ type UpdatePermissionResourceJSONRequestBody = PermissionResourceUpdate
 
 // ReplacePermissionResourceJSONRequestBody defines body for ReplacePermissionResource for application/json ContentType.
 type ReplacePermissionResourceJSONRequestBody = PermissionResource
+
+// CreateLifecycleStageJSONRequestBody defines body for CreateLifecycleStage for application/json ContentType.
+type CreateLifecycleStageJSONRequestBody = CreateStageRequest
+
+// UpdateLifecycleStageJSONRequestBody defines body for UpdateLifecycleStage for application/json ContentType.
+type UpdateLifecycleStageJSONRequestBody = UpdateStageRequest
+
+// RenameLifecycleStageJSONRequestBody defines body for RenameLifecycleStage for application/json ContentType.
+type RenameLifecycleStageJSONRequestBody = RenameStageRequest
 
 // CreateUserJSONRequestBody defines body for CreateUser for application/json ContentType.
 type CreateUserJSONRequestBody = UserCreateRequest
@@ -5157,6 +5391,31 @@ type ClientInterface interface {
 	// Corresponds with PATCH /api/v2/groups/{name}/members (the `UpdateGroupMembers` operationId).
 	UpdateGroupMembers(ctx context.Context, name GroupName, body UpdateGroupMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetLifecycle Get a lifecycle
+	//
+	// Returns the global lifecycle, or with `project_key` that project's. Not implemented; answers 501.
+	//
+	// Corresponds with GET /api/v2/lifecycle (the `GetLifecycle` operationId).
+	GetLifecycle(ctx context.Context, params *GetLifecycleParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateLifecycleWithBody Set the promote stages of a lifecycle
+	//
+	// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/v2/lifecycle (the `UpdateLifecycle` operationId).
+	UpdateLifecycleWithBody(ctx context.Context, params *UpdateLifecycleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateLifecycle Set the promote stages of a lifecycle
+	//
+	// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/v2/lifecycle (the `UpdateLifecycle` operationId).
+	UpdateLifecycle(ctx context.Context, params *UpdateLifecycleParams, body UpdateLifecycleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetPermissions List permissions
 	//
 	// Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin, a holder of the Manage Resources role or the system:permissions:r scope.
@@ -5252,6 +5511,81 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v2/projects (the `GetProjectsForRole` operationId).
 	GetProjectsForRole(ctx context.Context, params *GetProjectsForRoleParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetLifecycleStages List stages
+	//
+	// Lists the global stages, and with `project_key` that project's stages as well. Not implemented; answers 501.
+	//
+	// Corresponds with GET /api/v2/stages (the `GetLifecycleStages` operationId).
+	GetLifecycleStages(ctx context.Context, params *GetLifecycleStagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateLifecycleStageWithBody Create a stage
+	//
+	// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v2/stages (the `CreateLifecycleStage` operationId).
+	CreateLifecycleStageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateLifecycleStage Create a stage
+	//
+	// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v2/stages (the `CreateLifecycleStage` operationId).
+	CreateLifecycleStage(ctx context.Context, body CreateLifecycleStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteLifecycleStage Delete a stage
+	//
+	// Deletes a stage that no lifecycle uses. Not implemented; answers 501.
+	//
+	// Corresponds with DELETE /api/v2/stages/{stageName} (the `DeleteLifecycleStage` operationId).
+	DeleteLifecycleStage(ctx context.Context, stageName StageName, params *DeleteLifecycleStageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetLifecycleStage Get a stage
+	//
+	// Returns one stage. A project's stage is found only with its `project_key`. Not implemented; answers 501.
+	//
+	// Corresponds with GET /api/v2/stages/{stageName} (the `GetLifecycleStage` operationId).
+	GetLifecycleStage(ctx context.Context, stageName StageName, params *GetLifecycleStageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateLifecycleStageWithBody Update a stage
+	//
+	// Changes a stage's category and returns the stage. Not implemented; answers 501.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/v2/stages/{stageName} (the `UpdateLifecycleStage` operationId).
+	UpdateLifecycleStageWithBody(ctx context.Context, stageName StageName, params *UpdateLifecycleStageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateLifecycleStage Update a stage
+	//
+	// Changes a stage's category and returns the stage. Not implemented; answers 501.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/v2/stages/{stageName} (the `UpdateLifecycleStage` operationId).
+	UpdateLifecycleStage(ctx context.Context, stageName StageName, params *UpdateLifecycleStageParams, body UpdateLifecycleStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenameLifecycleStageWithBody Rename a stage
+	//
+	// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v2/stages/{stageName}/rename (the `RenameLifecycleStage` operationId).
+	RenameLifecycleStageWithBody(ctx context.Context, stageName StageName, params *RenameLifecycleStageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenameLifecycleStage Rename a stage
+	//
+	// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v2/stages/{stageName}/rename (the `RenameLifecycleStage` operationId).
+	RenameLifecycleStage(ctx context.Context, stageName StageName, params *RenameLifecycleStageParams, body RenameLifecycleStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetUserList List users
 	//
@@ -8808,6 +9142,61 @@ func (c *Client) UpdateGroupMembers(ctx context.Context, name GroupName, body Up
 	return c.Client.Do(req)
 }
 
+// GetLifecycle Get a lifecycle
+//
+// Returns the global lifecycle, or with `project_key` that project's. Not implemented; answers 501.
+//
+// Corresponds with GET /api/v2/lifecycle (the `GetLifecycle` operationId).
+func (c *Client) GetLifecycle(ctx context.Context, params *GetLifecycleParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLifecycleRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateLifecycleWithBody Set the promote stages of a lifecycle
+//
+// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/v2/lifecycle (the `UpdateLifecycle` operationId).
+func (c *Client) UpdateLifecycleWithBody(ctx context.Context, params *UpdateLifecycleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateLifecycleRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateLifecycle Set the promote stages of a lifecycle
+//
+// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/v2/lifecycle (the `UpdateLifecycle` operationId).
+func (c *Client) UpdateLifecycle(ctx context.Context, params *UpdateLifecycleParams, body UpdateLifecycleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateLifecycleRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetPermissions List permissions
 //
 // Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin, a holder of the Manage Resources role or the system:permissions:r scope.
@@ -9014,6 +9403,171 @@ func (c *Client) ReplacePermissionResource(ctx context.Context, permissionName P
 // Corresponds with GET /api/v2/projects (the `GetProjectsForRole` operationId).
 func (c *Client) GetProjectsForRole(ctx context.Context, params *GetProjectsForRoleParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetProjectsForRoleRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetLifecycleStages List stages
+//
+// Lists the global stages, and with `project_key` that project's stages as well. Not implemented; answers 501.
+//
+// Corresponds with GET /api/v2/stages (the `GetLifecycleStages` operationId).
+func (c *Client) GetLifecycleStages(ctx context.Context, params *GetLifecycleStagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLifecycleStagesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateLifecycleStageWithBody Create a stage
+//
+// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v2/stages (the `CreateLifecycleStage` operationId).
+func (c *Client) CreateLifecycleStageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateLifecycleStageRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateLifecycleStage Create a stage
+//
+// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v2/stages (the `CreateLifecycleStage` operationId).
+func (c *Client) CreateLifecycleStage(ctx context.Context, body CreateLifecycleStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateLifecycleStageRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteLifecycleStage Delete a stage
+//
+// Deletes a stage that no lifecycle uses. Not implemented; answers 501.
+//
+// Corresponds with DELETE /api/v2/stages/{stageName} (the `DeleteLifecycleStage` operationId).
+func (c *Client) DeleteLifecycleStage(ctx context.Context, stageName StageName, params *DeleteLifecycleStageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteLifecycleStageRequest(c.Server, stageName, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetLifecycleStage Get a stage
+//
+// Returns one stage. A project's stage is found only with its `project_key`. Not implemented; answers 501.
+//
+// Corresponds with GET /api/v2/stages/{stageName} (the `GetLifecycleStage` operationId).
+func (c *Client) GetLifecycleStage(ctx context.Context, stageName StageName, params *GetLifecycleStageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLifecycleStageRequest(c.Server, stageName, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateLifecycleStageWithBody Update a stage
+//
+// Changes a stage's category and returns the stage. Not implemented; answers 501.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/v2/stages/{stageName} (the `UpdateLifecycleStage` operationId).
+func (c *Client) UpdateLifecycleStageWithBody(ctx context.Context, stageName StageName, params *UpdateLifecycleStageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateLifecycleStageRequestWithBody(c.Server, stageName, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateLifecycleStage Update a stage
+//
+// Changes a stage's category and returns the stage. Not implemented; answers 501.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/v2/stages/{stageName} (the `UpdateLifecycleStage` operationId).
+func (c *Client) UpdateLifecycleStage(ctx context.Context, stageName StageName, params *UpdateLifecycleStageParams, body UpdateLifecycleStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateLifecycleStageRequest(c.Server, stageName, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenameLifecycleStageWithBody Rename a stage
+//
+// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v2/stages/{stageName}/rename (the `RenameLifecycleStage` operationId).
+func (c *Client) RenameLifecycleStageWithBody(ctx context.Context, stageName StageName, params *RenameLifecycleStageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameLifecycleStageRequestWithBody(c.Server, stageName, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenameLifecycleStage Rename a stage
+//
+// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v2/stages/{stageName}/rename (the `RenameLifecycleStage` operationId).
+func (c *Client) RenameLifecycleStage(ctx context.Context, stageName StageName, params *RenameLifecycleStageParams, body RenameLifecycleStageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameLifecycleStageRequest(c.Server, stageName, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -14810,6 +15364,127 @@ func NewUpdateGroupMembersRequestWithBody(server string, name GroupName, content
 	return req, nil
 }
 
+// NewGetLifecycleRequest constructs an http.Request for the GetLifecycle method
+func NewGetLifecycleRequest(server string, params *GetLifecycleParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v2/lifecycle"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_key", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateLifecycleRequest calls the generic UpdateLifecycle builder with application/json body
+func NewUpdateLifecycleRequest(server string, params *UpdateLifecycleParams, body UpdateLifecycleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateLifecycleRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewUpdateLifecycleRequestWithBody constructs an http.Request for the UpdateLifecycle method, with any body, and a specified content type
+func NewUpdateLifecycleRequestWithBody(server string, params *UpdateLifecycleParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v2/lifecycle"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_key", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetPermissionsRequest constructs an http.Request for the GetPermissions method
 func NewGetPermissionsRequest(server string, params *GetPermissionsParams) (*http.Request, error) {
 	var err error
@@ -15304,6 +15979,394 @@ func NewGetProjectsForRoleRequest(server string, params *GetProjectsForRoleParam
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetLifecycleStagesRequest constructs an http.Request for the GetLifecycleStages method
+func NewGetLifecycleStagesRequest(server string, params *GetLifecycleStagesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v2/stages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_key", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Scope != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scope", *params.Scope, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Category != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "category", *params.Category, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateLifecycleStageRequest calls the generic CreateLifecycleStage builder with application/json body
+func NewCreateLifecycleStageRequest(server string, body CreateLifecycleStageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateLifecycleStageRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateLifecycleStageRequestWithBody constructs an http.Request for the CreateLifecycleStage method, with any body, and a specified content type
+func NewCreateLifecycleStageRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v2/stages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteLifecycleStageRequest constructs an http.Request for the DeleteLifecycleStage method
+func NewDeleteLifecycleStageRequest(server string, stageName StageName, params *DeleteLifecycleStageParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "stageName", stageName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v2/stages/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_key", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetLifecycleStageRequest constructs an http.Request for the GetLifecycleStage method
+func NewGetLifecycleStageRequest(server string, stageName StageName, params *GetLifecycleStageParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "stageName", stageName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v2/stages/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_key", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateLifecycleStageRequest calls the generic UpdateLifecycleStage builder with application/json body
+func NewUpdateLifecycleStageRequest(server string, stageName StageName, params *UpdateLifecycleStageParams, body UpdateLifecycleStageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateLifecycleStageRequestWithBody(server, stageName, params, "application/json", bodyReader)
+}
+
+// NewUpdateLifecycleStageRequestWithBody constructs an http.Request for the UpdateLifecycleStage method, with any body, and a specified content type
+func NewUpdateLifecycleStageRequestWithBody(server string, stageName StageName, params *UpdateLifecycleStageParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "stageName", stageName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v2/stages/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_key", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRenameLifecycleStageRequest calls the generic RenameLifecycleStage builder with application/json body
+func NewRenameLifecycleStageRequest(server string, stageName StageName, params *RenameLifecycleStageParams, body RenameLifecycleStageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRenameLifecycleStageRequestWithBody(server, stageName, params, "application/json", bodyReader)
+}
+
+// NewRenameLifecycleStageRequestWithBody constructs an http.Request for the RenameLifecycleStage method, with any body, and a specified content type
+func NewRenameLifecycleStageRequestWithBody(server string, stageName StageName, params *RenameLifecycleStageParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "stageName", stageName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v2/stages/" + pathParam0 + "/rename"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_key", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -17586,6 +18649,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /api/v2/groups/{name}/members (the `UpdateGroupMembers` operationId).
 	UpdateGroupMembersWithResponse(ctx context.Context, name GroupName, body UpdateGroupMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGroupMembersResponse, error)
 
+	// GetLifecycleWithResponse Get a lifecycle
+	//
+	// Returns the global lifecycle, or with `project_key` that project's. Not implemented; answers 501.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v2/lifecycle (the `GetLifecycle` operationId).
+	GetLifecycleWithResponse(ctx context.Context, params *GetLifecycleParams, reqEditors ...RequestEditorFn) (*GetLifecycleResponse, error)
+
+	// UpdateLifecycleWithBodyWithResponse Set the promote stages of a lifecycle
+	//
+	// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v2/lifecycle (the `UpdateLifecycle` operationId).
+	UpdateLifecycleWithBodyWithResponse(ctx context.Context, params *UpdateLifecycleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateLifecycleResponse, error)
+
+	// UpdateLifecycleWithResponse Set the promote stages of a lifecycle
+	//
+	// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v2/lifecycle (the `UpdateLifecycle` operationId).
+	UpdateLifecycleWithResponse(ctx context.Context, params *UpdateLifecycleParams, body UpdateLifecycleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateLifecycleResponse, error)
+
 	// GetPermissionsWithResponse List permissions
 	//
 	// Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin, a holder of the Manage Resources role or the system:permissions:r scope.
@@ -17693,6 +18783,87 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v2/projects (the `GetProjectsForRole` operationId).
 	GetProjectsForRoleWithResponse(ctx context.Context, params *GetProjectsForRoleParams, reqEditors ...RequestEditorFn) (*GetProjectsForRoleResponse, error)
+
+	// GetLifecycleStagesWithResponse List stages
+	//
+	// Lists the global stages, and with `project_key` that project's stages as well. Not implemented; answers 501.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v2/stages (the `GetLifecycleStages` operationId).
+	GetLifecycleStagesWithResponse(ctx context.Context, params *GetLifecycleStagesParams, reqEditors ...RequestEditorFn) (*GetLifecycleStagesResponse, error)
+
+	// CreateLifecycleStageWithBodyWithResponse Create a stage
+	//
+	// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v2/stages (the `CreateLifecycleStage` operationId).
+	CreateLifecycleStageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateLifecycleStageResponse, error)
+
+	// CreateLifecycleStageWithResponse Create a stage
+	//
+	// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v2/stages (the `CreateLifecycleStage` operationId).
+	CreateLifecycleStageWithResponse(ctx context.Context, body CreateLifecycleStageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateLifecycleStageResponse, error)
+
+	// DeleteLifecycleStageWithResponse Delete a stage
+	//
+	// Deletes a stage that no lifecycle uses. Not implemented; answers 501.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v2/stages/{stageName} (the `DeleteLifecycleStage` operationId).
+	DeleteLifecycleStageWithResponse(ctx context.Context, stageName StageName, params *DeleteLifecycleStageParams, reqEditors ...RequestEditorFn) (*DeleteLifecycleStageResponse, error)
+
+	// GetLifecycleStageWithResponse Get a stage
+	//
+	// Returns one stage. A project's stage is found only with its `project_key`. Not implemented; answers 501.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v2/stages/{stageName} (the `GetLifecycleStage` operationId).
+	GetLifecycleStageWithResponse(ctx context.Context, stageName StageName, params *GetLifecycleStageParams, reqEditors ...RequestEditorFn) (*GetLifecycleStageResponse, error)
+
+	// UpdateLifecycleStageWithBodyWithResponse Update a stage
+	//
+	// Changes a stage's category and returns the stage. Not implemented; answers 501.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v2/stages/{stageName} (the `UpdateLifecycleStage` operationId).
+	UpdateLifecycleStageWithBodyWithResponse(ctx context.Context, stageName StageName, params *UpdateLifecycleStageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateLifecycleStageResponse, error)
+
+	// UpdateLifecycleStageWithResponse Update a stage
+	//
+	// Changes a stage's category and returns the stage. Not implemented; answers 501.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v2/stages/{stageName} (the `UpdateLifecycleStage` operationId).
+	UpdateLifecycleStageWithResponse(ctx context.Context, stageName StageName, params *UpdateLifecycleStageParams, body UpdateLifecycleStageJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateLifecycleStageResponse, error)
+
+	// RenameLifecycleStageWithBodyWithResponse Rename a stage
+	//
+	// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v2/stages/{stageName}/rename (the `RenameLifecycleStage` operationId).
+	RenameLifecycleStageWithBodyWithResponse(ctx context.Context, stageName StageName, params *RenameLifecycleStageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameLifecycleStageResponse, error)
+
+	// RenameLifecycleStageWithResponse Rename a stage
+	//
+	// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v2/stages/{stageName}/rename (the `RenameLifecycleStage` operationId).
+	RenameLifecycleStageWithResponse(ctx context.Context, stageName StageName, params *RenameLifecycleStageParams, body RenameLifecycleStageJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameLifecycleStageResponse, error)
 
 	// GetUserListWithResponse List users
 	//
@@ -30277,6 +31448,166 @@ func (r UpdateGroupMembersResponse) ContentType() string {
 	return ""
 }
 
+// GetLifecycleResponse429Headers the declared response headers of an HTTP 429 response for GetLifecycle
+type GetLifecycleResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// GetLifecycleResponse503Headers the declared response headers of an HTTP 503 response for GetLifecycle
+type GetLifecycleResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type GetLifecycleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Lifecycle
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetLifecycleResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetLifecycleResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetLifecycleResponse) GetJSON200() *Lifecycle {
+	return r.JSON200
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetLifecycleResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r GetLifecycleResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetLifecycleResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetLifecycleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLifecycleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLifecycleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLifecycleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// UpdateLifecycleResponse429Headers the declared response headers of an HTTP 429 response for UpdateLifecycle
+type UpdateLifecycleResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// UpdateLifecycleResponse503Headers the declared response headers of an HTTP 503 response for UpdateLifecycle
+type UpdateLifecycleResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type UpdateLifecycleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Lifecycle
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *UpdateLifecycleResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *UpdateLifecycleResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateLifecycleResponse) GetJSON200() *Lifecycle {
+	return r.JSON200
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r UpdateLifecycleResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r UpdateLifecycleResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r UpdateLifecycleResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateLifecycleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateLifecycleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateLifecycleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateLifecycleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetPermissionsResponse429Headers the declared response headers of an HTTP 429 response for GetPermissions
 type GetPermissionsResponse429Headers struct {
 	RateLimit       *string
@@ -31183,6 +32514,479 @@ func (r GetProjectsForRoleResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetProjectsForRoleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetLifecycleStagesResponse429Headers the declared response headers of an HTTP 429 response for GetLifecycleStages
+type GetLifecycleStagesResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// GetLifecycleStagesResponse503Headers the declared response headers of an HTTP 503 response for GetLifecycleStages
+type GetLifecycleStagesResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type GetLifecycleStagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Stage
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetLifecycleStagesResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetLifecycleStagesResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetLifecycleStagesResponse) GetJSON200() *[]Stage {
+	return r.JSON200
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetLifecycleStagesResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r GetLifecycleStagesResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetLifecycleStagesResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetLifecycleStagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLifecycleStagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLifecycleStagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLifecycleStagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CreateLifecycleStageResponse429Headers the declared response headers of an HTTP 429 response for CreateLifecycleStage
+type CreateLifecycleStageResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// CreateLifecycleStageResponse503Headers the declared response headers of an HTTP 503 response for CreateLifecycleStage
+type CreateLifecycleStageResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type CreateLifecycleStageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Stage
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CreateLifecycleStageResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CreateLifecycleStageResponse503Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateLifecycleStageResponse) GetJSON201() *Stage {
+	return r.JSON201
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateLifecycleStageResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r CreateLifecycleStageResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateLifecycleStageResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateLifecycleStageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateLifecycleStageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateLifecycleStageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateLifecycleStageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DeleteLifecycleStageResponse429Headers the declared response headers of an HTTP 429 response for DeleteLifecycleStage
+type DeleteLifecycleStageResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// DeleteLifecycleStageResponse503Headers the declared response headers of an HTTP 503 response for DeleteLifecycleStage
+type DeleteLifecycleStageResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type DeleteLifecycleStageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *DeleteLifecycleStageResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *DeleteLifecycleStageResponse503Headers
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DeleteLifecycleStageResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r DeleteLifecycleStageResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteLifecycleStageResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteLifecycleStageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteLifecycleStageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteLifecycleStageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteLifecycleStageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetLifecycleStageResponse429Headers the declared response headers of an HTTP 429 response for GetLifecycleStage
+type GetLifecycleStageResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// GetLifecycleStageResponse503Headers the declared response headers of an HTTP 503 response for GetLifecycleStage
+type GetLifecycleStageResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type GetLifecycleStageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Stage
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetLifecycleStageResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetLifecycleStageResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetLifecycleStageResponse) GetJSON200() *Stage {
+	return r.JSON200
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetLifecycleStageResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r GetLifecycleStageResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetLifecycleStageResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetLifecycleStageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLifecycleStageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLifecycleStageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLifecycleStageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// UpdateLifecycleStageResponse429Headers the declared response headers of an HTTP 429 response for UpdateLifecycleStage
+type UpdateLifecycleStageResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// UpdateLifecycleStageResponse503Headers the declared response headers of an HTTP 503 response for UpdateLifecycleStage
+type UpdateLifecycleStageResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type UpdateLifecycleStageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Stage
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *UpdateLifecycleStageResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *UpdateLifecycleStageResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateLifecycleStageResponse) GetJSON200() *Stage {
+	return r.JSON200
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r UpdateLifecycleStageResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r UpdateLifecycleStageResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r UpdateLifecycleStageResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateLifecycleStageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateLifecycleStageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateLifecycleStageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateLifecycleStageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// RenameLifecycleStageResponse429Headers the declared response headers of an HTTP 429 response for RenameLifecycleStage
+type RenameLifecycleStageResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// RenameLifecycleStageResponse503Headers the declared response headers of an HTTP 503 response for RenameLifecycleStage
+type RenameLifecycleStageResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type RenameLifecycleStageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RenamedStage
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *RenameLifecycleStageResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *RenameLifecycleStageResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RenameLifecycleStageResponse) GetJSON200() *RenamedStage {
+	return r.JSON200
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RenameLifecycleStageResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r RenameLifecycleStageResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RenameLifecycleStageResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RenameLifecycleStageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RenameLifecycleStageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RenameLifecycleStageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RenameLifecycleStageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -35043,6 +36847,51 @@ func (c *ClientWithResponses) UpdateGroupMembersWithResponse(ctx context.Context
 	return ParseUpdateGroupMembersResponse(rsp)
 }
 
+// GetLifecycleWithResponse Get a lifecycle
+//
+// Returns the global lifecycle, or with `project_key` that project's. Not implemented; answers 501.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v2/lifecycle (the `GetLifecycle` operationId).
+func (c *ClientWithResponses) GetLifecycleWithResponse(ctx context.Context, params *GetLifecycleParams, reqEditors ...RequestEditorFn) (*GetLifecycleResponse, error) {
+	rsp, err := c.GetLifecycle(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLifecycleResponse(rsp)
+}
+
+// UpdateLifecycleWithBodyWithResponse Set the promote stages of a lifecycle
+//
+// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v2/lifecycle (the `UpdateLifecycle` operationId).
+func (c *ClientWithResponses) UpdateLifecycleWithBodyWithResponse(ctx context.Context, params *UpdateLifecycleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateLifecycleResponse, error) {
+	rsp, err := c.UpdateLifecycleWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateLifecycleResponse(rsp)
+}
+
+// UpdateLifecycleWithResponse Set the promote stages of a lifecycle
+//
+// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v2/lifecycle (the `UpdateLifecycle` operationId).
+func (c *ClientWithResponses) UpdateLifecycleWithResponse(ctx context.Context, params *UpdateLifecycleParams, body UpdateLifecycleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateLifecycleResponse, error) {
+	rsp, err := c.UpdateLifecycle(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateLifecycleResponse(rsp)
+}
+
 // GetPermissionsWithResponse List permissions
 //
 // Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin, a holder of the Manage Resources role or the system:permissions:r scope.
@@ -35221,6 +37070,141 @@ func (c *ClientWithResponses) GetProjectsForRoleWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetProjectsForRoleResponse(rsp)
+}
+
+// GetLifecycleStagesWithResponse List stages
+//
+// Lists the global stages, and with `project_key` that project's stages as well. Not implemented; answers 501.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v2/stages (the `GetLifecycleStages` operationId).
+func (c *ClientWithResponses) GetLifecycleStagesWithResponse(ctx context.Context, params *GetLifecycleStagesParams, reqEditors ...RequestEditorFn) (*GetLifecycleStagesResponse, error) {
+	rsp, err := c.GetLifecycleStages(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLifecycleStagesResponse(rsp)
+}
+
+// CreateLifecycleStageWithBodyWithResponse Create a stage
+//
+// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v2/stages (the `CreateLifecycleStage` operationId).
+func (c *ClientWithResponses) CreateLifecycleStageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateLifecycleStageResponse, error) {
+	rsp, err := c.CreateLifecycleStageWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateLifecycleStageResponse(rsp)
+}
+
+// CreateLifecycleStageWithResponse Create a stage
+//
+// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v2/stages (the `CreateLifecycleStage` operationId).
+func (c *ClientWithResponses) CreateLifecycleStageWithResponse(ctx context.Context, body CreateLifecycleStageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateLifecycleStageResponse, error) {
+	rsp, err := c.CreateLifecycleStage(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateLifecycleStageResponse(rsp)
+}
+
+// DeleteLifecycleStageWithResponse Delete a stage
+//
+// Deletes a stage that no lifecycle uses. Not implemented; answers 501.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v2/stages/{stageName} (the `DeleteLifecycleStage` operationId).
+func (c *ClientWithResponses) DeleteLifecycleStageWithResponse(ctx context.Context, stageName StageName, params *DeleteLifecycleStageParams, reqEditors ...RequestEditorFn) (*DeleteLifecycleStageResponse, error) {
+	rsp, err := c.DeleteLifecycleStage(ctx, stageName, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteLifecycleStageResponse(rsp)
+}
+
+// GetLifecycleStageWithResponse Get a stage
+//
+// Returns one stage. A project's stage is found only with its `project_key`. Not implemented; answers 501.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v2/stages/{stageName} (the `GetLifecycleStage` operationId).
+func (c *ClientWithResponses) GetLifecycleStageWithResponse(ctx context.Context, stageName StageName, params *GetLifecycleStageParams, reqEditors ...RequestEditorFn) (*GetLifecycleStageResponse, error) {
+	rsp, err := c.GetLifecycleStage(ctx, stageName, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLifecycleStageResponse(rsp)
+}
+
+// UpdateLifecycleStageWithBodyWithResponse Update a stage
+//
+// Changes a stage's category and returns the stage. Not implemented; answers 501.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v2/stages/{stageName} (the `UpdateLifecycleStage` operationId).
+func (c *ClientWithResponses) UpdateLifecycleStageWithBodyWithResponse(ctx context.Context, stageName StageName, params *UpdateLifecycleStageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateLifecycleStageResponse, error) {
+	rsp, err := c.UpdateLifecycleStageWithBody(ctx, stageName, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateLifecycleStageResponse(rsp)
+}
+
+// UpdateLifecycleStageWithResponse Update a stage
+//
+// Changes a stage's category and returns the stage. Not implemented; answers 501.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v2/stages/{stageName} (the `UpdateLifecycleStage` operationId).
+func (c *ClientWithResponses) UpdateLifecycleStageWithResponse(ctx context.Context, stageName StageName, params *UpdateLifecycleStageParams, body UpdateLifecycleStageJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateLifecycleStageResponse, error) {
+	rsp, err := c.UpdateLifecycleStage(ctx, stageName, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateLifecycleStageResponse(rsp)
+}
+
+// RenameLifecycleStageWithBodyWithResponse Rename a stage
+//
+// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v2/stages/{stageName}/rename (the `RenameLifecycleStage` operationId).
+func (c *ClientWithResponses) RenameLifecycleStageWithBodyWithResponse(ctx context.Context, stageName StageName, params *RenameLifecycleStageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameLifecycleStageResponse, error) {
+	rsp, err := c.RenameLifecycleStageWithBody(ctx, stageName, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameLifecycleStageResponse(rsp)
+}
+
+// RenameLifecycleStageWithResponse Rename a stage
+//
+// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v2/stages/{stageName}/rename (the `RenameLifecycleStage` operationId).
+func (c *ClientWithResponses) RenameLifecycleStageWithResponse(ctx context.Context, stageName StageName, params *RenameLifecycleStageParams, body RenameLifecycleStageJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameLifecycleStageResponse, error) {
+	rsp, err := c.RenameLifecycleStage(ctx, stageName, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameLifecycleStageResponse(rsp)
 }
 
 // GetUserListWithResponse List users
@@ -50403,6 +52387,223 @@ func ParseUpdateGroupMembersResponse(rsp *http.Response) (*UpdateGroupMembersRes
 	return response, nil
 }
 
+// ParseGetLifecycleResponse parses an HTTP response from a GetLifecycleWithResponse call
+func ParseGetLifecycleResponse(rsp *http.Response) (*GetLifecycleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLifecycleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Lifecycle
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetLifecycleResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetLifecycleResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseUpdateLifecycleResponse parses an HTTP response from a UpdateLifecycleWithResponse call
+func ParseUpdateLifecycleResponse(rsp *http.Response) (*UpdateLifecycleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateLifecycleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Lifecycle
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers UpdateLifecycleResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers UpdateLifecycleResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseGetPermissionsResponse parses an HTTP response from a GetPermissionsWithResponse call
 func ParseGetPermissionsResponse(rsp *http.Response) (*GetPermissionsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -51444,6 +53645,668 @@ func ParseGetProjectsForRoleResponse(rsp *http.Response) (*GetProjectsForRoleRes
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers GetProjectsForRoleResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetLifecycleStagesResponse parses an HTTP response from a GetLifecycleStagesWithResponse call
+func ParseGetLifecycleStagesResponse(rsp *http.Response) (*GetLifecycleStagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLifecycleStagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Stage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetLifecycleStagesResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetLifecycleStagesResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseCreateLifecycleStageResponse parses an HTTP response from a CreateLifecycleStageWithResponse call
+func ParseCreateLifecycleStageResponse(rsp *http.Response) (*CreateLifecycleStageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateLifecycleStageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Stage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers CreateLifecycleStageResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CreateLifecycleStageResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteLifecycleStageResponse parses an HTTP response from a DeleteLifecycleStageWithResponse call
+func ParseDeleteLifecycleStageResponse(rsp *http.Response) (*DeleteLifecycleStageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteLifecycleStageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers DeleteLifecycleStageResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers DeleteLifecycleStageResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetLifecycleStageResponse parses an HTTP response from a GetLifecycleStageWithResponse call
+func ParseGetLifecycleStageResponse(rsp *http.Response) (*GetLifecycleStageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLifecycleStageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Stage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetLifecycleStageResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetLifecycleStageResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseUpdateLifecycleStageResponse parses an HTTP response from a UpdateLifecycleStageWithResponse call
+func ParseUpdateLifecycleStageResponse(rsp *http.Response) (*UpdateLifecycleStageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateLifecycleStageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Stage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers UpdateLifecycleStageResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers UpdateLifecycleStageResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRenameLifecycleStageResponse parses an HTTP response from a RenameLifecycleStageWithResponse call
+func ParseRenameLifecycleStageResponse(rsp *http.Response) (*RenameLifecycleStageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RenameLifecycleStageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RenamedStage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers RenameLifecycleStageResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers RenameLifecycleStageResponse503Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

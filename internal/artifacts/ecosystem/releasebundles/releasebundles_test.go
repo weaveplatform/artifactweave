@@ -265,3 +265,160 @@ func TestUnitReadsAreUnchanged(t *testing.T) {
 		t.Fatalf("read %q, %v", body, err)
 	}
 }
+
+// The text of a v2 storing repository's delete refusal for p of key.
+func v2Delete(key, p string) string {
+	full := key + "/" + p
+	return "Undeploy of path: '" + full + "' was canceled: " +
+		"Forbidden to delete artifacts from Release Bundles repository " + full
+}
+
+// A release bundle v2 storing repository (a releasebundles repository
+// whose key is release-bundles-v2 or ends in -release-bundles-v2) refuses
+// the client writes release-bundles refuses, with the 400s captured from
+// 7.x: the deploy's for a deploy, a checksum deploy, a sidecar and a
+// folder create; the property's for a set and a removal; the delete's,
+// naming the repository and the path asked, for a file, a folder, an empty
+// folder and the root, before any item is visited; the transfer's for a
+// copy or move either way, a move out included. Nothing changes. A generic
+// repository under such a key is an ordinary one.
+func TestUnitV2ClientWritesAreRefused(t *testing.T) {
+	for _, key := range []string{"release-bundles-v2", "p-release-bundles-v2", "P-Release-Bundles-V2"} {
+		t.Run(key, func(t *testing.T) {
+			w := newWorld(t)
+			v2 := w.repo(key, repo.ReleaseBundles)
+			_, err := w.put(w.ctx, v2, "app/1.0/a.bin", "a")
+			rejected(t, "a deploy", err, http.StatusBadRequest, item.StoringDeploy)
+			src := w.mustPut(w.ctx, w.libs, "a.bin", "a")
+			_, err = w.items.DeployByChecksum(w.ctx, item.Deploy{
+				Target:   item.Target{Repo: v2, Path: "app/1.0/a.bin"},
+				Declared: kernel.Checksums{SHA256: src.Actual.SHA256},
+			})
+			rejected(t, "a checksum deploy", err, http.StatusBadRequest, item.StoringDeploy)
+			_, err = w.items.MakeFolder(w.ctx, item.Target{Repo: v2, Path: "app"}, nil, "alice")
+			rejected(t, "a folder create", err, http.StatusBadRequest, item.StoringDeploy)
+			for _, move := range []bool{false, true} {
+				for _, dry := range []bool{false, true} {
+					_, err := w.items.Transfer(w.ctx, item.Transfer{
+						From: item.Target{Repo: w.libs, Path: "a.bin"},
+						To:   item.Target{Repo: v2, Path: "app/1.0/a.bin"}, Move: move, Dry: dry,
+					})
+					if !errors.Is(err, item.ErrInvalidTransfer) || !strings.HasSuffix(err.Error(), ": "+item.StoringTransfer) {
+						t.Errorf("a copy or move (move %v, dry %v) in = %v", move, dry, err)
+					}
+				}
+			}
+			if items, _, err := w.st.Items().Children(w.ctx, v2.Key, false, kernel.RootPath,
+				kernel.Page{Limit: 10}); err != nil || len(items) != 0 {
+				t.Fatalf("the refused writes left %v, %v", items, err)
+			}
+
+			placed := w.mustPut(w.marked, v2, "app/1.0/a.bin", "a")
+			if _, err := w.items.MakeFolder(w.marked, item.Target{Repo: v2, Path: "empty"}, nil, ""); err != nil {
+				t.Fatal(err)
+			}
+			_, err = w.items.RecordChecksum(w.ctx, item.Target{Repo: v2, Path: placed.FullPath()},
+				item.SHA1, placed.Actual.SHA1)
+			rejected(t, "a checksum sidecar", err, http.StatusBadRequest, item.StoringDeploy)
+			err = w.items.Annotate(w.ctx, v2, placed, model.Properties{"k": {"v"}}, nil)
+			rejected(t, "a property set", err, http.StatusBadRequest, item.StoringProperty)
+			err = w.items.Annotate(w.ctx, v2, placed, nil, []string{"k"})
+			rejected(t, "a property removal", err, http.StatusBadRequest, item.StoringProperty)
+			// The path RB-04 opens to a caller who may annotate the bundle
+			// is refused like any other until then.
+			evd := w.mustPut(w.marked, v2, "app/1.0/release-bundle.json.evd", "{}")
+			err = w.items.Annotate(w.ctx, v2, evd, model.Properties{"k": {"v"}}, nil)
+			rejected(t, "a property set on the evidence file", err, http.StatusBadRequest, item.StoringProperty)
+			for _, p := range []string{placed.FullPath(), "app", "empty", "missing/b.bin", ""} {
+				_, err = w.items.Delete(w.ctx, item.Target{Repo: v2, Path: p}, "alice")
+				rejected(t, "a delete of "+p, err, http.StatusBadRequest, v2Delete(v2.Key, p))
+			}
+			for _, move := range []bool{false, true} {
+				_, err := w.items.Transfer(w.ctx, item.Transfer{
+					From: item.Target{Repo: v2, Path: placed.FullPath()},
+					To:   item.Target{Repo: w.libs, Path: "out.bin"}, Move: move,
+				})
+				if !errors.Is(err, item.ErrInvalidTransfer) || !strings.HasSuffix(err.Error(), ": "+item.StoringTransfer) {
+					t.Errorf("a copy or move (move %v) out = %v", move, err)
+				}
+			}
+			// Between the two kinds of releasebundles repository the v2
+			// text is the one given.
+			_, err = w.items.Transfer(w.ctx, item.Transfer{
+				From: item.Target{Repo: w.rb, Path: "x.bin"}, To: item.Target{Repo: v2, Path: "x.bin"},
+			})
+			if !errors.Is(err, item.ErrInvalidTransfer) || !strings.HasSuffix(err.Error(), ": "+item.StoringTransfer) {
+				t.Errorf("a copy from release-bundles = %v", err)
+			}
+			for _, p := range []string{placed.FullPath(), "empty", evd.FullPath()} {
+				if _, err := w.st.Items().Get(w.ctx, v2.Key, false, p); err != nil {
+					t.Fatalf("a refused change removed %s: %v", p, err)
+				}
+			}
+			props, err := w.st.Items().Properties(w.ctx, placed.ID)
+			if err != nil || len(props) != 0 {
+				t.Fatalf("a refused property change left %v, %v", props, err)
+			}
+			if _, err := w.st.Items().Get(w.ctx, w.libs.Key, false, "out.bin"); !errors.Is(err, kernel.ErrNotFound) {
+				t.Fatalf("a refused copy out landed: %v", err)
+			}
+
+			// A bundle write and a federated member's change still pass.
+			if err := w.items.Annotate(w.marked, v2, placed, model.Properties{"k": {"v"}}, nil); err != nil {
+				t.Fatal(err)
+			}
+			remote := artifactevents.WithRemote(w.ctx)
+			if _, err := w.items.Delete(remote, item.Target{Repo: v2, Path: "empty"}, ""); err != nil {
+				t.Fatalf("a federated member's delete: %v", err)
+			}
+			if err := w.items.DeleteBundle(w.ctx, v2, placed.FullPath()); err != nil {
+				t.Fatalf("a bundle delete: %v", err)
+			}
+			if _, err := w.st.Items().Get(w.ctx, v2.Key, false, placed.FullPath()); !errors.Is(err, kernel.ErrNotFound) {
+				t.Fatalf("after the bundle delete: %v", err)
+			}
+		})
+	}
+
+	t.Run("GenericKeyIsOrdinary", func(t *testing.T) {
+		w := newWorld(t)
+		plain := w.repo("x-release-bundles-v2", repo.Generic)
+		it := w.mustPut(w.ctx, plain, "a.bin", "a")
+		if err := w.items.Annotate(w.ctx, plain, it, model.Properties{"k": {"v"}}, nil); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.items.Transfer(w.ctx, item.Transfer{
+			From: item.Target{Repo: plain, Path: "a.bin"}, To: item.Target{Repo: w.libs, Path: "copied.bin"},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.items.Delete(w.ctx, item.Target{Repo: plain, Path: "a.bin"}, "alice"); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	// The hooks decide by the repository they are given, whichever road a
+	// request takes to them.
+	t.Run("Hooks", func(t *testing.T) {
+		h := releasebundles.Handler{}
+		ctx := context.Background()
+		v2 := repo.Config{Key: "release-bundles-v2", PackageType: repo.ReleaseBundles}
+		for _, op := range []format.Op{format.OpCopy, format.OpMove} {
+			_, err := h.Admit(ctx, format.Env{}, v2, format.Write{Op: op, Path: "a.bin"})
+			rejected(t, "an unmarked copy or move landing", err, http.StatusBadRequest, item.StoringTransfer)
+		}
+		it := model.Item{Path: "app/1.0", Name: "a.bin"}
+		rejected(t, "an unmarked Deleting", h.Deleting(ctx, format.Env{}, v2, it),
+			http.StatusBadRequest, v2Delete("release-bundles-v2", it.FullPath()))
+		remote := artifactevents.WithRemote(ctx)
+		if err := h.Deleting(remote, format.Env{}, v2, it); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.AdmitFolder(remote, format.Env{}, v2, "a"); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.AdmitAnnotation(remote, format.Env{}, v2, it, format.Annotation{}); err != nil {
+			t.Fatal(err)
+		}
+	})
+}

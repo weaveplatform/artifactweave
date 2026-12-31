@@ -211,7 +211,11 @@ func (d *Decider) addProjectRules(repo artifactsapi.ProjectRepository, roles []m
 		if !roleEnvironment(role.Environments, repo.Environments) {
 			continue
 		}
-		for _, rt := range []accessapi.ResourceType{accessapi.ResourceArtifact, accessapi.ResourceBuild} {
+		// Release bundle actions land on every repository of the project, but
+		// only a storing repository is ever asked about in that section.
+		for _, rt := range []accessapi.ResourceType{
+			accessapi.ResourceArtifact, accessapi.ResourceBuild, accessapi.ResourceReleaseBundle,
+		} {
 			actions := model.RoleActions(role.Actions, rt)
 			if actions != 0 {
 				d.rules[rt] = append(d.rules[rt], rule{target: repo.Key, include: compileAll(nil, "**"), actions: actions})

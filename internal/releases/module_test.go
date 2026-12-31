@@ -14,8 +14,10 @@ import (
 	fedapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	blobfs "github.com/weaveplatform/artifactweave/internal/platform/blob/fs"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
@@ -53,7 +55,7 @@ func TestUnitScheduleHandlersRunRetention(t *testing.T) {
 	if err := run(t.Context(), schedule.Trigger{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, rb := m.HTTP(); rb.Retention == nil {
+	if _, rb, _ := m.HTTP(); rb.Retention == nil {
 		t.Fatal("retention not served")
 	}
 	m, err = New(t.Context(), Deps{Store: failingConfig{db}})
@@ -78,9 +80,9 @@ func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = m.API()
-	distributionAPI, releaseBundles := m.HTTP()
-	if distributionAPI == nil || distributionAPI.System == nil || releaseBundles == nil {
-		t.Fatalf("HTTP() = %v, %v", distributionAPI, releaseBundles)
+	distributionAPI, releaseBundles, lifecycleAPI := m.HTTP()
+	if distributionAPI == nil || distributionAPI.System == nil || releaseBundles == nil || lifecycleAPI == nil {
+		t.Fatalf("HTTP() = %v, %v, %v", distributionAPI, releaseBundles, lifecycleAPI)
 	}
 	if got := distributionAPI.System.ServiceID(); got != "jfds@01234567-89ab-4cde-8f01-23456789abcd" {
 		t.Fatalf("service id %q", got)
@@ -99,7 +101,7 @@ func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d, _ := m.HTTP(); d.Security.Tokens != tokens {
+	if d, _, _ := m.HTTP(); d.Security.Tokens != tokens {
 		t.Fatalf("security = %+v, want access's tokens", d.Security)
 	}
 	// Without bundle query resolution the versions answer 501; with it they
@@ -111,7 +113,7 @@ func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d, _ := m.HTTP(); d.Bundles == nil || d.Bundles.Queries == nil {
+	if d, _, _ := m.HTTP(); d.Bundles == nil || d.Bundles.Queries == nil {
 		t.Fatalf("versions not served: %+v", d.Bundles)
 	}
 	// Without bundle content writes the Artifactory view answers 501; with
@@ -123,7 +125,7 @@ func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, r := m.HTTP(); r.View == nil || r.View.Items == nil || r.View.Store == nil {
+	if _, r, _ := m.HTTP(); r.View == nil || r.View.Items == nil || r.View.Store == nil {
 		t.Fatalf("view not served: %+v", r.View)
 	}
 }
@@ -151,7 +153,7 @@ func TestUnitModuleSigningKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d, _ := m.HTTP(); d.Keys != nil || m.Verifier() != nil {
+	if d, _, _ := m.HTTP(); d.Keys != nil || m.Verifier() != nil {
 		t.Fatalf("keys served without a store: %+v, %v", d.Keys, m.Verifier())
 	}
 	access := accesstest.New(t).API()
@@ -163,7 +165,7 @@ func TestUnitModuleSigningKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, _ := m.HTTP()
+	d, _, _ := m.HTTP()
 	p, ok := d.Keys.Propagator.(signing.EdgePropagator)
 	if d.Keys == nil || d.Keys.Store != access.BundleSigningKeys || !ok || p.Keys != access.BundleSigningKeys ||
 		p.Edges != edges || p.Push != push || p.Log == nil {
@@ -188,7 +190,7 @@ func TestUnitModuleSigning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d, _ := m.HTTP(); d.Bundles.CanSign() {
+	if d, _, _ := m.HTTP(); d.Bundles.CanSign() {
 		t.Fatal("versions sign without keys, repositories and a queue")
 	}
 	if err := m.RegisterWork(nil); !errors.Is(err, kernel.ErrStore) {
@@ -209,7 +211,7 @@ func TestUnitModuleSigning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d, _ := m.HTTP(); !d.Bundles.CanSign() {
+	if d, _, _ := m.HTTP(); !d.Bundles.CanSign() {
 		t.Fatal("versions cannot sign")
 	}
 	if err := m.RegisterWork(queue); err != nil {
@@ -323,7 +325,7 @@ func TestUnitModuleExportsAndImports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d, v := m.HTTP(); d.Exports != nil || d.Imports != nil || v.Imports != nil {
+	if d, v, _ := m.HTTP(); d.Exports != nil || d.Imports != nil || v.Imports != nil {
 		t.Fatal("export or import served without the blob store and directories")
 	}
 	if err := m.RegisterWork(queue); err != nil {
@@ -339,7 +341,7 @@ func TestUnitModuleExportsAndImports(t *testing.T) {
 	if m, err = New(t.Context(), deps); err != nil {
 		t.Fatal(err)
 	}
-	d, v := m.HTTP()
+	d, v, _ := m.HTTP()
 	if d.Exports == nil || d.Exports.Dir != deps.ExportDir || d.Imports == nil || v.Imports == nil ||
 		v.Imports.Dir != deps.ImportDir || v.Imports.Applier == nil {
 		t.Fatalf("served %+v %+v", d.Exports, v.Imports)
@@ -376,7 +378,57 @@ func TestUnitModuleExportsAndImports(t *testing.T) {
 	if m, err = New(t.Context(), deps); err != nil {
 		t.Fatal(err)
 	}
-	if d, v := m.HTTP(); d.Exports == nil || d.Imports != nil || v.Imports != nil {
+	if d, v, _ := m.HTTP(); d.Exports == nil || d.Imports != nil || v.Imports != nil {
 		t.Fatal("import served without receiving")
+	}
+}
+
+// TestUnitModuleAuthority: the module's release bundle v2 authority is
+// built from the access module's services, each field from its own, so the
+// writes of later tickets recheck the credential and the permissions with
+// the services the server authenticates with. A module without them has an
+// authority that refuses to judge a write.
+func TestUnitModuleAuthority(t *testing.T) {
+	authn, authz, projects := &accessapitest.Authenticator{}, &accessapitest.Authorizer{}, &accessapitest.Projects{}
+	m, err := New(t.Context(), Deps{Store: nothingStore{}, Access: accessapi.API{
+		Authenticator: authn, Authorizer: authz, Projects: projects,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := m.authority()
+	if a.Authenticator != accessapi.Authenticator(authn) {
+		t.Errorf("Authenticator = %v, want Deps.Access.Authenticator", a.Authenticator)
+	}
+	if a.Authorizer != accessapi.Authorizer(authz) {
+		t.Errorf("Authorizer = %v, want Deps.Access.Authorizer", a.Authorizer)
+	}
+	if a.Projects != accessapi.Projects(projects) {
+		t.Errorf("Projects = %v, want Deps.Access.Projects", a.Projects)
+	}
+	// The authority judges with those services: the module's answer is the
+	// authorizer's evaluation, here an administrator's and then no one's.
+	k := model.VersionKey{Repository: model.DefaultRepository, Name: "app", Version: "1.0"}
+	ctx := kernel.WithPrincipal(context.Background(), kernel.Principal{Name: "alice"})
+	authz.DecideFunc = func(context.Context, accessapi.Subject, bool) (accessapi.Decider, error) {
+		return &accessapitest.Decider{Admin: true}, nil
+	}
+	if err := a.AllowCurrent(ctx, k, authority.Create); err != nil {
+		t.Errorf("AllowCurrent as an administrator = %v", err)
+	}
+	authz.DecideFunc = nil
+	if err := a.AllowCurrent(ctx, k, authority.Create); !errors.Is(err, kernel.ErrForbidden) {
+		t.Errorf("AllowCurrent with no permission = %v, want forbidden", err)
+	}
+
+	bare, err := New(t.Context(), Deps{Store: nothingStore{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bare.authority(); got != (authority.Authority{}) {
+		t.Errorf("authority without access services = %+v, want none", got)
+	}
+	if err := bare.authority().AllowCurrent(ctx, k, authority.Create); !errors.Is(err, apierror.ErrNotImplemented) {
+		t.Errorf("AllowCurrent without access services = %v, want not implemented", err)
 	}
 }

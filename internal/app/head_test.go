@@ -518,6 +518,8 @@ func TestAccHeadAnswersHandwrittenGets(t *testing.T) {
 		{path: "/evidence/api/v1/subject/libs-local/fixture/get.txt"},
 		{path: "/evidence/api/v1/entity/service/checkout"},
 		{path: "/evidence/api/v1/entity/service/team/checkout"},
+		{path: "/lifecycle/api/v2/promotion/libs-local"},
+		{path: "/lifecycle/api/v2/promotion/libs-local/a/b.txt"},
 	}
 	router, ok := w.h.(chi.Routes)
 	if !ok {

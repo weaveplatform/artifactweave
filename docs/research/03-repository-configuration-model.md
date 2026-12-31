@@ -177,6 +177,33 @@ without one, until release bundles v1 give it its storing behaviour
 [#492](https://github.com/weaveplatform/artifactweave/issues/492)). It does not require the
 provider's key suffix, which no JFrog page states **[I]**.
 
+Release bundles v2 keep their versions in storing repositories of this type
+([decision 0046](decisions/0046-release-bundles-v2-and-lifecycle.md),
+[research 47](47-release-lifecycle.md), "Snapshot and storing repository"):
+`release-bundles-v2`, and `<project>-release-bundles-v2` for a project. A repository is a v2
+storing repository when its package type is `releasebundles` and its key is
+`release-bundles-v2` or ends in `-release-bundles-v2`, compared without case; a repository of
+another package type under such a key is an ordinary repository, and every other
+`releasebundles` repository, `release-bundles` first, behaves as release bundles v1 left it.
+The key does not name the project, since a project key may hold a hyphen: the repository's
+`projectKey` does.
+
+- **Creation.** The server creates the storing repository the first time a Lifecycle
+  operation needs it, not at start: local, `releasebundles`, layout `simple-default`,
+  `xrayIndex` false, and for a project its `projectKey` and the environment `DEV`
+  (Captured for a project's; the global one takes the same settings **[I]**). A repository
+  of that key which a client or Terraform created is used as it is when it is local or
+  federated, `releasebundles` and of the project asked for; any other holder is a conflict
+  **[I]**. Neither key is reserved, so a client may create one, as the provider does.
+- **Client writes.** A v2 storing repository refuses a deploy, a delete, a property change
+  and a copy or move with the 400s captured against `release-bundles-v2`, which differ from
+  v1's answers in `release-bundles`; research 47 lists them and the register there names the
+  requests answered by extension **[I]**. Only a release bundle's own writes and a federated
+  member's changes land.
+- **Reads and removal.** Reads are any local repository's. Neither key is protected:
+  deleting the repository answers 200 and removes its content.
+- **Edge.** On an edge a client's write gets these answers, not the edge's read-only 403.
+
 This project implements `docker`, `oci`, `helm`, `helmoci`, `npm`, `maven`, `gradle`,
 `ivy`, `sbt`, `go`, `pypi`, `nuget`, `terraform`, `terraformbackend` (the state backend,
 [decision 0041](decisions/0041-terraform-backend.md)) and `generic`. Every other type that

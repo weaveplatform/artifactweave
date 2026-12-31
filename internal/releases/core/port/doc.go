@@ -1,6 +1,6 @@
 // Package port declares the releases module's store ports: the bundle
-// store, the distribution store and Store, the part of the metadata store
-// the module uses.
+// store, the distribution store, the four release bundle v2 stores and
+// Store, the part of the metadata store the module uses.
 //
 // # Role
 //
@@ -40,9 +40,18 @@
 //     StageArtifact, StagedArtifacts, WaitingOn, ClearStaging) and their
 //     receipts (Receipt, PutReceipt, DeleteReceipt), keyed by origin and
 //     stream.
-//   - Store: tx.Runner, Bundles, Distribution and Received, and the
-//     platform's Instance and Events, the module event stream the
-//     module's events are staged on (DIST-08).
+//   - The release bundle v2 stores (lifecycle.go, decision 0046):
+//     VersionStore (LockName, Create, Get, GetForUpdate, Update, Delete,
+//     List and Names), VersionFileStore (Add, Replace, List and Containing),
+//     PromotionStore (Create, Get, Update, Delete, List, Latest, AddFiles,
+//     Files, Protecting and ByStage) and DeletedVersionStore (Put, Get, List
+//     and Remove); Window, VersionQuery and PromotionQuery with their
+//     Normalize, DeletedOrder and the Order names. A list returns one
+//     window and the whole list's total.
+//   - Store: tx.Runner, Bundles, Distribution, Received, Versions,
+//     VersionFiles, Promotions and DeletedVersions, and the platform's
+//     Instance and Events, the module event stream the module's events are
+//     staged on (DIST-08).
 //
 // # Invariants
 //
@@ -54,10 +63,19 @@
 //     (model.BundleState.Editable).
 //   - Retention audits outlive the bundle versions they record: Delete keeps
 //     them, and AddAudit takes a bundle that no longer exists.
+//   - A release bundle v2 time has millisecond precision, and a promotion
+//     is addressed by its version and its creation time to the millisecond.
+//     Deleting a version removes its files, promotions and promoted files;
+//     deleting a promotion removes its promoted files and leaves the
+//     version, whose current stage, promotion time and release status no
+//     store derives. A window without a positive limit, an unknown order
+//     and a query without its required fields are kernel.ErrInvalid.
+//   - No v2 store checks a permission; core/authority does.
 //
 // # References
 //
 //   - Decision 0023: docs/research/decisions/0023-release-bundles-and-distribution.md.
+//   - Decision 0046: docs/research/decisions/0046-release-bundles-v2-and-lifecycle.md.
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
 //     ("Persistence" and "Names the migration introduces", which lists
 //     Store).
@@ -83,15 +101,20 @@
 // here in P9d, where Store is declared. P15: List pages by offset
 // newest first and Latest answers a name's newest version, for the
 // version operations (RB-03); ReceiveStore holds what an edge receives
-// (DIST-03, #2095).
+// (DIST-03, #2095). P24: the release bundle v2 stores (FND-02,
+// #2834).
 //
 // # Testing
 //
-// The package declares only ports, so it has no tests of its own. The
+//   - releases_test.go: TestUnitBundlePageNormalize.
+//   - lifecycle_test.go: TestUnitLifecycleQueries (Window.Check, the two
+//     queries' Normalize and DeletedOrder).
+//
+// The ports themselves run in the contract suite (adapters/storetest): the
 // metadata store's Bundles, BundleRetention, BundleExports, Distribution,
-// Staging, StagedArtifacts and Receipts contract subtests run the ports on
-// its in-memory, SQLite and PostgreSQL stores, and compile-time assertions in the in-memory and SQL stores'
-// tests show that both satisfy Store.
+// Staging, StagedArtifacts, Receipts and Lifecycle subtests run them on its
+// in-memory, SQLite and PostgreSQL stores, and compile-time assertions in
+// the in-memory and SQL stores' tests show that both satisfy Store.
 // P18 adds a transaction-scoped name fence and a local source-version
 // existence check for the first-bundle counter.
 package port

@@ -22,6 +22,7 @@ import (
 	eventclient "github.com/weaveplatform/artifactweave/pkg/client/event"
 	evidenceclient "github.com/weaveplatform/artifactweave/pkg/client/evidence"
 	gridclient "github.com/weaveplatform/artifactweave/pkg/client/grid"
+	lifecycleclient "github.com/weaveplatform/artifactweave/pkg/client/lifecycle"
 	onemodelclient "github.com/weaveplatform/artifactweave/pkg/client/onemodel"
 	pfedclient "github.com/weaveplatform/artifactweave/pkg/client/pfed"
 	workerclient "github.com/weaveplatform/artifactweave/pkg/client/worker"
@@ -429,7 +430,7 @@ func typedBodyVariant(name string, called map[string]bool) bool {
 	return false
 }
 
-// flatClients are the generated clients of the nine services the flat
+// flatClients are the generated clients of the ten services the flat
 // test calls, each at its spec's server URL with the administrator's
 // Basic credentials, as newLoggerClient builds one.
 func flatClients(t *testing.T, server *httptest.Server) map[string]any {
@@ -464,6 +465,9 @@ func flatClients(t *testing.T, server *httptest.Server) map[string]any {
 	c9, err := onemodelclient.NewClientWithResponses(server.URL+"/onemodel",
 		onemodelclient.WithHTTPClient(hc), onemodelclient.WithRequestEditorFn(admin))
 	add("onemodel", c9, err)
+	c10, err := lifecycleclient.NewClientWithResponses(server.URL+"/lifecycle",
+		lifecycleclient.WithHTTPClient(hc), lifecycleclient.WithRequestEditorFn(admin))
+	add("lifecycle", c10, err)
 	c5, err := gridclient.NewClientWithResponses(server.URL+"/grid",
 		gridclient.WithHTTPClient(hc), gridclient.WithRequestEditorFn(admin))
 	add("grid", c5, err)

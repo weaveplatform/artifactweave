@@ -135,7 +135,13 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 	// refused too, though it only reads the repository, as 7.x refuses it.
 	if (t.From.Repo.PackageType == repo.ReleaseBundles || t.To.Repo.PackageType == repo.ReleaseBundles) &&
 		!artifactevents.IsBundleWrite(ctx) {
-		return res, fmt.Errorf("%w: %s", ErrInvalidTransfer, ReleaseBundlesTransfer)
+		// A v2 storing repository on either side gives its captured text,
+		// a move out included: it is refused as a transfer, not as a delete.
+		text := ReleaseBundlesTransfer
+		if t.From.Repo.StoresBundlesV2() || t.To.Repo.StoresBundlesV2() {
+			text = StoringTransfer
+		}
+		return res, fmt.Errorf("%w: %s", ErrInvalidTransfer, text)
 	}
 	steps, err := s.plan(ctx, t, &res)
 	if err != nil {

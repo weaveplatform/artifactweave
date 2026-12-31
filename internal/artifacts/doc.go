@@ -141,6 +141,12 @@
 // P37 CLONE-01 (#2395): BundleItemsOver gives the clone command the bundle
 // item adapter over a store and item service it opened itself.
 //
+// P24 FND-03 (#2835) binds ReleaseBundleRepositories
+// (core/repos, storing.go): the storing repositories of
+// release bundles v2, found and, on first use, created through the
+// Repositories binding as the system, in a transaction of the binding's
+// own (decision 0046).
+//
 // P23 FND-03 (#2763) binds EvidenceFiles (bind_evidence_files.go): the
 // evidence module's reads of the files evidence is about and its writes
 // below a repository's .evidence folder, which no client request writes.
@@ -191,6 +197,14 @@
 //     failed to run as the server's fault.
 //   - TestUnitFederatedItems and TestUnitBundleItems: the two item-write
 //     contracts over the module's item service and formats.
+//   - release_bundle_repositories_test.go:
+//     TestAccReleaseBundleRepositoriesEnsure and
+//     TestAccReleaseBundleRepositoriesEnsureConcurrently, over the
+//     in-memory store, SQLite and PostgreSQL: the storing repository
+//     created once with its settings, an unknown project, a key another
+//     kind of repository holds, a federated one used as it is, and first
+//     calls that race; TestUnitEnsureAfterLosingTheCreate, the read a
+//     caller makes after its create met the key.
 //   - bind_evidence_files_test.go: TestAccEvidenceFilesTransaction, over
 //     the in-memory store, SQLite and PostgreSQL, a failed transaction
 //     leaving neither the file nor a blob reference and a second Put

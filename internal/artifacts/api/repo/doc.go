@@ -37,6 +37,10 @@
 //     ValidateStored a NoURLError for a remote whose only fault is a missing
 //     URL; ValidateUpdate returns a CreationOnlyError. All wrap ErrInvalid. A malformed flexible boolean
 //     fails with ErrNotBoolean.
+//   - Storing repositories: StoringRepositoryKey names the release bundle
+//     v2 storing repository of a project, IsStoringRepositoryKey tells such
+//     a key, and Config.StoresBundlesV2 a releasebundles repository under
+//     one (decision 0046).
 //   - Defaults: Defaults fills what Artifactory fills on create, the
 //     package type of a create that sends none included, which it takes
 //     from the legacy enable<Type>Support flags; CreateDefaults adds what
@@ -127,6 +131,7 @@
 //     ValidateStored skips, and the fields only a create may set
 //     (TestUnitValidateUpdate).
 //   - TestUnitDefaults and the per-ecosystem default tests.
+//   - TestUnitStoringRepositoryKey: the storing repositories' keys.
 //   - TestUnitPublic, TestUnitMaskedAndRestoreSecrets and the
 //     TestUnitRelevant family: the views. The two
 //     *MatchesTheDocumentedSample tests compare them with JFrog's documented

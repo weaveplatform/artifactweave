@@ -342,10 +342,10 @@ func TestAccStubsAndEnvelopes(t *testing.T) {
 		},
 		{
 			"lifecycle 501",
-			"POST",
-			"/lifecycle/api/v2/release_bundle",
+			"GET",
+			"/lifecycle/api/v2/release_bundle/names",
 			501,
-			`{"errors":[{"status":501,"message":"Release Lifecycle Management is not supported by artifactweave"}]}`,
+			`{"errors":[{"status":501,"message":"not implemented by artifactweave yet"}]}`,
 		},
 		{
 			"apptrust 501",

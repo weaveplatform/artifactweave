@@ -19,6 +19,7 @@ type Factory func(t *testing.T) port.Store
 func Run(t *testing.T, newStore Factory) {
 	t.Helper()
 	runBundles(t, newStore)
+	runLifecycle(t, newStore)
 	runMaintenance(t, newStore)
 	runReceive(t, newStore)
 	runEvents(t, newStore)

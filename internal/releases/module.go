@@ -22,6 +22,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
@@ -58,6 +59,11 @@ type Deps struct {
 	// bundle view answers 501, as a router built without the module does.
 	// An edge also holds and places received content through it.
 	BundleItems artifactsapi.BundleItems
+	// BundleRepositories finds and creates the storing repositories of
+	// release bundles v2 (decision 0046), the whole of what the module asks
+	// about repositories of its own. No operation reads it yet: RB-02
+	// onwards do.
+	BundleRepositories artifactsapi.ReleaseBundleRepositories
 	// BundleKeys keeps the bundle signing keys. Without it the keys/pgp
 	// operations answer 501.
 	BundleKeys accessapi.BundleSigningKeys
@@ -121,6 +127,17 @@ type Module struct {
 // edges a Distribution permission covers.
 func (m *Module) Authoriser() distribution.Authoriser {
 	return distribution.Authoriser{Permissions: m.deps.Access.DestinationPermissions}
+}
+
+// authority returns the permission checks of release bundles v2 (decision
+// 0046), over the access module's services: the Lifecycle operations of
+// later tickets ask it, the writes inside their transaction.
+func (m *Module) authority() authority.Authority {
+	return authority.Authority{
+		Authenticator: m.deps.Access.Authenticator,
+		Authorizer:    m.deps.Access.Authorizer,
+		Projects:      m.deps.Access.Projects,
+	}
 }
 
 // New constructs the module without reading or writing its dependencies.
@@ -220,8 +237,9 @@ func (m *Module) Bundles() releasesapi.BundleReader { return BundlesOf(m.deps.St
 func (m *Module) API() releasesapi.API { return m.api }
 
 // HTTP returns the module's partial strict servers: the Distribution spec's
-// and the Artifactory spec's release bundle operations.
-func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBundlesAPI) {
+// operations, the Artifactory spec's release bundle operations and the
+// Lifecycle spec's.
+func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBundlesAPI, *releaseshttp.LifecycleAPI) {
 	system := &distribution.System{Store: m.deps.Store, InstanceID: m.deps.InstanceID}
 	security := releaseshttp.Security{
 		Permissions: m.deps.Access.DestinationPermissions,
@@ -246,7 +264,7 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 	if view.View != nil && m.metrics != nil {
 		view.View.Metrics = m.metrics
 	}
-	return dist, view
+	return dist, view, &releaseshttp.LifecycleAPI{}
 }
 
 // exporter is the export service, nil without the blob store, the queue

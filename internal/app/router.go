@@ -99,6 +99,7 @@ import (
 	eventgen "github.com/weaveplatform/artifactweave/internal/platform/gen/event"
 	evidencegen "github.com/weaveplatform/artifactweave/internal/platform/gen/evidence"
 	gridgen "github.com/weaveplatform/artifactweave/internal/platform/gen/grid"
+	lifecyclegen "github.com/weaveplatform/artifactweave/internal/platform/gen/lifecycle"
 	onemodelgen "github.com/weaveplatform/artifactweave/internal/platform/gen/onemodel"
 	"github.com/weaveplatform/artifactweave/internal/platform/gen/operations"
 	peergen "github.com/weaveplatform/artifactweave/internal/platform/gen/peer"
@@ -926,7 +927,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		}
 	}
 	federatedOps, repoServer := federatedAPIs(cfg)
-	distributionOps, releaseBundleOps := releasesAPIs(cfg)
+	distributionOps, releaseBundleOps, lifecycleOps := releasesAPIs(cfg)
 	releaseBundleOps.ManagementBodyLimit = cfg.ManagementBodyLimit
 	serviceTrust, pairServer, statusServer := pairingAPIs(cfg)
 	logger := cfg.Logger
@@ -1156,11 +1157,16 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	// Products artifactweave does not implement. 501 names the product;
 	// Mission Control is a plain 404 because clients treat an absent service
 	// as "not installed" (research 10). Distribution, Workers, federation,
-	// topology (research 16) and Evidence (research 46) are in scope: they
-	// have specs, and every operation is routed individually below,
-	// answering 501 until built, so a path none of them names is a 404.
+	// topology (research 16), Evidence (research 46) and Lifecycle
+	// (research 47) are in scope: they have specs, and every operation is
+	// routed individually below, answering 501 until built, so a path none
+	// of them names is a 404.
 	r.HandleFunc("/xray/*", notSupported("Xray"))
-	r.HandleFunc("/lifecycle/*", notSupported("Release Lifecycle Management"))
+	// Lifecycle answers a path it does not know in plain text (research 47,
+	// "Reads"); the catch-all would answer it in Artifactory's JSON envelope. Every operation's own route is more
+	// specific and wins. A known path sent a method it does not take
+	// reaches this route too, and gets the same answer [I].
+	r.HandleFunc("/lifecycle/*", lifecycleNotFound)
 	r.HandleFunc("/apptrust/*", notSupported("AppTrust"))
 	r.HandleFunc("/mc/*", notFound)
 
@@ -1301,6 +1307,26 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			evidencegen.NewStrictHandlerWithOptions(evidenceAPI(cfg), keyed.evidence(), evidenceOpts),
 			evidencegen.ChiServerOptions{
 				BaseURL:          "/evidence",
+				BaseRouter:       g,
+				ErrorHandlerFunc: middleware.BindingError(http.StatusBadRequest),
+			},
+		)
+		// The two operations a generated route cannot serve, the promotions by
+		// a repository path that spans segments and the multipart import, are
+		// hand-written; registerHandwrittenStubs mounts them until PRO-01 and
+		// DST-05 serve them.
+		lifecycleOpts := lifecyclegen.StrictHTTPServerOptions{
+			RequestErrorHandlerFunc:  middleware.BindingError(http.StatusBadRequest),
+			ResponseErrorHandlerFunc: middleware.BindingError(http.StatusInternalServerError),
+		}
+		lifecyclegen.HandlerWithOptions(
+			lifecyclegen.NewStrictHandlerWithOptions(
+				lifecycleService{LifecycleAPI: lifecycleOps},
+				keyed.lifecycle(),
+				lifecycleOpts,
+			),
+			lifecyclegen.ChiServerOptions{
+				BaseURL:          "/lifecycle",
 				BaseRouter:       g,
 				ErrorHandlerFunc: middleware.BindingError(http.StatusBadRequest),
 			},
@@ -1822,14 +1848,19 @@ func pathPrefix(prefixes ...string) func(path string) bool {
 }
 
 // notSupported answers for JFrog products artifactweave deliberately does not
-// implement (Xray, Lifecycle, AppTrust). 501 with
+// implement (Xray, AppTrust). 501 with
 // a product name tells a Terraform or jf user the feature is absent, not broken
-// (research 10).
+// (research 10). Lifecycle is in scope and has routes of its own.
 func notSupported(product string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		apierror.Write(w, errorProfileFor(r.URL.Path), apierror.NotSupported(product))
 	}
 }
+
+// lifecycleNotFound answers a path below /lifecycle/ that no operation
+// takes: 404 "404 page not found" as text/plain, as captured (research 47,
+// "Reads"). http.NotFound writes exactly that.
+func lifecycleNotFound(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }
 
 // notFound is the catch-all. Under /v2 the OCI code is NAME_UNKNOWN because
 // that is what registry clients expect for an unknown repository.
@@ -1940,9 +1971,12 @@ type eventService struct {
 
 // releasesAPIs returns the releases module's partials, or, without the module,
 // empty ones whose operations answer 501.
-func releasesAPIs(cfg RouterConfig) (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBundlesAPI) {
+func releasesAPIs(
+	cfg RouterConfig,
+) (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBundlesAPI, *releaseshttp.LifecycleAPI) {
 	if cfg.Releases == nil {
-		return &releaseshttp.DistributionAPI{Authorizer: cfg.Access.Authorizer}, &releaseshttp.ReleaseBundlesAPI{}
+		return &releaseshttp.DistributionAPI{Authorizer: cfg.Access.Authorizer},
+			&releaseshttp.ReleaseBundlesAPI{}, &releaseshttp.LifecycleAPI{}
 	}
 	return cfg.Releases.HTTP()
 }
@@ -1959,6 +1993,20 @@ type distributionStubs struct {
 type distributionService struct {
 	*releaseshttp.DistributionAPI
 	distributionStubs
+}
+
+// lifecycleStubs keeps the generated 501 for the Lifecycle operations the
+// releases module does not serve yet; its extra depth lets LifecycleAPI's
+// handlers win promotion.
+type lifecycleStubs struct {
+	lifecyclegen.UnimplementedStrict
+}
+
+// lifecycleService is /lifecycle: the releases module's operations over
+// the stubs.
+type lifecycleService struct {
+	*releaseshttp.LifecycleAPI
+	lifecycleStubs
 }
 
 // workersAPI returns the workers module's partial, or, without the module,
@@ -2328,6 +2376,7 @@ var (
 	_ pfedgen.StrictServerInterface         = pfedService{}
 	_ gridgen.StrictServerInterface         = gridService{}
 	_ evidencegen.StrictServerInterface     = evidencehttp.EvidenceAPI{}
+	_ lifecyclegen.StrictServerInterface    = lifecycleService{}
 	_ onemodelgen.ServerInterface           = onemodel.Gateway{}
 	_ peergen.StrictServerInterface         = peerService{}
 )

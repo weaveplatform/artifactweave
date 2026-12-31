@@ -546,6 +546,14 @@ func (UnimplementedStrict) UpdateGroupMembers(context.Context, UpdateGroupMember
 	return nil, apierror.ErrNotImplemented
 }
 
+func (UnimplementedStrict) GetLifecycle(context.Context, GetLifecycleRequestObject) (GetLifecycleResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) UpdateLifecycle(context.Context, UpdateLifecycleRequestObject) (UpdateLifecycleResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
 func (UnimplementedStrict) GetPermissions(context.Context, GetPermissionsRequestObject) (GetPermissionsResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }
@@ -579,6 +587,30 @@ func (UnimplementedStrict) ReplacePermissionResource(context.Context, ReplacePer
 }
 
 func (UnimplementedStrict) GetProjectsForRole(context.Context, GetProjectsForRoleRequestObject) (GetProjectsForRoleResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) GetLifecycleStages(context.Context, GetLifecycleStagesRequestObject) (GetLifecycleStagesResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) CreateLifecycleStage(context.Context, CreateLifecycleStageRequestObject) (CreateLifecycleStageResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) DeleteLifecycleStage(context.Context, DeleteLifecycleStageRequestObject) (DeleteLifecycleStageResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) GetLifecycleStage(context.Context, GetLifecycleStageRequestObject) (GetLifecycleStageResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) UpdateLifecycleStage(context.Context, UpdateLifecycleStageRequestObject) (UpdateLifecycleStageResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) RenameLifecycleStage(context.Context, RenameLifecycleStageRequestObject) (RenameLifecycleStageResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }
 

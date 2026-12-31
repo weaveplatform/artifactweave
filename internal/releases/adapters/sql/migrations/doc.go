@@ -31,11 +31,17 @@
 //     (TestAccSchemaGolden, on SQLite and PostgreSQL).
 //   - No foreign key leaves the stream (decision 0044, "No cross-module foreign
 //     keys"), so the stream migrates up and down on its own.
-//   - The stream owns 12 tables, which no other stream creates or
+//   - The stream owns 17 tables, which no other stream creates or
 //     references: release_bundles, bundle_artifacts, bundle_audits,
 //     bundle_exports, bundle_keeps, bundle_receipts, bundle_retention_config,
 //     bundle_staged_artifacts, bundle_staged_manifests, distribution_jobs,
-//     distribution_trackers and distribution_maintenance_tokens.
+//     distribution_trackers, distribution_maintenance_tokens and, for release
+//     bundles v2, release_bundle_v2_versions, release_bundle_v2_files,
+//     release_bundle_v2_promotions, release_bundle_v2_promoted_files and
+//     release_bundle_v2_deleted.
+//   - The release bundle v2 tables keep every time as Unix milliseconds in a
+//     column whose name ends _ms, because a promotion is addressed by the
+//     millisecond it was created at; no v2 table references a v1 table.
 //
 // # References
 //
@@ -58,7 +64,8 @@
 //
 // Implemented P9d: the baseline (issue 994). P15: 0002 bundle versions
 // (RB-03), 0005 bundle retention (RET-01) and 0003 bundle receipts, the
-// edge's staging and receipts (DIST-03, #2095).
+// edge's staging and receipts (DIST-03, #2095). P24: 0009 the five release
+// bundle v2 tables (FND-02, #2834).
 //
 // # Testing
 //

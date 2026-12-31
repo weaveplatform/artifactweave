@@ -362,6 +362,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"EvidenceAPI":          "evidence",
 		"Gateway":              "onemodel",
 		"GridAPI":              "grid",
+		"LifecycleAPI":         "lifecycle",
 		"PfedAPI":              "pfed",
 		"AccessFederationAPI":  "access",
 		"DistributionAPI":      "distribution",

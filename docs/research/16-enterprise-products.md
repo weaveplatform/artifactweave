@@ -74,8 +74,8 @@ https://docs.jfrog.com/artifactory/reference/retention-release-bundle-v1-api/llm
 
 With the three trusted-key operations under `/artifactory/api/security/keys/trusted`,
 decision [0023](decisions/0023-release-bundles-and-distribution.md) covers 78: P15 serves
-62 and 16 keep their 501 (the eight v2 operations, the six support-bundle operations
-with `metrics`, and `trigger_xray_scan`).
+62, P18 serves `metrics`, and 15 are retained with their 501 (the eight v2 operations,
+which P24 serves, the six support-bundle operations and `trigger_xray_scan`).
 
 | Group | Paths | Status codes (success first) |
 |---|---|---|
@@ -109,15 +109,16 @@ with `metrics`, and `trigger_xray_scan`).
 ### Clients
 
 - JFrog CLI `jf ds` (`rbc` create, `rbu` update, `rbs` sign, `rbd` distribute, `rbdel`
-  delete) *(command names from the CLI documentation, unverified against 2.126.0)*.
+  delete); P15 proved these commands with `jf` 2.131.0.
 - Terraform: `artifactory_distribution_public_key` (trusted keys at
   `/artifactory/api/security/keys/trusted`, already specified), webhooks for the
   `release_bundle`, `distribution`, `artifactory_release_bundle` and `destination` domains,
   and the `releasebundles` repository type (`artifactory_federated_releasebundles_repository`).
 - Lifecycle/RBv2 and its distribution operations belong to P24; `trigger_xray_scan`
   belongs to P26. They currently return 501, as do the unimplemented v1 Distribution
-  operations ([0023](decisions/0023-release-bundles-and-distribution.md)). Access v2
-  stages/lifecycle routes are absent (404), not part of the Lifecycle prefix stub.
+  operations ([0023](decisions/0023-release-bundles-and-distribution.md)). The Lifecycle
+  operations and the Access v2 stage and lifecycle operations are specified one by one
+  ([0046](decisions/0046-release-bundles-v2-and-lifecycle.md)).
 - An Artifactory Edge takes direct uploads only in its generic `artifactory-edge-uploads`
   repository, keeps its other repositories read-only, allows only Smart Remote
   repositories, and has no replication and no federated repositories

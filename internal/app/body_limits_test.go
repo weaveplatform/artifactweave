@@ -278,7 +278,10 @@ func operationBodyRoutes() map[string]bodyRoute {
 		"LuaRocks stores the multipart file and optional signature in blob storage.",
 	)
 	return map[string]bodyRoute{
-		"POST /artifactory/api/system/configuration":        unsupportedMethod,
+		"POST /artifactory/api/system/configuration": unsupportedMethod,
+		// Hand-written so that the archive stays outside the management limit;
+		// until DST-05 serves it the stub reads nothing.
+		"POST /lifecycle/api/v2/release_bundle/import":      unsupportedMethod,
 		"DELETE /artifactory/api/composer/*":                packageWildcard(unsupportedMethod, "composer", nil),
 		"PUT /artifactory/api/composer/*":                   packageWildcard(unsupportedMethod, "composer", nil),
 		"PATCH /artifactory/api/composer/*":                 packageWildcard(unsupportedMethod, "composer", nil),

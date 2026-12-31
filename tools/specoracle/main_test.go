@@ -400,7 +400,6 @@ func TestUnitSourceCatalogue(t *testing.T) {
 	for _, want := range []wantRoot{
 		{"/xray", []string{"P26", "P27"}},
 		{"/runtime", []string{"P27"}},
-		{"/lifecycle", []string{"P24"}},
 		{"/apptrust", []string{"P25"}},
 		{"/unifiedpolicy", []string{"P25"}},
 		{"/evaluation", []string{"P25"}},

@@ -154,11 +154,19 @@ var roleActions = map[string]struct {
 	"DEPLOY_BUILD":                {api.ResourceBuild, api.ActionWrite},
 	"DELETE_BUILD":                {api.ResourceBuild, api.ActionDelete},
 	"MANAGE_XRAY_MD_BUILD":        {api.ResourceBuild, api.ActionScan},
+	// A release bundle v2 is judged on its storing repository (decision 0046).
+	// Creating is Write, and distributing Execute, the action the permission
+	// model's "distribute" names. MANAGE_XRAY_MD_RELEASE_BUNDLE waits for P26.
+	"READ_RELEASE_BUNDLE":       {api.ResourceReleaseBundle, api.ActionRead},
+	"ANNOTATE_RELEASE_BUNDLE":   {api.ResourceReleaseBundle, api.ActionAnnotate},
+	"CREATE_RELEASE_BUNDLE":     {api.ResourceReleaseBundle, api.ActionWrite},
+	"DISTRIBUTE_RELEASE_BUNDLE": {api.ResourceReleaseBundle, api.ActionExecute},
+	"DELETE_RELEASE_BUNDLE":     {api.ResourceReleaseBundle, api.ActionDelete},
 }
 
 // RoleActions returns what a role's actions grant on one resource type. It is
-// how the permission evaluator reads a role: pipeline, Release Bundle and
-// security actions grant nothing here.
+// how the permission evaluator reads a role: pipeline and security actions,
+// and the Release Bundle action for Xray's data, grant nothing here.
 func RoleActions(actions []string, resource api.ResourceType) api.Actions {
 	var out api.Actions
 	for _, a := range actions {

@@ -106,6 +106,13 @@
 //     by the build's project, name, number and start time. A run the
 //     caller may not read is answered as one that does not exist.
 //     BuildRepository names the repository of a project's documents.
+//   - ReleaseBundleRepositories, with StoringRepositoryKey and
+//     IsStoringRepositoryKey: the storing repositories of release bundles
+//     v2 (decision 0046), release-bundles-v2 and
+//     <project>-release-bundles-v2. Ensure returns a project's, creating it
+//     on first use in a transaction of its own; Find only reads. A key
+//     another kind of repository holds is kernel.ErrConflict, an unknown
+//     project kernel.ErrNotFound.
 //   - BundleItems, with BundlePut: release bundle content placed or removed
 //     by SHA-256, or from given bytes (Content) such as a signed manifest,
 //     for signing and distribution, as an ordinary local change
@@ -189,7 +196,8 @@
 // retains policy interpretation, run state and reporting. ItemFeed and
 // FederatedItems implemented P13 (FED-02, issue #1931). BundleQueries
 // implemented P15 (RB-02, issue #2082) by internal/artifacts's binding over
-// core/search's BundleQuery. BundleItems implemented P15 (RB-04, issue
+// core/search's BundleQuery. ReleaseBundleRepositories implemented P24
+// (FND-03, issue #2835). BundleItems implemented P15 (RB-04, issue
 // #2083); its DeleteFolder by RB-06 (#2089), Hold and Release by
 // DIST-03 (#2095), and PruneFolder by DIST-06 (#2100). EvidenceFiles
 // implemented P23 (FND-03, issue #2763), its LockSubject by EVD-01 (issue

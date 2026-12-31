@@ -1,6 +1,8 @@
 // Package inmem is the in-memory implementation of the releases module's
 // stores: release bundles v1 with their artifacts, keeps, retention audits
-// and exports, and the distribution trackers with their per-peer jobs.
+// and exports, the distribution trackers with their per-peer jobs, and
+// release bundle v2 versions with their files, promotions and deleted
+// versions.
 //
 // # Role
 //
@@ -19,8 +21,9 @@
 //
 // # Outputs
 //
-//   - Store, from New, with Bundles, Distribution and Received, the
-//     platform store's Instance and Events over the same memtx.Store (the
+//   - Store, from New, with Bundles, Distribution and Received, the four
+//     release bundle v2 stores (lifecycle.go: Versions, VersionFiles,
+//     Promotions and DeletedVersions), the platform store's Instance and Events over the same memtx.Store (the
 //     module event stream, DIST-08), and memtx's Tx, AfterCommit and
 //     Close.
 //
@@ -36,10 +39,19 @@
 //     caller's context carries, whichever module's store began it.
 //   - Deleting a bundle deletes its artifacts, keep and export in the same
 //     call, as the SQL tables' cascades do; its retention audits stay.
+//   - The release bundle v2 rows live under their SQL tables' names too
+//     (release_bundle_v2_versions, release_bundle_v2_files,
+//     release_bundle_v2_promotions, release_bundle_v2_promoted_files and
+//     release_bundle_v2_deleted), with times to the millisecond. Deleting a
+//     version deletes its files, promotions and promoted files, and
+//     deleting a promotion its promoted files, as the cascades do. Each list
+//     sorts as the SQL store's ORDER BY of the same name does, and a write
+//     checks for a conflict before it changes a row.
 //
 // # References
 //
 //   - Decision 0023: docs/research/decisions/0023-release-bundles-and-distribution.md.
+//   - Decision 0046: docs/research/decisions/0046-release-bundles-v2-and-lifecycle.md.
 //   - Decision 0015: docs/research/decisions/0015-testing-and-acceptance.md
 //     (the in-memory store is the contract's reference backend).
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
@@ -62,6 +74,7 @@
 // offset List and Latest, DIST-03 (#2095) the receive store (receive.go),
 // and DIST-05 (#2099) caller-drawn tracker ids, friendly ids and
 // JobByStream.
+// P24: the release bundle v2 stores (FND-02, #2834).
 //
 // # Testing
 //

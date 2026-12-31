@@ -1,0 +1,13 @@
+openapi: 3.1.0
+info:
+  title: Release Lifecycle Management REST API
+  version: 0.1.0
+  description: >-
+    The release bundle v2 surface: immutable signed versions, their promotion through the stages of a
+    lifecycle, distribution, export and import, served under /lifecycle.
+servers:
+  - url: /lifecycle
+    description: The Lifecycle service prefix on the single listener.
+tags:
+  - name: handwritten
+    description: Marker tag. Operations with this tag are implemented by hand and excluded from generation.

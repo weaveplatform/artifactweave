@@ -64,7 +64,7 @@ func metricsModule(t *testing.T, st Store) *Module {
 
 func releaseMetricsScrape(t *testing.T, m *Module) observetest.Families {
 	t.Helper()
-	d, _ := m.HTTP()
+	d, _, _ := m.HTTP()
 	ctx := api.WithCaller(t.Context(), kernel.Principal{Name: "test-admin", Admin: true}, &accessapitest.Decider{Admin: true})
 	response, err := d.GetOpenMetricsForDistribution(ctx, distributiongen.GetOpenMetricsForDistributionRequestObject{})
 	if err != nil {

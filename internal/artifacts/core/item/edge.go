@@ -27,14 +27,17 @@ func EdgeRefusal(c repo.Config) *format.RejectionError {
 // edgeExempt are the system repositories whose writes the server makes or
 // gates itself: build info, which builds keep writing under DV-212, and the
 // release bundles repository, whose format refuses client writes with its
-// own answer and admits signing's and distribution's.
+// own answer and admits signing's and distribution's. The release bundle
+// v2 storing repositories are exempt for the same reason, by package type
+// and key (repo.Config.StoresBundlesV2), since each project has its own.
 var edgeExempt = []string{accessapi.BuildInfoRepository, accessapi.ReleaseBundlesRepository}
 
 // EdgeGate refuses, on an edge (Service.EdgeRole), a client's write into c
 // before any content is stored or transaction opened: c is a local or
 // federated repository other than artifactory-edge-uploads and the system
-// repositories, and ctx carries neither the bundle-write marker (content
-// distribution places, into any repository a bundle names) nor a federated
+// repositories, the release bundle v2 storing repositories among them, and
+// ctx carries neither the bundle-write marker (content distribution
+// places, into any repository a bundle names) nor a federated
 // member's change. A remote cache's writes (cached) pass: they are a Smart
 // Remote's, since an edge refuses every other remote at use.
 func (s *Service) EdgeGate(ctx context.Context, c repo.Config, cached bool) error {
@@ -42,6 +45,7 @@ func (s *Service) EdgeGate(ctx context.Context, c repo.Config, cached bool) erro
 	case !s.EdgeRole || cached,
 		c.Class != repo.Local && c.Class != repo.Federated,
 		c.Key == artapi.EdgeUploadsRepository,
+		c.StoresBundlesV2(),
 		artifactevents.IsBundleWrite(ctx), artifactevents.IsRemote(ctx):
 		return nil
 	}

@@ -31,6 +31,9 @@
 // # Outputs
 //
 //   - NewRepositories: the artifacts module's Repositories.
+//   - NewReleaseBundleRepositories: the storing repositories of release
+//     bundles v2, found and, on first use, created over the Repositories
+//     (storing.go).
 //   - NewRepositoryLifetimes: secret-free persistent incarnation reads. Callers
 //     hold the shared project guard and authorize before reading a lifetime.
 //   - A configuration prepared and checked for a write (PrepareCreate,
@@ -101,7 +104,8 @@
 // BEFORE_REPO_* workers outside the change's transaction, ChangePayload
 // and ChangeAttributes (gate.go, changes.go); and Create, Update and
 // Remove stage repository.created, .updated and .deleted in their
-// transaction for every caller.
+// transaction for every caller. P24 FND-03 (#2835) adds the storing
+// repositories of release bundles v2.
 //
 // # Testing
 //
@@ -123,4 +127,6 @@
 //     a change or outside GateWrites.
 //   - events_test.go: the repository events Create, Update and Remove
 //     stage, and none for a rolled-back change, on every store.
+//   - ../../release_bundle_repositories_test.go: the storing repositories, over
+//     the assembled module on every store.
 package repos
