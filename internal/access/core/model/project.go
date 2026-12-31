@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 )
 
 // ErrInvalidProjectKey reports a project key outside the documented pattern.
@@ -85,11 +87,49 @@ type Role struct {
 // role's cannot.
 func (r Role) Editable() bool { return r.Type == RoleCustom || r.Type == RoleCustomGlobal }
 
-// Environment is a deployment stage repositories are assigned to. ProjectKey
-// is empty for global environments.
+// Environment is a deployment stage repositories are assigned to, and the
+// lifecycle stage of the same name (P24 ruling R8). ProjectKey is empty for
+// global environments. DEV and PROD are never stored (accessapi.BuiltinEnvironments).
 type Environment struct {
 	ProjectKey string
 	Name       string
+	// Category is what the stage is for. An empty one is stored as promote,
+	// so a writer that knows names alone, such as identity federation, stores
+	// what JFrog gives a stage created without a category.
+	Category accessapi.StageCategory
+	// Created and Modified are the stage's times, stored to the millisecond.
+	// Zero is an unknown time: the row is older than the columns, or its
+	// writer knew the name alone.
+	Created, Modified time.Time
+}
+
+// Stored returns e as every store keeps it: with a category, and with times
+// in UTC to the millisecond.
+func (e Environment) Stored() Environment {
+	if e.Category == "" {
+		e.Category = accessapi.StagePromote
+	}
+	e.Created, e.Modified = stageTime(e.Created), stageTime(e.Modified)
+	return e
+}
+
+// Changed returns e modified at now, and at least one millisecond after its
+// last change: a client compares the modified times of two answers to tell
+// whether a stage changed, and two writes can share a millisecond.
+func (e Environment) Changed(now time.Time) Environment {
+	next := stageTime(now)
+	if !e.Modified.IsZero() && !next.After(e.Modified) {
+		next = stageTime(e.Modified).Add(time.Millisecond)
+	}
+	e.Modified = next
+	return e
+}
+
+func stageTime(t time.Time) time.Time {
+	if t.IsZero() {
+		return time.Time{}
+	}
+	return t.UTC().Truncate(time.Millisecond)
 }
 
 // PrincipalType distinguishes users from groups in memberships and grants.

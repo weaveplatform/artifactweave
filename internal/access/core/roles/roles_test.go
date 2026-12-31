@@ -108,6 +108,15 @@ func TestUnitEnvironments(t *testing.T) {
 		t.Fatalf("named by a role: %v", err)
 	}
 	must(t, s.UpdateRole(ctx, "ci", model.Role{Name: "ci", Type: model.RoleCustomGlobal}))
+	// So does a project's role, which may name a global environment.
+	must(t, db.Projects().PutRole(ctx, model.Role{
+		ProjectKey: "p", Name: "tester", Type: model.RoleCustom, Environments: []string{"STAGE"},
+	}))
+	var used *roles.InUseError
+	if err := s.DeleteEnvironment(ctx, "STAGE"); !errors.As(err, &used) || used.Role != "tester" {
+		t.Fatalf("named by a project's role: %v", err)
+	}
+	must(t, db.Projects().DeleteRole(ctx, "p", "tester"))
 	must(t, s.DeleteEnvironment(ctx, "stage"))
 	if envs, _ := s.Environments(ctx); len(envs) != 2 {
 		t.Fatalf("after delete %v", envs)

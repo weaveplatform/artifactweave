@@ -694,6 +694,9 @@ sequence distribution_trackers.distribution_trackers_id_seq AS bigint START WITH
 table environments
 column environments.name text COLLATE "C" NOT NULL
 column environments.project_key text COLLATE "C" NOT NULL DEFAULT ''::text
+column environments.category text NOT NULL DEFAULT 'promote'::text
+column environments.created_ms bigint NOT NULL DEFAULT 0
+column environments.modified_ms bigint NOT NULL DEFAULT 0
 constraint environments.environments_pkey PRIMARY KEY (name)
 index environments.environments_pkey CREATE UNIQUE INDEX environments_pkey ON environments USING btree (name)
 index environments.environments_project CREATE INDEX environments_project ON environments USING btree (project_key, name)
@@ -958,6 +961,18 @@ column leases.acquired_at bigint
 column leases.expires_at bigint NOT NULL
 constraint leases.leases_pkey PRIMARY KEY (name)
 index leases.leases_pkey CREATE UNIQUE INDEX leases_pkey ON leases USING btree (name)
+table lifecycle_stages
+column lifecycle_stages.project_key text COLLATE "C" NOT NULL
+column lifecycle_stages.position integer NOT NULL
+column lifecycle_stages.stage text COLLATE "C" NOT NULL
+constraint lifecycle_stages.lifecycle_stages_pkey PRIMARY KEY (project_key, "position")
+index lifecycle_stages.lifecycle_stages_once CREATE UNIQUE INDEX lifecycle_stages_once ON lifecycle_stages USING btree (project_key, stage)
+index lifecycle_stages.lifecycle_stages_pkey CREATE UNIQUE INDEX lifecycle_stages_pkey ON lifecycle_stages USING btree (project_key, "position")
+index lifecycle_stages.lifecycle_stages_stage CREATE INDEX lifecycle_stages_stage ON lifecycle_stages USING btree (stage)
+table lifecycles
+column lifecycles.project_key text COLLATE "C" NOT NULL
+constraint lifecycles.lifecycles_pkey PRIMARY KEY (project_key)
+index lifecycles.lifecycles_pkey CREATE UNIQUE INDEX lifecycles_pkey ON lifecycles USING btree (project_key)
 table npm_externals
 column npm_externals.virtual_key text COLLATE "C" NOT NULL
 column npm_externals.name text COLLATE "C" NOT NULL

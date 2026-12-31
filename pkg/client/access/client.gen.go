@@ -574,7 +574,7 @@ type AwsIamRoleAssignment struct {
 
 // CreateStageRequest A new stage. The members a stage answer carries beside these are accepted and ignored, so a stage read back can be sent as it is.
 type CreateStageRequest struct {
-	// Category Optional within this object. The stage's category. Defaults to `promote`. `code` is refused with 400.
+	// Category Optional within this object. The stage's category. Defaults to `promote`. `code` and `release` are refused with 400.
 	Category *StageCategory `json:"category,omitempty"`
 
 	// Created Optional within this object. Ignored; set by the server.
@@ -583,7 +583,7 @@ type CreateStageRequest struct {
 	// Modified Optional within this object. Ignored; set by the server.
 	Modified *int64 `json:"modified,omitempty"`
 
-	// Name Required within this object. The stage's name: it starts with a letter and holds letters, digits and `-`. A project stage's name starts with `<project key>-`.
+	// Name Required within this object. The stage's name: it starts with a letter and holds letters, digits and `-`, 32 characters at most. A project stage's name starts with `<project key>-`.
 	Name string `json:"name"`
 
 	// ProjectKey Optional within this object. The project the stage belongs to. A global stage when omitted.
@@ -2295,7 +2295,7 @@ type Stage struct {
 	UsedInLifecycles *[]string `json:"used_in_lifecycles,omitempty"`
 }
 
-// StageCategory What a stage is for: `promote` for a step before release, `release` for the release stage. `none` and `code` are not enabled.
+// StageCategory What a stage is for: `promote` for a step before release, `release` for the release stage, which is `PROD` alone, and `none` for a stage no lifecycle promotes through. `code` is not enabled.
 type StageCategory string
 
 // StageScope Whether a stage is `global` or belongs to a `project`.
@@ -2432,7 +2432,7 @@ type TokenSpec struct {
 	UsernamePattern *string `json:"username_pattern,omitempty"`
 }
 
-// UpdateLifecycleRequest The stages a lifecycle promotes through. The members a lifecycle answer carries beside `promote_stages` are accepted and ignored.
+// UpdateLifecycleRequest The stages a lifecycle promotes through. The members a lifecycle answer carries beside `promote_stages` are accepted; `categories` and `project_key` are ignored.
 type UpdateLifecycleRequest struct {
 	// Categories Optional within this object. Ignored; `promote_stages` gives the order.
 	Categories *[]LifecycleCategory `json:"categories,omitempty"`
@@ -2440,16 +2440,16 @@ type UpdateLifecycleRequest struct {
 	// ProjectKey Optional within this object. Ignored; the `project_key` query parameter names the project.
 	ProjectKey *string `json:"project_key,omitempty"`
 
-	// PromoteStages Optional within this object. The names of the `promote` stages, in promotion order, each once. The release stage is not listed.
+	// PromoteStages Optional within this object. The names of the `promote` stages, in promotion order, each once. The release stage is not listed. An empty list leaves the release stage alone; a request without the member is refused with 400.
 	PromoteStages *[]string `json:"promote_stages,omitempty"`
 
-	// ReleaseStage Optional within this object. Ignored; the release stage is `PROD`.
+	// ReleaseStage Optional within this object. `PROD` when it is given; another stage is refused with 400.
 	ReleaseStage *string `json:"release_stage,omitempty"`
 }
 
 // UpdateStageRequest The members of a stage to change.
 type UpdateStageRequest struct {
-	// Category Optional within this object. The stage's new category.
+	// Category Optional within this object. The stage's new category. `code` and `release` are refused with 400. Without it nothing changes.
 	Category *StageCategory `json:"category,omitempty"`
 
 	// Name Optional within this object. The stage's name; it must equal the name in the path. The rename operation changes a name.
@@ -5393,14 +5393,14 @@ type ClientInterface interface {
 
 	// GetLifecycle Get a lifecycle
 	//
-	// Returns the global lifecycle, or with `project_key` that project's. Not implemented; answers 501.
+	// Returns the global lifecycle, or with `project_key` that project's. One never set is `DEV`, then `PROD`. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Corresponds with GET /api/v2/lifecycle (the `GetLifecycle` operationId).
 	GetLifecycle(ctx context.Context, params *GetLifecycleParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateLifecycleWithBody Set the promote stages of a lifecycle
 	//
-	// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+	// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. The global lifecycle takes global stages only, and a stage in a lifecycle can no longer be renamed, deleted or given another category. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5409,7 +5409,7 @@ type ClientInterface interface {
 
 	// UpdateLifecycle Set the promote stages of a lifecycle
 	//
-	// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+	// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. The global lifecycle takes global stages only, and a stage in a lifecycle can no longer be renamed, deleted or given another category. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5514,14 +5514,14 @@ type ClientInterface interface {
 
 	// GetLifecycleStages List stages
 	//
-	// Lists the global stages, and with `project_key` that project's stages as well. Not implemented; answers 501.
+	// Lists the global stages, `DEV` and `PROD` first, and with `project_key` that project's stages after them. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Corresponds with GET /api/v2/stages (the `GetLifecycleStages` operationId).
 	GetLifecycleStages(ctx context.Context, params *GetLifecycleStagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateLifecycleStageWithBody Create a stage
 	//
-	// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+	// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5530,7 +5530,7 @@ type ClientInterface interface {
 
 	// CreateLifecycleStage Create a stage
 	//
-	// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+	// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5539,21 +5539,21 @@ type ClientInterface interface {
 
 	// DeleteLifecycleStage Delete a stage
 	//
-	// Deletes a stage that no lifecycle uses. Not implemented; answers 501.
+	// Deletes a stage that no repository, no role and no lifecycle names. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Corresponds with DELETE /api/v2/stages/{stageName} (the `DeleteLifecycleStage` operationId).
 	DeleteLifecycleStage(ctx context.Context, stageName StageName, params *DeleteLifecycleStageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetLifecycleStage Get a stage
 	//
-	// Returns one stage. A project's stage is found only with its `project_key`. Not implemented; answers 501.
+	// Returns one stage. A project's stage is found only with its `project_key`, a global one with or without. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Corresponds with GET /api/v2/stages/{stageName} (the `GetLifecycleStage` operationId).
 	GetLifecycleStage(ctx context.Context, stageName StageName, params *GetLifecycleStageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateLifecycleStageWithBody Update a stage
 	//
-	// Changes a stage's category and returns the stage. Not implemented; answers 501.
+	// Changes a stage's category and returns the stage. `DEV` and `PROD` are built in and cannot be changed. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5562,7 +5562,7 @@ type ClientInterface interface {
 
 	// UpdateLifecycleStage Update a stage
 	//
-	// Changes a stage's category and returns the stage. Not implemented; answers 501.
+	// Changes a stage's category and returns the stage. `DEV` and `PROD` are built in and cannot be changed. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5571,7 +5571,7 @@ type ClientInterface interface {
 
 	// RenameLifecycleStageWithBody Rename a stage
 	//
-	// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+	// Gives a stage a new name, which the repositories and roles that name it take too, and returns the name. `DEV` and `PROD` are built in and cannot be renamed. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5580,7 +5580,7 @@ type ClientInterface interface {
 
 	// RenameLifecycleStage Rename a stage
 	//
-	// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+	// Gives a stage a new name, which the repositories and roles that name it take too, and returns the name. `DEV` and `PROD` are built in and cannot be renamed. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9144,7 +9144,7 @@ func (c *Client) UpdateGroupMembers(ctx context.Context, name GroupName, body Up
 
 // GetLifecycle Get a lifecycle
 //
-// Returns the global lifecycle, or with `project_key` that project's. Not implemented; answers 501.
+// Returns the global lifecycle, or with `project_key` that project's. One never set is `DEV`, then `PROD`. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Corresponds with GET /api/v2/lifecycle (the `GetLifecycle` operationId).
 func (c *Client) GetLifecycle(ctx context.Context, params *GetLifecycleParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9161,7 +9161,7 @@ func (c *Client) GetLifecycle(ctx context.Context, params *GetLifecycleParams, r
 
 // UpdateLifecycleWithBody Set the promote stages of a lifecycle
 //
-// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. The global lifecycle takes global stages only, and a stage in a lifecycle can no longer be renamed, deleted or given another category. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9180,7 +9180,7 @@ func (c *Client) UpdateLifecycleWithBody(ctx context.Context, params *UpdateLife
 
 // UpdateLifecycle Set the promote stages of a lifecycle
 //
-// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. The global lifecycle takes global stages only, and a stage in a lifecycle can no longer be renamed, deleted or given another category. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9415,7 +9415,7 @@ func (c *Client) GetProjectsForRole(ctx context.Context, params *GetProjectsForR
 
 // GetLifecycleStages List stages
 //
-// Lists the global stages, and with `project_key` that project's stages as well. Not implemented; answers 501.
+// Lists the global stages, `DEV` and `PROD` first, and with `project_key` that project's stages after them. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Corresponds with GET /api/v2/stages (the `GetLifecycleStages` operationId).
 func (c *Client) GetLifecycleStages(ctx context.Context, params *GetLifecycleStagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9432,7 +9432,7 @@ func (c *Client) GetLifecycleStages(ctx context.Context, params *GetLifecycleSta
 
 // CreateLifecycleStageWithBody Create a stage
 //
-// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9451,7 +9451,7 @@ func (c *Client) CreateLifecycleStageWithBody(ctx context.Context, contentType s
 
 // CreateLifecycleStage Create a stage
 //
-// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9470,7 +9470,7 @@ func (c *Client) CreateLifecycleStage(ctx context.Context, body CreateLifecycleS
 
 // DeleteLifecycleStage Delete a stage
 //
-// Deletes a stage that no lifecycle uses. Not implemented; answers 501.
+// Deletes a stage that no repository, no role and no lifecycle names. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Corresponds with DELETE /api/v2/stages/{stageName} (the `DeleteLifecycleStage` operationId).
 func (c *Client) DeleteLifecycleStage(ctx context.Context, stageName StageName, params *DeleteLifecycleStageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9487,7 +9487,7 @@ func (c *Client) DeleteLifecycleStage(ctx context.Context, stageName StageName, 
 
 // GetLifecycleStage Get a stage
 //
-// Returns one stage. A project's stage is found only with its `project_key`. Not implemented; answers 501.
+// Returns one stage. A project's stage is found only with its `project_key`, a global one with or without. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Corresponds with GET /api/v2/stages/{stageName} (the `GetLifecycleStage` operationId).
 func (c *Client) GetLifecycleStage(ctx context.Context, stageName StageName, params *GetLifecycleStageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9504,7 +9504,7 @@ func (c *Client) GetLifecycleStage(ctx context.Context, stageName StageName, par
 
 // UpdateLifecycleStageWithBody Update a stage
 //
-// Changes a stage's category and returns the stage. Not implemented; answers 501.
+// Changes a stage's category and returns the stage. `DEV` and `PROD` are built in and cannot be changed. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9523,7 +9523,7 @@ func (c *Client) UpdateLifecycleStageWithBody(ctx context.Context, stageName Sta
 
 // UpdateLifecycleStage Update a stage
 //
-// Changes a stage's category and returns the stage. Not implemented; answers 501.
+// Changes a stage's category and returns the stage. `DEV` and `PROD` are built in and cannot be changed. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9542,7 +9542,7 @@ func (c *Client) UpdateLifecycleStage(ctx context.Context, stageName StageName, 
 
 // RenameLifecycleStageWithBody Rename a stage
 //
-// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+// Gives a stage a new name, which the repositories and roles that name it take too, and returns the name. `DEV` and `PROD` are built in and cannot be renamed. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9561,7 +9561,7 @@ func (c *Client) RenameLifecycleStageWithBody(ctx context.Context, stageName Sta
 
 // RenameLifecycleStage Rename a stage
 //
-// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+// Gives a stage a new name, which the repositories and roles that name it take too, and returns the name. `DEV` and `PROD` are built in and cannot be renamed. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18651,7 +18651,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetLifecycleWithResponse Get a lifecycle
 	//
-	// Returns the global lifecycle, or with `project_key` that project's. Not implemented; answers 501.
+	// Returns the global lifecycle, or with `project_key` that project's. One never set is `DEV`, then `PROD`. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -18660,7 +18660,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateLifecycleWithBodyWithResponse Set the promote stages of a lifecycle
 	//
-	// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+	// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. The global lifecycle takes global stages only, and a stage in a lifecycle can no longer be renamed, deleted or given another category. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18669,7 +18669,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateLifecycleWithResponse Set the promote stages of a lifecycle
 	//
-	// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+	// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. The global lifecycle takes global stages only, and a stage in a lifecycle can no longer be renamed, deleted or given another category. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18786,7 +18786,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetLifecycleStagesWithResponse List stages
 	//
-	// Lists the global stages, and with `project_key` that project's stages as well. Not implemented; answers 501.
+	// Lists the global stages, `DEV` and `PROD` first, and with `project_key` that project's stages after them. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -18795,7 +18795,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateLifecycleStageWithBodyWithResponse Create a stage
 	//
-	// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+	// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18804,7 +18804,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateLifecycleStageWithResponse Create a stage
 	//
-	// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+	// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18813,7 +18813,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteLifecycleStageWithResponse Delete a stage
 	//
-	// Deletes a stage that no lifecycle uses. Not implemented; answers 501.
+	// Deletes a stage that no repository, no role and no lifecycle names. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -18822,7 +18822,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetLifecycleStageWithResponse Get a stage
 	//
-	// Returns one stage. A project's stage is found only with its `project_key`. Not implemented; answers 501.
+	// Returns one stage. A project's stage is found only with its `project_key`, a global one with or without. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -18831,7 +18831,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateLifecycleStageWithBodyWithResponse Update a stage
 	//
-	// Changes a stage's category and returns the stage. Not implemented; answers 501.
+	// Changes a stage's category and returns the stage. `DEV` and `PROD` are built in and cannot be changed. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18840,7 +18840,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateLifecycleStageWithResponse Update a stage
 	//
-	// Changes a stage's category and returns the stage. Not implemented; answers 501.
+	// Changes a stage's category and returns the stage. `DEV` and `PROD` are built in and cannot be changed. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18849,7 +18849,7 @@ type ClientWithResponsesInterface interface {
 
 	// RenameLifecycleStageWithBodyWithResponse Rename a stage
 	//
-	// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+	// Gives a stage a new name, which the repositories and roles that name it take too, and returns the name. `DEV` and `PROD` are built in and cannot be renamed. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18858,7 +18858,7 @@ type ClientWithResponsesInterface interface {
 
 	// RenameLifecycleStageWithResponse Rename a stage
 	//
-	// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+	// Gives a stage a new name, which the repositories and roles that name it take too, and returns the name. `DEV` and `PROD` are built in and cannot be renamed. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -31469,8 +31469,6 @@ type GetLifecycleResponse struct {
 	JSON200 *Lifecycle
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -31487,11 +31485,6 @@ func (r GetLifecycleResponse) GetJSON200() *Lifecycle {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetLifecycleResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetLifecycleResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -31549,8 +31542,6 @@ type UpdateLifecycleResponse struct {
 	JSON200 *Lifecycle
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -31567,11 +31558,6 @@ func (r UpdateLifecycleResponse) GetJSON200() *Lifecycle {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r UpdateLifecycleResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r UpdateLifecycleResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -32541,8 +32527,6 @@ type GetLifecycleStagesResponse struct {
 	JSON200 *[]Stage
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -32559,11 +32543,6 @@ func (r GetLifecycleStagesResponse) GetJSON200() *[]Stage {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetLifecycleStagesResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetLifecycleStagesResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -32621,8 +32600,6 @@ type CreateLifecycleStageResponse struct {
 	JSON201 *Stage
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -32639,11 +32616,6 @@ func (r CreateLifecycleStageResponse) GetJSON201() *Stage {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CreateLifecycleStageResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r CreateLifecycleStageResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -32699,8 +32671,6 @@ type DeleteLifecycleStageResponse struct {
 	HTTPResponse *http.Response
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -32712,11 +32682,6 @@ type DeleteLifecycleStageResponse struct {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r DeleteLifecycleStageResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r DeleteLifecycleStageResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -32774,8 +32739,6 @@ type GetLifecycleStageResponse struct {
 	JSON200 *Stage
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -32792,11 +32755,6 @@ func (r GetLifecycleStageResponse) GetJSON200() *Stage {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetLifecycleStageResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetLifecycleStageResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -32854,8 +32812,6 @@ type UpdateLifecycleStageResponse struct {
 	JSON200 *Stage
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -32872,11 +32828,6 @@ func (r UpdateLifecycleStageResponse) GetJSON200() *Stage {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r UpdateLifecycleStageResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r UpdateLifecycleStageResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -32934,8 +32885,6 @@ type RenameLifecycleStageResponse struct {
 	JSON200 *RenamedStage
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -32952,11 +32901,6 @@ func (r RenameLifecycleStageResponse) GetJSON200() *RenamedStage {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r RenameLifecycleStageResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r RenameLifecycleStageResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -36849,7 +36793,7 @@ func (c *ClientWithResponses) UpdateGroupMembersWithResponse(ctx context.Context
 
 // GetLifecycleWithResponse Get a lifecycle
 //
-// Returns the global lifecycle, or with `project_key` that project's. Not implemented; answers 501.
+// Returns the global lifecycle, or with `project_key` that project's. One never set is `DEV`, then `PROD`. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -36864,7 +36808,7 @@ func (c *ClientWithResponses) GetLifecycleWithResponse(ctx context.Context, para
 
 // UpdateLifecycleWithBodyWithResponse Set the promote stages of a lifecycle
 //
-// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. The global lifecycle takes global stages only, and a stage in a lifecycle can no longer be renamed, deleted or given another category. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -36879,7 +36823,7 @@ func (c *ClientWithResponses) UpdateLifecycleWithBodyWithResponse(ctx context.Co
 
 // UpdateLifecycleWithResponse Set the promote stages of a lifecycle
 //
-// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.
+// Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. The global lifecycle takes global stages only, and a stage in a lifecycle can no longer be renamed, deleted or given another category. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37074,7 +37018,7 @@ func (c *ClientWithResponses) GetProjectsForRoleWithResponse(ctx context.Context
 
 // GetLifecycleStagesWithResponse List stages
 //
-// Lists the global stages, and with `project_key` that project's stages as well. Not implemented; answers 501.
+// Lists the global stages, `DEV` and `PROD` first, and with `project_key` that project's stages after them. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -37089,7 +37033,7 @@ func (c *ClientWithResponses) GetLifecycleStagesWithResponse(ctx context.Context
 
 // CreateLifecycleStageWithBodyWithResponse Create a stage
 //
-// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37104,7 +37048,7 @@ func (c *ClientWithResponses) CreateLifecycleStageWithBodyWithResponse(ctx conte
 
 // CreateLifecycleStageWithResponse Create a stage
 //
-// Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.
+// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37119,7 +37063,7 @@ func (c *ClientWithResponses) CreateLifecycleStageWithResponse(ctx context.Conte
 
 // DeleteLifecycleStageWithResponse Delete a stage
 //
-// Deletes a stage that no lifecycle uses. Not implemented; answers 501.
+// Deletes a stage that no repository, no role and no lifecycle names. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -37134,7 +37078,7 @@ func (c *ClientWithResponses) DeleteLifecycleStageWithResponse(ctx context.Conte
 
 // GetLifecycleStageWithResponse Get a stage
 //
-// Returns one stage. A project's stage is found only with its `project_key`. Not implemented; answers 501.
+// Returns one stage. A project's stage is found only with its `project_key`, a global one with or without. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -37149,7 +37093,7 @@ func (c *ClientWithResponses) GetLifecycleStageWithResponse(ctx context.Context,
 
 // UpdateLifecycleStageWithBodyWithResponse Update a stage
 //
-// Changes a stage's category and returns the stage. Not implemented; answers 501.
+// Changes a stage's category and returns the stage. `DEV` and `PROD` are built in and cannot be changed. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37164,7 +37108,7 @@ func (c *ClientWithResponses) UpdateLifecycleStageWithBodyWithResponse(ctx conte
 
 // UpdateLifecycleStageWithResponse Update a stage
 //
-// Changes a stage's category and returns the stage. Not implemented; answers 501.
+// Changes a stage's category and returns the stage. `DEV` and `PROD` are built in and cannot be changed. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37179,7 +37123,7 @@ func (c *ClientWithResponses) UpdateLifecycleStageWithResponse(ctx context.Conte
 
 // RenameLifecycleStageWithBodyWithResponse Rename a stage
 //
-// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+// Gives a stage a new name, which the repositories and roles that name it take too, and returns the name. `DEV` and `PROD` are built in and cannot be renamed. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37194,7 +37138,7 @@ func (c *ClientWithResponses) RenameLifecycleStageWithBodyWithResponse(ctx conte
 
 // RenameLifecycleStageWithResponse Rename a stage
 //
-// Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.
+// Gives a stage a new name, which the repositories and roles that name it take too, and returns the name. `DEV` and `PROD` are built in and cannot be renamed. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -52424,13 +52368,6 @@ func ParseGetLifecycleResponse(rsp *http.Response) (*GetLifecycleResponse, error
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -52533,13 +52470,6 @@ func ParseUpdateLifecycleResponse(rsp *http.Response) (*UpdateLifecycleResponse,
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -53712,13 +53642,6 @@ func ParseGetLifecycleStagesResponse(rsp *http.Response) (*GetLifecycleStagesRes
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -53825,13 +53748,6 @@ func ParseCreateLifecycleStageResponse(rsp *http.Response) (*CreateLifecycleStag
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -53912,6 +53828,9 @@ func ParseDeleteLifecycleStageResponse(rsp *http.Response) (*DeleteLifecycleStag
 	case rsp.StatusCode == 204:
 		break // No content-type
 
+	case rsp.StatusCode == 400:
+		break // No content-type
+
 	case rsp.StatusCode == 401:
 		break // No content-type
 
@@ -53930,13 +53849,6 @@ func ParseDeleteLifecycleStageResponse(rsp *http.Response) (*DeleteLifecycleStag
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -54037,13 +53949,6 @@ func ParseGetLifecycleStageResponse(rsp *http.Response) (*GetLifecycleStageRespo
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -54151,13 +54056,6 @@ func ParseUpdateLifecycleStageResponse(rsp *http.Response) (*UpdateLifecycleStag
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -54263,13 +54161,6 @@ func ParseRenameLifecycleStageResponse(rsp *http.Response) (*RenameLifecycleStag
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -76,6 +78,19 @@ func (s Service) environmentNameAvailable(ctx context.Context, name string) erro
 	return nil
 }
 
+// inLifecycle refuses a change to an environment that its project's lifecycle
+// promotes through.
+func (s Service) inLifecycle(ctx context.Context, name string) error {
+	naming, err := s.Store.Projects().LifecyclesNaming(ctx, name)
+	if err != nil {
+		return fmt.Errorf("project: check environment lifecycle: %w", err)
+	}
+	if len(naming) > 0 {
+		return &InLifecycleError{Environment: name}
+	}
+	return nil
+}
+
 // CreateEnvironment stores the fully prefixed name sent by the native project
 // provider. The prefix participates in the documented 32-character name bound.
 func (s Service) CreateEnvironment(ctx context.Context, key, name string) (model.Environment, error) {
@@ -83,14 +98,17 @@ func (s Service) CreateEnvironment(ctx context.Context, key, name string) (model
 	if err != nil {
 		return model.Environment{}, err
 	}
-	out := model.Environment{ProjectKey: key, Name: name}
+	now := time.Now()
+	out := model.Environment{
+		ProjectKey: key, Name: name, Category: accessapi.StagePromote, Created: now, Modified: now,
+	}.Stored()
 	err = s.tx(ctx, func(ctx context.Context) error {
 		all, err := s.Environments(ctx, key)
 		if err != nil {
 			return err
 		}
 		if len(all) >= DefaultEnvironmentLimit {
-			return fmt.Errorf("at most %d project environments may exist: %w", DefaultEnvironmentLimit, ErrInvalid)
+			return &LimitError{Scope: "project", Limit: DefaultEnvironmentLimit}
 		}
 		if err := s.environmentNameAvailable(ctx, name); err != nil {
 			return err
@@ -114,10 +132,13 @@ func (s Service) RenameEnvironment(ctx context.Context, key, name, to string) (m
 	if s.Repositories == nil {
 		return model.Environment{}, fmt.Errorf("project: repository binding is unavailable: %w", kernel.ErrStore)
 	}
-	out := model.Environment{ProjectKey: key, Name: to}
+	var out model.Environment
 	err = s.tx(ctx, func(ctx context.Context) error {
 		from, err := s.projectEnvironment(ctx, key, name)
 		if err != nil {
+			return err
+		}
+		if err := s.inLifecycle(ctx, from.Name); err != nil {
 			return err
 		}
 		if !strings.EqualFold(from.Name, to) {
@@ -127,6 +148,12 @@ func (s Service) RenameEnvironment(ctx context.Context, key, name, to string) (m
 		}
 		if err := s.Store.Projects().RenameEnvironment(ctx, key, from.Name, to); err != nil {
 			return fmt.Errorf("project: rename environment: %w", err)
+		}
+		out = from
+		out.Name = to
+		out = out.Changed(time.Now())
+		if err := s.Store.Projects().UpdateEnvironment(ctx, out); err != nil {
+			return fmt.Errorf("project: date renamed environment: %w", err)
 		}
 		all, err := s.Repositories.List(ctx, artifactsapi.RepoFilter{})
 		if err != nil {
@@ -162,13 +189,16 @@ func (s Service) DeleteEnvironment(ctx context.Context, key, name string) error 
 		if err != nil {
 			return err
 		}
+		if err := s.inLifecycle(ctx, e.Name); err != nil {
+			return err
+		}
 		all, err := s.Repositories.List(ctx, artifactsapi.RepoFilter{})
 		if err != nil {
 			return fmt.Errorf("project: check environment repositories: %w", err)
 		}
 		for _, c := range all {
 			if slices.ContainsFunc(c.Environments, func(n string) bool { return strings.EqualFold(n, e.Name) }) {
-				return fmt.Errorf("environment %q is assigned to a repository: %w", e.Name, ErrInvalid)
+				return &InUseError{Environment: e.Name, Repository: c.Key}
 			}
 		}
 		roles, err := s.Store.Projects().Roles(ctx, key)
@@ -177,7 +207,7 @@ func (s Service) DeleteEnvironment(ctx context.Context, key, name string) error 
 		}
 		for _, r := range roles {
 			if slices.ContainsFunc(r.Environments, func(n string) bool { return strings.EqualFold(n, e.Name) }) {
-				return fmt.Errorf("environment %q is assigned to a role: %w", e.Name, ErrInvalid)
+				return &InUseError{Environment: e.Name, Role: r.Name}
 			}
 		}
 		assignments, err := s.Store.Projects().Assignments(ctx, key)
@@ -186,7 +216,7 @@ func (s Service) DeleteEnvironment(ctx context.Context, key, name string) error 
 		}
 		for _, assignment := range assignments {
 			if slices.ContainsFunc(assignment.Environments, func(n string) bool { return strings.EqualFold(n, e.Name) }) {
-				return fmt.Errorf("environment %q is assigned to a repository: %w", e.Name, ErrInvalid)
+				return &InUseError{Environment: e.Name, Repository: assignment.RepoKey}
 			}
 		}
 		if err := s.Store.Projects().DeleteEnvironment(ctx, key, e.Name); err != nil {

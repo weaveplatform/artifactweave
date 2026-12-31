@@ -103,7 +103,7 @@ internal/
     adapters/                  # the composite stores: inmem, sql (sqlite, postgres)
     apptest/ storetest/        # test support that needs the composite stores
   layout/                      # repository-wide layout, documentation and guard tests
-  devtools/                    # configurationproof and spec-generation libraries behind tools/
+  devtools/                    # configurationproof, lifecycleproof and spec-generation libraries behind tools/
 pkg/
   client/<service>/            # generated Go clients (oapi-codegen), used by tests
   containertest/               # gates the tests that start containers (Docker on Linux)
@@ -136,6 +136,7 @@ tools/
   gpgkey/                      # generates temporary OpenPGP keys for Terraform scenarios
   releaseversion/              # checks that a release's version reads the same everywhere it is taken from
   configurationproof/          # thin command over the covered canonical fixture-secret proof engine
+  lifecycleproof/              # thin command that checks the Terraform lifecycle reference on the server
   acceptancepartition/         # tests the workflow's native acceptance partitions; no executable
   depsync/                     # Python scripts that keep pinned client and image versions current
 deploy/                        # Terraform reference deployments (below)

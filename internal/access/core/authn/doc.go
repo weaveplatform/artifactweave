@@ -245,6 +245,8 @@
 //     tests check the real one). The two acceptance tests seed the
 //     metadata store's SQLite and PostgreSQL stores; the PostgreSQL test
 //     needs Docker and skips without it.
+//     TestUnitSeededAt reads the seed time back, and a store without one is
+//     a failure.
 //   - seed_lifecycle_test.go: TestUnitSeedStagesNoLifecycleEvent (the seed
 //     reports nothing to a collector bound around it, a group write after
 //     it does, and a seeded in-memory store's outbox is empty).
