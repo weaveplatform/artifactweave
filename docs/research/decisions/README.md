@@ -72,3 +72,4 @@ Status values: Proposed, Accepted, Superseded.
 | 0043 | [API retry safety and bounded execution](0043-api-reliability.md) | Proposed |
 | 0044 | [Modular-monolith migration](0044-modular-monolith-migration.md) | Accepted |
 | 0045 | [An LZMA2 decoder whose dictionary grows as it fills](0045-lzma2-growing-dictionary.md) | Accepted |
+| 0046 | [Release bundles v2 and the release lifecycle](0046-release-bundles-v2-and-lifecycle.md) | Accepted |

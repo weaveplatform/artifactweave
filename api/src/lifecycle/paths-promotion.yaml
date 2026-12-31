@@ -1,0 +1,1159 @@
+# Promotion of release bundle v2 versions: promote, the records, status, rollback and
+# the two reverse lookups (research 47, "Promotion"). getPromotionsByArtifact takes a
+# repository path that spans segments, which a generated route cannot match, so it is
+# x-handwritten (decision 0002). Every operation is a 501 stub until its P24 ticket.
+components:
+  schemas:
+    BundleByEnvironmentSummary:
+      description: One release bundle version whose latest promotion is to the stage asked for.
+      properties:
+        created:
+          description: Optional within this object. When the promotion was created, as an ISO 8601 timestamp with milliseconds in UTC.
+          type: string
+        created_by:
+          description: Optional within this object. The user who promoted the version.
+          type: string
+        created_millis:
+          description: Optional within this object. When the promotion was created, in milliseconds since the Unix epoch.
+          format: int64
+          type: integer
+        environment:
+          description: Optional within this object. The stage, under its earlier name; always equal to `stage` where both are present.
+          type: string
+        project_key:
+          description: Optional within this object. The key of the project that owns the release bundle; `default` when no project does.
+          type: string
+        release_bundle_name:
+          description: Optional within this object. The release bundle's name.
+          type: string
+        release_bundle_version:
+          description: Optional within this object. The release bundle version.
+          type: string
+        release_status:
+          description: Optional within this object. `RELEASED` while the version's current stage is the lifecycle's release stage, otherwise `PRE_RELEASE`.
+          type: string
+        repository_key:
+          description: 'Optional within this object. The storing repository that holds the version: `release-bundles-v2`, or `<project>-release-bundles-v2` for a project.'
+          type: string
+        stage:
+          description: Optional within this object. The stage's name.
+          type: string
+        tag:
+          description: Optional within this object. The version's tag; absent when it has none.
+          type: string
+      type: object
+    BundlesByEnvironmentList:
+      description: The versions whose latest promotion is to one stage.
+      properties:
+        offset:
+          description: Optional within this object. The number of entries returned.
+          type: integer
+        promotions:
+          description: Optional within this object. One entry per version, newest promotion first.
+          items:
+            $ref: '#/components/schemas/BundleByEnvironmentSummary'
+          type: array
+      type: object
+    CreatePromotionRequest:
+      description: Where to promote a version and which of its files to copy.
+      properties:
+        artifact_additional_properties:
+          description: Optional within this object. Properties set on each file the promotion places, beside the file's own.
+          items:
+            $ref: '#/components/schemas/BundleItemProperty'
+          type: array
+        environment:
+          description: Optional within this object. The stage to promote to, under its earlier name. One of `stage` and `environment` is needed; `stage` wins when both are sent.
+          type: string
+        excluded_repository_keys:
+          description: Optional within this object. Repositories assigned to the stage that receive nothing.
+          items:
+            description: A repository key.
+            type: string
+          type: array
+        excluded_source_paths:
+          description: Optional within this object. Wildcard patterns of files that are not promoted.
+          items:
+            description: A path pattern.
+            type: string
+          type: array
+        included_repository_keys:
+          description: Optional within this object. The target repositories, each assigned to the stage. When omitted, every repository assigned to the stage that has a file's package type receives that file.
+          items:
+            description: A repository key.
+            type: string
+          type: array
+        included_source_paths:
+          description: Optional within this object. Wildcard patterns of the files to promote. Every file is promoted when omitted.
+          items:
+            description: A path pattern.
+            type: string
+          type: array
+        overwrite_strategy:
+          default: disabled
+          description: 'Optional within this object. What to do when a target path already holds other content: `disabled` and `latest` refuse with 409, `all` replaces the file. A target that holds the same content is accepted under each.'
+          enum:
+            - latest
+            - all
+            - disabled
+          type: string
+        promotion_authorization_type:
+          default: undefined
+          description: Optional within this object. `undefined` or absent for an ordinary promotion. `app_trust_authorized_promotion` is refused with 400.
+          enum:
+            - undefined
+            - app_trust_authorized_promotion
+          type: string
+        stage:
+          description: Optional within this object. The stage to promote to. It must belong to the lifecycle of the release bundle's project.
+          type: string
+      type: object
+    CreateRollbackPromotionRequest:
+      additionalProperties: false
+      description: Options of a rollback.
+      properties:
+        overwrite_strategy:
+          default: skip
+          description: 'Optional within this object. What to do when a file the rollback puts back finds other content at its path: `skip` leaves it, `all` and `latest` replace it.'
+          enum:
+            - all
+            - latest
+            - skip
+          type: string
+      type: object
+    PromoteBundleResponse:
+      description: The promotion a request made or started.
+      properties:
+        artifact_additional_properties:
+          description: Optional within this object. The properties the request added to each placed file.
+          items:
+            $ref: '#/components/schemas/BundleItemProperty'
+          type: array
+        created:
+          description: Optional within this object. When it was created, as an ISO 8601 timestamp with milliseconds in UTC.
+          type: string
+        created_millis:
+          description: Optional within this object. When it was created, in milliseconds since the Unix epoch.
+          format: int64
+          type: integer
+        environment:
+          description: Optional within this object. The stage, under its earlier name; always equal to `stage` where both are present.
+          type: string
+        excluded_repository_keys:
+          description: Optional within this object. The repositories the request excluded.
+          items:
+            description: A repository key.
+            type: string
+          type: array
+        included_repository_keys:
+          description: 'Optional within this object. The target repositories: those the request named, or those resolved from the stage when it named none.'
+          items:
+            description: A repository key.
+            type: string
+          type: array
+        release_bundle_name:
+          description: Optional within this object. The release bundle's name.
+          type: string
+        release_bundle_version:
+          description: Optional within this object. The release bundle version.
+          type: string
+        repository_key:
+          description: 'Optional within this object. The storing repository that holds the version: `release-bundles-v2`, or `<project>-release-bundles-v2` for a project.'
+          type: string
+        source_environment:
+          description: Optional within this object. The stage the version was at before this promotion; an empty string when it had not been promoted.
+          type: string
+        stage:
+          description: Optional within this object. The stage's name.
+          type: string
+      type: object
+    PromotionDetailsResponse:
+      description: One promotion with the files it placed.
+      properties:
+        artifacts:
+          description: Optional within this object. The files the promotion placed, each with its target path.
+          items:
+            $ref: '#/components/schemas/BundleItemDescriptorModel'
+          type: array
+        created:
+          description: Optional within this object. When it was created, as an ISO 8601 timestamp with milliseconds in UTC.
+          type: string
+        created_by:
+          description: Optional within this object. The user who created it.
+          type: string
+        created_millis:
+          description: Optional within this object. When it was created, in milliseconds since the Unix epoch.
+          format: int64
+          type: integer
+        environment:
+          description: Optional within this object. The stage, under its earlier name; always equal to `stage` where both are present.
+          type: string
+        stage:
+          description: Optional within this object. The stage's name.
+          type: string
+      type: object
+    PromotionList:
+      description: A page of promotion records.
+      properties:
+        limit:
+          description: Optional within this object. The largest number of entries this answer could hold.
+          type: integer
+        offset:
+          description: Optional within this object. The number of entries skipped before the first one returned.
+          type: integer
+        promotions:
+          description: Optional within this object. The promotion records, newest first.
+          items:
+            $ref: '#/components/schemas/PromotionSummary'
+          type: array
+        total:
+          description: Optional within this object. The number of entries that match, across all pages.
+          type: integer
+      type: object
+    PromotionRollback:
+      description: The promotion a rollback reversed.
+      properties:
+        release_bundle_name:
+          description: Optional within this object. The release bundle's name.
+          type: string
+        release_bundle_version:
+          description: Optional within this object. The release bundle version.
+          type: string
+        repository_key:
+          description: 'Optional within this object. The storing repository that holds the version: `release-bundles-v2`, or `<project>-release-bundles-v2` for a project.'
+          type: string
+        rollback_from_environment:
+          description: Optional within this object. The stage the version was rolled back from, under its earlier name.
+          type: string
+        rollback_from_stage:
+          description: Optional within this object. The stage the version was rolled back from.
+          type: string
+        rollback_to_environment:
+          description: Optional within this object. The stage the version is at after the rollback, under its earlier name; an empty string when no promotion remains.
+          type: string
+        rollback_to_stage:
+          description: Optional within this object. The stage the version is at after the rollback; an empty string when no promotion remains.
+          type: string
+      type: object
+    PromotionSummary:
+      description: One promotion record.
+      properties:
+        created:
+          description: Optional within this object. When it was created, as an ISO 8601 timestamp with milliseconds in UTC.
+          type: string
+        created_by:
+          description: Optional within this object. The user who created it.
+          type: string
+        created_millis:
+          description: Optional within this object. When it was created, in milliseconds since the Unix epoch.
+          format: int64
+          type: integer
+        environment:
+          description: Optional within this object. The stage, under its earlier name; always equal to `stage` where both are present.
+          type: string
+        messages:
+          description: Optional within this object. What the operation reported, one entry per message; a failure's reason is here.
+          items:
+            $ref: '#/components/schemas/EventMessage'
+          type: array
+        project_key:
+          description: Optional within this object. The key of the project that owns the release bundle; `default` when no project does.
+          type: string
+        release_bundle_name:
+          description: Optional within this object. The release bundle's name.
+          type: string
+        release_bundle_version:
+          description: Optional within this object. The release bundle version.
+          type: string
+        repository_key:
+          description: 'Optional within this object. The storing repository that holds the version: `release-bundles-v2`, or `<project>-release-bundles-v2` for a project.'
+          type: string
+        service_id:
+          description: Optional within this object. The service id of the instance that created it.
+          type: string
+        source_environment:
+          description: Optional within this object. The stage the version was at before this promotion; an empty string when it had not been promoted.
+          type: string
+        stage:
+          description: Optional within this object. The stage's name.
+          type: string
+        status:
+          description: Optional within this object. `STARTED`, `COMPLETED` or `FAILED`.
+          type: string
+        xray_retrieval_status:
+          description: Optional within this object. Not returned.
+          type: string
+      type: object
+    PromotionsByArtifactList:
+      description: The promotions that placed a file at a repository path.
+      properties:
+        offset:
+          description: Optional within this object. The number of entries returned.
+          type: integer
+        promotions:
+          description: Optional within this object. The promotion records, newest first.
+          items:
+            $ref: '#/components/schemas/PromotionSummary'
+          type: array
+      type: object
+paths:
+  /api/v2/promotion/{repositoryPath}:
+    get:
+      description: Lists the promotions that placed a file at a repository path. The answer holds `promotions` and `offset`, the number of entries returned, with no `total` or `limit`, as captured (research 47, "Promotion"); the reference documents `promotions` with `total`. Needs Read on each release bundle; others are left out. Not implemented; answers 501.
+      operationId: getPromotionsByArtifact
+      parameters:
+        - description: Required path parameter. The file's path, starting with its repository key. It spans path segments.
+          in: path
+          name: repositoryPath
+          required: true
+          schema:
+            minLength: 1
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The number of entries to skip. Defaults to 0.
+          in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            minimum: 0
+            type: integer
+        - description: Optional query parameter. The largest number of entries to return.
+          in: query
+          name: limit
+          required: false
+          schema:
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromotionsByArtifactList'
+          description: Success.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: List the promotions that placed a file
+      tags:
+        - management
+        - handwritten
+      x-cost: ordinary
+      x-handwritten: true
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getpromotionsbyartifact.md
+      x-pagination: offset
+      x-pagination-next: link
+      x-pagination-parameters:
+        position: offset
+        size: limit
+      x-since: 7.63.2
+      x-tier: stub
+  /api/v2/promotion/records/{name}:
+    get:
+      description: Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.
+      operationId: getPromotions
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+        - description: 'Optional query parameter. Extra members to return, comma separated: `messages` adds each entry''s messages and `permissions` what the caller may do.'
+          in: query
+          name: include
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The number of entries to skip. Defaults to 0.
+          in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            minimum: 0
+            type: integer
+        - description: Optional query parameter. The largest number of records to return. Defaults to 1000.
+          in: query
+          name: limit
+          required: false
+          schema:
+            minimum: 1
+            type: integer
+        - description: Optional query parameter. Keeps only entries whose text members contain this value.
+          in: query
+          name: filter_by
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The member to order by.
+          in: query
+          name: order_by
+          required: false
+          schema:
+            enum:
+              - created
+              - created_millis
+              - created_by
+              - release_bundle_version
+              - environment
+            type: string
+        - description: Optional query parameter. Whether to order ascending. Defaults to `false`.
+          in: query
+          name: order_asc
+          required: false
+          schema:
+            default: false
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromotionList'
+          description: Success.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: List the promotions of a release bundle
+      tags:
+        - management
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getpromotions.md
+      x-pagination: offset
+      x-pagination-next: link
+      x-pagination-parameters:
+        position: offset
+        size: limit
+      x-since: 7.63.2
+      x-tier: stub
+  /api/v2/promotion/records/{name}/{version}:
+    get:
+      description: Lists the promotion records of one version, newest first. Needs Read on the release bundle. Not implemented; answers 501.
+      operationId: getPromotionsByVersion
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+        - description: 'Optional query parameter. Extra members to return, comma separated: `messages` adds each entry''s messages and `permissions` what the caller may do.'
+          in: query
+          name: include
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The number of entries to skip. Defaults to 0.
+          in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            minimum: 0
+            type: integer
+        - description: Optional query parameter. The largest number of records to return. Defaults to 1000.
+          in: query
+          name: limit
+          required: false
+          schema:
+            minimum: 1
+            type: integer
+        - description: Optional query parameter. Keeps only entries whose text members contain this value.
+          in: query
+          name: filter_by
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The member to order by.
+          in: query
+          name: order_by
+          required: false
+          schema:
+            enum:
+              - created
+              - created_millis
+              - created_by
+              - environment
+            type: string
+        - description: Optional query parameter. Whether to order ascending. Defaults to `false`.
+          in: query
+          name: order_asc
+          required: false
+          schema:
+            default: false
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromotionList'
+          description: Success.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: List the promotions of a version
+      tags:
+        - management
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getpromotionsbyversion.md
+      x-pagination: offset
+      x-pagination-next: link
+      x-pagination-parameters:
+        position: offset
+        size: limit
+      x-since: 7.63.2
+      x-tier: stub
+    post:
+      description: Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+      operationId: createPromotion
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Optional query parameter. When `true`, the default, the request is answered once accepted and the work continues; when `false` it is answered when the work is done.
+          in: query
+          name: async
+          required: false
+          schema:
+            default: true
+            type: boolean
+        - description: Optional query parameter. `copy`, the default, leaves earlier promotions as they are; `move` also removes the files the version's previous promotion placed.
+          in: query
+          name: operation
+          required: false
+          schema:
+            default: copy
+            enum:
+              - copy
+              - move
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+        - description: Optional header parameter. The name of the key pair that signs. The pair `default-lifecycle-key` signs when omitted. An unknown name answers 404.
+          in: header
+          name: X-JFrog-Signing-Key-Name
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePromotionRequest'
+        description: The request, as JSON.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromoteBundleResponse'
+          description: Accepted; the promotion is running. Sent when `async` is absent or `true`.
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromoteBundleResponse'
+          description: The version was promoted. Sent when `async` is `false`.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request was malformed or failed validation; the message says which.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: A target path holds other content and the overwrite strategy does not replace it.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Promote a release bundle version
+      tags:
+        - management
+      x-cost: expensive
+      x-idempotency: key
+      x-oracle-source: https://docs.jfrog.com/governance/reference/createpromotion.md
+      x-since: 7.63.2
+      x-tier: stub
+  /api/v2/promotion/records/{name}/{version}/{created}:
+    delete:
+      description: Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays. Files a `move` removed from an earlier stage are not put back. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+      operationId: deletePromotion
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Required path parameter. The promotion's creation time in milliseconds since the Unix epoch, as its record gives it in `created_millis`.
+          in: path
+          name: created
+          required: true
+          schema:
+            format: int64
+            type: integer
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Accepted for compatibility; the promotion is deleted before the answer either way.
+          in: query
+          name: async
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: The promotion was deleted; no body.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version has no promotion created at this time.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Delete a promotion
+      tags:
+        - management
+      x-cost: expensive
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:name
+        - path:version
+        - path:created
+        - query:project
+        - query:repository_key
+      x-oracle-source: github.com/jfrog/jfrog-client-go lifecycle/services/delete.go (DeleteReleaseBundleVersionPromotion); the reference has no page for it; captured in docs/research/47-release-lifecycle.md, "Delete promotion and rollback"
+      x-tier: stub
+    get:
+      description: Returns one promotion and the target path of each file it placed. Needs Read on the release bundle. Not implemented; answers 501.
+      operationId: getPromotionDetails
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Required path parameter. The promotion's creation time in milliseconds since the Unix epoch, as its record gives it in `created_millis`.
+          in: path
+          name: created
+          required: true
+          schema:
+            format: int64
+            type: integer
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromotionDetailsResponse'
+          description: Success.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Get a promotion with the files it placed
+      tags:
+        - management
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getpromotiondetails.md
+      x-since: 7.63.2
+      x-tier: stub
+  /api/v2/promotion/release-bundles-by-environment/{environment}:
+    get:
+      description: Lists the versions whose latest promotion is to the stage, leaving out those the caller may not read. The answer is an object whose `promotions` holds the entries and whose `offset` is the number of them, with no `total` or `limit`, as captured (research 47, "Promotion"); the reference documents a bare array. Not implemented; answers 501.
+      operationId: getBundlesByEnvironment
+      parameters:
+        - description: Required path parameter. The stage's name.
+          in: path
+          name: environment
+          required: true
+          schema:
+            minLength: 1
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The member to order by.
+          in: query
+          name: order_by
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. Whether to order ascending.
+          in: query
+          name: order_asc
+          required: false
+          schema:
+            type: boolean
+        - description: Optional query parameter. The largest number of entries to return.
+          in: query
+          name: limit
+          required: false
+          schema:
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BundlesByEnvironmentList'
+          description: Success.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: List the versions promoted to a stage
+      tags:
+        - management
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getbundlesbyenvironment.md
+      x-pagination: complete
+      x-pagination-next: none
+      x-since: 7.63.2
+      x-tier: stub
+  /api/v2/promotion/rollback/{name}/{version}:
+    post:
+      description: 'Reverses the version''s latest promotion: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.'
+      operationId: rollbackPromotion
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Required query parameter. The stage to roll back from. It must be the stage of the version's latest promotion.
+          in: query
+          name: from_environment
+          required: true
+          schema:
+            type: string
+        - description: Optional query parameter. When `true`, the default, the request is answered once accepted and the work continues; when `false` it is answered when the work is done.
+          in: query
+          name: async
+          required: false
+          schema:
+            default: true
+            type: boolean
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRollbackPromotionRequest'
+        description: Optional. Options of the rollback.
+        required: false
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromotionRollback'
+          description: Accepted. Sent when `async` is absent or `true`.
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromotionRollback'
+          description: The promotion was rolled back. Sent when `async` is `false`.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version's latest promotion is at another stage than `from_environment`.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Roll back the latest promotion of a version
+      tags:
+        - management
+      x-cost: expensive
+      x-idempotency: key
+      x-oracle-source: https://docs.jfrog.com/governance/reference/rollbackpromotion.md
+      x-since: 7.63.2
+      x-tier: stub
+  /api/v2/promotion/statuses/{name}/{version}/{created}:
+    get:
+      description: Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.
+      operationId: getPromotionStatus
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Required path parameter. The promotion's creation time in milliseconds since the Unix epoch, as its record gives it in `created_millis`.
+          in: path
+          name: created
+          required: true
+          schema:
+            format: int64
+            type: integer
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetStatusResponse'
+          description: Success.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Get the status of a promotion
+      tags:
+        - management
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getpromotionstatus.md
+      x-since: 7.63.2
+      x-tier: stub

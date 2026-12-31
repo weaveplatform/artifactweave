@@ -682,8 +682,10 @@ source.
 **v2 distribution endpoints** (distribute, abort, remote delete, trackers, tracker
 priority and the v2 signing-key endpoints under `/distribution/api/v2/distribution`) are
 specified for parity and answer 501 in the Distribution envelope. P24
-implements them with Lifecycle/RBv2, sharing evidence and release foundations with
-P23/P25. The P15 v1 implementation must not reinterpret v2 requests as v1.
+implements them with Lifecycle and release bundles v2, as
+[decision 0046](0046-release-bundles-v2-and-lifecycle.md) records, sharing evidence and
+release foundations with P23/P25. The P15 v1 implementation must not reinterpret v2
+requests as v1.
 
 **Artifactory side.** `/artifactory/api/release/bundles` lists bundles stored as source and
 received as target (`type` selects which, `target` by default; another value answers
@@ -827,7 +829,7 @@ dependency stays explicit until its phase supplies the behavior.
 
 | Operations | Count | Receiving phase |
 |---|---|---|
-| `/distribution/api/v2/distribution`: `distribute`, `abort`, `remote_delete`, the two `trackers` reads, tracker `priority`, `key/{key_name}` and `key/propagate/{key_name}` | 8 | P24, with Lifecycle/RBv2 |
+| `/distribution/api/v2/distribution`: `distribute`, `abort`, `remote_delete`, the two `trackers` reads, tracker `priority`, `key/{key_name}` and `key/propagate/{key_name}` | 8 | P24, with Lifecycle and release bundles v2 ([decision 0046](0046-release-bundles-v2-and-lifecycle.md)) |
 | `/distribution/api/v1/system/support/bundle` and `bundles` (create, list, read, update, delete, archive) | 6 | P38 |
 | `.../release_bundle/{name}/{version}/trigger_xray_scan` | 1 | P26 |
 
@@ -837,9 +839,23 @@ holds. They answer 404 or 405, not 501, and are not among the fifteen above.
 
 | Operations | Source | Receiving phase |
 |---|---|---|
-| `PUT /distribution/api/v1/keys/pgp` | jfrog-client-go `SetSigningKeyService` **[S]** | P24 |
-| `POST /distribution/api/v1/keys/gpg`, and `GET`, `PUT` and `DELETE .../keys/gpg/{alias}` | `distribution_signing_key` and `distribution_vault_signing_key`, protocol `gpg` **[S]** | P24 |
-| `GET /artifactory/api/release/bundles/{name}/{version}/status` and `.../artifacts`, and the target-side `DELETE /artifactory/api/release/bundles/{name}/{version}` | 7.146.7 release notes **[I]** | P24 |
+| `PUT /distribution/api/v1/keys/pgp` | jfrog-client-go `SetSigningKeyService` **[S]** | Not planned (decision 82) |
+| `POST /distribution/api/v1/keys/gpg`, and `GET`, `PUT` and `DELETE .../keys/gpg/{alias}` | `distribution_signing_key` and `distribution_vault_signing_key`, protocol `gpg` **[S]** | Not planned (decision 82) |
+| `GET /artifactory/api/release/bundles/{name}/{version}/status` and `.../artifacts`, and the target-side `DELETE /artifactory/api/release/bundles/{name}/{version}` | 7.146.7 release notes **[I]** | P24, as the documented `received` operations |
+
+The five key operations are not planned
+([decision 0046](0046-release-bundles-v2-and-lifecycle.md), owner decision 82): they are
+outside the published specification, release bundles v2 never read v1 signing keys, and no
+client scenario in CI exercises them, although jfrog-client-go and two Terraform resources
+can call them. They keep answering 404 or 405.
+
+The three bundle view operations are what JFrog now documents under Lifecycle as
+`getReceivedBundleVersionStatus`, `getReceivedBundleVersionArtifacts` and
+`deleteReceivedBundleVersion`
+(`/lifecycle/api/v2/release_bundle/received/{name}/{version}/status`, `.../artifacts` and
+its `DELETE`). P24 serves those: DST-02a
+([#2850](https://github.com/weaveplatform/artifactweave/issues/2850)) the two reads and
+DST-03 ([#2852](https://github.com/weaveplatform/artifactweave/issues/2852)) the delete.
 
 ## Rationale
 

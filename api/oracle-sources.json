@@ -463,9 +463,7 @@
     {
       "prefix": "/lifecycle",
       "product": "Release Lifecycle Management",
-      "phases": [
-        "P24"
-      ]
+      "spec": "lifecycle"
     },
     {
       "prefix": "/mc",

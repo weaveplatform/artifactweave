@@ -9,10 +9,10 @@
 // # Inputs
 //
 // Requests through the generated strict servers: the distribution
-// specification's operations (DistributionAPI) and the releasebundles
-// operations of the Artifactory specification (ReleaseBundlesAPI). Planned:
-// the lifecycle specification in P24 (target layout, "Generated code and API
-// specifications").
+// specification's operations (DistributionAPI), the releasebundles
+// operations of the Artifactory specification (ReleaseBundlesAPI) and the
+// lifecycle specification's (LifecycleAPI; target layout, "Generated code
+// and API specifications").
 //
 // # Outputs
 //
@@ -82,12 +82,18 @@
 //     Link.
 //   - apiError answers a kept version's direct delete while retention is
 //     enabled with 403, and retention while disabled with 405.
+//   - LifecycleAPI (lifecycle.go): no operation yet, so each answers the
+//     generated 501. Its scope gives every later handler the storing
+//     repository and the project of a request: repository_key as sent,
+//     else <project>-release-bundles-v2, else release-bundles-v2; the
+//     project is the project parameter and never read out of the key.
 //
-// Both partials are composed into the app router's strict servers at depth
+// The partials are composed into the app router's strict servers at depth
 // 1, over the generated stubs (decision 0044, composition and HTTP). Their
 // zero values answer 501, which is what a router built without the module
 // mounts. Errors map through apiError, and the envelope follows the path:
-// Distribution under /distribution, Artifactory under /artifactory.
+// Distribution under /distribution, Artifactory under /artifactory and
+// /lifecycle.
 //
 // # References
 //
@@ -105,6 +111,9 @@
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Composition and HTTP".
+//   - Decision 0046:
+//     docs/research/decisions/0046-release-bundles-v2-and-lifecycle.md.
+//   - Research 47: docs/research/47-release-lifecycle.md.
 //
 // # Status
 //
@@ -119,7 +128,10 @@
 // (RET-01, #2092), the Artifactory bundle view (RB-06, #2089), signing
 // (RB-05), key propagation (KEY-04, #2096) and distribution with its
 // trackers (DIST-05, #2099), remote delete from the edges (DIST-06,
-// #2100), and export and import (RB-07, #2098) in export.go. The
-// lifecycle API is P24's. A token worker's refusal of the token routes
-// answers 403 with its message (HOOK-08, #2263).
+// #2100), and export and import (RB-07, #2098) in export.go. A token
+// worker's refusal of the token routes answers 403 with its message
+// (HOOK-08, #2263).
+//
+// P24: LifecycleAPI and its scope (FND-01, #2833); the Lifecycle operations
+// are specified and answer 501 until their tickets.
 package releaseshttp

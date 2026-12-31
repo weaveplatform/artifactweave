@@ -139,6 +139,11 @@ where here a token's artifact entries only narrow what its user and groups alrea
 - Build and release-bundle resources are accepted in permission targets. The legacy v1
   permission API writes the artifact section. Build and release-bundle authorization use
   the same evaluator.
+- A release bundle v2 version is judged on its storing repository: `release-bundles-v2`, or
+  `<project>-release-bundles-v2` for a project's bundle. A release-bundle section grants
+  on v2 only when its targets name that repository; one that names v1's `release-bundles`
+  alone grants nothing on v2 ([decision 0046](0046-release-bundles-v2-and-lifecycle.md),
+  [research 47](../47-release-lifecycle.md#permissions)). P24 builds the check.
 
 ## Implementation notes (`internal/access/core/authz`, #75)
 

@@ -220,8 +220,9 @@ func (m *Module) Bundles() releasesapi.BundleReader { return BundlesOf(m.deps.St
 func (m *Module) API() releasesapi.API { return m.api }
 
 // HTTP returns the module's partial strict servers: the Distribution spec's
-// and the Artifactory spec's release bundle operations.
-func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBundlesAPI) {
+// operations, the Artifactory spec's release bundle operations and the
+// Lifecycle spec's.
+func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBundlesAPI, *releaseshttp.LifecycleAPI) {
 	system := &distribution.System{Store: m.deps.Store, InstanceID: m.deps.InstanceID}
 	security := releaseshttp.Security{
 		Permissions: m.deps.Access.DestinationPermissions,
@@ -246,7 +247,7 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 	if view.View != nil && m.metrics != nil {
 		view.View.Metrics = m.metrics
 	}
-	return dist, view
+	return dist, view, &releaseshttp.LifecycleAPI{}
 }
 
 // exporter is the export service, nil without the blob store, the queue

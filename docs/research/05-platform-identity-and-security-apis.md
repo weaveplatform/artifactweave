@@ -346,6 +346,12 @@ create conflict, the lookup and the matches outside the group row are **[I]**.
                      "targets":{"release-bundles-v2":{"include_patterns":["**"],"exclude_patterns":[]}}}}}
 ```
 
+A release bundle v2 version's permissions are judged on its storing repository, the
+target of the `release_bundle` section: `release-bundles-v2`, or
+`<project>-release-bundles-v2` for a project's bundle
+([research 47](47-release-lifecycle.md#permissions),
+[decision 0046](decisions/0046-release-bundles-v2-and-lifecycle.md)). P24 builds the check.
+
 The OpenAPI definition types only `artifact`, `build` and `release_bundle` and leaves
 `actions` as free strings. The vocabulary `READ ANNOTATE WRITE DELETE SCAN MANAGE EXECUTE`,
 the extra resource types `destination` and `pipeline_source`, and the special targets

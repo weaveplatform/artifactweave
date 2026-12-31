@@ -57,7 +57,7 @@ func TestAccRefusedMutationsIgnoreRequestBody(t *testing.T) {
 	}{
 		{mutations, "/.well-known/terraform.json", "/.well-known/terraform.json", 405},
 		{mutations, "/apptrust/example", "/apptrust/*", 501},
-		{mutations, "/lifecycle/example", "/lifecycle/*", 501},
+		{mutations, "/lifecycle/example", "/lifecycle/*", 404},
 		{mutations, "/mc/example", "/mc/*", 404},
 		{mutations, "/xray/example", "/xray/*", 501},
 		{mutations, "/v2", "/v2", 405},
@@ -67,6 +67,7 @@ func TestAccRefusedMutationsIgnoreRequestBody(t *testing.T) {
 		{mutations, "/artifactory/api/docker/docker-body/v2/app/tags/list", "/artifactory/api/docker/{repo-key}/v2/{imageName}/tags/list", 405},
 		{mutations, "/artifactory/api/terraform/terraform-body/example", "/artifactory/api/terraform/*", 404},
 		{"POST", "/artifactory/api/system/configuration", "/artifactory/api/system/configuration", 501},
+		{"POST", "/lifecycle/api/v2/release_bundle/import", "/lifecycle/api/v2/release_bundle/import", 501},
 		{"POST PATCH", "/artifactory/api/conan/conan-body/v2/ping", "/artifactory/api/conan/{repoKey}/*", 405},
 		{"DELETE PUT PATCH", "/artifactory/api/composer/composer-body/reindex", "/artifactory/api/composer/*", 405},
 	} {

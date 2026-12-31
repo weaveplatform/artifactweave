@@ -2,8 +2,8 @@
 
 Audit date: **2026-12-30**. Local baseline: **ab90c79ef**. This page records what a running
 JFrog platform answered for stages, lifecycles, release bundles v2, promotion and bundle
-cleanup, and what it could not show. FND-01 of the P24 backlog adds the documented and
-client-source facts for every operation and the register of artifactweave's choices.
+cleanup, and what it could not show; the documented and client-source facts for every
+operation ("Operations" to "GraphQL"); and the register of artifactweave's choices.
 
 Labels:
 
@@ -378,6 +378,243 @@ Lifecycle, `GET` and `PATCH /access/api/v2/lifecycle?project_key=`:
   unknown: 404 `Policy '<key>' does not exist`.
 - An empty `searchCriteria` answers 500 with a Java null-pointer message.
 
+## Operations
+
+The 52 operations P24 specifies: 42 Lifecycle operations and 8 stage and lifecycle
+operations the reference documents, and two Lifecycle operations only the client calls.
+**Documented** statuses are those the operation's reference page lists, as
+`api/oracle-inventory.json` records them. "Captures add" holds a status the trial answered
+that the page does not list; the sections above give the case. An empty cell means the
+captures added none, which for distribution, export, import and the received reads is
+because none could be captured.
+
+| Operation | Route | Documented statuses | Captures add | Source |
+|---|---|---|---|---|
+| `getLifecycle` | `GET /access/api/v2/lifecycle` | 200, 401, 403, 404 |  | Documented: [getlifecycle-1](https://docs.jfrog.com/governance/reference/getlifecycle-1.md) |
+| `updateLifecycle` | `PATCH /access/api/v2/lifecycle` | 200, 400, 401, 403, 404 |  | Documented: [updatelifecycle-1](https://docs.jfrog.com/governance/reference/updatelifecycle-1.md) |
+| `getLifecycleStages` | `GET /access/api/v2/stages` | 200, 400, 401, 403, 404 |  | Documented: [getlifecyclestages](https://docs.jfrog.com/governance/reference/getlifecyclestages.md) |
+| `createLifecycleStage` | `POST /access/api/v2/stages` | 201, 400, 401, 403, 404, 409 |  | Documented: [createlifecyclestage-1](https://docs.jfrog.com/governance/reference/createlifecyclestage-1.md) |
+| `deleteLifecycleStage` | `DELETE /access/api/v2/stages/{stageName}` | 204, 401, 403, 404, 409 |  | Documented: [deletelifecyclestage-1](https://docs.jfrog.com/governance/reference/deletelifecyclestage-1.md) |
+| `getLifecycleStage` | `GET /access/api/v2/stages/{stageName}` | 200, 401, 403, 404 |  | Documented: [getlifecyclestage](https://docs.jfrog.com/governance/reference/getlifecyclestage.md) |
+| `updateLifecycleStage` | `PATCH /access/api/v2/stages/{stageName}` | 200, 400, 401, 403, 404, 409 |  | Documented: [updatelifecyclestage](https://docs.jfrog.com/governance/reference/updatelifecyclestage.md) |
+| `renameLifecycleStage` | `POST /access/api/v2/stages/{stageName}/rename` | 200, 400, 401, 403, 404, 409 |  | Documented: [renamelifecyclestage](https://docs.jfrog.com/governance/reference/renamelifecyclestage.md) |
+| `abortDistribution` | `PUT /lifecycle/api/v2/distribution/abort/{release_bundle_name}/{release_bundle_version}` | 202, 204, 401, 403, 404 |  | Documented: [abortdistribution](https://docs.jfrog.com/governance/reference/abortdistribution.md) |
+| `distributeBundleVersion` | `POST /lifecycle/api/v2/distribution/distribute/{release_bundle_name}/{release_bundle_version}` | 200, 400, 401, 403, 404, 409 |  | Documented: [distributebundleversion](https://docs.jfrog.com/governance/reference/distributebundleversion.md) |
+| `deleteExportArchive` | `DELETE /lifecycle/api/v2/distribution/export/delete/{release_bundle_name}/{release_bundle_version}` | 200, 401, 403, 404 |  | Documented: [deleteexportarchive](https://docs.jfrog.com/governance/reference/deleteexportarchive.md) |
+| `getExportStatus` | `GET /lifecycle/api/v2/distribution/export/status/{release_bundle_name}/{release_bundle_version}` | 200, 400, 401, 403, 404 |  | Documented: [getexportstatus](https://docs.jfrog.com/governance/reference/getexportstatus.md) |
+| `exportBundleVersion` | `POST /lifecycle/api/v2/distribution/export/{release_bundle_name}/{release_bundle_version}` | 202, 400, 401, 403, 404, 409 |  | Documented: [exportbundleversion](https://docs.jfrog.com/governance/reference/exportbundleversion.md) |
+| `propagateSigningKey` | `POST /lifecycle/api/v2/distribution/key/propagate/{key_name}` | 200, 401, 403, 404 |  | Documented: [propagatesigningkey](https://docs.jfrog.com/governance/reference/propagatesigningkey.md) |
+| `remoteDeleteDistribution` | `POST /lifecycle/api/v2/distribution/remote_delete/{release_bundle_name}/{release_bundle_version}` | 202, 401, 403, 404 |  | Documented: [remotedeletedistribution](https://docs.jfrog.com/governance/reference/remotedeletedistribution.md) |
+| `getDistributions` | `GET /lifecycle/api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version}` | 200, 401, 403, 404 |  | Documented: [getdistributions](https://docs.jfrog.com/governance/reference/getdistributions.md) |
+| `getDistributionDetails` | `GET /lifecycle/api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version}/{distribution_id}` | 200, 401, 403, 404 |  | Documented: [getdistributiondetails](https://docs.jfrog.com/governance/reference/getdistributiondetails.md) |
+| `getPromotions` | `GET /lifecycle/api/v2/promotion/records/{name}` | 200, 401, 403, 404 |  | Documented: [getpromotions](https://docs.jfrog.com/governance/reference/getpromotions.md) |
+| `getPromotionsByVersion` | `GET /lifecycle/api/v2/promotion/records/{name}/{version}` | 200, 401, 403, 404 |  | Documented: [getpromotionsbyversion](https://docs.jfrog.com/governance/reference/getpromotionsbyversion.md) |
+| `createPromotion` | `POST /lifecycle/api/v2/promotion/records/{name}/{version}` | 200, 201, 400, 401, 403, 404, 409 |  | Documented: [createpromotion](https://docs.jfrog.com/governance/reference/createpromotion.md) |
+| `deletePromotion` | `DELETE /lifecycle/api/v2/promotion/records/{name}/{version}/{created}` | none: no page | 200, 404 | Client: github.com/jfrog/jfrog-client-go `lifecycle/services/delete.go` |
+| `getPromotionDetails` | `GET /lifecycle/api/v2/promotion/records/{name}/{version}/{created}` | 200, 401, 403, 404 |  | Documented: [getpromotiondetails](https://docs.jfrog.com/governance/reference/getpromotiondetails.md) |
+| `getBundlesByEnvironment` | `GET /lifecycle/api/v2/promotion/release-bundles-by-environment/{environment}` | 200, 401, 403, 404 |  | Documented: [getbundlesbyenvironment](https://docs.jfrog.com/governance/reference/getbundlesbyenvironment.md) |
+| `rollbackPromotion` | `POST /lifecycle/api/v2/promotion/rollback/{name}/{version}` | 200, 201, 401, 403, 404 | 400 | Documented: [rollbackpromotion](https://docs.jfrog.com/governance/reference/rollbackpromotion.md) |
+| `getPromotionStatus` | `GET /lifecycle/api/v2/promotion/statuses/{name}/{version}/{created}` | 200, 401, 403, 404 |  | Documented: [getpromotionstatus](https://docs.jfrog.com/governance/reference/getpromotionstatus.md) |
+| `getPromotionsByArtifact` | `GET /lifecycle/api/v2/promotion/{repositoryPath}` | 200, 401, 403, 404 |  | Documented: [getpromotionsbyartifact](https://docs.jfrog.com/governance/reference/getpromotionsbyartifact.md) |
+| `updateBundleVersion` | `PATCH /lifecycle/api/v2/release_bundle` | 200, 400, 401, 403, 404 |  | Documented: [updatebundleversion](https://docs.jfrog.com/governance/reference/updatebundleversion.md) |
+| `createBundleVersion` | `POST /lifecycle/api/v2/release_bundle` | 200, 201, 400, 401, 403, 404, 409 |  | Documented: [createbundleversion](https://docs.jfrog.com/governance/reference/createbundleversion.md) |
+| `getBundleVersionExistence` | `GET /lifecycle/api/v2/release_bundle/existence/{name}/{version}` | none: no page | 200 | Client: github.com/jfrog/jfrog-client-go `lifecycle/services/is_exists.go` |
+| `deleteAirGapExport` | `DELETE /lifecycle/api/v2/release_bundle/export/{name}/{version}` | 204, 400, 401, 403, 404, 500 |  | Documented: [deleteairgapexport](https://docs.jfrog.com/governance/reference/deleteairgapexport.md) |
+| `triggerAirGapExport` | `POST /lifecycle/api/v2/release_bundle/export/{name}/{version}` | 202, 400, 401, 403, 404, 500, 501 |  | Documented: [triggerairgapexport](https://docs.jfrog.com/governance/reference/triggerairgapexport.md) |
+| `getAirGapExportStatus` | `GET /lifecycle/api/v2/release_bundle/export/{name}/{version}/status` | 200, 400, 401, 403, 404, 500, 501 |  | Documented: [getairgapexportstatus](https://docs.jfrog.com/governance/reference/getairgapexportstatus.md) |
+| `getBundleGroups` | `GET /lifecycle/api/v2/release_bundle/groups` | 200 |  | Documented: [getbundlegroups](https://docs.jfrog.com/governance/reference/getbundlegroups.md) |
+| `importAirGapReleaseBundle` | `POST /lifecycle/api/v2/release_bundle/import` | 200, 400, 401, 403, 404, 409, 500 |  | Documented: [importairgapreleasebundle](https://docs.jfrog.com/governance/reference/importairgapreleasebundle.md) |
+| `getBundleNames` | `GET /lifecycle/api/v2/release_bundle/names` | 200, 401, 403 |  | Documented: [getbundlenames](https://docs.jfrog.com/governance/reference/getbundlenames.md) |
+| `getReceivedBundles` | `GET /lifecycle/api/v2/release_bundle/received` | 200, 401, 403 |  | Documented: [getreceivedbundles](https://docs.jfrog.com/governance/reference/getreceivedbundles.md) |
+| `getReceivedBundleVersions` | `GET /lifecycle/api/v2/release_bundle/received/{release_bundle_name}` | 200, 401, 403, 404 |  | Documented: [getreceivedbundleversions](https://docs.jfrog.com/governance/reference/getreceivedbundleversions.md) |
+| `deleteReceivedBundleVersion` | `DELETE /lifecycle/api/v2/release_bundle/received/{release_bundle_name}/{release_bundle_version}` | 200, 204, 400, 401, 403, 404 |  | Documented: [deletereceivedbundleversion](https://docs.jfrog.com/governance/reference/deletereceivedbundleversion.md) |
+| `getReceivedBundleVersionArtifacts` | `GET /lifecycle/api/v2/release_bundle/received/{release_bundle_name}/{release_bundle_version}/artifacts` | 200, 401, 403, 404 |  | Documented: [getreceivedbundleversionartifacts](https://docs.jfrog.com/governance/reference/getreceivedbundleversionartifacts.md) |
+| `getReceivedBundleVersionStatus` | `GET /lifecycle/api/v2/release_bundle/received/{release_bundle_name}/{release_bundle_version}/status` | 200, 401, 403, 404 |  | Documented: [getreceivedbundleversionstatus](https://docs.jfrog.com/governance/reference/getreceivedbundleversionstatus.md) |
+| `getDeletedBundles` | `GET /lifecycle/api/v2/release_bundle/records/deleted` | 200, 400, 401, 403 |  | Documented: [getdeletedbundles](https://docs.jfrog.com/governance/reference/getdeletedbundles.md) |
+| `getBundleVersions` | `GET /lifecycle/api/v2/release_bundle/records/{name}` | 200, 401, 403, 404 |  | Documented: [getbundleversions](https://docs.jfrog.com/governance/reference/getbundleversions.md) |
+| `getBundleVersionLatest` | `GET /lifecycle/api/v2/release_bundle/records/{name}/latest` | 200, 400, 401, 403, 404, 500 |  | Documented: [getbundleversionlatest](https://docs.jfrog.com/governance/reference/getbundleversionlatest.md) |
+| `deleteBundleVersion` | `DELETE /lifecycle/api/v2/release_bundle/records/{name}/{version}` | 200, 204, 400, 401, 403, 404 |  | Documented: [deletebundleversion](https://docs.jfrog.com/governance/reference/deletebundleversion.md) |
+| `getBundleVersion` | `GET /lifecycle/api/v2/release_bundle/records/{name}/{version}` | 200, 400, 401, 403, 404 |  | Documented: [getbundleversion](https://docs.jfrog.com/governance/reference/getbundleversion.md) |
+| `restoreBundleVersion` | `POST /lifecycle/api/v2/release_bundle/records/{name}/{version}/restore` | 201, 400, 401, 403, 404, 409 |  | Documented: [restorebundleversion](https://docs.jfrog.com/governance/reference/restorebundleversion.md) |
+| `deleteBundleTag` | `DELETE /lifecycle/api/v2/release_bundle/records/{name}/{version}/tag` | 204, 401, 403, 404 |  | Documented: [deletebundletag](https://docs.jfrog.com/governance/reference/deletebundletag.md) |
+| `setBundleTag` | `PUT /lifecycle/api/v2/release_bundle/records/{name}/{version}/tag` | 200, 403, 404 |  | Documented: [setbundletag](https://docs.jfrog.com/governance/reference/setbundletag.md) |
+| `getBundlesByArtifact` | `GET /lifecycle/api/v2/release_bundle/search-by-artifact` | 200, 400, 401, 403, 500 |  | Documented: [getbundlesbyartifact](https://docs.jfrog.com/governance/reference/getbundlesbyartifact.md) |
+| `getBundleVersionSignature` | `GET /lifecycle/api/v2/release_bundle/signatures/{name}/{version}` | 200, 400, 401, 403, 404, 500 |  | Documented: [getbundleversionsignature](https://docs.jfrog.com/governance/reference/getbundleversionsignature.md) |
+| `getBundleVersionStatus` | `GET /lifecycle/api/v2/release_bundle/statuses/{name}/{version}` | 200, 400, 401, 403, 404, 500 |  | Documented: [getbundleversionstatus](https://docs.jfrog.com/governance/reference/getbundleversionstatus.md) |
+| `finalizeBundleVersion` | `POST /lifecycle/api/v2/release_bundle/{name}/{version}/finalize` | 200, 401, 403, 404, 409 |  | Documented: [finalizebundleversion](https://docs.jfrog.com/governance/reference/finalizebundleversion.md) |
+
+The reference pages name the stage in `/access/api/v2/stages/{stageName}` and its
+`project_key` as parameters of the path, not of the operations; the route is the same
+(**Captured**, "Stages and lifecycle").
+
+## Permissions
+
+**Documented.** Each operation's reference page states what it needs, in one sentence. The
+pages are `https://docs.jfrog.com/governance/reference/<page>.md`.
+
+| Page | Sentence |
+|---|---|
+| `createbundleversion` | "Requires Read permissions to source artifact repository paths; requires Read and Create permissions to the Release Bundles." |
+| `updatebundleversion` | "Requires Read and Create permissions to the Release Bundles; requires Read permissions to source artifact repository paths." |
+| `finalizebundleversion` | "Requires Read and Create permissions to the Release Bundles." |
+| `getbundleversion`, `getbundleversionlatest`, `getbundleversions`, `getbundleversionsignature`, `getbundleversionstatus`, `getpromotions`, `getpromotionsbyversion`, `getpromotiondetails`, `getpromotionstatus`, `getpromotionsbyartifact` | "Requires Read permissions to the target Release Bundle path." |
+| `getbundlenames` | "Requires Read permissions to Release Bundle paths. Forbidden Release Bundles are excluded from the results." |
+| `getbundlegroups` | "Requires Read permissions to each target Release Bundle path. Release Bundles that are not permitted are excluded from the response." |
+| `getbundlesbyartifact` | "Requires Read permissions to the Release Bundle paths." |
+| `getbundlesbyenvironment` | "Requires Read permissions to the target Release Bundle paths." |
+| `getdeletedbundles` | "Requires Read permissions on each listed Release Bundle. Unreadable versions are dropped from the response." |
+| `setbundletag`, `deletebundletag` | "Requires Annotate permissions on the Release Bundle." |
+| `deletebundleversion` | "Requires Delete permissions on the Release Bundle." |
+| `restorebundleversion` | "Requires Create (write) permissions on the Release Bundle." |
+| `createpromotion`, `rollbackpromotion` | "Requires Read and Promote permissions for the Release Bundles; requires Deploy/Cache permissions to target artifact repository paths." |
+| `distributebundleversion` | "Requires permissions to distribute Release Bundles; requires destination permissions to the target Release Bundle path." |
+| `abortdistribution`, `getdistributions`, `getdistributiondetails` | "Requires permissions to distribute Release Bundles." |
+| `remotedeletedistribution` | "Requires permissions to delete Release Bundles; requires destination permissions to the target Release Bundle path." |
+| `propagatesigningkey`, `deleteexportarchive` | "Requires Admin permissions." |
+| `exportbundleversion`, `getexportstatus` | "Requires Release Bundle distribute permissions." |
+| `triggerairgapexport` | "Requires Distribute permission on the Release Bundle path." It adds "License: Requires Enterprise+. Not available on Edge." |
+| `getairgapexportstatus` | "Requires Read permission on the Release Bundle path." It carries the same licence line. |
+| `deleteairgapexport` | "Requires Delete permission on the Release Bundle path. Allowed on Edge." |
+| `importairgapreleasebundle` | "Requires Admin. Requires Write permission on the target Release Bundle path. Allowed on Edge." |
+| `getreceivedbundles`, `getreceivedbundleversions`, `getreceivedbundleversionartifacts`, `getreceivedbundleversionstatus`, `deletereceivedbundleversion` | The page states no permission. |
+| `createlifecyclestage-1`, `getlifecyclestages`, `getlifecyclestage`, `updatelifecyclestage`, `deletelifecyclestage-1`, `renamelifecyclestage` | "Requires Platform Admin privileges for global stages, or Project Admin privileges for the requested project" |
+| `getlifecycle-1`, `updatelifecycle-1` | "Requires Platform Admin privileges for the global lifecycle, or Project Admin privileges for the requested project" |
+
+**Documented**, `https://docs.jfrog.com/administration/docs/permissions`: the release bundle
+actions of a permission target are Read, Annotate, Create, Delete, Distribute, Manage Xray
+Data and Manage. There is no Promote action, although the promotion pages name one, and
+**Captured** `include=permissions` returns a `promote` member ("Reads"). Decision 79 settles
+what promoting needs.
+
+**Client.** `deletePromotion` and `getBundleVersionExistence` have no page, so no documented
+sentence: github.com/jfrog/jfrog-client-go `lifecycle/services/delete.go` and
+`lifecycle/services/is_exists.go`.
+
+## Distribution, export and import
+
+None of this section could be captured ("What the trial could not show"). Every answer here
+is **[I]** when built (decision 74), and the ticket that builds it adds its rows to
+"Artifactweave choices".
+
+### Distribution through Lifecycle
+
+**Documented**, the pages of "Operations".
+
+| Operation | Request | Answer |
+|---|---|---|
+| `distributeBundleVersion` | `POST /lifecycle/api/v2/distribution/distribute/{name}/{version}`, body `auto_create_missing_repositories`, `distribution_rules[]` (`site_name`, `city_name`, `country_codes[]`), `modifications` (`default_path_mapping_by_last_promotion`, `mappings[]` of `input` and `output`) | 200 with `id` and `sites[]`; 400, 404, 409 |
+| `getDistributions` | `GET …/distribution/trackers/{name}/{version}` | 200, an array of trackers: `distribution_tracker_friendly_id`, `type`, `release_bundle_name`, `release_bundle_version`, `storing_repository`, `status`, `distributed_by`, `created`, `finish_time`, `targets[]` |
+| `getDistributionDetails` | `GET …/distribution/trackers/{name}/{version}/{distribution_id}` | 200 with `distribution_id`, `distribution_friendly_id`, `type`, `status`, `distributed_by`, `start_time`, `finish_time`, `duration`, `distribution_rules[]`, `sites[]`; 404 |
+| `abortDistribution` | `PUT …/distribution/abort/{name}/{version}` | 202 with the trackers aborted, or 204 when there is nothing to abort |
+| `remoteDeleteDistribution` | `POST …/distribution/remote_delete/{name}/{version}`, body `distribution_rules[]` | 202 with `id` and `sites[]` |
+| `propagateSigningKey` | `POST …/distribution/key/propagate/{key_name}` | 200 with `status` and `details[]` |
+
+**Client**, github.com/jfrog/jfrog-client-go `lifecycle/services/distribute.go`: `jf` sends
+`dry_run`, `distribution_rules[]`, `auto_create_missing_repositories`, `priority`,
+`modifications.mappings[]` and `include_evidence`, and then polls the tracker.
+`lifecycle/services/remote_delete.go`: with rules it posts `remote_delete` and expects 202;
+with no rule or site `*` it sends `DELETE …/release_bundle/records/{name}/{version}` with
+`dry_run` and `distribution_rules[]` as a JSON body and expects 200 (decision 80).
+
+### Distribution through the Distribution service
+
+**Documented**, `https://docs.jfrog.com/artifactory/reference/<page>.md`. The eight
+operations under `/distribution/api/v2/distribution` are specified already, in
+`api/src/distribution`, and answer 501 until their tickets.
+
+| Operation | Request | Answer |
+|---|---|---|
+| `distributeReleaseBundleV2Version` | `POST …/distribute/{name}/{version}`, body `dry_run`, `distribution_rules[]`, `auto_create_missing_repositories`, `priority`, `modifications`, `include_evidence`, `insecure_tls` | 200 with `id` and `sites[]`; 400, 409 |
+| `getReleaseBundleV2DistributionTrackers` | `GET …/trackers/{name}/{version}` | 200, an array |
+| `getDistributionStatusDetailsByTrackerId` | `GET …/trackers/{name}/{version}/{distribution_tracker}` | 200 with `distribution_id`, `type`, `status`, `priority`, `distributed_by`, `started`, `edge_nodes[]` |
+| `updateReleaseBundleV2DistributionPriority` | `PUT …/trackers/{name}/{version}/{distribution_tracker}/priority`, body `priority`, `distribution_rules[]` | 200 with the tracker's ids, `priority` and `edges[]`; 400, 404 |
+| `abortReleaseBundleV2Distribution` | `PUT …/abort/{name}/{version}` | 202 or 204 |
+| `remoteDeleteReleaseBundleV2Distribution` | `POST …/remote_delete/{name}/{version}`, body `dry_run`, `distribution_rules[]`, `auto_create_missing_repositories`, `priority` | 200 or 202, with `id` and `sites[]` |
+| `propagatePublicSigningKey` | `POST …/key/propagate/{key_name}` | 200 with `report` |
+| `getPublicSigningKeyForDistribution` | `GET …/key/{key_name}` | 200, the public key as text |
+
+### Export
+
+Two families write an archive of a version.
+
+**Documented**, the one `jf release-bundle-export` calls:
+
+| Operation | Request | Answer |
+|---|---|---|
+| `exportBundleVersion` | `POST /lifecycle/api/v2/distribution/export/{name}/{version}`, body `modifications` | 202; 400, 404, 409 |
+| `getExportStatus` | `GET …/distribution/export/status/{name}/{version}` | 200 with `status`, `relative_download_url`, `download_url`, `exported_by`, `exported_at`; 404 |
+| `deleteExportArchive` | `DELETE …/distribution/export/delete/{name}/{version}` | 200; 404 |
+
+**Client**, github.com/jfrog/jfrog-client-go `lifecycle/services/export.go`: `jf` reads
+`status`, `relative_download_url` and `download_url`, and downloads the archive from the
+second.
+
+**Documented**, the air-gap family:
+
+| Operation | Request | Answer |
+|---|---|---|
+| `triggerAirGapExport` | `POST /lifecycle/api/v2/release_bundle/export/{name}/{version}` | 202 with `export_id`; 400, 404, 500, and 501 on an edge |
+| `getAirGapExportStatus` | `GET …/release_bundle/export/{name}/{version}/status` | 200 with `status` (`STARTED`, `IN_PROGRESS`, `COMPLETED`, `FAILED`, `NOT_TRIGGERED`), `message`, `relative_download_url`, `download_url` |
+| `deleteAirGapExport` | `DELETE …/release_bundle/export/{name}/{version}` | 204; 400, 404, 500 |
+
+### Import
+
+**Documented.**
+
+| Operation | Request | Answer |
+|---|---|---|
+| `importReleaseBundleVersion` (`https://docs.jfrog.com/artifactory/reference/importreleasebundleversion.md`) | `POST /artifactory/api/release/import`, the archive as `application/octet-stream` | 202; 400, 500 |
+| `getReleaseBundleVersionImportStatus` | `GET /artifactory/api/release/import/{name}/{version}/status` | 200 with `status` and `message`; 404 |
+| `importAirGapReleaseBundle` | `POST /lifecycle/api/v2/release_bundle/import?project=`, a multipart form with `file`, the archive, and an optional `options` part: `mode` (`path_mapping` or `unpromoted`), `path_mappings[]`, `auto_create_missing_repositories` | 200 with `name`, `version`, `project_key`, `mode`; 400, 404, 409, 500 |
+
+The first two exist in `api/src/artifactory/paths-releasebundles.yaml` and serve v1 archives
+today. **Client**: `jf release-bundle-import` posts the first and expects 202 ("Clients").
+
+### Received versions
+
+**Documented.** What an edge holds after a distribution or an import.
+
+| Operation | Request | Answer |
+|---|---|---|
+| `getReceivedBundles` | `GET /lifecycle/api/v2/release_bundle/received`, with `source_project_key`, `pattern`, `order_by`, `order_asc`, `offset`, `limit` | 200 with `release_bundles[]` and `total` |
+| `getReceivedBundleVersions` | `GET …/received/{name}` | 200 with `versions[]` and `total`; 404 |
+| `getReceivedBundleVersionArtifacts` | `GET …/received/{name}/{version}/artifacts` | 200 with `artifacts[]` and `total`; 404 |
+| `getReceivedBundleVersionStatus` | `GET …/received/{name}/{version}/status` | 200 with `status` and `messages[]`; 404 |
+| `deleteReceivedBundleVersion` | `DELETE …/received/{name}/{version}`, with `async` | 200 with `message` while the delete continues, 204 when `async=false`; 400, 404 |
+
+**Captured**: the list answers 200 `{"release_bundles":[],"total":0}` on an instance that
+received nothing ("What the trial could not show").
+
+## Webhooks
+
+**Documented**, `https://docs.jfrog.com/integrations/docs/webhook-event-types`.
+
+| Domain | Event types | `data` members |
+|---|---|---|
+| `release_bundle_v2` | `release_bundle_v2_started`, `release_bundle_v2_failed`, `release_bundle_v2_completed` | `repository_key`, `release_bundle_name`, `release_bundle_version`, `created` |
+| `release_bundle_v2_promotion` | `release_bundle_v2_promotion_started`, `release_bundle_v2_promotion_failed`, `release_bundle_v2_promotion_completed` | `repository_key`, `release_bundle_name`, `release_bundle_version`, `environment`, `created`, `created_millis` |
+
+The page says a subscription to these domains can be scoped to a project from 7.125.3.
+
+## GraphQL
+
+**Documented**, `https://docs.jfrog.com/integrations/docs/release-lifecycle-management-graphql`.
+
+- The query is `releaseBundleVersion.getVersion(name, version, repositoryKey, projectKey)`,
+  sent to `POST /onemodel/api/v1/graphql`; `name` and `version` are required. It needs Read
+  on the release bundle.
+- The repository: with neither argument it is `release-bundles-v2`; `projectKey` alone gives
+  `<projectKey>-release-bundles-v2`; `repositoryKey` alone gives that repository, and the page
+  derives the project from its name; when both are sent they must agree, or the request is
+  rejected. An empty or `default` `projectKey` is ignored.
+- The version has `createdBy`, `createdAt`, `artifactsConnection(where: {hasEvidence}, first,
+  after)`, `evidenceConnection(first, after)` and `fromBuilds`.
+- An artifact has `path`, `name`, `sha256`, `sourceRepositoryPath`, `packageType`,
+  `packageName`, `packageVersion`, `size`, `properties` (`key`, `values`) and its own
+  `evidenceConnection`.
+- A build has `name`, `number`, `startedAt`, `repositoryKey` and `evidenceConnection`.
+- A page holds 100 entries by default and at most.
+
 ## Clients
 
 **Client.** `jf` sends `--sync` (default true) as `async=false` and expects 201; without it
@@ -420,3 +657,24 @@ Terraform: `artifactory_release_bundle_v2`, `artifactory_release_bundle_v2_promo
 The numbers continue the owner decisions of earlier phases. Captured behaviour is followed
 as seen: unenforced stage order, protection of promoted files, the storing repository's
 refusals, and stages and environments as one record.
+
+## Artifactweave choices
+
+The register of rulings R13 and R44: every answer P24 gives that no 7.x source settles.
+Each row is also listed on [#216](https://github.com/weaveplatform/artifactweave/issues/216).
+The ticket that chooses an answer adds its row here; the answers decision 74 makes **[I]**
+come with the DST tickets that build them, and distribution evidence with DST-02b.
+
+| Point | Rule | Source | Ticket |
+|---|---|---|---|
+| Type of the default key pair | With no signing header the key pair `default-lifecycle-key` is used, and created on first use as RSA 2048. The name is captured ("Signing"); the type is the choice. | [I] | [RB-01](https://github.com/weaveplatform/artifactweave/issues/2839) |
+| Cleanup policy without criteria | An empty or incomplete cleanup `searchCriteria` answers 400, not JFrog's 500 ("Cleanup policies"): the contract is mirrored, not its bugs. | [I] | [CLN-01b](https://github.com/weaveplatform/artifactweave/issues/2856), [CLN-02](https://github.com/weaveplatform/artifactweave/issues/2858) |
+| Create over a failed version | A failed create leaves a FAILED version that answers 409 to a new create until it is deleted. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Protected file in a policy run | Cleanup policies, archive policies and trash operations skip a file a promotion placed and report it: a policy run records it as skipped. | [I] | [CLN-03](https://github.com/weaveplatform/artifactweave/issues/2857) |
+| Deleting a whole repository | Deleting a whole repository is allowed and removes its promoted files. For a storing repository it drops its versions, promotions and protection. | [I] | [CLN-03](https://github.com/weaveplatform/artifactweave/issues/2857), [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Limits on stages | Stages and environments are one record in the existing `environments` table, and the existing limits on environments stay. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
+| Edge on peer protocol 1.3 | v2 distribution entries need peer protocol minor 1.4. An edge on 1.3 is not a valid v2 target: its tracker site fails with a clear message. | [I] | [DST-02b](https://github.com/weaveplatform/artifactweave/issues/2851) |
+| Version delete with distribution rules | A `DELETE /lifecycle/api/v2/release_bundle/records/{name}/{version}` that carries a `distribution_rules` body removes the version from the matching edges, keeps the source's version and answers 200 (decision 80). | [I] | [DST-03](https://github.com/weaveplatform/artifactweave/issues/2852) |
+| Retention of a deleted version | A deleted version is kept for the trash can's retention period (`TrashRetentionDays`, default 14), whether or not the trash can is enabled, then purged (decision 81). | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Known path, method it does not take | A known `/lifecycle` path sent a method it does not take answers the 404 `404 page not found` an unknown path does ("Reads"), not 405. | [I] | [FND-01](https://github.com/weaveplatform/artifactweave/issues/2833) |
+| Project of a `repository_key` | A request's project is its `project` parameter. It is never derived from `repository_key`, since a project key may hold a hyphen; a handler that needs the repository's project reads it from the repository. | [I] | [FND-01](https://github.com/weaveplatform/artifactweave/issues/2833) |

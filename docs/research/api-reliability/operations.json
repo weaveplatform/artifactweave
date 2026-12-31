@@ -192,7 +192,7 @@
   {
     "route": "CONNECT /lifecycle/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
+    "handler": "internal/app/router.go: internal/app.lifecycleNotFound",
     "review_family": "content-and-configuration",
     "effects": "resource mutation/action; see served contract and handler calls",
     "retry": "no key support; reconcile ambiguous completion before retrying",
@@ -1021,6 +1021,23 @@
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "DELETE /access/api/v2/stages/{stageName}",
+    "spec": "access.openapi.yaml",
+    "operation_id": "deleteLifecycleStage",
+    "state": "stub: 501",
+    "contract": "Deletes a stage that no lifecycle uses. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "review_family": "identity",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:stageName, query:project_key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/access/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
     ]
   },
   {
@@ -2865,7 +2882,7 @@
   {
     "route": "DELETE /lifecycle/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
+    "handler": "internal/app/router.go: internal/app.lifecycleNotFound",
     "review_family": "content-and-configuration",
     "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
     "retry": "reconcile the addressed resource; verb alone is not proof of safe retry for every mode",
@@ -2879,6 +2896,108 @@
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "DELETE /lifecycle/api/v2/distribution/export/delete/{release_bundle_name}/{release_bundle_version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "deleteExportArchive",
+    "state": "stub: 501",
+    "contract": "Deletes the archive an export built. Needs Distribute on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:release_bundle_name, path:release_bundle_version, query:project, query:repository_key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "DELETE /lifecycle/api/v2/promotion/records/{name}/{version}/{created}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "deletePromotion",
+    "state": "stub: 501",
+    "contract": "Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays. Files a `move` removed from an earlier stage are not put back. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, path:created, query:project, query:repository_key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "DELETE /lifecycle/api/v2/release_bundle/export/{name}/{version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "deleteAirGapExport",
+    "state": "stub: 501",
+    "contract": "Deletes the archive of the version's air-gap export. Succeeds when there is none. Refused while the export runs. Needs Delete on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, query:project, query:repository_key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "DELETE /lifecycle/api/v2/release_bundle/received/{release_bundle_name}/{release_bundle_version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "deleteReceivedBundleVersion",
+    "state": "stub: 501",
+    "contract": "Deletes a version this instance received, with its files. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:release_bundle_name, path:release_bundle_version, query:source_project_key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "DELETE /lifecycle/api/v2/release_bundle/records/{name}/{version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "deleteBundleVersion",
+    "state": "stub: 501",
+    "contract": "Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, query:project, query:repository_key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "DELETE /lifecycle/api/v2/release_bundle/records/{name}/{version}/tag",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "deleteBundleTag",
+    "state": "stub: 501",
+    "contract": "Removes the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, query:project, query:repository_key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
     ]
   },
   {
@@ -4634,6 +4753,26 @@
     ]
   },
   {
+    "route": "GET /access/api/v2/lifecycle",
+    "spec": "access.openapi.yaml",
+    "operation_id": "getLifecycle",
+    "state": "stub: 501",
+    "contract": "Returns the global lifecycle, or with `project_key` that project's. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "review_family": "identity",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.categories[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/access/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
     "route": "GET /access/api/v2/permissions",
     "spec": "access.openapi.yaml",
     "operation_id": "getPermissions",
@@ -4772,6 +4911,47 @@
       "test/server/access/projects_test.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "GET /access/api/v2/stages",
+    "spec": "access.openapi.yaml",
+    "operation_id": "getLifecycleStages",
+    "state": "stub: 501",
+    "contract": "Lists the global stages, and with `project_key` that project's stages as well. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "review_family": "identity",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "evidence": [
+      "internal/platform/gen/access/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /access/api/v2/stages/{stageName}",
+    "spec": "access.openapi.yaml",
+    "operation_id": "getLifecycleStage",
+    "state": "stub: 501",
+    "contract": "Returns one stage. A project's stage is found only with its `project_key`. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "review_family": "identity",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.repositories[]",
+      "200 application/json.used_in_lifecycles[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/access/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
     ]
   },
   {
@@ -14523,7 +14703,7 @@
   {
     "route": "GET /lifecycle/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
+    "handler": "internal/app/router.go: internal/app.lifecycleNotFound",
     "review_family": "content-and-configuration",
     "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
     "retry": "bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
@@ -14537,6 +14717,543 @@
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/distribution/export/status/{release_bundle_name}/{release_bundle_version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getExportStatus",
+    "state": "stub: 501",
+    "contract": "Returns the state of the version's export and, once it has completed, where to download the archive. Needs Read on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getDistributions",
+    "state": "stub: 501",
+    "contract": "Lists the trackers of a version's distributions and remote deletes. Needs Distribute on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version}/{distribution_id}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getDistributionDetails",
+    "state": "stub: 501",
+    "contract": "Returns one tracker with the progress of each edge. Needs Distribute on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.distribution_rules[]",
+      "200 application/json.sites[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/promotion/*",
+    "state": "stub: 501",
+    "handler": "internal/app/router.go: handwrittenStub",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes",
+    "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/app/router.go: handwrittenStub",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/promotion/records/{name}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getPromotions",
+    "state": "stub: 501",
+    "contract": "Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "declared_page_controls": [
+      "query limit: Optional query parameter. The largest number of records to return. Defaults to 1000.",
+      "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
+    ],
+    "response_collections": [
+      "200 application/json.promotions[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/promotion/records/{name}/{version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getPromotionsByVersion",
+    "state": "stub: 501",
+    "contract": "Lists the promotion records of one version, newest first. Needs Read on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "declared_page_controls": [
+      "query limit: Optional query parameter. The largest number of records to return. Defaults to 1000.",
+      "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
+    ],
+    "response_collections": [
+      "200 application/json.promotions[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/promotion/records/{name}/{version}/{created}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getPromotionDetails",
+    "state": "stub: 501",
+    "contract": "Returns one promotion and the target path of each file it placed. Needs Read on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.artifacts[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/promotion/release-bundles-by-environment/{environment}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getBundlesByEnvironment",
+    "state": "stub: 501",
+    "contract": "Lists the versions whose latest promotion is to the stage, leaving out those the caller may not read. The answer is an object whose `promotions` holds the entries and whose `offset` is the number of them, with no `total` or `limit`, as captured (research 47, \"Promotion\"); the reference documents a bare array. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "declared_page_controls": [
+      "query limit: Optional query parameter. The largest number of entries to return."
+    ],
+    "response_collections": [
+      "200 application/json.promotions[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/promotion/statuses/{name}/{version}/{created}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getPromotionStatus",
+    "state": "stub: 501",
+    "contract": "Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.messages[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/promotion/{repositoryPath}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getPromotionsByArtifact",
+    "state": "stub: 501",
+    "contract": "Lists the promotions that placed a file at a repository path. The answer holds `promotions` and `offset`, the number of entries returned, with no `total` or `limit`, as captured (research 47, \"Promotion\"); the reference documents `promotions` with `total`. Needs Read on each release bundle; others are left out. Not implemented; answers 501.",
+    "handler": "internal/app/router.go: handwrittenStub",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "declared_page_controls": [
+      "query limit: Optional query parameter. The largest number of entries to return.",
+      "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
+    ],
+    "response_collections": [
+      "200 application/json.promotions[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "evidence": [
+      "internal/app/router.go: handwrittenStub",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/release_bundle/existence/{name}/{version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getBundleVersionExistence",
+    "state": "stub: 501",
+    "contract": "Says whether the storing repository holds the version. Needs Read on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/release_bundle/export/{name}/{version}/status",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getAirGapExportStatus",
+    "state": "stub: 501",
+    "contract": "Returns the state of the version's air-gap export and, once it has completed, where to download the archive. Needs Read on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/release_bundle/groups",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getBundleGroups",
+    "state": "stub: 501",
+    "contract": "Lists release bundle names, each with its latest version and its number of versions, leaving out those the caller may not read. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "declared_page_controls": [
+      "query limit: Optional query parameter. The largest number of names to return. Defaults to 10.",
+      "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
+    ],
+    "response_collections": [
+      "200 application/json.release_bundles[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/release_bundle/names",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getBundleNames",
+    "state": "stub: 501",
+    "contract": "Lists the release bundle names in a storing repository, leaving out those the caller may not read. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.release_bundles[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/release_bundle/received",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getReceivedBundles",
+    "state": "stub: 501",
+    "contract": "Lists the release bundle names this instance received from others, each with its latest version. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "declared_page_controls": [
+      "query limit: Optional query parameter. The largest number of entries to return, 1 to 1000. Defaults to 100.",
+      "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
+    ],
+    "response_collections": [
+      "200 application/json.release_bundles[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/release_bundle/received/{release_bundle_name}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getReceivedBundleVersions",
+    "state": "stub: 501",
+    "contract": "Lists the versions of one release bundle this instance received. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "declared_page_controls": [
+      "query limit: Optional query parameter. The largest number of entries to return, 1 to 1000. Defaults to 100.",
+      "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
+    ],
+    "response_collections": [
+      "200 application/json.versions[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/release_bundle/received/{release_bundle_name}/{release_bundle_version}/artifacts",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getReceivedBundleVersionArtifacts",
+    "state": "stub: 501",
+    "contract": "Lists the files of one received version. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "declared_page_controls": [
+      "query limit: Optional query parameter. The largest number of entries to return, 1 to 1000. Defaults to 100.",
+      "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
+    ],
+    "response_collections": [
+      "200 application/json.artifacts[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/release_bundle/received/{release_bundle_name}/{release_bundle_version}/status",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getReceivedBundleVersionStatus",
+    "state": "stub: 501",
+    "contract": "Returns the status of one received version and what its receipt reported. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.messages[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/release_bundle/records/deleted",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getDeletedBundles",
+    "state": "stub: 501",
+    "contract": "Lists the deleted versions that can still be restored, leaving out those the caller may not read. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "declared_page_controls": [
+      "query limit: Optional query parameter. The largest number of versions to return. Defaults to 10.",
+      "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
+    ],
+    "response_collections": [
+      "200 application/json.release_bundles[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/release_bundle/records/{name}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getBundleVersions",
+    "state": "stub: 501",
+    "contract": "Lists the versions under one name, newest first. A name with no version answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "declared_page_controls": [
+      "query limit: Optional query parameter. The largest number of versions to return. Defaults to 1000.",
+      "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
+    ],
+    "response_collections": [
+      "200 application/json.release_bundles[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/release_bundle/records/{name}/latest",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getBundleVersionLatest",
+    "state": "stub: 501",
+    "contract": "Returns the first version the ordering and filters select, with its files; by default the one created last. Needs Read on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "declared_page_controls": [
+      "query limit: Optional query parameter. The largest number of files to return. Defaults to 1000.",
+      "query offset: Optional query parameter. The number of files to skip. Defaults to 0."
+    ],
+    "response_collections": [
+      "200 application/json.artifacts[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/release_bundle/records/{name}/{version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getBundleVersion",
+    "state": "stub: 501",
+    "contract": "Returns a version with the files it holds. Needs Read on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "declared_page_controls": [
+      "query limit: Optional query parameter. The largest number of files to return. Every file when omitted.",
+      "query offset: Optional query parameter. The number of files to skip. Defaults to 0."
+    ],
+    "response_collections": [
+      "200 application/json.artifacts[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/release_bundle/search-by-artifact",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getBundlesByArtifact",
+    "state": "stub: 501",
+    "contract": "Lists the versions that hold a file, named by its path or its SHA-256. Needs Read on each release bundle; others are left out. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "declared_page_controls": [
+      "query limit: Optional query parameter. The largest number of versions to return. Defaults to 1000.",
+      "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
+    ],
+    "response_collections": [
+      "200 application/json.release_bundles[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/release_bundle/signatures/{name}/{version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getBundleVersionSignature",
+    "state": "stub: 501",
+    "contract": "Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.signatures[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /lifecycle/api/v2/release_bundle/statuses/{name}/{version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "getBundleVersionStatus",
+    "state": "stub: 501",
+    "contract": "Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.messages[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
     ]
   },
   {
@@ -16720,7 +17437,7 @@
   {
     "route": "HEAD /lifecycle/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
+    "handler": "internal/app/router.go: internal/app.lifecycleNotFound",
     "review_family": "content-and-configuration",
     "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
     "retry": "bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
@@ -17005,7 +17722,7 @@
   {
     "route": "OPTIONS /lifecycle/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
+    "handler": "internal/app/router.go: internal/app.lifecycleNotFound",
     "review_family": "content-and-configuration",
     "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
     "retry": "bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
@@ -17313,6 +18030,26 @@
     ]
   },
   {
+    "route": "PATCH /access/api/v2/lifecycle",
+    "spec": "access.openapi.yaml",
+    "operation_id": "updateLifecycle",
+    "state": "stub: 501",
+    "contract": "Replaces the `promote` stages of the global lifecycle, or with `project_key` of that project's, in the order given, and returns the lifecycle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "review_family": "identity",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on query:project_key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "200 application/json.categories[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/access/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
     "route": "PATCH /access/api/v2/permissions/{permissionName}/{resourceType}",
     "spec": "access.openapi.yaml",
     "operation_id": "updatePermissionResource",
@@ -17340,6 +18077,27 @@
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "PATCH /access/api/v2/stages/{stageName}",
+    "spec": "access.openapi.yaml",
+    "operation_id": "updateLifecycleStage",
+    "state": "stub: 501",
+    "contract": "Changes a stage's category and returns the stage. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "review_family": "identity",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:stageName, query:project_key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "200 application/json.repositories[]",
+      "200 application/json.used_in_lifecycles[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/access/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
     ]
   },
   {
@@ -17695,7 +18453,7 @@
   {
     "route": "PATCH /lifecycle/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
+    "handler": "internal/app/router.go: internal/app.lifecycleNotFound",
     "review_family": "content-and-configuration",
     "effects": "resource mutation/action; see served contract and handler calls",
     "retry": "no key support; reconcile ambiguous completion before retrying",
@@ -17709,6 +18467,23 @@
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "PATCH /lifecycle/api/v2/release_bundle",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "updateBundleVersion",
+    "state": "stub: 501",
+    "contract": "Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/release_bundle_name, body:/release_bundle_version, query:project, query:repository_key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
     ]
   },
   {
@@ -18720,6 +19495,44 @@
       "internal/access/adapters/storetest/permission_page.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "POST /access/api/v2/stages",
+    "spec": "access.openapi.yaml",
+    "operation_id": "createLifecycleStage",
+    "state": "stub: 501",
+    "contract": "Creates a global stage, or with `project_key` in the body a stage of that project. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "review_family": "identity",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/name",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "201 application/json.repositories[]",
+      "201 application/json.used_in_lifecycles[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/access/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /access/api/v2/stages/{stageName}/rename",
+    "spec": "access.openapi.yaml",
+    "operation_id": "renameLifecycleStage",
+    "state": "stub: 501",
+    "contract": "Gives a stage that no lifecycle uses a new name and returns it. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/access/unimplemented.gen.go",
+    "review_family": "identity",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:stageName, query:project_key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/access/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
     ]
   },
   {
@@ -25231,7 +26044,7 @@
   {
     "route": "POST /lifecycle/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
+    "handler": "internal/app/router.go: internal/app.lifecycleNotFound",
     "review_family": "content-and-configuration",
     "effects": "resource mutation/action; see served contract and handler calls",
     "retry": "no key support; reconcile ambiguous completion before retrying",
@@ -25245,6 +26058,210 @@
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "POST /lifecycle/api/v2/distribution/distribute/{release_bundle_name}/{release_bundle_version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "distributeBundleVersion",
+    "state": "stub: 501",
+    "contract": "Starts the transfer of a version to the edges its rules select and returns a tracker. Needs Distribute on the release bundle and permission on each destination. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "200 application/json.sites[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /lifecycle/api/v2/distribution/export/{release_bundle_name}/{release_bundle_version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "exportBundleVersion",
+    "state": "stub: 501",
+    "contract": "Starts building an archive of the version, which its status then offers for download. Needs Distribute on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /lifecycle/api/v2/distribution/key/propagate/{key_name}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "propagateSigningKey",
+    "state": "stub: 501",
+    "contract": "Sends the public part of a key pair to every registered edge, and adds it to this instance's trusted keys, so that versions it signed verify there. Needs an administrator. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "200 application/json.details[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /lifecycle/api/v2/distribution/remote_delete/{release_bundle_name}/{release_bundle_version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "remoteDeleteDistribution",
+    "state": "stub: 501",
+    "contract": "Deletes the version from the edges its rules select and keeps it on this instance. Needs Delete on the release bundle and permission on each destination. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "202 application/json.sites[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /lifecycle/api/v2/promotion/records/{name}/{version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "createPromotion",
+    "state": "stub: 501",
+    "contract": "Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "200 application/json.artifact_additional_properties[]",
+      "200 application/json.excluded_repository_keys[]",
+      "200 application/json.included_repository_keys[]",
+      "201 application/json.artifact_additional_properties[]",
+      "201 application/json.excluded_repository_keys[]",
+      "201 application/json.included_repository_keys[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /lifecycle/api/v2/promotion/rollback/{name}/{version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "rollbackPromotion",
+    "state": "stub: 501",
+    "contract": "Reverses the version's latest promotion: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /lifecycle/api/v2/release_bundle",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "createBundleVersion",
+    "state": "stub: 501",
+    "contract": "Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/release_bundle_name, body:/release_bundle_version, query:project, query:repository_key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /lifecycle/api/v2/release_bundle/export/{name}/{version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "triggerAirGapExport",
+    "state": "stub: 501",
+    "contract": "Starts building a signed, self-contained archive of the version for transfer to an instance with no connection to this one. A repeat while the export runs or its archive exists returns the same id and starts nothing. Needs Distribute on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /lifecycle/api/v2/release_bundle/import",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "importAirGapReleaseBundle",
+    "state": "stub: 501",
+    "contract": "Takes an archive an air-gap export built, verifies its signed envelope and stores the version as a received one, then places its files as the options say. Needs an administrator. Not implemented; answers 501.",
+    "handler": "internal/app/router.go: handwrittenStub",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on body:archive, query:project",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/app/router.go: handwrittenStub",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /lifecycle/api/v2/release_bundle/records/{name}/{version}/restore",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "restoreBundleVersion",
+    "state": "stub: 501",
+    "contract": "Brings a deleted version back with its original creation time. Needs Create on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, query:project, query:repository_key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /lifecycle/api/v2/release_bundle/{name}/{version}/finalize",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "finalizeBundleVersion",
+    "state": "stub: 501",
+    "contract": "Signs a draft, after which it cannot change. Needs Read and Create on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, query:project, query:repository_key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
     ]
   },
   {
@@ -29091,7 +30108,7 @@
   {
     "route": "PUT /lifecycle/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
+    "handler": "internal/app/router.go: internal/app.lifecycleNotFound",
     "review_family": "content-and-configuration",
     "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
     "retry": "reconcile the addressed resource; verb alone is not proof of safe retry for every mode",
@@ -29105,6 +30122,43 @@
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "PUT /lifecycle/api/v2/distribution/abort/{release_bundle_name}/{release_bundle_version}",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "abortDistribution",
+    "state": "stub: 501",
+    "contract": "Stops the transfers of a version that have not finished. Edges that hold the whole version keep it. Needs Distribute on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "202 application/json[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "PUT /lifecycle/api/v2/release_bundle/records/{name}/{version}/tag",
+    "spec": "lifecycle.openapi.yaml",
+    "operation_id": "setBundleTag",
+    "state": "stub: 501",
+    "contract": "Sets or replaces the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.",
+    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, query:project, query:repository_key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/lifecycle/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
     ]
   },
   {
@@ -29490,7 +30544,7 @@
   {
     "route": "QUERY /lifecycle/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
+    "handler": "internal/app/router.go: internal/app.lifecycleNotFound",
     "review_family": "content-and-configuration",
     "effects": "resource mutation/action; see served contract and handler calls",
     "retry": "no key support; reconcile ambiguous completion before retrying",
@@ -29775,7 +30829,7 @@
   {
     "route": "TRACE /lifecycle/*",
     "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
-    "handler": "internal/app/router.go: internal/app.notSupported.func1",
+    "handler": "internal/app/router.go: internal/app.lifecycleNotFound",
     "review_family": "content-and-configuration",
     "effects": "resource mutation/action; see served contract and handler calls",
     "retry": "no key support; reconcile ambiguous completion before retrying",

@@ -1,0 +1,1922 @@
+# Distribution of release bundle v2 versions to edges, both export families, import
+# and the received reads (research 47, "Distribution, export and import"). None of
+# these could be captured, so they follow the published reference and the client
+# source. importAirGapReleaseBundle takes a multipart archive that must not sit under
+# the management body limit, so it is x-handwritten (decision 0002). Every operation
+# is a 501 stub until its P24 ticket.
+components:
+  parameters:
+    ReceivedAsync:
+      description: Optional query parameter. When `true`, the default, the delete continues after a 200; when `false` the answer is 204 once it is done.
+      in: query
+      name: async
+      required: false
+      schema:
+        default: true
+        type: boolean
+    ReceivedIsRemoteDeleteByDistribution:
+      description: Optional query parameter. Set by a source instance that deletes the version from this edge. Clients leave it out.
+      in: query
+      name: is_remote_delete_by_distribution
+      required: false
+      schema:
+        default: false
+        type: boolean
+    ReceivedLimit:
+      description: Optional query parameter. The largest number of entries to return, 1 to 1000. Defaults to 100.
+      in: query
+      name: limit
+      required: false
+      schema:
+        default: 100
+        maximum: 1000
+        minimum: 1
+        type: integer
+    ReceivedOffset:
+      description: Optional query parameter. The number of entries to skip. Defaults to 0.
+      in: query
+      name: offset
+      required: false
+      schema:
+        default: 0
+        minimum: 0
+        type: integer
+    ReceivedOrderAsc:
+      description: Optional query parameter. Whether to order ascending. Defaults to `false`.
+      in: query
+      name: order_asc
+      required: false
+      schema:
+        default: false
+        type: boolean
+    ReceivedOrderByArtifacts:
+      description: Optional query parameter. The member to order the files by. Defaults to `artifact_name`.
+      in: query
+      name: order_by
+      required: false
+      schema:
+        default: artifact_name
+        enum:
+          - artifact_name
+          - package_type
+          - path
+          - size
+          - checksum
+        type: string
+    ReceivedOrderByList:
+      description: Optional query parameter. The member to order the names by. Defaults to `date_received`.
+      in: query
+      name: order_by
+      required: false
+      schema:
+        default: date_received
+        enum:
+          - name
+          - source_project_key
+          - date_received
+        type: string
+    ReceivedOrderByVersions:
+      description: Optional query parameter. The member to order the versions by.
+      in: query
+      name: order_by
+      required: false
+      schema:
+        type: string
+    ReceivedPattern:
+      description: Optional query parameter. A wildcard pattern the name, version or file must match. Defaults to `*`.
+      in: query
+      name: pattern
+      required: false
+      schema:
+        default: '*'
+        type: string
+    ReceivedReleaseBundleName:
+      description: Required path parameter. The received release bundle's name.
+      in: path
+      name: release_bundle_name
+      required: true
+      schema:
+        pattern: ^\w[\w\-.]*$
+        type: string
+    ReceivedReleaseBundleVersion:
+      description: Required path parameter. The received release bundle version.
+      in: path
+      name: release_bundle_version
+      required: true
+      schema:
+        pattern: ^\w[\w\-.+]*$
+        type: string
+    ReceivedSourceProjectKeyOptional:
+      description: Optional query parameter. Keeps only release bundles whose project on the source has this key.
+      in: query
+      name: source_project_key
+      required: false
+      schema:
+        maxLength: 32
+        minLength: 2
+        pattern: ^[a-z][a-z0-9-]*[a-z0-9]$
+        type: string
+    ReceivedSourceProjectKeyQueryOptional:
+      description: Optional query parameter. The key of the release bundle's project on the source. The default project when omitted.
+      in: query
+      name: source_project_key
+      required: false
+      schema:
+        maxLength: 32
+        minLength: 2
+        pattern: ^[a-z][a-z0-9-]*[a-z0-9]$
+        type: string
+    ReceivedSourceProjectKeyRequired:
+      description: Required query parameter. The key of the release bundle's project on the source; `default` for none.
+      in: query
+      name: source_project_key
+      required: true
+      schema:
+        default: default
+        maxLength: 32
+        minLength: 2
+        pattern: ^[a-z][a-z0-9-]*[a-z0-9]$
+        type: string
+  schemas:
+    AirGapExportIdResponse:
+      additionalProperties: false
+      description: The answer to starting an air-gap export.
+      properties:
+        export_id:
+          description: Required within this object. Identifies the export of this version; the same value while that export runs or its archive exists.
+          type: string
+      required:
+        - export_id
+      type: object
+    AirGapExportStatusResponse:
+      additionalProperties: false
+      description: The state of a version's air-gap export.
+      properties:
+        download_url:
+          description: Optional within this object. The absolute URL of the archive; present once the export has completed.
+          type: string
+        message:
+          description: Optional within this object. A status message; present when the export failed.
+          type: string
+        relative_download_url:
+          description: Optional within this object. The archive's URL relative to the server's base URL; present once the export has completed.
+          type: string
+        status:
+          description: Required within this object. `NOT_TRIGGERED` when no export was started, `STARTED` or `IN_PROGRESS` while one runs, then `COMPLETED` or `FAILED`.
+          enum:
+            - STARTED
+            - IN_PROGRESS
+            - COMPLETED
+            - FAILED
+            - NOT_TRIGGERED
+          type: string
+      required:
+        - status
+      type: object
+    AirGapImportOptions:
+      additionalProperties: true
+      description: How an imported archive's files are placed. Sent as the `options` part of the import, as JSON.
+      properties:
+        auto_create_missing_repositories:
+          default: false
+          description: Optional within this object. Whether to create each target repository that is missing, with the package type of the file placed in it. Ignored when `mode` is `unpromoted`.
+          type: boolean
+        mode:
+          default: path_mapping
+          description: Optional within this object. `path_mapping` copies each file to a repository; `unpromoted` stores the version only.
+          enum:
+            - path_mapping
+            - unpromoted
+          type: string
+        path_mappings:
+          description: Optional within this object. Where each file goes when `mode` is `path_mapping`. When omitted, each file goes to the repository it was exported from.
+          items:
+            $ref: '#/components/schemas/AirGapPathMapping'
+          type: array
+      type: object
+    AirGapImportResponse:
+      additionalProperties: false
+      description: The version an import created.
+      properties:
+        mode:
+          description: Required within this object. The mode the import ran in.
+          enum:
+            - path_mapping
+            - unpromoted
+          type: string
+        name:
+          description: Required within this object. The imported release bundle's name.
+          type: string
+        project_key:
+          description: Required within this object. The project the version was imported into; `default` when none.
+          type: string
+        version:
+          description: Required within this object. The imported release bundle version.
+          type: string
+      required:
+        - name
+        - version
+        - project_key
+        - mode
+      type: object
+    AirGapPathMapping:
+      additionalProperties: false
+      description: One rule that maps an imported file's path to its target path.
+      properties:
+        input:
+          description: Required within this object. A regular expression matched against each file's path.
+          minLength: 1
+          type: string
+        output:
+          description: Required within this object. The path a matching file is written to; `$1`, `$2` and so on stand for the expression's capture groups.
+          minLength: 1
+          type: string
+      required:
+        - input
+        - output
+      type: object
+    AsyncSubmissionResponse:
+      description: The answer to a request that continues after it is answered.
+      properties:
+        message:
+          description: Optional within this object. States that the request was accepted.
+          type: string
+      type: object
+    BundleReceivedReleaseBundle:
+      description: One release bundle name that this instance received.
+      properties:
+        date_received:
+          description: Optional within this object. When the latest version was received, in milliseconds since the Unix epoch.
+          format: int64
+          type: integer
+        latest_version:
+          description: Optional within this object. The version received last.
+          type: string
+        name:
+          description: Optional within this object. The release bundle's name.
+          type: string
+        number_of_versions:
+          description: Optional within this object. The number of received versions under the name.
+          type: integer
+        source_project_key:
+          description: Optional within this object. The key of the project that owned the release bundle on the source; `default` when none did.
+          type: string
+      type: object
+    BundleReceivedVersion:
+      description: One received version of a release bundle.
+      properties:
+        date_received:
+          description: Optional within this object. When the edge received it, in milliseconds since the Unix epoch.
+          format: int64
+          type: integer
+        size:
+          description: Optional within this object. The total size of the version's files in bytes.
+          format: int64
+          type: integer
+        version:
+          description: Optional within this object. The release bundle version.
+          type: string
+      type: object
+    BundleVersionArtifact:
+      description: One file of a received version.
+      properties:
+        artifact_name:
+          description: Optional within this object. The file's name, the last segment of its path.
+          type: string
+        checksum:
+          description: Optional within this object. The file's SHA-256, in lowercase hexadecimal.
+          type: string
+        package_type:
+          description: Optional within this object. The package type of the file, such as `generic` or `npm`.
+          type: string
+        path:
+          description: Optional within this object. The file's path within the version.
+          type: string
+        properties:
+          description: Optional within this object. The file's properties, one object per property.
+          items:
+            additionalProperties: true
+            description: One property.
+            type: object
+          type: array
+        size:
+          description: Optional within this object. The file's size in bytes.
+          format: int64
+          type: integer
+      type: object
+    DistributeBundleRequest:
+      description: Where to distribute a version.
+      properties:
+        auto_create_missing_repositories:
+          description: Optional within this object. Whether an edge creates each target repository it lacks.
+          type: boolean
+        distribution_rules:
+          description: Optional within this object. Which edges to address. An edge is addressed when it matches at least one rule.
+          items:
+            $ref: '#/components/schemas/DistributionRule'
+          type: array
+        modifications:
+          allOf:
+            - $ref: '#/components/schemas/DistributionModifications'
+          description: Optional within this object. Changes applied to the files' paths on the way out.
+      type: object
+    DistributeBundleResponse:
+      description: The distribution a request started.
+      properties:
+        id:
+          description: Optional within this object. The tracker id, which the tracker reads take.
+          format: int64
+          type: integer
+        sites:
+          description: Optional within this object. The edges the request addressed.
+          items:
+            $ref: '#/components/schemas/DistributionTarget'
+          type: array
+      type: object
+    DistributionDetailsResponse:
+      description: One distribution with the progress of each edge.
+      properties:
+        distributed_by:
+          description: Optional within this object. The user who started the distribution.
+          type: string
+        distribution_friendly_id:
+          description: Optional within this object. The tracker's number within the version, counting from 1.
+          type: integer
+        distribution_id:
+          description: Optional within this object. The tracker id.
+          format: int64
+          type: integer
+        distribution_rules:
+          description: Optional within this object. Which edges to address. An edge is addressed when it matches at least one rule.
+          items:
+            $ref: '#/components/schemas/DistributionRule'
+          type: array
+        duration:
+          description: Optional within this object. How long the distribution has run, in milliseconds.
+          type: integer
+        finish_time:
+          description: Optional within this object. When it finished, as an ISO 8601 timestamp; absent while it runs.
+          type: string
+        release_bundle_name:
+          description: Optional within this object. The release bundle's name.
+          type: string
+        release_bundle_version:
+          description: Optional within this object. The release bundle version.
+          type: string
+        sites:
+          description: Optional within this object. Each addressed edge with its progress.
+          items:
+            $ref: '#/components/schemas/DistributionSiteDetails'
+          type: array
+        start_time:
+          description: Optional within this object. When it started, as an ISO 8601 timestamp.
+          type: string
+        status:
+          description: Optional within this object. `Not distributed`, `In queue`, `In progress`, `Completed` or `Failed`.
+          type: string
+        type:
+          description: Optional within this object. `distribute` or `delete`.
+          type: string
+      type: object
+    DistributionModifications:
+      description: Changes applied to the files' paths as they leave.
+      properties:
+        default_path_mapping_by_last_promotion:
+          description: Optional within this object. Whether each file goes to the path its latest promotion placed it at, when no mapping matches.
+          type: boolean
+        mappings:
+          description: Optional within this object. Path rules, applied in order; the first whose `input` matches a file decides its path.
+          items:
+            $ref: '#/components/schemas/PathMapping'
+          type: array
+      type: object
+    DistributionSiteDetails:
+      description: The progress of one edge in a distribution.
+      properties:
+        distributed_by:
+          description: Optional within this object. The user who started the distribution.
+          type: string
+        distributed_bytes:
+          description: Optional within this object. The bytes transferred so far.
+          format: int64
+          type: integer
+        distributed_files:
+          description: Optional within this object. The files transferred so far.
+          type: integer
+        file_errors:
+          description: Optional within this object. Files that failed, one entry each.
+          items:
+            description: One failed file.
+            type: object
+          type: array
+        files_in_progress:
+          description: Optional within this object. Files being transferred now, one entry each.
+          items:
+            description: One file in transfer.
+            type: object
+          type: array
+        finish_time:
+          description: Optional within this object. When it finished, as an ISO 8601 timestamp; absent while it runs.
+          type: string
+        start_time:
+          description: Optional within this object. When it started, as an ISO 8601 timestamp.
+          type: string
+        status:
+          description: Optional within this object. `Not distributed`, `In queue`, `In progress`, `Completed` or `Failed`.
+          type: string
+        target_artifactory:
+          allOf:
+            - $ref: '#/components/schemas/DistributionTarget'
+          description: Optional within this object. The edge.
+        total_bytes:
+          description: Optional within this object. The bytes the edge is to receive.
+          format: int64
+          type: integer
+        total_files:
+          description: Optional within this object. The files the edge is to receive.
+          type: integer
+      type: object
+    DistributionTarget:
+      description: One edge.
+      properties:
+        name:
+          description: Optional within this object. The edge's name.
+          type: string
+        service_id:
+          description: Optional within this object. The edge's service id.
+          type: string
+        type:
+          description: Optional within this object. The kind of instance; `edge` for an edge.
+          type: string
+      type: object
+    DistributionTracker:
+      description: One distribution of a version, in a list.
+      properties:
+        created:
+          description: Optional within this object. When the distribution was requested, as an ISO 8601 timestamp.
+          type: string
+        distributed_by:
+          description: Optional within this object. The user who started the distribution.
+          type: string
+        distribution_tracker_friendly_id:
+          description: Optional within this object. The tracker's number within the version, counting from 1.
+          type: integer
+        finish_time:
+          description: Optional within this object. When it finished, as an ISO 8601 timestamp; absent while it runs.
+          type: string
+        release_bundle_name:
+          description: Optional within this object. The release bundle's name.
+          type: string
+        release_bundle_version:
+          description: Optional within this object. The release bundle version.
+          type: string
+        status:
+          description: Optional within this object. `Not distributed`, `In queue`, `In progress`, `Completed` or `Failed`.
+          type: string
+        storing_repository:
+          description: Optional within this object. The storing repository that holds the version.
+          type: string
+        targets:
+          description: Optional within this object. The names of the addressed edges.
+          items:
+            description: An edge's name.
+            type: string
+          type: array
+        type:
+          description: Optional within this object. `distribute` or `delete`.
+          type: string
+      type: object
+    ExportBundleRequest:
+      description: Options of an export.
+      properties:
+        modifications:
+          allOf:
+            - $ref: '#/components/schemas/DistributionModifications'
+          description: Optional within this object. Changes applied to the files' paths on the way out.
+      type: object
+    ExportStatusResponse:
+      description: The state of a version's export.
+      properties:
+        download_url:
+          description: Optional within this object. The absolute URL of the archive; present once the export has completed.
+          type: string
+        exported_at:
+          description: Optional within this object. When the export finished, in milliseconds since the Unix epoch.
+          format: int64
+          type: integer
+        exported_by:
+          description: Optional within this object. The user who started the export.
+          type: string
+        relative_download_url:
+          description: Optional within this object. The archive's URL relative to the server's base URL; present once the export has completed.
+          type: string
+        status:
+          description: Optional within this object. `NOT_TRIGGERED` when no export was started, `IN_PROGRESS` while one runs, then `COMPLETED` or `FAILED`.
+          type: string
+      type: object
+    KeyPropagationDetail:
+      description: The outcome of sending a public key to one instance.
+      properties:
+        jpd_id:
+          description: Optional within this object. The id of the instance.
+          type: string
+        key_alias:
+          description: Optional within this object. The alias the key is trusted under there.
+          type: string
+        name:
+          description: Optional within this object. The instance's name.
+          type: string
+        status:
+          description: Optional within this object. `SUCCESS` or `FAILURE`.
+          type: string
+      type: object
+    PathMapping:
+      description: One rule that maps a file's path to the path it is written to.
+      properties:
+        input:
+          description: Optional within this object. A regular expression matched against each file's path.
+          type: string
+        output:
+          description: Optional within this object. The path a matching file is written to; `$1`, `$2` and so on stand for the expression's capture groups.
+          type: string
+      type: object
+    PropagateKeyResponse:
+      description: The outcome of propagating a signing key's public part.
+      properties:
+        details:
+          description: Optional within this object. One entry per instance the key was sent to.
+          items:
+            $ref: '#/components/schemas/KeyPropagationDetail'
+          type: array
+        status:
+          description: Optional within this object. `SUCCESS` when every instance took the key, otherwise `FAILURE`.
+          type: string
+      type: object
+    ReceivedBundleList:
+      description: A page of received release bundle names.
+      properties:
+        release_bundles:
+          description: Optional within this object. The names on this page.
+          items:
+            $ref: '#/components/schemas/BundleReceivedReleaseBundle'
+          type: array
+        total:
+          description: Optional within this object. The number of entries that match, across all pages.
+          type: integer
+      type: object
+    ReceivedBundleVersionArtifactList:
+      description: A page of a received version's files.
+      properties:
+        artifacts:
+          description: Optional within this object. The files on this page.
+          items:
+            $ref: '#/components/schemas/BundleVersionArtifact'
+          type: array
+        total:
+          description: Optional within this object. The number of entries that match, across all pages.
+          type: integer
+      type: object
+    ReceivedBundleVersionList:
+      description: A page of the received versions of one release bundle.
+      properties:
+        total:
+          description: Optional within this object. The number of entries that match, across all pages.
+          type: integer
+        versions:
+          description: Optional within this object. The versions on this page.
+          items:
+            $ref: '#/components/schemas/BundleReceivedVersion'
+          type: array
+      type: object
+    RemoteDeleteDistributionRequest:
+      description: Which edges to delete a version from.
+      properties:
+        distribution_rules:
+          description: Optional within this object. Which edges to address. An edge is addressed when it matches at least one rule.
+          items:
+            $ref: '#/components/schemas/DistributionRule'
+          type: array
+      type: object
+    RemoteDeleteTracker:
+      description: The remote delete a request started.
+      properties:
+        id:
+          description: Optional within this object. The tracker id, which the tracker reads take.
+          format: int64
+          type: integer
+        sites:
+          description: Optional within this object. The edges the request addressed.
+          items:
+            $ref: '#/components/schemas/DistributionTarget'
+          type: array
+      type: object
+paths:
+  /api/v2/distribution/abort/{release_bundle_name}/{release_bundle_version}:
+    put:
+      description: Stops the transfers of a version that have not finished. Edges that hold the whole version keep it. Needs Distribute on the release bundle. Not implemented; answers 501.
+      operationId: abortDistribution
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: release_bundle_name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: release_bundle_version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                description: The edges whose transfer is being stopped.
+                items:
+                  $ref: '#/components/schemas/DistributionTarget'
+                type: array
+          description: Accepted; lists the edges whose transfer is being stopped.
+        "204":
+          description: Nothing was in transfer.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Abort the distributions of a version
+      tags:
+        - management
+      x-cost: expensive
+      x-idempotency: none
+      x-idempotency-reason: external-effect
+      x-oracle-source: https://docs.jfrog.com/governance/reference/abortdistribution.md
+      x-since: 7.63.2
+      x-tier: stub
+  /api/v2/distribution/distribute/{release_bundle_name}/{release_bundle_version}:
+    post:
+      description: Starts the transfer of a version to the edges its rules select and returns a tracker. Needs Distribute on the release bundle and permission on each destination. Not implemented; answers 501.
+      operationId: distributeBundleVersion
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: release_bundle_name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: release_bundle_version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DistributeBundleRequest'
+        description: The request, as JSON.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DistributeBundleResponse'
+          description: Success.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request was malformed or failed validation; the message says which.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request conflicts with the current state.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Distribute a version to edges
+      tags:
+        - management
+      x-cost: expensive
+      x-idempotency: none
+      x-idempotency-reason: external-effect
+      x-oracle-source: https://docs.jfrog.com/governance/reference/distributebundleversion.md
+      x-since: 7.63.2
+      x-tier: stub
+  /api/v2/distribution/export/{release_bundle_name}/{release_bundle_version}:
+    post:
+      description: Starts building an archive of the version, which its status then offers for download. Needs Distribute on the release bundle. Not implemented; answers 501.
+      operationId: exportBundleVersion
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: release_bundle_name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: release_bundle_version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportBundleRequest'
+        description: Optional. Options of the export.
+        required: false
+      responses:
+        "202":
+          description: Accepted; the work continues after the answer.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request was malformed or failed validation; the message says which.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request conflicts with the current state.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Export a version as an archive
+      tags:
+        - management
+      x-cost: expensive
+      x-idempotency: none
+      x-idempotency-reason: external-effect
+      x-oracle-source: https://docs.jfrog.com/governance/reference/exportbundleversion.md
+      x-since: 7.63.2
+      x-tier: stub
+  /api/v2/distribution/export/delete/{release_bundle_name}/{release_bundle_version}:
+    delete:
+      description: Deletes the archive an export built. Needs Distribute on the release bundle. Not implemented; answers 501.
+      operationId: deleteExportArchive
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: release_bundle_name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: release_bundle_version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The archive was deleted.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Delete a version's exported archive
+      tags:
+        - management
+      x-cost: expensive
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:release_bundle_name
+        - path:release_bundle_version
+        - query:project
+        - query:repository_key
+      x-oracle-source: https://docs.jfrog.com/governance/reference/deleteexportarchive.md
+      x-since: 7.63.2
+      x-tier: stub
+  /api/v2/distribution/export/status/{release_bundle_name}/{release_bundle_version}:
+    get:
+      description: Returns the state of the version's export and, once it has completed, where to download the archive. Needs Read on the release bundle. Not implemented; answers 501.
+      operationId: getExportStatus
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: release_bundle_name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: release_bundle_version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportStatusResponse'
+          description: Success.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request was malformed or failed validation; the message says which.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Get the state of a version's export
+      tags:
+        - management
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getexportstatus.md
+      x-since: 7.63.2
+      x-tier: stub
+  /api/v2/distribution/key/propagate/{key_name}:
+    post:
+      description: Sends the public part of a key pair to every registered edge, and adds it to this instance's trusted keys, so that versions it signed verify there. Needs an administrator. Not implemented; answers 501.
+      operationId: propagateSigningKey
+      parameters:
+        - description: Required path parameter. The key pair's name.
+          in: path
+          name: key_name
+          required: true
+          schema:
+            minLength: 1
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropagateKeyResponse'
+          description: Success.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No key pair has this name.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Propagate a signing key's public part
+      tags:
+        - management
+      x-cost: expensive
+      x-idempotency: none
+      x-idempotency-reason: external-effect
+      x-oracle-source: https://docs.jfrog.com/governance/reference/propagatesigningkey.md
+      x-since: 7.63.2
+      x-tier: stub
+  /api/v2/distribution/remote_delete/{release_bundle_name}/{release_bundle_version}:
+    post:
+      description: Deletes the version from the edges its rules select and keeps it on this instance. Needs Delete on the release bundle and permission on each destination. Not implemented; answers 501.
+      operationId: remoteDeleteDistribution
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: release_bundle_name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: release_bundle_version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoteDeleteDistributionRequest'
+        description: The request, as JSON.
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteDeleteTracker'
+          description: Accepted; the work continues after the answer.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Delete a version from edges
+      tags:
+        - management
+      x-cost: expensive
+      x-idempotency: none
+      x-idempotency-reason: external-effect
+      x-oracle-source: https://docs.jfrog.com/governance/reference/remotedeletedistribution.md
+      x-since: 7.63.2
+      x-tier: stub
+  /api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version}:
+    get:
+      description: Lists the trackers of a version's distributions and remote deletes. Needs Distribute on the release bundle. Not implemented; answers 501.
+      operationId: getDistributions
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: release_bundle_name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: release_bundle_version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                description: The trackers, newest first.
+                items:
+                  $ref: '#/components/schemas/DistributionTracker'
+                type: array
+          description: Success.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: List the distributions of a version
+      tags:
+        - management
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getdistributions.md
+      x-pagination: complete
+      x-pagination-next: none
+      x-since: 7.63.2
+      x-tier: stub
+  /api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version}/{distribution_id}:
+    get:
+      description: Returns one tracker with the progress of each edge. Needs Distribute on the release bundle. Not implemented; answers 501.
+      operationId: getDistributionDetails
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: release_bundle_name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: release_bundle_version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Required path parameter. The tracker id a distribution or remote delete returned.
+          in: path
+          name: distribution_id
+          required: true
+          schema:
+            minLength: 1
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DistributionDetailsResponse'
+          description: Success.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Get one distribution of a version
+      tags:
+        - management
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getdistributiondetails.md
+      x-since: 7.63.2
+      x-tier: stub
+  /api/v2/release_bundle/export/{name}/{version}:
+    delete:
+      description: Deletes the archive of the version's air-gap export. Succeeds when there is none. Refused while the export runs. Needs Delete on the release bundle. Not implemented; answers 501.
+      operationId: deleteAirGapExport
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Done; no body.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The export is still running.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Delete an air-gap export archive
+      tags:
+        - management
+      x-cost: expensive
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:name
+        - path:version
+        - query:project
+        - query:repository_key
+      x-oracle-source: https://docs.jfrog.com/governance/reference/deleteairgapexport.md
+      x-tier: stub
+    post:
+      description: Starts building a signed, self-contained archive of the version for transfer to an instance with no connection to this one. A repeat while the export runs or its archive exists returns the same id and starts nothing. Needs Distribute on the release bundle. Not implemented; answers 501.
+      operationId: triggerAirGapExport
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AirGapExportIdResponse'
+          description: Accepted; the work continues after the answer.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request was malformed or failed validation; the message says which.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The archive could not be started.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Start an air-gap export of a version
+      tags:
+        - management
+      x-cost: expensive
+      x-idempotency: none
+      x-idempotency-reason: external-effect
+      x-oracle-source: https://docs.jfrog.com/governance/reference/triggerairgapexport.md
+      x-tier: stub
+  /api/v2/release_bundle/export/{name}/{version}/status:
+    get:
+      description: Returns the state of the version's air-gap export and, once it has completed, where to download the archive. Needs Read on the release bundle. Not implemented; answers 501.
+      operationId: getAirGapExportStatus
+      parameters:
+        - description: Required path parameter. The release bundle's name.
+          in: path
+          name: name
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.]*$
+            type: string
+        - description: Required path parameter. The release bundle version.
+          in: path
+          name: version
+          required: true
+          schema:
+            minLength: 1
+            pattern: ^\w[\w\-.+]*$
+            type: string
+        - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
+          in: query
+          name: project
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
+          in: query
+          name: repository_key
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AirGapExportStatusResponse'
+          description: Success.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request was malformed or failed validation; the message says which.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Get the state of an air-gap export
+      tags:
+        - management
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getairgapexportstatus.md
+      x-tier: stub
+  /api/v2/release_bundle/import:
+    post:
+      description: Takes an archive an air-gap export built, verifies its signed envelope and stores the version as a received one, then places its files as the options say. Needs an administrator. Not implemented; answers 501.
+      operationId: importAirGapReleaseBundle
+      parameters:
+        - description: Optional query parameter. The project to import into. Defaults to `default`, no project.
+          in: query
+          name: project
+          required: false
+          schema:
+            default: default
+            type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            encoding:
+              file:
+                contentType: application/zip
+              options:
+                contentType: text/plain
+            schema:
+              description: The parts of the form.
+              properties:
+                file:
+                  description: Required within this object. The archive, as its raw bytes.
+                  format: binary
+                  type: string
+                options:
+                  allOf:
+                    - $ref: '#/components/schemas/AirGapImportOptions'
+                  description: Optional within this object. How to place the files, as a JSON object of at most 1 MiB, read as JSON whatever content type the part declares. Defaults to `path_mapping` with no mappings.
+              required:
+                - file
+              type: object
+        description: A multipart form with the archive and, optionally, how to place its files.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AirGapImportResponse'
+          description: The version was imported and its files placed.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request was malformed or failed validation; the message says which.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version already exists.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Import an air-gap archive
+      tags:
+        - management
+        - handwritten
+      x-cost: expensive
+      x-handwritten: true
+      x-idempotency: natural
+      x-idempotency-natural:
+        - body:archive
+        - query:project
+      x-oracle-source: https://docs.jfrog.com/governance/reference/importairgapreleasebundle.md
+      x-tier: stub
+  /api/v2/release_bundle/received:
+    get:
+      description: Lists the release bundle names this instance received from others, each with its latest version. Not implemented; answers 501.
+      operationId: getReceivedBundles
+      parameters:
+        - $ref: '#/components/parameters/ReceivedSourceProjectKeyOptional'
+        - $ref: '#/components/parameters/ReceivedPattern'
+        - $ref: '#/components/parameters/ReceivedOrderByList'
+        - $ref: '#/components/parameters/ReceivedOrderAsc'
+        - $ref: '#/components/parameters/ReceivedOffset'
+        - $ref: '#/components/parameters/ReceivedLimit'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivedBundleList'
+          description: Success.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: List received release bundles
+      tags:
+        - management
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getreceivedbundles.md
+      x-pagination: offset
+      x-pagination-next: link
+      x-pagination-parameters:
+        position: offset
+        size: limit
+      x-tier: stub
+  /api/v2/release_bundle/received/{release_bundle_name}:
+    get:
+      description: Lists the versions of one release bundle this instance received. Not implemented; answers 501.
+      operationId: getReceivedBundleVersions
+      parameters:
+        - $ref: '#/components/parameters/ReceivedReleaseBundleName'
+        - $ref: '#/components/parameters/ReceivedSourceProjectKeyRequired'
+        - $ref: '#/components/parameters/ReceivedPattern'
+        - $ref: '#/components/parameters/ReceivedOrderByVersions'
+        - $ref: '#/components/parameters/ReceivedOrderAsc'
+        - $ref: '#/components/parameters/ReceivedOffset'
+        - $ref: '#/components/parameters/ReceivedLimit'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivedBundleVersionList'
+          description: Success.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: List the received versions of a release bundle
+      tags:
+        - management
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getreceivedbundleversions.md
+      x-pagination: offset
+      x-pagination-next: link
+      x-pagination-parameters:
+        position: offset
+        size: limit
+      x-tier: stub
+  /api/v2/release_bundle/received/{release_bundle_name}/{release_bundle_version}:
+    delete:
+      description: Deletes a version this instance received, with its files. Not implemented; answers 501.
+      operationId: deleteReceivedBundleVersion
+      parameters:
+        - $ref: '#/components/parameters/ReceivedReleaseBundleName'
+        - $ref: '#/components/parameters/ReceivedReleaseBundleVersion'
+        - $ref: '#/components/parameters/ReceivedSourceProjectKeyQueryOptional'
+        - $ref: '#/components/parameters/ReceivedAsync'
+        - $ref: '#/components/parameters/ReceivedIsRemoteDeleteByDistribution'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AsyncSubmissionResponse'
+          description: Accepted; the delete continues. Sent when `async` is absent or `true`.
+        "204":
+          description: The version was deleted. Sent when `async` is `false`.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request was malformed or failed validation; the message says which.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Delete a received version
+      tags:
+        - management
+      x-cost: expensive
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:release_bundle_name
+        - path:release_bundle_version
+        - query:source_project_key
+      x-oracle-source: https://docs.jfrog.com/governance/reference/deletereceivedbundleversion.md
+      x-tier: stub
+  /api/v2/release_bundle/received/{release_bundle_name}/{release_bundle_version}/artifacts:
+    get:
+      description: Lists the files of one received version. Not implemented; answers 501.
+      operationId: getReceivedBundleVersionArtifacts
+      parameters:
+        - $ref: '#/components/parameters/ReceivedReleaseBundleName'
+        - $ref: '#/components/parameters/ReceivedReleaseBundleVersion'
+        - $ref: '#/components/parameters/ReceivedSourceProjectKeyRequired'
+        - $ref: '#/components/parameters/ReceivedPattern'
+        - $ref: '#/components/parameters/ReceivedOrderByArtifacts'
+        - $ref: '#/components/parameters/ReceivedOrderAsc'
+        - $ref: '#/components/parameters/ReceivedOffset'
+        - $ref: '#/components/parameters/ReceivedLimit'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivedBundleVersionArtifactList'
+          description: Success.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: List the files of a received version
+      tags:
+        - management
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getreceivedbundleversionartifacts.md
+      x-pagination: offset
+      x-pagination-next: link
+      x-pagination-parameters:
+        position: offset
+        size: limit
+      x-tier: stub
+  /api/v2/release_bundle/received/{release_bundle_name}/{release_bundle_version}/status:
+    get:
+      description: Returns the status of one received version and what its receipt reported. Not implemented; answers 501.
+      operationId: getReceivedBundleVersionStatus
+      parameters:
+        - $ref: '#/components/parameters/ReceivedReleaseBundleName'
+        - $ref: '#/components/parameters/ReceivedReleaseBundleVersion'
+        - $ref: '#/components/parameters/ReceivedSourceProjectKeyRequired'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetStatusResponse'
+          description: Success.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The release bundle, version or record does not exist.
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not implemented.
+      summary: Get the status of a received version
+      tags:
+        - management
+      x-cost: ordinary
+      x-idempotency: safe
+      x-oracle-source: https://docs.jfrog.com/governance/reference/getreceivedbundleversionstatus.md
+      x-tier: stub

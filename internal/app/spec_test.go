@@ -26,6 +26,7 @@ import (
 	eventgen "github.com/weaveplatform/artifactweave/internal/platform/gen/event"
 	evidencegen "github.com/weaveplatform/artifactweave/internal/platform/gen/evidence"
 	gridgen "github.com/weaveplatform/artifactweave/internal/platform/gen/grid"
+	lifecyclegen "github.com/weaveplatform/artifactweave/internal/platform/gen/lifecycle"
 	onemodelgen "github.com/weaveplatform/artifactweave/internal/platform/gen/onemodel"
 	peergen "github.com/weaveplatform/artifactweave/internal/platform/gen/peer"
 	pfedgen "github.com/weaveplatform/artifactweave/internal/platform/gen/pfed"
@@ -220,6 +221,12 @@ func generatedMuxes() []generatedMux {
 			evidencegen.HandlerWithOptions(
 				evidencegen.NewStrictHandler(evidencehttp.EvidenceAPI{}, nil),
 				evidencegen.ChiServerOptions{BaseRouter: r},
+			)
+		}},
+		{"lifecycle.openapi.yaml", func(r chi.Router) {
+			lifecyclegen.HandlerWithOptions(
+				lifecyclegen.NewStrictHandler(lifecycleService{LifecycleAPI: &releaseshttp.LifecycleAPI{}}, nil),
+				lifecyclegen.ChiServerOptions{BaseRouter: r},
 			)
 		}},
 		{"onemodel.openapi.yaml", func(r chi.Router) {

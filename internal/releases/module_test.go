@@ -53,7 +53,7 @@ func TestUnitScheduleHandlersRunRetention(t *testing.T) {
 	if err := run(t.Context(), schedule.Trigger{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, rb := m.HTTP(); rb.Retention == nil {
+	if _, rb, _ := m.HTTP(); rb.Retention == nil {
 		t.Fatal("retention not served")
 	}
 	m, err = New(t.Context(), Deps{Store: failingConfig{db}})
@@ -78,9 +78,9 @@ func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = m.API()
-	distributionAPI, releaseBundles := m.HTTP()
-	if distributionAPI == nil || distributionAPI.System == nil || releaseBundles == nil {
-		t.Fatalf("HTTP() = %v, %v", distributionAPI, releaseBundles)
+	distributionAPI, releaseBundles, lifecycleAPI := m.HTTP()
+	if distributionAPI == nil || distributionAPI.System == nil || releaseBundles == nil || lifecycleAPI == nil {
+		t.Fatalf("HTTP() = %v, %v, %v", distributionAPI, releaseBundles, lifecycleAPI)
 	}
 	if got := distributionAPI.System.ServiceID(); got != "jfds@01234567-89ab-4cde-8f01-23456789abcd" {
 		t.Fatalf("service id %q", got)
@@ -99,7 +99,7 @@ func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d, _ := m.HTTP(); d.Security.Tokens != tokens {
+	if d, _, _ := m.HTTP(); d.Security.Tokens != tokens {
 		t.Fatalf("security = %+v, want access's tokens", d.Security)
 	}
 	// Without bundle query resolution the versions answer 501; with it they
@@ -111,7 +111,7 @@ func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d, _ := m.HTTP(); d.Bundles == nil || d.Bundles.Queries == nil {
+	if d, _, _ := m.HTTP(); d.Bundles == nil || d.Bundles.Queries == nil {
 		t.Fatalf("versions not served: %+v", d.Bundles)
 	}
 	// Without bundle content writes the Artifactory view answers 501; with
@@ -123,7 +123,7 @@ func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, r := m.HTTP(); r.View == nil || r.View.Items == nil || r.View.Store == nil {
+	if _, r, _ := m.HTTP(); r.View == nil || r.View.Items == nil || r.View.Store == nil {
 		t.Fatalf("view not served: %+v", r.View)
 	}
 }
@@ -151,7 +151,7 @@ func TestUnitModuleSigningKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d, _ := m.HTTP(); d.Keys != nil || m.Verifier() != nil {
+	if d, _, _ := m.HTTP(); d.Keys != nil || m.Verifier() != nil {
 		t.Fatalf("keys served without a store: %+v, %v", d.Keys, m.Verifier())
 	}
 	access := accesstest.New(t).API()
@@ -163,7 +163,7 @@ func TestUnitModuleSigningKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, _ := m.HTTP()
+	d, _, _ := m.HTTP()
 	p, ok := d.Keys.Propagator.(signing.EdgePropagator)
 	if d.Keys == nil || d.Keys.Store != access.BundleSigningKeys || !ok || p.Keys != access.BundleSigningKeys ||
 		p.Edges != edges || p.Push != push || p.Log == nil {
@@ -188,7 +188,7 @@ func TestUnitModuleSigning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d, _ := m.HTTP(); d.Bundles.CanSign() {
+	if d, _, _ := m.HTTP(); d.Bundles.CanSign() {
 		t.Fatal("versions sign without keys, repositories and a queue")
 	}
 	if err := m.RegisterWork(nil); !errors.Is(err, kernel.ErrStore) {
@@ -209,7 +209,7 @@ func TestUnitModuleSigning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d, _ := m.HTTP(); !d.Bundles.CanSign() {
+	if d, _, _ := m.HTTP(); !d.Bundles.CanSign() {
 		t.Fatal("versions cannot sign")
 	}
 	if err := m.RegisterWork(queue); err != nil {
@@ -323,7 +323,7 @@ func TestUnitModuleExportsAndImports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d, v := m.HTTP(); d.Exports != nil || d.Imports != nil || v.Imports != nil {
+	if d, v, _ := m.HTTP(); d.Exports != nil || d.Imports != nil || v.Imports != nil {
 		t.Fatal("export or import served without the blob store and directories")
 	}
 	if err := m.RegisterWork(queue); err != nil {
@@ -339,7 +339,7 @@ func TestUnitModuleExportsAndImports(t *testing.T) {
 	if m, err = New(t.Context(), deps); err != nil {
 		t.Fatal(err)
 	}
-	d, v := m.HTTP()
+	d, v, _ := m.HTTP()
 	if d.Exports == nil || d.Exports.Dir != deps.ExportDir || d.Imports == nil || v.Imports == nil ||
 		v.Imports.Dir != deps.ImportDir || v.Imports.Applier == nil {
 		t.Fatalf("served %+v %+v", d.Exports, v.Imports)
@@ -376,7 +376,7 @@ func TestUnitModuleExportsAndImports(t *testing.T) {
 	if m, err = New(t.Context(), deps); err != nil {
 		t.Fatal(err)
 	}
-	if d, v := m.HTTP(); d.Exports == nil || d.Imports != nil || v.Imports != nil {
+	if d, v, _ := m.HTTP(); d.Exports == nil || d.Imports != nil || v.Imports != nil {
 		t.Fatal("import served without receiving")
 	}
 }

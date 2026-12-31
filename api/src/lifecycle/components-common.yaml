@@ -1,0 +1,21 @@
+# Shared schemas for this service: the error envelope.
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      description: The error envelope used by every /lifecycle response that has a JSON body.
+      required: [errors]
+      properties:
+        errors:
+          type: array
+          description: Required within this object. One entry per error.
+          items:
+            type: object
+            required: [status, message]
+            properties:
+              status:
+                type: integer
+                description: Required within this object. The HTTP status code repeated in the body.
+              message:
+                type: string
+                description: Required within this object. Human readable explanation.

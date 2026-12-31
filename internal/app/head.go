@@ -122,6 +122,10 @@ var handwrittenHeads = map[string]headAnswer{
 	"/evidence/api/v1/subject/*":                 headRunsGet,
 	"/evidence/api/v1/entity/{type}/{id}":        headRunsGet,
 	"/evidence/api/v1/entity/{type}/*":           headRunsGet,
+	// The promotions by a repository path, hand-written because the path
+	// spans segments; Lifecycle's other GETs are generated.
+	"/lifecycle/api/v2/promotion/{repositoryPath}": headRunsGet,
+	"/lifecycle/api/v2/promotion/*":                headRunsGet,
 	// SAML-02's SP metadata: reading it changes nothing, and 7.x serves it
 	// from the Jersey UI API (/ui/api/v1/auth/saml/...), whose @GET answers
 	// a HEAD [I].

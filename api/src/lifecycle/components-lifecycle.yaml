@@ -1,0 +1,82 @@
+# Schemas and parameters that more than one Lifecycle family uses.
+components:
+  schemas:
+    BundleItemDescriptorModel:
+      description: One file of a release bundle version, or one file a promotion placed.
+      properties:
+        checksum:
+          description: Optional within this object. The file's SHA-256, in lowercase hexadecimal.
+          type: string
+        package_name:
+          description: Optional within this object. The name of the package the file belongs to; absent when it belongs to none.
+          type: string
+        package_type:
+          description: Optional within this object. The package type of the file, such as `generic` or `npm`.
+          type: string
+        package_version:
+          description: Optional within this object. The version of the package the file belongs to; absent when it belongs to none.
+          type: string
+        path:
+          description: Optional within this object. The file's path. In a version it is the path without its source repository; in a promotion it is the target path, starting with the repository key.
+          type: string
+        properties:
+          description: Optional within this object. The file's properties as they were when the version was created.
+          items:
+            $ref: '#/components/schemas/BundleItemProperty'
+          type: array
+        size:
+          description: Optional within this object. The file's size in bytes.
+          format: int64
+          type: integer
+        source_repository_key:
+          description: Optional within this object. The repository the file was taken from.
+          type: string
+      type: object
+    BundleItemProperty:
+      description: One property with its values.
+      properties:
+        key:
+          description: Optional within this object. The property's name.
+          type: string
+        values:
+          description: Optional within this object. The property's values.
+          items:
+            description: One value.
+            type: string
+          type: array
+      type: object
+    DistributionRule:
+      description: One rule that selects edges. An edge matches when it matches every member given; `*` matches any value.
+      properties:
+        city_name:
+          description: Optional within this object. A wildcard pattern for the edge's city.
+          type: string
+        country_codes:
+          description: Optional within this object. Country codes, one of which the edge's must equal.
+          items:
+            description: An ISO 3166-1 alpha-2 country code.
+            type: string
+          type: array
+        site_name:
+          description: Optional within this object. A wildcard pattern for the edge's name.
+          type: string
+      type: object
+    EventMessage:
+      description: One message an operation reported.
+      properties:
+        text:
+          description: Optional within this object. The message.
+          type: string
+      type: object
+    GetStatusResponse:
+      description: The state of an operation on a version.
+      properties:
+        messages:
+          description: Optional within this object. What the operation reported, one entry per message; a failure's reason is here.
+          items:
+            $ref: '#/components/schemas/EventMessage'
+          type: array
+        status:
+          description: Optional within this object. For a version `DRAFT`, `STARTED`, `COMPLETED`, `FAILED` or `DELETING`; for a promotion `STARTED`, `COMPLETED` or `FAILED`.
+          type: string
+      type: object

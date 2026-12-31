@@ -53,7 +53,10 @@
 // 3.1.0 (#2543), which TestUnitSpecsDeclareOpenAPI31 holds. P23 added
 // evidence.openapi.yaml (#2761), the Evidence service's nine documented
 // operations and the two reads JFrog's reference omits, and
-// onemodel.openapi.yaml (#2778), the GraphQL operation.
+// onemodel.openapi.yaml (#2778), the GraphQL operation. P24 added
+// lifecycle.openapi.yaml (#2833), the Lifecycle service's 42 documented
+// operations and the two the capture shows beside them, and the eight stage
+// and lifecycle operations in access.openapi.yaml.
 //
 // # Testing
 //
