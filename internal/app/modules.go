@@ -285,6 +285,7 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		Store: d.store, Access: accessAPI, BundleQueries: artifactsAPI.BundleQueries,
 		BundleItems: artifactsAPI.BundleItems, InstanceID: d.instanceID,
 		BundleRepositories: artifactsAPI.ReleaseBundleRepositories,
+		BundleSources:      artifactsAPI.BundleSources,
 		BundleKeys:         accessAPI.BundleSigningKeys, TrustedKeys: accessAPI.TrustedKeys,
 		DistributionPeers: fed.DistributionPeers(), TrustedKeyPush: fed.TrustedKeyPush(),
 		Repositories: artifactsAPI.Repositories, Work: d.work, StuckAfter: d.stuckAfter,

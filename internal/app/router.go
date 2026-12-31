@@ -1315,8 +1315,13 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		// a repository path that spans segments and the multipart import, are
 		// hand-written; registerHandwrittenStubs mounts them until PRO-01 and
 		// DST-05 serve them.
+		// A create's two refusals that happen while the request is bound, a
+		// body that is not JSON and a boolean that is not one, answer with
+		// the captured text (research 47, "Create"); CreateBindingError
+		// leaves every other request to BindingError.
+		lifecycleBinding := releaseshttp.CreateBindingError(middleware.BindingError(http.StatusBadRequest))
 		lifecycleOpts := lifecyclegen.StrictHTTPServerOptions{
-			RequestErrorHandlerFunc:  middleware.BindingError(http.StatusBadRequest),
+			RequestErrorHandlerFunc:  lifecycleBinding,
 			ResponseErrorHandlerFunc: middleware.BindingError(http.StatusInternalServerError),
 		}
 		lifecyclegen.HandlerWithOptions(
@@ -1328,7 +1333,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			lifecyclegen.ChiServerOptions{
 				BaseURL:          "/lifecycle",
 				BaseRouter:       g,
-				ErrorHandlerFunc: middleware.BindingError(http.StatusBadRequest),
+				ErrorHandlerFunc: lifecycleBinding,
 			},
 		)
 		// The gateway is not a strict server: it may import no generated

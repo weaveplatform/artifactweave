@@ -133,7 +133,9 @@
 // collector stay built by app. P15 RB-02 (#2082) binds BundleQueries, and
 // RB-04 (#2083) binds BundleItems, the release bundle content writes.
 // P24 RB-01 (#2839) adds its Open, the read of a stored file
-// (TestUnitBundleItemsOpen).
+// (TestUnitBundleItemsOpen). RB-02 (#2840) binds BundleSources
+// (bind_bundle_sources.go), the files a release bundle v2 version is made
+// from, over the same query settings as BundleQueries.
 // DIST-02 (#2094) applies the edge role: the repositories binding's
 // refusals, the remote policies' and EnsureEdgeUploads at start. P17
 // HOOK-07 (#2262) binds BuildDocuments (bind_build_documents.go), a run's
@@ -180,6 +182,10 @@
 //
 //   - TestUnitBundleQueries: the binding's items, a missing caller and the
 //     settings' cap.
+//   - TestUnitBundleSourcesFile: one file and a query's files as the
+//     caller, with the repository's package type and class and the deploy
+//     time; a missing file and an unreadable one alike, a repository that
+//     cannot be a source, and a missing caller.
 //   - TestUnitNew: a store is required, New calls none of its methods, the
 //     API is bound and the keyring reaches the Terraform backend's settings.
 //   - TestAccLogGC and TestAccRemoteWiringInstallsFormatHooks: the log of

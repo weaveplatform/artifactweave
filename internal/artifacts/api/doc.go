@@ -128,6 +128,15 @@
 //     their checksums, sizes and properties, through the same find path as
 //     POST /api/search/aql, which the releases module freezes into a bundle.
 //     A query over the AQL cap fails rather than being trimmed.
+//   - BundleSources, with BundleSource: the files a release bundle v2
+//     version is made from, read as the caller in the context. File reads
+//     one file of a local or federated repository; Query resolves an
+//     items.find query as BundleQueries does and refuses no repository.
+//     Each file comes with its repository's package type and class and the
+//     time it was last deployed, which settle a collision between two
+//     sources. A file that is absent and one the caller may not read both
+//     match kernel.ErrNotFound; a repository that cannot be a source
+//     matches kernel.ErrInvalid.
 //   - StoragePolicies, with StoragePolicy, StoragePolicyChange,
 //     StoragePolicyResult and StoragePolicyInvalid: the garbage collection
 //     schedule and trash can policy that the configuration descriptor's
@@ -202,7 +211,8 @@
 // #2083); its DeleteFolder by RB-06 (#2089), Hold and Release by
 // DIST-03 (#2095), and PruneFolder by DIST-06 (#2100). P24 RB-01 (issue
 // #2839) adds its Open, and EncodeBuildSegment and BuildDocumentPath, the
-// writer BuildOfDocument reads back (TestUnitBuildDocumentPath). EvidenceFiles
+// writer BuildOfDocument reads back (TestUnitBuildDocumentPath). RB-02
+// (issue #2840) adds BundleSources (TestUnitBundleSourcesFile). EvidenceFiles
 // implemented P23 (FND-03, issue #2763), its LockSubject by EVD-01 (issue
 // #2767), and LeadFiles P23 (EVD-02, issue #2770). EVD-04 (issue #2772)
 // adds EvidenceFiles.CurrentDigests, PackageIndex.VersionsOfFile and

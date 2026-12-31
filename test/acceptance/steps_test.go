@@ -213,6 +213,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	})
 	w.registerDescriptor(sc)
 	w.registerReleaseBundles(sc)
+	w.registerReleaseBundlesV2(sc)
 	w.registerWorkers(sc)
 	w.registerWebhooks(sc)
 	w.registerRestore(sc)

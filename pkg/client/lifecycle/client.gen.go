@@ -2927,7 +2927,7 @@ type ClientInterface interface {
 
 	// CreateBundleVersionWithBody Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2936,7 +2936,7 @@ type ClientInterface interface {
 
 	// CreateBundleVersion Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3114,7 +3114,7 @@ type ClientInterface interface {
 
 	// GetBundleVersionStatus Get the status of a version
 	//
-	// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle.
 	//
 	// Corresponds with GET /api/v2/release_bundle/statuses/{name}/{version} (the `GetBundleVersionStatus` operationId).
 	GetBundleVersionStatus(ctx context.Context, name string, version string, params *GetBundleVersionStatusParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3561,7 +3561,7 @@ func (c *Client) UpdateBundleVersion(ctx context.Context, params *UpdateBundleVe
 
 // CreateBundleVersionWithBody Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3580,7 +3580,7 @@ func (c *Client) CreateBundleVersionWithBody(ctx context.Context, params *Create
 
 // CreateBundleVersion Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3998,7 +3998,7 @@ func (c *Client) GetBundleVersionSignature(ctx context.Context, name string, ver
 
 // GetBundleVersionStatus Get the status of a version
 //
-// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle.
 //
 // Corresponds with GET /api/v2/release_bundle/statuses/{name}/{version} (the `GetBundleVersionStatus` operationId).
 func (c *Client) GetBundleVersionStatus(ctx context.Context, name string, version string, params *GetBundleVersionStatusParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8610,7 +8610,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateBundleVersionWithBodyWithResponse Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8619,7 +8619,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateBundleVersionWithResponse Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8835,7 +8835,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBundleVersionStatusWithResponse Get the status of a version
 	//
-	// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -13021,8 +13021,6 @@ type GetBundleVersionStatusResponse struct {
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *ErrorResponse
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -13064,11 +13062,6 @@ func (r GetBundleVersionStatusResponse) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r GetBundleVersionStatusResponse) GetJSON500() *ErrorResponse {
 	return r.JSON500
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetBundleVersionStatusResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -13575,7 +13568,7 @@ func (c *ClientWithResponses) UpdateBundleVersionWithResponse(ctx context.Contex
 
 // CreateBundleVersionWithBodyWithResponse Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13590,7 +13583,7 @@ func (c *ClientWithResponses) CreateBundleVersionWithBodyWithResponse(ctx contex
 
 // CreateBundleVersionWithResponse Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13950,7 +13943,7 @@ func (c *ClientWithResponses) GetBundleVersionSignatureWithResponse(ctx context.
 
 // GetBundleVersionStatusWithResponse Get the status of a version
 //
-// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -18931,13 +18924,6 @@ func ParseGetBundleVersionStatusResponse(rsp *http.Response) (*GetBundleVersionS
 			return nil, err
 		}
 		response.JSON500 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

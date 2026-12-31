@@ -21,16 +21,44 @@ import (
 const (
 	bundleSignature     = "GET /lifecycle/api/v2/release_bundle/signatures/{name}/{version}"
 	bundleSignaturePath = "/lifecycle/api/v2/release_bundle/signatures"
+	bundleV2Create      = "POST /lifecycle/api/v2/release_bundle"
+	bundleV2CreatePath  = "/lifecycle/api/v2/release_bundle"
+	bundleV2Status      = "GET /lifecycle/api/v2/release_bundle/statuses/{name}/{version}"
+	bundleV2StatusPath  = "/lifecycle/api/v2/release_bundle/statuses"
 )
 
-// lifecycleStatusRows: the signature read (RB-01). The fixture stores no
-// release bundle v2 version, so the administrator's answer is the 404 of a
-// version without a signed statement; TestAccBundleV2SignatureRead reads a
-// stored one. Read on the bundle is asked first, so everyone else is
-// refused the same for any name.
+// lifecycleStatusRows: the signature read (RB-01), and the create and the
+// status read (RB-02). The fixture stores no release bundle v2 version, so
+// the administrator's answer to a read is the 404 of a version that is
+// absent; TestAccBundleV2SignatureRead and the suites of
+// test/server/releases read stored ones. The create is a dry run of a
+// source that is missing, so no row leaves a version, a key pair or a
+// storing repository behind for the rows after it. The bundle's permission
+// is asked before anything is read, so everyone else is refused the same
+// for any name; only the form of a create is checked before that.
 func lifecycleStatusRows() []statusCase {
-	const path = bundleSignaturePath + "/st-app/1.0.0"
+	const (
+		path   = bundleSignaturePath + "/st-app/1.0.0"
+		status = bundleV2StatusPath + "/st-app/1.0.0"
+		dryRun = bundleV2CreatePath + "?dry_run=true"
+		create = `{"release_bundle_name":"st-app","release_bundle_version":"1.0.0","source_type":"artifacts",` +
+			`"source":{"artifacts":[{"path":"st-nowhere/app.txt"}]}}`
+		nameless = `{"release_bundle_version":"1.0.0"}`
+	)
 	return []statusCase{
+		{bundleV2Create, dryRun, "admin", create, 404},
+		{bundleV2Create, dryRun, "admin", nameless, 400},
+		{bundleV2Create, dryRun, "user", nameless, 400},
+		{bundleV2Create, dryRun, "admin", `{`, 400},
+		{bundleV2Create, bundleV2CreatePath + "?async=perhaps", "admin", create, 400},
+		{bundleV2Create, dryRun, "user", create, 403},
+		{bundleV2Create, dryRun, "", create, 401},
+		{bundleV2Create, dryRun, "anonymous", create, 401},
+		{bundleV2Status, status, "admin", "", 404},
+		{bundleV2Status, status + "?project=default", "admin", "", 404},
+		{bundleV2Status, status, "user", "", 403},
+		{bundleV2Status, status, "", "", 401},
+		{bundleV2Status, status, "anonymous", "", 401},
 		{bundleSignature, path, "admin", "", 404},
 		{bundleSignature, path + "?project=default", "admin", "", 404},
 		{bundleSignature, path, "user", "", 403},
@@ -39,13 +67,22 @@ func lifecycleStatusRows() []statusCase {
 	}
 }
 
-// lifecycleMatrixRows: the signature read needs Read on the bundle in the
-// release bundle section of the permissions. No principal of the matrix
-// holds anything in that section, its grants being the artifact and build
-// sections', so the rule is the administrators'; a holder of Read alone is
-// TestAccBundleV2SignatureRead's reader.
+// lifecycleMatrixRows: the signature and status reads need Read on the
+// bundle in the release bundle section of the permissions, and the create
+// Read and Write there. No principal of the matrix holds anything in that
+// section, its grants being the artifact and build sections', so the rule
+// is the administrators'; a holder of Read alone is
+// TestAccBundleV2SignatureRead's reader, and TestAccBundleV2CreateRights
+// has the holders of the create's two. The create is a dry run of a file
+// that exists, so a principal who may read that file is still refused, and
+// no principal's request changes what the next one sees.
 func lifecycleMatrixRows() []matrixRow {
 	return []matrixRow{
+		row(bundleV2Create, bundleV2CreatePath+"?dry_run=true",
+			`{"release_bundle_name":"m-{p}","release_bundle_version":"1","source_type":"artifacts",`+
+				`"source":{"artifacts":[{"path":"libs-local/rb2/{p}.txt"}]}}`,
+			administrators, http.StatusOK).seeding(deployed("rb2/{p}.txt")),
+		row(bundleV2Status, bundleV2StatusPath+"/m-{p}/1", "", administrators, http.StatusNotFound),
 		row(bundleSignature, bundleSignaturePath+"/m-{p}/1", "", administrators, http.StatusNotFound),
 	}
 }

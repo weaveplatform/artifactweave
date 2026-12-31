@@ -1,0 +1,237 @@
+package bundlev2
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
+)
+
+// DefaultSnapshotBatch is how many files one snapshot transaction copies.
+const DefaultSnapshotBatch = 100
+
+// errSettled stops a snapshot whose version was deleted, completed or
+// failed since it began: there is nothing left to do.
+var errSettled = errors.New("the version is no longer waiting for its files")
+
+// contentGone is a file of a version whose content the blob store no longer
+// holds: its source was removed and collected between the request and the
+// copy.
+type contentGone struct{ file model.VersionFile }
+
+func (e *contentGone) Error() string {
+	return "Release Bundle source artifact content is no longer stored: " +
+		e.file.SourceRepository + "/" + e.file.Path
+}
+
+// Snapshotter copies the files of a version into its folder in the storing
+// repository (research 47, "Snapshot and storing repository"), by SHA-256
+// from the blob store, so that deleting a source afterwards changes
+// nothing.
+type Snapshotter struct {
+	Store port.Store
+	Items artifactsapi.BundleItems
+	// Batch bounds a transaction; DefaultSnapshotBatch when zero or less.
+	Batch int
+	// Now is the clock a version's update time is read from; nil means
+	// time.Now.
+	Now func() time.Time
+	Log *slog.Logger
+}
+
+func (s Snapshotter) log() *slog.Logger {
+	if s.Log == nil {
+		return slog.New(slog.DiscardHandler)
+	}
+	return s.Log
+}
+
+func (s Snapshotter) now() time.Time {
+	if s.Now != nil {
+		return model.Millis(s.Now())
+	}
+	return model.Millis(time.Now())
+}
+
+// Run puts every file of the version k into its folder and, when it finds k
+// STARTED, marks it COMPLETED. It is safe to repeat: no port says whether a
+// file is in place, so a repeated run puts every file again, and a put of
+// the same SHA-256 at the same path replaces the file by equal content, as
+// v1's Storer.Run does. Each batch runs under the version's lock, so a
+// delete that committed since the last one stops the copy instead of being
+// outlived by it.
+//
+// nil when k is gone or needs nothing; an error wrapping work.ErrPermanent
+// when content was collected and the version is now FAILED.
+func (s Snapshotter) Run(ctx context.Context, k model.VersionKey) error {
+	v, err := s.Store.Versions().Get(ctx, k)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return nil
+	case err != nil:
+		return fmt.Errorf("read release bundle %s: %w", k, err)
+	case v.Status != model.VersionStarted:
+		return nil
+	}
+	batch := s.Batch
+	if batch <= 0 {
+		batch = DefaultSnapshotBatch
+	}
+	for offset, total := 0, 1; offset < total; offset += batch {
+		err := s.Store.Tx(ctx, func(ctx context.Context) error {
+			if err := s.waiting(ctx, k); err != nil {
+				return err
+			}
+			files, n, err := s.Store.VersionFiles().List(ctx, k, port.Window{Offset: offset, Limit: batch})
+			if err != nil {
+				return fmt.Errorf("files of release bundle %s: %w", k, err)
+			}
+			total = n
+			for _, f := range files {
+				if err := s.put(ctx, k, f); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		var gone *contentGone
+		switch {
+		case errors.Is(err, errSettled):
+			return nil
+		case errors.As(err, &gone):
+			return s.collected(ctx, k, gone)
+		case err != nil:
+			return err //nolint:wrapcheck // the callback names its failures
+		}
+	}
+	err = s.Store.Tx(ctx, func(ctx context.Context) error {
+		cur, err := s.Store.Versions().GetForUpdate(ctx, k)
+		switch {
+		case errors.Is(err, kernel.ErrNotFound):
+			return nil
+		case err != nil:
+			return fmt.Errorf("read release bundle %s: %w", k, err)
+		case cur.Status != model.VersionStarted:
+			return nil
+		}
+		cur.Status, cur.Updated = model.VersionCompleted, s.now()
+		return s.Store.Versions().Update(ctx, cur) //nolint:wrapcheck // named below
+	})
+	if err != nil {
+		return fmt.Errorf("complete release bundle %s: %w", k, err)
+	}
+	return nil
+}
+
+// waiting locks the version and returns errSettled unless it is still
+// STARTED.
+func (s Snapshotter) waiting(ctx context.Context, k model.VersionKey) error {
+	cur, err := s.Store.Versions().GetForUpdate(ctx, k)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return errSettled
+	case err != nil:
+		return fmt.Errorf("read release bundle %s: %w", k, err)
+	case cur.Status != model.VersionStarted:
+		return errSettled
+	}
+	return nil
+}
+
+// put copies one file with its source's properties.
+func (s Snapshotter) put(ctx context.Context, k model.VersionKey, f model.VersionFile) error {
+	props := make(map[string][]string, len(f.Properties))
+	for _, p := range f.Properties {
+		props[p.Key] = append([]string{}, p.Values...)
+	}
+	err := s.Items.Put(ctx, artifactsapi.BundlePut{
+		Repository: k.Repository, Path: f.StoredPath(k), SHA256: f.SHA256, Properties: props,
+	})
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, artifactsapi.ErrNoContent):
+		return &contentGone{file: f}
+	default:
+		return fmt.Errorf("store %s/%s of release bundle %s: %w", f.SourceRepository, f.Path, k, err)
+	}
+}
+
+// collected ends a version one of whose files has no content left: it is
+// marked FAILED with the file named, and its folder removed, the signed
+// statement included, since a version that lacks a file it lists must not
+// be read as one. Its record keeps its files, key name and digest, so the
+// status read explains the failure. The work item fails for good: no retry
+// brings content back.
+func (s Snapshotter) collected(ctx context.Context, k model.VersionKey, gone *contentGone) error {
+	s.log().WarnContext(ctx, "a release bundle's file content is gone; the version is FAILED",
+		"repository", k.Repository, "bundle", k.Name, "version", k.Version,
+		"source", gone.file.SourceRepository+"/"+gone.file.Path)
+	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+		if err := s.markFailed(ctx, k, gone.Error()); err != nil {
+			return err
+		}
+		if err := s.Items.DeleteFolder(ctx, k.Repository, k.Folder()); err != nil {
+			return fmt.Errorf("remove the folder of release bundle %s: %w", k, err)
+		}
+		return nil
+	})
+	switch {
+	case errors.Is(err, errSettled):
+		return nil
+	case err != nil:
+		return err //nolint:wrapcheck // the callback names its failures
+	}
+	return fmt.Errorf("%w: release bundle %s: %s", work.ErrPermanent, k, gone.Error())
+}
+
+// markFailed records the version FAILED with one message, unless it is no
+// longer STARTED (errSettled). Only the status, the messages and the update
+// time change.
+func (s Snapshotter) markFailed(ctx context.Context, k model.VersionKey, message string) error {
+	cur, err := s.Store.Versions().GetForUpdate(ctx, k)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return errSettled
+	case err != nil:
+		return fmt.Errorf("read release bundle %s: %w", k, err)
+	case cur.Status != model.VersionStarted:
+		return errSettled
+	}
+	cur.Status, cur.Messages, cur.Updated = model.VersionFailed, []string{message}, s.now()
+	if err := s.Store.Versions().Update(ctx, cur); err != nil {
+		return fmt.Errorf("fail release bundle %s: %w", k, err)
+	}
+	return nil
+}
+
+// Handle is the SnapshotKind handler. The queue parks an item after its
+// last attempt and never runs it again, so a version must not be left
+// STARTED then: when Run fails on the final attempt the version is marked
+// FAILED with the error's text, as it is at once for collected content.
+// Every STARTED version therefore ends COMPLETED or FAILED.
+func (s Snapshotter) Handle(ctx context.Context, item work.WorkItem) error {
+	var req snapshotRequest
+	if err := json.Unmarshal(item.Payload, &req); err != nil || req.Repository == "" || req.Name == "" || req.Version == "" {
+		return fmt.Errorf("%w: snapshot request %q is not a release bundle version", work.ErrPermanent, item.Key)
+	}
+	k := model.VersionKey{Repository: req.Repository, Name: req.Name, Version: req.Version}
+	runErr := s.Run(ctx, k)
+	if runErr == nil || !item.FinalAttempt || errors.Is(runErr, work.ErrPermanent) {
+		return runErr
+	}
+	err := s.Store.Tx(ctx, func(ctx context.Context) error { return s.markFailed(ctx, k, runErr.Error()) })
+	if err != nil && !errors.Is(err, errSettled) {
+		// The version stays STARTED: the item is parked with both errors.
+		return errors.Join(runErr, err)
+	}
+	return runErr
+}

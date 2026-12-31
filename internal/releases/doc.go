@@ -41,7 +41,13 @@
 //     manifests, and Verifier, the trusted keys a received signature is
 //     checked against.
 //   - RegisterWork: the handler that stores a signed version
-//     (core/bundlev1's Storer), registered on the runtime's queue.
+//     (core/bundlev1's Storer) and the one that copies a release bundle v2
+//     version's files (core/bundlev2's Snapshotter), registered on the
+//     runtime's queue. bind_bundles_v2.go builds core/bundlev2's Service,
+//     Signer and Snapshotter over the access and artifacts ports, and the
+//     Lifecycle partial over them; without the key pairs, the sources, the
+//     item writes, the storing repositories or the queue there is no
+//     Service, and the create and the status read answer 501.
 //   - ScheduleHandlers: the bundle retention run, which app merges into the
 //     shared scheduler's handlers at start.
 //   - BundlesOf and Bundles: the releasesapi.BundleReader of the versions
@@ -97,7 +103,8 @@
 // the versions archived and keeps them, as Distribution 1.x documented it
 // (#2146). Release bundles v2 and lifecycle are P24's. RB-01 (#2839): core/bundlev2
 // builds, signs and verifies a version's statement, and the signature read is
-// served.
+// served. RB-02 (#2840): the create from artifacts and from an AQL query,
+// the copy of a version's files on the work queue, and the status read.
 //
 // P37 CLONE-01 (#2395): PrepareClone fails every source job that was not final
 // with GeneralCloned, "Instance was cloned" [I], through Distributor.Received
@@ -111,4 +118,6 @@
 // core/distribution (PrepareClone), with their tests; bind_bundles_test.go
 // keeps TestUnitBundlesOf and TestAccBundlesOf, which read real rows through
 // the binding, and module_clone_test.go TestUnitPrepareClone.
+// bind_bundles_v2_test.go: TestUnitBundlesV2Binding, which dependencies the
+// release bundle v2 service needs and that its work is registered.
 package releases

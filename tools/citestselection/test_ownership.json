@@ -89,6 +89,7 @@
     "test/server/evidence": "shared",
     "test/server/federation": "shared",
     "test/server/notifications": "shared",
+    "test/server/releases": "shared",
     "test/server/retention": "shared",
     "internal/access/adapters/http/login": "shared",
     "internal/access/adapters/http/scim": "shared"
@@ -433,6 +434,7 @@
       "errors_test.go",
       "export_test.go",
       "keys_test.go",
+      "lifecycle_create_test.go",
       "lifecycle_signature_test.go",
       "lifecycle_test.go",
       "maintenance_test.go",
@@ -701,6 +703,10 @@
     ],
     "test/server/notifications": [
       "subscriptions_test.go"
+    ],
+    "test/server/releases": [
+      "create_test.go",
+      "releases_test.go"
     ],
     "test/server/retention": [
       "archive_policies_test.go",

@@ -1,5 +1,7 @@
-// Package bundlev2 builds and signs the statement of a release bundle v2
-// version, and verifies a signed one.
+// Package bundlev2 creates release bundle v2 versions: it resolves a
+// request's sources into files, builds and signs the version's statement,
+// records the version and copies its files into the storing repository. It
+// also verifies a signed statement.
 //
 // # Role
 //
@@ -15,6 +17,15 @@
 //     Its InTx is the store's own probe for a transaction, which the ports
 //     cannot give.
 //   - Verify takes the bytes of an envelope and access/api.TrustedKeys.
+//   - Service takes a CreateRequest: the version's key and project, the
+//     key pair's name, a tag, the source items and the request's fail_fast,
+//     conflict resolution, dry_run and wait. It reads sources through
+//     artifacts/api.BundleSources as the caller, finds or creates the
+//     storing repository through artifacts/api.ReleaseBundleRepositories,
+//     writes through artifacts/api.BundleItems and the store, and queues the
+//     copy on the work queue.
+//   - Snapshotter takes a version's key, from the work queue (Handle) or
+//     from a create that waits (Run).
 //
 // # Outputs
 //
@@ -39,6 +50,27 @@
 //   - Verify: the key name and the statement of an envelope whose one
 //     signature the trusted key stored under its keyid made; anything else
 //     matches kernel.ErrInvalid.
+//   - Service.Resolve (resolve.go): the files of the sources and the
+//     statement's sources. A file that is missing or unreadable is 404
+//     "Release Bundle source artifact not found: <repo>:<path>", a wrong
+//     SHA-256 400 "Invalid source artifact: <repo>/<path>; mismatched
+//     checksums", and no file at all 404 "Source artifacts not found". Two
+//     files with one package type and path collide: the one deployed later
+//     is kept, or with manual resolution the request is refused with 400.
+//     With fail_fast false every refusal is collected and joined.
+//   - Service.Create (create.go): the version, STARTED with its files, its
+//     signed statement stored at release-bundle.json.evd and the copy
+//     queued, all in one transaction; COMPLETED when the request waited. A
+//     name and version that exist are 409 whatever their status. A refusal
+//     of the sources leaves a FAILED version with the refusal as its
+//     message, except on a dry run, which writes nothing. Service.Version
+//     reads one version for the status read.
+//   - Snapshotter (snapshot.go): each file copied by its SHA-256 to
+//     <name>/<version>/artifacts/<package type>/<path> with its properties,
+//     in batches under the version's lock, then the version COMPLETED. A
+//     file whose content is no longer stored fails the version and removes
+//     its folder. A run that is interrupted resumes; a copy already made is
+//     made again to the same bytes.
 //
 // # Invariants
 //
@@ -46,6 +78,13 @@
 //     Signer, in a value, an error or a log line.
 //   - Verify lets the trusted key decide the algorithm; keyid only finds
 //     the key. A trusted key of no known type verifies nothing.
+//   - The storing repository and the default key pair are made before the
+//     record's transaction opens: neither creation may join a caller's
+//     transaction. A request that is then refused leaves them behind, as
+//     the first use of either does on JFrog.
+//   - A version is COMPLETED only after every file was copied, and a file
+//     is listed in the statement exactly as it is recorded: both are
+//     written from the one resolved list.
 //
 // # References
 //
@@ -65,9 +104,10 @@
 //
 // # Status
 //
-// P24 RB-01 (#2839): the statement, Signer and Verify. No operation creates
-// a version yet: RB-02 (#2840) is the first caller of Prepare and Seal, and
-// DST-02a (#2850) of Verify.
+// P24 RB-01 (#2839): the statement, Signer and Verify; DST-02a (#2850) is
+// the first caller of Verify. RB-02 (#2840): Service, with the sources
+// ARTIFACTS and AQL, and Snapshotter. Builds, packages, other release
+// bundles and the sources list are RB-03's (#2841), drafts RB-05's.
 //
 // # Testing
 //
@@ -81,5 +121,15 @@
 // TestUnitBundleV2SealRefusals, which scans every refusal and the log for
 // key material. verify_test.go: TestUnitBundleV2VerifyEnvelope.
 // internal/app's TestAccDefaultLifecycleKeyCreatedOnce runs two concurrent
-// first uses on SQLite and PostgreSQL.
+// first uses on SQLite and PostgreSQL. create_test.go, over the module's
+// in-memory store with fakes of the artifacts ports:
+// TestUnitBundleV2CreateRecords, TestUnitBundleV2CreateOrder,
+// TestUnitBundleV2CreateFaults, which fails each store call in turn,
+// TestUnitBundleV2CreateDryRun, TestUnitBundleV2CreateNamedRepository,
+// TestUnitBundleV2Resolve and TestUnitBundleV2ResolveCollisions.
+// snapshot_test.go: TestUnitBundleV2SnapshotResumes,
+// TestUnitBundleV2SnapshotContentGone and
+// TestUnitBundleV2SnapshotFinalAttempt. The TestAccBundleV2Create suites of
+// test/server/releases run the create through the router over the
+// in-memory store, SQLite and PostgreSQL.
 package bundlev2

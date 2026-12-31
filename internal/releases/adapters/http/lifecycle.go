@@ -6,6 +6,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev2"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 )
 
@@ -32,6 +33,9 @@ type LifecycleAPI struct {
 	// Items reads and writes the storing repository; nil without the
 	// artifacts module's port.
 	Items artifactsapi.BundleItems
+	// Bundles creates and reads versions; nil without the ports a create
+	// needs, and then its operations answer 501.
+	Bundles *bundlev2.Service
 }
 
 // scope resolves the two query parameters every Lifecycle operation takes
