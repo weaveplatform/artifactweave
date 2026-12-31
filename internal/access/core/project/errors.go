@@ -21,7 +21,7 @@ type InUseError struct {
 	Role string
 }
 
-// Error is the Access API's v1 answer, which clients see as it is.
+// Error is the reason in the Access API's v1 answer.
 func (e *InUseError) Error() string {
 	what := "repository"
 	if e.Role != "" {
@@ -41,7 +41,7 @@ type LimitError struct {
 	Limit int
 }
 
-// Error is the Access API's v1 answer, which clients see as it is.
+// Error is the reason in the Access API's v1 answer.
 func (e *LimitError) Error() string {
 	return fmt.Sprintf("at most %d %s environments may exist: %s", e.Limit, e.Scope, ErrInvalid)
 }

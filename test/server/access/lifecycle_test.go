@@ -219,8 +219,10 @@ func lifecycleProjectDeleted(t *testing.T, w *stageWorld) {
 	w.createStages()
 	w.admin("PATCH", lifecycleURL+"?project_key=beta", `{"promote_stages":["QA"]}`, 200)
 	w.admin("DELETE", "/access/api/v1/projects/beta", "", 204)
-	// QA is free again, and a project created under the key starts anew.
+	// QA is free again, and a project created under the key starts anew. The
+	// deleted project's build-info repository outlives it and holds its name.
 	w.admin("DELETE", stagesURL+"/QA", "", 204)
+	w.admin("DELETE", "/artifactory/api/repositories/beta-build-info", "", 200)
 	w.admin("POST", "/access/api/v1/projects", `{"project_key":"beta","display_name":"Beta"}`, 201)
 	w.lifecycleIs("beta created again", w.admin("GET", lifecycleURL+"?project_key=beta", "", 200), "beta", "DEV global")
 }
