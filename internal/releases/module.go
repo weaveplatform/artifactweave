@@ -22,6 +22,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
@@ -121,6 +122,17 @@ type Module struct {
 // edges a Distribution permission covers.
 func (m *Module) Authoriser() distribution.Authoriser {
 	return distribution.Authoriser{Permissions: m.deps.Access.DestinationPermissions}
+}
+
+// authority returns the permission checks of release bundles v2 (decision
+// 0046), over the access module's services: the Lifecycle operations of
+// later tickets ask it, the writes inside their transaction.
+func (m *Module) authority() authority.Authority {
+	return authority.Authority{
+		Authenticator: m.deps.Access.Authenticator,
+		Authorizer:    m.deps.Access.Authorizer,
+		Projects:      m.deps.Access.Projects,
+	}
 }
 
 // New constructs the module without reading or writing its dependencies.

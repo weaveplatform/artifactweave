@@ -14,8 +14,10 @@ import (
 	fedapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	blobfs "github.com/weaveplatform/artifactweave/internal/platform/blob/fs"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
@@ -378,5 +380,55 @@ func TestUnitModuleExportsAndImports(t *testing.T) {
 	}
 	if d, v, _ := m.HTTP(); d.Exports == nil || d.Imports != nil || v.Imports != nil {
 		t.Fatal("import served without receiving")
+	}
+}
+
+// TestUnitModuleAuthority: the module's release bundle v2 authority is
+// built from the access module's services, each field from its own, so the
+// writes of later tickets recheck the credential and the permissions with
+// the services the server authenticates with. A module without them has an
+// authority that refuses to judge a write.
+func TestUnitModuleAuthority(t *testing.T) {
+	authn, authz, projects := &accessapitest.Authenticator{}, &accessapitest.Authorizer{}, &accessapitest.Projects{}
+	m, err := New(t.Context(), Deps{Store: nothingStore{}, Access: accessapi.API{
+		Authenticator: authn, Authorizer: authz, Projects: projects,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := m.authority()
+	if a.Authenticator != accessapi.Authenticator(authn) {
+		t.Errorf("Authenticator = %v, want Deps.Access.Authenticator", a.Authenticator)
+	}
+	if a.Authorizer != accessapi.Authorizer(authz) {
+		t.Errorf("Authorizer = %v, want Deps.Access.Authorizer", a.Authorizer)
+	}
+	if a.Projects != accessapi.Projects(projects) {
+		t.Errorf("Projects = %v, want Deps.Access.Projects", a.Projects)
+	}
+	// The authority judges with those services: the module's answer is the
+	// authorizer's evaluation, here an administrator's and then no one's.
+	k := model.VersionKey{Repository: model.DefaultRepository, Name: "app", Version: "1.0"}
+	ctx := kernel.WithPrincipal(context.Background(), kernel.Principal{Name: "alice"})
+	authz.DecideFunc = func(context.Context, accessapi.Subject, bool) (accessapi.Decider, error) {
+		return &accessapitest.Decider{Admin: true}, nil
+	}
+	if err := a.AllowCurrent(ctx, k, authority.Create); err != nil {
+		t.Errorf("AllowCurrent as an administrator = %v", err)
+	}
+	authz.DecideFunc = nil
+	if err := a.AllowCurrent(ctx, k, authority.Create); !errors.Is(err, kernel.ErrForbidden) {
+		t.Errorf("AllowCurrent with no permission = %v, want forbidden", err)
+	}
+
+	bare, err := New(t.Context(), Deps{Store: nothingStore{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bare.authority(); got != (authority.Authority{}) {
+		t.Errorf("authority without access services = %+v, want none", got)
+	}
+	if err := bare.authority().AllowCurrent(ctx, k, authority.Create); !errors.Is(err, apierror.ErrNotImplemented) {
+		t.Errorf("AllowCurrent without access services = %v, want not implemented", err)
 	}
 }

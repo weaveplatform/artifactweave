@@ -1,6 +1,6 @@
 // Package storetest is the contract suite of the releases module's stores:
-// one set of expectations that every implementation of the bundle and
-// distribution stores must meet.
+// one set of expectations that every implementation of the bundle,
+// distribution and release bundle v2 stores must meet.
 //
 // # Role
 //
@@ -26,6 +26,11 @@
 //     Distribution, and the receive store's Staging, StagedArtifacts and
 //     Receipts (receive.go), and Events (events.go): an event staged in a
 //     write's transaction commits or rolls back with it.
+//   - Lifecycle (lifecycle.go), the release bundle v2 stores, with a
+//     subtest per concern: Versions, VersionList, Names, Files, Containing,
+//     Promotions, PromotionList, PromotedFiles, Protecting, ByStage,
+//     DeleteVersionCascades, DeletePromotionKeepsVersion, DeletedVersions
+//     and Transactions.
 //
 // # Invariants
 //
@@ -35,10 +40,13 @@
 //   - The fixtures' checksums are those of the metadata store's contract
 //     fixtures, which this package cannot import, so the cases store the
 //     same values they did there.
+//   - The Lifecycle cases compare with what a v2 store keeps, times to the
+//     millisecond (model.Millis), not with storekit.Want's microsecond.
 //
 // # References
 //
 //   - Decision 0023: docs/research/decisions/0023-release-bundles-and-distribution.md.
+//   - Decision 0046: docs/research/decisions/0046-release-bundles-v2-and-lifecycle.md.
 //   - Decision 0015: docs/research/decisions/0015-testing-and-acceptance.md
 //     (one contract suite per store port).
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
@@ -59,6 +67,7 @@
 // store's contract (pull request 3). Moved here in P9d, which added Factory
 // and Run. P15 DIST-03 (#2095) added the receive store's cases, and
 // DIST-08 (#2102) the Events case and ModuleEvents.
+// P24 FND-02 (#2834) added the Lifecycle cases.
 //
 // # Testing
 //

@@ -302,3 +302,90 @@ func TestUnitCurrentProjectAdministrationUsesSelectedRolesAndCeilings(t *testing
 		})
 	}
 }
+
+// TestUnitProjectRolesGrantReleaseBundleActions: a role's release bundle
+// actions grant in the release bundle section on its project's repositories
+// in the role's environments, the storing repository among them, each
+// action alone; a role without one grants nothing there, and none grants in
+// another project or another section.
+func TestUnitProjectRolesGrantReleaseBundleActions(t *testing.T) {
+	const manifest = "app/1.0/release-bundle.json.evd"
+	db, src := projectWorld(t)
+	// The project's storing repository, local and in DEV as 7.x creates it.
+	src.Repositories = projectReader(func(_ context.Context, key string, _ kernel.Page) ([]artifactsapi.ProjectRepository, string, error) {
+		return []artifactsapi.ProjectRepository{
+			{Key: key + "-release-bundles-v2", Class: repo.Local, ProjectKey: key, Environments: []string{"DEV"}},
+			{Key: key + "-prod", Class: repo.Local, ProjectKey: key, Environments: []string{"PROD"}},
+		}, "", nil
+	})
+	storing := accessapi.Repo{Key: "alpha-release-bundles-v2", Class: "local"}
+	const (
+		read       = accessapi.ActionRead
+		annotate   = accessapi.ActionAnnotate
+		create     = accessapi.ActionWrite
+		distribute = accessapi.ActionExecute
+		remove     = accessapi.ActionDelete
+	)
+	for _, tc := range []struct {
+		name         string
+		environments []string
+		actions      []string
+		want         accessapi.Actions
+	}{
+		{"read and create", []string{"DEV"}, []string{"READ_RELEASE_BUNDLE", "CREATE_RELEASE_BUNDLE"}, read | create},
+		{"annotate", []string{"DEV"}, []string{"ANNOTATE_RELEASE_BUNDLE"}, annotate},
+		{"distribute", []string{"DEV"}, []string{"DISTRIBUTE_RELEASE_BUNDLE"}, distribute},
+		{"delete", []string{"DEV"}, []string{"DELETE_RELEASE_BUNDLE"}, remove},
+		{
+			"all five",
+			[]string{"DEV"},
+			[]string{
+				"READ_RELEASE_BUNDLE", "ANNOTATE_RELEASE_BUNDLE", "CREATE_RELEASE_BUNDLE",
+				"DISTRIBUTE_RELEASE_BUNDLE", "DELETE_RELEASE_BUNDLE",
+			},
+			read | annotate | create | distribute | remove,
+		},
+		{"the action for Xray's data", []string{"DEV"}, []string{"MANAGE_XRAY_MD_RELEASE_BUNDLE"}, 0},
+		{"no bundle action", []string{"DEV"}, []string{"READ_REPOSITORY", "DEPLOY_CACHE_REPOSITORY", "READ_BUILD"}, 0},
+		{"another environment", []string{"PROD"}, []string{"READ_RELEASE_BUNDLE", "CREATE_RELEASE_BUNDLE"}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			role := model.Role{
+				ProjectKey: "alpha", Name: "releaser", Type: model.RoleCustom,
+				Environments: tc.environments, Actions: tc.actions,
+			}
+			if err := db.Projects().PutRole(t.Context(), role); err != nil {
+				t.Fatal(err)
+			}
+			projectMember(t, db, model.PrincipalUser, "alice", "releaser")
+			d := projectDecider(t, src, accessapi.Subject{Name: "alice"})
+			if got := d.Actions(accessapi.ResourceReleaseBundle, storing, manifest, false); got != tc.want {
+				t.Errorf("actions on the storing repository %v, want %v", got, tc.want)
+			}
+			for _, action := range []accessapi.Actions{read, annotate, create, distribute, remove} {
+				if got, want := d.Allows(accessapi.ResourceReleaseBundle, storing, manifest, action), tc.want.Has(action); got != want {
+					t.Errorf("Allows(%v) = %t, want %t", action, got, want)
+				}
+			}
+			// A name is seen through a permitted version below it.
+			if got, want := d.AllowsFolder(accessapi.ResourceReleaseBundle, storing, "app", read), tc.want.Has(read); got != want {
+				t.Errorf("AllowsFolder(read) = %t, want %t", got, want)
+			}
+			if d.Allows(accessapi.ResourceReleaseBundle, accessapi.Repo{Key: "beta-release-bundles-v2", Class: "local"}, manifest, read) {
+				t.Error("the role grants in another project's storing repository")
+			}
+			if d.Allows(accessapi.ResourceReleaseBundle, accessapi.Repo{Key: "release-bundles-v2", Class: "local"}, manifest, read) {
+				t.Error("the role grants in the global storing repository")
+			}
+			// A bundle action is no repository action: the files of the
+			// storing repository stay closed to a role that holds only those.
+			var artifact accessapi.Actions
+			if tc.environments[0] == "DEV" {
+				artifact = model.RoleActions(tc.actions, accessapi.ResourceArtifact)
+			}
+			if got := d.Actions(accessapi.ResourceArtifact, storing, manifest, false); got != artifact {
+				t.Errorf("artifact actions on the storing repository %v, want %v", got, artifact)
+			}
+		})
+	}
+}

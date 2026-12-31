@@ -143,7 +143,12 @@ where here a token's artifact entries only narrow what its user and groups alrea
   `<project>-release-bundles-v2` for a project's bundle. A release-bundle section grants
   on v2 only when its targets name that repository; one that names v1's `release-bundles`
   alone grants nothing on v2 ([decision 0046](0046-release-bundles-v2-and-lifecycle.md),
-  [research 47](../47-release-lifecycle.md#permissions)). P24 builds the check.
+  [research 47](../47-release-lifecycle.md#permissions)). The default target of a
+  release-bundle section stays `release-bundles`, so an existing target grants nothing on v2
+  until an operator names `release-bundles-v2` in it. A project role's release bundle
+  actions (`READ_`, `ANNOTATE_`, `CREATE_`, `DISTRIBUTE_` and `DELETE_RELEASE_BUNDLE`) grant in
+  that section on the project's repositories in the role's environments, the project's
+  storing repository among them (FND-02, #2834).
 
 ## Implementation notes (`internal/access/core/authz`, #75)
 

@@ -334,6 +334,18 @@ func (s *Store) Distribution() relport.DistributionStore { return s.releases.Dis
 // Received is the releases module's store of what an edge receives.
 func (s *Store) Received() relport.ReceiveStore { return s.releases.Received() }
 
+// Versions is the releases module's release bundle v2 version store.
+func (s *Store) Versions() relport.VersionStore { return s.releases.Versions() }
+
+// VersionFiles is the releases module's store of the versions' files.
+func (s *Store) VersionFiles() relport.VersionFileStore { return s.releases.VersionFiles() }
+
+// Promotions is the releases module's promotion store.
+func (s *Store) Promotions() relport.PromotionStore { return s.releases.Promotions() }
+
+// DeletedVersions is the releases module's store of deleted versions.
+func (s *Store) DeletedVersions() relport.DeletedVersionStore { return s.releases.DeletedVersions() }
+
 // Workers is the workers module's worker store.
 func (s *Store) Workers() wrkport.WorkerStore { return s.workers.Workers() }
 

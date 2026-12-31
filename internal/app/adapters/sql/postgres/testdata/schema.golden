@@ -1195,6 +1195,93 @@ column projects.policy_revision text COLLATE "C" NOT NULL DEFAULT ''::text
 constraint projects.projects_pkey PRIMARY KEY (key)
 index projects.projects_by_name CREATE INDEX projects_by_name ON projects USING btree (display_name COLLATE "C", key)
 index projects.projects_pkey CREATE UNIQUE INDEX projects_pkey ON projects USING btree (key)
+table release_bundle_v2_deleted
+column release_bundle_v2_deleted.repository text COLLATE "C" NOT NULL
+column release_bundle_v2_deleted.name text COLLATE "C" NOT NULL
+column release_bundle_v2_deleted.version text COLLATE "C" NOT NULL
+column release_bundle_v2_deleted.deleted_by text NOT NULL DEFAULT ''::text
+column release_bundle_v2_deleted.deleted_ms bigint NOT NULL
+column release_bundle_v2_deleted.snapshot text NOT NULL
+constraint release_bundle_v2_deleted.release_bundle_v2_deleted_pkey PRIMARY KEY (repository, name, version)
+index release_bundle_v2_deleted.release_bundle_v2_deleted_pkey CREATE UNIQUE INDEX release_bundle_v2_deleted_pkey ON release_bundle_v2_deleted USING btree (repository, name, version)
+table release_bundle_v2_files
+column release_bundle_v2_files.repository text COLLATE "C" NOT NULL
+column release_bundle_v2_files.name text COLLATE "C" NOT NULL
+column release_bundle_v2_files.version text COLLATE "C" NOT NULL
+column release_bundle_v2_files.package_type text COLLATE "C" NOT NULL
+column release_bundle_v2_files.path text COLLATE "C" NOT NULL
+column release_bundle_v2_files.source_repository text NOT NULL DEFAULT ''::text
+column release_bundle_v2_files.sha256 text NOT NULL DEFAULT ''::text
+column release_bundle_v2_files.size bigint NOT NULL DEFAULT 0
+column release_bundle_v2_files.package_name text NOT NULL DEFAULT ''::text
+column release_bundle_v2_files.package_version text NOT NULL DEFAULT ''::text
+column release_bundle_v2_files.role text NOT NULL DEFAULT ''::text
+column release_bundle_v2_files.source_ids text
+column release_bundle_v2_files.properties text
+column release_bundle_v2_files.position bigint NOT NULL DEFAULT 0
+constraint release_bundle_v2_files.release_bundle_v2_files_pkey PRIMARY KEY (repository, name, version, package_type, path)
+constraint release_bundle_v2_files.release_bundle_v2_files_repository_name_version_fkey FOREIGN KEY (repository, name, version) REFERENCES release_bundle_v2_versions(repository, name, version) ON DELETE CASCADE
+index release_bundle_v2_files.release_bundle_v2_files_pkey CREATE UNIQUE INDEX release_bundle_v2_files_pkey ON release_bundle_v2_files USING btree (repository, name, version, package_type, path)
+index release_bundle_v2_files.release_bundle_v2_files_position CREATE INDEX release_bundle_v2_files_position ON release_bundle_v2_files USING btree (repository, name, version, "position")
+index release_bundle_v2_files.release_bundle_v2_files_sha256 CREATE INDEX release_bundle_v2_files_sha256 ON release_bundle_v2_files USING btree (sha256)
+index release_bundle_v2_files.release_bundle_v2_files_source CREATE INDEX release_bundle_v2_files_source ON release_bundle_v2_files USING btree (source_repository, path)
+table release_bundle_v2_promoted_files
+column release_bundle_v2_promoted_files.repository text COLLATE "C" NOT NULL
+column release_bundle_v2_promoted_files.name text COLLATE "C" NOT NULL
+column release_bundle_v2_promoted_files.version text COLLATE "C" NOT NULL
+column release_bundle_v2_promoted_files.created_ms bigint NOT NULL
+column release_bundle_v2_promoted_files.target_repository text COLLATE "C" NOT NULL
+column release_bundle_v2_promoted_files.target_path text COLLATE "C" NOT NULL
+column release_bundle_v2_promoted_files.sha256 text NOT NULL DEFAULT ''::text
+column release_bundle_v2_promoted_files.package_type text NOT NULL DEFAULT ''::text
+column release_bundle_v2_promoted_files.placed boolean NOT NULL DEFAULT false
+constraint release_bundle_v2_promoted_files.release_bundle_v2_promoted_fi_repository_name_version_crea_fkey FOREIGN KEY (repository, name, version, created_ms) REFERENCES release_bundle_v2_promotions(repository, name, version, created_ms) ON DELETE CASCADE
+constraint release_bundle_v2_promoted_files.release_bundle_v2_promoted_files_pkey PRIMARY KEY (repository, name, version, created_ms, target_repository, target_path)
+index release_bundle_v2_promoted_files.release_bundle_v2_promoted_files_pkey CREATE UNIQUE INDEX release_bundle_v2_promoted_files_pkey ON release_bundle_v2_promoted_files USING btree (repository, name, version, created_ms, target_repository, target_path)
+index release_bundle_v2_promoted_files.release_bundle_v2_promoted_files_target CREATE INDEX release_bundle_v2_promoted_files_target ON release_bundle_v2_promoted_files USING btree (target_repository, target_path)
+table release_bundle_v2_promotions
+column release_bundle_v2_promotions.repository text COLLATE "C" NOT NULL
+column release_bundle_v2_promotions.name text COLLATE "C" NOT NULL
+column release_bundle_v2_promotions.version text COLLATE "C" NOT NULL
+column release_bundle_v2_promotions.created_ms bigint NOT NULL
+column release_bundle_v2_promotions.stage text COLLATE "C" NOT NULL
+column release_bundle_v2_promotions.source_stage text NOT NULL DEFAULT ''::text
+column release_bundle_v2_promotions.status text NOT NULL
+column release_bundle_v2_promotions.messages text
+column release_bundle_v2_promotions.operation text NOT NULL DEFAULT ''::text
+column release_bundle_v2_promotions.included_repositories text
+column release_bundle_v2_promotions.excluded_repositories text
+column release_bundle_v2_promotions.properties text
+column release_bundle_v2_promotions.key_name text NOT NULL DEFAULT ''::text
+column release_bundle_v2_promotions.service_id text NOT NULL DEFAULT ''::text
+column release_bundle_v2_promotions.created_by text COLLATE "C" NOT NULL DEFAULT ''::text
+constraint release_bundle_v2_promotions.release_bundle_v2_promotions_pkey PRIMARY KEY (repository, name, version, created_ms)
+constraint release_bundle_v2_promotions.release_bundle_v2_promotions_repository_name_version_fkey FOREIGN KEY (repository, name, version) REFERENCES release_bundle_v2_versions(repository, name, version) ON DELETE CASCADE
+index release_bundle_v2_promotions.release_bundle_v2_promotions_pkey CREATE UNIQUE INDEX release_bundle_v2_promotions_pkey ON release_bundle_v2_promotions USING btree (repository, name, version, created_ms)
+index release_bundle_v2_promotions.release_bundle_v2_promotions_stage CREATE INDEX release_bundle_v2_promotions_stage ON release_bundle_v2_promotions USING btree (repository, stage, created_ms)
+table release_bundle_v2_versions
+column release_bundle_v2_versions.repository text COLLATE "C" NOT NULL
+column release_bundle_v2_versions.name text COLLATE "C" NOT NULL
+column release_bundle_v2_versions.version text COLLATE "C" NOT NULL
+column release_bundle_v2_versions.project_key text NOT NULL DEFAULT ''::text
+column release_bundle_v2_versions.origin text NOT NULL
+column release_bundle_v2_versions.status text NOT NULL
+column release_bundle_v2_versions.messages text
+column release_bundle_v2_versions.tag text NOT NULL DEFAULT ''::text
+column release_bundle_v2_versions.key_name text NOT NULL DEFAULT ''::text
+column release_bundle_v2_versions.manifest_sha256 text NOT NULL DEFAULT ''::text
+column release_bundle_v2_versions.service_id text NOT NULL DEFAULT ''::text
+column release_bundle_v2_versions.created_by text COLLATE "C" NOT NULL DEFAULT ''::text
+column release_bundle_v2_versions.created_ms bigint NOT NULL
+column release_bundle_v2_versions.updated_ms bigint NOT NULL
+column release_bundle_v2_versions.artifact_count bigint NOT NULL DEFAULT 0
+column release_bundle_v2_versions.current_stage text NOT NULL DEFAULT ''::text
+column release_bundle_v2_versions.current_promotion_ms bigint NOT NULL DEFAULT 0
+column release_bundle_v2_versions.release_status text NOT NULL DEFAULT ''::text
+constraint release_bundle_v2_versions.release_bundle_v2_versions_pkey PRIMARY KEY (repository, name, version)
+index release_bundle_v2_versions.release_bundle_v2_versions_created CREATE INDEX release_bundle_v2_versions_created ON release_bundle_v2_versions USING btree (repository, created_ms)
+index release_bundle_v2_versions.release_bundle_v2_versions_pkey CREATE UNIQUE INDEX release_bundle_v2_versions_pkey ON release_bundle_v2_versions USING btree (repository, name, version)
+index release_bundle_v2_versions.release_bundle_v2_versions_stage CREATE INDEX release_bundle_v2_versions_stage ON release_bundle_v2_versions USING btree (repository, current_stage)
 table release_bundles
 column release_bundles.name text COLLATE "C" NOT NULL
 column release_bundles.version text COLLATE "C" NOT NULL
