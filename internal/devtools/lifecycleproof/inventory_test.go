@@ -6,11 +6,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
 )
 
 func TestUnitInventoryRequiresTheScenario(t *testing.T) {
 	const config, makefile, runner = scenario + "/main.tf", "Makefile", "test/terraform/run.sh"
-	repository := filepath.Join("..", "..", "..")
+	repository := repopath.Root(t)
 	if err := Inventory(repository); err != nil {
 		t.Fatalf("this repository: %v", err)
 	}

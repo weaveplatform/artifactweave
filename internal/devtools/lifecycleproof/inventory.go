@@ -25,7 +25,8 @@ func Inventory(root string) error {
 		if err != nil {
 			return nil, fmt.Errorf("inventory: %w", err)
 		}
-		return strings.Split(string(data), "\n"), nil
+		// Git checks the files out with CRLF on Windows.
+		return strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n"), nil
 	}
 	config, err := read(scenario + "/main.tf")
 	if err != nil {
