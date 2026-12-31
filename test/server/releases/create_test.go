@@ -270,6 +270,7 @@ func TestAccBundleV2CreateRefusals(t *testing.T) {
 			{"a name that is no string", "", `{"release_bundle_name":7,"release_bundle_version":"1",` + source + `}`, nil, 400, badJSON},
 			{"no name", "", `{"release_bundle_version":"1",` + source + `}`, nil, 400, "Bad request: [`The 'release_bundle_name' must be non-null`]"},
 			{"no version", "", `{"release_bundle_name":"app",` + source + `}`, nil, 400, "Bad request: [`The 'release_bundle_version' must be non-null`]"},
+			{"a blank query", "", fromAQL("app", "1", " "), nil, 400, "Bad request: [`The 'aql' must be non-blank`]"},
 			{"a bad name", "", fromArtifacts("-app", "1", named("libs-local/app/a.txt")...), nil, 400, badName},
 			{"a name with a space", "", fromArtifacts("my app", "1", named("libs-local/app/a.txt")...), nil, 400, badName},
 			{"a name too long", "", fromArtifacts(long, "1", named("libs-local/app/a.txt")...), nil, 400, badName},
@@ -378,13 +379,11 @@ func TestAccBundleV2CreateFailedVersion(t *testing.T) {
 			w.wantState(c.name+", created again", k, "FAILED", c.text)
 		}
 
-		// The engine's own message is the answer and the version's.
+		// One text answers every query the engine refuses, and the version keeps it.
 		k := global("app", "bad-query")
-		rec := w.create("admin", "", fromAQL(k.Name, k.Version, `items.find(`))
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("a query that does not parse: %d %s", rec.Code, rec.Body)
-		}
-		w.wantState("a query that does not parse", k, "FAILED", message(t, rec))
+		w.refused("a query that does not parse", w.create("admin", "", fromAQL(k.Name, k.Version, `items.find(`)),
+			http.StatusBadRequest, "Invalid AQL query for Release Bundle creation")
+		w.wantState("a query that does not parse", k, "FAILED", "Invalid AQL query for Release Bundle creation")
 
 		if got := w.tree(storing); len(got) != 0 {
 			t.Fatalf("the failed versions left %q in the storing repository", got)

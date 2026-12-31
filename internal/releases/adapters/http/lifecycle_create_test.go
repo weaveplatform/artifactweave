@@ -182,6 +182,9 @@ func TestUnitLifecycleCreateForm(t *testing.T) {
 		status int
 		text   string
 	}{
+		"no query":                 {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"aql","source":{}}`, params{}, 400, "Bad request: [`The 'aql' must be non-blank`]"},
+		"a blank query":            {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"aql","source":{"aql":"  "}}`, params{}, 400, "Bad request: [`The 'aql' must be non-blank`]"},
+		"an empty query in a list": {`{"release_bundle_name":"app","release_bundle_version":"1","sources":[{"source_type":"aql","aql":""}]}`, params{}, 400, "Bad request: [`The 'aql' must be non-blank`]"},
 		"no name":                  {`{"release_bundle_version":"1",` + fromArtifact + `}`, params{}, 400, "Bad request: [`The 'release_bundle_name' must be non-null`]"},
 		"a null name":              {`{"release_bundle_name":null,"release_bundle_version":"1",` + fromArtifact + `}`, params{}, 400, "Bad request: [`The 'release_bundle_name' must be non-null`]"},
 		"no version":               {`{"release_bundle_name":"app",` + fromArtifact + `}`, params{}, 400, "Bad request: [`The 'release_bundle_version' must be non-null`]"},
@@ -268,7 +271,6 @@ func TestUnitLifecycleCreateForm(t *testing.T) {
 		"automatic":                         {validCreate, resolution("automatic")},
 		"manual":                            {validCreate, resolution("manual")},
 		"an AQL source":                     {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"aql","source":{"aql":"items.find()"}}`, params{}},
-		"an AQL source without a query":     {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"aql"}`, params{}},
 		"artifacts without a list":          {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"artifacts","source":{}}`, params{}},
 		"a tag of 128 characters":           {`{"release_bundle_name":"app","release_bundle_version":"1","tag":"` + long[:128] + `",` + fromArtifact + `}`, params{}},
 		"draft false":                       {`{"release_bundle_name":"app","release_bundle_version":"1","draft":false,` + fromArtifact + `}`, params{}},

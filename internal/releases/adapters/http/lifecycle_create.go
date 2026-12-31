@@ -54,6 +54,7 @@ var (
 
 	errBothSourceForms = badRequest("Only one of 'sources' and 'source_type' may be given")
 	errNoSources       = badRequest("The 'sources' must not be empty")
+	errNoAQL           = badRequest("The 'aql' must be non-blank")
 )
 
 // errMissing refuses an entry of a source without a member it requires.
@@ -205,8 +206,8 @@ func (a LifecycleAPI) sourceItem(sourceType string, c lifecyclegen.BundleSourceC
 			}
 		}
 	case bundlev2.TypeAQL:
-		if c.Aql != nil {
-			item.AQL = *c.Aql
+		if item.AQL = httpkit.Deref(c.Aql); strings.TrimSpace(item.AQL) == "" {
+			return item, errNoAQL
 		}
 	case bundlev2.TypeBuilds:
 		if c.Builds == nil {

@@ -854,7 +854,7 @@ func TestUnitBundleV2Resolve(t *testing.T) {
 
 	w.sources.queryErr = fmt.Errorf("the query is not one: %w", kernel.ErrInvalid)
 	_, _, err = resolve(true, SourceItem{Type: TypeAQL, AQL: "all"})
-	wantRefusal(t, "a query the engine refuses", err, 400, "the query is not one: "+kernel.ErrInvalid.Error())
+	wantRefusal(t, "a query the engine refuses", err, 400, "Invalid AQL query for Release Bundle creation")
 	w.sources.queryErr = errFault
 	_, _, err = resolve(true, SourceItem{Type: TypeAQL, AQL: "all"})
 	wantFault(t, "a query that fails", err)

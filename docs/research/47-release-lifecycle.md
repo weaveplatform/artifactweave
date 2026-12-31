@@ -187,10 +187,13 @@ from each entry, and one at the top level is ignored.
 
 A `packages` source gave the manifest and the files it refers to.
 
-**Fields of an AQL source** (2026-12-31). A query without `.include(...)` answered 400
-`Invalid AQL query for Release Bundle creation`. The same query with an `.include(...)` of the
-file, checksum, date and property fields created the version. Which of them are required was
-not tried.
+**AQL sources** (2026-12-31). An `items.find` with any `.include(...)`, or none, gives the files it
+selects; `.sort`, `.offset` and `.limit` apply. A query that does not parse, names an unknown
+field or operator, is of another domain or has an action such as `.delete()` answers 400
+`Invalid AQL query for Release Bundle creation`, whatever is wrong with it, and leaves a FAILED
+version with that text. An `aql` that is missing, empty or blank answers 400
+``Bad request: [`The 'aql' must be non-blank`]`` and leaves no version. A `.limit(-1)` is accepted
+as no limit.
 
 ### Drafts
 
@@ -704,7 +707,6 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Refusals of a create's form that were not captured | Each follows the captured form ``Bad request: [`…`]`` with 400: no version, `The 'release_bundle_version' must be non-null`; a version that is not `^\w[\w\-.+]*$`, `Release Bundle version must begin with a {letter \| _ \| digit} and consist of {letters \| _ \| . \| - \| + \| digits}`; a `conflict_resolution` other than `automatic` or `manual`, `Supported values for 'conflict_resolution': {automatic, manual}`; an `async`, `fail_fast` or `dry_run` that is not `true` or `false`, `The '<parameter>' must be true or false`; a `tag` that is not `^[\w\-.]*$` or is longer than 128 characters, `Release Bundle tag must consist of {letters \| _ \| . \| - \| digits} and be at most 128 characters`. All are checked before anything is read or written, so none leaves a FAILED version. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | Drafts a create does not serve yet | Until RB-05 `"draft": true` answers 501 `Draft Release Bundles are not available yet`. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | Repository that cannot be a source | A named file of a repository that is not local or federated, or that stores release bundles, answers 400 `Invalid source artifact: <repository>/<path>; only local and federated repositories can be a source` to a caller who may read in that repository, and as a missing file to one who may not. A file an AQL source selects from such a repository is refused with the same text as one failing source; a remote's cached file is named `<remote>-cache/<path>`. The rule is documented; the text and its use for AQL are the choice. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
-| AQL source that is not a valid query | 400 with the message the AQL endpoint gives the same query. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | Empty `artifacts` list | 404 `Source artifacts not found`, the captured answer of an AQL source that matches nothing. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | Answer with `fail_fast=false` | Every source is checked. The answer carries the status of the first failure and the texts of all of them joined by `; `; the FAILED version holds one message for each. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | Collision of two source files | Two files collide when their package type and path are equal. A file named twice from one repository with the same content is one file. Automatic resolution keeps the file deployed later and, when the times are equal, the one named later. Manual resolution names first the repository automatic resolution would keep (ruling R32). | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |

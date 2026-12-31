@@ -121,6 +121,10 @@ func (f *failures) err() error {
 
 const textNoArtifacts = "Source artifacts not found"
 
+// textBadQuery answers every query the AQL engine refuses, as captured: the
+// engine's own message, which the AQL endpoint gives, is not in it.
+const textBadQuery = "Invalid AQL query for Release Bundle creation"
+
 func textNotFound(repository, path string) string {
 	return "Release Bundle source artifact not found: " + repository + ":" + path
 }
@@ -487,8 +491,7 @@ func (s Service) query(ctx context.Context, aql string, failed *failures) ([]art
 	files, err := s.Sources.Query(ctx, aql)
 	switch {
 	case errors.Is(err, kernel.ErrInvalid):
-		// The engine's message is the client's, as on the AQL endpoint.
-		failed.add(http.StatusBadRequest, err.Error())
+		failed.add(http.StatusBadRequest, textBadQuery)
 		return nil, nil
 	case err != nil:
 		return nil, err //nolint:wrapcheck // the port names the query's fault
