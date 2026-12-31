@@ -28,6 +28,9 @@
 //   - ErrInvalid, ErrBuiltin, ErrNotFound, ErrConflict and ErrInUse, whose
 //     text the Access API returns as it is; store errors come back wrapped
 //     with "roles: ".
+//   - InUseError and LimitError: an ErrInUse and an ErrInvalid that carry
+//     what refused the change, which the stage operations (core/stages) word
+//     differently.
 //
 // # Invariants
 //
@@ -60,6 +63,7 @@
 // built-in roles (pull request 103) and the environment and role limits
 // (pull request 470). Moved here in P9d, where Service takes Store and
 // rewrites repository configurations through the artifacts module's API.
+// P24 STG-01 (#2836) gives an environment a stage category and two times.
 //
 // # Testing
 //
@@ -70,6 +74,7 @@
 //     TestUnitRenameEnvironmentRollsBackRepositoryUpdates (a failed second
 //     repository update leaves the environment, the role, the assignment and
 //     both repositories as they were).
+//   - errors_test.go: TestUnitEnvironmentErrorTexts.
 //
 // The tests run on the metadata store's in-memory store, with a stand-in
 // for the artifacts module's repositories (repositories_test.go).

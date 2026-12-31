@@ -130,6 +130,11 @@
 // administrator rights accept the subject under the original's issuer on a
 // clone (token.Service.Subjects).
 //
+// P24 STG-01 (#2836) serves the lifecycle stages (/access/api/v2/stages, with
+// the trailing-slash collection) through access/core/stages. rewriteStageBody
+// refuses a body that is not a JSON object before the generated decoder does,
+// in the captured text.
+//
 // # Testing
 //
 //   - test/server/access/clone_tokens_test.go: TestAccCloneOwnerKeepsTokens

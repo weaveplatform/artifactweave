@@ -61,6 +61,8 @@
 // guard; project-aware repository retrieval remains owned by issue 487.
 // P15 KEY-02 (#2085) adds 0009_bundle_signing_keys.sql: the release bundle
 // signing keys' own table, and signing_keys loses its unused is_default.
+// P24 STG-01 (#2836) adds 0016_stage_categories.sql: an environment's stage
+// category and its two times.
 //
 // # Testing
 //

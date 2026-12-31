@@ -308,3 +308,21 @@ func (s racingErrSettings) Get(ctx context.Context, key string, into any) error 
 	}
 	return s.SettingsStore.Get(ctx, key, into) //nolint:wrapcheck // test double
 }
+
+func TestUnitSeededAt(t *testing.T) {
+	ctx := t.Context()
+	st := inmem.New()
+	// Not ErrNotFound: the caller would take it for the record it reads.
+	if at, err := SeededAt(ctx, st); !errors.Is(err, kernel.ErrStore) || errors.Is(err, kernel.ErrNotFound) || !at.IsZero() {
+		t.Errorf("before the seed = %s, %v; want a store failure", at, err)
+	}
+	if _, err := Seed(ctx, st, newSeedRepositories(), "pw", seedTime); err != nil {
+		t.Fatal(err)
+	}
+	if at, err := SeededAt(ctx, st); err != nil || !at.Equal(seedTime) {
+		t.Errorf("SeededAt = %s, %v; want %s", at, err, seedTime)
+	}
+	if _, err := SeededAt(ctx, failingSettingsStore{st}); err == nil {
+		t.Error("SeededAt hid a settings failure")
+	}
+}

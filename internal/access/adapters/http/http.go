@@ -134,11 +134,13 @@ func PublicRoutes() map[string]bool { return maps.Clone(accessPublicRoutes) }
 // access/api/v1/ldap/groups/ (artifactory_ldap_group_setting_v2's
 // LdapGroupEndpoint), which chi would otherwise read as an item with an
 // empty name.
+// The stages collection answers there too, for the same reason.
 func SlashCollections() map[string]string {
 	return map[string]string{
 		"/artifactory/api/security/keypair/": "/artifactory/api/security/keypair",
 		"/access/api/v1/ldap/settings/":      "/access/api/v1/ldap/settings",
 		"/access/api/v1/ldap/groups/":        "/access/api/v1/ldap/groups",
+		"/access/api/v2/stages/":             stagesPath,
 	}
 }
 
@@ -153,11 +155,12 @@ type RequestDetails struct {
 
 // DetailRules returns the access contributions: the policy writes, whose
 // string-spelled booleans and numbers become JSON types (rewritePolicyBody),
-// and the raw bodies of Access v2 permission creates (keepsPermissionBody)
+// the stage writes, whose body must be a JSON object (rewriteStageBody), and
+// the raw bodies of Access v2 permission creates (keepsPermissionBody)
 // and group updates and LDAP connection order writes.
 func DetailRules() RequestDetails {
 	return RequestDetails{
-		Rewrite: []func(*http.Request) error{rewritePolicyBody},
+		Rewrite: []func(*http.Request) error{rewritePolicyBody, rewriteStageBody},
 		RawBody: []func(*http.Request) bool{keepsPermissionBody, keepsGroupUpdateBody, keepsLDAPReorderBody, keepsSAMLGeneralBody},
 	}
 }

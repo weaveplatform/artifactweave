@@ -67,13 +67,20 @@ type ProjectStore interface {
 	// DeleteRole removes a role.
 	DeleteRole(ctx context.Context, projectKey, name string) error
 
-	// CreateEnvironment stores e. Environment names are unique across the
+	// CreateEnvironment stores e, with the category and times of
+	// model.Environment.Stored. Environment names are unique across the
 	// instance, global and project alike, so kernel.ErrConflict when the name
 	// is taken anywhere.
 	CreateEnvironment(ctx context.Context, e model.Environment) error
 	// Environments returns a project's environments, or the global ones for
 	// "", by name.
 	Environments(ctx context.Context, projectKey string) ([]model.Environment, error)
+	// UpdateEnvironment replaces the category and modified time of the
+	// environment e.Name of e.ProjectKey, and nothing else of it;
+	// kernel.ErrNotFound when that project has no such environment. Neither
+	// decides who may do what, so it changes no policy revision and announces
+	// no identity change.
+	UpdateEnvironment(ctx context.Context, e model.Environment) error
 	// RenameEnvironment renames an environment and every reference to it in
 	// roles and repository assignments; kernel.ErrConflict when to is taken.
 	RenameEnvironment(ctx context.Context, projectKey, from, to string) error

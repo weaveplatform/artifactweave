@@ -14,6 +14,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/access/core/saml"
 	"github.com/weaveplatform/artifactweave/internal/access/core/session"
+	"github.com/weaveplatform/artifactweave/internal/access/core/stages"
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -132,6 +133,7 @@ func New(d Deps) (*Module, error) {
 			Identity:               identity{st: d.Store},
 			Restrictions:           RestrictionsOf(d.Store),
 			Projects:               ProjectsOf(d.Store),
+			Stages:                 stageReader{svc: stages.Service{Store: d.Store}},
 			Grants:                 grants{st: d.Store},
 			DestinationPermissions: destinationPermissions{st: d.Store},
 			AnonymousAccess:        AnonymousAccessOf(d.Store),

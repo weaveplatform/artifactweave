@@ -152,6 +152,9 @@
 //     TestAccSignInPendingUpgrade (users stored before migration 0015 are
 //     not pending, the column round-trips, and the migration rolls back,
 //     on SQLite and on PostgreSQL).
+//   - stage_upgrade_test.go: TestAccStageCategoryUpgrade (environments
+//     stored before migration 0016 are promote stages with unknown times,
+//     and the migration rolls back, on SQLite and on PostgreSQL).
 //   - list_pages_test.go: TestAccAccessListsAtScale (first and late pages
 //     of the v2 permissions, every one and one user's, of the group names
 //     and of the API restriction audit, each over 5000 rows, with their

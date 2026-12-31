@@ -204,7 +204,7 @@ func (p projectStore) CreateEnvironment(ctx context.Context, e model.Environment
 		if p.environments().Has(e.Name) {
 			return memtx.Conflict("environment", e.Name)
 		}
-		p.environments().Put(e.Name, e)
+		p.environments().Put(e.Name, e.Stored())
 		p.rotatePolicy(e.ProjectKey)
 		p.scopeChanged(ctx, e.ProjectKey, api.EnvironmentKey(e.Name), false)
 		return nil
@@ -223,6 +223,19 @@ func (p projectStore) Environments(
 		return nil
 	})
 	return out, err
+}
+
+func (p projectStore) UpdateEnvironment(ctx context.Context, e model.Environment) error {
+	return p.s.projectWrite(ctx, func(context.Context) error {
+		stored, ok := p.environments().Get(e.Name)
+		if !ok || stored.ProjectKey != e.ProjectKey {
+			return memtx.NotFound("environment", e.ProjectKey+"/"+e.Name)
+		}
+		e = e.Stored()
+		stored.Category, stored.Modified = e.Category, e.Modified
+		p.environments().Put(e.Name, stored)
+		return nil
+	})
 }
 
 func (p projectStore) RenameEnvironment(ctx context.Context, projectKey, from, to string) error {

@@ -110,6 +110,7 @@
 // policy endpoints (pull request 242). Moved here in P9d. The user name rule
 // came with #1432. P15 KEY-02 (#2085) adds BundleSigningKey and drops
 // SigningKey's unused IsDefault: a token key has no default flag.
+// P24 STG-01 (#2836) gives Environment a stage category and its times.
 //
 // # Testing
 //
@@ -128,6 +129,8 @@
 //     ProjectRepoKey) and TestUnitSigningKeyJSON (a token or bundle signing
 //     key's secrets stay out of its JSON).
 //   - username_test.go: TestUnitFoldUsername and TestUnitFoldGrants.
+//   - environment_test.go: TestUnitEnvironmentStored and
+//     TestUnitEnvironmentChanged (an environment's category and times).
 //
 // The module's contract suite, internal/access/adapters/storetest.Run, stores
 // and reads these values in its identity, token, key and project subtests;

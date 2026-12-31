@@ -308,6 +308,7 @@ internal/
 │   │   ├── oidc/                          workload OIDC exchange           ← internal/service/oidc, internal/auth/idtoken
 │   │   ├── keymaterial/                                                    ← internal/keymaterial
 │   │   ├── project/                       (P11)
+│   │   ├── stages/                        lifecycle stages over roles and project environments (P24)
 │   │   ├── session/                       browser sessions, CSRF, approvals, PKCE (P21)
 │   │   ├── federated/                     external identity linking, group mapping, MFA policy (P21)
 │   │   ├── saml/ oauth/ crowd/ httpsso/   (as built, P21) each provider's stored settings, validation and
@@ -575,6 +576,7 @@ internal/access/
 │   ├── roles/                   roles.go (built-in environments merged with stored)            ← service/roles
 │   ├── keymaterial/             keymaterial.go                                                 ← internal/keymaterial
 │   ├── project/                 project.go membership.go quota.go environments.go             (P11)
+│   ├── stages/                  stages.go (stages are the roles and project environments)      (P24)
 │   ├── ldap/                    bind, group sync policy                                        (P12)
 │   ├── session/                 session.go csrf.go approval.go pkce.go                        (P21)
 │   ├── federated/               linking.go mapping.go mfa.go recovery.go                      (P21)

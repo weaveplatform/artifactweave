@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -180,9 +181,17 @@ func testEnvironments(t *testing.T, s port.Store) {
 	ctx := context.Background()
 	ps := s.Projects()
 	createProjects(t, s, "p1")
-	for _, e := range []model.Environment{
-		{Name: "PROD"}, {Name: "DEV"}, {ProjectKey: "p1", Name: "p1-STAGE"},
-	} {
+	// PROD is given no category and no times, as a writer that knows names
+	// alone gives none: it is stored as promote with unknown times.
+	prod := model.Environment{Name: "PROD", Category: accessapi.StagePromote}
+	dev := model.Environment{
+		Name: "DEV", Category: accessapi.StageNone, Created: storekit.At(1), Modified: storekit.At(2),
+	}
+	stage := model.Environment{
+		ProjectKey: "p1", Name: "p1-STAGE", Category: accessapi.StagePromote,
+		Created: storekit.At(3), Modified: storekit.At(3),
+	}
+	for _, e := range []model.Environment{{Name: "PROD"}, dev, stage} {
 		storekit.Must(t, ps.CreateEnvironment(ctx, e))
 	}
 	// Names are unique across scopes.
@@ -196,10 +205,24 @@ func testEnvironments(t *testing.T, s port.Store) {
 		ps.CreateEnvironment(ctx, model.Environment{ProjectKey: "nope", Name: "X"}),
 		kernel.ErrNotFound,
 	)
-	storekit.Same(t, "global", []model.Environment{{Name: "DEV"}, {Name: "PROD"}},
+	storekit.Same(t, "global", []model.Environment{dev, prod},
 		storekit.Get[[]model.Environment](t)(ps.Environments(ctx, "")))
-	storekit.Same(t, "project", []model.Environment{{ProjectKey: "p1", Name: "p1-STAGE"}},
+	storekit.Same(t, "project", []model.Environment{stage},
 		storekit.Get[[]model.Environment](t)(ps.Environments(ctx, "p1")))
+
+	// An update changes the category and the modified time of the one stage
+	// of that scope, and nothing else of it.
+	change := stage
+	change.Category, change.Created, change.Modified = accessapi.StageNone, storekit.At(9), storekit.At(4)
+	storekit.Must(t, ps.UpdateEnvironment(ctx, change))
+	stage.Category, stage.Modified = accessapi.StageNone, storekit.At(4)
+	storekit.Same(t, "updated", []model.Environment{stage},
+		storekit.Get[[]model.Environment](t)(ps.Environments(ctx, "p1")))
+	storekit.Same(t, "global after a project update", []model.Environment{dev, prod},
+		storekit.Get[[]model.Environment](t)(ps.Environments(ctx, "")))
+	storekit.WantErr(t, ps.UpdateEnvironment(ctx, model.Environment{Name: "p1-STAGE"}), kernel.ErrNotFound)
+	storekit.WantErr(t, ps.UpdateEnvironment(ctx, model.Environment{ProjectKey: "p1", Name: "DEV"}), kernel.ErrNotFound)
+	storekit.WantErr(t, ps.UpdateEnvironment(ctx, model.Environment{Name: "nope"}), kernel.ErrNotFound)
 
 	role := model.Role{
 		ProjectKey:   "p1",
@@ -230,7 +253,9 @@ func testEnvironments(t *testing.T, s port.Store) {
 		storekit.Get[model.Role](t)(ps.Role(ctx, "p1", "qa")),
 	)
 	storekit.Must(t, ps.RenameEnvironment(ctx, "p1", "p1-STAGE", "p1-QA"))
-	storekit.Same(t, "renamed", []model.Environment{{ProjectKey: "p1", Name: "p1-QA"}},
+	// A rename keeps the category and the times.
+	stage.Name = "p1-QA"
+	storekit.Same(t, "renamed", []model.Environment{stage},
 		storekit.Get[[]model.Environment](t)(ps.Environments(ctx, "p1")))
 	role.Environments = []string{"DEV", "p1-QA"}
 	storekit.Same(

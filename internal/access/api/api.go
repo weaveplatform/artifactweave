@@ -18,6 +18,7 @@ type API struct {
 	Identity               Identity
 	Restrictions           Restrictions
 	Projects               Projects
+	Stages                 Stages
 	Grants                 Grants
 	DestinationPermissions DestinationPermissions
 	AnonymousAccess        AnonymousAccess

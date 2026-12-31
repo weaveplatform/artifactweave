@@ -206,6 +206,7 @@ func TestAccProjectsUnmigrated(t *testing.T) {
 		"delete role":        ps.DeleteRole(ctx, "", "r"),
 		"create environment": ps.CreateEnvironment(ctx, model.Environment{Name: "E"}),
 		"environments":       errOf(ps.Environments(ctx, "")),
+		"update environment": ps.UpdateEnvironment(ctx, model.Environment{Name: "E"}),
 		"rename environment": ps.RenameEnvironment(ctx, "", "E", "F"),
 		"delete environment": ps.DeleteEnvironment(ctx, "", "E"),
 		"put member":         ps.PutMember(ctx, model.ProjectMember{Name: "m"}),

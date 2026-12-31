@@ -50,7 +50,8 @@ a repository's `environments` field follows Artifactory's project rule.
 - **Where it applies:** create, update, the batch endpoints and the descriptor, all through
   `repos.CheckEnvironments`.
 - **Unknown names:** an unknown entry answers 400 and writes nothing. The message,
-  "Environment 'X' does not exist", is our choice; no source documents Artifactory's.
+  "Undefined environment 'X' in the project 'P'", is the one captured from JFrog
+  ([research 47](../47-release-lifecycle.md#stages-and-lifecycle)).
 
 **Global roles and environments** (`/access/api/v1/roles`, `/access/api/v1/environments`,
 issue #77, `internal/access/core/roles`):

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
@@ -101,6 +102,21 @@ func (s Service) environment(ctx context.Context, name string) (string, error) {
 	return "", fmt.Errorf("environment %q: %w", name, ErrNotFound)
 }
 
+// storedEnvironment is environment for one that is stored, with its category
+// and times: DEV and PROD are not.
+func (s Service) storedEnvironment(ctx context.Context, name string) (model.Environment, error) {
+	all, err := s.Store.Projects().Environments(ctx, "")
+	if err != nil {
+		return model.Environment{}, fmt.Errorf("roles: environments: %w", err)
+	}
+	for _, e := range all {
+		if strings.EqualFold(e.Name, name) {
+			return e, nil
+		}
+	}
+	return model.Environment{}, fmt.Errorf("environment %q: %w", name, ErrNotFound)
+}
+
 // taken reports whether name clashes with any environment, global or
 // project, without regard to case: the store keeps names unique only as
 // given.
@@ -153,9 +169,12 @@ func (s Service) CreateEnvironment(ctx context.Context, name string) error {
 			return err
 		}
 		if limit := s.globalLimit(); len(all) >= limit {
-			return fmt.Errorf("at most %d global environments may exist: %w", limit, ErrInvalid)
+			return &LimitError{Scope: "global", Limit: limit}
 		}
-		err = s.Store.Projects().CreateEnvironment(ctx, model.Environment{Name: name})
+		now := time.Now()
+		err = s.Store.Projects().CreateEnvironment(ctx, model.Environment{
+			Name: name, Category: accessapi.StagePromote, Created: now, Modified: now,
+		})
 		if errors.Is(err, kernel.ErrConflict) {
 			return fmt.Errorf("environment %q: %w", name, ErrConflict)
 		}
@@ -180,12 +199,12 @@ func (s Service) RenameEnvironment(ctx context.Context, name, to string) error {
 		)
 	}
 	return s.tx(ctx, func(ctx context.Context) error {
-		from, err := s.environment(ctx, name)
+		from, err := s.storedEnvironment(ctx, name)
 		if err != nil {
 			return err
 		}
 		// A change of case keeps the same environment; anything else must be free.
-		if !strings.EqualFold(from, to) {
+		if !strings.EqualFold(from.Name, to) {
 			taken, err := s.taken(ctx, to)
 			if err != nil {
 				return err
@@ -196,10 +215,15 @@ func (s Service) RenameEnvironment(ctx context.Context, name, to string) error {
 		}
 		// The store renames the environment in roles and project assignments;
 		// repository configurations carry their own list.
-		if err := s.Store.Projects().RenameEnvironment(ctx, "", from, to); err != nil {
+		if err := s.Store.Projects().RenameEnvironment(ctx, "", from.Name, to); err != nil {
 			return fmt.Errorf("roles: rename environment: %w", err)
 		}
-		return s.renameInRepositories(ctx, from, to)
+		old := from.Name
+		from.Name = to
+		if err := s.Store.Projects().UpdateEnvironment(ctx, from.Changed(time.Now())); err != nil {
+			return fmt.Errorf("roles: date renamed environment: %w", err)
+		}
+		return s.renameInRepositories(ctx, old, to)
 	})
 }
 
@@ -225,12 +249,7 @@ func (s Service) DeleteEnvironment(ctx context.Context, name string) error {
 		}
 		for _, r := range stored {
 			if slices.Contains(r.Environments, env) {
-				return fmt.Errorf(
-					"environment %q is assigned to role %s: %w",
-					env,
-					r.Name,
-					ErrInUse,
-				)
+				return &InUseError{Environment: env, Role: r.Name}
 			}
 		}
 		if err := s.Store.Projects().DeleteEnvironment(ctx, "", env); err != nil {
@@ -249,12 +268,7 @@ func (s Service) inUse(ctx context.Context, env string) error {
 	}
 	for _, c := range repos {
 		if slices.Contains(c.Environments, env) {
-			return fmt.Errorf(
-				"environment %q is assigned to repository %s: %w",
-				env,
-				c.Key,
-				ErrInUse,
-			)
+			return &InUseError{Environment: env, Repository: c.Key}
 		}
 	}
 	projects, err := s.Store.Projects().List(ctx)
@@ -268,8 +282,7 @@ func (s Service) inUse(ctx context.Context, env string) error {
 		}
 		for _, a := range as {
 			if slices.Contains(a.Environments, env) {
-				return fmt.Errorf("environment %q is assigned to repository %s: %w",
-					env, a.RepoKey, ErrInUse)
+				return &InUseError{Environment: env, Repository: a.RepoKey}
 			}
 		}
 	}
