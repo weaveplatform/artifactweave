@@ -74,10 +74,17 @@ terraform import platform_lifecycle_stage.project tflc-UAT:tflc
 terraform import platform_lifecycle.project tflc
 ```
 
-The first plan after the import sets `use_project_role_resource`,
-`use_project_user_resource`, `use_project_group_resource` and
-`use_project_repository_resource` on the project to `true`. They are switches of the
-provider, which its import leaves unset; the server does not hold them.
+The first plan after the import updates the project, whatever the server holds, because of
+what `jfrog/project` 1.9.9 does not import:
+
+- It sets `use_project_role_resource`, `use_project_user_resource`,
+  `use_project_group_resource` and `use_project_repository_resource` to `true`. They are
+  switches of the provider, which its import leaves unset; the server does not hold them.
+- It drops `tflc-build-info` from `repos`. While the switches are unset, the provider reads
+  the project's repositories into its state, and the server creates that one with every
+  project. The apply takes it out of the state and leaves it in the project.
+
+Apply that plan before you destroy anything. The plan after it is empty.
 
 ## Security
 
@@ -111,7 +118,9 @@ output: the category, scope and project of each stage, the order of the project'
 the lifecycles the project's stage is used in, and the project's environments. For revision 2
 it also requires that the spare stage was changed and not replaced: the same time of creation
 and a later time of change. Between revisions 2 and 3 the driver imports the five resources by
-the IDs above into a separate state. After `terraform destroy` the checker requires the three
+the IDs above into a separate state. The checker requires the first plan on that state to
+make exactly the changes listed under "Importing it" and no other, the driver applies it, and
+the plan after it must be empty. After `terraform destroy` the checker requires the three
 stages to answer 404 and the global lifecycle to be `DEV` then `PROD`, as it was.
 
 ## Reference

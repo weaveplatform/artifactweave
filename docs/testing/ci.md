@@ -2065,7 +2065,11 @@ signature committed in `deploy/ci/testdata/jfrog-providers`.
      `tflc-UAT`, with the stage `TFSPARE` in category `none`. Revision 2 changes `TFSPARE`
      to `promote`, in place (the same `created`, a later `modified`), and lists it instead
      of `TFQA`. The five resources are then imported into a separate state by `tflc`,
-     `TFQA`, `TFSPARE`, `tflc-UAT:tflc` and `tflc`. Revision 3 leaves `DEV` alone, because
+     `TFQA`, `TFSPARE`, `tflc-UAT:tflc` and `tflc`. `jfrog/project` 1.9.9 does not import
+     its four `use_project_*_resource` switches and puts the project's build-info repository
+     in `repos`, so `lifecycleproof import-plan` requires the plan on that state to change
+     exactly those five attributes of the project, and nothing of the stages or the
+     lifecycle. That plan is applied and the next one must be empty. Revision 3 leaves `DEV` alone, because
      the provider's delete of a lifecycle sends nothing and a stage in a lifecycle cannot be
      deleted. After the destroy, the three stages must answer 404 and the global lifecycle
      must still be `DEV` then `PROD`. The inventory at the top of `run.sh` fails when the

@@ -950,9 +950,9 @@ apply_scim() {
 # stages out of the lifecycle: the provider's delete of platform_lifecycle
 # sends nothing, and a stage that a lifecycle names answers 409 to a delete,
 # so the shared destroy would fail without it. The imports use a separate
-# state, as above. No empty plan is required of it: jfrog/project 1.9.9 leaves
-# its four use_project_*_resource switches unset on import and then plans to
-# set them, whatever the server answers.
+# state, as above. Its first plan cannot be empty with jfrog/project 1.9.9, so
+# the checker allows exactly what that provider does not import; once applied
+# to the imported state, the plan must be empty.
 apply_lifecycle_revision() {
 	export TF_VAR_revision=$1
 	tf apply -auto-approve
@@ -961,7 +961,7 @@ apply_lifecycle_revision() {
 	"$work/lifecycleproof" "revision-$1" "$work/lifecycle-fixture.json" "$work/lifecycleproof.json"
 }
 apply_lifecycle() {
-	local state="$work/lifecycle-import.tfstate"
+	local state="$work/lifecycle-import.tfstate" plan="$work/lifecycle-import.plan"
 	apply_lifecycle_revision 1
 	apply_lifecycle_revision 2
 	tf import -state="$state" project.lifecycle tflc
@@ -969,6 +969,12 @@ apply_lifecycle() {
 	tf import -state="$state" platform_lifecycle_stage.spare TFSPARE
 	tf import -state="$state" platform_lifecycle_stage.project tflc-UAT:tflc
 	tf import -state="$state" platform_lifecycle.project tflc
+	tf plan -state="$state" -out="$plan"
+	tf show -json "$plan" >"$plan.json"
+	"$work/lifecycleproof" import-plan "$work/lifecycle-fixture.json" "$plan.json"
+	rm -f "$plan" "$plan.json"
+	tf apply -state="$state" -auto-approve
+	tf plan -state="$state" -detailed-exitcode
 	apply_lifecycle_revision 3
 }
 

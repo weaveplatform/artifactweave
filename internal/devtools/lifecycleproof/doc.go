@@ -11,11 +11,12 @@
 // The step; the reference's fixture output, as terraform output -json prints
 // it; a private state file that carries the spare stage's times from the first
 // revision to the second; the server's base URL and an administrator's access
-// token. The inventory takes the repository root alone.
+// token. The import plan takes the fixture and the plan on the imported state, as
+// terraform show -json prints it. The inventory takes the repository root alone.
 //
 // # Outputs
 //
-// Run and Inventory return the first difference they find. Errors hold names,
+// Run, ImportPlan and Inventory return the first difference they find. Errors hold names,
 // paths, statuses and times, never the token or a response body.
 //
 // # Invariants
@@ -23,7 +24,8 @@
 // Every expected stage, category and order comes from the fixture, so the
 // reference cannot change without its proof. The one thing the package knows
 // itself is what the reference does not configure: PROD is the release stage,
-// and the global lifecycle keeps its default.
+// the global lifecycle keeps its default, and the pinned jfrog/project provider
+// does not import five attributes of a project.
 //
 // # References
 //
