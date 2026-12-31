@@ -11,6 +11,7 @@ case "$1 $2" in
 		case "$package" in
 			./cmd/artifactweave) cp "$DRIVER_TEST_APP" "$2" ;;
 			./test/terraform/imagefixture) cp "$DRIVER_IMAGE_HELPER" "$2" ;;
+			./tools/lifecycleproof) cp "$DRIVER_TEST_APP" "$2" ;;
 			*) exit 1 ;;
 		esac
 		;;

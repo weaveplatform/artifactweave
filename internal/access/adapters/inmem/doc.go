@@ -36,9 +36,10 @@
 //     keypairs, certificates, trusted_keys, signing_keys,
 //     bundle_signing_keys, projects, roles,
 //     environments, project_members, project_repositories, api_restrictions,
-//     api_restriction_audit, external_memberships, external_subjects and
-//     user_mfa), so every call joins the transaction that
-//     the caller's context carries, whichever module's store began it. A
+//     api_restriction_audit, external_memberships, external_subjects,
+//     user_mfa and lifecycles, which holds its stages too), so every call
+//     joins the transaction that the caller's context carries, whichever
+//     module's store began it. A
 //     permission holds its grants and targets, and an assignment the
 //     projects it is shared with, which the SQL store keeps in tables of
 //     their own.
@@ -87,6 +88,7 @@
 // LIFE-03b (#2693): the group and user writes report group and membership
 // changes (port.GroupWritten, port.MembersChanged) as the SQL store's do,
 // in the same order.
+// P24 STG-02 (#2837) adds the lifecycles (lifecycles.go).
 //
 // # Testing
 //

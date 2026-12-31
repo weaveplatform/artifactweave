@@ -995,16 +995,17 @@ func TestUnitCheckEnvironments(t *testing.T) {
 			t.Errorf("%s: %q, %v; want %q", name, got, err, tc.expected)
 		}
 	}
-	for name, c := range map[string]repo.Config{
-		"missing project": {Key: "r", ProjectKey: "missing", Environments: []string{"PROD"}},
-		"unknown":         {Key: "r", ProjectKey: "proj", Environments: []string{"DEV", "nope"}},
+	for name, tc := range map[string]struct{ project, environment, want string }{
+		"missing project": {"missing", "PROD", "Project 'missing' does not exist"},
+		"unknown":         {"proj", "nope", "Undefined environment 'nope' in the project 'proj'"},
 		"a project environment without its prefix": {
-			Key: "r", ProjectKey: "proj", Environments: []string{"stage"},
+			"proj", "stage", "Undefined environment 'stage' in the project 'proj'",
 		},
-		"another project's": {Key: "r", ProjectKey: "ghost", Environments: []string{"proj-stage"}},
+		"another project's": {"ghost", "proj-stage", "Undefined environment 'proj-stage' in the project 'ghost'"},
 	} {
-		if _, err := check(c); err == nil || !strings.Contains(err.Error(), "does not exist") {
-			t.Errorf("%s: %v", name, err)
+		c := repo.Config{Key: "r", ProjectKey: tc.project, Environments: []string{"DEV", tc.environment}}
+		if _, err := check(c); err == nil || err.Error() != tc.want {
+			t.Errorf("%s: %v, want %s", name, err, tc.want)
 		}
 	}
 	for scope, c := range map[string]repo.Config{

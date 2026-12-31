@@ -994,7 +994,7 @@ localRepositories:
     environments: [DEV, nope]
 `)
 	if !errors.Is(err, ErrInvalid) ||
-		!strings.Contains(err.Error(), "Environment 'nope' does not exist") {
+		!strings.Contains(err.Error(), "Undefined environment 'nope' in the project 'proj'") {
 		t.Fatalf("unknown environment: %v", err)
 	}
 	if _, err := db.Repos().Get(ctx, "other-local"); err == nil {

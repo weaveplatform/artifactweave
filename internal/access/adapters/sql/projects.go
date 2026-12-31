@@ -20,7 +20,8 @@ import (
 func (s *Store) Projects() port.ProjectStore { return projectStore{s} }
 
 // projectStore keeps projects, roles, environments, project_members,
-// project_repositories and project_repository_shares. Roles of every scope
+// project_repositories, project_repository_shares, lifecycles and
+// lifecycle_stages. Roles of every scope
 // share one table keyed by (project_key, name) with ” for global roles,
 // which is research 15's roles and project_roles in one.
 type projectStore struct{ s *Store }
@@ -140,6 +141,9 @@ func (p projectStore) Delete(ctx context.Context, key string) error {
 			if _, err := p.s.Exec(ctx, "delete project "+key, q, key); err != nil {
 				return err
 			}
+		}
+		if err := p.deleteLifecycle(ctx, "delete project "+key, key); err != nil {
+			return err
 		}
 		return p.s.changed(ctx, api.IdentityProjects, key, true)
 	})
@@ -273,13 +277,33 @@ func (p projectStore) DeleteRole(ctx context.Context, projectKey, name string) e
 	})
 }
 
+const environmentCols = "name, project_key, category, created_ms, modified_ms"
+
+// environmentMillis and environmentTime convert between a stage's time and
+// its column, where 0 is the unknown time.
+func environmentMillis(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.UnixMilli()
+}
+
+func environmentTime(ms int64) time.Time {
+	if ms == 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(ms).UTC()
+}
+
 func (p projectStore) CreateEnvironment(ctx context.Context, e model.Environment) error {
 	return p.tx(ctx, func(ctx context.Context) error {
 		if err := p.requireProject(ctx, e.ProjectKey); err != nil {
 			return err
 		}
+		e := e.Stored()
 		_, err := p.s.Exec(ctx, "create environment "+e.Name,
-			dialect.Insert("environments", []string{"name", "project_key"}), e.Name, e.ProjectKey)
+			dialect.Insert("environments", dialect.OpsCols(environmentCols)),
+			e.Name, e.ProjectKey, string(e.Category), environmentMillis(e.Created), environmentMillis(e.Modified))
 		if err != nil {
 			return err
 		}
@@ -301,16 +325,29 @@ func (p projectStore) Environments(
 	err := p.s.Rows(
 		ctx,
 		"list environments",
-		"SELECT name, project_key FROM environments WHERE project_key = ? ORDER BY name",
+		"SELECT "+environmentCols+" FROM environments WHERE project_key = ? ORDER BY name",
 		[]any{projectKey},
 		func(r *sql.Rows) error {
-			var v model.Environment
-			err := r.Scan(&v.Name, &v.ProjectKey)
+			var (
+				v                 model.Environment
+				created, modified int64
+			)
+			err := r.Scan(&v.Name, &v.ProjectKey, &v.Category, &created, &modified)
+			v.Created, v.Modified = environmentTime(created), environmentTime(modified)
 			out = append(out, v)
 			return err //nolint:wrapcheck // wrapped by Rows
 		},
 	)
 	return out, err
+}
+
+func (p projectStore) UpdateEnvironment(ctx context.Context, e model.Environment) error {
+	return p.tx(ctx, func(ctx context.Context) error {
+		e := e.Stored()
+		return p.s.ExecOne(ctx, fmt.Sprintf("update environment %s/%s", e.ProjectKey, e.Name),
+			"UPDATE environments SET category = ?, modified_ms = ? WHERE name = ? AND project_key = ?",
+			string(e.Category), environmentMillis(e.Modified), e.Name, e.ProjectKey)
+	})
 }
 
 func (p projectStore) RenameEnvironment(ctx context.Context, projectKey, from, to string) error {
@@ -401,6 +438,10 @@ func (p projectStore) DeleteEnvironment(ctx context.Context, projectKey, name st
 	return p.tx(ctx, func(ctx context.Context) error {
 		if err := p.s.ExecOne(ctx, fmt.Sprintf("delete environment %s/%s", projectKey, name),
 			"DELETE FROM environments WHERE name = ? AND project_key = ?", name, projectKey); err != nil {
+			return err
+		}
+		if _, err := p.s.Exec(ctx, "delete environment from lifecycles",
+			"DELETE FROM lifecycle_stages WHERE stage = ?", name); err != nil {
 			return err
 		}
 		if err := p.scopeChanged(ctx, projectKey, api.EnvironmentKey(name), true); err != nil {

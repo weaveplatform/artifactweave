@@ -69,6 +69,22 @@ func Seeded(ctx context.Context, st interface{ Settings() settings.SettingsStore
 	return true, nil
 }
 
+// SeededAt returns when the built-in principals were created, the one time
+// kept of the installation's start. A store that was never seeded is a store
+// failure and not kernel.ErrNotFound: a caller asks for this while it reads
+// something else, whose absence it would take that error for.
+func SeededAt(ctx context.Context, st interface{ Settings() settings.SettingsStore }) (time.Time, error) {
+	var m seedMarker
+	err := st.Settings().Get(ctx, settings.SettingSeeded, &m)
+	if errors.Is(err, kernel.ErrNotFound) {
+		return time.Time{}, fmt.Errorf("auth: the installation is not seeded: %w", kernel.ErrStore)
+	}
+	if err != nil {
+		return time.Time{}, fmt.Errorf("auth: seeded marker: %w", err)
+	}
+	return m.At, nil
+}
+
 // Seed creates, in one transaction, the admin user with adminPassword, the
 // anonymous user, the readers group, the Anything and Any Remote
 // permissions and the artifactory-build-info and release-bundles

@@ -439,7 +439,7 @@ func TestUnitRepositoriesCheckEnvironments(t *testing.T) {
 	}
 	unknown := repo.Config{Key: "r", ProjectKey: "proj", Environments: []string{"nope"}}
 	if err := r.CheckEnvironments(ctx, &unknown); err == nil ||
-		err.Error() != "Environment 'nope' does not exist" {
+		err.Error() != "Undefined environment 'nope' in the project 'proj'" {
 		t.Fatalf("unknown environment: %v", err)
 	}
 	failing := &accessapitest.Projects{Err: errBoom}

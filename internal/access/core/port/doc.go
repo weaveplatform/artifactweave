@@ -105,6 +105,7 @@
 // the group reports GroupWritten and MembersChanged, netted per group by
 // LifecycleChanges.Groups, and QuietLifecycleChanges, which only the seed
 // of a new installation uses.
+// P24 STG-02 (#2837) adds a project's lifecycle to ProjectStore.
 //
 // # Testing
 //
@@ -113,7 +114,7 @@
 // Groups, Memberships, Permissions, IdentityPages, Tokens, Keypairs,
 // Certificates, TrustedKeys, SigningKeys, BundleSigningKeys,
 // BundleKeysApartFromTokenKeys, Projects, Roles, Environments,
-// ProjectMembers, Assignments, APIRestrictions and
+// Lifecycles, ProjectMembers, Assignments, APIRestrictions and
 // APIRestrictionConcurrentAudit subtests, runs the ports on the module's
 // in-memory and SQL adapters and on the metadata store's in-memory, SQLite
 // and PostgreSQL stores. Each factory returns a Store, so the tests compile
