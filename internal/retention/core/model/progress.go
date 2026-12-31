@@ -203,15 +203,19 @@ func SameCleanupIntent(a, b CleanupEntry) bool {
 }
 
 // ValidateCleanupEntryAdvance fences stale acknowledgements and intent changes.
-// A subject follows an item's rules: once attempted, only a selected intent
-// may still become skipped.
+// Once settled, an item may still be deleted, because removing another item can
+// take it as a companion. A subject is only ever removed from pending, so a
+// refused or dry-run subject recorded as deleted would report a removal that
+// never happened.
 func ValidateCleanupEntryAdvance(old, next CleanupEntry) error {
 	if err := next.Validate(); err != nil {
 		return err
 	}
-	settled := old.Kind == CleanupItemEntry || old.Kind == CleanupSubjectEntry
-	if !SameCleanupIntent(old, next) || next.Revision != old.Revision+1 || old.State == CleanupDeleted ||
-		old.State != CleanupPending && next.State != CleanupDeleted && settled && (old.State != CleanupSelected || next.State != CleanupSkipped) {
+	stale := !SameCleanupIntent(old, next) || next.Revision != old.Revision+1 || old.State == CleanupDeleted
+	if old.State != CleanupPending && (old.State != CleanupSelected || next.State != CleanupSkipped) {
+		stale = stale || old.Kind == CleanupSubjectEntry || old.Kind == CleanupItemEntry && next.State != CleanupDeleted
+	}
+	if stale {
 		return fmt.Errorf("stale cleanup entry: %w", kernel.ErrConflict)
 	}
 	return nil
