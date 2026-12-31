@@ -103,9 +103,8 @@ func TestUnitProjectOfBuildRepository(t *testing.T) {
 }
 
 // TestUnitBundleSourceIsManifest: a registry manifest is a manifest.json
-// or list.manifest.json of a docker, oci or helmoci repository; it is a
-// Docker one when it was stored with a Docker media type and an OCI one
-// otherwise, without a media type too.
+// or list.manifest.json of a docker, oci or helmoci repository,
+// whatever media type it was stored with, or none.
 func TestUnitBundleSourceIsManifest(t *testing.T) {
 	file := func(packageType, path, mediaType string) BundleSource {
 		f := BundleSource{BundleItem: BundleItem{Path: path}}
@@ -116,22 +115,21 @@ func TestUnitBundleSourceIsManifest(t *testing.T) {
 		return f
 	}
 	for name, tc := range map[string]struct {
-		file             BundleSource
-		manifest, docker bool
+		file     BundleSource
+		manifest bool
 	}{
-		"a Docker image":         {file("docker", "app/v1/manifest.json", "application/vnd.docker.distribution.manifest.v2+json"), true, true},
-		"a Docker list":          {file("docker", "app/v1/list.manifest.json", "application/vnd.docker.distribution.manifest.list.v2+json"), true, true},
-		"an OCI image":           {file("docker", "app/v1/manifest.json", "application/vnd.oci.image.manifest.v1+json"), true, false},
-		"an OCI index":           {file("oci", "app/v1/list.manifest.json", "application/vnd.oci.image.index.v1+json"), true, false},
-		"a chart":                {file("helmoci", "chart/1.0.0/manifest.json", ""), true, false},
-		"a manifest at the root": {file("oci", "manifest.json", ""), true, false},
-		"a layer":                {file("docker", "app/v1/sha256__abc", ""), false, false},
-		"a file of a generic":    {file("generic", "app/v1/manifest.json", "application/vnd.docker.distribution.manifest.v2+json"), false, false},
-		"a file named nearly so": {file("docker", "app/v1/my.manifest.json", ""), false, false},
+		"a Docker image":         {file("docker", "app/v1/manifest.json", "application/vnd.docker.distribution.manifest.v2+json"), true},
+		"a Docker list":          {file("docker", "app/v1/list.manifest.json", "application/vnd.docker.distribution.manifest.list.v2+json"), true},
+		"an OCI image":           {file("docker", "app/v1/manifest.json", "application/vnd.oci.image.manifest.v1+json"), true},
+		"an OCI index":           {file("oci", "app/v1/list.manifest.json", "application/vnd.oci.image.index.v1+json"), true},
+		"a chart":                {file("helmoci", "chart/1.0.0/manifest.json", ""), true},
+		"a manifest at the root": {file("oci", "manifest.json", ""), true},
+		"a layer":                {file("docker", "app/v1/sha256__abc", ""), false},
+		"a file of a generic":    {file("generic", "app/v1/manifest.json", "application/vnd.docker.distribution.manifest.v2+json"), false},
+		"a file named nearly so": {file("docker", "app/v1/my.manifest.json", ""), false},
 	} {
-		manifest, docker := tc.file.IsManifest()
-		if manifest != tc.manifest || docker != tc.docker {
-			t.Errorf("%s: IsManifest = %v, %v; want %v, %v", name, manifest, docker, tc.manifest, tc.docker)
+		if manifest := tc.file.IsManifest(); manifest != tc.manifest {
+			t.Errorf("%s: IsManifest = %v, want %v", name, manifest, tc.manifest)
 		}
 	}
 }

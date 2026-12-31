@@ -44,10 +44,6 @@ type SourceRequest struct {
 	// Project is the request's project, "" for none: where a build that
 	// names no build-info repository is read.
 	Project string
-	// SkipDockerManifest and SkipOCIManifest are the request's own flags,
-	// for the items that give none: a manifest of that kind is taken
-	// alone, without the files it links.
-	SkipDockerManifest, SkipOCIManifest bool
 }
 
 // SourceItem is one source of a request.
@@ -59,9 +55,10 @@ type SourceItem struct {
 	Builds         []SourceBuildRef
 	ReleaseBundles []SourceBundleRef
 	Packages       []SourcePackageRef
-	// SkipDockerManifest and SkipOCIManifest are the item's own flags,
-	// nil when it gave none and the request's decide.
-	SkipDockerManifest, SkipOCIManifest *bool
+	// SkipManifestResolution takes every registry manifest of the source
+	// alone, Docker or OCI, without the files it links. A source of
+	// packages ignores it, as captured.
+	SkipManifestResolution bool
 }
 
 // SourceBuildRef names one run of a build. Repository is the request's
@@ -429,26 +426,18 @@ func (s Service) packages(
 
 // withLinked adds, after each registry manifest among files, the files the
 // manifest links: an image's config and layers, and a list's platform
-// manifests with theirs (default on, as documented). The item's skip flag
-// for the manifest's kind turns it off, or the request's when the item
-// gave none. A file of a source bundle is left as that version recorded
-// it. A linked file that is missing fails the source as a missing artifact
-// does, by the path it would have.
+// manifests with theirs. The item's skip flag turns it off, except for a
+// source of packages. A file of a source bundle is left as that version
+// recorded it. A linked file that is missing fails the source as a missing
+// artifact does, by the path it would have.
 func (s Service) withLinked(
 	ctx context.Context, files []candidate, item SourceItem, in SourceRequest, failed *failures,
 ) ([]candidate, error) {
-	skipDocker, skipOCI := in.SkipDockerManifest, in.SkipOCIManifest
-	if item.SkipDockerManifest != nil {
-		skipDocker = *item.SkipDockerManifest
-	}
-	if item.SkipOCIManifest != nil {
-		skipOCI = *item.SkipOCIManifest
-	}
+	skip := item.SkipManifestResolution && item.Type != TypePackages
 	out := make([]candidate, 0, len(files))
 	for _, c := range files {
 		out = append(out, c)
-		manifest, docker := c.file.IsManifest()
-		if c.taken || !manifest || (docker && skipDocker) || (!docker && skipOCI) {
+		if skip || c.taken || !c.file.IsManifest() {
 			continue
 		}
 		linked, err := s.Sources.ManifestFiles(ctx, c.file)

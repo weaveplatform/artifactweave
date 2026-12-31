@@ -290,11 +290,11 @@ components:
           type: array
         skip_docker_manifest_resolution:
           default: false
-          description: Optional within this object. Whether a Docker manifest named as a source is taken alone, without the layers it refers to.
+          description: Optional within this object. Whether every image manifest of this source, Docker or OCI, is taken alone, without the layers it refers to. A `packages` source ignores it.
           type: boolean
         skip_oci_manifest_resolution:
           default: false
-          description: Optional within this object. Whether an OCI manifest named as a source is taken alone, without the blobs it refers to.
+          description: Optional within this object. Accepted and without effect. `skip_docker_manifest_resolution` applies to OCI manifests too.
           type: boolean
         source_type:
           description: Required within this object. Which member of this entry holds the sources.
@@ -444,11 +444,11 @@ components:
           type: string
         skip_docker_manifest_resolution:
           default: false
-          description: Optional within this object. Whether a Docker manifest named as a source is taken alone, without the layers it refers to. An entry of `sources` that gives its own value uses that.
+          description: Optional within this object. Whether every image manifest of the source, Docker or OCI, is taken alone, without the layers it refers to. It is read beside `source_type` and `source`; with `sources` it is ignored and each entry gives its own. A `packages` source ignores it.
           type: boolean
         skip_oci_manifest_resolution:
           default: false
-          description: Optional within this object. Whether an OCI manifest named as a source is taken alone, without the blobs it refers to. An entry of `sources` that gives its own value uses that.
+          description: Optional within this object. Accepted and without effect. `skip_docker_manifest_resolution` applies to OCI manifests too.
           type: boolean
         source:
           allOf:

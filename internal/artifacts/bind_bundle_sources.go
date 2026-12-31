@@ -215,7 +215,7 @@ func (linkedStore) Uploads() session.UploadStore { return nil }
 func (b bundleSources) ManifestFiles(
 	ctx context.Context, manifest artifactsapi.BundleSource,
 ) ([]artifactsapi.BundleSource, error) {
-	if is, _ := manifest.IsManifest(); !is {
+	if !manifest.IsManifest() {
 		return nil, nil
 	}
 	c, err := b.store.Repos().Get(ctx, manifest.Repository)

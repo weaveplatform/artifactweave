@@ -76,9 +76,8 @@ type CreateRequest struct {
 	KeyName string
 	Tag     string
 	Items   []SourceItem
-	// FailFast, Manual and the two skip flags are SourceRequest's.
-	FailFast, Manual                    bool
-	SkipDockerManifest, SkipOCIManifest bool
+	// FailFast and Manual are SourceRequest's.
+	FailFast, Manual bool
 	// DryRun checks the request and writes nothing.
 	DryRun bool
 	// Wait answers once the files are copied, where the default answers
@@ -156,7 +155,7 @@ func (s Service) Create(ctx context.Context, in CreateRequest) (model.Version, e
 	v.Updated = v.Created
 	files, sources, err := s.Resolve(ctx, SourceRequest{
 		Key: in.Key, Items: in.Items, FailFast: in.FailFast, Manual: in.Manual, FirstID: 1,
-		Project: in.Project, SkipDockerManifest: in.SkipDockerManifest, SkipOCIManifest: in.SkipOCIManifest,
+		Project: in.Project,
 	})
 	var failure *SourceFailure
 	switch {

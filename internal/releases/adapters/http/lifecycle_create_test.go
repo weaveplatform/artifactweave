@@ -563,8 +563,8 @@ func TestUnitLifecycleCreateSources(t *testing.T) {
 		!builds[2].Started.IsZero() || builds[2].Number != "3" {
 		t.Fatalf("builds %+v", in.Items)
 	}
-	if !in.SkipDockerManifest || in.SkipOCIManifest || in.Items[0].SkipDockerManifest != nil {
-		t.Fatalf("skip flags %+v", in)
+	if !in.Items[0].SkipManifestResolution {
+		t.Fatalf("the skip flag beside source_type is lost: %+v", in)
 	}
 
 	in = parse(`{"release_bundle_name":"app","release_bundle_version":"1","skip_oci_manifest_resolution":true,
@@ -583,14 +583,14 @@ func TestUnitLifecycleCreateSources(t *testing.T) {
 		"release-bundles-v2/a/1", "p1-release-bundles-v2/a/2", "p2-release-bundles-v2/a/3", "p1-release-bundles-v2/a/4",
 		"mine/a/5", "release-bundles-v2/a/6",
 	}
-	if strings.Join(from, " ") != strings.Join(want, " ") || !in.SkipOCIManifest || in.SkipDockerManifest {
+	if strings.Join(from, " ") != strings.Join(want, " ") || in.Items[0].SkipManifestResolution {
 		t.Fatalf("source bundles %q, want %q (%+v)", from, want, in)
 	}
 
-	in = parse(`{"release_bundle_name":"app","release_bundle_version":"1","sources":[
+	in = parse(`{"release_bundle_name":"app","release_bundle_version":"1","skip_docker_manifest_resolution":true,"sources":[
 		{"source_type":"packages","packages":[{"package_name":"p","package_version":"1.0.0","package_type":"npm","repository_key":"npm-local"}],
 		 "skip_docker_manifest_resolution":false,"skip_oci_manifest_resolution":true},
-		{"source_type":"aql","aql":"items.find()"},
+		{"source_type":"aql","aql":"items.find()","skip_docker_manifest_resolution":true},
 		{"source_type":"artifacts","artifacts":[{"path":"libs-local/app/a.txt","sha256":"sha-a"}]},
 		{"source_type":"builds","builds":[{"build_name":"b","build_number":"1"}]},
 		{"source_type":"release_bundles","release_bundles":[{"release_bundle_name":"a","release_bundle_version":"1"}]}]}`)
@@ -600,11 +600,14 @@ func TestUnitLifecycleCreateSources(t *testing.T) {
 	first := in.Items[0]
 	if first.Type != bundlev2.TypePackages || len(first.Packages) != 1 ||
 		first.Packages[0] != (bundlev2.SourcePackageRef{Repository: "npm-local", Type: "npm", Name: "p", Version: "1.0.0"}) ||
-		first.SkipDockerManifest == nil || *first.SkipDockerManifest || first.SkipOCIManifest == nil || !*first.SkipOCIManifest {
+		first.SkipManifestResolution {
 		t.Fatalf("the packages item is %+v", first)
 	}
-	if in.Items[1].AQL != "items.find()" || in.Items[2].Artifacts[0] != (bundlev2.SourceArtifact{Path: "libs-local/app/a.txt", SHA256: "sha-a"}) ||
-		in.Items[3].Builds[0].Name != "b" || in.Items[3].SkipDockerManifest != nil || in.Items[4].ReleaseBundles[0].Version != "1" {
+	if in.Items[1].AQL != "items.find()" || !in.Items[1].SkipManifestResolution ||
+		in.Items[2].Artifacts[0] != (bundlev2.SourceArtifact{Path: "libs-local/app/a.txt", SHA256: "sha-a"}) ||
+		in.Items[3].Builds[0].Name != "b" ||
+		in.Items[3].SkipManifestResolution ||
+		in.Items[4].ReleaseBundles[0].Version != "1" {
 		t.Fatalf("items %+v", in.Items)
 	}
 }

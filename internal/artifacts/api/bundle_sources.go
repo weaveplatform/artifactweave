@@ -70,34 +70,22 @@ type BundleSources interface {
 // repository's.
 var ErrPackageType = errors.New("artifacts: package type is not the repository's")
 
-// The properties and file names by which a stored registry manifest is
-// known (decision 0031), repeated here for a module that may import only
-// this package.
+// The file names by which a stored registry manifest is known (decision
+// 0031), repeated here for a module that may import only this package.
 const (
-	manifestTypeProperty = "docker.manifest.type"
-	manifestFile         = "manifest.json"
-	listManifestFile     = "list.manifest.json"
+	manifestFile     = "manifest.json"
+	listManifestFile = "list.manifest.json"
 )
 
 // IsManifest reports whether the file is a registry manifest: a
 // manifest.json or list.manifest.json of a docker, oci or helmoci
-// repository. docker is whether it is a Docker one, by the media type it
-// was stored with; any other manifest, one stored without a media type
-// included, is an OCI one.
-func (s BundleSource) IsManifest() (manifest, docker bool) {
+// repository.
+func (s BundleSource) IsManifest() bool {
 	if s.PackageType != repo.Docker && s.PackageType != repo.OCI && s.PackageType != repo.HelmOCI {
-		return false, false
+		return false
 	}
 	name := s.Path[strings.LastIndexByte(s.Path, '/')+1:]
-	if name != manifestFile && name != listManifestFile {
-		return false, false
-	}
-	for _, t := range s.Properties[manifestTypeProperty] {
-		if strings.HasPrefix(t, "application/vnd.docker.") {
-			return true, true
-		}
-	}
-	return true, false
+	return name == manifestFile || name == listManifestFile
 }
 
 // BundleBuild is one run of a build as a release bundle v2 source.

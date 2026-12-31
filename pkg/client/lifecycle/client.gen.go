@@ -982,10 +982,10 @@ type BundleSourceItem struct {
 	// ReleaseBundles Optional within this object. The release bundles, one entry each.
 	ReleaseBundles *[]ReleaseBundleSourceItem `json:"release_bundles,omitempty"`
 
-	// SkipDockerManifestResolution Optional within this object. Whether a Docker manifest named as a source is taken alone, without the layers it refers to.
+	// SkipDockerManifestResolution Optional within this object. Whether every image manifest of this source, Docker or OCI, is taken alone, without the layers it refers to. A `packages` source ignores it.
 	SkipDockerManifestResolution *bool `json:"skip_docker_manifest_resolution,omitempty"`
 
-	// SkipOciManifestResolution Optional within this object. Whether an OCI manifest named as a source is taken alone, without the blobs it refers to.
+	// SkipOciManifestResolution Optional within this object. Accepted and without effect. `skip_docker_manifest_resolution` applies to OCI manifests too.
 	SkipOciManifestResolution *bool `json:"skip_oci_manifest_resolution,omitempty"`
 
 	// SourceType Required within this object. Which member of this entry holds the sources.
@@ -1141,10 +1141,10 @@ type CreateBundleSourceRequest struct {
 	// ReleaseBundleVersion Required within this object. The version: it starts with a letter, digit or `_` and holds letters, digits, `_`, `.`, `-` and `+`, at most 255 characters.
 	ReleaseBundleVersion string `json:"release_bundle_version"`
 
-	// SkipDockerManifestResolution Optional within this object. Whether a Docker manifest named as a source is taken alone, without the layers it refers to. An entry of `sources` that gives its own value uses that.
+	// SkipDockerManifestResolution Optional within this object. Whether every image manifest of the source, Docker or OCI, is taken alone, without the layers it refers to. It is read beside `source_type` and `source`; with `sources` it is ignored and each entry gives its own. A `packages` source ignores it.
 	SkipDockerManifestResolution *bool `json:"skip_docker_manifest_resolution,omitempty"`
 
-	// SkipOciManifestResolution Optional within this object. Whether an OCI manifest named as a source is taken alone, without the blobs it refers to. An entry of `sources` that gives its own value uses that.
+	// SkipOciManifestResolution Optional within this object. Accepted and without effect. `skip_docker_manifest_resolution` applies to OCI manifests too.
 	SkipOciManifestResolution *bool `json:"skip_oci_manifest_resolution,omitempty"`
 
 	// Source Optional within this object. The sources, when `source_type` is given.

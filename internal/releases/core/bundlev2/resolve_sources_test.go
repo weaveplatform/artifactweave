@@ -382,9 +382,9 @@ func manifest(repository, path string, packageType repo.PackageType, mediaType s
 
 // TestUnitBundleV2ResolveManifests: a registry manifest of any source
 // brings the files it links, right after it, with the manifest's source
-// id. The item's skip flag for the manifest's kind turns that off and the
-// request's does when the item has none; a Docker flag leaves an OCI
-// manifest alone and the reverse. A linked file that is missing fails the
+// id. The item's skip flag turns that off for
+// every manifest, whatever its media type, and does nothing to a source of
+// packages. A linked file that is missing fails the
 // source by its path, one in a repository that cannot be a source by its
 // name, and a layer named too is one file.
 func TestUnitBundleV2ResolveManifests(t *testing.T) {
@@ -418,10 +418,9 @@ func TestUnitBundleV2ResolveManifests(t *testing.T) {
 		"docker-local/img/4/manifest.json": &artifactsapi.MissingLinkedFileError{Repository: "docker-local", Path: "img/4/sha256__gone"},
 		"docker-local/img/5/manifest.json": errFault,
 	}
-	yes, no := true, false
-	item := func(skipDocker, skipOCI *bool, paths ...string) SourceItem {
+	item := func(skip bool, paths ...string) SourceItem {
 		it := artifacts("1", paths...).Items[0]
-		it.SkipDockerManifest, it.SkipOCIManifest = skipDocker, skipOCI
+		it.SkipManifestResolution = skip
 		return it
 	}
 	all := []string{"docker-local/img/1/manifest.json", "docker-local/img/2/manifest.json", "oci-local/img/3/manifest.json"}
@@ -430,29 +429,25 @@ func TestUnitBundleV2ResolveManifests(t *testing.T) {
 		l1a, l1b   = "docker-local/img/1/sha256__a [1]", "docker-local/img/1/sha256__b [1]"
 		l2, l3     = "docker-local/img/2/sha256__a [1]", "oci-local/img/3/sha256__a [1]"
 	)
+	w.sources.packages = map[string]artifactsapi.BundlePackage{
+		"docker-local:img/1": {Name: "img", Version: "1", Files: []artifactsapi.BundleSource{docker}},
+	}
+	image := SourceItem{
+		Type: TypePackages, SkipManifestResolution: true,
+		Packages: []SourcePackageRef{{Repository: "docker-local", Type: "docker", Name: "img", Version: "1"}},
+	}
 	for name, c := range map[string]struct {
-		request SourceRequest
-		want    []string
+		item SourceItem
+		want []string
 	}{
-		"by default": {SourceRequest{Items: []SourceItem{item(nil, nil, all...)}}, []string{m1, l1a, l1b, m2, l2, m3, l3}},
-		"the request skips Docker": {
-			SourceRequest{SkipDockerManifest: true, Items: []SourceItem{item(nil, nil, all...)}}, []string{m1, m2, l2, m3, l3},
-		},
-		"the request skips OCI": {
-			SourceRequest{SkipOCIManifest: true, Items: []SourceItem{item(nil, nil, all...)}}, []string{m1, l1a, l1b, m2, m3},
-		},
-		"the item skips both": {SourceRequest{Items: []SourceItem{item(&yes, &yes, all...)}}, []string{m1, m2, m3}},
-		"the item overrides the request": {
-			SourceRequest{SkipDockerManifest: true, SkipOCIManifest: true, Items: []SourceItem{item(&no, &no, all...)}},
-			[]string{m1, l1a, l1b, m2, l2, m3, l3},
-		},
+		"by default":        {item(false, all...), []string{m1, l1a, l1b, m2, l2, m3, l3}},
+		"the item skips":    {item(true, all...), []string{m1, m2, m3}},
+		"a package ignores": {image, []string{m1, l1a, l1b}},
 		"a layer named too": {
-			SourceRequest{Items: []SourceItem{item(nil, nil, "docker-local/img/1/sha256__a", "docker-local/img/1/manifest.json")}},
-			[]string{l1a, m1, l1b},
+			item(false, "docker-local/img/1/sha256__a", "docker-local/img/1/manifest.json"), []string{l1a, m1, l1b},
 		},
 	} {
-		c.request.Key, c.request.FirstID = bundleKey("1"), 1
-		files, _, err := w.svc.Resolve(ctx, c.request)
+		files, _, err := w.svc.Resolve(ctx, SourceRequest{Key: bundleKey("1"), FirstID: 1, Items: []SourceItem{c.item}})
 		must(t, err)
 		if got := resolved(files); !slices.Equal(got, c.want) {
 			t.Errorf("%s: files %q, want %q", name, got, c.want)
@@ -461,7 +456,7 @@ func TestUnitBundleV2ResolveManifests(t *testing.T) {
 
 	resolve := func(failFast bool, paths ...string) error {
 		_, _, err := w.svc.Resolve(ctx, SourceRequest{
-			Key: bundleKey("1"), FirstID: 1, FailFast: failFast, Items: []SourceItem{item(nil, nil, paths...)},
+			Key: bundleKey("1"), FirstID: 1, FailFast: failFast, Items: []SourceItem{item(false, paths...)},
 		})
 		return err
 	}

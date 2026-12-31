@@ -765,9 +765,10 @@ func newImageWorld(t *testing.T, st harness.Store) *imageWorld {
 
 // TestAccBundleV2ManifestResolution: a Docker tag's manifest.json brings
 // its config and layers, and a list.manifest.json every platform image
-// with its own. The skip flag for a manifest's kind, at the top level or
-// on an item, leaves the named file alone, and an item's false overrides a
-// top-level true. The stored layers are the source's, byte for byte. A
+// with its own. skip_docker_manifest_resolution leaves every named manifest
+// alone, Docker or OCI: at the top level beside source_type, and on an item
+// of sources, where a top-level one is ignored.
+// skip_oci_manifest_resolution does nothing. The stored layers are the source's, byte for byte. A
 // layer that is gone fails the source by its path.
 func TestAccBundleV2ManifestResolution(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
@@ -824,18 +825,14 @@ func TestAccBundleV2ManifestResolution(t *testing.T) {
 			want          []string
 		}{
 			{"default", single("default", nil), all(w.docker, w.oci, w.list)},
-			{"top-docker", single("top-docker", map[string]any{skipDocker: true}), append(alone(w.docker), all(w.oci, w.list)...)},
-			{"top-oci", single("top-oci", map[string]any{skipOCI: true}), append(all(w.docker), alone(w.oci, w.list)...)},
-			{"top-both", single("top-both", map[string]any{skipDocker: true, skipOCI: true}), alone(w.docker, w.oci, w.list)},
-			{"item-docker", listOf("item-docker", nil, item(map[string]any{skipDocker: true})), append(alone(w.docker), all(w.oci, w.list)...)},
-			{"item-oci", listOf("item-oci", nil, item(map[string]any{skipOCI: true})), append(all(w.docker), alone(w.oci, w.list)...)},
+			{"top-docker", single("top-docker", map[string]any{skipDocker: true}), alone(w.docker, w.oci, w.list)},
+			{"top-oci", single("top-oci", map[string]any{skipOCI: true}), all(w.docker, w.oci, w.list)},
+			{"item-docker", listOf("item-docker", nil, item(map[string]any{skipDocker: true})), alone(w.docker, w.oci, w.list)},
+			{"item-oci", listOf("item-oci", nil, item(map[string]any{skipOCI: true})), all(w.docker, w.oci, w.list)},
+			{"top-over-list", listOf("top-over-list", map[string]any{skipDocker: true}, item(nil)), all(w.docker, w.oci, w.list)},
 			{
-				"item-over-top", listOf("item-over-top", map[string]any{skipDocker: true, skipOCI: true}, item(map[string]any{skipDocker: false})),
-				append(all(w.docker), alone(w.oci, w.list)...),
-			},
-			{
-				"top-over-nothing", listOf("top-over-nothing", map[string]any{skipDocker: false, skipOCI: true}, item(map[string]any{skipDocker: true, skipOCI: false})),
-				append(alone(w.docker), all(w.oci, w.list)...),
+				"item-over-top", listOf("item-over-top", map[string]any{skipDocker: false}, item(map[string]any{skipDocker: true})),
+				alone(w.docker, w.oci, w.list),
 			},
 		} {
 			k := global("img", c.version)

@@ -116,9 +116,6 @@ func (a LifecycleAPI) createRequest(req lifecyclegen.CreateBundleVersionRequestO
 		FailFast: params.FailFast == nil || *params.FailFast,
 		DryRun:   params.DryRun != nil && *params.DryRun,
 		Wait:     params.Async != nil && !*params.Async,
-
-		SkipDockerManifest: body.SkipDockerManifestResolution != nil && *body.SkipDockerManifestResolution,
-		SkipOCIManifest:    body.SkipOciManifestResolution != nil && *body.SkipOciManifestResolution,
 	}
 	if params.XJFrogSigningKeyName != nil {
 		in.KeyName = *params.XJFrogSigningKeyName
@@ -127,8 +124,13 @@ func (a LifecycleAPI) createRequest(req lifecyclegen.CreateBundleVersionRequestO
 }
 
 // sourceItems reads the sources of a create's body: the one source that
-// source_type and source name, or the sources list, never both. A draft is
-// refused as not available until its ticket (RB-05) serves it.
+// source_type and source name, or the sources list, never both. The flag
+// skip_docker_manifest_resolution is read beside the source it is for: from
+// the body with the first form, from each entry with the list, where the
+// body's own is ignored. skip_oci_manifest_resolution is accepted and does
+// nothing. All of it is as captured.
+//
+// A draft is refused as not available until its ticket (RB-05) serves it.
 func (a LifecycleAPI) sourceItems(body *lifecyclegen.CreateBundleVersionJSONRequestBody) ([]bundlev2.SourceItem, error) {
 	var items []bundlev2.SourceItem
 	switch {
@@ -144,7 +146,7 @@ func (a LifecycleAPI) sourceItems(body *lifecyclegen.CreateBundleVersionJSONRequ
 			if err != nil {
 				return nil, err
 			}
-			item.SkipDockerManifest, item.SkipOCIManifest = s.SkipDockerManifestResolution, s.SkipOciManifestResolution
+			item.SkipManifestResolution = s.SkipDockerManifestResolution != nil && *s.SkipDockerManifestResolution
 			items = append(items, item)
 		}
 	case body.SourceType == nil:
@@ -158,6 +160,7 @@ func (a LifecycleAPI) sourceItems(body *lifecyclegen.CreateBundleVersionJSONRequ
 		if err != nil {
 			return nil, err
 		}
+		item.SkipManifestResolution = body.SkipDockerManifestResolution != nil && *body.SkipDockerManifestResolution
 		items = []bundlev2.SourceItem{item}
 	}
 	// A draft query parameter is ignored, as captured; the body's member

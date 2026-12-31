@@ -441,8 +441,8 @@ func TestUnitBundleSourcesManifestFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if is, docker := manifest.IsManifest(); !is || docker {
-		t.Fatalf("the deployed manifest reads as manifest %v, Docker %v", is, docker)
+	if !manifest.IsManifest() {
+		t.Fatal("the deployed manifest does not read as a manifest")
 	}
 	got, err := sources.ManifestFiles(admin, manifest)
 	if err != nil || !slices.Equal(sourcePaths(got), []string{"oci-local/" + configPath, "oci-local/" + layerPath}) {

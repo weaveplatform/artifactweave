@@ -26,7 +26,7 @@
 //     copy on the work queue. A source is named artifacts, an AQL query,
 //     runs of builds, package versions or other release bundle versions;
 //     a registry manifest among the files of any of them brings the files
-//     it links unless the request or the item says to skip its kind.
+//     it links, unless a named, AQL or build source says to take it alone.
 //   - Snapshotter takes a version's key, from the work queue (Handle) or
 //     from a create that waits (Run).
 //
@@ -41,7 +41,7 @@
 //     statement is the only durable list of them.
 //   - Signer.Resolve: the name of the pair that would sign, after checking
 //     that it can; it creates nothing. Signer.Prepare: the same, creating
-//     the default pair (RSA 2048) on first use; it refuses a context that
+//     the default pair (GPG, an RSA 2048 key) on first use; it refuses a context that
 //     carries a transaction. Signer.Seal: the DSSE envelope stored as
 //     release-bundle.json.evd, one signature over the pre-authentication
 //     encoding of the statement, RSASSA-PKCS1-v1_5 with SHA-256 for an RSA
