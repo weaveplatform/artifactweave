@@ -16,6 +16,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/repos"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/crypt"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/dialect"
@@ -23,6 +24,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/retention"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/cleanup"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
 	retport "github.com/weaveplatform/artifactweave/internal/retention/core/port"
@@ -196,9 +198,32 @@ type subjectFixture struct {
 func newSubjectFixture(t *testing.T, db harness.Store) *subjectFixture {
 	t.Helper()
 	f := &subjectFixture{cleanupExecutorFixture: newCleanupExecutorFixture(t, db), subjects: newSubjectDouble()}
+	f.projectRoles(t)
 	f.bundles, f.builds = f.service(model.CleanupReleaseBundle), f.service(model.CleanupBuild)
 	f.executor.Subjects = map[model.CleanupItemType]cleanup.Subjects{model.CleanupReleaseBundle: f.subjects, model.CleanupBuild: f.subjects}
 	return f
+}
+
+// projectRoles rebuilds the fixture's module over an access module that reads
+// project repositories, as the application does. The package fixture's has
+// none, and project roles then grant nothing: a project administrator would be
+// refused before any revocation, for the wrong reason.
+func (f *subjectFixture) projectRoles(t *testing.T) {
+	t.Helper()
+	store, ok := f.db.(retention.Store)
+	if !ok {
+		t.Fatal("subject fixture has no retention store")
+	}
+	repositories := repos.NewProjectRepositoryLookup(f.db)
+	access := accesstest.Over(t, f.db, accesstest.WithProjectRepositories(repos.NewProjectRepositoryReader(f.db))).API()
+	f.module = storekit.Get[*retention.Module](t)(retention.New(retention.Deps{
+		Store: store, Access: access, Repositories: repositories,
+		PackageIndex: f.artifacts.PackageIndex, ItemRemoval: f.artifacts.ItemRemoval,
+	}))
+	f.policies = f.module.Policies()
+	f.policies.Now = func() time.Time { return f.now }
+	f.executor = storekit.Get[cleanup.Executor](t)(f.module.Executor())
+	f.executor.Policies = f.policies
 }
 
 // service stands in for the criteria check CLN-01b and CLN-02 supply: a
