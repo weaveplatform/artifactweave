@@ -231,6 +231,13 @@ func (r faultRepositories) List(ctx context.Context, filter artifactsapi.RepoFil
 	return r.Repositories.List(ctx, filter) //nolint:wrapcheck // transparent test double
 }
 
+func (r faultRepositories) CheckEnvironments(ctx context.Context, c *repo.Config) error {
+	if err := r.f.fail("Repositories.CheckEnvironments"); err != nil {
+		return err
+	}
+	return r.Repositories.CheckEnvironments(ctx, c) //nolint:wrapcheck // transparent test double
+}
+
 func (r faultRepositories) Update(ctx context.Context, c repo.Config) error {
 	if err := r.f.fail("Repositories.Update"); err != nil {
 		return err
@@ -354,6 +361,7 @@ func TestUnitProjectServiceStorageFailuresKeepTheirCause(t *testing.T) {
 		{"update project write", "Update", 0, updateAlpha},
 		{"delete project read", "Get", 0, func(s project.Service) error { return s.DeleteProject(ctx, "alpha") }},
 		{"delete project repositories", "Repositories.List", 0, func(s project.Service) error { return s.DeleteProject(ctx, "alpha") }},
+		{"delete project environments", "Repositories.CheckEnvironments", 0, func(s project.Service) error { return s.DeleteProject(ctx, "alpha") }},
 		{"delete project unassign", "Repositories.Update", 0, func(s project.Service) error { return s.DeleteProject(ctx, "alpha") }},
 		{"delete project write", "Delete", 0, func(s project.Service) error { return s.DeleteProject(ctx, "alpha") }},
 		{"roles project", "Get", 0, func(s project.Service) error { _, err := s.Roles(ctx, "alpha"); return err }},

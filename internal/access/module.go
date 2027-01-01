@@ -64,8 +64,8 @@ type Deps struct {
 	// Nil leaves project content grants inactive for an access-only embedding.
 	ProjectRepositories artifactsapi.ProjectRepositoryReader
 	// Repositories unassigns what a project owned when another instance's
-	// change deletes the project (IdentityApplier). App binds it late, as the
-	// artifacts module is built over this one. Nil, for an embedding without
+	// change deletes the project (IdentityApplier). App binds it late, as it
+	// needs this module's own API. Nil, for an embedding without
 	// repositories, deletes the project's own records alone.
 	Repositories artifactsapi.Repositories
 	// Authenticator verifies credentials; nil leaves API().Authenticator nil,

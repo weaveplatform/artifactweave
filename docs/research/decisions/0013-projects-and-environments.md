@@ -53,7 +53,8 @@ a repository's `environments` field follows Artifactory's project rule.
   - Leaving a project, by a detach or an update that clears `projectKey`, keeps the global
     environments and drops the project's own, which name nothing outside the project
     **[I]**. JFrog shows an internal name in their place, a fault that is not copied.
-    Deleting a project still clears the environments of its repositories **[I]**.
+    Deleting the project, here or by another instance's change, does the same for each of
+    its repositories **[I]**.
   - Repositories stored before this rule have none, so nothing is migrated.
 - **In a project:**
   - An empty list becomes `["DEV"]`, Artifactory's default on assignment. `repo.Validate`

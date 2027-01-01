@@ -211,6 +211,57 @@ func TestAccBundleV2StoringRepositoryConfigApply(t *testing.T) {
 	}
 }
 
+// TestAccBundleV2ProjectDeletedByPeer: a project another instance's change
+// deletes leaves its storing repository without one, and the versions stored
+// there follow it. The change is applied by the access module serve builds
+// and by the one a router builds for itself, each with its own binding of
+// the repositories.
+func TestAccBundleV2ProjectDeletedByPeer(t *testing.T) {
+	for _, backend := range []string{"sqlite", "postgres"} {
+		t.Run(backend, func(t *testing.T) {
+			const password = "rb-v2-password"
+			rt, h := releaseSigningRuntime(t, backend, password, slog.New(slog.DiscardHandler))
+			ctx := t.Context()
+			admin := basic("admin", password)
+			adminJSON := map[string]string{"Authorization": admin["Authorization"], "Content-Type": "application/json"}
+			wantStatus(t, do(t, h, http.MethodPut, "/artifactory/api/repositories/rb8-local", adminJSON,
+				`{"rclass":"local","packageType":"generic"}`), http.StatusOK)
+			wantStatus(t, do(t, h, http.MethodPut, "/artifactory/rb8-local/app/a.txt", admin, "alpha"), http.StatusCreated)
+			for project, applier := range map[string]accessapi.IdentityApplier{
+				"alpha": rt.modules.access.API().IdentityApplier,
+				"beta":  withAccess(RouterConfig{Store: rt.Store, Releases: rt.modules.releases}).Access.IdentityApplier,
+			} {
+				change := func(op accessapi.IdentityOperation, payload accessapi.IdentityPayload) {
+					t.Helper()
+					if err := applier.Apply(ctx, accessapi.IdentityApply{Origin: "jfrt@peer-a", Change: accessapi.IdentityChange{
+						Entity: accessapi.IdentityProjects, Operation: op, Key: project, Payload: payload,
+					}}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				wantProject := func(step, want string) {
+					t.Helper()
+					v, err := rt.Store.Versions().Get(ctx, model.VersionKey{
+						Repository: project + "-release-bundles-v2", Name: "app", Version: "1.0.0",
+					})
+					if err != nil || v.ProjectKey != want {
+						t.Errorf("%s: %s the version is in %q, %v; want %q", project, step, v.ProjectKey, err, want)
+					}
+				}
+				change(accessapi.IdentityUpsert, accessapi.IdentityPayload{
+					Project: &accessapi.FederatedProject{Key: project, DisplayName: project},
+				})
+				wantStatus(t, do(t, h, http.MethodPost, bundleV2CreatePath+"?async=false&project="+project, adminJSON,
+					`{"release_bundle_name":"app","release_bundle_version":"1.0.0","source_type":"artifacts",`+
+						`"source":{"artifacts":[{"path":"rb8-local/app/a.txt"}]}}`), http.StatusCreated)
+				wantProject("once created", project)
+				change(accessapi.IdentityDelete, accessapi.IdentityPayload{})
+				wantProject("once the project is deleted", "")
+			}
+		})
+	}
+}
+
 // TestAccBundleV2StoringRepositoryFederated: a configuration a federation
 // member sends gives a federated storing repository another project, and
 // the versions stored here follow it. It is received by the federation

@@ -114,7 +114,7 @@ func TestUnitProjectRenameAndDeletionRollBackRepositoryUpdates(t *testing.T) {
 	must(t, err)
 	c := repo.Config{
 		Key: "alpha-local", Class: repo.Local, PackageType: repo.Generic,
-		ProjectKey: "alpha", Environments: []string{"alpha-stage"},
+		ProjectKey: "alpha", Environments: []string{"alpha-stage", "PROD"},
 	}
 	must(t, db.Repos().Create(ctx, c))
 	s.Repositories = lifecycleRepositories{db: db, failUpdate: c.Key}
@@ -141,11 +141,12 @@ func TestUnitProjectRenameAndDeletionRollBackRepositoryUpdates(t *testing.T) {
 	if _, err := s.Project(ctx, "alpha"); !errors.Is(err, project.ErrNotFound) {
 		t.Fatalf("project survived deletion: %v", err)
 	}
-	for _, key := range []string{c.Key, "alpha-build-info"} {
+	// The global environments stay and the project's own go (decision 0013).
+	for key, want := range map[string]string{c.Key: "PROD", "alpha-build-info": "DEV"} {
 		got, err := db.Repos().Get(ctx, key)
 		must(t, err)
-		if got.ProjectKey != "" || len(got.Environments) != 0 {
-			t.Fatalf("retained repository still assigned: %+v", got)
+		if got.ProjectKey != "" || !slices.Equal(got.Environments, []string{want}) {
+			t.Fatalf("retained repository still assigned, or not in %s alone: %+v", want, got)
 		}
 	}
 	if _, err := db.Projects().Authority(ctx, "alpha"); !errors.Is(err, kernel.ErrNotFound) {

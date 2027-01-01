@@ -108,7 +108,8 @@ func TestAccProjectLifecycleDeleteRollbackAndRetainedContent(t *testing.T) {
 					}
 					for _, key := range []string{"owned", "alpha-build-info"} {
 						got := storekit.Get[repo.Config](t)(db.Repos().Get(ctx, key))
-						if got.ProjectKey != "" || len(got.Environments) != 0 {
+						// DEV is global, which a repository keeps (decision 0013).
+						if got.ProjectKey != "" || len(got.Environments) != 1 || got.Environments[0] != "DEV" {
 							t.Fatalf("repository was not retained/unassigned: %+v", got)
 						}
 					}

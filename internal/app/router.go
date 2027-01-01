@@ -495,8 +495,8 @@ func withAccess(cfg RouterConfig) RouterConfig {
 		HTTPSSOTrustedProxies: httpSSOCount(cfg), HTTPSSOChanged: cfg.HTTPSSO.Invalidate,
 		NativeRepository:    nativeRepository(cfg.Store),
 		ProjectRepositories: repos.NewProjectRepositoryReader(cfg.Store),
-		Repositories: repos.NewRepositories(cfg.Store,
-			accessmodule.KeysOf(cfg.Store), accessmodule.ProjectsOf(cfg.Store)),
+		// cfg.Access, whose keys and projects it would take, is what this builds.
+		Repositories: projectRepositories(cfg, accessmodule.KeysOf(cfg.Store), accessmodule.ProjectsOf(cfg.Store)),
 		SSOProviders: nativeloginhttp.Registered{Source: cfg.SignInProviders, Log: cfg.Logger},
 		Now:          cfg.NativeLoginNow,
 		Settings: accessapi.Settings{
@@ -651,7 +651,7 @@ func withFederation(cfg RouterConfig) RouterConfig {
 		UserQueryLimit: cfg.Search.UserQueryLimit,
 		Lifetimes:      repos.NewRepositoryLifetimes(cfg.Store),
 		Store:          cfg.Store, Access: cfg.Access, Ownership: repos.NewProjectRepositoryLookup(cfg.Store),
-		Repositories: projectRepositories(cfg),
+		Repositories: projectRepositories(cfg, cfg.Access.Keys, cfg.Access.Projects),
 		BaseURL:      cfg.BaseURL,
 		Distribution: federationapi.DistributionSite{EdgeRole: cfg.EdgeRole},
 	}); err == nil {
@@ -681,19 +681,20 @@ func repositoryLifecycle(cfg RouterConfig) artifactsapi.RepositoryLifecycle {
 }
 
 // projectRepositories is the repositories that the projects API binds,
-// detaches and, when a project is deleted, unassigns, and that the
-// federation module writes a configuration from a member to. Both can change
+// detaches and, when a project is deleted, unassigns, that the access module
+// unassigns when another instance's change deletes it, and that the
+// federation module writes a configuration from a member to. Each can change
 // the project of a storing repository, which its release bundles v2 follow,
 // so they are told. The federation module is not: it keeps nothing of a
 // repository's project, its checks of a federated repository's members
 // would refuse to delete a project over a peer that is gone, and its own
 // writes already do what its lifecycle does.
-func projectRepositories(cfg RouterConfig) artifactsapi.Repositories {
+func projectRepositories(cfg RouterConfig, keys accessapi.Keys, projects accessapi.Projects) artifactsapi.Repositories {
 	var lifecycles []artifactsapi.RepositoryLifecycle
 	if cfg.Releases != nil {
 		lifecycles = append(lifecycles, cfg.Releases.RepositoryLifecycle())
 	}
-	return repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects, lifecycles...)
+	return repos.NewRepositories(cfg.Store, keys, projects, lifecycles...)
 }
 
 // lateRepositoryLifecycle forwards to a consumer that is built after the
@@ -719,10 +720,10 @@ func (l *lateRepositoryLifecycle) RefreshRepository(ctx context.Context, key str
 	return l.to.RefreshRepository(ctx, key) //nolint:wrapcheck // the consumer names what failed
 }
 
-// lateRepositories is the artifacts module's Repositories for the access
-// module, which is built first because the artifacts module needs its API.
-// buildModules sets the embedded value before it returns, so before any
-// call: with its lifecycles, which a binding over the store alone lacks.
+// lateRepositories is the Repositories the access module unassigns with,
+// which need that module's own API. buildModules sets the embedded value as
+// soon as the module exists, so before any call: with the releases module's
+// lifecycle, which a binding over the store alone lacks.
 type lateRepositories struct{ artifactsapi.Repositories }
 
 // repositoryLifecycles runs each consumer's lifecycle in turn, inside the
@@ -1059,7 +1060,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		PasswordHash:  cfg.PasswordHash,
 		CompatVersion: cfg.CompatVersion,
 		Log:           routerLogger(cfg, "artifactweave.access"),
-		Repositories:  projectRepositories(cfg),
+		Repositories:  projectRepositories(cfg, cfg.Access.Keys, cfg.Access.Projects),
 		LDAP:          cfg.LDAP,
 
 		HTTPSSOTrustedProxies: httpSSOCount(cfg), HTTPSSOChanged: cfg.HTTPSSO.Invalidate,

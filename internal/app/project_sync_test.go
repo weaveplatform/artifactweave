@@ -18,9 +18,10 @@ import (
 // TestAccSyncedProjectDeleteUnassignsRepositories: a project that another
 // instance's change deletes, one at a time or through a full broadcast that
 // no longer holds it, leaves its repositories here without an owner, as an
-// administrator's delete does. They keep their configuration, a project of
-// the same key made afterwards does not own them, and another project's
-// repository stays assigned. It runs through the built application, where
+// administrator's delete does. They keep their configuration and their global
+// environments, a project of the same key made afterwards does not own them,
+// and another project's repository stays assigned. It runs through the built
+// application, where
 // the access module is given the repositories after it is constructed.
 func TestAccSyncedProjectDeleteUnassignsRepositories(t *testing.T) {
 	const peer = "jfrt@peer-a"
@@ -44,8 +45,8 @@ func TestAccSyncedProjectDeleteUnassignsRepositories(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if c.Description != "kept" {
-					t.Errorf("%s lost its description: %q", key, c.Description)
+				if c.Description != "kept" || !slices.Equal(c.Environments, []string{"DEV"}) {
+					t.Errorf("%s has the description %q and the environments %q", key, c.Description, c.Environments)
 				}
 				return c.ProjectKey
 			}
