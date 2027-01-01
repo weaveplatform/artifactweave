@@ -279,3 +279,63 @@ Feature: Release bundle v2 versions
     When I run jf "release-bundle-annotate read 9.9.9 --tag=approved --url {platform} --user admin --password {password}"
     Then the command fails
     And the server answered 404 to PUT "/lifecycle/api/v2/release_bundle/records/read/9.9.9/tag" since the last command
+
+  Scenario: jf release-bundle-create --draft, release-bundle-update and release-bundle-finalize assemble a version
+    # The CLI runs the draft commands only against Artifactory 7.136.0 or
+    # later, which the version this server reports passes.
+    Given a file "draft-spec.json" with content:
+      """
+      {"files": [{"pattern": "rb2-local/app/a.txt"}]}
+      """
+    And a file "more-spec.json" with content:
+      """
+      {"files": [{"pattern": "rb2-local/app/b.txt"}]}
+      """
+    When I run jf "release-bundle-create drafted 1.0.0 --draft --spec {dir}/draft-spec.json --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 201 to POST "/lifecycle/api/v2/release_bundle" since the last command
+    And the server answered no request with 500 since the last command
+    When I GET "/lifecycle/api/v2/release_bundle/statuses/drafted/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "status" equals "DRAFT"
+    # A draft is not signed: it holds an unsigned document where a version
+    # holds its signed statement.
+    When I GET "/artifactory/release-bundles-v2/drafted/1.0.0/release-bundle.json.draft" as admin
+    Then the response status is 200
+    And the JSON field "draft" is true
+    And the JSON field "artifacts" has 1 entries
+    When I GET "/lifecycle/api/v2/release_bundle/signatures/drafted/1.0.0" as admin
+    Then the response status is 404
+    And the JSON field "errors.0.message" equals "Path not found: release-bundles-v2/drafted/1.0.0/release-bundle.json.evd"
+    When I run jf "release-bundle-update drafted 1.0.0 --add --spec {dir}/more-spec.json --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 200 to PATCH "/lifecycle/api/v2/release_bundle" since the last command
+    And the server answered no request with 500 since the last command
+    When I GET "/lifecycle/api/v2/release_bundle/statuses/drafted/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "status" equals "DRAFT"
+    When I GET "/lifecycle/api/v2/release_bundle/records/drafted/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "total_artifacts_count" is the number 2
+    When I GET "/artifactory/release-bundles-v2/drafted/1.0.0/artifacts/generic/app/b.txt" as admin
+    Then the response status is 200
+    When I run jf "release-bundle-finalize drafted 1.0.0 --signing-key rb2-signer --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 200 to POST "/lifecycle/api/v2/release_bundle/drafted/1.0.0/finalize" since the last command
+    And the server answered no request with 500 since the last command
+    When I GET "/lifecycle/api/v2/release_bundle/statuses/drafted/1.0.0" as admin until the response body contains "COMPLETED"
+    Then the response status is 200
+    And the JSON field "status" equals "COMPLETED"
+    And the signed statement of release bundle "drafted" version "1.0.0" verifies against the key pair "rb2-signer"
+    When I GET "/artifactory/release-bundles-v2/drafted/1.0.0/release-bundle.json.draft" as admin
+    Then the response status is 404
+    # A finalized version is as closed as any other.
+    When I run jf "release-bundle-update drafted 1.0.0 --add --spec {dir}/more-spec.json --sync=true --url {platform} --user admin --password {password}"
+    Then the command fails
+    And the server answered 403 to PATCH "/lifecycle/api/v2/release_bundle" since the last command
+    When I POST "/lifecycle/api/v2/release_bundle/drafted/1.0.0/finalize" as admin with body:
+      """
+      {}
+      """
+    Then the response status is 403
+    And the JSON field "errors.0.message" equals "Only draft Release Bundles can be finalized"

@@ -36,6 +36,8 @@ type faultyStore struct {
 	port.Store
 	fail  map[string]int
 	calls map[string]int
+	// onLock, when set, runs before each read for update.
+	onLock func()
 }
 
 func (s *faultyStore) hit(method string) error {
@@ -80,6 +82,9 @@ func (v faultyVersions) GetForUpdate(ctx context.Context, k model.VersionKey) (m
 	if err := v.s.hit("GetForUpdate"); err != nil {
 		return model.Version{}, err
 	}
+	if v.s.onLock != nil {
+		v.s.onLock()
+	}
 	return v.VersionStore.GetForUpdate(ctx, k) //nolint:wrapcheck // the store's own error
 }
 
@@ -102,6 +107,13 @@ func (f faultyFiles) Add(ctx context.Context, k model.VersionKey, files []model.
 	return f.VersionFileStore.Add(ctx, k, files) //nolint:wrapcheck // the store's own error
 }
 
+func (f faultyFiles) Replace(ctx context.Context, k model.VersionKey, files []model.VersionFile) error {
+	if err := f.s.hit("Replace"); err != nil {
+		return err
+	}
+	return f.VersionFileStore.Replace(ctx, k, files) //nolint:wrapcheck // the store's own error
+}
+
 func (f faultyFiles) List(ctx context.Context, k model.VersionKey, w port.Window) ([]model.VersionFile, int, error) {
 	if err := f.s.hit("List"); err != nil {
 		return nil, 0, err
@@ -120,6 +132,9 @@ type fakeItems struct {
 	failAt    int
 	calls     int
 	folderErr error
+	// deleted lists the files removed; deleteErr fails every removal.
+	deleted   []string
+	deleteErr error
 	// openErr fails every Open; reader, when set, is what Open answers.
 	openErr error
 	reader  io.ReadCloser
@@ -161,7 +176,16 @@ func (f *fakeItems) Open(_ context.Context, repository, path string) (io.ReadClo
 	return io.NopCloser(bytes.NewReader(p.Content)), nil
 }
 
-func (f *fakeItems) Delete(context.Context, string, string) error { return nil }
+// Delete removes a file that was put; nothing at the path is no error, as
+// the port says.
+func (f *fakeItems) Delete(_ context.Context, repository, path string) error {
+	if f.deleteErr != nil {
+		return f.deleteErr
+	}
+	delete(f.put, repository+"/"+path)
+	f.deleted = append(f.deleted, repository+"/"+path)
+	return nil
+}
 
 func (f *fakeItems) DeleteFolder(_ context.Context, repository, path string) error {
 	if f.folderErr != nil {

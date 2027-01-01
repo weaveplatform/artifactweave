@@ -78,6 +78,9 @@ func fxFile(packageType, path, sha string, position int) model.VersionFile {
 		Size: 1 << 33, PackageName: "app", PackageVersion: "1.0", Role: "STANDALONE",
 		SourceIDs: []int{0, 2}, Position: position,
 		Properties: []model.Property{{Key: "build.name", Values: []string{"ci", "nightly"}}},
+		// As a store returns it: fxFileAt proves what a store does with a
+		// time that is finer or in another zone.
+		SourceCreated: model.Millis(storekit.At(position)),
 	}
 }
 
@@ -339,7 +342,10 @@ func testV2Files(t *testing.T, s port.Store) {
 	b := fxFile("generic", "b.bin", "bb", 0)
 	tie := fxFile("docker", "z/manifest.json", "dd", 1)
 	bare := model.VersionFile{PackageType: "npm", Path: "p.tgz", Position: 3}
-	storekit.Must(t, fs.Add(ctx, k, []model.VersionFile{c, a}))
+	// A source's creation time is kept to the millisecond, in UTC.
+	fine := c
+	fine.SourceCreated = storekit.At(2)
+	storekit.Must(t, fs.Add(ctx, k, []model.VersionFile{fine, a}))
 	storekit.Must(t, fs.Add(ctx, k, []model.VersionFile{b, tie, bare}))
 	all := []model.VersionFile{b, tie, a, c, bare}
 	got, total = list(k, everything)

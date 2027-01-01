@@ -405,7 +405,7 @@ type versionFileStore struct{ s *Store }
 
 var versionFileCols = []string{
 	"repository", "name", "version", "package_type", "path", "source_repository", "sha256", "size",
-	"package_name", "package_version", "role", "source_ids", "properties", "position",
+	"package_name", "package_version", "role", "source_ids", "properties", "position", "source_created_ms",
 }
 
 func (f versionFileStore) insert(ctx context.Context, k model.VersionKey, files []model.VersionFile) error {
@@ -415,6 +415,7 @@ func (f versionFileStore) insert(ctx context.Context, k model.VersionKey, files 
 			k.Repository, k.Name, k.Version, file.PackageType, file.Path, file.SourceRepository,
 			file.SHA256, file.Size, file.PackageName, file.PackageVersion, file.Role,
 			dialect.MustJSON(file.SourceIDs), dialect.MustJSON(file.Properties), file.Position,
+			millis(file.SourceCreated),
 		); err != nil {
 			return err
 		}
@@ -466,12 +467,14 @@ func (f versionFileStore) List(ctx context.Context, k model.VersionKey, w port.W
 			var (
 				file       model.VersionFile
 				ids, props sql.NullString
+				created    int64
 			)
 			if err := r.Scan(&file.PackageType, &file.Path, &file.SourceRepository, &file.SHA256,
 				&file.Size, &file.PackageName, &file.PackageVersion, &file.Role, &ids, &props,
-				&file.Position); err != nil {
+				&file.Position, &created); err != nil {
 				return err //nolint:wrapcheck // wrapped by Rows
 			}
+			file.SourceCreated = fromMillis(created)
 			if err := dialect.FromJSON(ids, &file.SourceIDs); err != nil {
 				return err
 			}
@@ -806,6 +809,7 @@ type snapshotFile struct {
 	SourceIDs        []int              `json:"source_ids,omitempty"`
 	Position         int                `json:"position,omitempty"`
 	Properties       []snapshotProperty `json:"properties,omitempty"`
+	SourceCreatedMS  int64              `json:"source_created_ms,omitempty"`
 }
 
 // snapshotProperty is one property of a snapshot's file.
@@ -828,7 +832,7 @@ func snapshotOf(dv model.DeletedVersion) deletedSnapshot {
 		file := snapshotFile{
 			PackageType: f.PackageType, Path: f.Path, SourceRepository: f.SourceRepository,
 			SHA256: f.SHA256, Size: f.Size, PackageName: f.PackageName, PackageVersion: f.PackageVersion,
-			Role: f.Role, SourceIDs: f.SourceIDs, Position: f.Position,
+			Role: f.Role, SourceIDs: f.SourceIDs, Position: f.Position, SourceCreatedMS: millis(f.SourceCreated),
 		}
 		for _, p := range f.Properties {
 			file.Properties = append(file.Properties, snapshotProperty{p.Key, p.Values})
@@ -853,7 +857,7 @@ func (s deletedSnapshot) restore(d *model.DeletedVersion) {
 		file := model.VersionFile{
 			PackageType: f.PackageType, Path: f.Path, SourceRepository: f.SourceRepository,
 			SHA256: f.SHA256, Size: f.Size, PackageName: f.PackageName, PackageVersion: f.PackageVersion,
-			Role: f.Role, SourceIDs: f.SourceIDs, Position: f.Position,
+			Role: f.Role, SourceIDs: f.SourceIDs, Position: f.Position, SourceCreated: fromMillis(f.SourceCreatedMS),
 		}
 		for _, p := range f.Properties {
 			file.Properties = append(file.Properties, model.Property{Key: p.Key, Values: p.Values})

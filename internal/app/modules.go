@@ -169,6 +169,9 @@ type moduleDeps struct {
 	// stuckAfter is RuntimeOptions.DistributionStuckAfter, zero in
 	// production.
 	stuckAfter time.Duration
+	// bundleUpdateWait is RuntimeOptions.BundleUpdateWait, zero in
+	// production.
+	bundleUpdateWait time.Duration
 	// scheduleClock is RuntimeOptions.ScheduleClock, nil in production.
 	scheduleClock func() time.Time
 
@@ -289,7 +292,8 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		BundleKeys:         accessAPI.BundleSigningKeys, TrustedKeys: accessAPI.TrustedKeys,
 		DistributionPeers: fed.DistributionPeers(), TrustedKeyPush: fed.TrustedKeyPush(),
 		Repositories: artifactsAPI.Repositories, Work: d.work, StuckAfter: d.stuckAfter,
-		Blobs: d.blobs, ExportDir: cfg.DistributionExportDir(), ImportDir: cfg.DistributionImportDir(),
+		UpdateWait: d.bundleUpdateWait,
+		Blobs:      d.blobs, ExportDir: cfg.DistributionExportDir(), ImportDir: cfg.DistributionImportDir(),
 		Log: d.logging.Logger("artifactweave.releases"),
 	}
 	if d.transport != nil {

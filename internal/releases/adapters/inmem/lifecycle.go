@@ -288,7 +288,9 @@ func merged(k model.VersionKey, have, files []model.VersionFile) ([]model.Versio
 	type subject struct{ packageType, path string }
 	out := append(slices.Clone(have), files...)
 	seen := make(map[subject]bool, len(out))
-	for _, f := range out {
+	for i, f := range out {
+		// To the millisecond, in UTC, as the SQL stores keep it.
+		out[i].SourceCreated = model.Millis(f.SourceCreated)
 		s := subject{f.PackageType, f.Path}
 		if seen[s] {
 			//nolint:wrapcheck // wraps kernel.ErrConflict

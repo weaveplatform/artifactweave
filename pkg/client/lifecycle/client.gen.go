@@ -770,6 +770,30 @@ type BundleDescriptorModel struct {
 	TotalArtifactsCount *int `json:"total_artifacts_count,omitempty"`
 }
 
+// BundleDryRunArtifact One file a create would put in the version.
+type BundleDryRunArtifact struct {
+	// PackageType Optional within this object. The package type of the repository the file comes from.
+	PackageType *string `json:"package_type,omitempty"`
+
+	// Path Optional within this object. The file's path, starting with the key of the repository it comes from.
+	Path *string `json:"path,omitempty"`
+
+	// Sha256 Optional within this object. The file's SHA-256.
+	Sha256 *string `json:"sha256,omitempty"`
+
+	// Size Optional within this object. The file's size in bytes.
+	Size *int64 `json:"size,omitempty"`
+}
+
+// BundleDryRunSummary The totals of the files a create would put in the version.
+type BundleDryRunSummary struct {
+	// ArtifactCount Optional within this object. The number of files.
+	ArtifactCount *int `json:"artifact_count,omitempty"`
+
+	// TotalSize Optional within this object. The sum of the files' sizes in bytes.
+	TotalSize *int64 `json:"total_size,omitempty"`
+}
+
 // BundleExistenceResponse Whether a version exists.
 type BundleExistenceResponse struct {
 	// Exists Required within this object. `true` when the storing repository holds the version, whatever its status.
@@ -941,27 +965,27 @@ type BundleSourceConfig struct {
 	ReleaseBundles *[]ReleaseBundleSourceItem `json:"release_bundles,omitempty"`
 }
 
-// BundleSourceFilter One condition a file is tested against. A file matches when it matches every member given.
+// BundleSourceFilter One condition a file is tested against. A file matches when it matches every member given; a member that is absent or empty matches every file, and so does an empty object.
 type BundleSourceFilter struct {
-	// PackageName Optional within this object. A package name the file must belong to.
+	// PackageName Optional within this object. A package name the file must belong to. A file that belongs to no package matches none.
 	PackageName *string `json:"package_name,omitempty"`
 
-	// PackageType Optional within this object. A package type the file must have.
+	// PackageType Optional within this object. A package type the file must have, in lower case.
 	PackageType *string `json:"package_type,omitempty"`
 
 	// PackageVersion Optional within this object. A package version the file must belong to.
 	PackageVersion *string `json:"package_version,omitempty"`
 
-	// Path Optional within this object. A wildcard pattern for the file's path.
+	// Path Optional within this object. An Ant pattern (`?`, `*`, `**`) for the file's path, starting with the key of the repository it comes from, matched whole and with regard to case. For a file taken from another release bundle the path is the one that bundle stores it at, starting with its storing repository.
 	Path *string `json:"path,omitempty"`
 
 	// Sha256 Optional within this object. The file's SHA-256, in lowercase hexadecimal.
 	Sha256 *string `json:"sha256,omitempty"`
 }
 
-// BundleSourceFilters Conditions that narrow the files the sources supply.
+// BundleSourceFilters Conditions that narrow the files the sources supply. They apply to the files the request adds and to no file a draft already holds.
 type BundleSourceFilters struct {
-	// Excluded Optional within this object. A file that matches any of these is left out.
+	// Excluded Optional within this object. A file that matches any of these is left out, whatever `included` says.
 	Excluded *[]BundleSourceFilter `json:"excluded,omitempty"`
 
 	// Included Optional within this object. When given, only a file that matches one of these is kept.
@@ -1115,9 +1139,12 @@ type BundlesByEnvironmentList struct {
 	Promotions *[]BundleByEnvironmentSummary `json:"promotions,omitempty"`
 }
 
-// CreateBundleResponse The version a create request made or started.
+// CreateBundleResponse The version a create request made or started, or with `dry_run` the files it would hold.
 type CreateBundleResponse struct {
-	// Created Optional within this object. When it was created, as an ISO 8601 timestamp with milliseconds in UTC.
+	// Artifacts Optional within this object. With `dry_run`, the files the version would hold, after the filters.
+	Artifacts *[]BundleDryRunArtifact `json:"artifacts,omitempty"`
+
+	// Created Optional within this object. When it was created, as an ISO 8601 timestamp with milliseconds in UTC. Absent with `dry_run`, which creates nothing.
 	Created *string `json:"created,omitempty"`
 
 	// Draft Optional within this object. Whether the version is a draft, which can still be changed.
@@ -1132,6 +1159,9 @@ type CreateBundleResponse struct {
 	// RepositoryKey Optional within this object. The storing repository that holds the version: `release-bundles-v2`, or `<project>-release-bundles-v2` for a project.
 	RepositoryKey *string `json:"repository_key,omitempty"`
 
+	// Summary Optional within this object. With `dry_run`, the totals of `artifacts`.
+	Summary *BundleDryRunSummary `json:"summary,omitempty"`
+
 	// Tag Optional within this object. The version's tag; absent when it has none.
 	Tag *string `json:"tag,omitempty"`
 }
@@ -1140,6 +1170,9 @@ type CreateBundleResponse struct {
 type CreateBundleSourceRequest struct {
 	// Draft Optional within this object. Whether to create a draft, which is unsigned and can be changed until it is finalized. A `draft` query parameter is ignored.
 	Draft *bool `json:"draft,omitempty"`
+
+	// Filters Optional within this object. Conditions that narrow the files of all the sources together. A request they leave no file to answers 404.
+	Filters *BundleSourceFilters `json:"filters,omitempty"`
 
 	// ReleaseBundleName Required within this object. The release bundle's name: it starts with a letter, digit or `_` and holds letters, digits, `_`, `.` and `-`, at most 255 characters.
 	ReleaseBundleName string `json:"release_bundle_name"`
@@ -2116,7 +2149,7 @@ type UpdateBundleVersionParams struct {
 	// RepositoryKey Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
 	RepositoryKey *string `form:"repository_key,omitempty" json:"repository_key,omitempty"`
 
-	// XJFrogSigningKeyName Optional header parameter. The name of the key pair that signs. The pair `default-lifecycle-key` signs when omitted. An unknown name answers 404.
+	// XJFrogSigningKeyName Optional header parameter. Ignored by this operation, which signs nothing; the pair is chosen when the draft is created or finalized.
 	XJFrogSigningKeyName *string `json:"X-JFrog-Signing-Key-Name,omitempty"`
 }
 
@@ -2542,7 +2575,10 @@ type FinalizeBundleVersionParams struct {
 	// RepositoryKey Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
 	RepositoryKey *string `form:"repository_key,omitempty" json:"repository_key,omitempty"`
 
-	// XJFrogSigningKeyName Optional header parameter. The name of the key pair that signs. The pair `default-lifecycle-key` signs when omitted. An unknown name answers 404.
+	// Async Optional query parameter. When `true`, the default, the request is answered once the version is signed and its files are copied afterwards; when `false` it is answered when they are copied.
+	Async *bool `form:"async,omitempty" json:"async,omitempty"`
+
+	// XJFrogSigningKeyName Optional header parameter. The name of the key pair that signs. The pair the draft was created with signs when omitted. An unknown name answers 404.
 	XJFrogSigningKeyName *string `json:"X-JFrog-Signing-Key-Name,omitempty"`
 }
 
@@ -2921,7 +2957,7 @@ type ClientInterface interface {
 
 	// UpdateBundleVersionWithBody Add sources to a draft version
 	//
-	// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2930,7 +2966,7 @@ type ClientInterface interface {
 
 	// UpdateBundleVersion Add sources to a draft version
 	//
-	// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2939,7 +2975,7 @@ type ClientInterface interface {
 
 	// CreateBundleVersionWithBody Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2948,7 +2984,7 @@ type ClientInterface interface {
 
 	// CreateBundleVersion Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3133,7 +3169,7 @@ type ClientInterface interface {
 
 	// FinalizeBundleVersion Finalize a draft version
 	//
-	// Signs a draft, after which it cannot change. Needs Read and Create on the release bundle. Not implemented; answers 501.
+	// Signs a draft's statement and removes its unsigned document, after which the version cannot change. A request body is not read. Needs Read and Create on the release bundle.
 	//
 	// Corresponds with POST /api/v2/release_bundle/{name}/{version}/finalize (the `FinalizeBundleVersion` operationId).
 	FinalizeBundleVersion(ctx context.Context, name string, version string, params *FinalizeBundleVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3535,7 +3571,7 @@ func (c *Client) GetPromotionStatus(ctx context.Context, name string, version st
 
 // UpdateBundleVersionWithBody Add sources to a draft version
 //
-// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3554,7 +3590,7 @@ func (c *Client) UpdateBundleVersionWithBody(ctx context.Context, params *Update
 
 // UpdateBundleVersion Add sources to a draft version
 //
-// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3573,7 +3609,7 @@ func (c *Client) UpdateBundleVersion(ctx context.Context, params *UpdateBundleVe
 
 // CreateBundleVersionWithBody Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3592,7 +3628,7 @@ func (c *Client) CreateBundleVersionWithBody(ctx context.Context, params *Create
 
 // CreateBundleVersion Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -4027,7 +4063,7 @@ func (c *Client) GetBundleVersionStatus(ctx context.Context, name string, versio
 
 // FinalizeBundleVersion Finalize a draft version
 //
-// Signs a draft, after which it cannot change. Needs Read and Create on the release bundle. Not implemented; answers 501.
+// Signs a draft's statement and removes its unsigned document, after which the version cannot change. A request body is not read. Needs Read and Create on the release bundle.
 //
 // Corresponds with POST /api/v2/release_bundle/{name}/{version}/finalize (the `FinalizeBundleVersion` operationId).
 func (c *Client) FinalizeBundleVersion(ctx context.Context, name string, version string, params *FinalizeBundleVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8331,6 +8367,18 @@ func NewFinalizeBundleVersionRequest(server string, name string, version string,
 
 		}
 
+		if params.Async != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "async", *params.Async, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -8604,7 +8652,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateBundleVersionWithBodyWithResponse Add sources to a draft version
 	//
-	// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8613,7 +8661,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateBundleVersionWithResponse Add sources to a draft version
 	//
-	// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8622,7 +8670,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateBundleVersionWithBodyWithResponse Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8631,7 +8679,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateBundleVersionWithResponse Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8856,7 +8904,7 @@ type ClientWithResponsesInterface interface {
 
 	// FinalizeBundleVersionWithResponse Finalize a draft version
 	//
-	// Signs a draft, after which it cannot change. Needs Read and Create on the release bundle. Not implemented; answers 501.
+	// Signs a draft's statement and removes its unsigned document, after which the version cannot change. A request body is not read. Needs Read and Create on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -10657,10 +10705,10 @@ type UpdateBundleVersionResponse struct {
 	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -10694,14 +10742,14 @@ func (r UpdateBundleVersionResponse) GetJSON404() *ErrorResponse {
 	return r.JSON404
 }
 
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r UpdateBundleVersionResponse) GetJSON409() *ErrorResponse {
+	return r.JSON409
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r UpdateBundleVersionResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r UpdateBundleVersionResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -10771,8 +10819,6 @@ type CreateBundleVersionResponse struct {
 	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -10819,11 +10865,6 @@ func (r CreateBundleVersionResponse) GetJSON409() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CreateBundleVersionResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r CreateBundleVersionResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -13118,8 +13159,6 @@ type FinalizeBundleVersionResponse struct {
 	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -13156,11 +13195,6 @@ func (r FinalizeBundleVersionResponse) GetJSON409() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r FinalizeBundleVersionResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r FinalizeBundleVersionResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -13529,7 +13563,7 @@ func (c *ClientWithResponses) GetPromotionStatusWithResponse(ctx context.Context
 
 // UpdateBundleVersionWithBodyWithResponse Add sources to a draft version
 //
-// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13544,7 +13578,7 @@ func (c *ClientWithResponses) UpdateBundleVersionWithBodyWithResponse(ctx contex
 
 // UpdateBundleVersionWithResponse Add sources to a draft version
 //
-// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13559,7 +13593,7 @@ func (c *ClientWithResponses) UpdateBundleVersionWithResponse(ctx context.Contex
 
 // CreateBundleVersionWithBodyWithResponse Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13574,7 +13608,7 @@ func (c *ClientWithResponses) CreateBundleVersionWithBodyWithResponse(ctx contex
 
 // CreateBundleVersionWithResponse Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13949,7 +13983,7 @@ func (c *ClientWithResponses) GetBundleVersionStatusWithResponse(ctx context.Con
 
 // FinalizeBundleVersionWithResponse Finalize a draft version
 //
-// Signs a draft, after which it cannot change. Needs Read and Create on the release bundle. Not implemented; answers 501.
+// Signs a draft's statement and removes its unsigned document, after which the version cannot change. A request body is not read. Needs Read and Create on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -16095,19 +16129,19 @@ func ParseUpdateBundleVersionResponse(rsp *http.Response) (*UpdateBundleVersionR
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -16241,13 +16275,6 @@ func ParseCreateBundleVersionResponse(rsp *http.Response) (*CreateBundleVersionR
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -19013,13 +19040,6 @@ func ParseFinalizeBundleVersionResponse(rsp *http.Response) (*FinalizeBundleVers
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

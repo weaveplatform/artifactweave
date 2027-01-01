@@ -67,10 +67,27 @@
 //     name and version that exist are 409 whatever their status. A refusal
 //     of the sources leaves a FAILED version with the refusal as its
 //     message, except on a dry run, which writes nothing. Service.Version
-//     reads one version for the status read.
+//     reads one version for the status read. Service.Preview is the dry
+//     run: the files the version would hold, after the filters.
+//   - Filters (filter.go) narrow the files of a request's sources before
+//     collisions are settled: a file is kept when it matches one of the
+//     included conditions, if there is any, and none of the excluded. The
+//     statement holds them as sent.
+//   - A draft (draft.go) is recorded DRAFT with its files and, where a
+//     version holds its signed statement, the unsigned document
+//     release-bundle.json.draft: the statement a finalize would sign and a
+//     list of the files. Service.Update adds the files of more sources
+//     under the draft's lock and rewrites the document; other content at a
+//     path the draft holds is refused. Service.FinalizeDraft signs the
+//     statement with draft false and the draft's creation time, stores it
+//     at release-bundle.json.evd, removes the document and leaves the
+//     version STARTED for the copy to complete. Both wait at most
+//     UpdateWait for a draft another request holds, then answer 409.
 //   - Snapshotter (snapshot.go): each file copied by its SHA-256 to
 //     <name>/<version>/artifacts/<package type>/<path> with its properties,
-//     in batches under the version's lock, then the version COMPLETED. A
+//     in batches under the version's lock, then the version COMPLETED; a
+//     draft's files are copied as they are added and the draft stays a
+//     draft. A
 //     file whose content is no longer stored fails the version and removes
 //     its folder. A run that is interrupted resumes; a copy already made is
 //     made again to the same bytes.
@@ -85,6 +102,8 @@
 //     record's transaction opens: neither creation may join a caller's
 //     transaction. A request that is then refused leaves them behind, as
 //     the first use of either does on JFrog.
+//   - A draft is never signed and holds no release-bundle.json.evd; a
+//     version that is no draft holds no release-bundle.json.draft.
 //   - A version is COMPLETED only after every file was copied, and a file
 //     is listed in the statement exactly as it is recorded: both are
 //     written from the one resolved list.
@@ -119,7 +138,8 @@
 // behind the record, the lists, the search by a file and the tag, each
 // narrowed to what the caller may read (TestUnitBundleV2Reads,
 // TestUnitBundleV2Project, TestUnitBundleV2SetTag and
-// TestUnitBundleV2ReadFaults). Drafts are RB-05's.
+// TestUnitBundleV2ReadFaults). RB-05 (#2843): drafts, their update and
+// finalize, filters, and Preview.
 //
 // # Testing
 //
@@ -141,7 +161,14 @@
 // TestUnitBundleV2Resolve and TestUnitBundleV2ResolveCollisions.
 // snapshot_test.go: TestUnitBundleV2SnapshotResumes,
 // TestUnitBundleV2SnapshotContentGone and
-// TestUnitBundleV2SnapshotFinalAttempt. The TestAccBundleV2Create suites of
+// TestUnitBundleV2SnapshotFinalAttempt. draft_test.go, over the same world:
+// TestUnitBundleV2Filters, the matcher and the captured Ant patterns,
+// TestUnitBundleV2DraftCreate, TestUnitBundleV2ResolveDraftSource,
+// TestUnitBundleV2Update, TestUnitBundleV2UpdateFaults,
+// TestUnitBundleV2UpdateWait, TestUnitBundleV2Finalize,
+// TestUnitBundleV2FinalizeFaults and TestUnitBundleV2SnapshotDraft; the
+// draft suites of test/server/releases run the three operations through
+// the router. The TestAccBundleV2Create suites of
 // test/server/releases run the create through the router over the
 // in-memory store, SQLite and PostgreSQL.
 package bundlev2

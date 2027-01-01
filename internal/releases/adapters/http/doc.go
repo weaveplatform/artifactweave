@@ -97,7 +97,13 @@
 //     source_type and source or several in sources, never both; a build's
 //     build_started is read in the build-info form or as epoch
 //     milliseconds, and a source bundle's project from project_key or, as
-//     jf sends it, project. A draft answers 501 until RB-05.
+//     jf sends it, project. Its filters are conditions, at most 50 in each
+//     list. A dry run answers the files the version would hold and their
+//     totals. lifecycle_draft.go serves UpdateBundleVersion, which adds
+//     sources to a draft and answers 200, with the number of files added
+//     when the request waited or was a dry run, and
+//     FinalizeBundleVersion, which signs a draft and answers 200; a
+//     version that is no draft is 403 in each operation's captured words.
 //     CreateBindingError wraps the generated server's binding error
 //     handler for what is refused before a handler runs: the captured 400
 //     of malformed JSON for a body that does not decode, and 400 for a
@@ -174,5 +180,8 @@
 // TestUnitLifecycleTagBindingError; the suites of read_test.go and
 // annotate_test.go in test/server/releases). A refused parameter answers
 // before the permission is asked, in the words research 47 captured
-// ("Reads").
+// ("Reads"). RB-05 (#2843) serves the update and the finalize of a draft
+// (lifecycle_draft.go), filters on a create and the body of a create's dry
+// run (TestUnitLifecycleDraft and TestUnitLifecycleDraftForm; the suites
+// of draft_test.go in test/server/releases).
 package releaseshttp

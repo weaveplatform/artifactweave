@@ -51,6 +51,9 @@ type Service struct {
 	Work         Enqueuer
 	// Snapshot copies a version's files when a create asks to wait for it.
 	Snapshot Snapshotter
+	// UpdateWait is how long an update or a finalize of a draft waits for
+	// the draft's lock before it answers 409; DefaultUpdateWait when zero.
+	UpdateWait time.Duration
 	// InstanceID is the statement's serviceId.
 	InstanceID string
 	// Now is the clock a version's creation time is read from; nil means
@@ -76,6 +79,12 @@ type CreateRequest struct {
 	KeyName string
 	Tag     string
 	Items   []SourceItem
+	// Filters narrow the files of the sources (SourceRequest.Filters) and
+	// are written to the statement as sent.
+	Filters Filters
+	// Draft makes a draft: a version that can take more sources, is not
+	// signed and holds its unsigned document until it is finalized.
+	Draft bool
 	// FailFast and Manual are SourceRequest's.
 	FailFast, Manual bool
 	// DryRun checks the request and writes nothing.
@@ -116,62 +125,42 @@ func (s Service) Version(ctx context.Context, k model.VersionKey) (model.Version
 }
 
 // Create makes the version in.Key from in's sources and returns its
-// record: STARTED, or COMPLETED when in.Wait let the copy finish. The
-// order is the order a client can observe:
+// record: STARTED, or COMPLETED when in.Wait let the copy finish; a draft
+// is DRAFT either way. The order is the order a client can observe:
 //
 //   - the signing key pair is checked, which only reads;
 //   - a version of the key, in any status, is 409, whatever the request's
 //     sources are;
 //   - the storing repository is found, and created on first use;
-//   - the sources are resolved as the caller. A failure here is recorded
-//     as a FAILED version before it is answered;
+//   - the sources are resolved as the caller and narrowed by the filters. A
+//     failure here is recorded as a FAILED version before it is answered;
 //   - the statement is signed, outside any transaction, since the default
-//     key pair may have to be created;
-//   - one transaction records the version STARTED with its files, stores
-//     the signed statement and queues the copy.
+//     key pair may have to be created. A draft is not signed: its statement
+//     and files are written as its unsigned document instead, and the pair
+//     that was checked signs when the draft is finalized;
+//   - one transaction records the version with its files, stores the
+//     signed statement or the draft's document and queues the copy.
 //
 // A dry run stops after the sources and writes nothing: no record, no
 // repository and no key pair.
 func (s Service) Create(ctx context.Context, in CreateRequest) (model.Version, error) {
-	if _, err := s.Signer.Resolve(ctx, in.KeyName); err != nil {
-		return model.Version{}, err
-	}
-	switch _, err := s.Store.Versions().Get(ctx, in.Key); {
-	case err == nil:
-		return model.Version{}, versionExists(in.Key)
-	case !errors.Is(err, kernel.ErrNotFound):
-		return model.Version{}, fmt.Errorf("read release bundle %s: %w", in.Key, err)
-	}
-	storing, err := s.storing(ctx, in)
-	if err != nil {
-		return model.Version{}, err
-	}
-	p, _ := kernel.FromContext(ctx)
-	v := model.Version{
-		Key: in.Key, ProjectKey: storing.ProjectKey, Origin: model.BundleSource, Status: model.VersionStarted,
-		Tag: in.Tag, ServiceID: s.InstanceID, CreatedBy: p.Name, ReleaseStatus: model.PreRelease,
-	}
-	v.Created = s.now()
-	v.Updated = v.Created
-	files, sources, err := s.Resolve(ctx, SourceRequest{
-		Key: in.Key, Items: in.Items, FailFast: in.FailFast, Manual: in.Manual, FirstID: 1,
-		Project: in.Project,
-	})
-	var failure *SourceFailure
-	switch {
-	case errors.As(err, &failure) && !in.DryRun:
-		return model.Version{}, s.fail(ctx, v, failure)
-	case err != nil:
-		return model.Version{}, err
-	case in.DryRun:
-		return v, nil
+	v, files, sources, err := s.prepare(ctx, in)
+	if err != nil || in.DryRun {
+		return v, err
 	}
 	v.ArtifactCount = len(files)
-	envelope, err := s.sign(ctx, in.KeyName, &v, files, sources)
+	var content []byte
+	path := v.Key.ManifestPath()
+	if in.Draft {
+		path = v.Key.DraftPath()
+		content, err = draftContent(v, files, sources, in.Filters)
+	} else {
+		content, err = s.sign(ctx, in.KeyName, &v, files, sources, in.Filters)
+	}
 	if err != nil {
 		return model.Version{}, err
 	}
-	if err := s.record(ctx, v, files, envelope); err != nil {
+	if err := s.record(ctx, v, files, path, content); err != nil {
 		return model.Version{}, err
 	}
 	if !in.Wait {
@@ -183,6 +172,61 @@ func (s Service) Create(ctx context.Context, in CreateRequest) (model.Version, e
 		return model.Version{}, fmt.Errorf("snapshot of release bundle %s: %w", v.Key, err)
 	}
 	return s.Version(ctx, v.Key)
+}
+
+// Preview is a create's dry run: the checks of Create up to and including
+// the sources and the filters, and the files the version would hold, in
+// subject order. It writes nothing, whatever in.DryRun says.
+func (s Service) Preview(ctx context.Context, in CreateRequest) (model.Version, []model.VersionFile, error) {
+	in.DryRun = true
+	v, files, _, err := s.prepare(ctx, in)
+	return v, files, err
+}
+
+// prepare runs a create up to its sources: the checks in Create's order,
+// the record the version would have and its files and sources. A source
+// failure is recorded as a FAILED version, except by a dry run.
+func (s Service) prepare(ctx context.Context, in CreateRequest) (model.Version, []model.VersionFile, []Source, error) {
+	keyName, err := s.Signer.Resolve(ctx, in.KeyName)
+	if err != nil {
+		return model.Version{}, nil, nil, err
+	}
+	switch _, err := s.Store.Versions().Get(ctx, in.Key); {
+	case err == nil:
+		return model.Version{}, nil, nil, versionExists(in.Key)
+	case !errors.Is(err, kernel.ErrNotFound):
+		return model.Version{}, nil, nil, fmt.Errorf("read release bundle %s: %w", in.Key, err)
+	}
+	storing, err := s.storing(ctx, in)
+	if err != nil {
+		return model.Version{}, nil, nil, err
+	}
+	p, _ := kernel.FromContext(ctx)
+	v := model.Version{
+		Key: in.Key, ProjectKey: storing.ProjectKey, Origin: model.BundleSource, Status: model.VersionStarted,
+		Tag: in.Tag, ServiceID: s.InstanceID, CreatedBy: p.Name, ReleaseStatus: model.PreRelease,
+	}
+	if in.Draft {
+		// The pair the request named, or the default: the one that signs
+		// when the draft is finalized without a header of its own.
+		v.Status, v.KeyName = model.VersionDraft, keyName
+	}
+	v.Created = s.now()
+	v.Updated = v.Created
+	files, sources, err := s.Resolve(ctx, SourceRequest{
+		Key: in.Key, Items: in.Items, FailFast: in.FailFast, Manual: in.Manual, FirstID: 1,
+		Project: in.Project, Filters: in.Filters,
+	})
+	var failure *SourceFailure
+	switch {
+	case errors.As(err, &failure) && !in.DryRun:
+		// A failed version is no draft, and no key pair signed anything.
+		v.KeyName = ""
+		return model.Version{}, nil, nil, s.fail(ctx, v, failure)
+	case err != nil:
+		return model.Version{}, nil, nil, err
+	}
+	return v, files, sources, nil
 }
 
 // errNoStoring is a request for a storing repository that is not there, in
@@ -261,12 +305,12 @@ func (s Service) fail(ctx context.Context, v model.Version, failure *SourceFailu
 // seals the statement of v. It sets v's key name and the digest of the
 // envelope. It must run outside a transaction (Signer.Prepare).
 func (s Service) sign(
-	ctx context.Context, keyName string, v *model.Version, files []model.VersionFile, sources []Source,
+	ctx context.Context, keyName string, v *model.Version, files []model.VersionFile, sources []Source, filters Filters,
 ) ([]byte, error) {
 	if _, err := s.Signer.Prepare(ctx, keyName); err != nil {
 		return nil, err
 	}
-	envelope, keyID, err := s.Signer.Seal(ctx, keyName, NewStatement(*v, files, sources, Filters{}))
+	envelope, keyID, err := s.Signer.Seal(ctx, keyName, NewStatement(*v, files, sources, filters))
 	if err != nil {
 		return nil, err
 	}
@@ -275,11 +319,12 @@ func (s Service) sign(
 	return envelope, nil
 }
 
-// record writes the version, its files, the signed statement and the copy's
-// work item in one transaction. The statement is stored before any file is
-// copied, so that a version still being copied is already fully described;
-// nothing may use it until it is COMPLETED.
-func (s Service) record(ctx context.Context, v model.Version, files []model.VersionFile, envelope []byte) error {
+// record writes the version, its files, its document at path (the signed
+// statement, or a draft's unsigned one) and the copy's work item in one
+// transaction. The document is stored before any file is copied, so that a
+// version still being copied is already fully described; nothing may use
+// it until it is COMPLETED.
+func (s Service) record(ctx context.Context, v model.Version, files []model.VersionFile, path string, content []byte) error {
 	// Marshal cannot fail: the payload holds strings alone.
 	payload, _ := json.Marshal(snapshotRequest{Repository: v.Key.Repository, Name: v.Key.Name, Version: v.Key.Version})
 	// Only the version's own key answers 409: a conflict of a later write
@@ -297,7 +342,7 @@ func (s Service) record(ctx context.Context, v model.Version, files []model.Vers
 			return fmt.Errorf("files of release bundle %s: %w", v.Key, err)
 		}
 		if err := s.Items.Put(ctx, artifactsapi.BundlePut{
-			Repository: v.Key.Repository, Path: v.Key.ManifestPath(), Content: envelope,
+			Repository: v.Key.Repository, Path: path, Content: content,
 		}); err != nil {
 			return fmt.Errorf("statement of release bundle %s: %w", v.Key, err)
 		}

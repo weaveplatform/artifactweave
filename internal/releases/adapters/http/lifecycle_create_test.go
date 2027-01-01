@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -41,6 +42,9 @@ type bundlePorts struct {
 	put, queued []string
 	// content is what was put with its bytes, the signed statements.
 	content map[string][]byte
+	// more is the SHA-256 of each further source file, by
+	// "<repository>/<path>".
+	more map[string]string
 }
 
 func (p *bundlePorts) Put(_ context.Context, in artifactsapi.BundlePut) error {
@@ -62,13 +66,25 @@ func (p *bundlePorts) Open(_ context.Context, repository, path string) (io.ReadC
 	return io.NopCloser(bytes.NewReader(content)), nil
 }
 
+// Delete removes a file that was put with its bytes; nothing at the path is
+// no error, as the port says.
+func (p *bundlePorts) Delete(_ context.Context, repository, path string) error {
+	delete(p.content, repository+"/"+path)
+	return nil
+}
+
+// File knows libs-local/app/a.txt, and the files a test adds to more.
 func (p *bundlePorts) File(_ context.Context, repository, path string) (artifactsapi.BundleSource, error) {
-	if repository+"/"+path != "libs-local/app/a.txt" {
+	sha, ok := p.more[repository+"/"+path]
+	if repository+"/"+path == "libs-local/app/a.txt" {
+		sha, ok = "sha-a", true
+	}
+	if !ok {
 		return artifactsapi.BundleSource{}, fmt.Errorf("%s:%s: %w", repository, path, kernel.ErrNotFound)
 	}
 	return artifactsapi.BundleSource{
 		BundleItem: artifactsapi.BundleItem{
-			Repository: repository, Path: path, Size: 5, Checksums: kernel.Checksums{SHA256: "sha-a"},
+			Repository: repository, Path: path, Size: 5, Checksums: kernel.Checksums{SHA256: sha},
 		},
 		PackageType: repo.Generic, Class: repo.Local,
 	}, nil
@@ -234,19 +250,19 @@ func TestUnitLifecycleCreateForm(t *testing.T) {
 		"a list with an unknown source type": {
 			`{"release_bundle_name":"app","release_bundle_version":"1","sources":[{"source_type":"files"}]}`, params{}, 400, badSource,
 		},
-		"a draft from a list": {
-			`{"release_bundle_name":"app","release_bundle_version":"1","draft":true,"sources":[{"source_type":"aql","aql":"q"}]}`,
+		"too many included filters": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","filters":{"included":[` + strings.Repeat("{},", 50) + `{}]},` + fromArtifact + `}`,
 			params{},
-			501, "Draft Release Bundles are not available yet",
+			400, "Bad request: [`The 'included' must not contain more than 50 items`]",
 		},
-		"a draft": {
-			`{"release_bundle_name":"app","release_bundle_version":"1","draft":true,` + fromArtifact + `}`,
+		"too many excluded filters": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","filters":{"excluded":[` + strings.Repeat("{},", 50) + `{}]},` + fromArtifact + `}`,
 			params{},
-			501,
-			"Draft Release Bundles are not available yet",
+			400, "Bad request: [`The 'excluded' must not contain more than 50 items`]",
 		},
 		"an unknown conflict resolution": {
-			validCreate, resolution("newest"), 400, "Bad request: [`Supported values for 'conflict_resolution': {automatic, manual}`]",
+			validCreate, resolution("newest"), 400,
+			"Bad request: [`Supported values for the 'conflict_resolution' parameter include {automatic, manual}`]",
 		},
 		"a tag with a space": {`{"release_bundle_name":"app","release_bundle_version":"1","tag":"a b",` + fromArtifact + `}`, params{}, 400, badTag},
 		"a tag too long": {
@@ -282,9 +298,14 @@ func TestUnitLifecycleCreateForm(t *testing.T) {
 		"artifacts without a list":          {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"artifacts","source":{}}`, params{}},
 		"a tag of 128 characters":           {`{"release_bundle_name":"app","release_bundle_version":"1","tag":"` + long[:128] + `",` + fromArtifact + `}`, params{}},
 		"draft false":                       {`{"release_bundle_name":"app","release_bundle_version":"1","draft":false,` + fromArtifact + `}`, params{}},
-		"builds without a list":             {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"builds"}`, params{}},
-		"packages without a list":           {of("packages", `{}`), params{}},
-		"release bundles without a list":    {of("release_bundles", `{}`), params{}},
+		"a draft":                           {`{"release_bundle_name":"app","release_bundle_version":"1","draft":true,` + fromArtifact + `}`, params{}},
+		"fifty filters": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","filters":{"included":[` + strings.Repeat("{},", 49) + `{}],"excluded":[]},` + fromArtifact + `}`,
+			params{},
+		},
+		"builds without a list":          {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"builds"}`, params{}},
+		"packages without a list":        {of("packages", `{}`), params{}},
+		"release bundles without a list": {of("release_bundles", `{}`), params{}},
 		"a list of every source type": {`{"release_bundle_name":"app","release_bundle_version":"1","sources":[
 			{"source_type":"aql","aql":"q"},{"source_type":"artifacts","artifacts":[{"path":"r/p"}]},
 			{"source_type":"builds","builds":[{"build_name":"b","build_number":"1"}],"skip_docker_manifest_resolution":true},
@@ -313,8 +334,10 @@ func TestUnitLifecycleCreateForm(t *testing.T) {
 // recorded and 201 when async=false let the copy finish, with the captured
 // body: the storing repository the query selects, the name, the version,
 // draft false, the creation time and the tag when it has one. A dry run
-// answers 200 whatever async says. The key pair header, fail_fast and the
-// project reach the service, whose refusals are the answer.
+// answers 200 whatever async says, with the files the version would hold
+// and their totals in the place of a creation time. The key pair header,
+// fail_fast and the project reach the service, whose refusals are the
+// answer.
 func TestUnitLifecycleCreateAnswers(t *testing.T) {
 	type params = lifecyclegen.CreateBundleVersionParams
 	yes, no := true, false
@@ -337,17 +360,17 @@ func TestUnitLifecycleCreateAnswers(t *testing.T) {
 			"draft": false, "created": "2026-12-30T19:24:33.091Z",
 		}
 	}
-	same := func(got, want map[string]any) bool {
-		if len(got) != len(want) {
-			return false
+	// previewed is the captured answer of a dry run.
+	previewed := func(repository string) map[string]any {
+		return map[string]any{
+			"repository_key": repository, "release_bundle_name": "app", "release_bundle_version": "1.0.0", "draft": false,
+			"artifacts": []any{map[string]any{
+				"path": "libs-local/app/a.txt", "sha256": "sha-a", "package_type": "generic", "size": float64(5),
+			}},
+			"summary": map[string]any{"artifact_count": float64(1), "total_size": float64(5)},
 		}
-		for k, v := range want {
-			if got[k] != v {
-				return false
-			}
-		}
-		return true
 	}
+	same := func(got, want map[string]any) bool { return reflect.DeepEqual(got, want) }
 	for name, c := range map[string]struct {
 		params     params
 		status     int
@@ -369,8 +392,12 @@ func TestUnitLifecycleCreateAnswers(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		status, body := answer(t, got)
-		if status != c.status || !same(body, captured(c.repository)) {
-			t.Fatalf("%s: %d %v, want %d %v", name, status, body, c.status, captured(c.repository))
+		want := captured(c.repository)
+		if c.put == 0 {
+			want = previewed(c.repository)
+		}
+		if status != c.status || !same(body, want) {
+			t.Fatalf("%s: %d %v, want %d %v", name, status, body, c.status, want)
 		}
 		if len(ports.put) != c.put {
 			t.Fatalf("%s: put %q", name, ports.put)
@@ -398,6 +425,25 @@ func TestUnitLifecycleCreateAnswers(t *testing.T) {
 	want["tag"] = "rc-1"
 	if status, body := answer(t, got); status != 200 || !same(body, want) {
 		t.Fatalf("a tagged create answered %d %v", status, body)
+	}
+	// A dry run of a tagged draft with filters: the tag, draft false, and
+	// the files the filters leave.
+	dry := `{"release_bundle_name":"app","release_bundle_version":"7.0.0","tag":"rc-1","draft":true,` +
+		`"filters":{"included":[{"package_type":"generic"}]},` + fromArtifact + `}`
+	got, err = api.CreateBundleVersion(ctx, createRequest(t, dry, params{DryRun: &yes}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = previewed("release-bundles-v2")
+	want["tag"], want["release_bundle_version"] = "rc-1", "7.0.0"
+	if status, body := answer(t, got); status != 200 || !same(body, want) {
+		t.Fatalf("a dry run of a tagged draft answered %d %v", status, body)
+	}
+	none := strings.Replace(dry, `"generic"`, `"npm"`, 1)
+	_, err = api.CreateBundleVersion(ctx, createRequest(t, none, params{DryRun: &yes}))
+	wantAnswer(t, err, http.StatusNotFound, "Source artifacts not found")
+	if _, err := store.Versions().Get(t.Context(), model.VersionKey{Repository: "release-bundles-v2", Name: "app", Version: "7.0.0"}); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("a dry run left a record (%v)", err)
 	}
 
 	_, err = api.CreateBundleVersion(ctx, createRequest(t, validCreate, params{}))
@@ -540,6 +586,20 @@ func TestUnitLifecycleCreateBindingError(t *testing.T) {
 	handler(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/lifecycle/api/v2/release_bundle/", nil), decode)
 	if !errors.Is(seen, errMalformedJSON) {
 		t.Errorf("the create route with a trailing slash: %v", seen)
+	}
+	// An update is bound as a create is, and a finalize has its async.
+	update := httptest.NewRequest(http.MethodPatch, "/lifecycle/api/v2/release_bundle", nil)
+	handler(httptest.NewRecorder(), update, decode)
+	if !errors.Is(seen, errMalformedJSON) {
+		t.Errorf("an update that is not JSON: %v", seen)
+	}
+	finalize := httptest.NewRequest(http.MethodPost, "/lifecycle/api/v2/release_bundle/app/1/finalize", nil)
+	for _, r := range []*http.Request{update, finalize} {
+		handler(httptest.NewRecorder(), r, format("async"))
+		var got *apierror.Error
+		if !errors.As(seen, &got) || got.Status != http.StatusBadRequest || got.Message != "Bad request: [`The 'async' must be true or false`]" {
+			t.Errorf("%s %s with a bad async: %v", r.Method, r.URL.Path, seen)
+		}
 	}
 }
 

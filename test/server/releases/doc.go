@@ -58,7 +58,18 @@
 // TestAccBundleV2CreateConflict, TestAccBundleV2CreateCollision,
 // TestAccBundleV2CreateFailFastAndDryRun, TestAccBundleV2CreateInProject,
 // TestAccBundleV2CreateSurvivesSourceDeletion, TestAccBundleV2CreateRights
-// and TestAccBundleV2CreateFirstKeyConcurrent. sources_test.go:
+// and TestAccBundleV2CreateFirstKeyConcurrent. draft_test.go:
+// TestAccBundleV2DraftCreate, TestAccBundleV2UpdateAddsSources,
+// TestAccBundleV2UpdateCollisionFilterAndFailure, TestAccBundleV2Finalize,
+// TestAccBundleV2DraftRefusals, TestAccBundleV2DraftHoldsDeletedSource,
+// TestAccBundleV2UpdateConcurrent, TestAccBundleV2UpdateWaitTimesOut,
+// TestAccBundleV2FinalizeConcurrent, TestAccBundleV2DraftRights,
+// TestAccBundleV2CreateFilters and TestAccBundleV2CreateDryRun.
+// TestAccBundleV2UpdateWaitTimesOut asks the handlers directly for a draft
+// that another transaction holds: over HTTP a request's authentication
+// reads the same store, and on the in-memory store and a one-connection
+// SQLite it would wait for that transaction with nothing to end its wait.
+// sources_test.go:
 // TestAccBundleV2FromBuild, TestAccBundleV2FromBuildOfProject,
 // TestAccBundleV2FromBuildRefusals, TestAccBundleV2FromBundles,
 // TestAccBundleV2FromPackage, TestAccBundleV2SourcesMixed,

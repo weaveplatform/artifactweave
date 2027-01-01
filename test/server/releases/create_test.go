@@ -143,7 +143,14 @@ func (w *world) stored(repository, path string) string {
 // <name>/<version>/artifacts/generic/<path>, beside its signed statement.
 func (w *world) holds(step string, k model.VersionKey, files map[string]string) {
 	w.t.Helper()
-	want := []string{k.ManifestPath() + " " + sum(w.stored(k.Repository, k.ManifestPath()))}
+	w.holdsBeside(step, k, k.ManifestPath(), files)
+}
+
+// holdsBeside is holds for a version whose document is at path: the signed
+// statement, or the unsigned document of a draft.
+func (w *world) holdsBeside(step string, k model.VersionKey, path string, files map[string]string) {
+	w.t.Helper()
+	want := []string{path + " " + sum(w.stored(k.Repository, path))}
 	for p, content := range files {
 		at := k.Folder() + "/artifacts/generic/" + p
 		if got := w.stored(k.Repository, at); got != content {
@@ -295,12 +302,8 @@ func TestAccBundleV2CreateRefusals(t *testing.T) {
 				`{"release_bundle_name":"app","release_bundle_version":"1","sources":[{"source_type":"files"}]}`, nil, 400, badSource,
 			},
 			{
-				"a draft", "", `{"release_bundle_name":"app","release_bundle_version":"1","draft":true,` + source + `}`, nil, 501,
-				"Draft Release Bundles are not available yet",
-			},
-			{
 				"an unknown conflict resolution", "conflict_resolution=newest", valid, nil, 400,
-				"Bad request: [`Supported values for 'conflict_resolution': {automatic, manual}`]",
+				"Bad request: [`Supported values for the 'conflict_resolution' parameter include {automatic, manual}`]",
 			},
 			{"async that is no boolean", "async=maybe", valid, nil, 400, "Bad request: [`The 'async' must be true or false`]"},
 			{"fail_fast that is no boolean", "fail_fast=never", valid, nil, 400, "Bad request: [`The 'fail_fast' must be true or false`]"},
@@ -561,7 +564,7 @@ func TestAccBundleV2CreateCollision(t *testing.T) {
 }
 
 // TestAccBundleV2CreateFailFastAndDryRun: a dry run answers 200 with the
-// body a create would have, for a request that would succeed, and the
+// files a create would hold, for a request that would succeed, and the
 // source's own refusal for one that would not; it stores no version, not
 // even a FAILED one, no file, no storing repository and no key pair, and
 // does not report an unknown project. With fail_fast=false every failing
@@ -589,11 +592,11 @@ func TestAccBundleV2CreateFailFastAndDryRun(t *testing.T) {
 		}
 		good := fromArtifacts("app", "1.0.0", named("libs-local/app/a.txt")...)
 		for _, query := range []string{"dry_run=true", "dry_run=true&async=false", "dry_run=true&fail_fast=false&conflict_resolution=manual"} {
-			w.created("a dry run with "+query, w.create("releaser", query, good), http.StatusOK, global("app", "1.0.0"))
+			w.previewed("a dry run with "+query, w.create("releaser", query, good), global("app", "1.0.0"), "", "libs-local/app/a.txt", "alpha")
 			nothing("a dry run with " + query)
 		}
-		w.created("a dry run for an unknown project", w.create("admin", "dry_run=true&project=nowhere", good), http.StatusOK,
-			model.VersionKey{Repository: "nowhere-release-bundles-v2", Name: "app", Version: "1.0.0"})
+		w.previewed("a dry run for an unknown project", w.create("admin", "dry_run=true&project=nowhere", good),
+			model.VersionKey{Repository: "nowhere-release-bundles-v2", Name: "app", Version: "1.0.0"}, "", "libs-local/app/a.txt", "alpha")
 		nothing("a dry run for an unknown project")
 		const missing = "Release Bundle source artifact not found: libs-local:app/none.txt"
 		w.refused("a dry run of a missing artifact",

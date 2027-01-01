@@ -32,6 +32,8 @@ var implemented = routeUnion(append(
 var generatedRoutes = map[string]bool{
 	"GET /lifecycle/api/v2/release_bundle/signatures/{name}/{version}":                                                           true,
 	"POST /lifecycle/api/v2/release_bundle":                                                                                      true,
+	"PATCH /lifecycle/api/v2/release_bundle":                                                                                     true,
+	"POST /lifecycle/api/v2/release_bundle/{name}/{version}/finalize":                                                            true,
 	"GET /lifecycle/api/v2/release_bundle/statuses/{name}/{version}":                                                             true,
 	"GET /lifecycle/api/v2/release_bundle/records/{name}/{version}":                                                              true,
 	"GET /lifecycle/api/v2/release_bundle/records/{name}":                                                                        true,

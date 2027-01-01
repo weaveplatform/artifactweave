@@ -44,6 +44,10 @@ type SourceRequest struct {
 	// Project is the request's project, "" for none: where a build that
 	// names no build-info repository is read.
 	Project string
+	// Filters narrow the files of all the sources together, before
+	// collisions among them are settled. When they leave none the request
+	// fails as one whose sources name nothing.
+	Filters Filters
 }
 
 // SourceItem is one source of a request.
@@ -144,7 +148,21 @@ type candidate struct {
 	// recorded, whatever its repository holds now, so nothing is read for
 	// it again.
 	taken bool
-	ids   []int
+	// stored is, for a file of a source bundle, "<storing repository>/<its
+	// path in that version's folder>": the address a filter's path is
+	// matched against, as captured.
+	stored string
+	ids    []int
+}
+
+// address is what a filter's path pattern is matched against:
+// "<source repository>/<path>", or for a file of a source bundle where that
+// bundle stores it.
+func (c candidate) address() string {
+	if c.stored != "" {
+		return c.stored
+	}
+	return c.file.Repository + "/" + c.file.Path
 }
 
 // Resolve turns a request's sources into the version's files in subject
@@ -179,6 +197,13 @@ func (s Service) Resolve(ctx context.Context, in SourceRequest) ([]model.Version
 	if err := failed.err(); err != nil {
 		return nil, nil, err
 	}
+	if !in.Filters.Empty() {
+		found = slices.DeleteFunc(found, func(c candidate) bool { return !in.Filters.keeps(c) })
+		if len(found) == 0 {
+			failed.add(http.StatusNotFound, textNoArtifacts)
+			return nil, nil, failed.err()
+		}
+	}
 	kept := settle(found, in.Manual, in.FailFast, &failed)
 	if err := failed.err(); err != nil {
 		return nil, nil, err
@@ -190,6 +215,7 @@ func (s Service) Resolve(ctx context.Context, in SourceRequest) ([]model.Version
 			SHA256: c.file.Checksums.SHA256, Size: c.file.Size, Role: RoleStandalone,
 			PackageName: c.packageName, PackageVersion: c.packageVersion,
 			SourceIDs: c.ids, Position: position, Properties: fileProperties(c.file.Properties),
+			SourceCreated: model.Millis(c.file.Created),
 		})
 	}
 	return files, sources, nil
@@ -316,12 +342,16 @@ func (s Service) bundles(
 	var out []candidate
 	for _, ref := range item.ReleaseBundles {
 		key := model.VersionKey{Repository: ref.Repository, Name: ref.Name, Version: ref.Version}
-		rows, ok, err := s.bundleFiles(ctx, key)
+		rows, status, err := s.bundleFiles(ctx, key)
 		if err != nil {
 			return nil, Source{}, err
 		}
-		if !ok {
-			failed.add(http.StatusNotFound, "Release Bundle source version not found: "+key.String())
+		if status != model.VersionCompleted {
+			if status == model.VersionDraft {
+				failed.add(http.StatusBadRequest, "Cannot use a draft Release Bundle as a source bundle: "+key.String())
+			} else {
+				failed.add(http.StatusNotFound, "Release Bundle source version not found: "+key.String())
+			}
 			if failFast {
 				return nil, source, nil
 			}
@@ -344,6 +374,7 @@ func (s Service) bundles(
 					PackageType: repo.PackageType(row.PackageType), Class: repo.Local,
 				},
 				packageName: row.PackageName, packageVersion: row.PackageVersion, taken: true,
+				stored: key.Repository + "/" + row.StoredPath(key),
 			})
 		}
 	}
@@ -351,33 +382,50 @@ func (s Service) bundles(
 }
 
 // bundleFiles lists the files of the source version k, when the caller may
-// read it and it is COMPLETED. Read on the bundle is asked first, so the
-// answer is the same for a version that exists and one that does not.
-func (s Service) bundleFiles(ctx context.Context, k model.VersionKey) ([]model.VersionFile, bool, error) {
+// read it and it is COMPLETED, and returns that status. Any other status
+// comes without files: VersionDraft for a draft, which is refused in its
+// own captured words, and "" for a version that does not exist, is in
+// another status or may not be read. Read on the bundle is asked first, so
+// the answer is the same for a version that exists and one that does not.
+func (s Service) bundleFiles(ctx context.Context, k model.VersionKey) ([]model.VersionFile, model.VersionStatus, error) {
 	if s.Authority.Allow(ctx, k, authority.Read) != nil {
 		// Allow reads the request's decider and refuses or not; it has no
 		// fault to tell apart.
-		return nil, false, nil
+		return nil, "", nil
 	}
 	v, err := s.Store.Versions().Get(ctx, k)
 	if errors.Is(err, kernel.ErrNotFound) {
-		return nil, false, nil
+		return nil, "", nil
 	}
 	if err != nil {
-		return nil, false, fmt.Errorf("read source version %s: %w", k, err)
+		return nil, "", fmt.Errorf("read source version %s: %w", k, err)
 	}
-	if v.Status != model.VersionCompleted {
-		return nil, false, nil
+	switch v.Status {
+	case model.VersionCompleted:
+	case model.VersionDraft:
+		return nil, model.VersionDraft, nil
+	default:
+		return nil, "", nil
 	}
+	rows, err := s.files(ctx, k)
+	if err != nil {
+		return nil, "", fmt.Errorf("list the files of source version %s: %w", k, err)
+	}
+	return rows, model.VersionCompleted, nil
+}
+
+// files lists every file of the version k in subject order, a page of the
+// store at a time.
+func (s Service) files(ctx context.Context, k model.VersionKey) ([]model.VersionFile, error) {
 	var rows []model.VersionFile
 	for {
 		page, total, err := s.Store.VersionFiles().List(ctx, k, port.Window{Offset: len(rows), Limit: bundleFilesPage})
 		if err != nil {
-			return nil, false, fmt.Errorf("list the files of source version %s: %w", k, err)
+			return nil, err //nolint:wrapcheck // the caller names the version
 		}
 		rows = append(rows, page...)
 		if len(page) == 0 || len(rows) >= total {
-			return rows, true, nil
+			return rows, nil
 		}
 	}
 }

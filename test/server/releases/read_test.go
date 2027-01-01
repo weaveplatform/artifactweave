@@ -64,9 +64,10 @@ func (w *world) failed(name, version string, n int) model.VersionKey {
 	return k
 }
 
-// draft records a DRAFT name/version with files, created at tick(n). No
-// request makes a draft before RB-05, so the record is written as that
-// ticket's create will write it.
+// draft records a DRAFT name/version with files, created at tick(n). The
+// record is written as a draft create writes it, without the document and
+// the copies that go with it, which no read of these tests opens: so a
+// test can give the draft files that no repository holds.
 func (w *world) draft(name, version string, n int, files ...model.VersionFile) model.VersionKey {
 	w.t.Helper()
 	k := global(name, version)

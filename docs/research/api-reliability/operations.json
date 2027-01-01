@@ -18680,17 +18680,31 @@
     "route": "PATCH /lifecycle/api/v2/release_bundle",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "updateBundleVersion",
-    "state": "stub: 501",
-    "contract": "Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_draft.go: LifecycleAPI.UpdateBundleVersion",
+    "direct_calls": [
+      "a.Bundles.Update",
+      "a.allow",
+      "a.updateRequest",
+      "httpkit.PtrTo",
+      "lifecyclegen.UpdateBundleVersion200JSONResponse",
+      "v.Updated.UTC",
+      "v.Updated.UTC().Format"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/release_bundle_name, body:/release_bundle_version, query:project, query:repository_key",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on body:/release_bundle_name, body:/release_bundle_version, query:project, query:repository_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -26418,21 +26432,27 @@
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "createBundleVersion",
     "state": "implemented",
-    "contract": "Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.",
+    "contract": "Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.",
     "handler": "internal/releases/adapters/http/lifecycle_create.go: LifecycleAPI.CreateBundleVersion",
     "direct_calls": [
       "a.Bundles.Create",
       "a.allow",
       "a.createRequest",
+      "a.previewBundleVersion",
       "lifecyclegen.CreateBundleVersion200JSONResponse",
       "lifecyclegen.CreateBundleVersion201JSONResponse",
       "v.Created.UTC",
-      "v.Created.UTC().Format"
+      "v.Created.UTC().Format",
+      "v.Draft"
     ],
     "review_family": "content-and-configuration",
     "effects": "resource mutation/action; see served contract and handler calls",
     "retry": "natural on body:/release_bundle_name, body:/release_bundle_version, query:project, query:repository_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "200 application/json.artifacts[]",
+      "201 application/json.artifacts[]"
+    ],
     "pagination_execution": "not a collection",
     "evidence": [
       "internal/app/router.go",
@@ -26499,17 +26519,32 @@
     "route": "POST /lifecycle/api/v2/release_bundle/{name}/{version}/finalize",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "finalizeBundleVersion",
-    "state": "stub: 501",
-    "contract": "Signs a draft, after which it cannot change. Needs Read and Create on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Signs a draft's statement and removes its unsigned document, after which the version cannot change. A request body is not read. Needs Read and Create on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_draft.go: LifecycleAPI.FinalizeBundleVersion",
+    "direct_calls": [
+      "a.Bundles.FinalizeDraft",
+      "a.allow",
+      "a.scope",
+      "httpkit.Deref",
+      "httpkit.PtrTo",
+      "lifecyclegen.FinalizeBundleVersion200JSONResponse",
+      "v.Updated.UTC",
+      "v.Updated.UTC().Format"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, query:project, query:repository_key",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on path:name, path:version, query:project, query:repository_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {

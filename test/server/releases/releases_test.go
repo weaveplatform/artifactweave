@@ -60,6 +60,7 @@ type world struct {
 	queue     *work.Queue
 	access    accessapi.API
 	artifacts artifactsapi.API
+	module    *releases.Module
 }
 
 // worldDeps is the releases module's dependencies in this world: the ports
@@ -140,6 +141,7 @@ func newWorld(t *testing.T, st harness.Store, tune ...func(*releases.Deps)) *wor
 	if err := module.RegisterWork(w.queue); err != nil {
 		t.Fatal(err)
 	}
+	w.module = module
 	w.h = harness.Router(harness.Config{Store: st, Blobs: blobs, Auth: auth, Releases: module})
 
 	const all = "**"
@@ -326,13 +328,21 @@ func (w *world) keyPairs() []string {
 }
 
 // statement verifies the signed statement of a version against the public
-// key of the pair that signed it, trusted under the pair's name, and
-// returns the statement.
+// key of the default pair, which must have signed it, and returns the
+// statement.
 func (w *world) statement(k model.VersionKey) bundlev2.Statement {
+	w.t.Helper()
+	return w.signedBy(k, model.DefaultKeyName)
+}
+
+// signedBy verifies the signed statement of a version against the public
+// key of the pair named, trusted under the pair's name, which must be the
+// one that signed it, and returns the statement.
+func (w *world) signedBy(k model.VersionKey, pairName string) bundlev2.Statement {
 	w.t.Helper()
 	ctx := w.t.Context()
 	envelope := []byte(w.stored(k.Repository, k.ManifestPath()))
-	pair, err := w.access.Keys.Keypair(ctx, model.DefaultKeyName)
+	pair, err := w.access.Keys.Keypair(ctx, pairName)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -343,8 +353,8 @@ func (w *world) statement(k model.VersionKey) bundlev2.Statement {
 	if err != nil {
 		w.t.Fatalf("the statement of %s does not verify: %v", k, err)
 	}
-	if keyName != model.DefaultKeyName {
-		w.t.Fatalf("the statement of %s is signed by %q", k, keyName)
+	if keyName != pairName {
+		w.t.Fatalf("the statement of %s is signed by %q, want %q", k, keyName, pairName)
 	}
 	st, err := bundlev2.ParseStatement(payload)
 	if err != nil {

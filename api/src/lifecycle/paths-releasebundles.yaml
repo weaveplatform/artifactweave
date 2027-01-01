@@ -229,14 +229,14 @@ components:
           type: array
       type: object
     BundleSourceFilter:
-      description: One condition a file is tested against. A file matches when it matches every member given.
+      description: One condition a file is tested against. A file matches when it matches every member given; a member that is absent or empty matches every file, and so does an empty object.
       properties:
         package_name:
-          description: Optional within this object. A package name the file must belong to.
+          description: Optional within this object. A package name the file must belong to. A file that belongs to no package matches none.
           maxLength: 255
           type: string
         package_type:
-          description: Optional within this object. A package type the file must have.
+          description: Optional within this object. A package type the file must have, in lower case.
           maxLength: 32
           type: string
         package_version:
@@ -244,7 +244,7 @@ components:
           maxLength: 255
           type: string
         path:
-          description: Optional within this object. A wildcard pattern for the file's path.
+          description: Optional within this object. An Ant pattern (`?`, `*`, `**`) for the file's path, starting with the key of the repository it comes from, matched whole and with regard to case. For a file taken from another release bundle the path is the one that bundle stores it at, starting with its storing repository.
           maxLength: 1350
           type: string
         sha256:
@@ -253,10 +253,10 @@ components:
           type: string
       type: object
     BundleSourceFilters:
-      description: Conditions that narrow the files the sources supply.
+      description: Conditions that narrow the files the sources supply. They apply to the files the request adds and to no file a draft already holds.
       properties:
         excluded:
-          description: Optional within this object. A file that matches any of these is left out.
+          description: Optional within this object. A file that matches any of these is left out, whatever `included` says.
           items:
             $ref: '#/components/schemas/BundleSourceFilter'
           maxItems: 50
@@ -412,11 +412,44 @@ components:
           description: Optional within this object. Not returned.
           type: integer
       type: object
-    CreateBundleResponse:
-      description: The version a create request made or started.
+    BundleDryRunArtifact:
+      description: One file a create would put in the version.
       properties:
+        package_type:
+          description: Optional within this object. The package type of the repository the file comes from.
+          type: string
+        path:
+          description: Optional within this object. The file's path, starting with the key of the repository it comes from.
+          type: string
+        sha256:
+          description: Optional within this object. The file's SHA-256.
+          type: string
+        size:
+          description: Optional within this object. The file's size in bytes.
+          format: int64
+          type: integer
+      type: object
+    BundleDryRunSummary:
+      description: The totals of the files a create would put in the version.
+      properties:
+        artifact_count:
+          description: Optional within this object. The number of files.
+          type: integer
+        total_size:
+          description: Optional within this object. The sum of the files' sizes in bytes.
+          format: int64
+          type: integer
+      type: object
+    CreateBundleResponse:
+      description: The version a create request made or started, or with `dry_run` the files it would hold.
+      properties:
+        artifacts:
+          description: Optional within this object. With `dry_run`, the files the version would hold, after the filters.
+          items:
+            $ref: '#/components/schemas/BundleDryRunArtifact'
+          type: array
         created:
-          description: Optional within this object. When it was created, as an ISO 8601 timestamp with milliseconds in UTC.
+          description: Optional within this object. When it was created, as an ISO 8601 timestamp with milliseconds in UTC. Absent with `dry_run`, which creates nothing.
           type: string
         draft:
           description: Optional within this object. Whether the version is a draft, which can still be changed.
@@ -430,6 +463,10 @@ components:
         repository_key:
           description: 'Optional within this object. The storing repository that holds the version: `release-bundles-v2`, or `<project>-release-bundles-v2` for a project.'
           type: string
+        summary:
+          allOf:
+            - $ref: '#/components/schemas/BundleDryRunSummary'
+          description: Optional within this object. With `dry_run`, the totals of `artifacts`.
         tag:
           description: Optional within this object. The version's tag; absent when it has none.
           type: string
@@ -441,6 +478,10 @@ components:
           default: false
           description: Optional within this object. Whether to create a draft, which is unsigned and can be changed until it is finalized. A `draft` query parameter is ignored.
           type: boolean
+        filters:
+          allOf:
+            - $ref: '#/components/schemas/BundleSourceFilters'
+          description: Optional within this object. Conditions that narrow the files of all the sources together. A request they leave no file to answers 404.
         release_bundle_name:
           description: 'Required within this object. The release bundle''s name: it starts with a letter, digit or `_` and holds letters, digits, `_`, `.` and `-`, at most 255 characters.'
           maxLength: 255
@@ -713,7 +754,7 @@ components:
 paths:
   /api/v2/release_bundle:
     patch:
-      description: Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+      description: Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
       operationId: updateBundleVersion
       parameters:
         - description: Optional query parameter. When `true`, the default, the request is answered once accepted and the work continues; when `false` it is answered when the work is done.
@@ -759,7 +800,7 @@ paths:
           required: false
           schema:
             type: string
-        - description: Optional header parameter. The name of the key pair that signs. The pair `default-lifecycle-key` signs when omitted. An unknown name answers 404.
+        - description: Optional header parameter. Ignored by this operation, which signs nothing; the pair is chosen when the draft is created or finalized.
           in: header
           name: X-JFrog-Signing-Key-Name
           required: false
@@ -803,13 +844,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The release bundle, version or record does not exist.
-        "501":
+          description: The version or a source does not exist, or the filters left no file.
+        "409":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
+          description: Another request is changing the draft.
       summary: Add sources to a draft version
       tags:
         - management
@@ -822,9 +863,8 @@ paths:
         - query:repository_key
       x-oracle-source: https://docs.jfrog.com/governance/reference/updatebundleversion.md
       x-since: 7.63.2
-      x-tier: stub
     post:
-      description: Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+      description: Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
       operationId: createBundleVersion
       parameters:
         - description: Optional header parameter. The name of the key pair that signs. The pair `default-lifecycle-key` signs when omitted. An unknown name answers 404.
@@ -927,12 +967,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The version already exists, whatever its content or status.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: A draft was asked for; drafts are not available yet.
       summary: Create a release bundle version
       tags:
         - management
@@ -947,7 +981,7 @@ paths:
       x-since: 7.63.2
   /api/v2/release_bundle/{name}/{version}/finalize:
     post:
-      description: Signs a draft, after which it cannot change. Needs Read and Create on the release bundle. Not implemented; answers 501.
+      description: Signs a draft's statement and removes its unsigned document, after which the version cannot change. A request body is not read. Needs Read and Create on the release bundle.
       operationId: finalizeBundleVersion
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -978,7 +1012,14 @@ paths:
           required: false
           schema:
             type: string
-        - description: Optional header parameter. The name of the key pair that signs. The pair `default-lifecycle-key` signs when omitted. An unknown name answers 404.
+        - description: Optional query parameter. When `true`, the default, the request is answered once the version is signed and its files are copied afterwards; when `false` it is answered when they are copied.
+          in: query
+          name: async
+          required: false
+          schema:
+            default: true
+            type: boolean
+        - description: Optional header parameter. The name of the key pair that signs. The pair the draft was created with signs when omitted. An unknown name answers 404.
           in: header
           name: X-JFrog-Signing-Key-Name
           required: false
@@ -1014,13 +1055,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The request conflicts with the current state.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
+          description: Another request is changing the draft.
       summary: Finalize a draft version
       tags:
         - management
@@ -1033,7 +1068,6 @@ paths:
         - query:repository_key
       x-oracle-source: https://docs.jfrog.com/governance/reference/finalizebundleversion.md
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/release_bundle/existence/{name}/{version}:
     get:
       description: Says whether the storing repository holds the version; a version whose creation failed is not held. Needs Read on the release bundle.

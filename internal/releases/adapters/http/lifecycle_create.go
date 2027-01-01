@@ -47,7 +47,7 @@ var (
 	errBadName       = badRequest("Release Bundle name must begin with a {letter | _ | digit} and consist of {letters | _ | . | - | digits}")
 	errBadVersion    = badRequest("Release Bundle version must begin with a {letter | _ | digit} and consist of {letters | _ | . | - | + | digits}")
 	errBadSourceType = badRequest("Supported values for 'source_type': {aql, builds, artifacts, release_bundles, packages}")
-	errBadResolution = badRequest("Supported values for 'conflict_resolution': {automatic, manual}")
+	errBadResolution = badRequest("Supported values for the 'conflict_resolution' parameter include {automatic, manual}")
 	// The two refusals of a tag, as captured, of a create and of a tag set.
 	errBadTag  = badRequest("Release Bundle tag must not contain spaces or special characters")
 	errLongTag = badRequest("Release Bundle tag must be less than or equal to 128 characters")
@@ -55,7 +55,6 @@ var (
 	errBadLongTag = badRequest("Release Bundle tag must not contain spaces or special characters`, " +
 		"`Release Bundle tag must be less than or equal to 128 characters")
 	errMalformedJSON = apierror.New(http.StatusBadRequest, "An error has occurred while attempting to parse the sent JSON")
-	errNoDrafts      = apierror.New(http.StatusNotImplemented, "Draft Release Bundles are not available yet")
 
 	errBothSourceForms = badRequest("Only one of 'sources' and 'source_type' may be given")
 	errNoSources       = badRequest("The 'sources' must not be empty")
@@ -103,6 +102,10 @@ func (a LifecycleAPI) createRequest(req lifecyclegen.CreateBundleVersionRequestO
 	if err != nil {
 		return bundlev2.CreateRequest{}, err
 	}
+	filters, err := sourceFilters(body.Filters)
+	if err != nil {
+		return bundlev2.CreateRequest{}, err
+	}
 	manual := false
 	if params.ConflictResolution != nil {
 		switch *params.ConflictResolution {
@@ -123,7 +126,10 @@ func (a LifecycleAPI) createRequest(req lifecyclegen.CreateBundleVersionRequestO
 	repository, project := a.scope(params.Project, params.RepositoryKey)
 	in := bundlev2.CreateRequest{
 		Key:     model.VersionKey{Repository: repository, Name: body.ReleaseBundleName, Version: body.ReleaseBundleVersion},
-		Project: project, Tag: tag, Items: items, Manual: manual,
+		Project: project, Tag: tag, Items: items, Manual: manual, Filters: filters,
+		// A draft query parameter is ignored, as captured; the body's
+		// member asks for one.
+		Draft: body.Draft != nil && *body.Draft,
 		// async and fail_fast default to true, dry_run to false.
 		FailFast: params.FailFast == nil || *params.FailFast,
 		DryRun:   params.DryRun != nil && *params.DryRun,
@@ -141,8 +147,6 @@ func (a LifecycleAPI) createRequest(req lifecyclegen.CreateBundleVersionRequestO
 // the body with the first form, from each entry with the list, where the
 // body's own is ignored. skip_oci_manifest_resolution is accepted and does
 // nothing. All of it is as captured.
-//
-// A draft is refused as not available until its ticket (RB-05) serves it.
 func (a LifecycleAPI) sourceItems(body *lifecyclegen.CreateBundleVersionJSONRequestBody) ([]bundlev2.SourceItem, error) {
 	var items []bundlev2.SourceItem
 	switch {
@@ -151,16 +155,7 @@ func (a LifecycleAPI) sourceItems(body *lifecyclegen.CreateBundleVersionJSONRequ
 	case body.Sources != nil && len(*body.Sources) == 0:
 		return nil, errNoSources
 	case body.Sources != nil:
-		for _, s := range *body.Sources {
-			item, err := a.sourceItem(string(s.SourceType), lifecyclegen.BundleSourceConfig{
-				Aql: s.Aql, Artifacts: s.Artifacts, Builds: s.Builds, Packages: s.Packages, ReleaseBundles: s.ReleaseBundles,
-			})
-			if err != nil {
-				return nil, err
-			}
-			item.SkipManifestResolution = s.SkipDockerManifestResolution != nil && *s.SkipDockerManifestResolution
-			items = append(items, item)
-		}
+		return a.listedSources(*body.Sources)
 	case body.SourceType == nil:
 		return nil, errBadSourceType
 	default:
@@ -175,12 +170,62 @@ func (a LifecycleAPI) sourceItems(body *lifecyclegen.CreateBundleVersionJSONRequ
 		item.SkipManifestResolution = body.SkipDockerManifestResolution != nil && *body.SkipDockerManifestResolution
 		items = []bundlev2.SourceItem{item}
 	}
-	// A draft query parameter is ignored, as captured; the body's member
-	// asks for one.
-	if body.Draft != nil && *body.Draft {
-		return nil, errNoDrafts
+	return items, nil
+}
+
+// listedSources reads the entries of a sources list: a create's, and the
+// add_sources of an update.
+func (a LifecycleAPI) listedSources(entries []lifecyclegen.BundleSourceItem) ([]bundlev2.SourceItem, error) {
+	items := make([]bundlev2.SourceItem, 0, len(entries))
+	for _, s := range entries {
+		item, err := a.sourceItem(string(s.SourceType), lifecyclegen.BundleSourceConfig{
+			Aql: s.Aql, Artifacts: s.Artifacts, Builds: s.Builds, Packages: s.Packages, ReleaseBundles: s.ReleaseBundles,
+		})
+		if err != nil {
+			return nil, err
+		}
+		item.SkipManifestResolution = s.SkipDockerManifestResolution != nil && *s.SkipDockerManifestResolution
+		items = append(items, item)
 	}
 	return items, nil
+}
+
+// maxFilters is the most conditions one list of a request's filters takes,
+// as captured.
+const maxFilters = 50
+
+// sourceFilters reads a request's filters. Each condition keeps the members
+// it was sent with, an empty one included, since the statement records them
+// as sent. A list of more than maxFilters is refused in the captured words.
+func sourceFilters(sent *lifecyclegen.BundleSourceFilters) (bundlev2.Filters, error) {
+	if sent == nil {
+		return bundlev2.Filters{}, nil
+	}
+	read := func(member string, list *[]lifecyclegen.BundleSourceFilter) ([]bundlev2.Filter, error) {
+		if list == nil {
+			return nil, nil
+		}
+		if len(*list) > maxFilters {
+			return nil, badRequest("The '" + member + "' must not contain more than 50 items")
+		}
+		out := make([]bundlev2.Filter, 0, len(*list))
+		for _, f := range *list {
+			out = append(out, bundlev2.Filter{
+				PackageType: f.PackageType, PackageName: f.PackageName, PackageVersion: f.PackageVersion,
+				Path: f.Path, SHA256: f.Sha256,
+			})
+		}
+		return out, nil
+	}
+	included, err := read("included", sent.Included)
+	if err != nil {
+		return bundlev2.Filters{}, err
+	}
+	excluded, err := read("excluded", sent.Excluded)
+	if err != nil {
+		return bundlev2.Filters{}, err
+	}
+	return bundlev2.Filters{Included: included, Excluded: excluded}, nil
 }
 
 // buildStartedLayout is how a build-info document writes its started time.
@@ -309,12 +354,15 @@ func (a LifecycleAPI) CreateBundleVersion(
 	if err := a.allow(ctx, in.Key, authority.Create); err != nil {
 		return nil, apiError(ctx, err)
 	}
+	if in.DryRun {
+		return a.previewBundleVersion(ctx, in)
+	}
 	v, err := a.Bundles.Create(ctx, in)
 	if err != nil {
 		return nil, apiError(ctx, err)
 	}
 	created := v.Created.UTC().Format(createdLayout)
-	draft := false
+	draft := v.Draft()
 	body := lifecyclegen.CreateBundleResponse{
 		RepositoryKey: &v.Key.Repository, ReleaseBundleName: &v.Key.Name, ReleaseBundleVersion: &v.Key.Version,
 		Draft: &draft, Created: &created,
@@ -322,10 +370,44 @@ func (a LifecycleAPI) CreateBundleVersion(
 	if v.Tag != "" {
 		body.Tag = &v.Tag
 	}
-	// 201 only when the request waited and something was made: a dry run
-	// makes nothing whatever async says.
-	if in.Wait && !in.DryRun {
+	// 201 only when the request waited.
+	if in.Wait {
 		return lifecyclegen.CreateBundleVersion201JSONResponse(body), nil
+	}
+	return lifecyclegen.CreateBundleVersion200JSONResponse(body), nil
+}
+
+// previewBundleVersion answers a create's dry run: the files the version
+// would hold after the filters, each at its source, and their totals. It is
+// 200 whatever async says, carries no creation time, since nothing is
+// created, and says draft false even for a request that asks for a draft,
+// all as captured.
+func (a LifecycleAPI) previewBundleVersion(
+	ctx context.Context, in bundlev2.CreateRequest,
+) (lifecyclegen.CreateBundleVersionResponseObject, error) {
+	v, files, err := a.Bundles.Preview(ctx, in)
+	if err != nil {
+		return nil, apiError(ctx, err)
+	}
+	var (
+		draft = false
+		total int64
+	)
+	artifacts := make([]lifecyclegen.BundleDryRunArtifact, 0, len(files))
+	for _, f := range files {
+		total += f.Size
+		artifacts = append(artifacts, lifecyclegen.BundleDryRunArtifact{
+			Path: httpkit.PtrTo(f.SourceRepository + "/" + f.Path), Sha256: &f.SHA256,
+			PackageType: &f.PackageType, Size: &f.Size,
+		})
+	}
+	body := lifecyclegen.CreateBundleResponse{
+		RepositoryKey: &v.Key.Repository, ReleaseBundleName: &v.Key.Name, ReleaseBundleVersion: &v.Key.Version,
+		Draft: &draft, Artifacts: &artifacts,
+		Summary: &lifecyclegen.BundleDryRunSummary{ArtifactCount: httpkit.PtrTo(len(files)), TotalSize: &total},
+	}
+	if v.Tag != "" {
+		body.Tag = &v.Tag
 	}
 	return lifecyclegen.CreateBundleVersion200JSONResponse(body), nil
 }
@@ -344,7 +426,10 @@ func CreateBindingError(next func(http.ResponseWriter, *http.Request, error)) fu
 	return func(w http.ResponseWriter, r *http.Request, err error) {
 		path := strings.TrimSuffix(r.URL.Path, "/")
 		switch {
-		case r.Method == http.MethodPost && strings.HasSuffix(path, "/api/v2/release_bundle"):
+		case (r.Method == http.MethodPost || r.Method == http.MethodPatch) && strings.HasSuffix(path, "/api/v2/release_bundle"):
+			err = createBindingError(err)
+		case r.Method == http.MethodPost && strings.Contains(path, "/api/v2/release_bundle/") && strings.HasSuffix(path, "/finalize"):
+			// Only its async can fail to bind: a finalize reads no body.
 			err = createBindingError(err)
 		case r.Method == http.MethodPut && strings.Contains(path, "/api/v2/release_bundle/records/") && strings.HasSuffix(path, "/tag"):
 			err = bodyBindingError(err)

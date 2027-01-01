@@ -104,6 +104,11 @@ type Deps struct {
 	// distribution.DefaultStuckAfter when zero, as in production. A test
 	// instance shortens it so a partitioned edge shows as stuck.
 	StuckAfter time.Duration
+	// UpdateWait is how long an update or a finalize of a release bundle
+	// v2 draft waits for a draft another request holds before it answers
+	// 409 (bundlev2.Service.UpdateWait): bundlev2.DefaultUpdateWait when
+	// zero, as in production. A test shortens it.
+	UpdateWait time.Duration
 	// Blobs is the blob store an export reads artifact content from and
 	// an import writes it to. ExportDir is where exports are written;
 	// ImportDir, distribution.import_dir, the only place an import reads
