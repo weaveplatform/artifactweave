@@ -24,9 +24,9 @@ type repoOp struct {
 	name         string
 	shouldCreate bool
 	cfg          repo.Config
-	// shouldReindex is an update that owes the repository a reindex
-	// (Repositories.OwesReindex), queued in the patch's transaction.
-	shouldReindex bool
+	// reindex is the kind of reindex an update owes the repository
+	// (Repositories.OwedReindex), queued in the patch's transaction.
+	reindex string
 }
 
 type configOp struct {
@@ -119,10 +119,10 @@ func applyPlan(ctx context.Context, d Deps, p *Patch, now time.Time, dryRun bool
 			if err := write(ctx, op.cfg); err != nil {
 				return fmt.Errorf("%s: %w", op.name, err)
 			}
-			if op.shouldReindex {
+			if op.reindex != "" {
 				// The runtime's queue polls the store, so the reindex runs
 				// whether or not a server applied the patch.
-				if err := d.Repositories.RequestReindex(ctx, op.cfg.Key, by, now); err != nil {
+				if err := d.Repositories.RequestReindex(ctx, op.reindex, op.cfg.Key, by, now); err != nil {
 					return fmt.Errorf("%s: queue its reindex: %w", op.name, err)
 				}
 			}
@@ -313,7 +313,7 @@ func planRepo(
 			return repoOp{}, false, err
 		}
 		same, err := sameJSON(cur, updated)
-		return repoOp{cfg: updated, shouldReindex: repos.OwesReindex(cur, updated)}, !same, err
+		return repoOp{cfg: updated, reindex: repos.OwedReindex(cur, updated)}, !same, err
 	}
 	fields := map[string]json.RawMessage{}
 	for k, v := range c.Fields {

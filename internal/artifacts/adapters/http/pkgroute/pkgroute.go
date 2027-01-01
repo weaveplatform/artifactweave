@@ -499,6 +499,14 @@ func RequestFrom(r *http.Request) Request {
 	return q
 }
 
+// CacheRequest is r reading a remote repository's cache alone, as a -cache
+// URL does, for a protocol that can answer without the file on a miss.
+func CacheRequest(r *http.Request) *http.Request {
+	q := RequestFrom(r)
+	q.CacheOnly = true
+	return r.WithContext(context.WithValue(r.Context(), requestKey{}, q))
+}
+
 // MemberRequest keeps the authenticated caller and route while resolving a
 // virtual repository request against one concrete member. Protocol handlers
 // still check both the virtual path and the member path before disclosure.
@@ -1303,12 +1311,24 @@ func (k *Kit) StoreNew(
 		Declared: declared, IfAbsent: true,
 	}, info)
 	switch {
+	case protectedFile(err):
+		return model.Item{}, k.o.ItemError(ctx, "deploy", err)
 	case errors.Is(err, item.ErrExists):
 		return model.Item{}, exists()
 	case err != nil:
 		return model.Item{}, k.o.ItemError(ctx, "deploy", err)
 	}
 	return it, nil
+}
+
+// protectedFile reports whether err refuses a write for a file a promotion
+// of a release bundle holds. A publish that never replaces a version meets
+// it as item.ErrExists too, and answers it first: the format's own "this
+// version exists" would send the publisher to delete a file that cannot
+// be deleted.
+func protectedFile(err error) bool {
+	var protected *artifactsapi.ProtectedError
+	return errors.As(err, &protected)
 }
 
 // Deploy answers a PUT whose body is the file to store at path, with the

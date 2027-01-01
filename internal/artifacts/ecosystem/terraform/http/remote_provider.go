@@ -202,6 +202,40 @@ type providerBundle struct {
 	results  []source.Result
 	paths    []string
 	h1       string
+	// isDeferred says the archive was not read: it is not in the cache, and
+	// the signed download reads and checks it. results holds the identity
+	// of the metadata's read in its place.
+	isDeferred bool
+}
+
+// archiveDigest is the SHA-256 a signed URL holds the archive to. That of a
+// deferred archive is the one its verified SHA256SUMS gives; a raw mirror
+// gives none, and its listed hashes, which the URL pins with the document's
+// digest, are checked instead.
+func (b providerBundle) archiveDigest() string {
+	if b.isDeferred {
+		return strings.ToLower(b.metadata.Shasum)
+	}
+	return moduleDigest(b.results[b.resultIndex(0)])
+}
+
+// readArchive reads a bundle's archive. Under isCachedOnly an archive the
+// cache does not hold is left to the client's download, and deferred says
+// so: fetching every platform's archive to hash it would hold one document
+// for as long as they all take. A repository that may not ask its upstream
+// has no later download to leave it to.
+func (h handler) readArchive(r *http.Request, q providerOp, resource source.Resource, metadata source.Result) (result source.Result, deferred bool, err error) {
+	c := pkgroute.RequestFrom(r)
+	if !q.isCachedOnly || c.CacheOnly || c.Repo.Offline != nil && *c.Repo.Offline {
+		result, err = h.k.Read(r, resource)
+		return result, false, err //nolint:wrapcheck // the caller names the file
+	}
+	result, err = h.k.Read(pkgroute.CacheRequest(r), resource)
+	var answer *apierror.Error
+	if errors.Is(err, kernel.ErrNotFound) || errors.As(err, &answer) && answer.Status == http.StatusNotFound {
+		return source.Result{Identity: metadata.Identity}, true, nil
+	}
+	return result, false, err //nolint:wrapcheck // the caller names the file
 }
 
 // disclosed is each file of the bundle, covered by its own read.
@@ -297,7 +331,13 @@ func (h handler) providerBundle(
 		} else {
 			resource.Mutable = true
 		}
-		result, err := h.k.Read(r, resource)
+		var result source.Result
+		var err error
+		if index == 0 {
+			result, b.isDeferred, err = h.readArchive(r, q, resource, b.results[0])
+		} else {
+			result, err = h.k.Read(r, resource)
+		}
 		stages := []string{
 			"archive could not be retrieved or validated; check its SHA-256, ZIP contents and allowed destination",
 			"checksum document could not be retrieved or validated; check its archive entry, SHA-256 and allowed destination",
@@ -385,34 +425,40 @@ func (h handler) providerBundle(
 		return b, err
 	}
 	b.results = append(b.results, artifact)
-	if q.isMirror {
-		var reader io.ReadSeeker
-		var size int64
-		if artifact.Item != nil {
-			opened, info, e := h.k.Blobs().Open(r.Context(), artifact.Item.Actual.SHA256)
-			if e != nil {
-				return b, fmt.Errorf("terraform provider archive: %w", e)
-			}
-			defer opened.Close()
-			reader, size = opened, info.Size
-		} else {
-			var ok bool
-			reader, ok = artifact.Stream.Body.(io.ReadSeeker)
-			if !ok {
-				return b, remoteProviderError("archive cannot be verified")
-			}
-			size = artifact.Stream.Size
-		}
-		hash, ok, e := tf.H1(&archiveReaderAt{ctx: r.Context(), r: archive.ReaderAt(reader)}, size)
-		if e != nil || !ok {
-			return b, remoteProviderError("archive content hash cannot be verified")
-		}
-		b.h1 = hash
-		if _, e = reader.Seek(0, io.SeekStart); e != nil {
-			return b, fmt.Errorf("terraform provider rewind: %w", e)
-		}
+	if q.isMirror && !b.isDeferred {
+		b.h1, err = h.readArchiveH1(r, artifact)
 	}
-	return b, nil
+	return b, err
+}
+
+// readArchiveH1 is the h1 hash of an archive that was read, whose body it leaves
+// at its start.
+func (h handler) readArchiveH1(r *http.Request, artifact source.Result) (string, error) {
+	var reader io.ReadSeeker
+	var size int64
+	if artifact.Item != nil {
+		opened, info, err := h.k.Blobs().Open(r.Context(), artifact.Item.Actual.SHA256)
+		if err != nil {
+			return "", fmt.Errorf("terraform provider archive: %w", err)
+		}
+		defer opened.Close()
+		reader, size = opened, info.Size
+	} else {
+		var ok bool
+		reader, ok = artifact.Stream.Body.(io.ReadSeeker)
+		if !ok {
+			return "", remoteProviderError("archive cannot be verified")
+		}
+		size = artifact.Stream.Size
+	}
+	hash, ok, err := tf.H1(&archiveReaderAt{ctx: r.Context(), r: archive.ReaderAt(reader)}, size)
+	if err != nil || !ok {
+		return "", remoteProviderError("archive content hash cannot be verified")
+	}
+	if _, err = reader.Seek(0, io.SeekStart); err != nil {
+		return "", fmt.Errorf("terraform provider rewind: %w", err)
+	}
+	return hash, nil
 }
 
 func (h handler) remoteProvider(w http.ResponseWriter, r *http.Request, q providerOp) {

@@ -10,6 +10,7 @@ import (
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/notifications/core/delivery"
 	"github.com/weaveplatform/artifactweave/internal/notifications/core/delivery/deliverytest"
+	"github.com/weaveplatform/artifactweave/internal/notifications/core/model"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	relapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 )
@@ -83,6 +84,21 @@ func producerEvents(t *testing.T) map[string]struct {
 		"artifactory-release-bundle": {relapi.ArtifactoryBundleReceived, raw(t, relapi.ArtifactoryBundleEvent{
 			Bundle: bundle(), TrackerID: 7, Source: "jfrt@src",
 		})},
+		"release-bundle-v2": {relapi.ReleaseBundleV2Started, raw(t, relapi.BundleV2Event{
+			RepositoryKey: "release-bundles-v2", Name: "app", ReleaseVersion: "1.0.0", Created: at, CreatedBy: "alice",
+		})},
+		"release-bundle-v2-failed": {relapi.ReleaseBundleV2Failed, raw(t, relapi.BundleV2Event{
+			RepositoryKey: "proj-release-bundles-v2", Name: "app", ReleaseVersion: "1.0.0", ProjectKey: "proj", Created: at,
+			CreatedBy: "alice", Draft: true, Message: "not found: none.txt",
+		})},
+		"release-bundle-v2-promotion": {relapi.ReleaseBundleV2PromotionStarted, raw(t, relapi.BundleV2Event{
+			RepositoryKey: "release-bundles-v2", Name: "app", ReleaseVersion: "1.0.0", Created: at.Add(91 * time.Millisecond), Stage: "DEV",
+			CreatedBy: "alice",
+		})},
+		"release-bundle-v2-promotion-failed": {relapi.ReleaseBundleV2PromotionFailed, raw(t, relapi.BundleV2Event{
+			RepositoryKey: "proj-release-bundles-v2", Name: "app", ReleaseVersion: "1.0.0", ProjectKey: "proj", Created: at, Stage: "DEV",
+			CreatedBy: "alice", Message: "already exists",
+		})},
 		"user": {accessapi.UserLocked, raw(t, accessapi.UserLockedEvent{
 			User: "bob", Account: &accessapi.EventUser{
 				Email: "bob@example.com", Groups: []string{"readers"}, Realm: "internal", Status: "locked",
@@ -145,6 +161,15 @@ func TestUnitDeliveryFactsValues(t *testing.T) {
 		"distribution": `{"release_bundle_name":"b","release_bundle_version":"1.0","release_bundle_size":0,` +
 			`"edge_node_info_list":[{"edge_node_name":"edge-eu","edge_node_address":"jfrt@edge"}],"status_message":"In progress","transaction_id":7}`,
 		"destination": `{"release_bundle_name":"b","release_bundle_version":"1.0","status_message":"Release bundle received!"}`,
+		"release-bundle-v2": `{"repository_key":"release-bundles-v2","release_bundle_name":"app","release_bundle_version":"1.0.0",` +
+			`"created":"2026-12-17T10:00:00.000Z","created_by":"alice","project_key":"default","draft":false}`,
+		"release-bundle-v2-failed": `{"repository_key":"proj-release-bundles-v2","release_bundle_name":"app","release_bundle_version":"1.0.0",` +
+			`"created":"2026-12-17T10:00:00.000Z","created_by":"alice","project_key":"proj","draft":true,"message":"not found: none.txt"}`,
+		"release-bundle-v2-promotion": `{"repository_key":"release-bundles-v2","release_bundle_name":"app","release_bundle_version":"1.0.0",` +
+			`"environment":"DEV","created":"2026-12-17T10:00:00.091Z","created_millis":1797501600091,"created_by":"alice","project_key":"default"}`,
+		"release-bundle-v2-promotion-failed": `{"repository_key":"proj-release-bundles-v2","release_bundle_name":"app","release_bundle_version":"1.0.0",` +
+			`"environment":"DEV","created":"2026-12-17T10:00:00.000Z","created_millis":1797501600000,"created_by":"alice","project_key":"proj",` +
+			`"message":"already exists"}`,
 		"user": `{"admin":false,"disable_ui_access":false,"email":"bob@example.com","groups":["readers"],"internal_password_disabled":false,` +
 			`"last_logged_in":"2026-12-17T10:00:00Z","profile_updatable":true,"realm":"internal","status":"locked","username":"bob"}`,
 	} {
@@ -173,8 +198,10 @@ func TestUnitDeliveryFactsSkipsWhatNoWebhookSends(t *testing.T) {
 			t.Errorf("%s: ok %v, err %v", name, ok, err)
 		}
 	}
-	if _, _, err := delivery.FactsOf(artapi.ArtifactDeployed, []byte(`{`), at); err == nil {
-		t.Error("an unreadable payload decoded")
+	for _, topic := range []string{artapi.ArtifactDeployed, relapi.ReleaseBundleV2Failed} {
+		if _, _, err := delivery.FactsOf(topic, []byte(`{`), at); err == nil {
+			t.Errorf("an unreadable payload of %s decoded", topic)
+		}
 	}
 	if len(delivery.Topics()) < 30 {
 		t.Errorf("only %d topics", len(delivery.Topics()))
@@ -213,5 +240,46 @@ func TestUnitDeliveryDestinationStatusMessages(t *testing.T) {
 	f, _, _ := delivery.FactsOf(relapi.DestinationDeleteFailed, raw(t, relapi.DestinationEvent{Bundle: bundle(), Error: "edge refused"}), at)
 	if !strings.Contains(string(f.Data), "edge refused") {
 		t.Errorf("failure message %s", f.Data)
+	}
+}
+
+// TestUnitReleaseBundleV2Facts: what an event of a version or a promotion
+// is matched and reported by, in UTC whatever zone the producer wrote.
+func TestUnitReleaseBundleV2Facts(t *testing.T) {
+	e := relapi.BundleV2Event{
+		EventMetadata: relapi.EventMetadata{Version: relapi.EventVersion, Actor: user},
+		RepositoryKey: "proj-release-bundles-v2", Name: "app", ReleaseVersion: "1.0.0", ProjectKey: "proj",
+		Created: at.In(time.FixedZone("x", 3600)),
+	}
+	for topic, stage := range map[string]string{
+		relapi.ReleaseBundleV2Completed: "", relapi.ReleaseBundleV2PromotionFailed: "DEV",
+	} {
+		e.Stage = stage
+		f, ok, err := delivery.FactsOf(topic, raw(t, e), at)
+		if err != nil || !ok {
+			t.Fatalf("%s: %v, %v", topic, ok, err)
+		}
+		if f.BundleRepository != e.RepositoryKey || f.BundleName != "app" || f.ProjectKey != "proj" || f.Stage != stage || f.Actor != user ||
+			!strings.Contains(string(f.Data), `"created":"2026-12-17T10:00:00.000Z"`) {
+			t.Errorf("%s: %+v with %s", topic, f, f.Data)
+		}
+	}
+}
+
+// TestUnitSampleReleaseBundleV2: a test delivery of the two domains has the
+// documented shape.
+func TestUnitSampleReleaseBundleV2(t *testing.T) {
+	for domain, event := range map[model.WebhookDomain]string{
+		model.DomainReleaseBundleV2:          "release_bundle_v2_started",
+		model.DomainReleaseBundleV2Promotion: "release_bundle_v2_promotion_started",
+	} {
+		fx, err := deliverytest.For(string(domain), event)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := model.WebhookSubscription{Domain: domain, EventTypes: []string{event}}
+		if err := deliverytest.Shape(fx.Payload, origin.Body("sub", delivery.Sample(w, user))); err != nil {
+			t.Errorf("%s: %v", domain, err)
+		}
 	}
 }

@@ -55,12 +55,12 @@ var _ virtual.Merger[[]ModuleVersion[struct{}]] = ModuleMerger[struct{}]{}
 // format boundary, never in the generic member walk.
 type ProviderVersion[T any] = ModuleVersion[T]
 
-// ProviderMerger keeps the first eligible whole version record in effective
-// member order. Exact platform downloads resolve independently of this list.
-// [I] Public 7.x sources do not settle duplicate provider ownership (#216).
+// ProviderMerger keeps the first eligible version record in effective member
+// order, which gives a version its protocols; the format adds the platforms
+// later members hold (captured on JFrog 7.184.0).
 type ProviderMerger[T any] struct{}
 
-// Merge returns the sorted union without combining platforms from later owners.
+// Merge returns the sorted union of the members' versions.
 func (ProviderMerger[T]) Merge(ctx context.Context, parts []virtual.Part[[]ProviderVersion[T]]) ([]ProviderVersion[T], error) {
 	return (ModuleMerger[T]{}).Merge(ctx, parts)
 }

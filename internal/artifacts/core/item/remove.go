@@ -32,7 +32,17 @@ func (s *Service) removeFiles(ctx context.Context, c repo.Config, paths []string
 			// hides evidence and removes none (P23 ruling R16); in a local
 			// repository it is a deletion like a client's.
 			cached := c.Class == repo.Remote
-			_, err := s.Delete(ctx, Target{Repo: c, Cached: cached, Path: p, KeepEvidence: cached}, by)
+			// A promoted file is left, and the cleanup goes on: asked
+			// here and not left to Delete, whose refusal would undo the
+			// whole cleanup and fail the deploy that caused it.
+			refusal, err := s.protectedFile(ctx, c.Key, cached, p)
+			if err != nil {
+				return err
+			}
+			if refusal != nil {
+				continue
+			}
+			_, err = s.Delete(ctx, Target{Repo: c, Cached: cached, Path: p, KeepEvidence: cached}, by)
 			switch {
 			case errors.Is(err, kernel.ErrNotFound):
 				continue

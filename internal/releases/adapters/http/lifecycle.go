@@ -7,6 +7,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev2"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/lifecycle"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 )
 
@@ -36,6 +37,9 @@ type LifecycleAPI struct {
 	// Bundles creates and reads versions; nil without the ports a create
 	// needs, and then its operations answer 501.
 	Bundles *bundlev2.Service
+	// Promotions promotes versions and reads their promotions; nil without
+	// the ports a promotion needs, and then its operations answer 501.
+	Promotions *lifecycle.Service
 }
 
 // scope resolves the two query parameters every Lifecycle operation takes

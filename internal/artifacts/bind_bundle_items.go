@@ -50,6 +50,22 @@ func (b bundleItems) Properties(ctx context.Context, repository, path string) (m
 	return props, err //nolint:wrapcheck // the item service names the item
 }
 
+func (b bundleItems) SHA256(ctx context.Context, repository, path string) (string, error) {
+	c, err := b.store.Repos().Get(ctx, repository)
+	if err != nil {
+		return "", fmt.Errorf("bundle repository %s: %w", repository, err)
+	}
+	return b.items.BundleSHA256(ctx, c, path) //nolint:wrapcheck // the item service names the item
+}
+
+func (b bundleItems) SetProperties(ctx context.Context, repository, path string, properties map[string][]string) error {
+	c, err := b.store.Repos().Get(ctx, repository)
+	if err != nil {
+		return fmt.Errorf("bundle repository %s: %w", repository, err)
+	}
+	return b.items.SetBundleProperties(ctx, c, path, properties) //nolint:wrapcheck // the item service names the item
+}
+
 func (b bundleItems) Delete(ctx context.Context, repository, path string) error {
 	c, err := b.store.Repos().Get(ctx, repository)
 	if err != nil {
@@ -85,9 +101,10 @@ func (b bundleItems) PruneFolder(ctx context.Context, repository, path string) e
 
 // BundleItemsOver returns BundleItems over items for a caller that builds
 // no module: `artifactweave instance clone` releases the content an
-// unfinished received distribution job held through it. items needs only
-// the store for Release; the other methods need what the module gives its
-// own item service.
+// unfinished received distribution job held through it, and config apply
+// that of the deleted release bundles of a storing repository it deletes.
+// items needs only the store for Release; the other methods need what the
+// module gives its own item service.
 func BundleItemsOver(st Store, items *item.Service) artifactsapi.BundleItems {
 	return bundleItems{store: st, items: items}
 }

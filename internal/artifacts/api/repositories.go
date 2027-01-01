@@ -103,9 +103,8 @@ type Repositories interface {
 	// configuration fails; ErrChanged, wrapped, refuses a delete whose
 	// content changed under it.
 	Remove(ctx context.Context, key, by string) (int64, bool, error)
-	// RequestReindex queues a reindex of the repository key on the
-	// persistent work queue (format.KindReindex in artifacts/core/format),
-	// due at at, with by recorded as who asked for it: the payload is
+	// RequestReindex queues the reindex OwedReindex named as kind, of the
+	// repository key, on the persistent work queue, due at at, with by recorded as who asked for it: the payload is
 	// {"by":"<by>"}, or {} when by is empty, byte for byte what the
 	// configuration descriptor has always queued. Inside a transaction that
 	// ctx carries, the request commits or rolls back with it. Requests made
@@ -113,7 +112,7 @@ type Repositories interface {
 	// queue's workers poll the store, so the reindex runs whichever process
 	// asked for it. Errors are the queue's: kernel.ErrInvalid for an empty or
 	// overlong key.
-	RequestReindex(ctx context.Context, key, by string, at time.Time) error
+	RequestReindex(ctx context.Context, kind, key, by string, at time.Time) error
 	// Protected reports whether key names a repository that cannot be
 	// deleted, compared without regard to case: a blank key, Artifactory's
 	// trash can (auto-trashcan) and support bundle (jfrog-support-bundle)
@@ -152,17 +151,19 @@ type Repositories interface {
 	// is wrapped as "repos: key pair <name>: %w".
 	CheckKeypairs(ctx context.Context, c repo.Config) error
 	// CheckEnvironments applies Artifactory's rule for a repository's
-	// environments (decision 0013) to c in place. Outside a project they are
-	// cleared, so none are stored. In a project an empty list becomes DEV,
-	// and every entry must be DEV, PROD, a global environment or one of the
-	// project's own, named "<projectKey>-<name>"; names compare without
+	// environments (decision 0013) to c in place. Every entry must be DEV,
+	// PROD or a global environment, and in a project it may also be one of
+	// the project's own, named "<projectKey>-<name>". In a project an empty
+	// list becomes DEV; outside one it stores none. Names compare without
 	// regard to case and are rewritten in the environment's own spelling,
-	// once each. It reads the environment names through access with ctx, and
+	// once each. When c takes the stored repository of its key out of its
+	// project, the environments it had that are not global are dropped
+	// first. It reads the environment names through access with ctx, and
 	// an unknown project is refused with a 400 apierror before binding.
-	// An unknown name answers a 400 apierror "Environment
-	// '<name>' does not exist"; an error reading the names is wrapped as
-	// "repos: global environments: %w" or "repos: environments of project
-	// <key>: %w".
+	// An unknown name answers a 400 apierror "Undefined environment
+	// '<name>' in the project '<key>'", the key being "default" outside a
+	// project; an error reading the names is wrapped as "repos: global
+	// environments: %w" or "repos: environments of project <key>: %w".
 	CheckEnvironments(ctx context.Context, c *repo.Config) error
 	// Merge merges an update body, patch, into stored with Artifactory's
 	// rules and returns the result, validated (repo.ValidateStored and
@@ -177,9 +178,11 @@ type Repositories interface {
 	// consumes patch, so a caller that needs it afterwards passes a copy. A
 	// refusal is a 400 apierror with Artifactory's message.
 	Merge(stored repo.Config, patch map[string]json.RawMessage) (repo.Config, error)
-	// OwesReindex reports whether an update of stored to updated owes the
-	// repository a reindex (RequestReindex): one that gives a Terraform
-	// repository the terraformType it lacked, so the files stored before
-	// are indexed as that type says (decision 0040).
-	OwesReindex(stored, updated repo.Config) bool
+	// OwedReindex is the kind of reindex an update of stored to updated owes
+	// the repository (RequestReindex), "" for none: one that gives a
+	// Terraform repository the terraformType it lacked, so the files stored
+	// before are indexed as that type says (decision 0040), or one whose
+	// stored index depends on the setting changed: an npm primary key pair,
+	// or an Alpine repository's patterns, which owe its index alone.
+	OwedReindex(stored, updated repo.Config) string
 }

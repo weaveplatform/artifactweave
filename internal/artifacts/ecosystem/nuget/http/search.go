@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
@@ -136,6 +135,7 @@ func (h handler) eachPackage(
 ) error {
 	key := pkgroute.RequestFrom(r).Repo.Key
 	q := port.NuGetSearch{RepoKey: key, Terms: s.terms, Prefix: s.prefix}
+	patterns := requestPatterns(r)
 	at := kernel.Page{Limit: listPage}
 	for {
 		found, next, err := h.k.DB().Packages().SearchNuGet(r.Context(), q, at)
@@ -146,7 +146,7 @@ func (h handler) eachPackage(
 			if s.exact && c.Package.Name != s.prefix {
 				return nil
 			}
-			p, ok, err := h.visible(r, c.Package, c.Versions)
+			p, ok, err := h.visible(r, patterns, c.Package, c.Versions)
 			if err != nil {
 				return err
 			}
@@ -194,6 +194,7 @@ func (h handler) pageAll(
 	if err != nil {
 		return 0, fmt.Errorf("nuget: packages of %s: %w", shown.RepoKey, err)
 	}
+	patterns := requestPatterns(r)
 	for offset, left := at.skip, at.take; left > 0; {
 		n := min(left, listPage)
 		found, read, err := port.CandidatesAt(ctx, st, shown, offset, n)
@@ -201,7 +202,7 @@ func (h handler) pageAll(
 			return 0, fmt.Errorf("nuget: packages of %s: %w", shown.RepoKey, err)
 		}
 		for _, c := range found {
-			p, ok, err := h.visible(r, c.Package, c.Versions)
+			p, ok, err := h.visible(r, patterns, c.Package, c.Versions)
 			if err != nil {
 				return 0, err
 			}
@@ -294,7 +295,7 @@ func (h handler) search(w http.ResponseWriter, r *http.Request) {
 	}
 	u := urlsOf(r, hv)
 	answer := searchAnswer{Data: []searchResult{}}
-	if len(q.terms) == 0 && q.packageType == "" && h.k.CanAll(r, "", api.ActionRead) {
+	if len(q.terms) == 0 && q.packageType == "" && h.seesAll(r) {
 		total, err := h.pageAll(r, "", f, at, func(p pkg) error {
 			res, err := h.result(r, u, p)
 			if err == nil {
@@ -430,7 +431,7 @@ func (h handler) autocomplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	prefix := strings.ToLower(params.Get("q"))
-	if h.k.CanAll(r, "", api.ActionRead) {
+	if h.seesAll(r) {
 		total, err := h.pageAll(r, prefix, f, at, func(p pkg) error {
 			answer.Data = append(answer.Data, p.newest().meta.ID)
 			return nil

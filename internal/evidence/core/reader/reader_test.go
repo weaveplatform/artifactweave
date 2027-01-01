@@ -536,8 +536,11 @@ func TestUnitReaderNamesSubjectsReadByID(t *testing.T) {
 			SHA256: digestOf("org/app/1.0/app-1.0.jar"), Name: "as stored", Version: "9",
 		},
 	})
+	w.repos.classes["release-bundles-v2"] = "federated"
+	w.add("bundle", 7, evidenceapi.SubjectReleaseBundle, "release-bundles-v2", "rb/2.0/release-bundle.json.evd")
 	for id, want := range map[string][2]string{
-		"build": {"team/app", "1.0-rc-1"}, "no-document": {"", ""}, "one": {"org:app", "1.0"},
+		"bundle": {"rb", "2.0"},
+		"build":  {"team/app", "1.0-rc-1"}, "no-document": {"", ""}, "one": {"org:app", "1.0"},
 		"shared": {"", ""}, "loose": {"", ""}, "stored": {"as stored", "9"},
 	} {
 		e, err := w.r.ByID(admin(), id, false)
@@ -546,8 +549,18 @@ func TestUnitReaderNamesSubjectsReadByID(t *testing.T) {
 		}
 	}
 	rows, _, err := w.r.Search(admin(), evidenceapi.Query{}, kernel.Page{})
-	if err != nil || len(rows) != 6 {
+	if err != nil || len(rows) != 7 {
 		t.Fatalf("Search = %d matches, %v", len(rows), err)
+	}
+	// Read on the bundle as a local repository's is what shows the record,
+	// though the storing repository is a federated one here.
+	keeper := accessapi.WithCaller(context.Background(), kernel.Principal{Name: "kim"}, &accessapitest.Decider{
+		AllowsFunc: func(rt accessapi.ResourceType, target accessapi.Repo, _ string, _ accessapi.Actions) bool {
+			return rt == accessapi.ResourceReleaseBundle && target.Class == "local"
+		},
+	})
+	if got, _, err := w.r.Search(keeper, evidenceapi.Query{}, kernel.Page{}); err != nil || !slices.Equal(ids(got), []string{"bundle"}) {
+		t.Errorf("with Read on release bundles alone Search = %v, %v; want the bundle's", ids(got), err)
 	}
 	for _, m := range rows {
 		if s := m.Evidence.Subject; m.Evidence.ID != "stored" && (s.Name != "" || s.Version != "") {

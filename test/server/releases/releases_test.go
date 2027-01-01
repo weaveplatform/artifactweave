@@ -2,6 +2,7 @@ package releases_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -41,6 +42,9 @@ const (
 	storing = "release-bundles-v2"
 	// instanceID is the statement's serviceId in this world.
 	instanceID = "jfrt@test-world"
+	// platformURL is the configured base URL, which a promotion's evidence
+	// names.
+	platformURL = "https://platform.example.com"
 )
 
 // world is the production router over one store and a blob store, with a
@@ -59,9 +63,13 @@ type world struct {
 	h         http.Handler
 	blobs     blob.Store
 	queue     *work.Queue
+	auth      *authn.Authenticator
 	access    accessapi.API
 	artifacts artifactsapi.API
-	module    *releases.Module
+	// art is the artifacts module behind artifacts, for a test that runs
+	// the derived work of a format.
+	art    *artifacts.Module
+	module *releases.Module
 	// clock is the time the module deletes and purges at. It stands still
 	// unless a test moves it, so a deletion's time is the test's.
 	clock time.Time
@@ -80,7 +88,8 @@ func worldDeps(w *world) releases.Deps {
 		Repositories:       w.artifacts.Repositories,
 		StoragePolicies:    w.artifacts.StoragePolicies,
 		Work:               w.queue, InstanceID: instanceID,
-		Now: w.now,
+		BaseURL: func(context.Context) string { return platformURL },
+		Now:     w.now,
 	}
 }
 
@@ -110,7 +119,7 @@ func newWorld(t *testing.T, st harness.Store, tune ...func(*releases.Deps)) *wor
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &world{t: t, store: st, blobs: blobs, clock: time.Date(2027, 1, 10, 9, 0, 0, 0, time.UTC)}
+	w := &world{t: t, store: st, blobs: blobs, auth: auth, clock: time.Date(2027, 1, 10, 9, 0, 0, 0, time.UTC)}
 	var ok bool
 	if w.rel, ok = st.(releases.Store); !ok {
 		t.Fatal("the composite store is not the releases module's")
@@ -134,7 +143,7 @@ func newWorld(t *testing.T, st harness.Store, tune ...func(*releases.Deps)) *wor
 		t.Fatal(err)
 	}
 	t.Cleanup(art.Close)
-	w.artifacts = art.API()
+	w.art, w.artifacts = art, art.API()
 	deps := worldDeps(w)
 	for _, f := range tune {
 		f(&deps)
@@ -147,6 +156,12 @@ func newWorld(t *testing.T, st harness.Store, tune ...func(*releases.Deps)) *wor
 		t.Fatal(err)
 	}
 	w.module = module
+	// As the server does once both modules exist: the artifacts module's
+	// own item services ask which files a promotion holds, and the
+	// router's ask through Releases.
+	if p := module.Protector(); p != nil {
+		art.RegisterProtector(p)
+	}
 	w.h = harness.Router(harness.Config{Store: st, Blobs: blobs, Auth: auth, Tokens: tokens, Releases: module})
 
 	const all = "**"

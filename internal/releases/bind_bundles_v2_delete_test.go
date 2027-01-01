@@ -9,12 +9,20 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev2"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
+
+// inBeta is a repository port whose every repository belongs to beta.
+type inBeta struct{ artifactsapi.Repositories }
+
+func (inBeta) Get(_ context.Context, key string) (repo.Config, error) {
+	return repo.Config{Key: key, ProjectKey: "beta"}, nil
+}
 
 // twoWeeks is a storage policy port that answers a retention of 14 days.
 type twoWeeks struct{ artifactsapi.StoragePolicies }
@@ -27,7 +35,8 @@ func (twoWeeks) Current(context.Context) (artifactsapi.StoragePolicy, error) {
 // delete that is not waited for, and the hourly purge with its one queued
 // item only when the module can read the retention; a pass of the purge
 // queues the next. The repository lifecycle forgets the records of a
-// storing repository and touches nothing for any other key.
+// storing repository, gives its versions the project it has now and touches
+// nothing for any other key.
 func TestUnitBundlesV2DeleteBinding(t *testing.T) {
 	ctx := t.Context()
 	db := inmem.New()
@@ -144,11 +153,28 @@ func TestUnitBundlesV2DeleteBinding(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// A refresh gives the versions the repository's project, and changes
+	// nothing in a module that reads no repositories.
 	if err := lifecycle.RefreshRepository(ctx, model.DefaultRepository); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Versions().Get(ctx, old); err != nil {
-		t.Fatalf("another repository's reset, or a refresh, removed the version: %v", err)
+	if v, err := db.Versions().Get(ctx, old); err != nil || v.ProjectKey != "" {
+		t.Fatalf("after another repository's reset, and a refresh, the version is in %q, %v", v.ProjectKey, err)
+	}
+	deps.Repositories = inBeta{}
+	moving, err := New(ctx, deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"libs-local", model.DefaultRepository} {
+		if err := moving.RepositoryLifecycle().RefreshRepository(ctx, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for k, project := range map[model.VersionKey]string{old: "beta", other: ""} {
+		if v, err := db.Versions().Get(ctx, k); err != nil || v.ProjectKey != project {
+			t.Fatalf("after the refresh %s is in %q, %v; want %q", k, v.ProjectKey, err, project)
+		}
 	}
 	if err := lifecycle.ResetRepository(ctx, model.DefaultRepository); err != nil {
 		t.Fatal(err)

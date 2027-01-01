@@ -54,7 +54,8 @@
 //
 // # Status
 //
-// Implemented P23: Operation, Authority and Resource (FND-02, #2762).
+// Implemented P23: Operation, Authority and Resource (FND-02, #2762). P24
+// PRO-03 (#2847): evidence about a release bundle needs rights on the bundle.
 //
 // # Testing
 //

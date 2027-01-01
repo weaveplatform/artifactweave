@@ -19274,7 +19274,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/getartifactoryapplicationmetrics.md
   /api/v1/migrations/npm/repositories/{repoKey}/migrate:
     post:
-      description: 'Starts converting a local npm repository to strict layout. Every npm local repository here already behaves as one with "Enforce strict layout" on, so the conversion only moves tarballs: each .tgz that is stored but not indexed because it sits off its canonical path is moved to the canonical path its package.json gives, with its properties, and indexed there. A tarball without a readable package.json is left where it is, and so is one whose canonical path already holds the same content, which needs no move. A tarball whose canonical path holds anything else, or whose move the repository refuses, as its release and snapshot handling may, is left where it is too, and the conversion fails naming it, after moving every other tarball; the queue retries a failed conversion and parks it once its retries run out, for resume to queue again. The conversion is queued on the persistent work queue under the repository''s key and runs in the background: asking again while one is pending joins it, and running it again after it finished changes nothing. Needs the Manage permission on the repository. Only npm local repositories convert; any other repository is rejected with 400. Answers 202 with no body.'
+      description: 'Starts converting a local npm repository to strict layout. Every npm local repository here already behaves as one with "Enforce strict layout" on, so the conversion only moves tarballs: each .tgz that is stored but not indexed because it sits off its canonical path is moved to the canonical path its package.json gives, with its properties, and indexed there. A tarball without a readable package.json is left where it is, and so is one whose canonical path already holds the same content, which needs no move. A tarball whose canonical path holds anything else, or whose move the repository refuses, as its include and exclude patterns may, is left where it is too, and the conversion fails naming it, after moving every other tarball; the queue retries a failed conversion and parks it once its retries run out, for resume to queue again. The conversion is queued on the persistent work queue under the repository''s key and runs in the background: asking again while one is pending joins it, and running it again after it finished changes nothing. Needs the Manage permission on the repository. Only npm local repositories convert; any other repository is rejected with 400. Answers 202 with no body.'
       operationId: migrateNpmRepositoryToStrictLayout
       parameters:
         - description: Required path parameter. Key of the repository to act on. The repository's package type must match this operation's ecosystem; a mismatch is rejected with 400.
@@ -27559,7 +27559,7 @@ components:
           description: Optional within this object. Stored only. The terraformbackend package type, which seals states while it is true, is local only. The v1 read gives true whatever was sent, as 7.x's read model of a federated repository holds it; the v2 read leaves it out.
           type: boolean
         environments:
-          description: Optional within this object. Environments the repository belongs to, for example DEV or PROD. Mandatory when projectKey is set; a repository may belong to several environments. An administrator's read lists none as an empty array rather than leaving the field out.
+          description: Optional within this object. Environments the repository belongs to, for example DEV or PROD. A repository of a project may name the global environments and the project's own, and gets DEV when it names none. A repository of no project may name the global environments only, and has none when it names none (decision 0013). A repository may belong to several environments. An administrator's read lists none as an empty array rather than leaving the field out.
           items:
             description: Optional within this object. An environment name.
             type: string
@@ -28649,7 +28649,7 @@ components:
           description: Optional within this object. For a terraformbackend repository, whether each Terraform state written while it is true is sealed under the master key before it is stored; a change applies to later writes at once, and queued work then seals or opens the states already stored. The item download serves a sealed state as stored. Defaults to true on a local repository of any package type. The v1 read gives a terraformbackend repository what it set and any other true whatever was sent; the v2 read leaves it out but for a terraformbackend repository.
           type: boolean
         environments:
-          description: Optional within this object. Environments the repository belongs to, for example DEV or PROD. Mandatory when projectKey is set; a repository may belong to several environments. An administrator's read lists none as an empty array rather than leaving the field out.
+          description: Optional within this object. Environments the repository belongs to, for example DEV or PROD. A repository of a project may name the global environments and the project's own, and gets DEV when it names none. A repository of no project may name the global environments only, and has none when it names none (decision 0013). A repository may belong to several environments. An administrator's read lists none as an empty array rather than leaving the field out.
           items:
             description: Optional within this object. An environment name.
             type: string
@@ -30548,7 +30548,7 @@ components:
           description: Optional within this object. A legacy package type flag, not stored. A create that sends no packageType takes the type of the first such flag sent true, in the order NuGet, Gems, npm, Bower, CocoaPods, Debian, Distribution, PyPI, Puppet, Docker, Vagrant, GitLFS, Composer, Conan, Chef, else generic. The v1 read gives it true for a vagrant repository and false for any other, whatever was sent; the v2 read and the configurations list leave it out.
           type: boolean
         environments:
-          description: Optional within this object. Environments the repository belongs to, for example DEV or PROD. Mandatory when projectKey is set; a repository may belong to several environments. An administrator's read lists none as an empty array rather than leaving the field out.
+          description: Optional within this object. Environments the repository belongs to, for example DEV or PROD. A repository of a project may name the global environments and the project's own, and gets DEV when it names none. A repository of no project may name the global environments only, and has none when it names none (decision 0013). A repository may belong to several environments. An administrator's read lists none as an empty array rather than leaving the field out.
           items:
             description: Optional within this object. An environment name.
             type: string
@@ -32558,7 +32558,7 @@ components:
           description: Optional within this object. A legacy package type flag, not stored. A create that sends no packageType takes the type of the first such flag sent true, in the order NuGet, Gems, npm, Bower, CocoaPods, Debian, Distribution, PyPI, Puppet, Docker, Vagrant, GitLFS, Composer, Conan, Chef, else generic. The v1 read gives it true for a vagrant repository and false for any other, whatever was sent; the v2 read and the configurations list leave it out.
           type: boolean
         environments:
-          description: Optional within this object. Environments the repository belongs to, for example DEV or PROD. Mandatory when projectKey is set; a repository may belong to several environments. An administrator's read lists none as an empty array rather than leaving the field out.
+          description: Optional within this object. Environments the repository belongs to, for example DEV or PROD. A repository of a project may name the global environments and the project's own, and gets DEV when it names none. A repository of no project may name the global environments only, and has none when it names none (decision 0013). A repository may belong to several environments. An administrator's read lists none as an empty array rather than leaving the field out.
           items:
             description: Optional within this object. An environment name.
             type: string

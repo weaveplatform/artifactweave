@@ -167,16 +167,20 @@ func TestAccMavenDownloadsResolveVersions(t *testing.T) {
 	)
 }
 
-// A version token resolves to the newest release the repository's patterns
-// accept, as JFrog says an excluded artifact is not resolved from the
-// repository ([I], #216); with every release excluded the token's own path
-// is looked up and not found.
-func TestAccMavenTokensSkipExcludedReleases(t *testing.T) {
+// A version token names the newest release though the repository's patterns
+// exclude it, and the download is refused: an older release never stands in
+// for it (captured on JFrog 7.184.0).
+func TestAccMavenTokensRefuseExcludedReleases(t *testing.T) {
 	w := newItemWorld(t, false)
 	ctx := context.Background()
 	c := *repo.Defaults(&repo.Config{Key: "mvn-local", Class: repo.Local, PackageType: repo.Maven})
-	if err := w.db.Repos().Create(ctx, c); err != nil {
-		t.Fatal(err)
+	v := *repo.Defaults(&repo.Config{
+		Key: "mvn", Class: repo.Virtual, PackageType: repo.Maven, Repositories: []string{"mvn-local"},
+	})
+	for _, created := range []repo.Config{c, v} {
+		if err := w.db.Repos().Create(ctx, created); err != nil {
+			t.Fatal(err)
+		}
 	}
 	dir := "/artifactory/mvn-local/com/acme/app/"
 	for path, body := range map[string]string{"1.0/app-1.0.jar": "jar 1.0", "2.0/app-2.0.jar": "jar 2.0"} {
@@ -192,12 +196,22 @@ func TestAccMavenTokensSkipExcludedReleases(t *testing.T) {
 	}
 	exclude("com/acme/app/2.0/**")
 	rec := w.do("GET", dir+"[RELEASE]/app-[RELEASE].jar", "reader", "")
-	wantStatus(t, rec, http.StatusOK)
-	if rec.Body.String() != "jar 1.0" {
-		t.Errorf("newest release excluded: %q", rec.Body)
+	wantStatus(t, rec, http.StatusNotFound)
+	if !strings.Contains(rec.Body.String(), "mvn-local:com/acme/app/2.0/app-2.0.jar") {
+		t.Errorf("newest release excluded: %s", rec.Body)
 	}
-	exclude("com/acme/app/*.0/**")
-	wantStatus(t, w.do("GET", dir+"[RELEASE]/app-[RELEASE].jar", "reader", ""), http.StatusNotFound)
+	for _, path := range []string{
+		dir + "[RELEASE]/app-[RELEASE].jar.sha1",
+		"/artifactory/mvn/com/acme/app/[RELEASE]/app-[RELEASE].jar",
+	} {
+		wantStatus(t, w.do("GET", path, "reader", ""), http.StatusNotFound)
+	}
+	exclude("com/acme/app/1.0/**")
+	rec = w.do("GET", dir+"[RELEASE]/app-[RELEASE].jar", "reader", "")
+	wantStatus(t, rec, http.StatusOK)
+	if rec.Body.String() != "jar 2.0" {
+		t.Errorf("older release excluded: %q", rec.Body)
+	}
 }
 
 // The repository's patterns never refuse the Maven index, a system path in

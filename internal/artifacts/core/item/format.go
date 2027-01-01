@@ -43,15 +43,16 @@ func (s *Service) env() format.Env {
 		store = eventFormatStore{Store: s.Store, service: s}
 	}
 	env := format.Env{
-		Store:    store,
-		Keys:     s.Keys,
-		Now:      s.now,
-		Layouts:  &layouts{s: s, seen: map[string]*layout.Layout{}},
-		Derive:   s.derive,
-		Underive: s.underive,
-		Remove:   s.removeFiles,
-		Enqueue:  s.enqueue,
-		Move:     s.moveFile,
+		Store:     store,
+		Keys:      s.Keys,
+		Now:       s.now,
+		Layouts:   &layouts{s: s, seen: map[string]*layout.Layout{}},
+		Derive:    s.derive,
+		Underive:  s.underive,
+		Protected: s.holdsFile,
+		Remove:    s.removeFiles,
+		Enqueue:   s.enqueue,
+		Move:      s.moveFile,
 	}
 	// A nil blob.Store must not become a non-nil format.Blobs.
 	if s.Blobs != nil {
@@ -131,7 +132,7 @@ func (s *Service) derive(ctx context.Context, d format.Derived) (model.Item, err
 	err = s.Store.Tx(ctx, func(ctx context.Context) error {
 		now := s.now()
 		written, err := s.writeFile(ctx, dep, fileWrite{
-			actual: digestsOf(info), size: info.Size, shouldReplace: len(d.Properties) > 0,
+			actual: digestsOf(info), size: info.Size, shouldReplace: len(d.Properties) > 0, derived: true,
 		}, now)
 		if err != nil {
 			return err

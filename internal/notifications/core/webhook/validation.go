@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"text/template"
 	"text/template/parse"
@@ -17,6 +18,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/notifications/core/delivery"
 	"github.com/weaveplatform/artifactweave/internal/notifications/core/model"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
 // MaxTemplateBytes bounds each parsed URL, header value and payload. This is
@@ -34,7 +36,8 @@ type Validator struct {
 
 // Validate checks the documented key, handler and event/criteria contracts.
 // The HTTP adapter checks presence of the criteria object, whose empty value
-// remains valid. Irrelevant criteria are retained, as the authored API specifies.
+// remains valid but in the domains of release bundles v2 (bundleCriteria).
+// Irrelevant criteria are retained, as the authored API specifies.
 func (v Validator) Validate(ctx context.Context, in Input) error {
 	if len(in.Key) > 500 || !subscriptionKey.MatchString(in.Key) {
 		return fmt.Errorf("invalid subscription key: %w", kernel.ErrInvalid)
@@ -46,6 +49,9 @@ func (v Validator) Validate(ctx context.Context, in Input) error {
 		return fmt.Errorf("exactly one handler is required: %w", kernel.ErrInvalid)
 	}
 	if err := validateHandler(in.Handlers[0]); err != nil {
+		return err
+	}
+	if err := bundleCriteria(in); err != nil {
 		return err
 	}
 	if !repositoryDomain(in.Domain) || len(in.Criteria.RepoKeys) == 0 {
@@ -62,6 +68,35 @@ func (v Validator) Validate(ctx context.Context, in Input) error {
 		}
 	}
 	return nil
+}
+
+// The captured refusals of empty criteria in the two domains.
+const (
+	emptyBundles = "invalid input: bundles criteria cannot be empty., " +
+		"Misleading criteria structure. Reason: bundles criteria cannot be empty."
+	emptyStages = "invalid input: promotion criteria cannot be empty or contains null value., " +
+		"Misleading criteria structure. Reason: promotion criteria cannot be empty or contains null value."
+)
+
+// bundleCriteria refuses a subscription to release bundles v2 that selects
+// no bundle, and one to their promotions that names no stage. A null among
+// the stages is decoded as "". A repository beside an empty list of names
+// selects nothing and is accepted, as captured. Only what is written is
+// checked: a stored subscription with such criteria is read and matches
+// nothing.
+func bundleCriteria(in Input) error {
+	switch c := in.Criteria; {
+	case in.Domain == model.DomainReleaseBundleV2 && !c.AnyReleaseBundle && len(c.SelectedReleaseBundles) == 0:
+		return refusedCriteria(emptyBundles)
+	case in.Domain == model.DomainReleaseBundleV2Promotion &&
+		(len(c.SelectedEnvironments) == 0 || slices.Contains(c.SelectedEnvironments, "")):
+		return refusedCriteria(emptyStages)
+	}
+	return nil
+}
+
+func refusedCriteria(text string) error {
+	return fmt.Errorf("%w: %w", kernel.ErrInvalid, apierror.New(http.StatusBadRequest, text))
 }
 
 func repositoryDomain(domain model.WebhookDomain) bool {

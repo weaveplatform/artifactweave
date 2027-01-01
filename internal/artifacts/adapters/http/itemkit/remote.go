@@ -417,6 +417,9 @@ func (s *Kit) formatRemoteSourceRequest(
 	if q.Repo.PackageType == repo.P2 {
 		return P2SourceRequest(q)
 	}
+	if remoteIndexFile(q.Repo, q.CacheOnly, q.Resource.Path) {
+		return indexSourceRequest(q), nil
+	}
 	return q, nil
 }
 

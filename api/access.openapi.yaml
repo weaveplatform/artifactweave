@@ -2556,7 +2556,7 @@ paths:
                     type: string
                   environments:
                     description: >-
-                      Optional within this object. Environments the repository belongs to, DEV when none was set.
+                      Optional within this object. Environments the repository belongs to. A repository of a project has DEV when none was set; a repository of no project has none then.
                     items:
                       type: string
                     type: array

@@ -7,6 +7,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	nugetfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nuget"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -45,8 +46,8 @@ func (p pkg) only(keep func(nugetfmt.Metadata) bool) pkg {
 // repository ignored when resolving and serve no download from it. These
 // are built from the index, at no path 7.x is known to keep them at, so
 // the refusal names the request's own path and the patterns never refuse
-// them: a version whose .nupkg they reject stays listed (RTFACT-6205,
-// RTFACT-8218). A caller who may read nothing in the repository is not
+// them, though they hide the versions whose .nupkg they reject
+// (visible). A caller who may read nothing in the repository is not
 // told it is blacked out (DV-057) and gets the 404 every such read gives
 // it. Search keeps its answer, as 6.20's searchers do not check the
 // blackout (decision 0032). [I] 7.x's answer is not known (#216).
@@ -102,13 +103,30 @@ func (h handler) versionsOf(r *http.Request, found model.Package) (pkg, bool, er
 	if err != nil {
 		return pkg{}, false, fmt.Errorf("nuget: versions of %s: %w", found.Name, err)
 	}
-	return h.visible(r, found, all)
+	return h.visible(r, requestPatterns(r), found, all)
+}
+
+// seesAll reports whether the caller sees every version of the request's
+// repository whose .nupkg is stored, so the store may count and page them
+// alone.
+func (h handler) seesAll(r *http.Request) bool {
+	return requestPatterns(r).AcceptsAll() &&
+		h.k.CanAll(r, "", api.ActionRead)
+}
+
+// requestPatterns compiles the patterns of the request's repository. A feed
+// compiles them once for all its packages.
+func requestPatterns(r *http.Request) repo.RepoPatterns {
+	return repo.PatternsOf(pkgroute.RequestFrom(r).Repo)
 }
 
 // visible is versionsOf for a package the index returned with all its
-// versions, as a search's candidates come.
+// versions, as a search's candidates come. It leaves out a version whose
+// .nupkg the repository's patterns reject, as captured on JFrog 7.184.0:
+// restore resolves another version instead of failing at the download.
 func (h handler) visible(
 	r *http.Request,
+	patterns repo.RepoPatterns,
 	found model.Package,
 	all []model.PackageVersion,
 ) (pkg, bool, error) {
@@ -118,7 +136,8 @@ func (h handler) visible(
 		if err != nil {
 			return pkg{}, false, fmt.Errorf("nuget: %s %s: %w", found.Name, pv.Version, err)
 		}
-		if !m.HasPackage() || !h.k.Can(r, m.Path, api.ActionRead) {
+		if !m.HasPackage() || !patterns.Accepts(m.Path, false) ||
+			!h.k.Can(r, m.Path, api.ActionRead) {
 			continue
 		}
 		p.versions = append(p.versions, version{pv: pv, meta: m})

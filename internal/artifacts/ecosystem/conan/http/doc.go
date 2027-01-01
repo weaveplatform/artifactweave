@@ -41,7 +41,7 @@
 //   - Answers: the JSON documents Conan reads (revision lists, latest
 //     revisions, file lists, search results and package search maps), the
 //     files, the token or user name as plain text, 201 for an upload and
-//     204 for a deletion.
+//     200 for a deletion, which the client insists on.
 //
 // # Invariants
 //

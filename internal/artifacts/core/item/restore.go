@@ -118,6 +118,12 @@ func (s *Service) restoreRecord(
 		}
 		return old, nil
 	}
+	if exists {
+		// A restore over a promoted file replaces it as a deploy does.
+		if err := s.protectWrite(ctx, t, full); err != nil {
+			return model.Item{}, err
+		}
+	}
 	it := rec.Item
 	it.ID, it.RepoKey, it.Cached, it.Path, it.Name = 0, t.Repo.Key, t.Cached, "", full
 	stored, err := items.Put(ctx, it)

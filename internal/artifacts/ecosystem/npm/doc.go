@@ -36,9 +36,8 @@
 //
 // # Outputs
 //
-//   - Handler: the hooks that inspect and admit a write (Admit adds the
-//     release and snapshot handling and npm.enforce_path to the generic
-//     policy), index a tarball, follow its dist-tags and deprecation
+//   - Handler: the hooks that inspect and admit a write (Admit adds
+//     npm.enforce_path to the generic policy), index a tarball, follow its dist-tags and deprecation
 //     (Annotated), settle latest after a delete, and rebuild the index or
 //     convert a repository to strict layout as queued work. A provenance
 //     bundle stored beside a tarball follows it (Sidecars) and is recorded

@@ -25,7 +25,7 @@ var (
 		authority.Read:       {accessapi.ActionRead},
 		authority.Annotate:   {accessapi.ActionRead, accessapi.ActionAnnotate},
 		authority.Create:     {accessapi.ActionRead, accessapi.ActionWrite},
-		authority.Promote:    {accessapi.ActionRead, accessapi.ActionWrite},
+		authority.Promote:    {accessapi.ActionRead, accessapi.ActionExecute},
 		authority.Distribute: {accessapi.ActionRead, accessapi.ActionExecute},
 		authority.Delete:     {accessapi.ActionRead, accessapi.ActionDelete},
 	}
@@ -178,9 +178,10 @@ func TestUnitAuthorityOf(t *testing.T) {
 		{"read alone", holding(onVersion, read), model.Permissions{}},
 		{"an action without read", holding(onVersion, everything&^read), model.Permissions{}},
 		{"annotate", holding(onVersion, read|accessapi.ActionAnnotate), model.Permissions{Annotate: true}},
-		// The permission to create promotes (decision 79).
-		{"write", holding(onVersion, read|accessapi.ActionWrite), model.Permissions{Create: true, Promote: true}},
-		{"execute", holding(onVersion, read|accessapi.ActionExecute), model.Permissions{Distribute: true}},
+		// The permission to create does not promote: promote is true
+		// exactly when distribute is (decision 79, as replaced).
+		{"write", holding(onVersion, read|accessapi.ActionWrite), model.Permissions{Create: true}},
+		{"execute", holding(onVersion, read|accessapi.ActionExecute), model.Permissions{Promote: true, Distribute: true}},
 		{"delete", holding(onVersion, read|accessapi.ActionDelete), model.Permissions{Delete: true}},
 		{"manage and scan", holding(onVersion, read|accessapi.ActionManage|accessapi.ActionScan), model.Permissions{}},
 		{"an administrator", &accessapitest.Decider{Admin: true}, model.Permissions{
@@ -284,7 +285,7 @@ func TestUnitAllowCurrentRereadsPermissions(t *testing.T) {
 	}
 	// The request was admitted while the caller held all three actions.
 	request := as(holding(onVersion, held))
-	for _, op := range []authority.Operation{authority.Create, authority.Promote, authority.Delete} {
+	for _, op := range []authority.Operation{authority.Create, authority.Delete} {
 		if err := a.AllowCurrent(request, version, op); err != nil {
 			t.Fatalf("operation %d with its permissions = %v", op, err)
 		}
@@ -390,6 +391,23 @@ func TestUnitAllowCurrentFailures(t *testing.T) {
 		if !errors.Is(err, c.want) || !slices.Equal(calls, c.calls) {
 			t.Errorf("%s: calls %v, error %v; want %v, %v", c.name, calls, err, c.calls, c.want)
 		}
+	}
+
+	// Current gives the decider the same steps end at, and AllowBy asks it:
+	// a write with several questions evaluates the permissions once.
+	guarded := current(&accessapitest.Decider{Admin: true})
+	d, err := guarded.Current(kernel.WithPrincipal(context.Background(), kernel.Principal{Name: "alice"}))
+	if err != nil || d == nil || authority.AllowBy(d, version, authority.Promote) != nil {
+		t.Errorf("Current = %v, %v", d, err)
+	}
+	if err := authority.AllowBy(holding(onVersion, accessapi.ActionRead), version, authority.Promote); !errors.Is(err, kernel.ErrForbidden) {
+		t.Errorf("AllowBy without the action = %v, want forbidden", err)
+	}
+	if err := authority.AllowBy(nil, version, authority.Read); !errors.Is(err, kernel.ErrForbidden) {
+		t.Errorf("AllowBy without a decider = %v, want forbidden", err)
+	}
+	if d, err := guarded.Current(context.Background()); !errors.Is(err, kernel.ErrUnauthenticated) || d != nil {
+		t.Errorf("Current without a caller = %v, %v", d, err)
 	}
 
 	// Without a caller there is no one to judge, and without the access

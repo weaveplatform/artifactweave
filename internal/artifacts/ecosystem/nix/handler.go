@@ -418,7 +418,9 @@ func index(
 // derived file, past the trash can and without hooks: nothing indexes it,
 // and a restore would bring back content the stored archive keeps. The nar
 // folder goes with it once empty, as a delete prunes the folders it
-// empties. A copy whose content differs is another upload's, and stays.
+// empties. A copy whose content differs is another upload's, and stays. So
+// does one a release bundle's promotion holds: the publication is complete
+// without the release, so it succeeds beside the promoted file.
 func release(ctx context.Context, env format.Env, c repo.Config, info Info) error {
 	held, err := env.Store.Items().Get(ctx, c.Key, false, info.URL)
 	switch {
@@ -428,6 +430,15 @@ func release(ctx context.Context, env format.Env, c repo.Config, info Info) erro
 		return fmt.Errorf("nix: held archive: %w", err)
 	case held.Folder || held.Actual.SHA256 != info.FileHash:
 		return nil
+	}
+	if env.Protected != nil {
+		promoted, err := env.Protected(ctx, c, false, info.URL)
+		if err != nil {
+			return fmt.Errorf("nix: held archive: %w", err)
+		}
+		if promoted {
+			return nil
+		}
 	}
 	if err = env.Underive(ctx, c, false, info.URL); err != nil {
 		return fmt.Errorf("nix: release held archive: %w", err)

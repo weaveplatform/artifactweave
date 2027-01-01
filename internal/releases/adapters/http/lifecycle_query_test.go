@@ -9,7 +9,7 @@ import (
 )
 
 // TestUnitLifecycleBundleQuery: a boolean query parameter of a release
-// bundle v2 request is true for "true" in any letter case, left out when
+// bundle v2 or promotion request is true for "true" in any letter case, left out when
 // it is empty and false for anything else, "1" and "t" included; other
 // parameters, other paths and the caller's own request are left alone.
 func TestUnitLifecycleBundleQuery(t *testing.T) {
@@ -36,8 +36,12 @@ func TestUnitLifecycleBundleQuery(t *testing.T) {
 		{"a finalize", http.MethodPost, create + "/app/1/finalize?async=yes", "async=false"},
 		{"no boolean", http.MethodGet, create + "/names?project=alpha&limit=zz", "project=alpha&limit=zz"},
 		{"no query", http.MethodGet, create + "/names", ""},
-		{"a promotion", http.MethodPost, "/lifecycle/api/v2/promotion/records/app/1?async=1", "async=1"},
+		{"a promotion", http.MethodPost, "/lifecycle/api/v2/promotion/records/app/1?async=1", "async=false"},
+		{"a promotion that waits", http.MethodPost, "/lifecycle/api/v2/promotion/records/app/1?async=FALSE&operation=move", "async=false&operation=move"},
+		{"the order of a promotion list", http.MethodGet, "/lifecycle/api/v2/promotion/records/app?order_asc=True", "order_asc=true"},
+		{"the promotions at a stage", http.MethodGet, "/lifecycle/api/v2/promotion/release-bundles-by-environment/DEV?order_asc=", ""},
 		{"a path that only starts so", http.MethodGet, "/lifecycle/api/v2/release_bundles?async=1", "async=1"},
+		{"a promotion path that only starts so", http.MethodGet, "/lifecycle/api/v2/promotions?async=1", "async=1"},
 	} {
 		r := httptest.NewRequest(c.method, c.target, nil)
 		sent := r.URL.RawQuery

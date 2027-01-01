@@ -211,23 +211,41 @@ func (h handler) unpublish(w http.ResponseWriter, r *http.Request) {
 }
 
 // unpublishPackage removes every version of the package called name, the
-// whole package as npm unpublish --force asks: each tarball needs Delete,
-// those the caller cannot read included. [I] Whether 7.x also removes the
-// package's folder and files off its canonical paths is unknown (#216);
-// only the versions' tarballs go.
+// whole package as npm unpublish --force asks: the package's folder goes
+// with every file in it, as captured on JFrog 7.184.0, and a tarball of the
+// package kept elsewhere stays. Everything below the folder needs Delete,
+// what the caller cannot read included.
 func (h handler) unpublishPackage(w http.ResponseWriter, r *http.Request, name string) {
 	if !h.requireFolder(w, r, name, api.ActionDelete) {
 		return
 	}
-	versions, found := h.indexedOr404(w, r, name)
-	if !found {
+	if _, found := h.indexedOr404(w, r, name); !found {
 		return
 	}
-	paths := make([]string, 0, len(versions))
-	for _, v := range versions {
-		paths = append(paths, npmfmt.CanonicalPath(name, v.number))
+	// DeleteTree checks the same permissions in its transaction, but its
+	// refusal does not know a virtual repository's.
+	key := pkgroute.RequestFrom(r).Repo.Key
+	for page := (kernel.Page{Limit: 1000}); ; {
+		items, next, err := h.k.DB().Items().Descendants(r.Context(), key, false, name, page)
+		if err != nil {
+			h.k.Error(w, r, fmt.Errorf("npm: files of %s: %w", name, err))
+			return
+		}
+		for _, it := range items {
+			if !h.require(w, r, it.FullPath(), api.ActionDelete) {
+				return
+			}
+		}
+		if next == "" {
+			break
+		}
+		page.After = next
 	}
-	h.remove(w, r, paths)
+	if err := h.k.DeleteTree(r, name); err != nil {
+		h.k.Error(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, jsonType, okBody)
 }
 
 // remove deletes the files at paths through the trash can, in one

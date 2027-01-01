@@ -110,38 +110,8 @@ type step struct {
 // transaction; a dry run stops after the plan.
 func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, error) {
 	var res TransferResult
-	// A move removes what it carries from its source, so on an edge it is
-	// a write of both repositories.
-	if err := s.EdgeGate(ctx, t.To.Repo, t.To.Cached); err != nil {
+	if err := s.transferGates(ctx, t); err != nil {
 		return res, err
-	}
-	if err := s.EvidenceGate(ctx, t.To.Repo, t.To.Cached, t.To.Path); err != nil {
-		return res, err
-	}
-	if t.Move {
-		if err := s.EdgeGate(ctx, t.From.Repo, t.From.Cached); err != nil {
-			return res, err
-		}
-	}
-	// An evidence file is no source, of a copy either: it goes where its
-	// subject goes (carryEvidence), with the path of what it is about
-	// rewritten, and a copy made by hand would be evidence of nothing.
-	if err := s.EvidenceGate(ctx, t.From.Repo, t.From.Cached, t.From.Path); err != nil {
-		return res, err
-	}
-	// Only signing and distribution place content in a release bundles
-	// repository (decision 0023), and neither copies or moves, so the
-	// marker is the one way a transfer could be theirs. A copy out is
-	// refused too, though it only reads the repository, as 7.x refuses it.
-	if (t.From.Repo.PackageType == repo.ReleaseBundles || t.To.Repo.PackageType == repo.ReleaseBundles) &&
-		!artifactevents.IsBundleWrite(ctx) {
-		// A v2 storing repository on either side gives its captured text,
-		// a move out included: it is refused as a transfer, not as a delete.
-		text := ReleaseBundlesTransfer
-		if t.From.Repo.StoresBundlesV2() || t.To.Repo.StoresBundlesV2() {
-			text = StoringTransfer
-		}
-		return res, fmt.Errorf("%w: %s", ErrInvalidTransfer, text)
 	}
 	steps, err := s.plan(ctx, t, &res)
 	if err != nil {
@@ -152,6 +122,12 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 			res.Folders++
 		} else {
 			res.Files++
+		}
+	}
+	if t.Dry && len(steps) > 0 {
+		// A dry run reports what the transfer would answer.
+		if err := s.protectTransfer(ctx, t, steps); err != nil {
+			return TransferResult{}, err
 		}
 	}
 	if !t.Dry && len(steps) > 0 {
@@ -175,6 +151,9 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 					return err
 				}
 			}
+			if err := s.protectTransfer(ctx, t, steps); err != nil {
+				return err
+			}
 			return s.withTransferWork(ctx, func(ctx context.Context) error {
 				return s.apply(ctx, t, steps, &res)
 			})
@@ -190,6 +169,45 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 	}
 	res.Messages = append(res.Messages, summary(t, res))
 	return res, nil
+}
+
+// transferGates refuses a transfer that no item of either repository could
+// make, before anything is planned.
+func (s *Service) transferGates(ctx context.Context, t Transfer) error {
+	// A move removes what it carries from its source, so on an edge it is
+	// a write of both repositories.
+	if err := s.EdgeGate(ctx, t.To.Repo, t.To.Cached); err != nil {
+		return err
+	}
+	if err := s.EvidenceGate(ctx, t.To.Repo, t.To.Cached, t.To.Path); err != nil {
+		return err
+	}
+	if t.Move {
+		if err := s.EdgeGate(ctx, t.From.Repo, t.From.Cached); err != nil {
+			return err
+		}
+	}
+	// An evidence file is no source, of a copy either: it goes where its
+	// subject goes (carryEvidence), with the path of what it is about
+	// rewritten, and a copy made by hand would be evidence of nothing.
+	if err := s.EvidenceGate(ctx, t.From.Repo, t.From.Cached, t.From.Path); err != nil {
+		return err
+	}
+	// Only signing and distribution place content in a release bundles
+	// repository (decision 0023), and neither copies or moves, so the
+	// marker is the one way a transfer could be theirs. A copy out is
+	// refused too, though it only reads the repository, as 7.x refuses it.
+	if (t.From.Repo.PackageType == repo.ReleaseBundles || t.To.Repo.PackageType == repo.ReleaseBundles) &&
+		!artifactevents.IsBundleWrite(ctx) {
+		// A v2 storing repository on either side gives its captured text,
+		// a move out included: it is refused as a transfer, not as a delete.
+		text := ReleaseBundlesTransfer
+		if t.From.Repo.StoresBundlesV2() || t.To.Repo.StoresBundlesV2() {
+			text = StoringTransfer
+		}
+		return fmt.Errorf("%w: %s", ErrInvalidTransfer, text)
+	}
+	return nil
 }
 
 // summary is the closing message, in the wording Artifactory's copy and move
@@ -945,12 +963,27 @@ func (s *Service) moveFile(
 	case !errors.Is(err, kernel.ErrNotFound):
 		return "", fmt.Errorf("item: get %s: %w", to, err)
 	}
+	// A promoted file stays where it is, and the format's work goes on:
+	// the refusal is the reason the file did not move. Asked before the
+	// transfer, so that no transaction of it fails inside the format's.
+	refusal, err := s.protectedFile(ctx, c.Key, false, strings.Trim(from, "/"))
+	if err != nil {
+		return "", err
+	}
+	if refusal != nil {
+		return refusal.Error(), nil
+	}
 	// A format moves its own files (npm's work, a Terraform state's
 	// history): the server's move, which no BEFORE_MOVE worker guards, and
 	// often inside the format's transaction (HOOK-04).
 	res, err := s.Transfer(artifactevents.WithServerWrite(ctx), Transfer{
 		From: Target{Repo: c, Path: from}, To: Target{Repo: c, Path: to}, Move: true, By: by,
 	})
+	// A file that became protected since the check above.
+	var protected *artapi.ProtectedError
+	if errors.As(err, &protected) {
+		return protected.Error(), nil
+	}
 	if err != nil {
 		return "", err
 	}

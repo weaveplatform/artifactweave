@@ -15,7 +15,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
-	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/repos"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -1057,7 +1056,7 @@ func updateBody(ctx context.Context, decoded any) ([]byte, error) {
 // UpdateRepositoryConfiguration merges a partial configuration into a
 // stored repository (repos.Merge), for administrators only: a field left
 // out keeps its stored value and one sent as null returns to its default.
-// The reindex an update owes the repository (repos.OwesReindex) is queued
+// The reindex an update owes the repository (repos.OwedReindex) is queued
 // in the same transaction. An update that sends a P2 virtual repository's
 // p2Urls adds the members they need and creates the P2 remote
 // repositories they need, as CreateRepository does.
@@ -1161,7 +1160,7 @@ func (s ArtifactoryAPI) storeUpdate(
 
 // writeUpdates creates each of created, then stores each of updated, the
 // update of stored's entry at the same index, in one transaction, with the
-// reindex an update owes its repository (repos.OwesReindex), which is then
+// reindex an update owes its repository (repos.OwedReindex), which is then
 // asked for exactly when the update commits.
 func (s ArtifactoryAPI) writeUpdates(
 	ctx context.Context,
@@ -1186,8 +1185,8 @@ func (s ArtifactoryAPI) writeUpdates(
 			if err := bindings.Update(ctx, c); err != nil {
 				return fmt.Errorf("update %s: %w", c.Key, err)
 			}
-			if repos.OwesReindex(stored[i], c) {
-				if err := s.Queue(ctx, st, format.KindReindex, c.Key, by); err != nil {
+			if kind := repos.OwedReindex(stored[i], c); kind != "" {
+				if err := s.Queue(ctx, st, kind, c.Key, by); err != nil {
 					return err
 				}
 			}
@@ -1217,6 +1216,11 @@ func (s ArtifactoryAPI) checkReferences(
 ) ([]repo.Config, error) {
 	if err := repos.CheckKeypairs(ctx, s.cfg.Access.Keys, *c); err != nil {
 		return nil, fmt.Errorf("repositories: %w", err)
+	}
+	if stored != nil {
+		if err := repos.LeaveProject(ctx, s.cfg.Access.Projects, *stored, c); err != nil {
+			return nil, fmt.Errorf("repositories: %w", err)
+		}
 	}
 	if err := repos.CheckEnvironments(ctx, s.cfg.Access.Projects, c); err != nil {
 		return nil, fmt.Errorf("repositories: %w", err)

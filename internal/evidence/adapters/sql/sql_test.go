@@ -98,7 +98,7 @@ func TestAccSearchMigrationFillsStoredRecords(t *testing.T) {
 		ctx := context.Background()
 		s := newStore(t)
 		back, err := dialect.Rollback(ctx, s.DB(), s.Dialect(), streams, evsql.Module.Name, 1)
-		if err != nil || len(back) != 1 {
+		if err != nil || len(back) != 2 {
 			t.Fatalf("rollback to the baseline = %v, %v", back, err)
 		}
 		// The baseline's columns alone: what a record stored before the
@@ -114,7 +114,7 @@ func TestAccSearchMigrationFillsStoredRecords(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if up, err := dialect.Migrate(ctx, s.DB(), s.Dialect(), streams, evsql.Module.Name); err != nil || len(up) != 1 {
+		if up, err := dialect.Migrate(ctx, s.DB(), s.Dialect(), streams, evsql.Module.Name); err != nil || len(up) != 2 {
 			t.Fatalf("migrate = %v, %v", up, err)
 		}
 		recs := s.EvidenceRecords()

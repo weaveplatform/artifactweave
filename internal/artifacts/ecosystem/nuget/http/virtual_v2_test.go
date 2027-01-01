@@ -93,10 +93,7 @@ func TestAccVirtualV2OwnershipQueriesFlagsAndDownloads(t *testing.T) {
 	}
 	for _, method := range []string{"PUT", "POST", "DELETE"} {
 		r = f.doBody(method, virtualV2+"%2e%2e/bad", "admin", strings.NewReader("invalid"))
-		want := 404
-		if method == "PUT" {
-			want = 405
-		}
+		want := map[string]int{"PUT": 405, "POST": 404, "DELETE": 400}[method]
 		if r.Code != want || want == 404 && r.Body.Len() != 0 || want == 405 && r.Header().Get("Allow") != "GET" {
 			t.Fatal(r.Code, r.Body)
 		}

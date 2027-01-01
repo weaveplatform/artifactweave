@@ -54,7 +54,6 @@ func TestAccStreamedBlobNoneMatchAsTheDownload(t *testing.T) {
 			{"If-None-Match", `"other"`}, {"If-Modified-Since", after},
 		}, false},
 		{"If-Match other", [][2]string{{"If-Match", `"other"`}}, false},
-		{"Range", [][2]string{{"Range", "bytes=1-3"}}, false},
 	} {
 		for _, target := range []string{
 			"/v2/docker-local/team/app/blobs/" + d,

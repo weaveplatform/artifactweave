@@ -15,6 +15,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/trash"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
@@ -333,73 +334,146 @@ func CheckKeypairs(ctx context.Context, keys accessapi.Keys, c repo.Config) erro
 	return nil
 }
 
-// OwesReindex reports whether an update of stored to updated owes the
-// repository a reindex: one that gives a Terraform repository the
-// terraformType it lacked, so the files it stored before are indexed as
-// that type says (decision 0040), or one that changes the primary key pair
-// of an npm local or federated repository, so every version is signed with
-// the new pair, as 7.x reindexes a repository and signs all its packages
-// when its ECDSA key is saved (decision 0034, "Signatures").
-func OwesReindex(stored, updated repo.Config) bool {
-	if updated.PackageType == repo.NPM &&
-		(updated.Class == repo.Local || updated.Class == repo.Federated) {
-		return stored.PrimaryKeyPairRef != updated.PrimaryKeyPairRef
+// OwedReindex is the kind of work an update of stored to updated owes the
+// repository, "" when it owes none. It is a reindex (format.KindReindex) for
+// one that gives a Terraform repository the terraformType it lacked, so the
+// files it stored before are indexed as that type says (decision 0040), and
+// for one that changes the primary key pair of an npm local or federated
+// repository, so every version is signed with the new pair, as 7.x reindexes
+// a repository and signs all its packages when its ECDSA key is saved
+// (decision 0034, "Signatures"). It is the index alone
+// (format.KindAlpineIndex) for one that changes the include or exclude
+// patterns of an Alpine local or federated repository, whose index leaves out
+// what they reject (decision 0032, R3): its packages' properties do not change.
+func OwedReindex(stored, updated repo.Config) string {
+	derives := updated.Class == repo.Local || updated.Class == repo.Federated
+	switch {
+	case updated.PackageType == repo.NPM && derives &&
+		stored.PrimaryKeyPairRef != updated.PrimaryKeyPairRef,
+		updated.PackageType == repo.Terraform && stored.TerraformType == "" &&
+			updated.TerraformType != "":
+		return format.KindReindex
+	case updated.PackageType == repo.Alpine && derives &&
+		(!samePattern(stored.IncludesPattern, updated.IncludesPattern) ||
+			!samePattern(stored.ExcludesPattern, updated.ExcludesPattern)):
+		return format.KindAlpineIndex
 	}
-	return updated.PackageType == repo.Terraform && stored.TerraformType == "" &&
-		updated.TerraformType != ""
+	return ""
 }
 
+// samePattern reports whether two pattern settings are equal, an unset one
+// being the empty one.
+func samePattern(a, b *string) bool { return deref(a) == deref(b) }
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// noProject is how the captured refusal names the project of a repository
+// that belongs to none.
+const noProject = "default"
+
 // CheckEnvironments applies Artifactory's rule for a repository's
-// environments (decision 0013). Outside a project they are ignored, so none
-// are stored. In a project an empty list becomes DEV, and every entry must be
-// DEV, PROD, a global environment or one of the project's own environments,
-// which are named "<projectKey>-<name>". Names compare without regard to case
-// and are stored in the environment's own spelling, because renaming or
-// deleting an environment finds its repositories by that spelling.
+// environments (decision 0013). Every entry must be DEV, PROD or a global
+// environment, and in a project it may also be one of the project's own
+// environments, which are named "<projectKey>-<name>". In a project an empty
+// list becomes DEV; outside one it stores none, so a repository gets a stage
+// there only when it is given one. Names compare without regard to case and
+// are stored in the environment's own spelling, because renaming or deleting
+// an environment finds its repositories by that spelling.
 //
-// In a project it reads the global and the project's environment names
-// through projects, with ctx, so inside a store transaction the reads take
-// part in it; an unknown project is refused before it can acquire a binding.
-// An unknown name answers 400 "Undefined environment '<name>' in the
-// project '<key>'" (captured, research 47); an error reading the names is wrapped as "repos: global
-// environments: %w" or "repos: environments of project <key>: %w".
+// It reads the global and the project's environment names through projects,
+// with ctx, so inside a store transaction the reads take part in it; an
+// unknown project is refused before it can acquire a binding. An unknown
+// name answers 400 "Undefined environment '<name>' in the project '<key>'",
+// the key being "default" outside a project (captured, research 47); an
+// error reading the names is wrapped as "repos: global environments: %w" or
+// "repos: environments of project <key>: %w".
 func CheckEnvironments(ctx context.Context, projects accessapi.Projects, c *repo.Config) error {
+	label := c.ProjectKey
 	if c.ProjectKey == "" {
-		c.Environments = nil
-		return nil
+		if len(c.Environments) == 0 {
+			c.Environments = nil
+			return nil
+		}
+		label = noProject
+	} else {
+		if err := projects.Exists(ctx, c.ProjectKey); errors.Is(err, kernel.ErrNotFound) {
+			return badRequestf("Project '%s' does not exist", c.ProjectKey)
+		} else if err != nil {
+			return fmt.Errorf("repos: project %s: %w", c.ProjectKey, err)
+		}
+		if len(c.Environments) == 0 {
+			c.Environments = []string{accessapi.EnvironmentDev}
+		}
 	}
-	if err := projects.Exists(ctx, c.ProjectKey); errors.Is(err, kernel.ErrNotFound) {
-		return badRequestf("Project '%s' does not exist", c.ProjectKey)
-	} else if err != nil {
-		return fmt.Errorf("repos: project %s: %w", c.ProjectKey, err)
-	}
-	if len(c.Environments) == 0 {
-		c.Environments = []string{accessapi.EnvironmentDev}
-	}
-	known := slices.Clone(accessapi.BuiltinEnvironments)
-	global, err := projects.Environments(ctx, "")
+	known, err := globalEnvironments(ctx, projects)
 	if err != nil {
-		return fmt.Errorf("repos: global environments: %w", err)
+		return err
 	}
-	known = append(known, global...)
-	scoped, err := projects.Environments(ctx, c.ProjectKey)
-	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
-		return fmt.Errorf("repos: environments of project %s: %w", c.ProjectKey, err)
-	}
-	for _, name := range scoped {
-		known = append(known, projectEnvironment(c.ProjectKey, name))
+	if c.ProjectKey != "" {
+		scoped, err := projects.Environments(ctx, c.ProjectKey)
+		if err != nil && !errors.Is(err, kernel.ErrNotFound) {
+			return fmt.Errorf("repos: environments of project %s: %w", c.ProjectKey, err)
+		}
+		for _, name := range scoped {
+			known = append(known, projectEnvironment(c.ProjectKey, name))
+		}
 	}
 	out := make([]string, 0, len(c.Environments))
 	for _, name := range c.Environments {
 		i := slices.IndexFunc(known, func(k string) bool { return strings.EqualFold(k, name) })
 		if i < 0 {
-			return badRequestf("Undefined environment '%s' in the project '%s'", name, c.ProjectKey)
+			return badRequestf("Undefined environment '%s' in the project '%s'", name, label)
 		}
 		if !slices.Contains(out, known[i]) {
 			out = append(out, known[i])
 		}
 	}
 	c.Environments = out
+	return nil
+}
+
+// globalEnvironments is DEV, PROD and the custom global environments. A
+// process without the projects port knows the two built-in ones alone.
+func globalEnvironments(ctx context.Context, projects accessapi.Projects) ([]string, error) {
+	known := slices.Clone(accessapi.BuiltinEnvironments)
+	if projects == nil {
+		return known, nil
+	}
+	global, err := projects.Environments(ctx, "")
+	if err != nil {
+		return nil, fmt.Errorf("repos: global environments: %w", err)
+	}
+	return append(known, global...), nil
+}
+
+// LeaveProject prepares the update c of stored for CheckEnvironments when it
+// takes the repository out of its project: the environments the repository
+// had that are not global, the project's own, are dropped, since outside the
+// project they name nothing, and the global ones stay. JFrog keeps an
+// internal name in their place, a fault that is not copied. Any other update
+// is left as it is, so a name the update itself adds is still checked.
+func LeaveProject(ctx context.Context, projects accessapi.Projects, stored repo.Config, c *repo.Config) error {
+	if stored.ProjectKey == "" || c.ProjectKey != "" || len(c.Environments) == 0 {
+		return nil
+	}
+	global, err := globalEnvironments(ctx, projects)
+	if err != nil {
+		return err
+	}
+	had := func(name string) bool {
+		return slices.ContainsFunc(stored.Environments, func(s string) bool { return strings.EqualFold(s, name) })
+	}
+	isGlobal := func(name string) bool {
+		return slices.ContainsFunc(global, func(g string) bool { return strings.EqualFold(g, name) })
+	}
+	c.Environments = slices.DeleteFunc(slices.Clone(c.Environments), func(name string) bool {
+		return had(name) && !isGlobal(name)
+	})
 	return nil
 }
 

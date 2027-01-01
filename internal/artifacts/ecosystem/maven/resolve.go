@@ -149,13 +149,11 @@ func (r resolution) snapshot(ctx context.Context) (string, error) {
 // among the module's release files, or its integration files of the path's
 // base revision, those with the path's coordinates, latest first, name the
 // first whose path holds the request with its token replaced by the file's
-// revision, or else the first. A file the repository's patterns reject takes
-// no part, as in snapshot resolution: JFrog documents an excluded artifact
-// as "not resolved from that repository" (local-repositories). 6.20's
-// ReleaseVersionsRetriever filtered by the layout alone and served the
-// excluded release; 7.x's answer is to be captured (#216). Read permission
-// is left to the check of the resolved path, as 6.20 leaves it, so a newest
-// release the caller may not read is refused rather than passed over.
+// revision, or else the first. Patterns and read permission are left to the
+// check of the resolved path, so a newest release that is excluded or that
+// the caller may not read is refused and no older one takes its place
+// without the client's knowledge: captured on JFrog 7.184.0 for an excluded
+// [RELEASE], and [I] for [INTEGRATION], which the same code resolved in 6.20.
 func (r resolution) tokens(ctx context.Context, release bool) (string, error) {
 	tl, err := r.r.l.VersionTokens()
 	if err != nil {
@@ -173,10 +171,6 @@ func (r resolution) tokens(ctx context.Context, release bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	patterns := repo.PatternsOf(r.c)
-	files = slices.DeleteFunc(files, func(f candidate) bool {
-		return !patterns.Accepts(f.FullPath(), false)
-	})
 	latest, token := r.releases(want.Coordinates, files), tokenRelease
 	if !release {
 		latest, token = r.integrations(want.Coordinates, files), tokenIntegration

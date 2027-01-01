@@ -182,10 +182,7 @@ func TestAccNuGetVirtualV2BackendsAndPages(t *testing.T) {
 				t.Fatal("priority shadow", r.Body)
 			}
 			for _, method := range []string{"PUT", "DELETE", "POST"} {
-				want := 404
-				if method == "PUT" {
-					want = 405
-				}
+				want := map[string]int{"PUT": 405, "DELETE": 400, "POST": 404}[method]
 				r = w.Request(method, root, "admin", "malformed")
 				harness.WantStatus(t, r, want)
 				if want == 404 && r.Body.Len() != 0 {

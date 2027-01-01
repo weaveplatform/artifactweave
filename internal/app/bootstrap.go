@@ -16,6 +16,7 @@ import (
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/artifacts"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/layout"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/repos"
 	"github.com/weaveplatform/artifactweave/internal/configuration"
@@ -24,6 +25,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
+	"github.com/weaveplatform/artifactweave/internal/releases"
 )
 
 // ApplyDescriptor runs `artifactweave config apply`: it applies the
@@ -97,7 +99,8 @@ func configurationOver(st *appsql.Store, installation configapi.Settings, native
 	// authenticator.
 	external := configurationExternal(st, native, trusted)
 	repositories := repos.NewRepositories(st, access.KeysOf(st), access.ProjectsOf(st),
-		configuration.RepositoryLifecycle(st), federation.MembershipLifecycle(st, installation.BaseURL, st.Repos().Get))
+		configuration.RepositoryLifecycle(st), federation.MembershipLifecycle(st, installation.BaseURL, st.Repos().Get),
+		releases.RepositoryLifecycleOver(st, st.Repos(), artifacts.BundleItemsOver(st, &item.Service{Store: st})))
 	if installation.EdgeRole {
 		repositories = repos.OnEdge(repositories)
 	}

@@ -114,8 +114,15 @@ type Env struct {
 	// Underive removes the file at path, which the format derived, without
 	// any hook and past the trash can, releasing its content; nothing at
 	// path is no error. A restore would bring back data the format
-	// recomputes anyway.
+	// recomputes anyway. It does not ask whether a promotion holds the
+	// file. Nix also removes a client's upload with it, the archive held
+	// for a narinfo, so it asks Protected first.
 	Underive func(ctx context.Context, c repo.Config, cached bool, path string) error
+	// Protected reports whether a live promotion holds the file at path,
+	// so that nothing but the promotion may remove it. It reads in the
+	// transaction ctx carries. Nil, as in a service that only reads, means
+	// that nothing is held.
+	Protected func(ctx context.Context, c repo.Config, cached bool, path string) (bool, error)
 	// Remove deletes the files at paths, of c's own content, as a client's
 	// delete does: through every hook, the format's own included, and into
 	// the trash can when it is on, recorded as deleted by by. It then
@@ -383,6 +390,11 @@ const (
 	// path's request from taking the place of another's, as the payload of
 	// a coalesced request would.
 	KindReindexPath = "reindex.path"
+	// KindAlpineIndex writes an Alpine repository's indexes from its
+	// packages, keyed by the repository's key, without the property writes
+	// of a reindex. The Alpine format runs it. It is named here because a
+	// configuration change asks for it.
+	KindAlpineIndex = "alpine.index"
 )
 
 // WorkRequest is the payload of the work a JFrog operation queues: who
@@ -419,6 +431,15 @@ type Worker interface {
 	// it is read, so a client never reads derived data that lags a
 	// completed write.
 	Owed(c repo.Config, cached bool, path string) []WorkRef
+}
+
+// Settler is a Worker that also keeps a client's own copy of a file it
+// derives, such as Maven's metadata under the deployer snapshot behaviour.
+type Settler interface {
+	// Settles names the work that must run before a client's file is stored
+	// at path in c. Left owed, it would replace that file although nothing
+	// changed after it.
+	Settles(c repo.Config, cached bool, path string) []WorkRef
 }
 
 // Class says what kind of content an item is, for cache expiry (P9),

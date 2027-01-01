@@ -1,9 +1,12 @@
 package artifacts
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 
@@ -186,6 +189,57 @@ func TestUnitBundleItemsOpen(t *testing.T) {
 	} {
 		if rc, err := bi.Open(ctx, at[0], at[1]); !errors.Is(err, kernel.ErrNotFound) || rc != nil {
 			t.Errorf("Open of %s = %v, %v; want kernel.ErrNotFound", name, rc, err)
+		}
+	}
+}
+
+// TestUnitBundleItemsSHA256AndSetProperties proves the two calls a promotion
+// plans and annotates a target with reach the item service, and answer a
+// path that holds nothing, a folder and a repository that does not exist
+// alike, as not found.
+func TestUnitBundleItemsSHA256AndSetProperties(t *testing.T) {
+	ctx := t.Context()
+	st := inmem.New()
+	blobs, err := fs.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := New(Deps{Store: st, Blobs: blobs, Access: accesstest.Over(t, st).API(), Log: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := repo.Config{Key: "libs-qa", Class: repo.Local, PackageType: repo.Generic}
+	if err := st.Repos().Create(ctx, *repo.Defaults(&c)); err != nil {
+		t.Fatal(err)
+	}
+	bi := m.API().BundleItems
+	const path = "a/file.bin"
+	if err := bi.Put(ctx, artifactsapi.BundlePut{
+		Repository: "libs-qa", Path: path, Content: []byte("v1"), Properties: map[string][]string{"old": {"1"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256([]byte("v1"))
+	if got, err := bi.SHA256(ctx, "libs-qa", path); err != nil || got != hex.EncodeToString(sum[:]) {
+		t.Fatalf("SHA256 = %q, %v", got, err)
+	}
+	if err := bi.SetProperties(ctx, "libs-qa", path, map[string][]string{"new": {"2"}}); err != nil {
+		t.Fatal(err)
+	}
+	props, err := bi.Properties(ctx, "libs-qa", path)
+	if err != nil || len(props) != 1 || !slices.Equal(props["new"], []string{"2"}) {
+		t.Fatalf("properties after SetProperties = %v, %v", props, err)
+	}
+	for name, at := range map[string][2]string{
+		"a path that holds nothing": {"libs-qa", "a/other.bin"},
+		"a folder":                  {"libs-qa", "a"},
+		"a missing repository":      {"missing", path},
+	} {
+		if got, err := bi.SHA256(ctx, at[0], at[1]); !errors.Is(err, kernel.ErrNotFound) || got != "" {
+			t.Errorf("SHA256 of %s = %q, %v; want kernel.ErrNotFound", name, got, err)
+		}
+		if err := bi.SetProperties(ctx, at[0], at[1], nil); !errors.Is(err, kernel.ErrNotFound) {
+			t.Errorf("SetProperties of %s = %v, want kernel.ErrNotFound", name, err)
 		}
 	}
 }

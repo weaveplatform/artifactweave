@@ -68,6 +68,9 @@ func CalculateMetadata(
 			if co, ok := r.read(p); ok {
 				versions[co.Package+" "+co.Version] = co
 			}
+			if g, ok := groupOf(p); ok && IsPom(p) && c.SnapshotVersionBehavior == repo.Deployer {
+				refs[format.WorkRef{Kind: KindPlugins, Key: workKey(c.Key, g)}] = true
+			}
 		}
 		// The folder's own metadata, which may be all a folder without
 		// files of its own has left to remove.

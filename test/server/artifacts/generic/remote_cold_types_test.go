@@ -301,12 +301,8 @@ func TestAccRemoteColdReadKeepsRefusals(t *testing.T) {
 			missed("Not Found", "remote", "models--acme--widget/.xet/xorbs/"+hexDigest("xet")),
 		},
 		{
-			"helm index", repo.Helm, nil, "reader", "remote/index.yaml", http.StatusNotFound,
-			missed("Not Found", "remote", "index.yaml"),
-		},
-		{
-			"gems index", repo.Gems, nil, "reader", "remote/specs.4.8.gz", http.StatusNotFound,
-			missed("Not Found", "remote", "specs.4.8.gz"),
+			"gems names", repo.Gems, nil, "reader", "remote/names", http.StatusNotFound,
+			missed("Not Found", "remote", "names"),
 		},
 		{
 			"npm document", repo.NPM, nil, "reader", "remote/widget", http.StatusNotFound,

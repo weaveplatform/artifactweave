@@ -100,8 +100,10 @@ Promotion copies a version's files to the repositories assigned to a stage and a
 promotion record. Stage order is not enforced, and a repeat promotion to one stage adds a
 record (R2). A file a promotion placed is protected on every path that could remove or
 replace it until the promotion is deleted or rolled back, or the version deleted (R7).
-Promoting, rolling back and deleting a promotion need Read and Create on the release bundle
-and deploy permission on each target path (decision 79).
+Promoting needs Read and Distribute on the release bundle, write and annotate on each target
+path, and delete on a target path to replace other content; rolling back needs Read,
+Distribute and Delete on the bundle, and deleting a promotion needs Delete on it (decision
+79, as replaced after the capture on JFrog 7.184.0).
 
 ### Distribution, export and import
 
@@ -123,7 +125,7 @@ The numbers continue the owner decisions of earlier phases, as research 47 lists
 | 76 | No qualification ticket or record. Each ticket carries its own CI proof; the last tickets are the `jf` and Terraform client proofs and the operator guide. |
 | 77 | A promotion record omits `xray_retrieval_status` until P26, because no scan happened. A promotion with `promotion_authorization_type: app_trust_authorized_promotion` is refused with 400 naming P25; `undefined` or absent is accepted. |
 | 78 | A path supplied by two sources is resolved as captured: by default the file created later is kept, whichever was deployed last, and creation succeeds; with `conflict_resolution=manual` creation answers 400 with JFrog's text and leaves a FAILED version. |
-| 79 | Promoting needs Read and Create on the release bundle, and deploy (write) permission on each target repository path. Rollback and deleting a promotion need the same. |
+| 79 | Promoting needs Read and Distribute on the release bundle, write and annotate on each target repository path, also an empty one, and delete on a target path to replace other content. Rolling back needs Read, Distribute and Delete on the bundle. Deleting a promotion needs Delete on the bundle. The owner replaced the first form of this decision (Read and Create) after the capture on JFrog 7.184.0. |
 | 80 | A `DELETE /lifecycle/api/v2/release_bundle/records/{name}/{version}` that carries a `distribution_rules` body (what `jf release-bundle-delete-remote` sends with no rules or site `*`) removes the version from the matching edges, keeps the source's version and answers 200 **[I]**. Without a body it deletes the source version as captured. |
 | 81 | A deleted version is kept for the trash can's retention period (`TrashRetentionDays`, default 14), whether or not the trash can is enabled, then purged **[I]**. |
 | 82 | The five Distribution v1 key operations decision 0023 assigned to P24 (`PUT /distribution/api/v1/keys/pgp` and the four `keys/gpg` routes) are not planned: outside the published specification, unused by v2, and exercised by no client scenario in CI (jfrog-client-go and two Terraform resources can call them). |

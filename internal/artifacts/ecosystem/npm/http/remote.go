@@ -123,6 +123,9 @@ func (h handler) upstreamPackage(
 		ExpectedContentType: jsonType,
 		Variant:             "npm-packument-v2",
 		Validate:            validatePackageMetadata(pkgroute.RequestFrom(r).Repo, name),
+		// 7.184.0 goes on serving the packument it holds once the upstream
+		// has deleted the package, as it does the tarballs.
+		RepositoryFile: true,
 	}
 	if tarball != "" {
 		resource.BlackoutOnly = true
