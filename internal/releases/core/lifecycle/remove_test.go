@@ -607,7 +607,8 @@ func movedWorld(t *testing.T) (w *world, web model.VersionKey, dev, held model.P
 // promotion added, and that promotion is COMPLETED and holds them again.
 // Other content at such a path stays under "skip" and "latest", and the
 // earlier promotion then no longer lists the path; "all" replaces it, also
-// when another bundle's promotion holds it.
+// when another bundle's promotion holds it. The same content, which
+// somebody deployed, is held again without being the promotion's own.
 func TestUnitRollbackOfMove(t *testing.T) {
 	putBack := map[string][]string{"build.name": {"app"}, "k": {"0"}, "added": {"1"}}
 	for _, strategy := range []string{"", RollbackSkip, RollbackLatest} {
@@ -624,7 +625,9 @@ func TestUnitRollbackOfMove(t *testing.T) {
 			if got := w.tree(); !slices.Equal(got, want) {
 				t.Fatalf("after the rollback the repositories hold %q, want %q", got, want)
 			}
-			rows := slices.Concat(placedBy(true, []string{"dev-a"}, 0, 2), placedBy(true, []string{"dev-b"}, 0, 1, 2))
+			rows := slices.Concat(
+				placedBy(true, []string{"dev-a"}, 0, 2), placedBy(true, []string{"dev-b"}, 0, 1), placedBy(false, []string{"dev-b"}, 2),
+			)
 			if diff := cmp.Diff(rows, w.rows(w.key, dev.Created)); diff != "" {
 				t.Fatalf("the earlier promotion's files (-want +got):\n%s", diff)
 			}
@@ -643,6 +646,13 @@ func TestUnitRollbackOfMove(t *testing.T) {
 			}
 			w.wantStage("after the rollback", w.key, "DEV", dev.Created, model.PreRelease)
 			w.settled("after the rollback", w.key, web)
+
+			// So it outlives the promotion that holds it again.
+			must(t, w.svc.DeletePromotion(w.ctx(), w.key, dev.Created))
+			if got, want := w.tree(), []string{"dev-a/app/f1.txt sha-new", "dev-b/app/f2.txt sha2"}; !slices.Equal(got, want) {
+				t.Fatalf("after the delete of the earlier promotion the repositories hold %q, want %q", got, want)
+			}
+			w.settled("after the delete", w.key, web)
 		})
 	}
 
@@ -656,7 +666,10 @@ func TestUnitRollbackOfMove(t *testing.T) {
 		if got, want := w.tree(), slices.Concat(at("dev-a", 0, 1, 2), at("dev-b", 0, 1, 2)); !slices.Equal(got, want) {
 			t.Fatalf("after the rollback the repositories hold %q, want %q", got, want)
 		}
-		if diff := cmp.Diff(placedBy(true, devTargets, 0, 1, 2), w.rows(w.key, dev.Created)); diff != "" {
+		rows := slices.Concat(
+			placedBy(true, []string{"dev-a"}, 0, 1, 2), placedBy(true, []string{"dev-b"}, 0, 1), placedBy(false, []string{"dev-b"}, 2),
+		)
+		if diff := cmp.Diff(rows, w.rows(w.key, dev.Created)); diff != "" {
 			t.Fatalf("the earlier promotion's files (-want +got):\n%s", diff)
 		}
 		if got := w.rows(web, held.Created); len(got) != 1 || !got[0].Overwritten {

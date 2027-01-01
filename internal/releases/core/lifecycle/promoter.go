@@ -371,16 +371,8 @@ func (p Promoter) put(ctx context.Context, v model.Version, rec model.Promotion,
 	case err != nil:
 		return row, fmt.Errorf("read %s: %w", at, err)
 	case sha == row.SHA256:
-		others, err := p.Store.Promotions().At(ctx, repository, path)
-		if err != nil {
-			return row, fmt.Errorf("promotions at %s: %w", at, err)
-		}
-		row.Placed = false
-		for _, o := range others {
-			if !same(o.Promotion, rec.Key, rec.Created) && o.Promotion.Status.Live() &&
-				o.File.Holds() && o.File.Placed && o.File.SHA256 == sha {
-				row.Placed = true
-			}
+		if row.Placed, err = p.placedAt(ctx, rec, row); err != nil {
+			return row, err
 		}
 		if err := p.Items.SetProperties(ctx, repository, path, props); err != nil {
 			return row, fmt.Errorf("properties of %s: %w", at, err)
@@ -401,6 +393,23 @@ func (p Promoter) put(ctx context.Context, v model.Version, rec model.Promotion,
 		return row, fmt.Errorf("store %s: %w", at, err)
 	}
 	return row, nil
+}
+
+// placedAt reports whether the file at row's path, which has the content
+// row names, is there because a live promotion other than rec placed it. A
+// row for a file that is not says so, and then no promotion removes it.
+func (p Promoter) placedAt(ctx context.Context, rec model.Promotion, row model.PromotedFile) (bool, error) {
+	others, err := p.Store.Promotions().At(ctx, row.Repository, row.Path)
+	if err != nil {
+		return false, fmt.Errorf("promotions at %s/%s: %w", row.Repository, row.Path, err)
+	}
+	for _, o := range others {
+		if !same(o.Promotion, rec.Key, rec.Created) && o.Promotion.Status.Live() &&
+			o.File.Holds() && o.File.Placed && o.File.SHA256 == row.SHA256 {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // files reads every file the promotion lists, marked ones included.

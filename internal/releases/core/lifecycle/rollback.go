@@ -75,7 +75,9 @@ type taken struct {
 // At a path that holds other content by now, "skip" and "latest" leave the
 // content, and the earlier promotion no longer lists the path; "all"
 // replaces it as a promotion does, with the property
-// promotion.overwrittenBy.
+// promotion.overwrittenBy. A path that holds the same content is left as it
+// is, and the earlier promotion holds the file but does not count as the
+// one that placed it, unless a live promotion did.
 //
 // The order of the refusals: Read, distribute and Delete on the bundle,
 // the same for a version that exists and one that does not; no stage
@@ -277,6 +279,12 @@ func (s Service) taken(
 				case err != nil:
 					return nil, fmt.Errorf("read %s: %w", at, err)
 				case sha == row.SHA256:
+					// Somebody may have deployed it since the move took
+					// the promotion's own file. The move being rolled back
+					// still counts here: one within a stage holds the file.
+					if r.row.Placed, err = s.Promoter.placedAt(ctx, rec, row); err != nil {
+						return nil, err
+					}
 				case replaces:
 					r.put, r.replace = true, true
 				default:
