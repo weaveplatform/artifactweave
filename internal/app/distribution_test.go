@@ -59,7 +59,12 @@ func releasesWith(t *testing.T, db *inmem.Store, tokens *token.Service, blobs bl
 	}
 	// The writes of release bundles v2 ask the caller again, as they are now,
 	// inside their transaction; without an authenticator they answer 501.
-	auth, err := authn.NewAuthenticator(db.Users(), db.Settings(), authn.Options{Hash: testHash, Tokens: tokens})
+	opts := authn.Options{Hash: testHash}
+	if tokens != nil {
+		// A nil service in the interface would not read as absent.
+		opts.Tokens = tokens
+	}
+	auth, err := authn.NewAuthenticator(db.Users(), db.Settings(), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
