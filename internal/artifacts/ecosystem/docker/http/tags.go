@@ -82,9 +82,10 @@ func (g *Registry) listTags(w http.ResponseWriter, r *http.Request, q Request) {
 
 // readsTag reports whether d may read a tag of the image name in c, which
 // makes the image known to a tags list. An image that holds manifests and no
-// tag is known to a caller who reads the image itself.
+// tag is known to a caller who reads the image itself. A caller who reads the
+// first tag, as most do, costs one row.
 func (g *Registry) readsTag(ctx context.Context, d api.Decider, c repo.Config, name string) (bool, error) {
-	tags, tagged := layout.TagsAfter(g.store.Items().DockerPages(), c.Key, name, "", listBuffer), false
+	tags, tagged := layout.ProbeTags(g.store.Items().DockerPages(), c.Key, name, listBuffer), false
 	for {
 		tag, ok, err := tags.Next(ctx)
 		if err != nil {
