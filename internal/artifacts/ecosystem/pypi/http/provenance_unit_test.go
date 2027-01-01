@@ -4,9 +4,13 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"testing/iotest"
+
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 )
 
 func TestUnitProvenanceValidation(t *testing.T) {
@@ -44,22 +48,31 @@ type readSeeker struct{ io.Reader }
 
 func (readSeeker) Seek(int64, int) (int64, error) { return 0, nil }
 
-// The policy path of a file whose upstream URL gives no item path is the
-// file's own, as its download checks it.
-func TestUnitProvenancePolicyPath(t *testing.T) {
-	for target, want := range map[string]string{
-		"https://files.example/packages/a/b.whl": "packages/a/b.whl",
-		// Captured on 7.184.0: pypi.org's files are cached without the
-		// packages/ their URL starts with, and another upstream's at the
-		// whole path.
-		"https://files.pythonhosted.org/packages/56/43/ab/b.whl": "56/43/ab/b.whl",
-		"https://files.example/files/ab/demo-1.0.0.tar.gz":       "files/ab/demo-1.0.0.tar.gz",
-		"https://files.example":                                  "",
-		"https://files.example/a//b.whl":                         "",
-		"https://%":                                              "",
-	} {
-		if got := filePolicyPath(remoteFile{target: target}); got != want {
-			t.Errorf("%s: %q, want %q", target, got, want)
+// A file's policy paths are its upstream URL's, the first for includes and
+// excludes and the rest for excludes alone; a URL that gives no item path
+// leaves the read's own.
+func TestUnitRemoteFilePolicyPaths(t *testing.T) {
+	own := source.Resource{PolicyPath: "demo/1.0/b.whl"}
+	hosted := remoteFile{target: "https://files.pythonhosted.org/packages/56/43/ab/b.whl"}.judged(own)
+	if hosted.PolicyPath != "56/43/ab/b.whl" || !slices.Equal(hosted.ExcludePaths, []string{"packages/56/43/ab/b.whl"}) {
+		t.Errorf("pypi.org: %q %q", hosted.PolicyPath, hosted.ExcludePaths)
+	}
+	c := repo.Config{Key: "pypi", Class: repo.Remote}
+	for _, pattern := range []string{"packages/**", "packages/56/43/**", "56/43/**"} {
+		c.ExcludesPattern = &pattern
+		if hosted.CheckPolicy(c, "demo/1.0/b.whl") == nil {
+			t.Errorf("exclude %s admits the file", pattern)
 		}
+	}
+	c.ExcludesPattern, c.IncludesPattern = nil, new("packages/**")
+	if hosted.CheckPolicy(c, "demo/1.0/b.whl") == nil {
+		t.Error("an include of pypi.org's own path admits the file")
+	}
+	c.IncludesPattern = new("56/**")
+	if err := hosted.CheckPolicy(c, "demo/1.0/b.whl"); err != nil {
+		t.Error(err)
+	}
+	if none := (remoteFile{target: "https://%"}).judged(own); none.PolicyPath != own.PolicyPath || none.ExcludePaths != nil {
+		t.Errorf("no item path: %q %q", none.PolicyPath, none.ExcludePaths)
 	}
 }

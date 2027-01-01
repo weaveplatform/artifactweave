@@ -62,6 +62,31 @@ func TestUnitAuthorizeFillAsksDeployOnTheCachePath(t *testing.T) {
 	if err = source.AuthorizeFill(q); !errors.As(err, &denied) {
 		t.Fatalf("no decider: %v", err)
 	}
+
+	// A file with a path of its own here too is kept for Deploy at either;
+	// the refusal names 7.x's.
+	q.Resource.Path, q.Resource.PolicyPath = "a/1.0.0/a.1.0.0.nupkg", "a.1.0.0.nupkg"
+	for granted, want := range map[string]bool{
+		"a/1.0.0/a.1.0.0.nupkg": true, "A.1.0.0.nupkg": true, "a.1.0.0.nupkg": true, "b": false,
+	} {
+		q.Access = &accessapitest.Decider{AllowsFunc: func(
+			_ accessapi.ResourceType, _ accessapi.Repo, path string, want accessapi.Actions,
+		) bool {
+			return path == granted && want == accessapi.ActionWrite
+		}}
+		q.Resource.ExcludePaths = []string{"A.1.0.0.nupkg"}
+		if err = source.AuthorizeFill(q); (err == nil) != want {
+			t.Errorf("Deploy at %s: %v", granted, err)
+		}
+		if !want && (!errors.As(err, &denied) || denied.Path != "a.1.0.0.nupkg") {
+			t.Errorf("refusal names %q", denied.Path)
+		}
+		// Any other file's Deploy is asked at the policy path alone.
+		q.Resource.ExcludePaths = nil
+		if err = source.AuthorizeFill(q); (err == nil) != (granted == "a.1.0.0.nupkg") {
+			t.Errorf("Deploy at %s without other paths: %v", granted, err)
+		}
+	}
 }
 
 // TestUnitMetadataPath: 7.x's NamingUtils.isMetadata, which asks Annotate

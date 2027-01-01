@@ -546,6 +546,7 @@ func (p *Policy) upload(
 		ExpectedContentTypes:   q.Resource.ExpectedContentTypes,
 		Validate:               validate,
 		RemoteURL:              responseBase(res),
+		PolicyPaths:            q.Resource.JudgedPaths(),
 		Token:                  token,
 		Repo:                   q.Repo,
 		Body:                   res.Body,

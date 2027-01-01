@@ -64,13 +64,15 @@ type CacheUpload struct {
 	ExpectedContentType  string
 	ExpectedContentTypes []string
 	RemoteURL            string // sanitized origin, without userinfo or query
-	ContentType          string
-	ETag                 string
-	LastModified         string
-	CacheControl         string
-	Vary                 string
-	By                   string
-	NoStore              bool
+	// PolicyPaths are kept with the entry (model.RemoteCacheEntry).
+	PolicyPaths  []string
+	ContentType  string
+	ETag         string
+	LastModified string
+	CacheControl string
+	Vary         string
+	By           string
+	NoStore      bool
 	// MaxBytes bounds transient storage and parsed metadata, zero means the
 	// default 64MiB for metadata and no additional artifact size limit.
 	MaxBytes     int64
@@ -269,7 +271,7 @@ func (s *Service) cacheItem(
 	if err != nil {
 		return model.Item{}, storeFault(ctx, fmt.Errorf("cache origin: %w", err))
 	}
-	e.ItemID = it.ID
+	e.ItemID, e.PolicyPaths = it.ID, u.PolicyPaths
 	if e.Smart == nil {
 		old, readErr := s.Store.RemoteCache().Read(ctx, u.Token.Key)
 		if readErr != nil && !errors.Is(readErr, kernel.ErrNotFound) {

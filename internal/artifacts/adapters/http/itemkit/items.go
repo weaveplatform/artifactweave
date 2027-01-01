@@ -546,6 +546,13 @@ func lookupStored(
 		}
 		return Found{}, err //nolint:wrapcheck // ErrNotFound is the answer
 	}
+	// Only for a caller who may read the file: the refusal says it is held,
+	// and the caller's own check of Read answers anyone else.
+	if dl != nil && acc.File(c, it.FullPath(), accessapi.ActionRead) {
+		if err := CheckCached(ctx, st, c, it); err != nil {
+			return Found{}, err
+		}
+	}
 	return Found{Repo: c, Item: it}, nil
 }
 
@@ -637,7 +644,23 @@ func lookupMembers(
 			(m.Repo.SynchronizeProperties == nil || !*m.Repo.SynchronizeProperties) {
 			continue
 		}
+		// Before the upstream step asks for a file c's excludes name.
+		if m.Upstream {
+			cold := source.Resource{ExcludePaths: coldPaths(m.Repo, dl.path)}
+			if err := cold.CheckExcludes(c); err != nil {
+				dl.stepf("Download denied (%s) - returning un-found resource", err)
+				continue
+			}
+		}
 		f, served, err := lookupMember(ctx, st, m, p, acc, dl, &res)
+		if err == nil && served != passedOver && f.remote == nil {
+			err = checkCached(ctx, st, f.Repo, f.Item, c)
+			if policyRefusal(err) != nil {
+				dl.stepf("Download denied (%s) - returning un-found resource", err)
+				res.Found = false
+				continue
+			}
+		}
 		switch {
 		case err != nil:
 			return f, err

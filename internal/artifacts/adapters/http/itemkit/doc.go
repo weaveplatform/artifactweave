@@ -156,7 +156,9 @@
 //     included (#1630, lookupRefusal): 7.161.26's createUnfoundRepoResource
 //     makes an unfound resource of every such refusal. The policy is
 //     checked on the file a checksum or an archive entry names, so a
-//     refused file's checksum or entry is refused with it. A request that
+//     refused file's checksum or entry is refused with it. A cached NuGet,
+//     PyPI or VCS file is also refused by an exclude that names it where
+//     its package route judges it (CheckCached). A request that
 //     named a remote's cache takes the reason in the cache's words
 //     (asNamed, format.RejectionError.Named), in its answer and its trace,
 //     as 7.x's cache repository checks the remote's settings under its own

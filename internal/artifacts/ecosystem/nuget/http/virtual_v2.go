@@ -226,7 +226,10 @@ func (h handler) remoteV2Cursor(r *http.Request, id string) (nugetfmt.FeedCursor
 		for at < len(all) && nugetfmt.PackageName(all[at].entry.meta.ID) == name {
 			e := all[at]
 			at++
-			path := remotePackagePath(name, e.entry.meta.Version)
+			// The download judges the normalised version, not the one the
+			// feed writes, so the feed lists what the download serves.
+			version, _ := versionKey(e.entry.meta.Version)
+			path := remotePackagePath(name, version)
 			if !h.k.Can(r, path, api.ActionRead) {
 				continue
 			}
@@ -239,7 +242,7 @@ func (h handler) remoteV2Cursor(r *http.Request, id string) (nugetfmt.FeedCursor
 				}
 			}
 			p := remotePackage{published: e.entry.meta.ID, legacy: true}
-			if p.check(pkgroute.RequestFrom(r).Repo, name, e.entry.meta.Version) != nil {
+			if p.check(pkgroute.RequestFrom(r).Repo, name, version) != nil {
 				continue
 			}
 			out.Versions = append(

@@ -23,8 +23,12 @@ caches the archive at: `<id>.<normalized-version>.nupkg` at the root of the repo
 lower case for v3 and as the publisher wrote the id for v2. An exclude pattern is tried in
 both cases. One that names the package, such as `**/Newtonsoft.*/**`, also refuses its
 registration (`.nuGetV3/registration-semver2/<id>/index.json`) and its own v2 feed
-(`.nuget/<id>/<hash>/feed`) with 404; search still finds it. Filling the cache asks Deploy
-at the same path. A pattern on the folder `<lower-id>/` refuses nothing.
+(`.nuget/<id>/<hash>/feed`) with 404; search still finds it. An exclude is also tried at the
+permission path, so one on the folder `<lower-id>/` refuses the package's archives, and the
+item routes, such as `GET /artifactory/<repository>-cache/<path>`, take the excludes at the
+same paths. An include is tried at the root name alone: one on the folder `<lower-id>/`
+admits no archive, and must name `<lower-id>.*` in its place. Filling the cache asks Deploy
+at either path.
 Versions, registration pages/leaves and search/autocomplete responses disclose only
 readable archives. Every disclosed path is checked again immediately before delivery.
 Dependency ranges, listed/unlisted state, SemVer2 rules and compatible catalog metadata

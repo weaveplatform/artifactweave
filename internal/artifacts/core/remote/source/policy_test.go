@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -165,6 +166,34 @@ func TestUnitCheckPolicy(t *testing.T) {
 	folder.BlackoutOnly = true
 	if err := folder.CheckPolicy(c, "pkg"); err != nil {
 		t.Fatalf("a blackout-only check applied the patterns: %v", err)
+	}
+
+	// An exclude names a file by any of its paths, an include by the policy
+	// path alone.
+	file := source.Resource{PolicyPath: "a.1.0.0.nupkg", ExcludePaths: []string{"A.1.0.0.nupkg", "a/1.0.0/a.1.0.0.nupkg"}}
+	for pattern, refused := range map[string]bool{"a.1.*": true, "A.1.*": true, "a/**": true, "b/**": false} {
+		c := repo.Config{Key: "up", Class: repo.Remote, ExcludesPattern: &pattern}
+		if err := file.CheckPolicy(c, "a/1.0.0/a.1.0.0.nupkg"); (err != nil) != refused {
+			t.Errorf("exclude %s: %v", pattern, err)
+		}
+		c = repo.Config{Key: "up", Class: repo.Remote, IncludesPattern: &pattern}
+		if err := file.CheckPolicy(c, "a/1.0.0/a.1.0.0.nupkg"); (err == nil) != (pattern == "a.1.*") {
+			t.Errorf("include %s: %v", pattern, err)
+		}
+	}
+	file.BlackoutOnly = true
+	if err := file.CheckExcludes(repo.Config{Key: "up", Class: repo.Remote, ExcludesPattern: new("a/**")}); err != nil {
+		t.Errorf("a blackout-only check applied the excludes: %v", err)
+	}
+	if got := file.JudgedPaths(); !slices.Equal(got, []string{"a.1.0.0.nupkg", "A.1.0.0.nupkg", "a/1.0.0/a.1.0.0.nupkg"}) {
+		t.Errorf("judged at %q", got)
+	}
+	file.PolicyPath = ""
+	if got := file.JudgedPaths(); !slices.Equal(got, file.ExcludePaths) {
+		t.Errorf("judged without a policy path at %q", got)
+	}
+	if got := (source.Resource{PolicyPath: "a"}).JudgedPaths(); got != nil {
+		t.Errorf("one path recorded: %q", got)
 	}
 }
 

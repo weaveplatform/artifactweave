@@ -58,7 +58,8 @@
 //     .pypi/simple.html, so the blackout or a pattern on that path refuses
 //     it with 404; a local repository's JSON API is refused by the
 //     blackout alone; and a wheel's core metadata takes its wheel's check.
-//     A remote's files are checked at their upstream paths, which for
+//     A remote's files are checked at their upstream paths
+//     (pypi.CachePaths), which for
 //     PyPI.org hold the file's hash, and a download's read of the page
 //     checks the blackout alone. A pattern on one file refuses only the
 //     file and leaves it listed. A provenance document takes its file's

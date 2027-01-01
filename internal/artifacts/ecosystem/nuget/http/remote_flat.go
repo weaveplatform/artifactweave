@@ -165,12 +165,7 @@ func (s *remoteSession) packageResult(ctx context.Context, id, key string, p rem
 	if err := s.fence(ctx); err != nil {
 		return source.Result{}, fmt.Errorf("nuget package authority: %w", pkgroute.SourceError(err, false))
 	}
-	policy, other := p.names(id, key)
-	if err := checkExcluded(pkgroute.RequestFrom(s.r).Repo, other); err != nil {
-		return source.Result{}, err
-	}
-	resource := pkgroute.Resource(s.r, path, "")
-	resource.PolicyPath = policy
+	resource := p.judged(pkgroute.Resource(s.r, path, ""), id, key)
 	resource.Method = http.MethodGet
 	if nuspec {
 		resource.Range = ""

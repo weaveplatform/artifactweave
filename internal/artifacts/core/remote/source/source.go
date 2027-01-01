@@ -131,6 +131,13 @@ type Resource struct {
 	// refuses what it names there, while Read permission is still checked
 	// at the permission path (CheckPolicy).
 	PolicyPath string
+	// ExcludePaths are further paths the file is known by, which the
+	// repository's exclude patterns alone judge, after PolicyPath: the path
+	// artifactweave keeps it at, so an exclude written for that layout goes
+	// on refusing, and a package's name in its other case. An include is
+	// judged at PolicyPath only, as 7.x judges it. Deploy at any of them
+	// fills the cache (AuthorizeFill).
+	ExcludePaths []string
 	// BlackoutOnly checks only the repository's blackout, not its include
 	// and exclude patterns: for a lookup a download makes on its way to the
 	// file it serves, such as the metadata a remote tarball's URL is read
@@ -896,7 +903,8 @@ func galleryPOSTHasUnsupportedOptions(r Resource) bool {
 // permission is checked at path, a folder when r.PermissionFolder or
 // r.PermissionRoot says so: at r.PolicyPath instead, as a file, when the
 // adapter set one, and only c's blackout when r.BlackoutOnly is set
-// (generic.CheckDownload, generic.CheckBlackedOut). Service.Read and the
+// (generic.CheckDownload, generic.CheckBlackedOut), and then c's excludes at
+// r.ExcludePaths (CheckExcludes). Service.Read and the
 // application's Revalidate both check it, so a read is refused, and a
 // result fenced, by the same rule. A descendant Result.CheckPermission
 // checks has no policy to apply.
@@ -914,10 +922,41 @@ func (r Resource) CheckPolicy(c repo.Config, path string) error {
 	} else {
 		err = generic.CheckDownload(c, path, folder)
 	}
+	if err == nil {
+		err = r.CheckExcludes(c)
+	}
 	if err != nil {
 		return fmt.Errorf("download policy: %w", err)
 	}
 	return nil
+}
+
+// CheckExcludes applies c's exclude patterns to r.ExcludePaths. CheckPolicy
+// does so for the remote read itself; a caller that checks another
+// repository's policy, such as the virtual one a read came through, asks it.
+func (r Resource) CheckExcludes(c repo.Config) error {
+	if r.BlackoutOnly {
+		return nil
+	}
+	for _, path := range r.ExcludePaths {
+		if err := generic.CheckExcluded(c, path); err != nil {
+			return err //nolint:wrapcheck // the refusal is the answer
+		}
+	}
+	return nil
+}
+
+// JudgedPaths are the paths other than its own that r's file is judged by,
+// kept with the copy when it has ExcludePaths: only then does another route
+// reach the copy by a path its patterns were not asked at.
+func (r Resource) JudgedPaths() []string {
+	if len(r.ExcludePaths) == 0 {
+		return nil
+	}
+	if r.PolicyPath == "" {
+		return r.ExcludePaths
+	}
+	return append([]string{r.PolicyPath}, r.ExcludePaths...)
 }
 
 // ReadPath is the path a read of r asks Read at, path unless r names a
@@ -944,18 +983,18 @@ func validHolderPath(r Resource) bool {
 	return err == nil
 }
 
-// validPolicyPath reports whether r's PolicyPath, when set, is a decoded
-// repository-relative item path, as Path must be.
+// validPolicyPath reports whether r's PolicyPath, when set, and its
+// ExcludePaths are decoded repository-relative item paths, as Path must be.
 func validPolicyPath(r Resource) bool {
-	if r.PolicyPath == "" {
-		return true
+	valid := func(path string) bool {
+		if path != strings.Trim(path, "/") || strings.ContainsAny(path, "\r\n") {
+			return false
+		}
+		_, _, _, err := kernel.SplitItemPath(path)
+		return err == nil
 	}
-	if r.PolicyPath != strings.Trim(r.PolicyPath, "/") ||
-		strings.ContainsAny(r.PolicyPath, "\r\n") {
-		return false
-	}
-	_, _, _, err := kernel.SplitItemPath(r.PolicyPath)
-	return err == nil
+	return (r.PolicyPath == "" || valid(r.PolicyPath)) &&
+		!slices.ContainsFunc(r.ExcludePaths, func(path string) bool { return !valid(path) })
 }
 
 func authorizePath(q Request, checkedPath string) error {

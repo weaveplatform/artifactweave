@@ -151,9 +151,9 @@ func TestAccLocalResolutionPolicy(t *testing.T) {
 // repository, where 7.184.0 caches it, and leave the version listed
 // (RTFACT-6205, RTFACT-8218). One that names the package refuses its
 // registration too, whichever case it is written in, and the upstream
-// search goes on whatever the patterns say (RTFACT-30307). The folder this
-// repository keeps the .nupkg in is no path of 7.184.0's, so a pattern on it
-// refuses nothing.
+// search goes on whatever the patterns say (RTFACT-30307). An exclude of the
+// folder this repository keeps the .nupkg in, which is no path of 7.184.0's,
+// refuses the package alone, as it always has here.
 func TestAccRemoteDocumentPolicy(t *testing.T) {
 	f := newRemoteFixture(t)
 	f.packageDocs("Acme.Mixed", "1.0.0", "2.0.0")
@@ -169,7 +169,7 @@ func TestAccRemoteDocumentPolicy(t *testing.T) {
 	for exclude, refused := range map[string]string{
 		"**/acme.mixed.1.0.0.nupkg": "acme.mixed.1.0.0.nupkg",
 		"Acme.Mixed.1.*":            "Acme.Mixed.1.0.0.nupkg",
-		"acme.mixed/**":             "",
+		"acme.mixed/**":             "acme.mixed/1.0.0/acme.mixed.1.0.0.nupkg",
 	} {
 		f.setPolicy(t, "nuget-remote", false, "", exclude)
 		rec := f.do(http.MethodGet, remoteV3+"flatcontainer/acme.mixed/index.json", "reader")
@@ -185,16 +185,27 @@ func TestAccRemoteDocumentPolicy(t *testing.T) {
 			}
 		}
 		for _, p := range []string{"acme.mixed.1.0.0.nupkg", "acme.mixed.nuspec"} {
-			rec = f.do(http.MethodGet, remoteV3+"flatcontainer/acme.mixed/1.0.0/"+p, "reader")
-			if refused == "" {
-				wantStatus(t, rec, http.StatusOK)
-				continue
-			}
-			wantError(t, rec, http.StatusNotFound, rejected("nuget-remote", refused))
+			wantError(t, f.do(http.MethodGet, remoteV3+"flatcontainer/acme.mixed/1.0.0/"+p,
+				"reader"), http.StatusNotFound, rejected("nuget-remote", refused))
 		}
-		wantStatus(t, f.do(http.MethodGet,
-			remoteV3+"flatcontainer/acme.mixed/2.0.0/acme.mixed.2.0.0.nupkg", "reader"), http.StatusOK)
 	}
+	f.setPolicy(t, "nuget-remote", false, "", "acme.mixed/**")
+	wantError(t, f.do(http.MethodGet,
+		remoteV3+"flatcontainer/acme.mixed/2.0.0/acme.mixed.2.0.0.nupkg", "reader"),
+		http.StatusNotFound,
+		rejected("nuget-remote", "acme.mixed/2.0.0/acme.mixed.2.0.0.nupkg"))
+	f.setPolicy(t, "nuget-remote", false, "", "acme.mixed.1.*")
+	wantStatus(t, f.do(http.MethodGet,
+		remoteV3+"flatcontainer/acme.mixed/2.0.0/acme.mixed.2.0.0.nupkg", "reader"), http.StatusOK)
+
+	// A folder pattern without a wildcard in the name matches no file name at
+	// the root, and refuses the package by its folder here.
+	f.setPolicy(t, "nuget-remote", false, "", "**/acme.mixed/**")
+	wantStatus(t, f.do(http.MethodGet, remoteV3+documents[0], "reader"), http.StatusNotFound)
+	wantError(t, f.do(http.MethodGet,
+		remoteV3+"flatcontainer/acme.mixed/2.0.0/acme.mixed.2.0.0.nupkg", "reader"),
+		http.StatusNotFound,
+		rejected("nuget-remote", "acme.mixed/2.0.0/acme.mixed.2.0.0.nupkg"))
 
 	// Captured on 7.184.0: with **/Newtonsoft.*/** the registration of
 	// newtonsoft.json.bson is 404 and the query still finds the package.
@@ -226,6 +237,12 @@ func TestAccRemoteDocumentPolicy(t *testing.T) {
 	wantError(t, f.do(http.MethodGet,
 		remoteV3+"flatcontainer/acme.mixed/2.0.0/acme.mixed.2.0.0.nupkg", "reader"),
 		http.StatusNotFound, rejected("nuget-remote", "acme.mixed.2.0.0.nupkg"))
+	// One written for the folder here admits no package: 7.184.0 knows no
+	// such path.
+	f.setPolicy(t, "nuget-remote", false, "acme.mixed/**", "")
+	wantError(t, f.do(http.MethodGet,
+		remoteV3+"flatcontainer/acme.mixed/1.0.0/acme.mixed.1.0.0.nupkg", "reader"),
+		http.StatusNotFound, rejected("nuget-remote", "acme.mixed.1.0.0.nupkg"))
 
 	// [I] The path the blackout names is the service index's, read first.
 	f.setPolicy(t, "nuget-remote", true, "", "")
@@ -247,7 +264,7 @@ func TestAccRemoteV2FeedPolicy(t *testing.T) {
 	for exclude, refused := range map[string]string{
 		"**/Acme.Mixed.1.0.0.nupkg": "Acme.Mixed.1.0.0.nupkg",
 		"**/acme.mixed.1.0.0.nupkg": "acme.mixed.1.0.0.nupkg",
-		"acme.mixed/**":             "",
+		"acme.mixed/**":             "acme.mixed/1.0.0/acme.mixed.1.0.0.nupkg",
 	} {
 		f.setPolicy(t, "nuget-remote", false, "", exclude)
 		for _, p := range []string{feed, remoteV2 + "Packages"} {
@@ -259,12 +276,12 @@ func TestAccRemoteV2FeedPolicy(t *testing.T) {
 				}
 			}
 		}
-		rec := f.do(http.MethodGet, remoteV2+"Download/Acme.Mixed/1.0.0", "reader")
-		if refused == "" {
-			wantStatus(t, rec, http.StatusOK)
-			continue
-		}
-		wantError(t, rec, http.StatusNotFound, rejected("nuget-remote", refused))
+		wantError(
+			t,
+			f.do(http.MethodGet, remoteV2+"Download/Acme.Mixed/1.0.0", "reader"),
+			http.StatusNotFound,
+			rejected("nuget-remote", refused),
+		)
 	}
 
 	// Captured on 7.184.0: with **/Newtonsoft.*/** both the package's feed

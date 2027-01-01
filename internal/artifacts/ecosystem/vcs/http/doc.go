@@ -103,9 +103,9 @@
 //     read first, are checked at 7.x's cached refs file,
 //     <owner>/<name>/gitrefs (RTFACT-30171, RTFACT-30743), and an archive
 //     or a file within one where 7.184.0 caches it, below
-//     <owner>/<name>/tags, branches, commits or releases; a blacked-out
-//     remote or a path its patterns reject answers 404 with the policy's
-//     message.
+//     <owner>/<name>/tags, branches, commits or releases, and by the excludes
+//     alone below <owner>/<name>/refs too; a blacked-out remote or a path its
+//     patterns reject answers 404 with the policy's message.
 //   - An archive is read in full before it is admitted, a tar.gz to the end
 //     of its gzip stream and every ZIP member to its declared size, within
 //     256 MiB, 1 GiB expanded and 100,000 entries; every entry path is

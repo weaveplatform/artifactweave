@@ -70,8 +70,10 @@
 //     the root, where 7.184.0 caches it, so one on a .nupkg refuses only the
 //     .nupkg and its .nuspec and leaves the version listed, and an exclude
 //     that names the package refuses its registration and its own v2 feed
-//     too (remote_policy.go). Its searches, listings and flat container
-//     version lists check its blackout alone.
+//     too (remote_policy.go). An exclude also judges the .nupkg at its
+//     permission path, <id>/<version>/, where no include admits it. Its
+//     searches, listings and flat container version lists check its blackout
+//     alone.
 //   - A repository with forceNugetAuthentication on answers an anonymous
 //     request 401 with the Basic challenge before routing, because the
 //     NuGet client sends its credentials only after a 401.

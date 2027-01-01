@@ -74,7 +74,10 @@ func (e *CacheFillDenied) Unwrap() error { return kernel.ErrNotFound }
 // AuthorizeFill checks that q's caller may fill the remote's cache with
 // q's resource: Deploy/Cache (accessapi.ActionWrite) on the path 7.x keeps
 // it at, the resource's PolicyPath when it names one and its Path
-// otherwise, or Annotate on a metadata path. Permissions on a remote are
+// otherwise, or Annotate on a metadata path. A file known by other paths too
+// (Resource.ExcludePaths) is also kept for a caller with the right at one of
+// them or at its Path, where artifactweave keeps it and a permission target
+// names it [I]; the refusal names 7.x's path. Permissions on a remote are
 // always those of its cache ("permissions are always on the cache repo
 // key", RemoteRepoBase.checkDownloadIsAllowed), which the decider judges as
 // the remote. It returns a *CacheFillDenied, or nil.
@@ -93,16 +96,23 @@ func AuthorizeFill(q Request) error {
 	if at == "" {
 		at = q.Resource.Path
 	}
-	want := accessapi.ActionWrite
-	annotate := MetadataPath(at)
-	if annotate {
-		want = accessapi.ActionAnnotate
+	paths := []string{at}
+	if len(q.Resource.ExcludePaths) > 0 {
+		paths = append(append(paths, q.Resource.ExcludePaths...), q.Resource.Path)
 	}
-	if q.Access != nil && q.Access.Allows(accessapi.ResourceArtifact,
-		port.Target(q.Repo), at, want) {
-		return nil
+	for _, path := range paths {
+		want := accessapi.ActionWrite
+		if MetadataPath(path) {
+			want = accessapi.ActionAnnotate
+		}
+		if q.Access != nil && q.Access.Allows(accessapi.ResourceArtifact,
+			port.Target(q.Repo), path, want) {
+			return nil
+		}
 	}
-	return &CacheFillDenied{User: q.Subject.Name, Repo: q.Repo.Key, Path: at, Annotate: annotate}
+	return &CacheFillDenied{
+		User: q.Subject.Name, Repo: q.Repo.Key, Path: at, Annotate: MetadataPath(at),
+	}
 }
 
 // MetadataPath reports whether p is what 7.161.26's NamingUtils.isMetadata

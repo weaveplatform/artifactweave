@@ -31,6 +31,9 @@ func (s VCSAPI) vcsPeerFile(
 		NoCrossOriginAuth: true,
 		Method:            http.MethodGet,
 		PermissionPath:    permissionPath,
+		// What 7.184.0 caches a peer's file at is not captured: its path for
+		// any other provider's file refuses, and never admits [I].
+		ExcludePaths: []string{cachedFile(owner, name, kind, ref, filename)},
 		// v2: the peer's raw file, where v1 cached the ZIP an ext=zip
 		// request was answered with.
 		Variant: "vcs-peer-file-v2",

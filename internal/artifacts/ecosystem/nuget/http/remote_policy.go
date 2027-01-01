@@ -2,6 +2,7 @@ package nugethttp
 
 import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/generic"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -13,7 +14,10 @@ import (
 // for them in lower case, so an exclude judges a package under both its
 // lower-case id and the id its publisher wrote. 7.184.0 refused the
 // registration of newtonsoft.json.bson for **/Newtonsoft.*/** [I: for the
-// .nupkg and the reverse case].
+// .nupkg and the reverse case]. An exclude also judges a .nupkg at
+// remotePackagePath, where this package keeps it: 7.184.0 has no such path,
+// but a pattern written for it has always refused here, and must not stop
+// without a word.
 
 // remotePackage is the binary a feed or a registration names.
 type remotePackage struct {
@@ -43,33 +47,31 @@ func (p remotePackage) names(id, version string) (policy, other string) {
 	return policy, other
 }
 
-// check applies c's download policy to version of p.
-func (p remotePackage) check(c repo.Config, id, version string) error {
+// judged sets the paths r, a read of version of p, takes its policy at.
+func (p remotePackage) judged(r source.Resource, id, version string) source.Resource {
 	policy, other := p.names(id, version)
-	if err := generic.CheckDownload(c, policy, false); err != nil {
-		return err //nolint:wrapcheck // the refusal is the answer
-	}
-	return checkExcluded(c, other)
+	r.PolicyPath, r.ExcludePaths = policy, []string{other, remotePackagePath(id, version)}
+	return r
 }
 
-// checkExcluded applies c's excludes alone to path.
-func checkExcluded(c repo.Config, path string) error {
-	c.BlackedOut, c.IncludesPattern = nil, nil
-	return generic.CheckDownload(c, path, false) //nolint:wrapcheck // the refusal is the answer
+// check applies c's download policy to version of p, as its download does.
+func (p remotePackage) check(c repo.Config, id, version string) error {
+	path := remotePackagePath(id, version)
+	return p.judged(source.Resource{}, id, version).CheckPolicy(c, path) //nolint:wrapcheck // the refusal is the answer
 }
 
 // checkRegistration refuses a package's registration that c's excludes name.
 // Its includes do not apply, as one that names packages alone would take
 // every document with it [I].
 func checkRegistration(c repo.Config, hv hive, id string) error {
-	return checkExcluded(c, ".nuGetV3/"+hv.path+"/"+id+"/index.json")
+	return generic.CheckExcluded(c, ".nuGetV3/"+hv.path+"/"+id+"/index.json") //nolint:wrapcheck // the refusal is the answer
 }
 
 // checkFeed refuses a package's own v2 feed, FindPackagesById() or an entry,
 // that c's excludes name, as checkRegistration does. 7.184.0 keeps it in a
 // folder of a hash of the query it does not document; ours stands for it.
 func checkFeed(c repo.Config, id, target string) error {
-	return checkExcluded(c, ".nuget/"+id+"/"+shortHash(target)+"/feed")
+	return generic.CheckExcluded(c, ".nuget/"+id+"/"+shortHash(target)+"/feed") //nolint:wrapcheck // the refusal is the answer
 }
 
 // publishedID is the id the registration's own entries carry.

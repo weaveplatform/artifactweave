@@ -97,6 +97,27 @@ func TestAccVCSRefsFollowThePolicyAtTheirCachedPath(t *testing.T) {
 	for path := range archives {
 		wantStatus(t, w.do(http.MethodGet, base+path, "reader", ""), http.StatusOK)
 	}
+	// An exclude of refs/, where artifactweave keeps an archive, refuses it
+	// too, and a file within it by the file's own name there; an include of
+	// refs/ admits nothing, as 7.184.0 knows no such path.
+	const held = "/project-" + vcsTestOID + ".tar.gz"
+	refs := map[string]string{
+		"downloadTag/vcs-gitlab/team/project/v1.0.0":               "refs/tags/v1.0.0" + held,
+		"downloadBranch/vcs-gitlab/team/project/main":              "refs/heads/main" + held,
+		"downloadRelease/vcs-gitlab/team/project/v1.0.0":           "refs/tags/v1.0.0" + held,
+		"downloadCommit/vcs-gitlab/team/project/" + vcsTestOID:     "refs/commits/" + vcsTestOID + held,
+		"downloadTagFile/vcs-gitlab/team/project/v1.0.0!README.md": "refs/tags/v1.0.0/README.md",
+	}
+	for path, kept := range refs {
+		folder := "team/project/" + kept[:strings.LastIndex(kept, "/")] + "/**"
+		patch(func(c *repo.Config) { c.ExcludesPattern = &folder })
+		refused(path, "The repository 'vcs-gitlab' rejected the artifact "+
+			"'vcs-gitlab:team/project/"+kept+"' due to its include/exclude pattern settings.")
+		include := "team/project/gitrefs,team/project/refs/**"
+		patch(func(c *repo.Config) { c.ExcludesPattern, c.IncludesPattern = nil, &include })
+		wantStatus(t, w.do(http.MethodGet, base+path, "reader", ""), http.StatusNotFound)
+		patch(func(c *repo.Config) { c.IncludesPattern = nil })
+	}
 	on := true
 	patch(func(c *repo.Config) { c.ExcludesPattern, c.BlackedOut = nil, &on })
 	refused("tags/vcs-gitlab/team/project", "The repository 'vcs-gitlab' is blacked out "+
