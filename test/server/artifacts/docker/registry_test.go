@@ -828,9 +828,9 @@ func seedMatrixManifests(t *testing.T, f *matrixFixture) {
 	pushImage(t, f.db, f.items.Blobs, c, "work/app", "v1", registryManifest("v1"))
 }
 
-// registryManifestMatrix: pulls need Read on the image and pushes Deploy;
+// registryManifestMatrix: pulls need Read on the image and pushes Read and Deploy;
 // a push over a tag that holds another manifest needs Delete too (DV-035),
-// while repeating the push it holds needs no more than Deploy. Anonymous
+// while repeating the push it holds needs no Delete. Anonymous
 // is challenged whatever it holds.
 func registryManifestMatrix() []matrixRow {
 	const base = "/v2/" + dockerA + "/work/app/manifests/"
@@ -841,11 +841,11 @@ func registryManifestMatrix() []matrixRow {
 			holds(dockerA, "work/app/", read), 200),
 		// A new tag of the principal's own.
 		row(putManifest, base+"{p}", manifestBody(registryManifest("v1")),
-			holds(dockerA, "work/app/", write), 201),
+			holds(dockerA, "work/app/", read|write), 201),
 		row(putManifest, base+"v1", manifestBody(registryManifest("v1")),
-			holds(dockerA, "work/app/", write), 201),
+			holds(dockerA, "work/app/", read|write), 201),
 		row(putManifest, base+"v1", manifestBody(registryManifest("other")),
-			holds(dockerA, "work/app/v1/", write|del), 201).alone(),
+			holds(dockerA, "work/app/v1/", read|write|del), 201).alone(),
 	}
 }
 

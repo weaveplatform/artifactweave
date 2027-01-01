@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
@@ -169,7 +168,7 @@ func (s *Service) ReadState(
 func (s *Service) NewState(ctx context.Context, c repo.Config, name, by string) (int64, error) {
 	var ms int64
 	err := s.store().Tx(ctx, func(ctx context.Context) error {
-		if err := s.checkCurrent(ctx, c, tfbe.LatestPath(name), false, accessapi.ActionWrite); err != nil {
+		if err := s.checkCurrent(ctx, c, tfbe.LatestPath(name), false, ChangeActions); err != nil {
 			return err
 		}
 		files, err := s.writable(ctx, c, name, by)
@@ -251,7 +250,7 @@ func (s *Service) WriteState(
 			if err := w.CheckCurrent(ctx); err != nil {
 				return err
 			}
-		} else if err := s.checkCurrent(ctx, c, tfbe.LatestPath(name), false, accessapi.ActionWrite); err != nil {
+		} else if err := s.checkCurrent(ctx, c, tfbe.LatestPath(name), false, ChangeActions); err != nil {
 			return err
 		}
 		files, err := s.writable(ctx, c, name, w.By)

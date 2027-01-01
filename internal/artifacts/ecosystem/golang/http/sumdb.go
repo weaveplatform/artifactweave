@@ -27,6 +27,24 @@ type sumDB struct {
 	config goformat.SumDB
 }
 
+// sumDBSource words the refused cache fill of a checksum database path as
+// JFrog 7.184.0 answers it: 403, where the other Go reads answer their own
+// miss. It does so here because pkgroute.SourceError keeps only the miss.
+type sumDBSource struct{ goformat.GoSource }
+
+// Read reads q from the remote repository.
+func (s sumDBSource) Read(ctx context.Context, q source.Request) (source.Result, error) {
+	result, err := s.GoSource.Read(ctx, q)
+	var denied *source.CacheFillDenied
+	if !strings.HasPrefix(q.Resource.Path, goformat.SumDBPrefix) || !errors.As(err, &denied) {
+		return result, err //nolint:wrapcheck // the source's own error, read by errors.Is
+	}
+	if p, ok := kernel.FromContext(ctx); !ok || p.Anonymous {
+		return result, apierror.New(http.StatusUnauthorized, http.StatusText(http.StatusUnauthorized))
+	}
+	return result, apierror.New(http.StatusForbidden, "Rejected artifact download request: "+denied.Message())
+}
+
 // serve answers GET and HEAD.
 func (h sumDB) serve(w http.ResponseWriter, r *http.Request) {
 	remote, path, ok := h.open(w, r)

@@ -64,7 +64,7 @@ func newFixture(t *testing.T) *fixture {
 			t.Fatal(err)
 		}
 	}
-	for _, u := range []accesstest.User{{Name: "admin", Admin: true}, {Name: "alice"}, {Name: "bob"}, {Name: "reader"}, {Name: "writer"}, {Name: "deleter"}, {Name: "scoped"}, {Name: "nobody"}} {
+	for _, u := range []accesstest.User{{Name: "admin", Admin: true}, {Name: "alice"}, {Name: "bob"}, {Name: "reader"}, {Name: "writer"}, {Name: "ci"}, {Name: "deployer"}, {Name: "deleter"}, {Name: "scoped"}, {Name: "nobody"}} {
 		if err := db.Users().Create(t.Context(), u); err != nil {
 			t.Fatal(err)
 		}
@@ -72,11 +72,13 @@ func newFixture(t *testing.T) *fixture {
 	f.grant(
 		"all",
 		map[string]api.Actions{
-			"alice":   api.ActionRead | api.ActionWrite | api.ActionDelete,
-			"bob":     api.ActionRead | api.ActionWrite | api.ActionDelete,
-			"reader":  api.ActionRead,
-			"writer":  api.ActionWrite,
-			"deleter": api.ActionDelete,
+			"alice":    api.ActionRead | api.ActionWrite | api.ActionAnnotate | api.ActionDelete,
+			"bob":      api.ActionRead | api.ActionWrite | api.ActionAnnotate | api.ActionDelete,
+			"ci":       api.ActionRead | api.ActionWrite | api.ActionAnnotate,
+			"deployer": api.ActionRead | api.ActionWrite | api.ActionDelete,
+			"reader":   api.ActionRead | api.ActionAnnotate,
+			"writer":   api.ActionWrite | api.ActionAnnotate,
+			"deleter":  api.ActionDelete,
 		},
 		"**",
 	)
@@ -300,12 +302,12 @@ func TestAccRemoteBackendSequence(t *testing.T) {
 	// No pending version delays unlock, even when an upload never arrives.
 	f.now = f.now.Add(time.Millisecond)
 	_, _ = f.pending("alice", stateBody(2), 2)
-	expect(t, f.do("POST", ws+"/actions/lock", "reader", ""), 200)
-	expect(t, f.do("POST", ws+"/actions/force-unlock", "reader", ""), 403)
-	expect(t, f.do("POST", ws+"/actions/force-unlock", "deleter", ""), 200)
-	expect(t, f.do("POST", ws+"/actions/force-unlock", "deleter", ""), 409)
+	expect(t, f.do("POST", ws+"/actions/lock", "bob", ""), 200)
+	// Releasing anyone's lock needs no Delete.
+	expect(t, f.do("POST", ws+"/actions/force-unlock", "ci", ""), 200)
+	expect(t, f.do("POST", ws+"/actions/force-unlock", "ci", ""), 409)
 	// Older client state push writes directly, without Delete or a lock.
-	inline := f.do("POST", ws+"/state-versions", "writer", stateCreate(stateBody(2), 2, true))
+	inline := f.do("POST", ws+"/state-versions", "ci", stateCreate(stateBody(2), 2, true))
 	expect(t, inline, 201)
 	list := f.do(
 		"GET",
@@ -322,6 +324,47 @@ func TestAccRemoteBackendSequence(t *testing.T) {
 	expect(t, f.do("POST", ws+"/actions/lock", "alice", ""), 200)
 	expect(t, f.do("DELETE", Prefix+"/organizations/states/workspaces/app", "alice", ""), 204)
 	expect(t, f.do("GET", ws, "alice", ""), 404)
+}
+
+// TestAccChangesNeedReadDeployAndAnnotate: a caller who lacks one of Read,
+// Deploy and Annotate creates no workspace, changes no lock and writes no
+// state, whatever else it holds. A caller with Read alone still reads both.
+func TestAccChangesNeedReadDeployAndAnnotate(t *testing.T) {
+	f := newFixture(t)
+	f.create("app")
+	ws := Prefix + "/workspaces/states__app"
+	refused := func(w *httptest.ResponseRecorder, status int) {
+		t.Helper()
+		expect(t, w, status)
+		if status == 404 && !strings.Contains(w.Body.String(), `"detail":"Not Found"`) {
+			t.Error(w.Body)
+		}
+	}
+	locked := func(want bool) {
+		t.Helper()
+		if got := readResponse(t, f.do("GET", ws, "admin", "")).Data.Attributes["locked"]; got != want {
+			t.Errorf("locked = %v, want %t", got, want)
+		}
+	}
+	for _, user := range []string{"reader", "writer", "deployer", "deleter", "nobody"} {
+		refused(f.do("POST", Prefix+"/organizations/states/workspaces", user,
+			`{"data":{"type":"workspaces","attributes":{"name":"new"}}}`), 403)
+		refused(f.do("POST", ws+"/actions/lock", user, ""), 404)
+		refused(f.do("POST", ws+"/state-versions", user, stateCreate(stateBody(1), 1, true)), 404)
+		refused(f.do("POST", ws+"/state-versions", user, stateCreate(stateBody(1), 1, false)), 404)
+		locked(false)
+	}
+	expect(t, f.do("GET", Prefix+"/organizations/states/workspaces/new", "admin", ""), 404)
+	expect(t, f.do("GET", ws+"/current-state-version", "admin", ""), 404)
+	expect(t, f.do("POST", ws+"/actions/lock", "ci", ""), 200)
+	for _, user := range []string{"reader", "writer", "deployer", "deleter", "nobody"} {
+		refused(f.do("POST", ws+"/actions/unlock", user, ""), 404)
+		refused(f.do("POST", ws+"/actions/force-unlock", user, ""), 404)
+		locked(true)
+	}
+	expect(t, f.do("POST", ws+"/state-versions", "ci", stateCreate(stateBody(1), 1, true)), 201)
+	expect(t, f.do("POST", ws+"/actions/unlock", "ci", ""), 200)
+	expect(t, f.do("GET", ws+"/current-state-version", "reader", ""), 200)
 }
 
 func TestAccWorkspaceListsAndIdentifiers(t *testing.T) {
@@ -400,7 +443,8 @@ func TestAccRefusals(t *testing.T) {
 		{"GET", "/state-versions?filter[organization][name]=states&filter[workspace][name]=missing", "admin", "", 404},
 		{"GET", "/state-versions/bad", "admin", "", 404},
 		{"GET", "/state-versions/states__app__123/download", "admin", "", 404},
-		{"POST", "/workspaces/states__app/state-versions", "reader", "{}", 403},
+		{"POST", "/workspaces/states__app/state-versions", "reader", "{}", 404},
+		{"POST", "/workspaces/malformed/actions/lock", "admin", "", 404},
 		{"POST", "/workspaces/states__app/state-versions", "admin", "{}", 400},
 		{"POST", "/workspaces/states__app/state-versions", "admin", "{", 400},
 		{"POST", "/workspaces/states__app/state-versions", "admin", `{"data":{"type":"state-versions","attributes":{}}}`, 422},
@@ -438,7 +482,7 @@ func TestAccRefusals(t *testing.T) {
 }
 
 func TestAccUploadCapability(t *testing.T) {
-	for _, kind := range []string{"bad-signature", "expired", "future", "wrong-id", "lock", "revoked", "restricted", "disabled", "deleted", "recreated", "wrong-md5", "wrong-serial", "scope"} {
+	for _, kind := range []string{"bad-signature", "expired", "future", "wrong-id", "lock", "revoked", "narrowed", "restricted", "disabled", "deleted", "recreated", "wrong-md5", "wrong-serial", "scope"} {
 		t.Run(kind, func(t *testing.T) {
 			f := newFixture(t)
 			f.create("app")
@@ -470,6 +514,12 @@ func TestAccUploadCapability(t *testing.T) {
 				if err := f.db.Permissions().Delete(t.Context(), "all"); err != nil {
 					t.Fatal(err)
 				}
+			case "narrowed":
+				// Deploy alone no longer writes the state.
+				if err := f.db.Permissions().Delete(t.Context(), "all"); err != nil {
+					t.Fatal(err)
+				}
+				f.grant("all", map[string]api.Actions{"alice": api.ActionRead | api.ActionWrite}, "**")
 			case "disabled":
 				u, _ := f.db.Users().Get(t.Context(), "alice")
 				u.Status = accesstest.UserDisabled
@@ -709,7 +759,7 @@ func TestAccCapabilityPreservesTokenIdentityScopeAndExpiry(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			f := newFixture(t)
 			f.create("app")
-			name, scope, identity := "alice", "artifact:states/workspaces/app/state.latest.json:w", kernel.TokenIdentity(
+			name, scope, identity := "alice", "artifact:states/workspaces/app/state.latest.json:r,w,a", kernel.TokenIdentity(
 				"",
 			)
 			if kind != "scoped" {
@@ -719,7 +769,7 @@ func TestAccCapabilityPreservesTokenIdentityScopeAndExpiry(t *testing.T) {
 					t.Fatal(err)
 				}
 				if err := f.db.Permissions().
-					Create(t.Context(), accesstest.Permission{Name: "backend-group", Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {Targets: map[string]accesstest.Target{"states": {}}, Actions: accesstest.Grants{Groups: map[string]api.Actions{"backend": api.ActionWrite}}}}}); err != nil {
+					Create(t.Context(), accesstest.Permission{Name: "backend-group", Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {Targets: map[string]accesstest.Target{"states": {}}, Actions: accesstest.Grants{Groups: map[string]api.Actions{"backend": api.ActionRead | api.ActionWrite | api.ActionAnnotate}}}}}); err != nil {
 					t.Fatal(err)
 				}
 			}

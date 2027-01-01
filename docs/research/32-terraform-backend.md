@@ -448,11 +448,16 @@ These go to the live-capture list ([#216](https://github.com/weaveplatform/artif
 7. Whether the timestamp in `state.<epoch-ms>.json` is the state's creation time or the time
    it was superseded.
 8. Whether 7.x refuses a state write from a user other than the lock holder, and a write
-   while the workspace is unlocked (`-lock=false`).
+   while the workspace is unlocked (`-lock=false`). Answered on JFrog 7.184.0: it refuses
+   neither. artifactweave refuses the first (DV-227).
 9. Whether a user may unlock by deleting `locked.by`, and which permission lock, unlock and
-   force-unlock need.
-10. Which permissions each operation needs on 7.x: Read for `plan` (which locks), Deploy for
-    state writes, Delete for workspace delete.
+   force-unlock need. Answered on JFrog 7.184.0: all three need Read, Deploy and Annotate and
+   answer anyone else 404 `Not Found`. Annotate removes `locked.by`, after which any user
+   with the three can unlock; artifactweave refuses that removal (DV-227).
+10. Which permissions each operation needs on 7.x. Answered on JFrog 7.184.0: reading a
+    state needs Read; creating a workspace and writing a state need Read, Deploy and
+    Annotate; deleting a workspace needs Delete. A `plan` locks, so a reader needs
+    `-lock=false`.
 11. What a deploy, copy or move into a `terraformbackend` repository through the item routes
     answers, and what deleting `state.latest.json` through REST does to the workspace.
 

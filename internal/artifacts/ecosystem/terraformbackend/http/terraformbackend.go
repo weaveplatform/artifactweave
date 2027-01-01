@@ -257,6 +257,23 @@ func (h handler) repository(r *http.Request) (repo.Config, error) {
 	return c, nil
 }
 
+// changeable resolves the workspace a lock change or a state write names,
+// for a caller with terraformstate.ChangeActions on the file at names. Any
+// other caller gets JFrog 7.184.0's 404 rather than a 403.
+func (h handler) changeable(
+	r *http.Request,
+	at func(string) string,
+) (repo.Config, terraformstate.Workspace, error) {
+	c, ws, err := h.states.ResolveWorkspace(r.Context(), parameter(r, "id"))
+	if err != nil {
+		return c, ws, fmt.Errorf("terraformbackend: workspace: %w", err)
+	}
+	if !can(r, c, at(ws.Name), terraformstate.ChangeActions, false) {
+		return c, ws, apierror.New(http.StatusNotFound, "Not Found")
+	}
+	return c, ws, nil
+}
+
 func (h handler) resolveWorkspace(
 	r *http.Request,
 	action accessapi.Actions,

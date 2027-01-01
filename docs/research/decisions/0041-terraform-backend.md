@@ -78,15 +78,15 @@ organisation names; `<ws>` is the workspace folder, `workspaces/<name>`.
 | `GET organizations/<repo>` | Read on some path in the repository | 200 `organizations` (`id` and `name`: the key); 404 |
 | `GET organizations/<repo>/entitlement-set` | Read on some path in the repository | 200 `entitlement-sets`: `operations` and every other entitlement `false`, `state-storage` `true`; 404 |
 | `GET organizations/<repo>/workspaces` | Read on some path in the repository | 200, the workspaces the caller can read whose name contains `search[name]`, by name, paged by `page[number]` and `page[size]` (20 by default, at most 100) with `meta.pagination` |
-| `POST organizations/<repo>/workspaces` | Deploy on `<ws>/workspace.json` | 201 the workspace; 422 for a name taken or refused; 400 for a body that is not a `workspaces` document |
+| `POST organizations/<repo>/workspaces` | Read, Deploy and Annotate on `<ws>/workspace.json` | 201 the workspace; 422 for a name taken or refused; 400 for a body that is not a `workspaces` document |
 | `GET organizations/<repo>/workspaces/<name>` | Read on `<ws>` | 200; 404 |
 | `DELETE organizations/<repo>/workspaces/<name>` | Delete on `<ws>` | 204; 404; 409 while another user holds the lock |
 | `GET workspaces/<id>`, `DELETE workspaces/<id>` | as the two rows above | as above; served for API callers, Terraform does not call them |
-| `POST workspaces/<id>/actions/lock` | Read on `<ws>` | 200 the workspace, `locked` true; 409 when locked |
-| `POST workspaces/<id>/actions/unlock` | Read on `<ws>` | 200; 409 when unlocked; 409 when another user holds the lock |
-| `POST workspaces/<id>/actions/force-unlock` | Delete on `<ws>` | 200; 409 when unlocked |
+| `POST workspaces/<id>/actions/lock` | Read, Deploy and Annotate on `<ws>/workspace.json` | 200 the workspace, `locked` true; 409 when locked; 404 `Not Found` without the permissions |
+| `POST workspaces/<id>/actions/unlock` | as lock | 200; 409 when unlocked; 409 when another user holds the lock; 404 as lock |
+| `POST workspaces/<id>/actions/force-unlock` | as lock | 200; 409 when unlocked, where JFrog answers 200; 404 as lock |
 | `GET workspaces/<id>/current-state-version` | Read on `<ws>` | 200 the state version; 404 when there is no state |
-| `POST workspaces/<id>/state-versions` | Deploy on `<ws>/state.latest.json` | 201; 409 while another user holds the lock; 422 for a missing `md5` or `serial`, a `state` that is not base64 of a state, or one whose MD5 or serial differs from the attributes; 413 above the body limit |
+| `POST workspaces/<id>/state-versions` | Read, Deploy and Annotate on `<ws>/state.latest.json` | 201; 404 `Not Found` without the permissions; 409 while another user holds the lock; 422 for a missing `md5` or `serial`, a `state` that is not base64 of a state, or one whose MD5 or serial differs from the attributes; 413 above the body limit |
 | `PUT state-versions/<sv>/content?token=...`, the upload URL | the token | 200, 403 for a token that does not verify or has expired, 409 when the state version is already written or another user holds the lock, 413 above 64 MiB, 422 when the body's MD5 or serial differs from the create's |
 | `GET state-versions/<sv>` | Read on `<ws>` | 200; 404 |
 | `GET state-versions/<sv>/download`, the download URL | Read on `<ws>` | 200 the plain state, `application/json`; 404 |
@@ -232,17 +232,22 @@ state version answers 404.
   transaction, so of two concurrent locks one holds and the other answers 409. It survives a
   restart. Terraform's lock ID and operation never reach the server (research 32 section
   1.7); the reason it sends is not kept.
-- `lock` needs Read, so a reader can `plan`, which locks. It answers 409 when the workspace is
-  locked, by anyone.
+- `lock`, `unlock` and `force-unlock` need Read, Deploy and Annotate, and answer anyone else
+  404 `Not Found`, as captured on JFrog 7.184.0. A reader's `plan`, which locks, therefore
+  needs `-lock=false`. `lock` answers 409 when the workspace is locked, by anyone.
 - `unlock` releases the caller's own lock. Another user's lock answers 409 naming the holder.
-- `force-unlock` needs Delete on the workspace and releases any lock.
+- `force-unlock` releases any lock and needs no Delete.
+- A state write under another user's lock answers 409. JFrog 7.184.0 accepts it from any user
+  with the three permissions; artifactweave keeps the refusal, because the lock exists to stop
+  two writers from losing each other's state ([DV-227](../../implementation/deviations.md)).
 - A second `plan` while the workspace is locked gets 409, and Terraform prints "Error
   acquiring the state lock ... workspace already locked (lock ID: "<repo>/<ws>")" with its
   own lock information (research 32 section 1.7). The holder shows as `locked.by` in the
   item's properties and in the 409's detail.
 - The properties API refuses to set or delete `locked.by` and `locked.at` in a
   `terraformbackend` repository, with 400, so the lock has one writer; `force-unlock` is the
-  way to clear it **[I]**.
+  way to clear it. JFrog 7.184.0 lets Annotate remove `locked.by`, after which any user can
+  release the lock with a plain `unlock`; artifactweave keeps the refusal (DV-227).
 - Deleting a workspace that another user has locked answers 409.
 
 **`terraform login`.** With native login enabled and a valid configured origin, discovery advertises `login.v1` for the authorization-code flow with PKCE ([decision 0019](0019-human-authentication-tiers.md#native-approval-contract-262)). When the discovery document has `tfe.v2` and no
@@ -258,9 +263,9 @@ that is not. The tokens page answers 404. Clients using `login.v1` take the sepa
 
 | Operation | Needs |
 |---|---|
-| `init`, `workspace list`, `workspace select`, `state pull`, `plan`, a lock and the holder's unlock | Read |
-| `workspace new`, `init` with `workspaces { name }` the first time, `apply`, `destroy`, `state push` | Deploy (and Read) |
-| `workspace delete`, `force-unlock` (of anyone's lock) | Delete (and Read) |
+| `init`, `workspace list`, `workspace select`, `state pull`, `plan -lock=false` | Read |
+| `workspace new`, `init` with `workspaces { name }` the first time, `plan`, `apply`, `destroy`, `state push`, a lock, its unlock and `force-unlock` (of anyone's lock) | Read, Deploy and Annotate |
+| `workspace delete` | Delete (and Read) |
 | Manage | nothing in this API |
 
 **The item routes.**
@@ -413,7 +418,7 @@ downloads buffer that message for validation. Regression tests cover a successfu
 raw state, both 64 MiB limits and the absence of a published state after overflow.
 
 Upload capabilities preserve the issuing access token's scope and expire no later
-than that token or ten minutes, whichever comes first. Each PUT rechecks the caller's enabled status and Deploy permission, the workspace record identity and creation timestamp, the
+than that token or ten minutes, whichever comes first. Each PUT rechecks the caller's enabled status and its Read, Deploy and Annotate, the workspace record identity and creation timestamp, the
 state digest and serial, and the transaction's lock and one-write checks. The workspace
 record is checked again inside the write transaction after the upload body is read.
 Deleting and recreating a workspace cannot reuse an old capability, including during
@@ -448,7 +453,7 @@ These assignments describe planned work, not current runtime support.
 ## Verification
 
 - #557: the storage, the index and the lock on every store; two concurrent locks yield one
-  holder; force-unlock needs Delete; a sealed state round-trips and its item download serves
+  holder; a sealed state round-trips and its item download serves
   the envelope; `encryptStates` off serves the plain state; a trash restore of a workspace.
 - #2512: `TestUnitStateFilesRecordTheirWriting` (each state file's two properties, kept by
   the move), `TestAccCapabilityPreservesTokenIdentityScopeAndExpiry` (a token caller's
@@ -464,7 +469,8 @@ These assignments describe planned work, not current runtime support.
   and `terraform_backend_api.feature`.
 - `TestUnitEncryptSealsPlainStates` (on every store), `TestUnitEncryptWorkLeavesWhatFailsPlain`
   and `TestUnitFaults/Encrypt` cover the encryption once it is turned on.
-- #558: `TestAccRemoteBackendSequence`, `TestAccUploadCapability`,
+- #558: `TestAccRemoteBackendSequence`, `TestAccChangesNeedReadDeployAndAnnotate`,
+  `TestAccUploadCapability`,
   `TestAccConcurrentLocksAndUploads` and `TestAccBodyLimitsAndDisconnect`; permanent
   `terraform_backend_api.feature`; status and route-by-principal rows for every route, `account/details` with a valid,
   an expired and no token; a server test replaying research 32 section 1.5's sequences for
