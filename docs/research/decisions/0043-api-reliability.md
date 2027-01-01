@@ -419,7 +419,7 @@ They are not sent on:
   with `Retry-After: 1`);
 - answers decided after the authentication allowance admitted the request and
   before principal admission: authentication's 401, and the temporary
-  restriction's 403 and 503.
+  restriction's 403 and 503, and the authorization step's 503 for a busy store.
 
 Draft-11 lets a server send the fields on any status (§6) but warns against giving
 untrusted parties capacity information, and notes that a 401 or 403 counted against
@@ -430,10 +430,10 @@ needs it, and shared exhaustion reports zero remaining. A permit or storage refu
 has no per-minute window to report.
 
 `Retry-After`, in seconds and at least 1, is on every 429 and 503 that admission
-writes (the rest of the window for a rate refusal, 1 otherwise) and on the replay's
-503. An operation's own 503 that reports a transient condition carries it too. A 503
-that reports configuration, such as a missing signing key, or a size bound is not a
-hint to retry. The two handler 503s that report a transient condition, a deploy
+writes (the rest of the window for a rate refusal, 1 otherwise), on the replay's
+503 and on the authorization step's 503 for a busy store. An operation's own 503
+that reports a transient condition carries it too. A 503 that reports configuration,
+such as a missing signing key, or a size bound is not a hint to retry. The two handler 503s that report a transient condition, a deploy
 whose content garbage collection removed and a remote fetch that a configuration
 change superseded, carry `Retry-After: 1` with the status and body they had
 ([#1415](https://github.com/weaveplatform/artifactweave/issues/1415)). No 7.x source
@@ -914,6 +914,33 @@ current policy is removed, so a recreated name does not inherit the restriction.
 Audit retention is currently indefinite and should be included in database
 capacity planning; there is no automatic evidence deletion.
 
+### Permission evaluation beside a writer
+
+Every authorized request evaluates the caller's permissions over one state of the
+store, under the project guard, so that it never mixes a new role definition with an
+old group read. The evaluation only reads. On SQLite it nevertheless ran in an
+ordinary transaction, which begins IMMEDIATE, so it waited for whichever transaction
+held the writer and failed with a 500 when the busy timeout (10 s) ended first.
+
+It now runs in a read transaction (`tx.ReadRunner`). On SQLite that is a deferred
+transaction on a connection that refuses writes. WAL fixes its state at its first
+read, so every read of the evaluation sees the same commits, and it neither waits for
+the writer nor holds it up. It runs no storage accounting and publishes no events,
+since it changes nothing. A change that commits before an evaluation begins is seen by
+it, so a right taken away is gone from the next request, as before.
+
+An evaluation called inside a transaction joins it, so a decision followed by a
+publication still holds the writer from before the decision until the commit.
+PostgreSQL keeps its path: read committed gives each statement its own state, and the
+guard row taken `FOR UPDATE` is what holds the state still.
+
+Two alternatives were rejected. A cache of decisions would let a change reach some
+requests late. A longer busy timeout would lengthen the wait rather than remove it.
+
+When the store is busy for as long as it waits, the authorization step has decided
+nothing about the caller. It answers 503 with `Retry-After: 1` in the request's error
+profile, as admission's storage failures do. Other store failures there stay 500.
+
 ## Retained validation
 
 - `TestAccOverloadAnswersWhilePermitsAreHeld` holds four downloads on SQLite
@@ -965,6 +992,15 @@ capacity planning; there is no automatic evidence deletion.
   than on the middleware's 500 ms deadline, which a loaded host under `-race`
   missed (#2294). `TestAccOpenDBKeepsABurstsConnections` holds the driver to
   keeping a burst's connections (#2066).
+- `TestAccPermissionSnapshotBesideTheWriter` holds and queues the same writers and
+  proves by the same order that `Authorize`, `For` and `Decide` return before the
+  release. `TestAccPermissionSnapshotKeepsOneState` commits a role and a group change
+  between two reads of one evaluation, which sees neither, and checks that the next
+  evaluation sees both. The `ReadTransaction` contract runs on every store, and
+  `TestAccReadTxRefusesWrites` and `TestAccReadTxLeavesAWritableConnection` hold that
+  a write is refused and that the connection takes the next one.
+- `TestAccAuthenticateBusyStore` holds the authorization step to 503 with
+  `Retry-After: 1` for a busy store and 500 for another failure.
 
 These checks hold the rules for every operation:
 

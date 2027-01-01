@@ -34,7 +34,8 @@ func WithSession(ctx context.Context) context.Context {
 // that no other transaction can change meanwhile and that this one does not
 // write may be remembered: those read after the transaction has taken the
 // project authority guard, which every root transaction on the application
-// store takes first. Outside a transaction the result is kept for the rest of
+// store that can write takes first, or in a read transaction, whose state is
+// fixed. Outside a transaction the result is kept for the rest of
 // the session, so an early check that guards no effect of its own resolves
 // the same facts once rather than before every exchange.
 func Remember[T any](ctx context.Context, inTx bool, key any, fn func() (T, error)) (T, error) {
