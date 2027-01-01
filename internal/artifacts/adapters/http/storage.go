@@ -1558,6 +1558,25 @@ func (s ArtifactoryAPI) patchMetadata(w http.ResponseWriter, r *http.Request) {
 	)
 }
 
+// editableRepository refuses a property edit addressed to a repository that
+// holds no editable properties: a virtual one, and a remote one that is not
+// named by its cache.
+func editableRepository(v storageView) error {
+	switch {
+	case v.repo.Class == repo.Virtual:
+		// 7.x's answer is [I]: its properties resource is closed code,
+		// JFrog's property pages name local and cache repositories only,
+		// RTFACT-17097 saw a 6.0 set through a virtual answer success and
+		// change nothing, and RTFACT-29704 asked 7.x to refuse it.
+		return httpkit.BadRequestf("properties of virtual repository '%s' cannot be changed; "+
+			"address the member that holds the item", v.key)
+	case v.repo.Class == repo.Remote && !v.isCached:
+		return httpkit.BadRequestf("properties of remote repository '%s' are set on its cache, '%s'",
+			v.key, v.repo.Key+model.CacheSuffix)
+	}
+	return nil
+}
+
 // editProperties applies a property edit to an item and, when recursive (the
 // default) and it is a folder, to everything below it, in one transaction
 // with the format's Annotated hook for each. The property workers are asked
@@ -1577,30 +1596,13 @@ func (s ArtifactoryAPI) editProperties(
 		httpkit.WriteErr(w, r, err)
 		return
 	}
-	if !v.acc.File(v.repo, v.path, api.ActionAnnotate) {
+	manifest := s.manifestEditOf(v)
+	if !manifest.allows(v.acc, v) {
 		httpkit.WriteErr(w, r, httpkit.Denied(p))
 		return
 	}
-	switch {
-	case v.repo.Class == repo.Virtual:
-		// 7.x's answer is [I]: its properties resource is closed code,
-		// JFrog's property pages name local and cache repositories only,
-		// RTFACT-17097 saw a 6.0 set through a virtual answer success and
-		// change nothing, and RTFACT-29704 asked 7.x to refuse it.
-		httpkit.WriteErr(
-			w,
-			r,
-			httpkit.BadRequestf("properties of virtual repository '%s' cannot be changed; "+
-				"address the member that holds the item", v.key),
-		)
-		return
-	case v.repo.Class == repo.Remote && !v.isCached:
-		httpkit.WriteErr(
-			w,
-			r,
-			httpkit.BadRequestf("properties of remote repository '%s' are set on its cache, '%s'",
-				v.key, v.repo.Key+model.CacheSuffix),
-		)
+	if err := editableRepository(v); err != nil {
+		httpkit.WriteErr(w, r, err)
 		return
 	}
 	recursive, err := flag(q, recursiveParam, true)
@@ -1613,8 +1615,15 @@ func (s ArtifactoryAPI) editProperties(
 		httpkit.WriteErr(w, r, err)
 		return
 	}
+	if err := manifest.admit(ctx, v, p, edit); err != nil {
+		httpkit.WriteErr(w, r, err)
+		return
+	}
 	cached := v.isCached || v.repo.Class == repo.Remote
 	items := s.Items(v.st)
+	// Only this route opens the path: AQL's property update builds its
+	// service without the port and keeps the repository's refusal.
+	items.ManifestAnnotations = manifest.port()
 	// Asked here for every edit: a stats-only PATCH /api/metadata never
 	// reaches Annotate, which asks for the others.
 	if err := items.EvidenceGate(ctx, v.repo, cached, v.path); err != nil {
@@ -1634,7 +1643,7 @@ func (s ArtifactoryAPI) editProperties(
 		if err != nil {
 			return err
 		}
-		if !acc.File(v.repo, v.path, api.ActionAnnotate) {
+		if !manifest.allows(acc, v) {
 			return httpkit.Denied(p)
 		}
 		v.acc = acc

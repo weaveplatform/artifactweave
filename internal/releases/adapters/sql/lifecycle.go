@@ -161,14 +161,25 @@ func (v versionStore) Delete(ctx context.Context, k model.VersionKey) error {
 		"DELETE FROM release_bundle_v2_versions WHERE "+keyWhere, keyArgs(k)...)
 }
 
+func (v versionStore) ForgetRepository(ctx context.Context, repository string) error {
+	// As Delete: the files, the promotions and their promoted files go with
+	// each row.
+	_, err := v.s.Exec(ctx, "forget the release bundle v2 versions of "+repository,
+		"DELETE FROM release_bundle_v2_versions WHERE repository = ?", repository)
+	return err
+}
+
 // versionOrder is the ORDER BY of each order of a version list; %s takes
 // the direction. The in-memory store sorts the same way.
 var versionOrder = map[string]string{
-	port.OrderCreated:          "created_ms%s, name, version",
-	port.OrderCreatedBy:        "created_by%s, name, version",
-	port.OrderName:             "name%s, version",
-	port.OrderVersion:          "version%s, name",
-	port.OrderPromotionCreated: "current_promotion_ms%s, name, version",
+	port.OrderCreated:   "created_ms%s, name, version",
+	port.OrderCreatedBy: "created_by%s, name, version",
+	port.OrderName:      "name%s, version",
+	port.OrderVersion:   "version%s, name",
+	// A version never promoted has 0 here and is last whichever way the
+	// list runs: the comparison is false, which sorts first, for a promoted
+	// one on both engines.
+	port.OrderPromotionCreated: "(current_promotion_ms = 0), current_promotion_ms%s, name, version",
 }
 
 // statusFilter narrows where to the statuses given; none narrows nothing.
@@ -182,11 +193,20 @@ func statusFilter(where []string, args []any, statuses []model.VersionStatus) ([
 	return append(where, "status IN ("+dialect.Placeholders(len(statuses))+")"), args
 }
 
-func (v versionStore) List(ctx context.Context, q port.VersionQuery) ([]model.Version, int, error) {
-	q, err := q.Normalize()
-	if err != nil {
-		return nil, 0, err //nolint:wrapcheck // already a store sentinel
+// startsWith is the condition that col starts with a text, with regard to
+// case. Each engine has its own function for the position of one text in
+// another; LIKE would read the text's "%" and "_" as wildcards, and
+// SQLite's has no regard to the case of ASCII letters.
+func (s *Store) startsWith(col string) string {
+	if s.Dialect().Name == "postgres" {
+		return "strpos(" + col + ", ?) = 1"
 	}
+	return "instr(" + col + ", ?) = 1"
+}
+
+// versionWhere is the WHERE of a version list, without q.Allowed, which no
+// engine can evaluate.
+func (v versionStore) versionWhere(q port.VersionQuery) (string, []any) {
 	where, args := []string{"repository = ?"}, []any{q.Repository}
 	for _, c := range []struct{ col, v string }{
 		{"name", q.Name},
@@ -201,22 +221,160 @@ func (v versionStore) List(ctx context.Context, q port.VersionQuery) ([]model.Ve
 		}
 	}
 	where, args = statusFilter(where, args, q.Statuses)
-	cond := strings.Join(where, " AND ")
-	total, err := v.s.count(ctx, "count release bundle v2 versions", "release_bundle_v2_versions", cond, args)
+	if len(q.Tags) > 0 {
+		// port.MatchTag, as SQL. substr counts characters on both engines.
+		patterns := make([]string, 0, len(q.Tags))
+		for _, p := range q.Tags {
+			if prefix, wild := strings.CutSuffix(p, "*"); wild {
+				patterns = append(patterns, "(tag <> '' AND substr(tag, 1, ?) = ?)")
+				args = append(args, len([]rune(prefix)), prefix)
+			} else {
+				patterns = append(patterns, "tag = ?")
+				args = append(args, p)
+			}
+		}
+		where = append(where, "("+strings.Join(patterns, " OR ")+")")
+	}
+	if len(q.ReleaseStatuses) > 0 {
+		for _, st := range q.ReleaseStatuses {
+			args = append(args, string(st))
+		}
+		where = append(where, "release_status IN ("+dialect.Placeholders(len(q.ReleaseStatuses))+")")
+	}
+	if q.Prefix != "" {
+		where = append(where, "("+v.s.startsWith("version")+" OR "+v.s.startsWith("created_by")+")")
+		args = append(args, q.Prefix, q.Prefix)
+	}
+	return strings.Join(where, " AND "), args
+}
+
+func (v versionStore) List(ctx context.Context, q port.VersionQuery) ([]model.Version, int, error) {
+	q, err := q.Normalize()
+	if err != nil {
+		return nil, 0, err //nolint:wrapcheck // already a store sentinel
+	}
+	cond, args := v.versionWhere(q)
+	semver := q.OrderBy == port.OrderSemver
+	order := fmt.Sprintf(versionOrder[q.OrderBy], direction(q.Asc))
+	if semver {
+		// The versions created last are the ones this order sorts.
+		order = fmt.Sprintf(versionOrder[port.OrderCreated], direction(false))
+	}
+	query := "SELECT " + strings.Join(versionCols, ", ") + " FROM release_bundle_v2_versions WHERE " + cond +
+		" ORDER BY " + order
+	var out []model.Version
+	if q.Allowed == nil && !semver {
+		total, err := v.s.count(ctx, "count release bundle v2 versions", "release_bundle_v2_versions", cond, args)
+		if err != nil {
+			return nil, 0, err
+		}
+		err = v.s.Rows(ctx, "list release bundle v2 versions", query+" LIMIT ? OFFSET ?",
+			append(args, q.Limit, q.Offset),
+			func(r *sql.Rows) error {
+				rb, err := scanVersion(r)
+				out = append(out, rb)
+				return err
+			})
+		return out, total, err
+	}
+	// The predicate, and the semantic order, are applied here: every row
+	// the query selects is read in order, and only the rows of the answer
+	// are kept.
+	total := 0
+	err = v.s.Rows(ctx, "list release bundle v2 versions", query, args, func(r *sql.Rows) error {
+		rb, err := scanVersion(r)
+		if err != nil {
+			return err
+		}
+		if q.Allowed != nil && !q.Allowed(rb.Key) {
+			return nil
+		}
+		switch {
+		case semver && total < port.SemverScan:
+			out = append(out, rb)
+		case !semver && total >= q.Offset && len(out) < q.Limit:
+			out = append(out, rb)
+		}
+		total++
+		return nil
+	})
 	if err != nil {
 		return nil, 0, err
 	}
-	var out []model.Version
-	err = v.s.Rows(ctx, "list release bundle v2 versions",
-		"SELECT "+strings.Join(versionCols, ", ")+" FROM release_bundle_v2_versions WHERE "+cond+
-			" ORDER BY "+fmt.Sprintf(versionOrder[q.OrderBy], direction(q.Asc))+" LIMIT ? OFFSET ?",
-		append(args, q.Limit, q.Offset),
+	if semver {
+		port.SortSemver(out, q.Asc)
+		from := min(q.Offset, len(out))
+		out = out[from:min(from+q.Limit, len(out))]
+	}
+	return out, total, nil
+}
+
+// groupEventColumn is the time column each event of a group list reads.
+var groupEventColumn = map[string]string{
+	port.EventCreated:   "created_ms",
+	port.EventUpdated:   "updated_ms",
+	port.EventFinalized: "updated_ms",
+	port.EventPromoted:  "current_promotion_ms",
+}
+
+// Groups reads every name's summary with one statement: the count and the
+// latest creation time of each name, joined to the version created then.
+// Two versions of a name created in the same millisecond both join; the
+// rows come with the greater version first and the first of a name is kept,
+// the rule model.VersionGroup states.
+func (v versionStore) Groups(ctx context.Context, q port.GroupQuery) ([]model.VersionGroup, int, error) {
+	q, err := q.Normalize()
+	if err != nil {
+		return nil, 0, err //nolint:wrapcheck // already a store sentinel
+	}
+	if q.Event == port.EventDistributed {
+		return nil, 0, nil
+	}
+	query := "SELECT v.name, v.version, v.created_ms, v.status, v.service_id, g.n" +
+		" FROM release_bundle_v2_versions v JOIN (SELECT name, COUNT(*) AS n, MAX(created_ms) AS latest_ms" +
+		" FROM release_bundle_v2_versions WHERE repository = ? GROUP BY name) g" +
+		" ON g.name = v.name AND g.latest_ms = v.created_ms WHERE v.repository = ?"
+	args := []any{q.Repository, q.Repository}
+	if col := groupEventColumn[q.Event]; col != "" {
+		query += " AND EXISTS (SELECT 1 FROM release_bundle_v2_versions e WHERE e.repository = v.repository" +
+			" AND e.name = v.name"
+		// 0 is a version never promoted, which has no such event.
+		if q.Event == port.EventPromoted {
+			query += " AND e." + col + " > 0"
+		}
+		if !q.From.IsZero() {
+			query += " AND e." + col + " >= ?"
+			args = append(args, millis(q.From))
+		}
+		if !q.To.IsZero() {
+			query += " AND e." + col + " <= ?"
+			args = append(args, millis(q.To))
+		}
+		query += ")"
+	}
+	var all []model.VersionGroup
+	err = v.s.Rows(ctx, "list release bundle v2 groups", query+" ORDER BY v.name, v.version DESC", args,
 		func(r *sql.Rows) error {
-			rb, err := scanVersion(r)
-			out = append(out, rb)
-			return err
+			var (
+				g       model.VersionGroup
+				created int64
+				status  string
+			)
+			if err := r.Scan(&g.Name, &g.LatestVersion, &created, &status, &g.ServiceID, &g.Versions); err != nil {
+				return err //nolint:wrapcheck // wrapped by Rows
+			}
+			if len(all) > 0 && all[len(all)-1].Name == g.Name {
+				return nil
+			}
+			g.Created, g.Draft = fromMillis(created), model.VersionStatus(status) == model.VersionDraft
+			all = append(all, g)
+			return nil
 		})
-	return out, total, err
+	if err != nil {
+		return nil, 0, err
+	}
+	out, total := q.Select(all)
+	return out, total, nil
 }
 
 func (v versionStore) Names(ctx context.Context, repository string, statuses []model.VersionStatus) ([]string, error) {
@@ -255,7 +413,7 @@ type versionFileStore struct{ s *Store }
 
 var versionFileCols = []string{
 	"repository", "name", "version", "package_type", "path", "source_repository", "sha256", "size",
-	"package_name", "package_version", "role", "source_ids", "properties", "position",
+	"package_name", "package_version", "role", "source_ids", "properties", "position", "source_created_ms",
 }
 
 func (f versionFileStore) insert(ctx context.Context, k model.VersionKey, files []model.VersionFile) error {
@@ -265,6 +423,7 @@ func (f versionFileStore) insert(ctx context.Context, k model.VersionKey, files 
 			k.Repository, k.Name, k.Version, file.PackageType, file.Path, file.SourceRepository,
 			file.SHA256, file.Size, file.PackageName, file.PackageVersion, file.Role,
 			dialect.MustJSON(file.SourceIDs), dialect.MustJSON(file.Properties), file.Position,
+			millis(file.SourceCreated),
 		); err != nil {
 			return err
 		}
@@ -316,12 +475,14 @@ func (f versionFileStore) List(ctx context.Context, k model.VersionKey, w port.W
 			var (
 				file       model.VersionFile
 				ids, props sql.NullString
+				created    int64
 			)
 			if err := r.Scan(&file.PackageType, &file.Path, &file.SourceRepository, &file.SHA256,
 				&file.Size, &file.PackageName, &file.PackageVersion, &file.Role, &ids, &props,
-				&file.Position); err != nil {
+				&file.Position, &created); err != nil {
 				return err //nolint:wrapcheck // wrapped by Rows
 			}
+			file.SourceCreated = fromMillis(created)
 			if err := dialect.FromJSON(ids, &file.SourceIDs); err != nil {
 				return err
 			}
@@ -337,9 +498,8 @@ func (f versionFileStore) List(ctx context.Context, k model.VersionKey, w port.W
 func (f versionFileStore) Containing(
 	ctx context.Context, repository, sha256, sourceRepository, path string,
 ) ([]model.VersionKey, error) {
-	if sha256 == "" && (sourceRepository == "" || path == "") {
-		return nil, fmt.Errorf("versions containing a file need its sha256 or its source repository and path: %w",
-			kernel.ErrInvalid)
+	if sha256 == "" && path == "" {
+		return nil, fmt.Errorf("versions containing a file need its sha256 or its path: %w", kernel.ErrInvalid)
 	}
 	var (
 		where []string
@@ -642,6 +802,10 @@ type deletedSnapshot struct {
 	CurrentPromotionMS int64          `json:"current_promotion_ms,omitempty"`
 	ReleaseStatus      string         `json:"release_status,omitempty"`
 	Files              []snapshotFile `json:"files,omitempty"`
+	// ManifestProperties and Held were added with the delete (RB-06): a
+	// snapshot stored before has neither, and reads as none.
+	ManifestProperties []snapshotProperty `json:"manifest_properties,omitempty"`
+	Held               []string           `json:"held,omitempty"`
 }
 
 // snapshotFile is one file of a deleted version's snapshot.
@@ -657,6 +821,7 @@ type snapshotFile struct {
 	SourceIDs        []int              `json:"source_ids,omitempty"`
 	Position         int                `json:"position,omitempty"`
 	Properties       []snapshotProperty `json:"properties,omitempty"`
+	SourceCreatedMS  int64              `json:"source_created_ms,omitempty"`
 }
 
 // snapshotProperty is one property of a snapshot's file.
@@ -673,13 +838,16 @@ func snapshotOf(dv model.DeletedVersion) deletedSnapshot {
 		ServiceID: v.ServiceID, CreatedBy: v.CreatedBy,
 		CreatedMS: millis(v.Created), UpdatedMS: millis(v.Updated), ArtifactCount: v.ArtifactCount,
 		CurrentStage: v.CurrentStage, CurrentPromotionMS: millis(v.CurrentPromotion),
-		ReleaseStatus: string(v.ReleaseStatus),
+		ReleaseStatus: string(v.ReleaseStatus), Held: dv.Held,
+	}
+	for _, p := range dv.ManifestProperties {
+		out.ManifestProperties = append(out.ManifestProperties, snapshotProperty{p.Key, p.Values})
 	}
 	for _, f := range dv.Files {
 		file := snapshotFile{
 			PackageType: f.PackageType, Path: f.Path, SourceRepository: f.SourceRepository,
 			SHA256: f.SHA256, Size: f.Size, PackageName: f.PackageName, PackageVersion: f.PackageVersion,
-			Role: f.Role, SourceIDs: f.SourceIDs, Position: f.Position,
+			Role: f.Role, SourceIDs: f.SourceIDs, Position: f.Position, SourceCreatedMS: millis(f.SourceCreated),
 		}
 		for _, p := range f.Properties {
 			file.Properties = append(file.Properties, snapshotProperty{p.Key, p.Values})
@@ -700,11 +868,15 @@ func (s deletedSnapshot) restore(d *model.DeletedVersion) {
 		CurrentStage: s.CurrentStage, CurrentPromotion: fromMillis(s.CurrentPromotionMS),
 		ReleaseStatus: model.ReleaseStatus(s.ReleaseStatus),
 	}
+	d.Held = s.Held
+	for _, p := range s.ManifestProperties {
+		d.ManifestProperties = append(d.ManifestProperties, model.Property{Key: p.Key, Values: p.Values})
+	}
 	for _, f := range s.Files {
 		file := model.VersionFile{
 			PackageType: f.PackageType, Path: f.Path, SourceRepository: f.SourceRepository,
 			SHA256: f.SHA256, Size: f.Size, PackageName: f.PackageName, PackageVersion: f.PackageVersion,
-			Role: f.Role, SourceIDs: f.SourceIDs, Position: f.Position,
+			Role: f.Role, SourceIDs: f.SourceIDs, Position: f.Position, SourceCreated: fromMillis(f.SourceCreatedMS),
 		}
 		for _, p := range f.Properties {
 			file.Properties = append(file.Properties, model.Property{Key: p.Key, Values: p.Values})
@@ -796,4 +968,27 @@ func (d deletedVersionStore) List(
 func (d deletedVersionStore) Remove(ctx context.Context, k model.VersionKey) error {
 	return d.s.ExecOne(ctx, "forget deleted release bundle v2 version "+k.String(),
 		"DELETE FROM release_bundle_v2_deleted WHERE "+keyWhere, keyArgs(k)...)
+}
+
+func (d deletedVersionStore) Before(ctx context.Context, t time.Time, limit int) ([]model.DeletedVersion, error) {
+	if limit <= 0 {
+		return nil, fmt.Errorf("deleted version limit %d: %w", limit, kernel.ErrInvalid)
+	}
+	var out []model.DeletedVersion
+	err := d.s.Rows(ctx, "list deleted release bundle v2 versions to purge",
+		"SELECT "+deletedCols+" FROM release_bundle_v2_deleted WHERE deleted_ms <= ?"+
+			" ORDER BY deleted_ms, repository, name, version LIMIT ?",
+		[]any{millis(t), limit},
+		func(r *sql.Rows) error {
+			row, err := scanDeleted(r)
+			out = append(out, row)
+			return err
+		})
+	return out, err
+}
+
+func (d deletedVersionStore) ForgetRepository(ctx context.Context, repository string) error {
+	_, err := d.s.Exec(ctx, "forget the deleted release bundle v2 versions of "+repository,
+		"DELETE FROM release_bundle_v2_deleted WHERE repository = ?", repository)
+	return err
 }

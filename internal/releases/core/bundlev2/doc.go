@@ -1,7 +1,8 @@
 // Package bundlev2 creates release bundle v2 versions: it resolves a
 // request's sources into files, builds and signs the version's statement,
 // records the version and copies its files into the storing repository. It
-// also verifies a signed statement.
+// also verifies a signed statement, and deletes, keeps, restores and purges
+// versions.
 //
 // # Role
 //
@@ -29,6 +30,9 @@
 //     it links, unless a named, AQL or build source says to take it alone.
 //   - Snapshotter takes a version's key, from the work queue (Handle) or
 //     from a create that waits (Run).
+//   - Deleter takes a version's key and who deletes it, from a request that
+//     waits or a cleanup policy (Delete) or from the work queue (Run).
+//     Purger reads the retention through artifacts/api.StoragePolicies.
 //
 // # Outputs
 //
@@ -58,22 +62,64 @@
 //     "Release Bundle source artifact not found: <repo>:<path>", a wrong
 //     SHA-256 400 "Invalid source artifact: <repo>/<path>; mismatched
 //     checksums", and no file at all 404 "Source artifacts not found". Two
-//     files with one package type and path collide: the one deployed later
+//     files with one package type and path collide: the one created later
 //     is kept, or with manual resolution the request is refused with 400.
-//     With fail_fast false every refusal is collected and joined.
+//     With fail_fast false each refusal is an entry of the answer; a named
+//     file or a build that is not there is answered alone.
 //   - Service.Create (create.go): the version, STARTED with its files, its
 //     signed statement stored at release-bundle.json.evd and the copy
 //     queued, all in one transaction; COMPLETED when the request waited. A
 //     name and version that exist are 409 whatever their status. A refusal
 //     of the sources leaves a FAILED version with the refusal as its
 //     message, except on a dry run, which writes nothing. Service.Version
-//     reads one version for the status read.
+//     reads one version for the status read. Service.Preview is the dry
+//     run: the files the version would hold, after the filters.
+//   - Filters (filter.go) narrow the files of a request's sources before
+//     collisions are settled: a file is kept when it matches one of the
+//     included conditions, if there is any, and none of the excluded. The
+//     statement holds them as sent.
+//   - A draft (draft.go) is recorded DRAFT with its files and, where a
+//     version holds its signed statement, the unsigned document
+//     release-bundle.json.draft: the statement a finalize would sign and a
+//     list of the files. Service.Update adds the files of more sources
+//     under the draft's lock and rewrites the document; other content at a
+//     path the draft holds is refused. Service.FinalizeDraft signs the
+//     statement with draft false and the draft's creation time, stores it
+//     at release-bundle.json.evd, removes the document and leaves the
+//     version STARTED for the copy to complete. Both take
+//     the draft twice, to check it and to change it, and wait at most
+//     UpdateWait each time for one another request holds, then answer 409.
 //   - Snapshotter (snapshot.go): each file copied by its SHA-256 to
 //     <name>/<version>/artifacts/<package type>/<path> with its properties,
-//     in batches under the version's lock, then the version COMPLETED. A
+//     in batches under the version's lock, then the version COMPLETED; a
+//     draft's files are copied as they are added and the draft stays a
+//     draft. A
 //     file whose content is no longer stored fails the version and removes
 //     its folder. A run that is interrupted resumes; a copy already made is
 //     made again to the same bytes.
+//   - Deleter (delete.go): a version's folder, record, files and
+//     promotions removed in one transaction. A version that was COMPLETED
+//     is kept as a core/model.DeletedVersion first, with a hold
+//     (artifacts/api.BundleItems.Hold) on the content of each file, of its
+//     signed statement and of each build-info document, so that garbage
+//     collection keeps it with no file left; a FAILED version and a draft
+//     are removed outright. A delete that is not waited for marks the
+//     version DELETING and queues DeleteKind. A version that is STARTED or
+//     DELETING is refused with the captured 400. When the queue gives the
+//     item up, the version gets back the status it had, so that the delete
+//     can be asked for again (Deleter.Run).
+//   - Service.Restore (delete.go): the deleted version recorded again with
+//     the signed statement it had, byte for byte and with that file's
+//     properties, its files and its documents, each put by the SHA-256 its
+//     hold kept; unassigned and without its tag. Snapshotter completes it
+//     and, in that transaction, releases the holds and removes the deleted
+//     entry. A live version of the key is 409 and no deleted one 404 "No
+//     deleted Release Bundle to restore: <repository>/<name>/<version>".
+//     Service.Deleted lists the deleted versions the caller may read.
+//   - Purger (purge.go): each deleted version older than the retention
+//     forgotten and its holds released, a transaction for each.
+//     ForgetRepository does the same at once for every deleted version of a
+//     storing repository that is deleted, and drops its versions.
 //
 // # Invariants
 //
@@ -85,9 +131,15 @@
 //     record's transaction opens: neither creation may join a caller's
 //     transaction. A request that is then refused leaves them behind, as
 //     the first use of either does on JFrog.
+//   - A draft is never signed and holds no release-bundle.json.evd; a
+//     version that is no draft holds no release-bundle.json.draft.
 //   - A version is COMPLETED only after every file was copied, and a file
 //     is listed in the statement exactly as it is recorded: both are
 //     written from the one resolved list.
+//   - A deleted version's holds and its entry are written, replaced and
+//     removed together, in one transaction: a hold without an entry would
+//     never be released, and an entry without its holds could not be
+//     restored. A key has at most one deleted version, the newest.
 //
 // # References
 //
@@ -115,7 +167,16 @@
 // Snapshotter reads out of the stored statement
 // (TestUnitBundleV2ResolveBuilds, TestUnitBundleV2ResolveBundles,
 // TestUnitBundleV2ResolvePackages, TestUnitBundleV2ResolveManifests and
-// TestUnitBundleV2SnapshotDocuments). Drafts are RB-05's.
+// TestUnitBundleV2SnapshotDocuments). RB-04 (#2842): read.go, the reads
+// behind the record, the lists, the search by a file and the tag, each
+// narrowed to what the caller may read (TestUnitBundleV2Reads,
+// TestUnitBundleV2Project, TestUnitBundleV2SetTag and
+// TestUnitBundleV2ReadFaults), and annotations.go, whether a caller may set
+// properties on a signed statement. RB-05 (#2843): drafts, their update and
+// finalize, filters, and Preview. RB-06 (#2844): Deleter, Service.Restore,
+// Service.Deleted, Purger and ForgetRepository. PromotionRemover is the
+// hook PRO-02 (#2846) binds to remove what a version's promotions placed;
+// until then Deleter.Promotions is nil.
 //
 // # Testing
 //
@@ -137,7 +198,21 @@
 // TestUnitBundleV2Resolve and TestUnitBundleV2ResolveCollisions.
 // snapshot_test.go: TestUnitBundleV2SnapshotResumes,
 // TestUnitBundleV2SnapshotContentGone and
-// TestUnitBundleV2SnapshotFinalAttempt. The TestAccBundleV2Create suites of
+// TestUnitBundleV2SnapshotFinalAttempt. draft_test.go, over the same world:
+// TestUnitBundleV2Filters, the matcher and the captured Ant patterns,
+// TestUnitBundleV2DraftCreate, TestUnitBundleV2ResolveDraftSource,
+// TestUnitBundleV2Update, TestUnitBundleV2UpdateFaults,
+// TestUnitBundleV2UpdateWait, TestUnitBundleV2Finalize,
+// TestUnitBundleV2FinalizeFaults and TestUnitBundleV2SnapshotDraft; the
+// draft suites of test/server/releases run the three operations through
+// the router. delete_test.go, over the same world with holds counted by
+// the fake: TestUnitBundleV2DeleterDelete, TestUnitBundleV2DeleteResumes,
+// which fails each step of a delete in turn and runs it again,
+// TestUnitBundleV2DeleteGivenUp, which fails its last attempt,
+// TestUnitBundleV2Restore, TestUnitBundleV2Deleted, TestUnitBundleV2Purge
+// and TestUnitBundleV2ForgetRepository; the delete suites of
+// test/server/releases run them through the router against real content
+// and garbage collection. The TestAccBundleV2Create suites of
 // test/server/releases run the create through the router over the
 // in-memory store, SQLite and PostgreSQL.
 package bundlev2

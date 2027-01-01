@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -421,4 +422,61 @@ func TestUnitV2ClientWritesAreRefused(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+// TestUnitManifestAnnotationAdmitted: a client's property change on the
+// signed statement of a release bundle v2 version is decided by the
+// function the environment carries, and refused like every other path's
+// when the environment carries none. No other path, and no other
+// repository, asks the function.
+func TestUnitManifestAnnotationAdmitted(t *testing.T) {
+	h := releasebundles.Handler{}
+	ctx := context.Background()
+	v2 := repo.Config{Key: "alpha-release-bundles-v2", PackageType: repo.ReleaseBundles}
+	manifest := model.Item{Path: "app/1.0.0", Name: "release-bundle.json.evd"}
+	var asked []string
+	deciding := func(answer error) format.Env {
+		return format.Env{ManifestAnnotation: func(_ context.Context, repository, name, version string) error {
+			asked = append(asked, repository+" "+name+" "+version)
+			return answer
+		}}
+	}
+
+	if err := h.AdmitAnnotation(ctx, deciding(nil), v2, manifest, format.Annotation{}); err != nil {
+		t.Fatalf("a change the function allows: %v", err)
+	}
+	if err := h.AdmitAnnotation(ctx, deciding(kernel.ErrForbidden), v2, manifest, format.Annotation{}); !errors.Is(err, kernel.ErrForbidden) {
+		t.Fatalf("a change the function refuses: %v", err)
+	}
+	if want := []string{"alpha-release-bundles-v2 app 1.0.0", "alpha-release-bundles-v2 app 1.0.0"}; !slices.Equal(asked, want) {
+		t.Fatalf("the function was asked %q, want %q", asked, want)
+	}
+	rejected(t, "a change with no function", h.AdmitAnnotation(ctx, format.Env{}, v2, manifest, format.Annotation{}),
+		http.StatusBadRequest, item.StoringProperty)
+
+	asked = nil
+	for what, it := range map[string]model.Item{
+		"a file of the version":         {Path: "app/1.0.0/artifacts/generic", Name: "a.txt"},
+		"the version's folder":          {Path: "app", Name: "1.0.0", Folder: true},
+		"a folder named as a statement": {Path: "app/1.0.0", Name: "release-bundle.json.evd", Folder: true},
+		"a statement one level down":    {Path: "app/1.0.0/artifacts", Name: "release-bundle.json.evd"},
+	} {
+		rejected(t, what, h.AdmitAnnotation(ctx, deciding(nil), v2, it, format.Annotation{}),
+			http.StatusBadRequest, item.StoringProperty)
+	}
+	// The v1 repository keeps its own refusal for the same path.
+	v1 := repo.Config{Key: "release-bundles", PackageType: repo.ReleaseBundles}
+	var refusal *format.RejectionError
+	if err := h.AdmitAnnotation(ctx, deciding(nil), v1, manifest, format.Annotation{}); !errors.As(err, &refusal) ||
+		refusal.Message == item.StoringProperty {
+		t.Fatalf("the path in the v1 repository: %v", err)
+	}
+	if len(asked) != 0 {
+		t.Fatalf("the function was asked about %q", asked)
+	}
+	// A bundle write is no client's change and asks nobody.
+	if err := h.AdmitAnnotation(artifactevents.WithRemote(ctx), deciding(kernel.ErrForbidden), v2, manifest, format.Annotation{}); err != nil ||
+		len(asked) != 0 {
+		t.Fatalf("a placed change: %v, asked %q", err, asked)
+	}
 }

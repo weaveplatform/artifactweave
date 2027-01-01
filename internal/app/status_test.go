@@ -158,6 +158,9 @@ func statusTable() []statusCase {
 		releaseBundleSignStatusRows(),
 		releaseBundleExportStatusRows(),
 		lifecycleStatusRows(),
+		lifecycleReadStatusRows(),
+		lifecycleDraftStatusRows(),
+		lifecycleDeleteStatusRows(),
 		partStatusRows(),
 	)
 }

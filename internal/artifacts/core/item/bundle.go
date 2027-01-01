@@ -235,6 +235,30 @@ func (s *Service) ReleaseBundle(ctx context.Context, sha256 string) error {
 	return nil
 }
 
+// BundleProperties returns the properties of the file at p of c
+// (artapi.BundleItems.Properties), in a map of its own. Nothing at the path
+// and a folder there are kernel.ErrNotFound. It checks no caller, as the
+// rest of the bundle port.
+func (s *Service) BundleProperties(ctx context.Context, c repo.Config, p string) (map[string][]string, error) {
+	full := strings.Trim(p, "/")
+	it, err := s.Store.Items().Get(ctx, c.Key, inCache(c), full)
+	switch {
+	case err != nil:
+		return nil, fmt.Errorf("item: get %s:%s: %w", c.Key, full, err)
+	case it.Folder:
+		return nil, fmt.Errorf("item: %s:%s is a folder: %w", c.Key, full, kernel.ErrNotFound)
+	}
+	props, err := s.Store.Items().Properties(ctx, it.ID)
+	if err != nil {
+		return nil, fmt.Errorf("item: properties of %s:%s: %w", c.Key, full, err)
+	}
+	out := make(map[string][]string, len(props))
+	for k, values := range props {
+		out[k] = append([]string{}, values...)
+	}
+	return out, nil
+}
+
 // OpenBundle opens the content of the file at p of c
 // (artapi.BundleItems.Open). Nothing at the path, a folder there and a file
 // whose content the blob store no longer holds are kernel.ErrNotFound. It

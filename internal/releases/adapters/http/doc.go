@@ -97,11 +97,21 @@
 //     source_type and source or several in sources, never both; a build's
 //     build_started is read in the build-info form or as epoch
 //     milliseconds, and a source bundle's project from project_key or, as
-//     jf sends it, project. A draft answers 501 until RB-05.
+//     jf sends it, project. Its filters are conditions, at most 50 in each
+//     list. A dry run answers the files the version would hold and their
+//     totals. lifecycle_draft.go serves UpdateBundleVersion, which adds
+//     sources to a draft and answers 200, with the number of files added
+//     when the request waited or was a dry run, and
+//     FinalizeBundleVersion, which signs a draft and answers 200; a
+//     version that is no draft is 403 in each operation's captured words.
 //     CreateBindingError wraps the generated server's binding error
 //     handler for what is refused before a handler runs: the captured 400
-//     of malformed JSON for a body that does not decode, and 400 for a
-//     boolean query parameter that is not one. lifecycle_status.go serves the status
+//     of malformed JSON for a body that does not decode.
+//     lifecycle_query.go's BundleQuery runs before the generated server
+//     binds a release bundle request and rewrites its boolean query
+//     parameters as captured: "true" in any letter case is true, an empty
+//     value is the default and anything else is false, so none is
+//     refused. lifecycle_status.go serves the status
 //     read, GetBundleVersionStatus: the version's status and, when it has
 //     any, its messages, after Read on the bundle. Its
 //     scope gives every handler the storing
@@ -159,11 +169,31 @@
 // TestAccBundleV2SignatureRead on SQLite and PostgreSQL). RB-02 (#2840)
 // serves the create from artifacts and from an AQL query and the status
 // read (TestUnitLifecycleCreateForm, TestUnitLifecycleCreateAnswers,
-// TestUnitLifecycleStatus and TestUnitLifecycleCreateBindingError; the
+// TestUnitLifecycleStatus, TestUnitLifecycleCreateBindingError and
+// TestUnitLifecycleBundleQuery; the
 // TestAccBundleV2Create suites of test/server/releases over the in-memory
 // store, SQLite and PostgreSQL). RB-03 (#2841) serves the create from
 // builds, packages and release bundles and from a list of sources
 // (TestUnitLifecycleCreateSources; the TestAccBundleV2From,
 // TestAccBundleV2SourcesMixed, TestAccBundleV2ManifestResolution and
-// TestAccBundleV2ClientBodies suites of test/server/releases).
+// TestAccBundleV2ClientBodies suites of test/server/releases). RB-04
+// (#2842) serves the record of a version and of the latest one, the
+// existence check, the lists of versions, names and groups, the search by
+// a file, and the tag (lifecycle_read.go, lifecycle_list.go and
+// lifecycle_tag.go; TestUnitLifecycleReadsWithoutService,
+// TestUnitLifecycleReadFaults, TestUnitLifecycleReadAnswers and
+// TestUnitLifecycleTagBindingError; the suites of read_test.go and
+// annotate_test.go in test/server/releases). A refused parameter answers
+// before the permission is asked, in the words research 47 captured
+// ("Reads"). RB-05 (#2843) serves the update and the finalize of a draft
+// (lifecycle_draft.go), filters on a create and the body of a create's dry
+// run (TestUnitLifecycleDraft and TestUnitLifecycleDraftForm; the suites
+// of draft_test.go in test/server/releases). RB-06 (#2844) serves the
+// delete of a version, the list of deleted versions and the restore
+// (lifecycle_delete.go; TestUnitLifecycleDelete and
+// TestUnitLifecycleDeleteForm; the suites of delete_test.go in
+// test/server/releases). The delete reads no body, and BundleQuery takes
+// the body away before the binding, so that one that is no JSON is not
+// refused (TestUnitLifecycleDeleteBody): the delete from edges that a body
+// with distribution_rules asks for is DST-03's (#2852).
 package releaseshttp

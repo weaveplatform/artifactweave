@@ -11,6 +11,7 @@ import (
 	lifecyclegen "github.com/weaveplatform/artifactweave/internal/platform/gen/lifecycle"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev2"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 )
 
@@ -31,7 +32,7 @@ func (e storedEnvelope) VisitGetBundleVersionSignatureResponse(w http.ResponseWr
 // pathNotFound is the captured answer for a version whose signed statement
 // is not stored (research 47, "Reads").
 func pathNotFound(k model.VersionKey) error {
-	return apierror.New(http.StatusNotFound, "Path not found: "+k.Repository+"/"+k.ManifestPath())
+	return bundlev2.PathNotFound(k) //nolint:wrapcheck // the typed answer
 }
 
 // GetBundleVersionSignature returns the DSSE envelope stored for a version.

@@ -22,6 +22,8 @@ func runLifecycle(t *testing.T, newStore Factory) {
 		for name, test := range map[string]func(*testing.T, port.Store){
 			"Versions":                    testV2Versions,
 			"VersionList":                 testV2VersionList,
+			"VersionFilters":              testV2VersionFilters,
+			"Groups":                      testV2Groups,
 			"Names":                       testV2Names,
 			"Files":                       testV2Files,
 			"Containing":                  testV2Containing,
@@ -33,6 +35,7 @@ func runLifecycle(t *testing.T, newStore Factory) {
 			"DeleteVersionCascades":       testV2DeleteVersionCascades,
 			"DeletePromotionKeepsVersion": testV2DeletePromotionKeepsVersion,
 			"DeletedVersions":             testV2DeletedVersions,
+			"ForgetRepository":            testV2ForgetRepository,
 			"Transactions":                testV2Transactions,
 		} {
 			t.Run(name, func(t *testing.T) { test(t, newStore(t)) })
@@ -76,6 +79,9 @@ func fxFile(packageType, path, sha string, position int) model.VersionFile {
 		Size: 1 << 33, PackageName: "app", PackageVersion: "1.0", Role: "STANDALONE",
 		SourceIDs: []int{0, 2}, Position: position,
 		Properties: []model.Property{{Key: "build.name", Values: []string{"ci", "nightly"}}},
+		// As a store returns it: fxFileAt proves what a store does with a
+		// time that is finer or in another zone.
+		SourceCreated: model.Millis(storekit.At(position)),
 	}
 }
 
@@ -231,7 +237,8 @@ func testV2VersionList(t *testing.T, s port.Store) {
 		{"version", port.VersionQuery{OrderBy: port.OrderVersion}, []model.VersionKey{a2, a1, b1, b2}},
 		{"version ascending", port.VersionQuery{OrderBy: port.OrderVersion, Asc: true}, []model.VersionKey{b2, a1, b1, a2}},
 		{"promotion time", port.VersionQuery{OrderBy: port.OrderPromotionCreated}, []model.VersionKey{b1, a1, a2, b2}},
-		{"promotion time ascending", port.VersionQuery{OrderBy: port.OrderPromotionCreated, Asc: true}, []model.VersionKey{a2, b2, a1, b1}},
+		// A version never promoted is last in both directions.
+		{"promotion time ascending", port.VersionQuery{OrderBy: port.OrderPromotionCreated, Asc: true}, []model.VersionKey{a1, b1, a2, b2}},
 		{"one name", port.VersionQuery{Name: "base"}, []model.VersionKey{b2, b1}},
 		{"an origin", port.VersionQuery{Origin: model.BundleReceived}, []model.VersionKey{b2}},
 		{"a tag", port.VersionQuery{Tag: "rc"}, []model.VersionKey{a2}},
@@ -336,7 +343,10 @@ func testV2Files(t *testing.T, s port.Store) {
 	b := fxFile("generic", "b.bin", "bb", 0)
 	tie := fxFile("docker", "z/manifest.json", "dd", 1)
 	bare := model.VersionFile{PackageType: "npm", Path: "p.tgz", Position: 3}
-	storekit.Must(t, fs.Add(ctx, k, []model.VersionFile{c, a}))
+	// A source's creation time is kept to the millisecond, in UTC.
+	fine := c
+	fine.SourceCreated = storekit.At(2)
+	storekit.Must(t, fs.Add(ctx, k, []model.VersionFile{fine, a}))
 	storekit.Must(t, fs.Add(ctx, k, []model.VersionFile{b, tie, bare}))
 	all := []model.VersionFile{b, tie, a, c, bare}
 	got, total = list(k, everything)
@@ -433,6 +443,8 @@ func testV2Containing(t *testing.T, s port.Store) {
 		{"a sha256 that is not at the path", repo, "bb", "generic-dev", "a.bin", nil},
 		{"a source repository and path", repo, "", "generic-qa", "a.bin", []model.VersionKey{base}},
 		{"a source repository and path in every repository", "", "", "generic-dev", "a.bin", []model.VersionKey{alpha, app1, app2}},
+		{"a path alone, from whichever repository", repo, "", "", "a.bin", []model.VersionKey{app1, app2, base}},
+		{"a path that is only the start of one", repo, "", "", "copy", nil},
 		{"an unknown sha256", repo, "ff", "", "", nil},
 		{"another storing repository", "none", "aa", "", "", nil},
 	} {
@@ -440,7 +452,7 @@ func testV2Containing(t *testing.T, s port.Store) {
 		storekit.Must(t, err)
 		sameV2(t, tc.what, tc.want, got)
 	}
-	for _, c := range [][2]string{{"", ""}, {"generic-dev", ""}, {"", "a.bin"}} {
+	for _, c := range [][2]string{{"", ""}, {"generic-dev", ""}} {
 		_, err := fs.Containing(ctx, repo, "", c[0], c[1])
 		storekit.WantErr(t, err, kernel.ErrInvalid)
 	}
@@ -919,7 +931,10 @@ func testV2DeletedVersions(t *testing.T, s port.Store) {
 		v.CurrentStage, v.CurrentPromotion, v.ReleaseStatus = "PROD", storekit.At(i+2), model.Released
 		d := model.DeletedVersion{
 			Version: v, DeletedBy: "alice", DeletedAt: storekit.At(10 + i),
-			Files: []model.VersionFile{fxFile("generic", "b.bin", "bb", 0), fxFile("generic", "a.bin", "aa", 1)},
+			Files:              []model.VersionFile{fxFile("generic", "b.bin", "bb", 0), fxFile("generic", "a.bin", "aa", 1)},
+			ManifestProperties: []model.Property{{Key: "team", Values: []string{"core", "web"}}, {Key: "env", Values: []string{"prod"}}},
+			// One entry for each hold: content two files share is there twice.
+			Held: []string{"bb", "aa", "aa", "ee"},
 		}
 		storekit.Must(t, ds.Put(ctx, d))
 		return d.Normal()
@@ -987,9 +1002,36 @@ func testV2DeletedVersions(t *testing.T, s port.Store) {
 	_, _, err = ds.List(ctx, repo, "", false, port.Window{})
 	storekit.WantErr(t, err, kernel.ErrInvalid)
 
+	// Before: every repository's entries deleted at or before the time, the
+	// oldest first and then by key.
+	alpha := storekit.Get[model.DeletedVersion](t)(ds.Get(ctx, v2Key("alpha-release-bundles-v2", "app", "1.0")))
+	for _, tc := range []struct {
+		what  string
+		at    time.Time
+		limit int
+		want  []model.DeletedVersion
+	}{
+		{"before the first delete", storekit.At(10), 10, nil},
+		{"at a delete's own millisecond", storekit.At(12), 10, []model.DeletedVersion{a2, b0, b1}},
+		{"a limit", storekit.At(12), 2, []model.DeletedVersion{a2, b0}},
+		{"after every delete", storekit.At(30), 10, []model.DeletedVersion{a2, b0, b1, a1, alpha}},
+	} {
+		got, err := ds.Before(ctx, tc.at, tc.limit)
+		storekit.Must(t, err)
+		if len(got) != len(tc.want) {
+			t.Fatalf("Before, %s: %d entries, want %d", tc.what, len(got), len(tc.want))
+		}
+		if len(tc.want) > 0 {
+			sameV2(t, "Before, "+tc.what, tc.want, got)
+		}
+	}
+	_, err = ds.Before(ctx, storekit.At(30), 0)
+	storekit.WantErr(t, err, kernel.ErrInvalid)
+
 	// Put replaces an older entry of the key.
 	again := a1
 	again.Version.Tag, again.Files, again.DeletedBy, again.DeletedAt = "second", nil, "bob", model.Millis(storekit.At(40))
+	again.ManifestProperties, again.Held = nil, nil
 	storekit.Must(t, ds.Put(ctx, again))
 	sameV2(t, "Get after a second Put", again, storekit.Get[model.DeletedVersion](t)(ds.Get(ctx, a1.Version.Key)))
 	if _, total = list("", false, everything); total != 4 {
@@ -1005,6 +1047,84 @@ func testV2DeletedVersions(t *testing.T, s port.Store) {
 	}
 	_, err = ds.Get(ctx, v2Key(repo, "App", "1.0"))
 	storekit.WantErr(t, err, kernel.ErrNotFound)
+}
+
+// ForgetRepository removes everything of one repository, live and deleted,
+// and nothing of another; a repository that has nothing is no error.
+func testV2ForgetRepository(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	const repo, other = "release-bundles-v2", "alpha-release-bundles-v2"
+	file := fxFile("generic", "a.bin", "aa", 0)
+	target := model.PromotedFile{Repository: "generic-qa", Path: "a.bin", SHA256: "aa", PackageType: "generic", Placed: true}
+	keys := []model.VersionKey{v2Key(repo, "app", "1.0"), v2Key(repo, "base", "2.0"), v2Key(other, "app", "1.0")}
+	for i, k := range keys {
+		storekit.Must(t, s.Versions().Create(ctx, fxVersion(k, i)))
+		storekit.Must(t, s.VersionFiles().Add(ctx, k, []model.VersionFile{file}))
+		p := fxPromotion(k, "QA", 1)
+		storekit.Must(t, s.Promotions().Create(ctx, p))
+		storekit.Must(t, s.Promotions().AddFiles(ctx, k, p.Created, []model.PromotedFile{target}))
+		gone := v2Key(k.Repository, k.Name, "0.1")
+		storekit.Must(t, s.DeletedVersions().Put(ctx, model.DeletedVersion{
+			Version: fxVersion(gone, i), Files: []model.VersionFile{file}, DeletedAt: storekit.At(20 + i), Held: []string{"aa"},
+		}))
+	}
+
+	storekit.Must(t, s.Versions().ForgetRepository(ctx, repo))
+	storekit.Must(t, s.DeletedVersions().ForgetRepository(ctx, repo))
+
+	for _, k := range keys[:2] {
+		_, err := s.Versions().Get(ctx, k)
+		storekit.WantErr(t, err, kernel.ErrNotFound)
+		_, _, err = s.VersionFiles().List(ctx, k, everything)
+		storekit.WantErr(t, err, kernel.ErrNotFound)
+		_, err = s.Promotions().Get(ctx, k, storekit.At(1))
+		storekit.WantErr(t, err, kernel.ErrNotFound)
+		_, _, err = s.Promotions().Files(ctx, k, storekit.At(1), everything)
+		storekit.WantErr(t, err, kernel.ErrNotFound)
+		_, err = s.DeletedVersions().Get(ctx, v2Key(k.Repository, k.Name, "0.1"))
+		storekit.WantErr(t, err, kernel.ErrNotFound)
+	}
+	versions, total, err := s.Versions().List(ctx, port.VersionQuery{Repository: repo, Window: everything})
+	storekit.Must(t, err)
+	if len(versions) != 0 || total != 0 {
+		t.Fatalf("versions left in the repository: %v", versionKeys(versions))
+	}
+	deleted, total, err := s.DeletedVersions().List(ctx, repo, "", false, everything)
+	storekit.Must(t, err)
+	if len(deleted) != 0 || total != 0 {
+		t.Fatalf("deleted versions left in the repository: %d", total)
+	}
+	// Only the other repository's promotion still protects the target.
+	sameV2(t, "the promotions protecting the target", []string{"app/1.0@1m0s"},
+		promotionIDs(storekit.Get[[]model.Promotion](t)(s.Promotions().Protecting(ctx, "generic-qa", "a.bin"))))
+	if got := storekit.Get[[]model.VersionKey](t)(s.VersionFiles().Containing(ctx, repo, "aa", "", "")); len(got) != 0 {
+		t.Fatalf("versions of the repository still contain the file: %v", got)
+	}
+
+	// The other repository is whole.
+	kept := keys[2]
+	sameV2(t, "the other repository's version", fxVersion(kept, 2).Normal(), storekit.Get[model.Version](t)(s.Versions().Get(ctx, kept)))
+	files, _, err := s.VersionFiles().List(ctx, kept, everything)
+	storekit.Must(t, err)
+	sameV2(t, "the other repository's files", []model.VersionFile{file}, files)
+	promoted, _, err := s.Promotions().Files(ctx, kept, storekit.At(1), everything)
+	storekit.Must(t, err)
+	sameV2(t, "the other repository's promoted files", []model.PromotedFile{target}, promoted)
+	sameV2(t, "the holds of the other repository's deleted version", []string{"aa"},
+		storekit.Get[model.DeletedVersion](t)(s.DeletedVersions().Get(ctx, v2Key(other, "app", "0.1"))).Held)
+
+	// Again, and for a repository that never had anything.
+	storekit.Must(t, s.Versions().ForgetRepository(ctx, repo))
+	storekit.Must(t, s.DeletedVersions().ForgetRepository(ctx, repo))
+	storekit.Must(t, s.Versions().ForgetRepository(ctx, "none"))
+	storekit.Must(t, s.DeletedVersions().ForgetRepository(ctx, "none"))
+	// The key starts empty.
+	storekit.Must(t, s.Versions().Create(ctx, fxVersion(keys[0], 5)))
+	files, n, err := s.VersionFiles().List(ctx, keys[0], everything)
+	storekit.Must(t, err)
+	if len(files) != 0 || n != 0 {
+		t.Fatalf("a version created in a forgotten repository has files %v", files)
+	}
 }
 
 // Every v2 store joins the transaction in ctx: what a failed transaction
@@ -1067,4 +1187,223 @@ func testV2Transactions(t *testing.T, s port.Store) {
 	_, err = s.DeletedVersions().Get(ctx, kept)
 	storekit.WantErr(t, err, kernel.ErrNotFound)
 	storekit.Get[model.DeletedVersion](t)(s.DeletedVersions().Get(ctx, k))
+}
+
+// testV2VersionFilters: the filters and the order the reads of RB-04 add to
+// a version list. A tag pattern is a tag or the start of one before "*",
+// and never matches a version without a tag; Prefix is the start
+// of the version or of the creator, with regard to case, and its "_" and
+// "%" are themselves; the semantic order puts the versions that are not semantic
+// ones last in both directions; and Allowed is applied before the list is
+// counted and its window cut.
+func testV2VersionFilters(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	vs := s.Versions()
+	const repo = "release-bundles-v2"
+	put := func(i int, version, tag, by string, release model.ReleaseStatus) model.VersionKey {
+		t.Helper()
+		v := fxVersion(v2Key(repo, "app", version), i)
+		v.Tag, v.CreatedBy, v.ReleaseStatus = tag, by, release
+		storekit.Must(t, vs.Create(ctx, v))
+		return v.Key
+	}
+	v1 := put(1, "1.0.0", "", "alice", model.PreRelease)
+	v2 := put(2, "1.0.0-rc.1", "rc-1", "Bob", model.PreRelease)
+	v3 := put(3, "1.10.0", "rc-2", "carol", model.Released)
+	v4 := put(4, "1.2.0", "nightly", "carol", model.Released)
+	v5 := put(5, "build_7", "rc", "dave", model.PreRelease)
+	v6 := put(6, "2024.01", "", "dave", "")
+	only := func(versions ...string) func(model.VersionKey) bool {
+		return func(k model.VersionKey) bool {
+			for _, v := range versions {
+				if k.Version == v {
+					return true
+				}
+			}
+			return false
+		}
+	}
+	keys := func(ks ...model.VersionKey) []model.VersionKey { return ks }
+	for _, tc := range []struct {
+		what string
+		q    port.VersionQuery
+		want []model.VersionKey
+		// total is the whole list's count when a window cuts it.
+		total int
+	}{
+		{"a tag", port.VersionQuery{Tags: []string{"rc"}}, keys(v5), 0},
+		{"the start of a tag", port.VersionQuery{Tags: []string{"rc*"}}, keys(v5, v3, v2), 0},
+		{"any tag", port.VersionQuery{Tags: []string{"*"}}, keys(v5, v4, v3, v2), 0},
+		{"two tags", port.VersionQuery{Tags: []string{"nightly", "rc-1"}}, keys(v4, v2), 0},
+		{"a start no tag has", port.VersionQuery{Tags: []string{"none*"}}, nil, 0},
+		{"a release status", port.VersionQuery{ReleaseStatuses: []model.ReleaseStatus{model.Released}}, keys(v4, v3), 0},
+		{
+			"two release statuses",
+			port.VersionQuery{ReleaseStatuses: []model.ReleaseStatus{model.Released, model.PreRelease}},
+			keys(v5, v4, v3, v2, v1), 0,
+		},
+		{"the start of several versions", port.VersionQuery{Prefix: "1.0"}, keys(v2, v1), 0},
+		{"text inside a version", port.VersionQuery{Prefix: "rc"}, nil, 0},
+		{"the start of a version, in another case", port.VersionQuery{Prefix: "BUILD"}, nil, 0},
+		{"the start of a creator", port.VersionQuery{Prefix: "Bo"}, keys(v2), 0},
+		{"the start of a creator, in another case", port.VersionQuery{Prefix: "bo"}, nil, 0},
+		{"the start of a version and of a creator", port.VersionQuery{Prefix: "d"}, keys(v6, v5), 0},
+		{"an underscore is itself", port.VersionQuery{Prefix: "build_"}, keys(v5), 0},
+		{"an underscore is no wildcard", port.VersionQuery{Prefix: "1_0"}, nil, 0},
+		{"a percent sign is itself", port.VersionQuery{Prefix: "%"}, nil, 0},
+		{"semantic order", port.VersionQuery{OrderBy: port.OrderSemver}, keys(v3, v4, v1, v2, v5, v6), 0},
+		{"semantic order ascending", port.VersionQuery{OrderBy: port.OrderSemver, Asc: true}, keys(v2, v1, v4, v3, v6, v5), 0},
+		{
+			"a window of the semantic order",
+			port.VersionQuery{OrderBy: port.OrderSemver, Window: port.Window{Offset: 1, Limit: 2}},
+			keys(v4, v1), 6,
+		},
+		{"allowed versions", port.VersionQuery{Allowed: only("1.0.0", "1.10.0")}, keys(v3, v1), 0},
+		{
+			"a window of the allowed versions",
+			port.VersionQuery{Allowed: only("1.0.0", "1.10.0"), Window: port.Window{Offset: 1, Limit: 5}},
+			keys(v1), 2,
+		},
+		{
+			"a window past the allowed versions",
+			port.VersionQuery{Allowed: only("1.0.0", "1.10.0"), Window: port.Window{Offset: 2, Limit: 5}},
+			nil, 2,
+		},
+		{
+			"allowed versions in the semantic order",
+			port.VersionQuery{Allowed: only("1.0.0", "build_7", "1.10.0"), OrderBy: port.OrderSemver},
+			keys(v3, v1, v5), 0,
+		},
+		{"allowed versions with a filter", port.VersionQuery{Allowed: only("1.0.0", "1.10.0"), Tags: []string{"rc*"}}, keys(v3), 0},
+		{"nothing allowed", port.VersionQuery{Allowed: only()}, nil, 0},
+	} {
+		tc.q.Repository = repo
+		if tc.q.Limit == 0 {
+			tc.q.Window = everything
+		}
+		if tc.total == 0 {
+			tc.total = len(tc.want)
+		}
+		got, total, err := vs.List(ctx, tc.q)
+		storekit.Must(t, err)
+		sameV2(t, tc.what, tc.want, versionKeys(got))
+		if total != tc.total {
+			t.Fatalf("%s: total %d, want %d", tc.what, total, tc.total)
+		}
+	}
+	// The list returns whole versions on the path that applies Allowed too.
+	full, _, err := vs.List(ctx, port.VersionQuery{Repository: repo, Allowed: only("1.2.0"), Window: everything})
+	storekit.Must(t, err)
+	sameV2(t, "an allowed version", []model.Version{storekit.Get[model.Version](t)(vs.Get(ctx, v4))}, full)
+}
+
+// testV2Groups: one entry per name with the count of its versions in any
+// status and its latest version's fields, the greater version winning among
+// versions created in the same millisecond; the orders, the name filter and
+// the predicate; and the event ranges, which keep a name when one of its
+// versions has the event in the range and never change its summary.
+func testV2Groups(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	vs := s.Versions()
+	const repo = "release-bundles-v2"
+	put := func(repository, name, version string, i int, edit func(*model.Version)) {
+		t.Helper()
+		v := fxVersion(v2Key(repository, name, version), i)
+		if edit != nil {
+			edit(&v)
+		}
+		storekit.Must(t, vs.Create(ctx, v))
+	}
+	put(repo, "app", "1.0", 1, nil)
+	put(repo, "app", "2.0", 5, func(v *model.Version) { v.Status, v.ServiceID = model.VersionDraft, "jfrt@02" })
+	put(repo, "base", "0.9", 3, func(v *model.Version) {
+		v.Created = v.Created.Add(300 * time.Microsecond)
+		v.Status = model.VersionFailed
+	})
+	put(repo, "base", "1.0", 3, nil)
+	put(repo, "Core", "1", 2, func(v *model.Version) { v.CurrentStage, v.CurrentPromotion = "QA", storekit.At(20) })
+	put("alpha-release-bundles-v2", "zed", "1", 9, nil)
+
+	names := func(q port.GroupQuery) ([]string, int) {
+		t.Helper()
+		if q.Repository == "" {
+			q.Repository = repo
+		}
+		if q.Limit == 0 {
+			q.Window = everything
+		}
+		got, total, err := vs.Groups(ctx, q)
+		storekit.Must(t, err)
+		out := make([]string, 0, len(got))
+		for _, g := range got {
+			out = append(out, g.Name)
+		}
+		return out, total
+	}
+	notApp := func(name string) bool { return name != "app" }
+	for _, tc := range []struct {
+		what  string
+		q     port.GroupQuery
+		want  []string
+		total int
+	}{
+		{"the default order, the latest creation first", port.GroupQuery{}, []string{"app", "base", "Core"}, 3},
+		{"created ascending", port.GroupQuery{OrderBy: port.OrderCreated, Asc: true}, []string{"Core", "base", "app"}, 3},
+		{"name", port.GroupQuery{OrderBy: port.OrderName}, []string{"base", "app", "Core"}, 3},
+		{"name ascending", port.GroupQuery{OrderBy: port.OrderName, Asc: true}, []string{"Core", "app", "base"}, 3},
+		{"latest version", port.GroupQuery{OrderBy: port.OrderLatestVersion}, []string{"app", "base", "Core"}, 3},
+		{"latest version ascending", port.GroupQuery{OrderBy: port.OrderLatestVersion, Asc: true}, []string{"Core", "base", "app"}, 3},
+		{"the start of a name", port.GroupQuery{Prefix: "Co"}, []string{"Core"}, 1},
+		{"the start of a name, in another case", port.GroupQuery{Prefix: "co"}, nil, 0},
+		{"text inside a name", port.GroupQuery{Prefix: "pp"}, nil, 0},
+		{"allowed names", port.GroupQuery{Allowed: notApp}, []string{"base", "Core"}, 2},
+		{"a window of the allowed names", port.GroupQuery{Allowed: notApp, Window: port.Window{Offset: 1, Limit: 1}}, []string{"Core"}, 2},
+		{"a window past the allowed names", port.GroupQuery{Allowed: notApp, Window: port.Window{Offset: 2, Limit: 1}}, nil, 2},
+		{
+			"created in a range, its ends included",
+			port.GroupQuery{Event: port.EventCreated, From: storekit.At(3), To: storekit.At(5)},
+			[]string{"app", "base"},
+			2,
+		},
+		{"created up to a time", port.GroupQuery{Event: port.EventCreated, To: storekit.At(2)}, []string{"app", "Core"}, 2},
+		{"a range without an event is of the creation", port.GroupQuery{From: storekit.At(4)}, []string{"app"}, 1},
+		{"updated in a range", port.GroupQuery{Event: port.EventUpdated, From: storekit.At(6), To: storekit.At(6)}, []string{"app"}, 1},
+		{"finalized in a range", port.GroupQuery{Event: port.EventFinalized, From: storekit.At(6), To: storekit.At(6)}, []string{"app"}, 1},
+		{"promoted at any time", port.GroupQuery{Event: port.EventPromoted}, []string{"Core"}, 1},
+		{"promoted up to a time", port.GroupQuery{Event: port.EventPromoted, To: storekit.At(20)}, []string{"Core"}, 1},
+		{"promoted after its promotion", port.GroupQuery{Event: port.EventPromoted, From: storekit.At(21)}, nil, 0},
+		{"distributed", port.GroupQuery{Event: port.EventDistributed}, nil, 0},
+		{"another repository", port.GroupQuery{Repository: "alpha-release-bundles-v2"}, []string{"zed"}, 1},
+		{"an empty repository", port.GroupQuery{Repository: "none"}, nil, 0},
+	} {
+		got, total := names(tc.q)
+		sameV2(t, tc.what, tc.want, got)
+		if total != tc.total {
+			t.Fatalf("%s: total %d, want %d", tc.what, total, tc.total)
+		}
+	}
+
+	// A summary is of every version of its name, whatever the range kept.
+	got, _, err := vs.Groups(ctx, port.GroupQuery{
+		Repository: repo, Event: port.EventCreated, To: storekit.At(3), OrderBy: port.OrderName, Asc: true, Window: everything,
+	})
+	storekit.Must(t, err)
+	sameV2(t, "the summaries", []model.VersionGroup{
+		{Name: "Core", LatestVersion: "1", Created: model.Millis(storekit.At(2)), ServiceID: "jfrt@01", Versions: 1},
+		{Name: "app", LatestVersion: "2.0", Created: model.Millis(storekit.At(5)), Draft: true, ServiceID: "jfrt@02", Versions: 2},
+		{Name: "base", LatestVersion: "1.0", Created: model.Millis(storekit.At(3)), ServiceID: "jfrt@01", Versions: 2},
+	}, got)
+
+	for what, q := range map[string]port.GroupQuery{
+		"no repository":     {Window: everything},
+		"an unknown order":  {Repository: repo, OrderBy: "size", Window: everything},
+		"a version's order": {Repository: repo, OrderBy: port.OrderCreatedBy, Window: everything},
+		"an unknown event":  {Repository: repo, Event: "DELETED", Window: everything},
+		"no limit":          {Repository: repo},
+		"a negative offset": {Repository: repo, Window: port.Window{Offset: -1, Limit: 1}},
+	} {
+		if _, _, err := vs.Groups(ctx, q); !errors.Is(err, kernel.ErrInvalid) {
+			t.Fatalf("Groups with %s: %v, want %v", what, err, kernel.ErrInvalid)
+		}
+	}
 }

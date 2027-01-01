@@ -262,6 +262,6 @@ func bundleSource(f search.SourceFile) artifactsapi.BundleSource {
 		},
 		PackageType: f.Repo.PackageType,
 		Class:       f.Repo.Class,
-		Modified:    f.Hit.Item.Modified,
+		Created:     f.Hit.Item.Created,
 	}
 }

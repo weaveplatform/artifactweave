@@ -77,6 +77,12 @@ type Deps struct {
 	// (RegisterGate): every download of an item's content asks it first
 	// (beforeDownload). Nil lets every download proceed.
 	Gate artifactsapi.Gate
+	// ManifestAnnotations decides a client's property change on the signed
+	// statement of a release bundle v2 version (the releases module's
+	// binding). Items does not copy it: only the storage API's property
+	// routes give it to the service they build, so AQL and every other
+	// road keep the storing repository's refusal. Nil keeps it for all.
+	ManifestAnnotations artifactsapi.ManifestAnnotations
 	// After is the after-action hook the artifacts module holds
 	// (RegisterAfterHook): TrackDownloads hands it every download's
 	// outcome (HOOK-09). Nil stages nothing and tracks nothing.

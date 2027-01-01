@@ -147,7 +147,10 @@ func TestUnitBundleV2StatementShape(t *testing.T) {
 		{PackageType: "generic", Path: "bare.bin", SourceRepository: "src-local", SHA256: "bb", Role: "OTHER"},
 	}
 	const query = `items.find({"repo":"src-local","size":{"$gt":1},"name":{"$match":"a&b<c>"}})`
-	st := NewStatement(v, files, []Source{{ID: 1, Type: SourceAQL, AQL: query}}, Filters{Included: []string{"a/**"}})
+	pattern, empty := "a/**", ""
+	st := NewStatement(v, files, []Source{{ID: 1, Type: SourceAQL, AQL: query}}, Filters{
+		Included: []Filter{{Path: &pattern}, {PackageType: &empty, SHA256: &pattern}, {}},
+	})
 	want := `{"_type":"https://in-toto.io/Statement/v1","subject":[` +
 		`{"uri":"artifacts/npm/lib/-/lib-1.0.0.tgz","digest":{"sha256":"aa"},"annotations":{"size":3,"packageType":"npm",` +
 		`"sourceRepoKey":"npm-local","artifactRole":"STANDALONE","properties":[{"key":"a","values":[]},{"key":"m","values":["x"]},{"key":"z","values":["2","1"]}]}},` +
@@ -156,7 +159,7 @@ func TestUnitBundleV2StatementShape(t *testing.T) {
 		`"predicateType":"https://jfrog.com/evidence/release-bundle/v1","predicate":{"timestamp":"2026-12-30T19:24:33.091Z",` +
 		`"createdBy":"admin","serviceId":"` + fixtureInstance + `","origin":"RLM","draft":true,"sources":[` +
 		`{"sourceId":1,"sourceType":"AQL","aql":` + strings.ReplaceAll(mustJSON(t, query), `\u0026`, "&") + `,"upstreamSourceIds":[]}],` +
-		`"filters":{"included":["a/**"],"excluded":[]}}}`
+		`"filters":{"included":[{"path":"a/**"},{"package_type":"","sha256":"a/**"},{}],"excluded":[]}}}`
 	if got := encoded(t, st); got != want {
 		t.Errorf("statement:\n got %s\nwant %s", got, want)
 	}
@@ -164,9 +167,9 @@ func TestUnitBundleV2StatementShape(t *testing.T) {
 		t.Fatalf("the expectation escapes the query: %s", want)
 	}
 
-	empty := encoded(t, NewStatement(fixtureVersion(), nil, nil, Filters{}))
-	if !strings.Contains(empty, `"subject":[],`) || !strings.Contains(empty, `"sources":[],"filters":{"included":[],"excluded":[]}`) {
-		t.Errorf("a statement of nothing writes an absent list: %s", empty)
+	bare := encoded(t, NewStatement(fixtureVersion(), nil, nil, Filters{}))
+	if !strings.Contains(bare, `"subject":[],`) || !strings.Contains(bare, `"sources":[],"filters":{"included":[],"excluded":[]}`) {
+		t.Errorf("a statement of nothing writes an absent list: %s", bare)
 	}
 	// The caller's slices are copied: a later change to them is not signed.
 	sources := []Source{artifactsSource()}
@@ -211,7 +214,7 @@ func TestUnitBundleV2StatementRoundTrip(t *testing.T) {
 		"artifacts": NewStatement(fixtureVersion(), fixtureFiles(), []Source{artifactsSource()}, Filters{}),
 		"builds":    NewStatement(fixtureVersion(), fixtureFiles(), []Source{artifactsSource(), buildsSource()}, Filters{}),
 		"every source type": NewStatement(fixtureVersion(), fixtureFiles(), allSources(),
-			Filters{Included: []string{"a"}, Excluded: []string{"b", "c"}}),
+			Filters{Included: []Filter{{Path: new("a")}}, Excluded: []Filter{{PackageType: new("b"), PackageName: new("")}, {}}}),
 		"nothing": NewStatement(fixtureVersion(), nil, nil, Filters{}),
 		"empty lists": NewStatement(fixtureVersion(), nil, []Source{
 			{ID: 1, Type: SourceArtifacts, Artifacts: []string{}},

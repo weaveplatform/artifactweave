@@ -102,13 +102,18 @@
 // newest first and Latest answers a name's newest version, for the
 // version operations (RB-03); ReceiveStore holds what an edge receives
 // (DIST-03, #2095). P24: the release bundle v2 stores (FND-02,
-// #2834).
+// #2834). RB-04 (#2842): VersionQuery filters by tags, release statuses,
+// a prefix and a predicate of the caller and orders by semantic version;
+// VersionStore.Groups and GroupQuery list the names with their latest
+// version; VersionFileStore.Containing takes a path alone.
 //
 // # Testing
 //
 //   - releases_test.go: TestUnitBundlePageNormalize.
 //   - lifecycle_test.go: TestUnitLifecycleQueries (Window.Check, the two
 //     queries' Normalize and DeletedOrder).
+//   - lifecycle_query_test.go: TestUnitMatchTag, TestUnitSortSemver and
+//     TestUnitGroupQuery.
 //
 // The ports themselves run in the contract suite (adapters/storetest): the
 // metadata store's Bundles, BundleRetention, BundleExports, Distribution,

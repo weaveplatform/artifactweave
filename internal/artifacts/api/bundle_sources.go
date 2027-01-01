@@ -21,8 +21,10 @@ type BundleSource struct {
 	// file by name.
 	PackageType repo.PackageType
 	Class       repo.Class
-	// Modified is when the file was last deployed.
-	Modified time.Time
+	// Created is when the file was first deployed at its path. A redeploy
+	// keeps it, which is why it and not the time of the last deploy chooses
+	// between two files of one path, as captured.
+	Created time.Time
 }
 
 // BundleSources reads the files a release bundle v2 is created from, as the

@@ -58,6 +58,10 @@ func (f *storedItems) Open(context.Context, string, string) (io.ReadCloser, erro
 	return nil, kernel.ErrNotFound
 }
 
+func (f *storedItems) Properties(context.Context, string, string) (map[string][]string, error) {
+	return nil, kernel.ErrNotFound
+}
+
 func (f *storedItems) Delete(context.Context, string, string) error { return nil }
 
 func (f *storedItems) DeleteFolder(context.Context, string, string) error { return nil }
