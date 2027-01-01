@@ -2,6 +2,7 @@ package item
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -124,6 +125,11 @@ func (s *Service) protectRemoval(ctx context.Context, t Target, full string, fol
 // held are the files of an API request that are refused for another reason.
 // They are asked about as if they went: JFrog 7.184.0 answers for the
 // promoted source before it asks the target's patterns or rights.
+//
+// The caller's Delete on the promoted file itself comes before its refusal:
+// the right on a folder says nothing of the files in it. A file that lacks
+// it is passed over, so what answers is what would without the promotion,
+// and the next one is asked about. A dry run asks that right here alone.
 func (s *Service) protectSource(ctx context.Context, t Transfer, steps, held []step) error {
 	if !t.Move || len(steps)+len(held) == 0 {
 		return nil
@@ -133,27 +139,47 @@ func (s *Service) protectSource(ctx context.Context, t Transfer, steps, held []s
 	switch {
 	case err != nil:
 		return err
-	case refusal != nil && refusal.Path == source:
-		return refused(refusal)
 	case refusal != nil:
-		return t.refuseProtected(refusal)
+		if err := t.refuseSource(ctx, refusal, source); err != nil {
+			return err
+		}
 	}
 	for _, st := range slices.Concat(steps, held) {
-		// A sidecar travels with its file from beside the source, where
-		// the read above did not look.
 		moved := st.src.FullPath()
-		if st.src.Folder || moved == source || strings.HasPrefix(moved, source+"/") {
+		inside := source == "" || moved == source || strings.HasPrefix(moved, source+"/")
+		// The read above found nothing at or below the source, or only the
+		// first of several. A sidecar travels with its file from beside the
+		// source, where it did not look.
+		if st.src.Folder || inside && refusal == nil {
 			continue
 		}
-		refusal, err := s.protectedFile(ctx, t.From.Repo.Key, t.From.Cached, moved)
-		switch {
-		case err != nil:
+		found, err := s.protectedFile(ctx, t.From.Repo.Key, t.From.Cached, moved)
+		if err != nil {
 			return err
-		case refusal != nil:
-			return t.refuseProtected(refusal)
+		}
+		if found == nil {
+			continue
+		}
+		if err := t.refuseSource(ctx, found, source); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// refuseSource is the refusal of a move from source that would take a
+// protected file, nil when the caller may not delete that file.
+func (t Transfer) refuseSource(ctx context.Context, refusal *artapi.ProtectedError, source string) error {
+	err := t.From.checkCurrent(ctx, refusal.Path, false, accessapi.ActionDelete)
+	switch {
+	case errors.Is(err, ErrPermissionDenied):
+		return nil
+	case err != nil:
+		return err
+	case refusal.Path == source:
+		return refused(refusal)
+	}
+	return t.refuseProtected(refusal)
 }
 
 // protectTarget refuses a copy or move that lands on a protected file,

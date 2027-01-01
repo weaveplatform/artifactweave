@@ -1,8 +1,10 @@
 package item
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -590,13 +592,63 @@ func (patterned) Admit(_ context.Context, _ format.Env, c repo.Config, w format.
 	return w, &format.RejectionError{Status: http.StatusConflict, Message: "rejected", Policy: true, Patterns: true}
 }
 
+// mayDeleteBut is a Target.CheckCurrent that refuses Delete at paths alone.
+func mayDeleteBut(paths ...string) func(context.Context, string, bool, accessapi.Actions) error {
+	return func(_ context.Context, p string, _ bool, want accessapi.Actions) error {
+		if want.Has(accessapi.ActionDelete) && slices.Contains(paths, p) {
+			return ErrPermissionDenied
+		}
+		return nil
+	}
+}
+
+// A caller with Delete on a folder but not on the promoted file in it is
+// refused the folder's move for that right, as without the promotion. The
+// dry run, which reports no missing right of the source, reports none.
+func TestUnitProtectedSourceWithoutDelete(t *testing.T) {
+	for _, dry := range []bool{false, true} {
+		for _, may := range []bool{false, true} {
+			t.Run(fmt.Sprintf("dry=%v, may delete it=%v", dry, may), func(t *testing.T) {
+				w, _ := protecting(t, "libs/a/x.txt")
+				other := w.addRepo(repo.Config{Key: "other", Class: repo.Local})
+				w.must("a/x.txt", "one")
+				w.must("a/y.txt", "two")
+				from := Target{Repo: w.loc, Path: "a"}
+				if !may {
+					from.CheckCurrent = mayDeleteBut("a/x.txt")
+				}
+				res, err := w.svc.Transfer(t.Context(), Transfer{
+					From: from, To: Target{Repo: other, Path: "b"}, Move: true, Dry: dry,
+					CanOverwritePath: func(string) bool { return true },
+				})
+				var protected *artapi.ProtectedError
+				switch {
+				case may:
+					wantProtected(t, "with the right", err, "Failed to move from src=libs/a to target=/other/b: "+protectedText("libs/a/x.txt"))
+				case dry:
+					if err != nil || res.Files != 2 || res.Failed != 0 {
+						t.Errorf("%+v, %v, want the report of a move that nothing refuses", res, err)
+					}
+				case !errors.Is(err, ErrPermissionDenied) || errors.As(err, &protected):
+					t.Errorf("%v, want the missing right alone", err)
+				}
+				w.content("a/x.txt", "one")
+				w.content("a/y.txt", "two")
+				if got := w.tree(other); len(got) != 0 {
+					t.Errorf("the target holds %v", got)
+				}
+			})
+		}
+	}
+}
+
 // TestUnitProtectedFileRefusedOtherwise proves what a promoted file does to
 // a copy or move through the API in which something else is refused as well,
 // by the target's patterns or a missing delete right. A promoted source
-// refuses a move whole, and so does a promoted target that the caller may
-// replace. One the caller may not replace, or that lies below a folder they
-// may not, is refused as it would be without the promotion: the others go,
-// and nothing tells the caller of the promotion.
+// that the caller may delete refuses a move whole, and so does a promoted
+// target that they may replace. One they may not delete or replace, or that
+// lands below a folder they may not replace, is refused as it would be
+// without the promotion: the others go, and nothing tells the caller of it.
 func TestUnitProtectedFileRefusedOtherwise(t *testing.T) {
 	type transferCase struct {
 		name      string
@@ -606,6 +658,8 @@ func TestUnitProtectedFileRefusedOtherwise(t *testing.T) {
 		move      []bool
 		exclude   string
 		keep      []string // no delete right here in the target
+		stay      []string // no delete right here in the source
+		second    string   // promoted too, and named when it may be moved
 		failFast  bool
 		ordinary  bool   // the promotion changes nothing
 		text      string // what the refusal says before the sentence
@@ -636,6 +690,31 @@ func TestUnitProtectedFileRefusedOtherwise(t *testing.T) {
 			name: "sidecar of a source file, not replaced", protected: "libs/a/b.bin.sig", move: []bool{true},
 			from: "a/b.bin", to: "a/b.bin", keep: []string{"a/b.bin"},
 			text: "Failed to VERB from src=libs/a/b.bin to target=/other/a/b.bin: ",
+		},
+		{
+			name: "file in a source folder, rejected and not movable", protected: "libs/a/x.txt", move: []bool{true}, ordinary: true,
+			from: "a", to: "new", exclude: "**/x.txt", stay: []string{"a/x.txt"},
+		},
+		{
+			name: "source folder, rejected, its file not movable", protected: "libs/a/x.txt", move: []bool{true}, ordinary: true,
+			from: "a", to: "new", exclude: "new", stay: []string{"a/x.txt"},
+		},
+		{
+			name: "source folder, not replaced, its file not movable", protected: "libs/a/x.txt", move: []bool{true}, ordinary: true,
+			from: "a", to: "", into: true, keep: []string{"a"}, stay: []string{"a/x.txt"},
+		},
+		{
+			name: "file in the source repository, rejected and not movable", protected: "libs/a/x.txt", move: []bool{true}, ordinary: true,
+			from: "", to: "new", exclude: "**/x.txt", stay: []string{"a/x.txt"},
+		},
+		{
+			name: "sidecar of a source file, not replaced and not movable", protected: "libs/a/b.bin.sig", move: []bool{true}, ordinary: true,
+			from: "a/b.bin", to: "a/b.bin", keep: []string{"a/b.bin"}, stay: []string{"a/b.bin.sig"},
+		},
+		{
+			name: "two files in a source folder, one not movable", protected: "libs/a/b.bin", second: "libs/a/x.txt", move: []bool{true},
+			from: "a", to: "new", exclude: "new/b.bin", stay: []string{"a/b.bin"},
+			text: "Failed to VERB from src=libs/a to target=/other/new: ",
 		},
 		{
 			name: "target file, rejected", protected: "other/a/x.txt", move: both,
@@ -711,10 +790,10 @@ func TestUnitProtectedFileRefusedOtherwise(t *testing.T) {
 			}
 			other.ExcludesPattern = &c.exclude
 			if promoted {
-				w.svc.Protector = &fakeProtector{paths: []string{c.protected}}
+				w.svc.Protector = &fakeProtector{paths: []string{c.protected, c.second}}
 			}
 			res, err = w.svc.Transfer(t.Context(), Transfer{
-				From: Target{Repo: w.loc, Path: c.from}, To: Target{Repo: other, Path: c.to},
+				From: Target{Repo: w.loc, Path: c.from, CheckCurrent: mayDeleteBut(c.stay...)}, To: Target{Repo: other, Path: c.to},
 				IntoFolder: c.into, Move: move, Dry: dry, FailFast: c.failFast,
 				CanOverwritePath: func(p string) bool { return !slices.Contains(c.keep, p) },
 			})
@@ -757,7 +836,7 @@ func TestUnitProtectedFileRefusedOtherwise(t *testing.T) {
 						}
 						return
 					}
-					wantProtected(t, c.name, err, strings.Replace(c.text, "VERB", verb, 1)+protectedText(c.protected))
+					wantProtected(t, c.name, err, strings.Replace(c.text, "VERB", verb, 1)+protectedText(cmp.Or(c.second, c.protected)))
 					if !slices.Equal(source, content("new")) || !slices.Equal(target, content("old")) {
 						t.Errorf("a whole refusal changed something: source %v, target %v", source, target)
 					}

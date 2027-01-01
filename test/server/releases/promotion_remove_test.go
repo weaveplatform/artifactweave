@@ -287,7 +287,7 @@ func TestAccProtectedFileTransfer(t *testing.T) {
 // keeps what it wrote before it, and dry=1 answers the same, where JFrog
 // answers 200. A promoted source refuses a move before the target's patterns
 // do; a caller who may not delete it is refused for that, where JFrog names
-// the promotion.
+// the promotion, and so is one who may delete its folder but not the file.
 func TestAccProtectedFileTransferRights(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		w := newWorld(t, st).stages()
@@ -366,6 +366,34 @@ func TestAccProtectedFileTransferRights(t *testing.T) {
 				w.refused(step+", without delete", w.send(http.MethodPost, request, "none", ""), http.StatusForbidden, "Forbidden")
 				w.wantTree(step, target)
 				w.wantFile(step, "dev-local/f/b.txt", "held")
+			}
+		}
+
+		// Delete on the folder and on the other file in it is no right to
+		// the promoted one: its folder's move answers as without the
+		// promotion, whether picky-local rejects the folder or nothing
+		// else refuses it.
+		w.put("dev-local/f/c.txt", "old c")
+		for _, target := range []string{"qa-local", "picky-local"} {
+			for _, dry := range []string{"&dry=1", ""} {
+				step := "move of the folder to " + target + dry
+				request := "/artifactory/api/move/dev-local/f?to=/" + target + "/f" + dry
+				w.transferRefused(step, w.send(http.MethodPost, request, "all", ""),
+					"Failed to move from src=dev-local/f to target=/"+target+"/f: "+protectedBy("dev-local/f/b.txt", k))
+				rec := w.send(http.MethodPost, request, "others", "")
+				step += ", without delete on the file"
+				switch {
+				case target == "picky-local":
+					w.transferErrors(step, rec, http.StatusBadRequest,
+						"The repository 'picky-local' rejected the resolution of artifact in path 'f' due to a conflict with its include/exclude patterns.",
+						"Cannot create/override the path 'picky-local:f'. Skipping this path and all its children.")
+				case dry != "":
+					w.must(rec, http.StatusOK)
+				default:
+					w.refused(step, rec, http.StatusForbidden, "Forbidden")
+				}
+				w.wantTree(step, target)
+				w.wantTree(step, "dev-local", "f/b.txt", "held", "f/c.txt", "old c")
 			}
 		}
 	})
