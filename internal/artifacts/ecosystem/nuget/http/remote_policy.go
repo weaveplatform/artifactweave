@@ -1,6 +1,7 @@
 package nugethttp
 
 import (
+	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/generic"
@@ -64,14 +65,21 @@ func (p remotePackage) check(c repo.Config, id, version string) error {
 // Its includes do not apply, as one that names packages alone would take
 // every document with it [I].
 func checkRegistration(c repo.Config, hv hive, id string) error {
-	return generic.CheckExcluded(c, ".nuGetV3/"+hv.path+"/"+id+"/index.json") //nolint:wrapcheck // the refusal is the answer
+	return excluded(c, ".nuGetV3/"+hv.path+"/"+id+"/index.json")
 }
 
 // checkFeed refuses a package's own v2 feed, FindPackagesById() or an entry,
 // that c's excludes name, as checkRegistration does. 7.184.0 keeps it in a
 // folder of a hash of the query it does not document; ours stands for it.
 func checkFeed(c repo.Config, id, target string) error {
-	return generic.CheckExcluded(c, ".nuget/"+id+"/"+shortHash(target)+"/feed") //nolint:wrapcheck // the refusal is the answer
+	return excluded(c, ".nuget/"+id+"/"+shortHash(target)+"/feed")
+}
+
+// excluded is c's refusal of a document at path as the router answers it,
+// which a virtual repository still passes over. The router knows no bare
+// refusal: it would answer one 500.
+func excluded(c repo.Config, path string) error {
+	return pkgroute.SourceError(generic.CheckExcluded(c, path), false) //nolint:wrapcheck // the refusal is the answer
 }
 
 // publishedID is the id the registration's own entries carry.
