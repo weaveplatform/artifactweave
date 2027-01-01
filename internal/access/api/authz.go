@@ -60,7 +60,8 @@ type Decider interface {
 	// or those a token scope names. The slice is the caller's to change.
 	Groups() []string
 	// IsRepoVisible reports whether the subject may see repo in a listing
-	// and read its configuration.
+	// and read its configuration, which a Withheld repo's files do not
+	// change.
 	IsRepoVisible(repo Repo) bool
 	// VisibleRepos describes the repositories IsRepoVisible admits, for a
 	// store to apply as a filter: for every stored repository r (a key

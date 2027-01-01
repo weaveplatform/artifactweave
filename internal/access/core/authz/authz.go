@@ -184,6 +184,10 @@ func (d *Decider) Groups() []string { return slices.Clone(d.groups) }
 // Otherwise the subject sees a repository it may read anywhere in, and every
 // repository through the system:info:r scope.
 func (d *Decider) IsRepoVisible(repo accessapi.Repo) bool {
+	// Withheld files hide no repository: its configuration stays there to be
+	// listed and repaired, as VisibleRepos, which knows only keys and classes,
+	// answers too.
+	repo.Withheld = false
 	if !d.inProject(repo.Key) {
 		return false
 	}
