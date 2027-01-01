@@ -150,6 +150,14 @@ in this order:
      so no single class fits. AQL is the case: `find` queries read, while its
      delete and update actions write. Clients retry proven reads and reconcile
      writes.
+   - `record-reconciliation`: each call adds to, or reverses the newest of, a list of
+     records the API serves, and the change does not fit one transaction with a
+     receipt. Promoting a release bundle version places its files in transactions of
+     its own while the client waits, makes a draft final even when it then refuses,
+     and keeps a `FAILED` record of some refusals, which a receipt that rolls back
+     with an error would take away. Rolling a promotion back reverses whichever is
+     newest and removes its record, the resource a receipt would name. The client
+     reads the version's promotion records before it repeats either.
 
    A new reason is added only for a case none of these covers, with its
    justification recorded here.

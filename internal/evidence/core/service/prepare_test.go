@@ -261,8 +261,14 @@ func TestUnitPrepareValidation(t *testing.T) {
 			lines(line("Predicate", "required"), line("Subject.PackageName", "required_if")),
 		},
 		{
-			"a release bundle", with(file, func(r *service.PrepareRequest) { r.SubjectType = "release_bundle" }),
-			"Release bundle subjects are not supported yet (planned for P24)",
+			"a release bundle without its names", with(file, func(r *service.PrepareRequest) { r.SubjectType = "release_bundle" }),
+			bundleNamesText,
+		},
+		{
+			"a release bundle without a version", with(file, func(r *service.PrepareRequest) {
+				r.SubjectType, r.ReleaseBundleName = "release_bundle", "app"
+			}),
+			bundleNamesText,
 		},
 		{
 			"an application version", with(file, func(r *service.PrepareRequest) { r.SubjectType = "application_version" }),
@@ -272,7 +278,8 @@ func TestUnitPrepareValidation(t *testing.T) {
 			"an entity without a type and an id", with(file, func(r *service.PrepareRequest) { r.SubjectType = "entity" }),
 			lines(line("Subject.EntityType", "required_if"), line("Subject.EntityId", "required_if")),
 		},
-		// The members a later phase's subject would need are not asked for.
+		// The validator's lines come before the names, whose refusal is no
+		// line of it.
 		{
 			"a release bundle without a predicate",
 			service.PrepareRequest{SubjectType: "release_bundle"},

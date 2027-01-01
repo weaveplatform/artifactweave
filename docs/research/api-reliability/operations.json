@@ -2934,17 +2934,37 @@
     "route": "DELETE /lifecycle/api/v2/promotion/records/{name}/{version}/{created}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "deletePromotion",
-    "state": "stub: 501",
-    "contract": "Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays. Files a `move` removed from an earlier stage are not put back. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, path:created, query:project, query:repository_key",
+    "state": "implemented",
+    "contract": "Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays, and so does one another promotion holds. Files a `move` removed from an earlier stage are not put back. The version's stage then follows its newest remaining completed promotion. Needs Delete on the release bundle, asked before the promotion is looked up, and delete on every path that is removed. The work is done before the answer.",
+    "handler": "internal/releases/adapters/http/lifecycle_rollback.go: LifecycleAPI.DeletePromotion",
+    "direct_calls": [
+      "a.Promotions.DeletePromotion",
+      "a.Promotions.MayDeletePromotion",
+      "a.refused",
+      "a.scope",
+      "strconv.ParseInt",
+      "time.UnixMilli",
+      "time.UnixMilli().UTC"
+    ],
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:name, path:version, path:created, query:project, query:repository_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -14434,7 +14454,7 @@
     "spec": "evidence.openapi.yaml",
     "operation_id": "getEvidenceByEntity",
     "state": "partial: native dispatch; supported modes follow the contract",
-    "contract": "Returns the evidence of one entity, newest first. An entity of a reserved type is a file in a repository, and the answer is that file's evidence, as the subject route gives it - `artifact` with the file's path as its id, `package-version` with `\u003cname\u003e/versions/\u003cversion\u003e`, both in the repository `repo`, and `build-version` with `\u003cname\u003e/\u003cnumber\u003e` or `\u003cname\u003e/\u003cnumber\u003e/\u003ctimestamp\u003e` in the project `project` or the default one. For any other type the server keeps a placeholder file in the repository `repo`, `\u003cproject\u003e-\u003ctype\u003e-entity`, `\u003capplication\u003e-\u003ctype\u003e-entity` or, without a scope, `\u003ctype\u003e-entity`, at `.entities/\u003ctype\u003e/\u003cshard\u003e/\u003cid\u003e`; the shard is the first two characters of the SHA-256 of the id. An entity without evidence, and a package version or build with no file the caller may read, answer an empty list. `release-bundle-version` and `application-version` are not supported yet and answer 400.",
+    "contract": "Returns the evidence of one entity, newest first. An entity of a reserved type is a file in a repository, and the answer is that file's evidence, as the subject route gives it - `artifact` with the file's path as its id, `package-version` with `\u003cname\u003e/versions/\u003cversion\u003e`, both in the repository `repo`, and `build-version` with `\u003cname\u003e/\u003cnumber\u003e` or `\u003cname\u003e/\u003cnumber\u003e/\u003ctimestamp\u003e` in the project `project` or the default one. A `release-bundle-version`, `\u003cname\u003e/\u003cversion\u003e` in the project `project` or in none, is the version's signed statement, `\u003cname\u003e/\u003cversion\u003e/release-bundle.json.evd` of its storing repository, and takes no `repo` or `application`. For any other type the server keeps a placeholder file in the repository `repo`, `\u003cproject\u003e-\u003ctype\u003e-entity`, `\u003capplication\u003e-\u003ctype\u003e-entity` or, without a scope, `\u003ctype\u003e-entity`, at `.entities/\u003ctype\u003e/\u003cshard\u003e/\u003cid\u003e`; the shard is the first two characters of the SHA-256 of the id. An entity without evidence, a package version or build with no file the caller may read, and a release bundle version that does not exist or is a draft, answer an empty list. `application-version` is not supported yet and answers 400.",
     "handler": "internal/app/router.go: NewRouter -\u003e protocol/handwritten route",
     "review_family": "evidence-by-entity",
     "effects": "read of the evidence records of the entity's current content, after a reserved type's id is resolved to its file; no cache, statistics or upstream request",
@@ -14854,151 +14874,263 @@
   },
   {
     "route": "GET /lifecycle/api/v2/promotion/*",
-    "state": "stub: 501",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes",
+    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
+    "handler": "internal/app/router.go: internal/releases/adapters/http.LifecycleAPI.GetPromotionsByArtifact-fm",
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "delete and rollback: one transaction each that rechecks the caller, locks the version, reads what it will remove or put back, asks the caller's rights on those paths, and then drops the promotion's rows and its evidence before it removes a file, so the protection of promoted files, which is answered from the rows in that transaction, passes it; promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion, storing its evidence and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/promotion/records/{name}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getPromotions",
-    "state": "stub: 501",
-    "contract": "Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_promotion.go: LifecycleAPI.GetPromotions",
+    "direct_calls": [
+      "a.promotions",
+      "a.scope",
+      "lifecyclegen.GetPromotions200JSONResponse"
+    ],
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
-      "query limit: Optional query parameter. The largest number of records to return. Defaults to 1000.",
+      "query limit: Optional query parameter. The largest number of records to return. Defaults to 1000; a value below 1 or above 1000 is refused.",
       "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
     ],
     "response_collections": [
       "200 application/json.promotions[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: delete and rollback: one transaction each that rechecks the caller, locks the version, reads what it will remove or put back, asks the caller's rights on those paths, and then drops the promotion's rows and its evidence before it removes a file, so the protection of promoted files, which is answered from the rows in that transaction, passes it; promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion, storing its evidence and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/promotion/records/{name}/{version}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getPromotionsByVersion",
-    "state": "stub: 501",
-    "contract": "Lists the promotion records of one version, newest first. Needs Read on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Lists the promotion records of one version, newest first. A version with no promotion, recorded or not, answers an empty list. Needs Read on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_promotion.go: LifecycleAPI.GetPromotionsByVersion",
+    "direct_calls": [
+      "a.promotions",
+      "a.scope",
+      "lifecyclegen.GetPromotionsByVersion200JSONResponse"
+    ],
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
-      "query limit: Optional query parameter. The largest number of records to return. Defaults to 1000.",
+      "query limit: Optional query parameter. The largest number of records to return. Defaults to 1000; a value below 1 or above 1000 is refused.",
       "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
     ],
     "response_collections": [
       "200 application/json.promotions[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: delete and rollback: one transaction each that rechecks the caller, locks the version, reads what it will remove or put back, asks the caller's rights on those paths, and then drops the promotion's rows and its evidence before it removes a file, so the protection of promoted files, which is answered from the rows in that transaction, passes it; promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion, storing its evidence and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/promotion/records/{name}/{version}/{created}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getPromotionDetails",
-    "state": "stub: 501",
-    "contract": "Returns one promotion and the target path of each file it placed. Needs Read on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Returns one promotion and the target path of each file it lists. It takes no window. Needs Read on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_promotion.go: LifecycleAPI.GetPromotionDetails",
+    "direct_calls": [
+      "a.Promotions.PromotedFiles",
+      "a.promotionOf",
+      "a.scope",
+      "httpkit.PtrTo",
+      "p.Created.UTC",
+      "p.Created.UTC().Format",
+      "p.Created.UnixMilli"
+    ],
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.artifacts[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/promotion/release-bundles-by-environment/{environment}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getBundlesByEnvironment",
-    "state": "stub: 501",
-    "contract": "Lists the versions whose latest promotion is to the stage, leaving out those the caller may not read. The answer is an object whose `promotions` holds the entries and whose `offset` is the number of them, with no `total` or `limit`, as captured (research 47, \"Promotion\"); the reference documents a bare array. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Lists the versions whose current stage is the stage, each with the promotion that put it there, newest first. The answer is an object whose `promotions` holds the entries, with `offset` and no `total` or `limit`, as captured (research 47, \"Promotion\"); the reference documents a bare array. No signed-in caller is refused; the versions the caller may not read are left out before the page is cut. The stage's name is compared with regard to case, and a stage no version is at answers an empty list.",
+    "handler": "internal/releases/adapters/http/lifecycle_promotion.go: LifecycleAPI.GetBundlesByEnvironment",
+    "direct_calls": [
+      "a.Promotions.ByStage",
+      "a.scope",
+      "httpkit.Deref",
+      "httpkit.PtrTo",
+      "kernel.RequireAuthenticated",
+      "pr.Created.UTC",
+      "pr.Created.UTC().Format",
+      "pr.Created.UnixMilli"
+    ],
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
-      "query limit: Optional query parameter. The largest number of entries to return."
+      "query limit: Optional query parameter. The largest number of entries to return. Defaults to 1000; a value below 1 is refused.",
+      "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
     ],
     "response_collections": [
       "200 application/json.promotions[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: delete and rollback: one transaction each that rechecks the caller, locks the version, reads what it will remove or put back, asks the caller's rights on those paths, and then drops the promotion's rows and its evidence before it removes a file, so the protection of promoted files, which is answered from the rows in that transaction, passes it; promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion, storing its evidence and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/promotion/statuses/{name}/{version}/{created}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getPromotionStatus",
-    "state": "stub: 501",
-    "contract": "Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_promotion.go: LifecycleAPI.GetPromotionStatus",
+    "direct_calls": [
+      "a.promotionOf",
+      "a.scope",
+      "lifecyclegen.GetPromotionStatus200JSONResponse"
+    ],
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.messages[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/promotion/{repositoryPath}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getPromotionsByArtifact",
-    "state": "stub: 501",
-    "contract": "Lists the promotions that placed a file at a repository path. The answer holds `promotions` and `offset`, the number of entries returned, with no `total` or `limit`, as captured (research 47, \"Promotion\"); the reference documents `promotions` with `total`. Needs Read on each release bundle; others are left out. Not implemented; answers 501.",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "partial: native dispatch; supported modes follow the contract",
+    "contract": "Lists the promotions that list a file at a repository path, newest first. The answer holds `promotions` and `offset`, with no `total` or `limit`, as captured (research 47, \"Promotion\"); the reference documents `promotions` with `total`. No signed-in caller is refused; the promotions of a release bundle the caller may not read are left out before the page is cut. A path no promotion lists answers an empty list.",
+    "handler": "internal/app/router.go: NewRouter -\u003e protocol/handwritten route",
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
-      "query limit: Optional query parameter. The largest number of entries to return.",
+      "query limit: Optional query parameter. The largest number of entries to return. Defaults to 1000; a value below 1 is refused.",
       "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
     ],
     "response_collections": [
       "200 application/json.promotions[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: delete and rollback: one transaction each that rechecks the caller, locks the version, reads what it will remove or put back, asks the caller's rights on those paths, and then drops the promotion's rows and its evidence before it removes a file, so the protection of promoted files, which is answered from the rows in that transaction, passes it; promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion, storing its evidence and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -15075,7 +15207,7 @@
     "response_collections": [
       "200 application/json.release_bundles[]"
     ],
-    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions, its evidence and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
     "evidence": [
       "internal/releases/adapters/http/lifecycle_read.go",
       "internal/releases/adapters/http/lifecycle_list.go",
@@ -15109,7 +15241,7 @@
     "response_collections": [
       "200 application/json.release_bundles[]"
     ],
-    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the bundle names of one storing repository, which the store reads whole and the caller's permissions then filter; the API documents no paging; release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the bundle names of one storing repository, which the store reads whole and the caller's permissions then filter; the API documents no paging; release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions, its evidence and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
     "evidence": [
       "internal/releases/adapters/http/lifecycle_read.go",
       "internal/releases/adapters/http/lifecycle_list.go",
@@ -15279,7 +15411,7 @@
     "response_collections": [
       "200 application/json.release_bundles[]"
     ],
-    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions, its evidence and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
     "evidence": [
       "internal/releases/adapters/http/lifecycle_read.go",
       "internal/releases/adapters/http/lifecycle_list.go",
@@ -15317,7 +15449,7 @@
     "response_collections": [
       "200 application/json.artifacts[]"
     ],
-    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions, its evidence and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
     "evidence": [
       "internal/releases/adapters/http/lifecycle_read.go",
       "internal/releases/adapters/http/lifecycle_list.go",
@@ -15355,7 +15487,7 @@
     "response_collections": [
       "200 application/json.artifacts[]"
     ],
-    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions, its evidence and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
     "evidence": [
       "internal/releases/adapters/http/lifecycle_read.go",
       "internal/releases/adapters/http/lifecycle_list.go",
@@ -15393,7 +15525,7 @@
     "response_collections": [
       "200 application/json.release_bundles[]"
     ],
-    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions, its evidence and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
     "evidence": [
       "internal/releases/adapters/http/lifecycle_read.go",
       "internal/releases/adapters/http/lifecycle_list.go",
@@ -26178,7 +26310,7 @@
     "spec": "evidence.openapi.yaml",
     "operation_id": "deployEvidenceByEntity",
     "state": "partial: native dispatch; supported modes follow the contract",
-    "contract": "Stores a signed evidence document about an entity and returns its record. An entity of a reserved type is a file in a repository, addressed as in the read; the statement names the file's `sha256`, and the evidence is the file's on the subject route too. For any other type the statement's subject digest is exactly `{\"\u003ctype\u003e\":\"\u003cid\u003e\"}`, and the server stores the entity's placeholder file when it is not there. The repository that holds the placeholder is not created. The caller needs Read and Annotate on the file or the placeholder's path, and no right to deploy there. The document, its signature and its attachment are handled as on the subject route. `release-bundle-version` and `application-version` are not supported yet and answer 400.",
+    "contract": "Stores a signed evidence document about an entity and returns its record. An entity of a reserved type is a file in a repository, addressed as in the read; the statement names the file's `sha256`, and the evidence is the file's on the subject route too. For any other type the statement's subject digest is exactly `{\"\u003ctype\u003e\":\"\u003cid\u003e\"}`, and the server stores the entity's placeholder file when it is not there. The repository that holds the placeholder is not created. The caller needs Read and Annotate on the file or the placeholder's path, and no right to deploy there; for a `release-bundle-version` they are the release bundle's permissions, and a draft is refused with 400. The document, its signature and its attachment are handled as on the subject route. `application-version` is not supported yet and answers 400.",
     "handler": "internal/app/router.go: NewRouter -\u003e protocol/handwritten route",
     "review_family": "evidence-by-entity",
     "effects": "one transaction: the caller's authority read again, a free entity's placeholder file stored when it is absent, the subject's row locked and its digest compared, then the evidence file, a copied attachment and the record written together or not at all; the transaction is run once more when another create stored the placeholder first; a byte-identical document answers 409 while it is active and is made active again once revoked",
@@ -26205,7 +26337,7 @@
     "spec": "evidence.openapi.yaml",
     "operation_id": "prepareEvidence",
     "state": "implemented",
-    "contract": "Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.",
+    "contract": "Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, a release bundle version, which stands for its signed statement, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. A release bundle the caller may not read is refused with 403; a version that does not exist and a draft answer 404. The statement about a release bundle version carries the version's current `stage`, if it has one. `application_version` subjects, and entities of the type `application-version`, are refused with 400.",
     "handler": "internal/evidence/adapters/http/prepare.go: EvidenceAPI.PrepareEvidence",
     "direct_calls": [
       "a.Service.Prepare",
@@ -26431,12 +26563,19 @@
     "route": "POST /lifecycle/api/v2/promotion/records/{name}/{version}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "createPromotion",
-    "state": "stub: 501",
-    "contract": "Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended key",
+    "state": "implemented",
+    "contract": "Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first, also when the promotion is then refused. Needs Read and distribute on the release bundle, write and annotate on every target path, and delete on a path whose other content is replaced. Not idempotent. A request that does not wait is answered 200 once the promotion is recorded; a target path that then refuses ends the record `FAILED`.",
+    "handler": "internal/releases/adapters/http/lifecycle_promotion.go: LifecycleAPI.CreatePromotion",
+    "direct_calls": [
+      "a.Promotions.Promote",
+      "a.promoteRequest",
+      "a.refused",
+      "lifecyclegen.CreatePromotion200JSONResponse",
+      "lifecyclegen.CreatePromotion201JSONResponse"
+    ],
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "none (record-reconciliation): no retry protection; each call adds a record or reverses the newest; read the records before repeating",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.artifact_additional_properties[]",
@@ -26446,27 +26585,57 @@
       "201 application/json.excluded_repository_keys[]",
       "201 application/json.included_repository_keys[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /lifecycle/api/v2/promotion/rollback/{name}/{version}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "rollbackPromotion",
-    "state": "stub: 501",
-    "contract": "Reverses the version's latest promotion: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended key",
+    "state": "implemented",
+    "contract": "Reverses the version's latest promotion, the newest completed one: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage, whose promotion is completed again. Needs Read, distribute and Delete on the release bundle, delete on every path that is removed and write on every path a file is put back at. The work is done before the answer.",
+    "handler": "internal/releases/adapters/http/lifecycle_rollback.go: LifecycleAPI.RollbackPromotion",
+    "direct_calls": [
+      "a.Promotions.RollbackPromotion",
+      "a.refused",
+      "a.scope",
+      "httpkit.Deref",
+      "lifecyclegen.RollbackPromotion200JSONResponse",
+      "lifecyclegen.RollbackPromotion201JSONResponse"
+    ],
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "none (record-reconciliation): no retry protection; each call adds a record or reverses the newest; read the records before repeating",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {

@@ -27,7 +27,9 @@
 //     the redirect policy and the descriptor's minimum size, the logger,
 //     the overlays and the private-path predicate, and PackageOptions, the
 //     router kit's options, over which Packages builds an overlay's walk
-//     through a virtual repository.
+//     through a virtual repository. Protector, which every item service
+//     the kit builds asks about promoted files: a kit built without it
+//     would let its route replace and delete them.
 //   - The request's principal and decider in its context, which the
 //     authentication middleware put there.
 //

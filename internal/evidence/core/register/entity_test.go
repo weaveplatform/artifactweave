@@ -37,6 +37,12 @@ func TestUnitEntityRule(t *testing.T) {
 		"a file beside the entities folder":   {evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, Path: ".entities-old/app.jar"}, true},
 		"a package below the entities folder": {evidenceapi.Subject{Type: evidenceapi.SubjectPackage, Path: at, EntityType: "service", EntityID: "checkout"}, false},
 		"a build at an ordinary path":         {evidenceapi.Subject{Type: evidenceapi.SubjectBuild, Path: "app/1-1.json"}, true},
+		"a release bundle's statement":        {evidenceapi.Subject{Type: evidenceapi.SubjectReleaseBundle, Repository: "release-bundles-v2", Path: "app/1/release-bundle.json.evd"}, true},
+		"another file as a release bundle's":  {evidenceapi.Subject{Type: evidenceapi.SubjectReleaseBundle, Repository: "release-bundles-v2", Path: "app/1/a.txt"}, false},
+		"a statement elsewhere":               {evidenceapi.Subject{Type: evidenceapi.SubjectReleaseBundle, Repository: "libs-local", Path: "app/1/release-bundle.json.evd"}, false},
+		"a statement as a file":               {evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, Repository: "release-bundles-v2", Path: "app/1/release-bundle.json.evd"}, false},
+		"a statement as a build":              {evidenceapi.Subject{Type: evidenceapi.SubjectBuild, Repository: "alpha-release-bundles-v2", Path: "app/1/release-bundle.json.evd"}, false},
+		"a file named like one elsewhere":     {evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, Repository: "libs-local", Path: "app/1/release-bundle.json.evd"}, true},
 	} {
 		if got := Placed(tc.subject); got != tc.want {
 			t.Errorf("%s: Placed = %v, want %v", name, got, tc.want)
@@ -196,6 +202,14 @@ func TestUnitReservedIDs(t *testing.T) {
 		name, number, started, ok := BuildVersion(id)
 		if got := [3]string{name, number, started}; got != want || ok != (want[0] != "") {
 			t.Errorf("BuildVersion(%q) = %q, %v; want %q", id, got, ok, want)
+		}
+	}
+	for id, want := range map[string][2]string{
+		"app/1.0.0": {"app", "1.0.0"}, "app": {}, "app/": {}, "/1.0.0": {}, "": {}, "app/1.0.0/more": {}, "app/1.0.0/": {},
+	} {
+		name, version, ok := ReleaseBundleVersion(id)
+		if got := [2]string{name, version}; got != want || ok != (want[0] != "") {
+			t.Errorf("ReleaseBundleVersion(%q) = %q, %v; want %q", id, got, ok, want)
 		}
 	}
 	if got := EntityDigest("app-1"); got != hexSHA256("app-1") {

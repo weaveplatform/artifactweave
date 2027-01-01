@@ -127,7 +127,9 @@
 // packages and builds; release bundles and application versions are refused
 // by name. EVD-06 (#2774): entities, and the package a file leads. SIG-04
 // (#2768): a bundle's verdict comes from the
-// judge, by trust root and signer rule or by trusted key.
+// judge, by trust root and signer rule or by trusted key. P24 PRO-03
+// (#2847): release bundle versions, by path, by entity and in a prepare
+// (bundle.go), and Recorder, the evidence the server writes itself.
 //
 // # Testing
 //
@@ -152,7 +154,9 @@
 // TestUnitEntityStatement, TestUnitEntityPlaceholder, the race for it and
 // what is there instead; TestUnitEntityReservedTypes,
 // TestUnitEntityReservedMissing, TestUnitEntityRights and
-// TestUnitCreatePackageType.
+// TestUnitCreatePackageType. bundle_test.go: TestUnitBundleEvidence and
+// TestUnitBundleEvidenceRefusals. recorder_test.go: TestUnitRecorder and
+// TestUnitRecorderFaults.
 // The evidence files there are a fake that does not roll back;
 // test/server/evidence proves the transaction over SQLite and PostgreSQL.
 package service

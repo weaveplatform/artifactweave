@@ -56,6 +56,8 @@ func (k *Kit) StoreNewWith(
 		item.CommittedDeploy{Deploy: first, Info: file.Info},
 		item.CommittedDeploy{Deploy: second, Info: companion.Info})
 	switch {
+	case protectedFile(err):
+		return model.Item{}, k.o.ItemError(ctx, "deploy", err)
 	case errors.Is(err, item.ErrExists):
 		return model.Item{}, exists()
 	case err != nil:

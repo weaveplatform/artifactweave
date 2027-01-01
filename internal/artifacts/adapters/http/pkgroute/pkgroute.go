@@ -1311,12 +1311,24 @@ func (k *Kit) StoreNew(
 		Declared: declared, IfAbsent: true,
 	}, info)
 	switch {
+	case protectedFile(err):
+		return model.Item{}, k.o.ItemError(ctx, "deploy", err)
 	case errors.Is(err, item.ErrExists):
 		return model.Item{}, exists()
 	case err != nil:
 		return model.Item{}, k.o.ItemError(ctx, "deploy", err)
 	}
 	return it, nil
+}
+
+// protectedFile reports whether err refuses a write for a file a promotion
+// of a release bundle holds. A publish that never replaces a version meets
+// it as item.ErrExists too, and answers it first: the format's own "this
+// version exists" would send the publisher to delete a file that cannot
+// be deleted.
+func protectedFile(err error) bool {
+	var protected *artifactsapi.ProtectedError
+	return errors.As(err, &protected)
 }
 
 // Deploy answers a PUT whose body is the file to store at path, with the

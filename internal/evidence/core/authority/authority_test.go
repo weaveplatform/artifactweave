@@ -111,11 +111,12 @@ func TestUnitEvidenceAuthority(t *testing.T) {
 	}
 
 	for subject, want := range map[evidenceapi.SubjectType]accessapi.ResourceType{
-		evidenceapi.SubjectArtifact: accessapi.ResourceArtifact,
-		evidenceapi.SubjectPackage:  accessapi.ResourceArtifact,
-		evidenceapi.SubjectEntity:   accessapi.ResourceArtifact,
-		evidenceapi.SubjectBuild:    accessapi.ResourceBuild,
-		"":                          accessapi.ResourceArtifact,
+		evidenceapi.SubjectArtifact:      accessapi.ResourceArtifact,
+		evidenceapi.SubjectPackage:       accessapi.ResourceArtifact,
+		evidenceapi.SubjectEntity:        accessapi.ResourceArtifact,
+		evidenceapi.SubjectBuild:         accessapi.ResourceBuild,
+		evidenceapi.SubjectReleaseBundle: accessapi.ResourceReleaseBundle,
+		"":                               accessapi.ResourceArtifact,
 	} {
 		if got := authority.Resource(subject); got != want {
 			t.Errorf("Resource(%q) = %q, want %q", subject, got, want)

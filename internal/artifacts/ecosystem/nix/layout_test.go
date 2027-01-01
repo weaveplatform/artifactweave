@@ -306,6 +306,41 @@ func TestUnitNixPublicationReleasesTheHeldArchive(t *testing.T) {
 	}
 }
 
+// A held archive that a promotion holds stays when its narinfo is
+// published, and the publication is indexed all the same.
+func TestUnitNixPublicationKeepsAPromotedArchive(t *testing.T) {
+	for name, tc := range map[string]struct {
+		promoted bool
+		fault    error
+	}{
+		"promoted": {promoted: true},
+		"free":     {},
+		"fault":    {fault: errDisk},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env, c, meta, archive, info := handlerFixture(t)
+			held(t, env, c, archive, info.URL)
+			env.Underive = underive(env)
+			env.Protected = func(_ context.Context, asked repo.Config, cached bool, path string) (bool, error) {
+				if asked.Key != c.Key || cached || path != info.URL {
+					t.Errorf("asked about %s, %v, %s", asked.Key, cached, path)
+				}
+				return tc.promoted, tc.fault
+			}
+			if err := (Handler{}).Deployed(t.Context(), env, c, meta); !errors.Is(err, tc.fault) {
+				t.Fatalf("published with %v, want %v", err, tc.fault)
+			}
+			if tc.fault == nil && !indexed(t, env, c) {
+				t.Fatal("the store path is not indexed")
+			}
+			_, err := env.Store.Items().Get(t.Context(), c.Key, false, info.URL)
+			if kept := tc.promoted || tc.fault != nil; kept != (err == nil) {
+				t.Fatalf("the held archive: %v, want it kept: %v", err, kept)
+			}
+		})
+	}
+}
+
 type releaseFaults struct {
 	port.ItemStore
 	get, children, remove error

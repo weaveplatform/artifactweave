@@ -137,6 +137,9 @@ func (r Reconciler) index(ctx context.Context, f artifactsapi.EvidenceFile) erro
 			"repository", repository, "path", path, "error", err)
 		return nil
 	}
+	// From the verdict, which is this member's own, and not from the record
+	// property, which a member's change brings along.
+	want.Generated = want.Verdict.Reason == evidenceapi.ReasonGenerated
 	if !register.Placed(want.Subject) {
 		return r.drop(ctx, id)
 	}
@@ -210,9 +213,10 @@ func same(a, b evidenceapi.Evidence) bool {
 }
 
 // reactivated reports whether have, the record of f, is revoked while f no
-// longer is.
+// longer is, so that the document must be judged again. One the server
+// wrote is never judged: its record follows the file.
 func reactivated(have evidenceapi.Evidence, f artifactsapi.EvidenceFile) bool {
-	return !have.RevokedAt.IsZero() && len(f.Properties[facts.Revocation]) == 0
+	return !have.Generated && !have.RevokedAt.IsZero() && len(f.Properties[facts.Revocation]) == 0
 }
 
 // unjudged handles a document without a verdict. A member never takes a
@@ -225,6 +229,9 @@ func reactivated(have evidenceapi.Evidence, f artifactsapi.EvidenceFile) bool {
 //   - Properties that do not parse: logged, nothing is done.
 //   - A subject that is not what the properties name (register.Placed), or
 //     whose folder the document is not in: no record.
+//   - A claim to be evidence a server wrote itself: no record, and the
+//     judge is not asked (ruling R42). Only this server's own Recorder may
+//     make a record of that kind, and a judgement is what the kind excludes.
 //   - A record this member holds of the same document about the same
 //     content: its verdict is written to the file and the record created
 //     (ruling R17: the copy of evidence decides nothing again, on whichever
@@ -253,6 +260,10 @@ func (r Reconciler) unjudged(ctx context.Context, f artifactsapi.EvidenceFile) e
 	}
 	if !register.Placed(claim.Subject) || !filed(claim) {
 		return r.drop(ctx, id)
+	}
+	if claim.Generated {
+		r.log().InfoContext(ctx, "evidence another member generated; not indexed", "repository", repository, "path", path)
+		return r.dropOther(ctx, id, f.SHA256)
 	}
 	held, ok, err := r.held(ctx, claim)
 	if err != nil {
@@ -285,18 +296,26 @@ func (r Reconciler) unjudged(ctx context.Context, f artifactsapi.EvidenceFile) e
 
 // held returns a record of the document claim describes about the content
 // it is about, in any repository, revoked or not: the newest one, as the
-// zero order gives it.
+// zero order gives it. One the server wrote itself is passed over: its
+// verdict was never a judgement, so it says nothing of a document someone
+// else uploaded.
 func (r Reconciler) held(ctx context.Context, claim evidenceapi.Evidence) (evidenceapi.Evidence, bool, error) {
-	found, _, err := r.Store.EvidenceRecords().Search(ctx, evidenceapi.Query{
-		SHA256: claim.Subject.SHA256, DocumentSHA256: claim.SHA256, IncludeRevoked: true,
-	}, kernel.Page{Limit: 1})
-	if err != nil {
-		return evidenceapi.Evidence{}, false, fmt.Errorf("evidence: records of document %s: %w", claim.SHA256, err)
+	page := kernel.Page{Limit: kernel.DefaultLimit}
+	for {
+		found, next, err := r.Store.EvidenceRecords().Search(ctx, evidenceapi.Query{
+			SHA256: claim.Subject.SHA256, DocumentSHA256: claim.SHA256, IncludeRevoked: true,
+		}, page)
+		if err != nil {
+			return evidenceapi.Evidence{}, false, fmt.Errorf("evidence: records of document %s: %w", claim.SHA256, err)
+		}
+		if i := slices.IndexFunc(found, func(e evidenceapi.Evidence) bool { return !e.Generated }); i >= 0 {
+			return found[i], true, nil
+		}
+		if next == "" {
+			return evidenceapi.Evidence{}, false, nil
+		}
+		page.After = next
 	}
-	if len(found) == 0 {
-		return evidenceapi.Evidence{}, false, nil
-	}
-	return found[0], true, nil
 }
 
 // dropOther deletes the record at id unless it is of the document with

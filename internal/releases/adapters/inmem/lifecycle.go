@@ -144,6 +144,18 @@ func (v versionStore) Delete(ctx context.Context, k model.VersionKey) error {
 	})
 }
 
+func (v versionStore) SetProject(ctx context.Context, repository, project string) error {
+	return v.s.Do(ctx, func() error {
+		moved := v.s.v2Versions().Sorted(func(k model.VersionKey, _ model.Version) bool { return k.Repository == repository },
+			func(a, b model.Version) int { return strings.Compare(a.Key.String(), b.Key.String()) })
+		for _, rb := range moved {
+			rb.ProjectKey = project
+			v.s.v2Versions().Put(rb.Key, rb)
+		}
+		return nil
+	})
+}
+
 func (v versionStore) ForgetRepository(ctx context.Context, repository string) error {
 	return v.s.Do(ctx, func() error {
 		v.s.v2Versions().DeleteWhere(func(k model.VersionKey, _ model.Version) bool { return k.Repository == repository })
@@ -464,6 +476,10 @@ func comparePromotions(orderBy string, asc bool) func(a, b model.Promotion) int 
 		return func(a, b model.Promotion) int {
 			return cmp.Or(directed(asc, strings.Compare(a.Stage, b.Stage)), rest(a, b))
 		}
+	case port.OrderVersion:
+		return func(a, b model.Promotion) int {
+			return cmp.Or(directed(asc, strings.Compare(a.Key.Version, b.Key.Version)), rest(a, b))
+		}
 	default:
 		return rest
 	}
@@ -487,7 +503,9 @@ func (p promotionStore) List(ctx context.Context, q port.PromotionQuery) ([]mode
 		rows := p.s.v2Promotions().Sorted(func(k promotionKey, pr model.Promotion) bool {
 			return k.Version.Repository == q.Repository && k.Version.Name == q.Name &&
 				(q.Version == "" || k.Version.Version == q.Version) &&
-				(q.Stage == "" || pr.Stage == q.Stage)
+				(q.Stage == "" || pr.Stage == q.Stage) &&
+				(strings.HasPrefix(k.Version.Version, q.Prefix) || strings.HasPrefix(pr.Stage, q.Prefix) ||
+					strings.HasPrefix(pr.CreatedBy, q.Prefix))
 		}, comparePromotions(q.OrderBy, q.Asc))
 		out, total = window(rows, q.Window)
 		return nil
@@ -522,12 +540,13 @@ func (p promotionStore) AddFiles(
 		all := slices.Concat(have, files)
 		type target struct{ repository, path string }
 		seen := make(map[target]bool, len(all))
-		for _, f := range all {
+		for i, f := range all {
 			t := target{f.Repository, f.Path}
 			if seen[t] {
 				return memtx.Conflict("promoted file", f.Repository+"/"+f.Path)
 			}
 			seen[t] = true
+			all[i].MovedBy = model.Millis(f.MovedBy)
 		}
 		slices.SortFunc(all, func(a, b model.PromotedFile) int {
 			return cmp.Or(strings.Compare(a.Repository, b.Repository), strings.Compare(a.Path, b.Path))
@@ -564,12 +583,135 @@ func (p promotionStore) Protecting(ctx context.Context, repository, path string)
 		files := p.s.v2PromotedFiles().Rows
 		out = p.s.v2Promotions().All(func(pk promotionKey, _ model.Promotion) bool {
 			return slices.ContainsFunc(files[pk], func(f model.PromotedFile) bool {
-				return f.Repository == repository && f.Path == path
+				return f.Repository == repository && f.Path == path && f.MovedBy.IsZero()
 			})
 		}, newestPromotionFirst)
 		return nil
 	})
 	return out, err
+}
+
+func (p promotionStore) At(ctx context.Context, repository, path string) ([]model.PromotionFile, error) {
+	var out []model.PromotionFile
+	err := p.s.Do(ctx, func() error {
+		files := p.s.v2PromotedFiles().Rows
+		at := func(pk promotionKey) int {
+			return slices.IndexFunc(files[pk], func(f model.PromotedFile) bool {
+				return f.Repository == repository && f.Path == path
+			})
+		}
+		listing := p.s.v2Promotions().All(func(pk promotionKey, _ model.Promotion) bool { return at(pk) >= 0 },
+			newestPromotionFirst)
+		for _, pr := range listing {
+			pk := promotionAt(pr.Key, pr.Created)
+			out = append(out, model.PromotionFile{Promotion: pr, File: files[pk][at(pk)]})
+		}
+		return nil
+	})
+	return out, err
+}
+
+func (p promotionStore) ProtectingBelow(
+	ctx context.Context, repository, folder, after string,
+) (model.Promotion, model.PromotedFile, bool, error) {
+	var (
+		pr    model.Promotion
+		file  model.PromotedFile
+		found bool
+	)
+	err := p.s.Do(ctx, func() error {
+		files := p.s.v2PromotedFiles().Rows
+		live := p.s.v2Promotions().All(func(_ promotionKey, pr model.Promotion) bool {
+			return pr.Status.Live()
+		}, newestPromotionFirst)
+		// The promotions come newest first, so a path keeps the first
+		// promotion met with it and only a smaller path replaces it.
+		for _, candidate := range live {
+			for _, f := range files[promotionAt(candidate.Key, candidate.Created)] {
+				below := folder == "" || f.Path == folder || strings.HasPrefix(f.Path, folder+"/")
+				if f.Repository != repository || !below || f.Path <= after || !f.Holds() {
+					continue
+				}
+				if !found || f.Path < file.Path {
+					pr, file, found = candidate, f, true
+				}
+			}
+		}
+		return nil
+	})
+	return pr, file, found, err
+}
+
+func (p promotionStore) DropMoved(ctx context.Context, k model.VersionKey, by time.Time) error {
+	return p.s.Do(ctx, func() error {
+		mark := model.Millis(by)
+		for pk, rows := range p.s.v2PromotedFiles().Rows {
+			if pk.Version != k || !slices.ContainsFunc(rows, func(f model.PromotedFile) bool { return f.MovedBy.Equal(mark) }) {
+				continue
+			}
+			// A new slice: the rows of the table are never changed in
+			// place, so that a transaction that fails finds them as they
+			// were.
+			kept := make([]model.PromotedFile, 0, len(rows))
+			for _, f := range rows {
+				if !f.MovedBy.Equal(mark) {
+					kept = append(kept, f)
+				}
+			}
+			p.s.v2PromotedFiles().Put(pk, kept)
+		}
+		return nil
+	})
+}
+
+func (p promotionStore) DropFiles(ctx context.Context, k model.VersionKey, created time.Time) error {
+	return p.s.Do(ctx, func() error {
+		pk := promotionAt(k, created)
+		if !p.s.v2Promotions().Has(pk) {
+			return notFoundPromotion(pk)
+		}
+		p.s.v2PromotedFiles().Del(pk)
+		return nil
+	})
+}
+
+func (p promotionStore) MarkMoved(ctx context.Context, k model.VersionKey, created, by time.Time) error {
+	return p.s.Do(ctx, func() error {
+		pk := promotionAt(k, created)
+		if !p.s.v2Promotions().Has(pk) {
+			return notFoundPromotion(pk)
+		}
+		// A copy: the rows of the table are never changed in place, so that
+		// a transaction that fails finds them as they were.
+		files := slices.Clone(p.s.v2PromotedFiles().Rows[pk])
+		for i := range files {
+			if files[i].MovedBy.IsZero() {
+				files[i].MovedBy = model.Millis(by)
+			}
+		}
+		p.s.v2PromotedFiles().Put(pk, files)
+		return nil
+	})
+}
+
+func (p promotionStore) MarkOverwritten(
+	ctx context.Context, repository, path string, k model.VersionKey, created time.Time,
+) error {
+	return p.s.Do(ctx, func() error {
+		own := promotionAt(k, created)
+		for pk, rows := range p.s.v2PromotedFiles().Rows {
+			i := slices.IndexFunc(rows, func(f model.PromotedFile) bool {
+				return f.Repository == repository && f.Path == path && f.Holds()
+			})
+			if pk == own || i < 0 {
+				continue
+			}
+			files := slices.Clone(rows)
+			files[i].Overwritten = true
+			p.s.v2PromotedFiles().Put(pk, files)
+		}
+		return nil
+	})
 }
 
 func (p promotionStore) ByStage(

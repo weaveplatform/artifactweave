@@ -206,22 +206,27 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		return modules{}, fmt.Errorf("access: %w", err)
 	}
 	accessAPI := acc.API()
+	// The federation and artifacts modules are built before the releases
+	// module, whose ports are theirs, so its repository lifecycle is bound
+	// once it exists.
+	releasesLifecycle := &lateRepositoryLifecycle{}
 	fed, err := federation.New(federation.Deps{
 		UserQueryLimit:    cfg.Search.UserQueryLimit,
 		Lifetimes:         repos.NewRepositoryLifetimes(d.store),
 		CleanupMetadata:   pkgindex.NewCleanupMetadata(d.store, accessAPI.Projects.Guard),
 		CleanupExclusions: d.store.CleanupExclusions,
 		Store:             d.store, Access: accessAPI, Ownership: repos.NewProjectRepositoryLookup(d.store),
-		Repositories: repos.NewRepositories(d.store, accessAPI.Keys, accessAPI.Projects),
+		// A configuration received from a member may give a storing
+		// repository another project, which its release bundles follow.
+		// federation's own lifecycle stays out: these writes already do its
+		// work.
+		Repositories: repos.NewRepositories(d.store, accessAPI.Keys, accessAPI.Projects, releasesLifecycle),
 		BaseURL:      cfg.BaseURL,
 		Distribution: cfg.DistributionSite(),
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("federation: %w", err)
 	}
-	// The releases module is built from this module's ports, so its
-	// repository lifecycle is bound once it exists.
-	releasesLifecycle := &lateRepositoryLifecycle{}
 	art, err := artifacts.New(artifacts.Deps{
 		Revocation: d.revocation,
 		Meters:     d.meters,
@@ -288,6 +293,17 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	if err != nil {
 		return modules{}, fmt.Errorf("retention: %w", err)
 	}
+	evd, err := evidence.New(evidence.Deps{
+		Store: d.store, Access: accessAPI,
+		Repositories: evidenceRepositories(d.store, accessAPI),
+		Files:        artifactsAPI.EvidenceFiles, Packages: artifactsAPI.PackageIndex, EdgeRole: cfg.Distribution.EdgeRole,
+		Leads: artifactsAPI.LeadFiles, Builds: artifactsAPI.BuildSubjects,
+		TrustRoots: d.evidenceTrust.roots, TrustedSigners: d.evidenceTrust.signers,
+		Log: d.logging.Logger("artifactweave.evidence"), Work: d.work,
+	})
+	if err != nil {
+		return modules{}, fmt.Errorf("evidence: %w", err)
+	}
 	relDeps := releases.Deps{
 		Meters: d.meters, Telemetry: d.telemetry,
 		Store: d.store, Access: accessAPI, BundleQueries: artifactsAPI.BundleQueries,
@@ -299,7 +315,8 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		Repositories: artifactsAPI.Repositories, Work: d.work, StuckAfter: d.stuckAfter,
 		UpdateWait:      d.bundleUpdateWait,
 		StoragePolicies: artifactsAPI.StoragePolicies,
-		Blobs:           d.blobs, ExportDir: cfg.DistributionExportDir(), ImportDir: cfg.DistributionImportDir(),
+		Recorder:        evd.API().Recorder, BaseURL: conf.API().WebServer.BaseURL,
+		Blobs: d.blobs, ExportDir: cfg.DistributionExportDir(), ImportDir: cfg.DistributionImportDir(),
 		Log: d.logging.Logger("artifactweave.releases"),
 	}
 	if d.transport != nil {
@@ -312,6 +329,9 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		return modules{}, fmt.Errorf("releases: %w", err)
 	}
 	releasesLifecycle.to = rel.RepositoryLifecycle()
+	// Evidence is the releases module's dependency above, and it finds the
+	// versions evidence can be about through this.
+	evd.RegisterBundleVersions(rel.BundleVersions())
 	limits := cfg.WorkerLimits()
 	workersLog := d.logging.Logger("artifactweave.workers")
 	// NewPool does no I/O and starts no helper, so building it here keeps
@@ -329,17 +349,6 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	if err != nil {
 		return modules{}, fmt.Errorf("workers: %w", err)
 	}
-	evd, err := evidence.New(evidence.Deps{
-		Store: d.store, Access: accessAPI,
-		Repositories: evidenceRepositories(d.store, accessAPI),
-		Files:        artifactsAPI.EvidenceFiles, Packages: artifactsAPI.PackageIndex, EdgeRole: cfg.Distribution.EdgeRole,
-		Leads: artifactsAPI.LeadFiles, Builds: artifactsAPI.BuildSubjects,
-		TrustRoots: d.evidenceTrust.roots, TrustedSigners: d.evidenceTrust.signers,
-		Log: d.logging.Logger("artifactweave.evidence"), Work: d.work,
-	})
-	if err != nil {
-		return modules{}, fmt.Errorf("evidence: %w", err)
-	}
 	// Before OpenRuntime's events.RegisterWork, which freezes the
 	// subscriptions: a later Subscribe is refused.
 	if d.events != nil {
@@ -356,6 +365,12 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	// The gate is artifacts' contract and workers' implementation, so it is
 	// registered here, where both modules exist (decision 0044).
 	art.RegisterGate(wrk.Gates())
+	// Likewise the protection of promoted files: artifacts' contract, the
+	// releases module's answer. Set only when there is one, so that the
+	// item services keep a nil interface otherwise.
+	if p := rel.Protector(); p != nil {
+		art.RegisterProtector(p)
+	}
 	// And the after-download hook (HOOK-09): artifacts' contract, workers'
 	// implementation.
 	art.RegisterAfterHook(wrk.AfterHook())

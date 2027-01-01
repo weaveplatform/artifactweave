@@ -16,6 +16,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev2"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
@@ -792,6 +793,35 @@ func TestAccBundleV2FailFast(t *testing.T) {
 		if got := w.tree(storing); len(got) != 0 {
 			t.Fatalf("the failed creates stored %q", got)
 		}
+	})
+}
+
+// TestAccBundleV2FailFastLongMessage: a create that fails on so many
+// sources that their texts together are longer than an event may be
+// answers every one of them and leaves a FAILED version with all of them,
+// as a short one does.
+func TestAccBundleV2FailFastLongMessage(t *testing.T) {
+	overStores(t, func(t *testing.T, st harness.Store) {
+		w := newWorld(t, st)
+		const n = 1300
+		refs := make([]map[string]any, 0, n)
+		each := make([]answer, 0, n)
+		texts := make([]string, 0, n)
+		for i := range n {
+			version := strconv.Itoa(i)
+			text := "Input source not found: " + storing + "/gone/" + version
+			refs = append(refs, bundle("gone", version))
+			each = append(each, answer{http.StatusNotFound, text})
+			texts = append(texts, "[404] "+text)
+		}
+		joined := strings.Join(texts, "; ")
+		if len(joined) <= outbox.MaxEventPayload {
+			t.Fatalf("the texts are %d bytes, which an event holds", len(joined))
+		}
+		k := global("long", "1.0.0")
+		w.refusedEach("many sources that are not there", w.create("admin", "fail_fast=false", fromSources(k.Name, k.Version,
+			map[string]any{"source_type": "release_bundles", "release_bundles": refs})), each...)
+		w.wantState("many sources that are not there", k, "FAILED", joined)
 	})
 }
 

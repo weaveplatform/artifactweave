@@ -512,3 +512,58 @@ func TestUnitBundleProperties(t *testing.T) {
 		}
 	}
 }
+
+// BundleSHA256 tells what a path holds, and SetBundleProperties makes a set
+// the whole one of the file there without writing the file. Nothing at the
+// path and a folder are not found for both.
+func TestUnitBundleSHA256AndSetProperties(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	const path = "app/1/file.bin"
+	it, err := w.svc.PutBundle(ctx, BundlePut{
+		Repo: w.loc, Path: path, Content: []byte("v1"),
+		Properties: model.Properties{"team": {"core"}, "env": {"prod"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{path, "/" + path + "/"} {
+		if got, err := w.svc.BundleSHA256(ctx, w.loc, p); err != nil || got != it.Actual.SHA256 {
+			t.Fatalf("BundleSHA256(%q) = %q, %v; want %q", p, got, err, it.Actual.SHA256)
+		}
+	}
+	for name, p := range map[string]string{"nothing at the path": "app/1/missing.bin", "a folder": "app/1"} {
+		if got, err := w.svc.BundleSHA256(ctx, w.loc, p); !errors.Is(err, kernel.ErrNotFound) || got != "" {
+			t.Errorf("BundleSHA256 of %s = %q, %v; want kernel.ErrNotFound", name, got, err)
+		}
+		if err := w.svc.SetBundleProperties(ctx, w.loc, p, map[string][]string{"a": {"1"}}); !errors.Is(err, kernel.ErrNotFound) {
+			t.Errorf("SetBundleProperties of %s = %v, want kernel.ErrNotFound", name, err)
+		}
+	}
+
+	want := map[string][]string{"env": {"test"}, "new": {"1", "2"}}
+	// The second call finds the set in place and changes nothing.
+	for range 2 {
+		if err := w.svc.SetBundleProperties(ctx, w.loc, "/"+path, want); err != nil {
+			t.Fatal(err)
+		}
+		got := w.props(path)
+		if len(got) != 2 || !slices.Equal(got["env"], []string{"test"}) || !slices.Equal(got["new"], []string{"1", "2"}) {
+			t.Fatalf("properties %v, want %v", got, want)
+		}
+	}
+	if err := w.svc.SetBundleProperties(ctx, w.loc, path, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.props(path); len(got) != 0 {
+		t.Fatalf("properties after an empty set: %v", got)
+	}
+	if after, ok := w.get(w.loc, path); !ok || after.Actual.SHA256 != it.Actual.SHA256 {
+		t.Fatalf("the file after its properties were set: %+v, %v", after, ok)
+	}
+
+	remote := repo.Config{Key: "up", Class: repo.Remote}
+	if err := w.svc.SetBundleProperties(ctx, remote, path, want); !errors.Is(err, kernel.ErrInvalid) {
+		t.Errorf("SetBundleProperties in a remote repository = %v, want kernel.ErrInvalid", err)
+	}
+}

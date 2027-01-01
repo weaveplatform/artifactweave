@@ -51,8 +51,7 @@ var (
 	// file's. 7.x answers it with 500; a client's mistake is a 400 here
 	// (P23 ruling R3, DV-224).
 	errSubjectDigest = apierror.New(http.StatusBadRequest, "provided subject_sha256 does not match the file's sha256")
-	// P23 ruling R5: subjects of later phases are refused by name.
-	errReleaseBundle      = apierror.New(http.StatusBadRequest, "Release bundle subjects are not supported yet (planned for P24)")
+	// P23 ruling R5: the subjects of a later phase are refused by name.
 	errApplicationVersion = apierror.New(http.StatusBadRequest, "Application version subjects are not supported yet (planned for P25)")
 	// errBuildTimestamp refuses a build_timestamp that is not digits [I].
 	errBuildTimestamp = apierror.New(http.StatusBadRequest, "build_timestamp is not a number of seconds or milliseconds")
@@ -72,7 +71,8 @@ type PrepareRequest struct {
 	// an artifact; the three Package members; BuildName, BuildNumber and
 	// the optional BuildTimestamp and ProjectKey for a build; EntityType,
 	// EntityID and at most one of EntityRepo, ProjectKey and ApplicationKey
-	// for an entity.
+	// for an entity; the two ReleaseBundle members and the optional
+	// ProjectKey for a release bundle version.
 	SubjectType string
 	// SubjectSHA256, when given, must be the subject file's.
 	SubjectSHA256 string
@@ -83,6 +83,8 @@ type PrepareRequest struct {
 	BuildName, BuildNumber, BuildTimestamp, ProjectKey string
 
 	EntityType, EntityID, EntityRepo, ApplicationKey string
+
+	ReleaseBundleName, ReleaseBundleVersion string
 
 	PredicateType string
 	// Predicate is the request's predicate as sent; nil when absent.
@@ -147,21 +149,29 @@ func (r PrepareRequest) validate() error {
 		lines = append(lines, validator("Subject.SubjectType", "oneof"))
 	}
 	if len(lines) == 0 {
+		if r.SubjectType == prepareReleaseBundle && (r.ReleaseBundleName == "" || r.ReleaseBundleVersion == "") {
+			// Captured: not the validator's text.
+			return errBundleNames
+		}
 		return nil
 	}
 	return apierror.New(http.StatusBadRequest, strings.Join(lines, "\n"))
 }
 
 // Prepare builds the statement a client signs to create evidence about an
-// artifact, a package version, a build or an entity, and names the route
-// to post the signed envelope to. It writes nothing.
+// artifact, a package version, a build, a release bundle version or an
+// entity, and names the route to post the signed envelope to. It writes
+// nothing.
 //
 // The subject is a stored file: the artifact itself, the package version's
-// lead file, or the build run's document. The caller needs Read on it, in
-// the build section for a build's document, and a file the caller may not
-// read is answered exactly as one that does not exist. A free entity's
-// placeholder need not exist yet; without Read on its path the answer is
-// that of a repository that does not exist.
+// lead file, the build run's document or the release bundle version's
+// signed statement. The caller needs Read on it, in the build section for
+// a build's document, and a file the caller may not read is answered
+// exactly as one that does not exist. A free entity's placeholder need not
+// exist yet; without Read on its path the answer is that of a repository
+// that does not exist. A release bundle the caller may not read is 403,
+// whether or not the version exists (ruling R41), and the statement about
+// one carries its current stage.
 // Annotate is not asked [I]: the create that follows asks it.
 func (s *Service) Prepare(ctx context.Context, req PrepareRequest) (Prepared, error) {
 	p, ok := kernel.FromContext(ctx)
@@ -171,10 +181,7 @@ func (s *Service) Prepare(ctx context.Context, req PrepareRequest) (Prepared, er
 	if err := req.validate(); err != nil {
 		return Prepared{}, err
 	}
-	switch req.SubjectType {
-	case prepareReleaseBundle:
-		return Prepared{}, errReleaseBundle
-	case prepareApplicationVersion:
+	if req.SubjectType == prepareApplicationVersion {
 		return Prepared{}, errApplicationVersion
 	}
 	if len(req.Attachments) > 1 {
@@ -199,7 +206,7 @@ func (s *Service) Prepare(ctx context.Context, req PrepareRequest) (Prepared, er
 		Type:          statementType,
 		Subject:       []attest.ResourceDescriptor{{Digest: register.StatementDigest(about)}},
 		PredicateType: req.PredicateType, Predicate: req.Predicate,
-		CreatedAt: s.now().Format(createdAtLayout), CreatedBy: p.Name, Markdown: req.Markdown,
+		CreatedAt: s.now().Format(createdAtLayout), CreatedBy: p.Name, Markdown: req.Markdown, Stage: found.stage,
 	}
 	out := Prepared{PostURL: postURL(found, req.ProviderID)}
 	for _, in := range req.Attachments {
@@ -272,6 +279,9 @@ func (s *Service) prepareEntity(ctx context.Context, e Entity) (resolved, error)
 	if err := e.check(); err != nil {
 		return resolved{}, err
 	}
+	if e.Type == register.TypeReleaseBundleVersion {
+		return s.prepareBundle(ctx, e)
+	}
 	if !e.free() {
 		found, err := s.named(ctx, e)
 		if absent(err) {
@@ -303,6 +313,14 @@ func (s *Service) prepareEntity(ctx context.Context, e Entity) (resolved, error)
 // prepareSubject finds the file the request's subject stands for and
 // checks the caller's Read on it.
 func (s *Service) prepareSubject(ctx context.Context, req PrepareRequest) (resolved, error) {
+	if req.SubjectType == prepareReleaseBundle {
+		// The entity of the same version, whose checks are the same: a name
+		// or a version that holds a slash is no id of one.
+		return s.prepareEntity(ctx, Entity{
+			Type: register.TypeReleaseBundleVersion, ID: req.ReleaseBundleName + "/" + req.ReleaseBundleVersion,
+			Project: req.ProjectKey,
+		})
+	}
 	if req.SubjectType == prepareEntity {
 		e := Entity{
 			Type: req.EntityType, ID: req.EntityID,
@@ -361,6 +379,15 @@ func (s *Service) prepareSubject(ctx context.Context, req PrepareRequest) (resol
 	found := resolved{subject: subject, target: targetOf(c, subject.Path)}
 	if !s.allow(ctx, found.target, subject.Path, authority.Read) {
 		return resolved{}, missing
+	}
+	if c.StoresBundlesV2() {
+		// What is prepared must be accepted once it is signed.
+		if found.stage, err = s.attachable(ctx, c.Key, subject.Path); errors.Is(err, errDraft) {
+			err = missing
+		}
+		if err != nil {
+			return resolved{}, err
+		}
 	}
 	return found, nil
 }

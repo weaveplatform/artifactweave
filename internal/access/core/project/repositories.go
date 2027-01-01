@@ -50,10 +50,14 @@ func (s Service) AttachRepository(ctx context.Context, key, projectKey string, f
 }
 
 // DetachRepository removes the owner while keeping standard shares. The
-// repository environment validator clears its project environment selection;
-// its content, key and unrelated configuration remain unchanged.
+// repository keeps the global environments it had and loses the project's
+// own, which name nothing outside the project; JFrog keeps an internal name
+// in their place, a fault that is not copied (decision 0013). Its content,
+// key and unrelated configuration remain unchanged.
 func (s Service) DetachRepository(ctx context.Context, key string) error {
 	return s.repositoryTransaction(ctx, key, true, func(ctx context.Context, c repo.Config, _ model.RepositoryAssignment) error {
+		// The environment check sees the stored owner go, and drops the
+		// project's own environments with it.
 		c.ProjectKey = ""
 		if err := s.Repositories.CheckEnvironments(ctx, &c); err != nil {
 			return fmt.Errorf("project: validate detached repository: %w", err)

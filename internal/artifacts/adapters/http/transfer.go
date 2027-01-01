@@ -15,6 +15,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit"
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/downloadadmission"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
@@ -186,18 +187,29 @@ func (s ArtifactoryAPI) transfer(w http.ResponseWriter, r *http.Request, move bo
 		TranslateLayouts: !suppress, CanOverwrite: canOverwrite,
 		ResetStats: true, By: p.Name,
 	})
-	switch {
-	case errors.Is(err, item.ErrInvalidTransfer):
-		refuseTransfer(w, strings.TrimPrefix(err.Error(), item.ErrInvalidTransfer.Error()+": "))
-		return
-	case errors.Is(err, item.ErrNoSource):
-		refuseTransfer(w, fmt.Sprintf("The source %s:%s does not exist", srcKey, srcPath))
-		return
-	case err != nil:
-		httpkit.WriteErr(w, r, s.ItemError(ctx, verb, err))
+	if err != nil {
+		s.transferFailed(w, r, verb, srcKey+":"+srcPath, err)
 		return
 	}
 	writeTransfer(w, http.StatusOK, res.Messages)
+}
+
+// transferFailed answers the error of a copy or move, the verb, of source,
+// "<repository>:<path>" as the request names it.
+func (s ArtifactoryAPI) transferFailed(w http.ResponseWriter, r *http.Request, verb, source string, err error) {
+	var protected *artifactsapi.ProtectedError
+	switch {
+	case errors.Is(err, item.ErrInvalidTransfer):
+		refuseTransfer(w, strings.TrimPrefix(err.Error(), item.ErrInvalidTransfer.Error()+": "))
+	case errors.Is(err, item.ErrNoSource):
+		refuseTransfer(w, "The source "+source+" does not exist")
+	case errors.As(err, &protected):
+		// A promoted file answers in the copy and move envelope, with 409,
+		// as captured on JFrog 7.184.0.
+		writeTransfer(w, http.StatusConflict, []item.Message{{Level: item.LevelError, Text: protected.Error()}})
+	default:
+		httpkit.WriteErr(w, r, s.ItemError(r.Context(), verb, err))
+	}
 }
 
 // transferTarget returns the repository a copy or move names by key, and

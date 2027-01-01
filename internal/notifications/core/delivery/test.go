@@ -54,6 +54,14 @@ var samples = map[model.WebhookDomain]any{
 	model.DomainDestination: destinationData{
 		Name: "example-bundle", Version: "1.0.0", StatusMessage: "Release bundle received!",
 	},
+	model.DomainReleaseBundleV2: bundleV2Data{
+		RepositoryKey: "release-bundles-v2", Name: "example-bundle", Version: "1.0.0",
+		Created: time.Unix(0, 0).UTC().Format(bundleV2Created), CreatedBy: "example-user", ProjectKey: noProject,
+	},
+	model.DomainReleaseBundleV2Promotion: promotionData{
+		RepositoryKey: "release-bundles-v2", Name: "example-bundle", Version: "1.0.0", Environment: "DEV",
+		Created: time.Unix(0, 0).UTC().Format(bundleV2Created), CreatedBy: "example-user", ProjectKey: noProject,
+	},
 }
 
 // Sample is the dummy event a test sends for subscription w: the sample

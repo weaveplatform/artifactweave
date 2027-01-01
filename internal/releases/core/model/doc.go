@@ -35,7 +35,10 @@
 //   - Release bundles v2 (bundlev2.go, decision 0046): VersionKey with
 //     Folder and ManifestPath; Version with VersionStatus, ReleaseStatus and
 //     Draft; VersionFile with Property, SubjectURI and StoredPath; Promotion
-//     with PromotionStatus and the copy and move operations; PromotedFile;
+//     with PromotionStatus, the copy and move operations and the overwrite
+//     strategies; PromotedFile with its moved and overwritten marks, and
+//     PromotionFile, a promotion with the file it lists at a path;
+//     OverwrittenByProperty;
 //     DeletedVersion; Permissions; ManifestName, DefaultRepository and
 //     DefaultKeyName; Millis and the Normal methods, the form every store
 //     keeps a v2 time in.

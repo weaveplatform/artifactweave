@@ -39,7 +39,7 @@ const (
 var (
 	idempotencyClasses = []string{"safe", "natural", "key", "none"}
 	idempotencyReasons = []string{
-		"secret-response", "protocol-reconciliation", "external-effect", "read-or-write",
+		"secret-response", "protocol-reconciliation", "external-effect", "read-or-write", "record-reconciliation",
 	}
 	costClasses       = []string{"ordinary", "expensive", "exempt", "recovery", "telemetry"}
 	paginationClasses = []string{"cursor", "offset", "page", "native", "complete"}

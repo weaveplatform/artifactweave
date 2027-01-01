@@ -1117,6 +1117,7 @@ var apiReviewNoneRetry = map[string]string{
 	"protocol-reconciliation": "reconcile through the protocol's own identifiers and status operations; its clients send no key",
 	"external-effect":         "the effect reaches another service, peer, upstream or the file system and cannot roll back; reconcile before repeating",
 	"read-or-write":           "retry proven reads only; reconcile writes",
+	"record-reconciliation":   "each call adds a record or reverses the newest; read the records before repeating",
 }
 
 // apiReviewDerive takes retry, admission and pagination_execution from the
@@ -1470,6 +1471,22 @@ func apiReviewPersistence(path string) (string, string, []string) {
 			"internal/app/release_bundle_signing_test.go: TestAccReleaseBundleSigningOverStores",
 		}
 	}
+	// The promotion, its reads, the delete of a promotion and the rollback.
+	if strings.HasPrefix(path, "/lifecycle/api/v2/promotion/") {
+		return "release-bundle-v2-promotions", "delete and rollback: one transaction each that rechecks the caller, locks the version, reads what it will remove or put back, asks the caller's rights on those paths, and then drops the promotion's rows and its evidence before it removes a file, so the protection of promoted files, which is answered from the rows in that transaction, passes it; promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion, storing its evidence and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go", []string{
+			"internal/releases/adapters/http/lifecycle_promotion.go",
+			"internal/releases/core/lifecycle/service.go",
+			"internal/releases/core/lifecycle/promoter.go",
+			"internal/releases/core/lifecycle/reads.go",
+			"internal/releases/adapters/http/lifecycle_rollback.go",
+			"internal/releases/core/lifecycle/remove.go",
+			"internal/releases/core/lifecycle/rollback.go",
+			"internal/releases/adapters/sql/lifecycle.go",
+			"internal/releases/adapters/storetest/lifecycle.go",
+			"test/server/releases/promote_test.go",
+			"test/server/releases/promotion_remove_test.go",
+		}
+	}
 	// The deleted list and the restore. The list is named apart from the
 	// reads because it pages over another table.
 	if rest, ok := strings.CutPrefix(path, "/lifecycle/api/v2/release_bundle/records/"); ok &&
@@ -1490,7 +1507,7 @@ func apiReviewPersistence(path string) (string, string, []string) {
 		!strings.HasPrefix(rest, "records/deleted") && !strings.HasSuffix(rest, "/restore") &&
 		(strings.HasPrefix(rest, "records/") || strings.HasPrefix(rest, "existence/") ||
 			rest == "names" || rest == "groups" || rest == "search-by-artifact") {
-		return "release-bundle-v2-reads", "version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own", []string{
+		return "release-bundle-v2-reads", "version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions, its evidence and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own", []string{
 			"internal/releases/adapters/http/lifecycle_read.go",
 			"internal/releases/adapters/http/lifecycle_list.go",
 			"internal/releases/adapters/http/lifecycle_tag.go",

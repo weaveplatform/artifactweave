@@ -12,11 +12,16 @@ import (
 
 // deleter removes release bundle v2 versions.
 func (m *Module) deleter() bundlev2.Deleter {
-	d := bundlev2.Deleter{Store: m.deps.Store, Items: m.deps.BundleItems, Now: m.deps.Now, Log: m.deps.Log}
+	d := bundlev2.Deleter{
+		Store: m.deps.Store, Items: m.deps.BundleItems, Evidence: m.deps.Recorder, Now: m.deps.Now, Log: m.deps.Log,
+	}
 	// Set only when present: a nil *work.Queue in the interface field would
 	// fail on first use instead of reading as absent.
 	if m.deps.Work != nil {
 		d.Work = m.deps.Work
+	}
+	if m.deps.BundleItems != nil {
+		d.Promotions = m.promotionRemover()
 	}
 	return d
 }
@@ -45,11 +50,14 @@ const purgeKey = "purge"
 // registerDeleteWork registers the handler of a delete that was not waited
 // for and, when the module can purge, the periodic purge with its one item.
 func (m *Module) registerDeleteWork(queue *work.Queue) error {
-	d := m.deleter()
-	// The handler runs on the queue it is registered on, which is where a
-	// module built without Deps.Work still finishes what was queued.
-	d.Work = queue
-	if err := queue.Handle(bundlev2.DeleteKind, d.Run); err != nil {
+	// Built at each item: the recorder may be registered after the work is.
+	if err := queue.Handle(bundlev2.DeleteKind, func(ctx context.Context, item work.WorkItem) error {
+		d := m.deleter()
+		// The handler runs on the queue it is registered on, which is where
+		// a module built without Deps.Work still finishes what was queued.
+		d.Work = queue
+		return d.Run(ctx, item) //nolint:wrapcheck // the deleter names what failed
+	}); err != nil {
 		return fmt.Errorf("register release bundle v2 deletes: %w", err)
 	}
 	if m.deps.StoragePolicies == nil {
@@ -78,10 +86,22 @@ func (m *Module) registerDeleteWork(queue *work.Queue) error {
 // records in step with its storing repositories, for the artifacts module
 // to call inside a repository change's transaction.
 func (m *Module) RepositoryLifecycle() artifactsapi.RepositoryLifecycle {
-	return storingLifecycle{m: m}
+	return RepositoryLifecycleOver(m.deps.Store, m.deps.Repositories, m.deps.BundleItems)
 }
 
-type storingLifecycle struct{ m *Module }
+// RepositoryLifecycleOver is the module's RepositoryLifecycle over st alone,
+// for config apply and the bootstrap descriptor, which change and delete
+// repositories without the modules. repositories and items may be nil: the
+// versions then keep their project, and no hold is released.
+func RepositoryLifecycleOver(st Store, repositories bundlev2.RepositoryReader, items artifactsapi.BundleItems) artifactsapi.RepositoryLifecycle {
+	return storingLifecycle{store: st, repositories: repositories, items: items}
+}
+
+type storingLifecycle struct {
+	store        Store
+	repositories bundlev2.RepositoryReader
+	items        artifactsapi.BundleItems
+}
 
 // ResetRepository forgets everything kept of a storing repository that is
 // deleted or created: bundlev2.ForgetRepository. Any other repository holds
@@ -90,9 +110,14 @@ func (l storingLifecycle) ResetRepository(ctx context.Context, key string) error
 	if !artifactsapi.IsStoringRepositoryKey(key) {
 		return nil
 	}
-	return bundlev2.ForgetRepository(ctx, l.m.deps.Store, l.m.deps.BundleItems, key) //nolint:wrapcheck // names what failed
+	return bundlev2.ForgetRepository(ctx, l.store, l.items, key) //nolint:wrapcheck // names what failed
 }
 
-// RefreshRepository does nothing: no record depends on a storing
-// repository's configuration.
-func (storingLifecycle) RefreshRepository(context.Context, string) error { return nil }
+// RefreshRepository gives the versions of a storing repository the project
+// it has now: bundlev2.FollowProject.
+func (l storingLifecycle) RefreshRepository(ctx context.Context, key string) error {
+	if l.repositories == nil || !artifactsapi.IsStoringRepositoryKey(key) {
+		return nil
+	}
+	return bundlev2.FollowProject(ctx, l.store, l.repositories, key) //nolint:wrapcheck // names what failed
+}

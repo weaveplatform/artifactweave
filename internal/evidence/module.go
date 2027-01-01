@@ -121,8 +121,20 @@ func New(d Deps) (*Module, error) {
 			svc.Packages = d.Packages
 		}
 		m.http.Service = svc
+		m.api.Recorder = service.Recorder{Store: d.Store, Files: d.Files}
 	}
 	return m, nil
+}
+
+// RegisterBundleVersions gives the module the release bundle v2 versions
+// evidence can be about, which the releases module finds. Call it before
+// the module serves a request; until then a release bundle subject is
+// refused with 400. A module without evidence files has no operation that
+// would ask.
+func (m *Module) RegisterBundleVersions(v evidenceapi.BundleVersions) {
+	if m.http.Service != nil {
+		m.http.Service.Bundles = v
+	}
 }
 
 // API returns the module's published surface.

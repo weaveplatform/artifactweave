@@ -113,7 +113,15 @@
 //     value is the default and anything else is false, so none is
 //     refused. lifecycle_status.go serves the status
 //     read, GetBundleVersionStatus: the version's status and, when it has
-//     any, its messages, after Read on the bundle. Its
+//     any, its messages, after Read on the bundle.
+//     lifecycle_promotion.go serves the promotion of a version,
+//     CreatePromotion, whose form it checks before core/lifecycle's
+//     Service is asked, and the six promotion reads. lifecycle_rollback.go
+//     serves DeletePromotion and RollbackPromotion, whose status depends on
+//     async alone: both have finished their work when they answer. The read of the
+//     promotions that list a file takes a repository path of any depth,
+//     which the generated server cannot route, so RegisterRoutes mounts it
+//     by hand. Its
 //     scope gives every handler the storing
 //     repository and the project of a request: repository_key as sent,
 //     else <project>-release-bundles-v2, else release-bundles-v2; the
@@ -195,5 +203,13 @@
 // test/server/releases). The delete reads no body, and BundleQuery takes
 // the body away before the binding, so that one that is no JSON is not
 // refused (TestUnitLifecycleDeleteBody): the delete from edges that a body
-// with distribution_rules asks for is DST-03's (#2852).
+// with distribution_rules asks for is DST-03's (#2852). PRO-01 (#2845)
+// serves the promotion and its reads (lifecycle_promotion.go;
+// TestUnitLifecyclePromoteForm, TestUnitLifecyclePromoteAnswers,
+// TestUnitLifecyclePromotionLists, TestUnitLifecyclePromotionRecord,
+// TestUnitLifecyclePromotionsByStage, TestUnitLifecyclePromotionsByArtifact,
+// TestUnitLifecyclePromotionOrder and
+// TestUnitLifecyclePromotionsWithoutService). PRO-02 (#2846) serves the
+// delete of a promotion and the rollback (lifecycle_rollback.go and its
+// tests; promotion_remove_test.go in test/server/releases).
 package releaseshttp

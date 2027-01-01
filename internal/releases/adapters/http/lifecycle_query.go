@@ -6,11 +6,12 @@ import (
 )
 
 // bundleBooleans are the boolean query parameters of the release bundle v2
-// operations.
+// and promotion operations.
 var bundleBooleans = []string{"async", "fail_fast", "dry_run", "order_asc", "is_remote_delete_by_distribution"}
 
 // BundleQuery rewrites the boolean query parameters of a release bundle v2
-// request to what research 47 captured ("Boolean query parameters"), before
+// or promotion request to what research 47 captured ("Boolean query
+// parameters"; the promotion operations read theirs the same way), before
 // the generated server binds them: "true" in any letter case is true, an
 // empty value is the parameter left out, so its default, and anything else
 // is false. None is refused.
@@ -63,10 +64,15 @@ func versionPath(path string) bool {
 	return ok && strings.Count(strings.Trim(rest, "/"), "/") == 1
 }
 
-// bundlePath reports whether path is of a release bundle v2 operation.
+// bundlePath reports whether path is of a release bundle v2 operation or of
+// a promotion operation.
 func bundlePath(path string) bool {
-	_, rest, ok := strings.Cut(path, "/api/v2/release_bundle")
-	return ok && (rest == "" || strings.HasPrefix(rest, "/"))
+	for _, base := range []string{"/api/v2/release_bundle", "/api/v2/promotion"} {
+		if _, rest, ok := strings.Cut(path, base); ok && (rest == "" || strings.HasPrefix(rest, "/")) {
+			return true
+		}
+	}
+	return false
 }
 
 // bundleQuery returns r's query with each boolean parameter rewritten, and

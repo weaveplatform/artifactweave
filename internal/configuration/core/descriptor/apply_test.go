@@ -949,10 +949,10 @@ func TestUnitStoredDocumentThatIsNotJSON(t *testing.T) {
 }
 
 // TestUnitApplyEnvironments checks Artifactory's rule for a repository's
-// environments through the descriptor: ignored outside a project, DEV by
-// default in one, a name in another case stored in the environment's own
-// spelling and unchanged on the next apply, and an unknown name refusing the
-// whole descriptor.
+// environments through the descriptor: DEV by default in a project and none
+// by default outside one, a name in another case stored in the
+// environment's own spelling and unchanged on the next apply, and an unknown
+// name refusing the whole descriptor, in a project and outside one.
 func TestUnitApplyEnvironments(t *testing.T) {
 	ctx := context.Background()
 	db := inmem.New()
@@ -970,20 +970,22 @@ localRepositories:
     projectKey: proj
   loose-local:
     type: generic
-    environments: [nope]
+    environments: [prod, dev]
+  bare-local:
+    type: generic
 `
-	if res := mustApply(t, db, doc); len(res.Created) != 3 {
+	if res := mustApply(t, db, doc); len(res.Created) != 4 {
 		t.Fatalf("first apply %+v", res)
 	}
 	for key, want := range map[string]string{
-		"proj-env-local": "PROD", "proj-default-local": "DEV", "loose-local": "",
+		"proj-env-local": "PROD", "proj-default-local": "DEV", "loose-local": "PROD,DEV", "bare-local": "",
 	} {
 		c, err := db.Repos().Get(ctx, key)
 		if err != nil || strings.Join(c.Environments, ",") != want {
 			t.Fatalf("%s: %v %v, want %q", key, c.Environments, err, want)
 		}
 	}
-	if res := mustApply(t, db, doc); len(res.Unchanged) != 3 || len(res.Updated) != 0 {
+	if res := mustApply(t, db, doc); len(res.Unchanged) != 4 || len(res.Updated) != 0 {
 		t.Fatalf("second apply %+v: the stored spelling and defaults must compare equal", res)
 	}
 	_, err := apply(t, db, `
@@ -1001,6 +1003,18 @@ localRepositories:
 		t.Fatal("a refused descriptor created a repository")
 	}
 	if c, _ := db.Repos().Get(ctx, "proj-env-local"); strings.Join(c.Environments, ",") != "PROD" {
+		t.Fatalf("a refused descriptor changed a repository: %v", c.Environments)
+	}
+	_, err = apply(t, db, `
+localRepositories:
+  loose-local:
+    environments: [nope]
+`)
+	if !errors.Is(err, ErrInvalid) ||
+		!strings.Contains(err.Error(), "Undefined environment 'nope' in the project 'default'") {
+		t.Fatalf("unknown environment outside a project: %v", err)
+	}
+	if c, _ := db.Repos().Get(ctx, "loose-local"); strings.Join(c.Environments, ",") != "PROD,DEV" {
 		t.Fatalf("a refused descriptor changed a repository: %v", c.Environments)
 	}
 }

@@ -42,11 +42,15 @@ func (op Operation) actions() accessapi.Actions {
 
 // Resource returns the permission section a subject of type t is judged
 // in: the build section for a build's document, as the build API asks
-// (artifacts/adapters/http, buildAccess), and the artifact section for
+// (artifacts/adapters/http, buildAccess), the release bundle section for a
+// release bundle's statement (ruling R10), and the artifact section for
 // every other subject.
 func Resource(t evidenceapi.SubjectType) accessapi.ResourceType {
-	if t == evidenceapi.SubjectBuild {
+	switch t {
+	case evidenceapi.SubjectBuild:
 		return accessapi.ResourceBuild
+	case evidenceapi.SubjectReleaseBundle:
+		return accessapi.ResourceReleaseBundle
 	}
 	return accessapi.ResourceArtifact
 }
