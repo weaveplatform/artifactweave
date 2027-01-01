@@ -102,7 +102,8 @@ write:
 - a copy or move of the file takes each sidecar to its sidecar path beside the file's target,
   admitted and checked as the file is. When a sidecar cannot land, the file does not go either,
   and both are reported. A sidecar the operation names itself, as a folder's copy does, is
-  carried once;
+  carried once, and a folder's copy or move takes a file and its sidecars together or leaves
+  them all;
 - a trash restore of the file restores the sidecars the same delete removed, beside the
   file's destination, and asks the restore's permit about them too.
 

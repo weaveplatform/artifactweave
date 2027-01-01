@@ -151,7 +151,8 @@ func (s *Service) deleteSidecars(
 // sidecars its source format keeps with it, each landing at its sidecar
 // path beside the file's target and admitted and checked as the file was. A
 // sidecar the transfer names in its own right, as a folder's does, is
-// planned with the other sources instead, so it is carried once. A file
+// planned with the other sources instead, so it is carried once, and goes
+// only together with its file (holdPairs). A file
 // whose sidecar cannot land does not go either: a chart moved without its
 // provenance file, or copied beside another chart's, fails helm's
 // verification (decision 0039). Both are reported, without setting
@@ -172,6 +173,7 @@ func (s *Service) planSidecars(
 	for _, src := range sources {
 		named[src.FullPath()] = true
 	}
+	steps = holdPairs(k, t, res, sources, steps)
 	hooks, env := s.format(t.To.Repo.PackageType), s.env()
 	for _, st := range slices.Clone(res.held) {
 		followers, err := s.besides(ctx, k, t, st, named)
@@ -202,14 +204,68 @@ func (s *Service) planSidecars(
 		}
 		res.Failed += 2
 		res.Messages = append(res.Messages, Message{LevelError, problem}, Message{
-			LevelError, fmt.Sprintf("Cannot transfer %s:%s to %s:%s: its sidecar cannot go with it",
-				t.From.Repo.Key, st.src.FullPath(), t.To.Repo.Key, st.dst),
+			LevelError, t.apart(st, "its sidecar cannot go with it"),
 		})
 		if t.FailFast {
 			break
 		}
 	}
 	return out, nil
+}
+
+// apart is the message of a file of a pair that stays because of the other.
+func (t Transfer) apart(st step, why string) string {
+	return fmt.Sprintf("Cannot transfer %s:%s to %s:%s: %s",
+		t.From.Repo.Key, st.src.FullPath(), t.To.Repo.Key, st.dst, why)
+}
+
+// holdPairs returns steps without the files of a pair, a file and its
+// sidecars that are all among sources, of which another does not go: the
+// target would otherwise be left with a new chart beside the old one's
+// provenance file, or the reverse, and a move would split the pair between
+// two repositories. Each file held back is reported.
+func holdPairs(k format.SidecarKeeper, t Transfer, res *TransferResult, sources []model.Item, steps []step) []step {
+	files, going := map[string]bool{}, map[string]bool{}
+	for _, src := range sources {
+		files[src.FullPath()] = !src.Folder
+	}
+	for _, st := range steps {
+		going[st.src.FullPath()] = true
+	}
+	held := map[string]string{}
+	for _, src := range sources {
+		owner := src.FullPath()
+		if src.Folder {
+			continue
+		}
+		pair, whole := []string{owner}, going[owner]
+		for _, p := range k.Sidecars(t.From.Repo, owner) {
+			if files[p] {
+				pair, whole = append(pair, p), whole && going[p]
+			}
+		}
+		if whole || len(pair) == 1 {
+			continue
+		}
+		held[owner] = "its sidecar cannot go with it"
+		for _, p := range pair[1:] {
+			held[p] = "the file it belongs to cannot go with it"
+		}
+	}
+	if len(held) == 0 {
+		return steps
+	}
+	out := make([]step, 0, len(steps))
+	for _, st := range steps {
+		why, ok := held[st.src.FullPath()]
+		if !ok {
+			out = append(out, st)
+			continue
+		}
+		res.fail(t, st, t.apart(st, why))
+		res.withhold(t, st.src, st.dst)
+	}
+	return out
 }
 
 // planFollowers plans the stored sidecars of the file st transfers, and

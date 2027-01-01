@@ -102,6 +102,9 @@ type TransferResult struct {
 	// held are the files that do not go, each with the path it would have
 	// landed at (withhold).
 	held []step
+	// refused are the sources whose folders are not created for them alone
+	// (withoutHollow).
+	refused []model.Item
 }
 
 // step is one planned item: the source and its target path, and the file a
@@ -326,7 +329,10 @@ func (s *Service) plan(ctx context.Context, t Transfer, res *TransferResult) ([]
 	if err != nil {
 		return nil, err
 	}
-	return s.planSidecars(ctx, t, res, sources, steps)
+	if steps, err = s.planSidecars(ctx, t, res, sources, steps); err != nil {
+		return nil, err
+	}
+	return withoutHollow(steps, res.refused), nil
 }
 
 // planItems plans each of sources, the source at srcFull and everything
@@ -343,7 +349,6 @@ func (s *Service) planItems(
 	gate := s.transferGate(ctx, t)
 	var steps []step
 	skipped := map[string]bool{}
-	var refused []model.Item
 	for i, src := range sources {
 		full := src.FullPath()
 		if tr != nil && src.Folder {
@@ -382,9 +387,9 @@ func (s *Service) planItems(
 			case st.refused == NothingRefused:
 			case t.FailFast:
 				// What was not reached does not go either.
-				refused = append(refused, sources[i:]...)
+				res.refused = append(res.refused, sources[i:]...)
 			default:
-				refused = append(refused, src)
+				res.refused = append(res.refused, src)
 			}
 			if t.FailFast {
 				for _, rest := range sources[i+1:] {
@@ -405,7 +410,7 @@ func (s *Service) planItems(
 		}
 		steps = append(steps, st)
 	}
-	return withoutHollow(steps, refused), nil
+	return steps, nil
 }
 
 // planned is where the item at full lands, as tr translates it or, without
