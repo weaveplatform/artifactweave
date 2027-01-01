@@ -87,7 +87,7 @@ func (g *Registry) encryptedPassword(ctx context.Context, p kernel.Principal) (s
 	}
 	secret, err := g.tokens.EncryptedPassword(ctx, p)
 	if errors.Is(err, accessapi.ErrNoInternalPassword) {
-		return "", Errorf(http.StatusBadRequest, CodeUnsupported, "%s", accessapi.NeedsInternalPassword)
+		return "", Errorf(http.StatusBadRequest, CodeUnsupported, "%s", accessapi.NeedsInternalPasswordOrToken)
 	}
 	if err != nil {
 		return "", fmt.Errorf("encrypted password of %s: %w", p.Name, err)

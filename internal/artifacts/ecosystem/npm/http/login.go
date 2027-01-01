@@ -132,7 +132,7 @@ func (s NPMAPI) npmCredential(ctx context.Context) (Credential, error) {
 	secret, err := s.Access.Tokens.EncryptedPassword(ctx, p)
 	if errors.Is(err, accessapi.ErrNoInternalPassword) {
 		// A directory's password has no stand-in, and is not written back.
-		return Credential{}, httpkit.BadRequestf("%s", accessapi.NeedsInternalPassword)
+		return Credential{}, httpkit.BadRequestf("%s", accessapi.NeedsInternalPasswordOrToken)
 	}
 	if err != nil {
 		return Credential{}, s.InternalError(ctx, "npm encrypted password", err)

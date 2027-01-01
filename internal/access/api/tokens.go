@@ -22,6 +22,11 @@ var ErrNoInternalPassword = errors.New("token: the login was not proved by an in
 // password answer for ErrNoInternalPassword, with 400.
 const NeedsInternalPassword = "The encrypted password needs a login with the internal password"
 
+// NeedsInternalPasswordOrToken is NeedsInternalPassword on the routes that
+// write a client's settings, which an access token may ask too and then goes
+// into the settings itself.
+const NeedsInternalPasswordOrToken = NeedsInternalPassword + "; log in with an access token instead"
+
 // The refusals of Tokens.Refresh, which the token service's own errors
 // cannot carry to a module that may not import it.
 var (

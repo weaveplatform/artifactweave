@@ -98,7 +98,8 @@ func TestAccEncryptedPasswordNeedsInternalPassword(t *testing.T) {
 				// hand one out, or the password in its place.
 				for _, path := range []string{"/artifactory/api/npm/auth", "/artifactory/api/docker/any-local/v1/auth"} {
 					rec := do(t, w.h, http.MethodGet, path, creds, "")
-					if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "needs a login with the internal password") {
+					if rec.Code != http.StatusBadRequest ||
+						!strings.Contains(rec.Body.String(), "needs a login with the internal password; log in with an access token instead") {
 						t.Fatalf("%s for a directory user: %d %s", path, rec.Code, rec.Body)
 					}
 				}
