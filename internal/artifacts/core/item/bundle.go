@@ -5,12 +5,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 )
 
 // BundlePut is a file that release bundle signing or distribution places
@@ -231,4 +233,27 @@ func (s *Service) ReleaseBundle(ctx context.Context, sha256 string) error {
 		return fmt.Errorf("item: release held content %s: %w", sha256, err)
 	}
 	return nil
+}
+
+// OpenBundle opens the content of the file at p of c
+// (artapi.BundleItems.Open). Nothing at the path, a folder there and a file
+// whose content the blob store no longer holds are kernel.ErrNotFound. It
+// checks no caller, as the rest of the bundle port.
+func (s *Service) OpenBundle(ctx context.Context, c repo.Config, p string) (io.ReadCloser, error) {
+	full := strings.Trim(p, "/")
+	it, err := s.Store.Items().Get(ctx, c.Key, inCache(c), full)
+	switch {
+	case err != nil:
+		return nil, fmt.Errorf("item: get %s:%s: %w", c.Key, full, err)
+	case it.Folder:
+		return nil, fmt.Errorf("item: %s:%s is a folder: %w", c.Key, full, kernel.ErrNotFound)
+	}
+	rc, _, err := s.Blobs.Open(ctx, it.Actual.SHA256)
+	if errors.Is(err, blob.ErrNotFound) {
+		return nil, fmt.Errorf("item: content of %s:%s: %w: %w", c.Key, full, kernel.ErrNotFound, err)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("item: open %s:%s: %w", c.Key, full, err)
+	}
+	return rc, nil
 }

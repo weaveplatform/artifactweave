@@ -117,6 +117,9 @@
 // bound on the composite store. P15 KEY-01 (#2080): TrustedKeysOf, the
 // TrustedKeys binding over access/core/trusted (bind_trusted_keys.go), which
 // builds the service on each call so that New still calls no store method.
+// P24 RB-01 (#2839): the KeypairEnsurer binding on keys (bind_keys.go),
+// which stores a pair and, when its name is held, returns the stored one
+// (TestUnitEnsureKeypair).
 // P15 KEY-02 (#2085): BundleSigningKeysOf, the BundleSigningKeys binding over
 // port.BundleKeyStore (bind_bundle_keys.go), whose Add and Rename are
 // access/core/trusted's, which checks the key material with

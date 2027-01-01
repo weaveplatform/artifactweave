@@ -982,10 +982,10 @@ type BundleSourceItem struct {
 	// ReleaseBundles Optional within this object. The release bundles, one entry each.
 	ReleaseBundles *[]ReleaseBundleSourceItem `json:"release_bundles,omitempty"`
 
-	// SkipDockerManifestResolution Optional within this object. Whether a Docker manifest named as a source is taken alone, without the layers it refers to.
+	// SkipDockerManifestResolution Optional within this object. Whether every image manifest of this source, Docker or OCI, is taken alone, without the layers it refers to. A `packages` source ignores it.
 	SkipDockerManifestResolution *bool `json:"skip_docker_manifest_resolution,omitempty"`
 
-	// SkipOciManifestResolution Optional within this object. Whether an OCI manifest named as a source is taken alone, without the blobs it refers to.
+	// SkipOciManifestResolution Optional within this object. Accepted and without effect. `skip_docker_manifest_resolution` applies to OCI manifests too.
 	SkipOciManifestResolution *bool `json:"skip_oci_manifest_resolution,omitempty"`
 
 	// SourceType Required within this object. Which member of this entry holds the sources.
@@ -1141,8 +1141,11 @@ type CreateBundleSourceRequest struct {
 	// ReleaseBundleVersion Required within this object. The version: it starts with a letter, digit or `_` and holds letters, digits, `_`, `.`, `-` and `+`, at most 255 characters.
 	ReleaseBundleVersion string `json:"release_bundle_version"`
 
-	// SkipDockerManifestResolution Optional within this object. Whether a Docker manifest named as a source is taken alone, without the layers it refers to.
+	// SkipDockerManifestResolution Optional within this object. Whether every image manifest of the source, Docker or OCI, is taken alone, without the layers it refers to. It is read beside `source_type` and `source`; with `sources` it is ignored and each entry gives its own. A `packages` source ignores it.
 	SkipDockerManifestResolution *bool `json:"skip_docker_manifest_resolution,omitempty"`
+
+	// SkipOciManifestResolution Optional within this object. Accepted and without effect. `skip_docker_manifest_resolution` applies to OCI manifests too.
+	SkipOciManifestResolution *bool `json:"skip_oci_manifest_resolution,omitempty"`
 
 	// Source Optional within this object. The sources, when `source_type` is given.
 	Source *BundleSourceConfig `json:"source,omitempty"`
@@ -1741,6 +1744,9 @@ type ReceivedBundleVersionList struct {
 
 // ReleaseBundleSourceItem One release bundle version named as a source; all its files are sources.
 type ReleaseBundleSourceItem struct {
+	// Project Optional within this object. The project of the source release bundle, under the member name `jf` sends in place of `project_key`. Read when `project_key` is omitted.
+	Project *string `json:"project,omitempty"`
+
 	// ProjectKey Optional within this object. The project of the source release bundle. The default project when omitted.
 	ProjectKey *string `json:"project_key,omitempty"`
 
@@ -2927,7 +2933,7 @@ type ClientInterface interface {
 
 	// CreateBundleVersionWithBody Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2936,7 +2942,7 @@ type ClientInterface interface {
 
 	// CreateBundleVersion Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3107,14 +3113,14 @@ type ClientInterface interface {
 
 	// GetBundleVersionSignature Get the signed envelope of a version
 	//
-	// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle.
 	//
 	// Corresponds with GET /api/v2/release_bundle/signatures/{name}/{version} (the `GetBundleVersionSignature` operationId).
 	GetBundleVersionSignature(ctx context.Context, name string, version string, params *GetBundleVersionSignatureParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBundleVersionStatus Get the status of a version
 	//
-	// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle.
 	//
 	// Corresponds with GET /api/v2/release_bundle/statuses/{name}/{version} (the `GetBundleVersionStatus` operationId).
 	GetBundleVersionStatus(ctx context.Context, name string, version string, params *GetBundleVersionStatusParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3561,7 +3567,7 @@ func (c *Client) UpdateBundleVersion(ctx context.Context, params *UpdateBundleVe
 
 // CreateBundleVersionWithBody Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3580,7 +3586,7 @@ func (c *Client) CreateBundleVersionWithBody(ctx context.Context, params *Create
 
 // CreateBundleVersion Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3981,7 +3987,7 @@ func (c *Client) GetBundlesByArtifact(ctx context.Context, params *GetBundlesByA
 
 // GetBundleVersionSignature Get the signed envelope of a version
 //
-// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle.
 //
 // Corresponds with GET /api/v2/release_bundle/signatures/{name}/{version} (the `GetBundleVersionSignature` operationId).
 func (c *Client) GetBundleVersionSignature(ctx context.Context, name string, version string, params *GetBundleVersionSignatureParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3998,7 +4004,7 @@ func (c *Client) GetBundleVersionSignature(ctx context.Context, name string, ver
 
 // GetBundleVersionStatus Get the status of a version
 //
-// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle.
 //
 // Corresponds with GET /api/v2/release_bundle/statuses/{name}/{version} (the `GetBundleVersionStatus` operationId).
 func (c *Client) GetBundleVersionStatus(ctx context.Context, name string, version string, params *GetBundleVersionStatusParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8610,7 +8616,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateBundleVersionWithBodyWithResponse Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8619,7 +8625,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateBundleVersionWithResponse Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8826,7 +8832,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBundleVersionSignatureWithResponse Get the signed envelope of a version
 	//
-	// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8835,7 +8841,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBundleVersionStatusWithResponse Get the status of a version
 	//
-	// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -12913,8 +12919,6 @@ type GetBundleVersionSignatureResponse struct {
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *ErrorResponse
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -12956,11 +12960,6 @@ func (r GetBundleVersionSignatureResponse) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r GetBundleVersionSignatureResponse) GetJSON500() *ErrorResponse {
 	return r.JSON500
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetBundleVersionSignatureResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -13028,8 +13027,6 @@ type GetBundleVersionStatusResponse struct {
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *ErrorResponse
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -13071,11 +13068,6 @@ func (r GetBundleVersionStatusResponse) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r GetBundleVersionStatusResponse) GetJSON500() *ErrorResponse {
 	return r.JSON500
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetBundleVersionStatusResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -13582,7 +13574,7 @@ func (c *ClientWithResponses) UpdateBundleVersionWithResponse(ctx context.Contex
 
 // CreateBundleVersionWithBodyWithResponse Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13597,7 +13589,7 @@ func (c *ClientWithResponses) CreateBundleVersionWithBodyWithResponse(ctx contex
 
 // CreateBundleVersionWithResponse Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13942,7 +13934,7 @@ func (c *ClientWithResponses) GetBundlesByArtifactWithResponse(ctx context.Conte
 
 // GetBundleVersionSignatureWithResponse Get the signed envelope of a version
 //
-// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13957,7 +13949,7 @@ func (c *ClientWithResponses) GetBundleVersionSignatureWithResponse(ctx context.
 
 // GetBundleVersionStatusWithResponse Get the status of a version
 //
-// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -18813,13 +18805,6 @@ func ParseGetBundleVersionSignatureResponse(rsp *http.Response) (*GetBundleVersi
 		}
 		response.JSON500 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -18945,13 +18930,6 @@ func ParseGetBundleVersionStatusResponse(rsp *http.Response) (*GetBundleVersionS
 			return nil, err
 		}
 		response.JSON500 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

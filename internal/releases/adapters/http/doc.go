@@ -82,8 +82,29 @@
 //     Link.
 //   - apiError answers a kept version's direct delete while retention is
 //     enabled with 403, and retention while disabled with 405.
-//   - LifecycleAPI (lifecycle.go): no operation yet, so each answers the
-//     generated 501. Its scope gives every later handler the storing
+//   - LifecycleAPI (lifecycle.go): an operation without a handler answers
+//     the generated 501. lifecycle_signature.go serves the signature read,
+//     GetBundleVersionSignature: the bytes of a version's
+//     release-bundle.json.evd as they are stored, after Read on the bundle;
+//     404 "Path not found: <repository>/<name>/<version>/
+//     release-bundle.json.evd" without the file. Its allow answers a
+//     refusal of the authority as 401 without a user and 403 with one.
+//     lifecycle_create.go serves the create, CreateBundleVersion: the
+//     request's form is checked first (400 with the captured texts), then
+//     Read and Write on the bundle, then core/bundlev2's Service creates the
+//     version; 201 when the request waited for the copy (async=false), 200
+//     otherwise and for a dry run. The request names one source with
+//     source_type and source or several in sources, never both; a build's
+//     build_started is read in the build-info form or as epoch
+//     milliseconds, and a source bundle's project from project_key or, as
+//     jf sends it, project. A draft answers 501 until RB-05.
+//     CreateBindingError wraps the generated server's binding error
+//     handler for what is refused before a handler runs: the captured 400
+//     of malformed JSON for a body that does not decode, and 400 for a
+//     boolean query parameter that is not one. lifecycle_status.go serves the status
+//     read, GetBundleVersionStatus: the version's status and, when it has
+//     any, its messages, after Read on the bundle. Its
+//     scope gives every handler the storing
 //     repository and the project of a request: repository_key as sent,
 //     else <project>-release-bundles-v2, else release-bundles-v2; the
 //     project is the project parameter and never read out of the key.
@@ -133,5 +154,16 @@
 // (HOOK-08, #2263).
 //
 // P24: LifecycleAPI and its scope (FND-01, #2833); the Lifecycle operations
-// are specified and answer 501 until their tickets.
+// are specified and answer 501 until their tickets. RB-01 (#2839) serves
+// the signature read (TestUnitLifecycleSignature; internal/app's
+// TestAccBundleV2SignatureRead on SQLite and PostgreSQL). RB-02 (#2840)
+// serves the create from artifacts and from an AQL query and the status
+// read (TestUnitLifecycleCreateForm, TestUnitLifecycleCreateAnswers,
+// TestUnitLifecycleStatus and TestUnitLifecycleCreateBindingError; the
+// TestAccBundleV2Create suites of test/server/releases over the in-memory
+// store, SQLite and PostgreSQL). RB-03 (#2841) serves the create from
+// builds, packages and release bundles and from a list of sources
+// (TestUnitLifecycleCreateSources; the TestAccBundleV2From,
+// TestAccBundleV2SourcesMixed, TestAccBundleV2ManifestResolution and
+// TestAccBundleV2ClientBodies suites of test/server/releases).
 package releaseshttp

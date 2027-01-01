@@ -19,6 +19,9 @@ func (w *world) registerReleaseBundles(sc *godog.ScenarioContext) {
 		w.uploadSigningKey)
 	sc.Step(`^the response header "([^"]*)" is the kept value "([^"]*)"$`, w.headerIsKept)
 	sc.Step(`^the JSON field "([^"]*)" is the kept value "([^"]*)"$`, w.jsonFieldIsKept)
+	// Registered from here and not from steps_test.go, whose bytes the client
+	// recipes fingerprint: a step of these scenarios is no recipe's evidence.
+	w.registerReleaseBundlesV2(sc)
 }
 
 // uploadSigningKey generates an RSA OpenPGP pair, as tools/gpgkey does,

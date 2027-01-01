@@ -10,6 +10,7 @@ import (
 	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -43,16 +44,23 @@ type BundleQuery struct {
 // client's message. A query the timeout cancels is an error wrapping
 // context.DeadlineExceeded.
 func (b BundleQuery) Files(ctx context.Context, text string) ([]aql.Hit, error) {
+	files, _, err := b.find(ctx, text)
+	return files, err
+}
+
+// find is Files with the repositories the query was resolved against, by
+// key.
+func (b BundleQuery) find(ctx context.Context, text string) ([]aql.Hit, map[string]repo.Config, error) {
 	p, ok := kernel.FromContext(ctx)
 	if !ok || p.Anonymous {
-		return nil, fmt.Errorf("release bundle queries need an authenticated user: %w", kernel.ErrForbidden)
+		return nil, nil, fmt.Errorf("release bundle queries need an authenticated user: %w", kernel.ErrForbidden)
 	}
 	q, err := aql.Parse(text)
 	if err != nil {
-		return nil, invalid(AQLMessage(err), err)
+		return nil, nil, invalid(AQLMessage(err), err)
 	}
 	if err := bundleForm(q); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	f := AQLFind{
 		Store: b.Store, Principal: p, Authorizer: b.Authorizer,
@@ -62,9 +70,9 @@ func (b BundleQuery) Files(ctx context.Context, text string) ([]aql.Hit, error) 
 	configs, err := f.Scope(ctx, q)
 	if err != nil {
 		if errors.Is(err, aql.ErrRestricted) {
-			return nil, invalid(err.Error(), err)
+			return nil, nil, invalid(err.Error(), err)
 		}
-		return nil, err
+		return nil, nil, err
 	}
 	reads := ctx
 	if b.Timeout > 0 {
@@ -77,15 +85,15 @@ func (b BundleQuery) Files(ctx context.Context, text string) ([]aql.Hit, error) 
 		// The store's error for a cancelled statement is the driver's, which
 		// need not wrap the context's, so the deadline is read from reads.
 		if b.Timeout > 0 && errors.Is(reads.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
-			return nil, fmt.Errorf("the query exceeded its timeout of %s seconds: %w",
+			return nil, nil, fmt.Errorf("the query exceeded its timeout of %s seconds: %w",
 				strconv.FormatFloat(b.Timeout.Seconds(), 'f', -1, 64), context.DeadlineExceeded)
 		}
-		return nil, err
+		return nil, nil, err
 	}
 	if found.Trimmed {
 		// A bundle must be exactly what its query selects, so the cap that
 		// the endpoint answers with a trimmed range refuses here.
-		return nil, invalid(fmt.Sprintf("the query selects more than %d items", b.MaxResults), nil)
+		return nil, nil, invalid(fmt.Sprintf("the query selects more than %d items", b.MaxResults), nil)
 	}
 	files := slices.DeleteFunc(found.Hits, func(h aql.Hit) bool { return h.Item.Folder })
 	slices.SortFunc(files, func(x, y aql.Hit) int {
@@ -94,7 +102,7 @@ func (b BundleQuery) Files(ctx context.Context, text string) ([]aql.Hit, error) 
 			cmp.Compare(x.Item.FullPath(), y.Item.FullPath()),
 		)
 	})
-	return files, nil
+	return files, found.Configs, nil
 }
 
 // bundleForm refuses what a bundle query cannot be: another domain, an

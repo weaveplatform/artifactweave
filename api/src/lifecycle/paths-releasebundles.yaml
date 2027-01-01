@@ -290,11 +290,11 @@ components:
           type: array
         skip_docker_manifest_resolution:
           default: false
-          description: Optional within this object. Whether a Docker manifest named as a source is taken alone, without the layers it refers to.
+          description: Optional within this object. Whether every image manifest of this source, Docker or OCI, is taken alone, without the layers it refers to. A `packages` source ignores it.
           type: boolean
         skip_oci_manifest_resolution:
           default: false
-          description: Optional within this object. Whether an OCI manifest named as a source is taken alone, without the blobs it refers to.
+          description: Optional within this object. Accepted and without effect. `skip_docker_manifest_resolution` applies to OCI manifests too.
           type: boolean
         source_type:
           description: Required within this object. Which member of this entry holds the sources.
@@ -444,7 +444,11 @@ components:
           type: string
         skip_docker_manifest_resolution:
           default: false
-          description: Optional within this object. Whether a Docker manifest named as a source is taken alone, without the layers it refers to.
+          description: Optional within this object. Whether every image manifest of the source, Docker or OCI, is taken alone, without the layers it refers to. It is read beside `source_type` and `source`; with `sources` it is ignored and each entry gives its own. A `packages` source ignores it.
+          type: boolean
+        skip_oci_manifest_resolution:
+          default: false
+          description: Optional within this object. Accepted and without effect. `skip_docker_manifest_resolution` applies to OCI manifests too.
           type: boolean
         source:
           allOf:
@@ -613,6 +617,9 @@ components:
     ReleaseBundleSourceItem:
       description: One release bundle version named as a source; all its files are sources.
       properties:
+        project:
+          description: Optional within this object. The project of the source release bundle, under the member name `jf` sends in place of `project_key`. Read when `project_key` is omitted.
+          type: string
         project_key:
           description: Optional within this object. The project of the source release bundle. The default project when omitted.
           type: string
@@ -808,7 +815,7 @@ paths:
       x-since: 7.63.2
       x-tier: stub
     post:
-      description: Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+      description: Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
       operationId: createBundleVersion
       parameters:
         - description: Optional header parameter. The name of the key pair that signs. The pair `default-lifecycle-key` signs when omitted. An unknown name answers 404.
@@ -916,7 +923,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
+          description: A draft was asked for; drafts are not available yet.
       summary: Create a release bundle version
       tags:
         - management
@@ -929,7 +936,6 @@ paths:
         - query:repository_key
       x-oracle-source: https://docs.jfrog.com/governance/reference/createbundleversion.md
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/release_bundle/{name}/{version}/finalize:
     post:
       description: Signs a draft, after which it cannot change. Needs Read and Create on the release bundle. Not implemented; answers 501.
@@ -2178,7 +2184,7 @@ paths:
       x-tier: stub
   /api/v2/release_bundle/signatures/{name}/{version}:
     get:
-      description: 'Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle. Not implemented; answers 501.'
+      description: 'Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle.'
       operationId: getBundleVersionSignature
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -2246,12 +2252,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Not returned.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
       summary: Get the signed envelope of a version
       tags:
         - management
@@ -2259,10 +2259,9 @@ paths:
       x-idempotency: safe
       x-oracle-source: https://docs.jfrog.com/governance/reference/getbundleversionsignature.md
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/release_bundle/statuses/{name}/{version}:
     get:
-      description: Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.
+      description: Returns the version's status, and what its creation reported when it failed. Needs Read on the release bundle.
       operationId: getBundleVersionStatus
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -2330,12 +2329,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Not returned.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
       summary: Get the status of a version
       tags:
         - management
@@ -2343,4 +2336,3 @@ paths:
       x-idempotency: safe
       x-oracle-source: https://docs.jfrog.com/governance/reference/getbundleversionstatus.md
       x-since: 7.63.2
-      x-tier: stub

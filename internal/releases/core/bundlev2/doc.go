@@ -1,5 +1,7 @@
-// Package bundlev2 will hold immutable release bundles v2, created from
-// builds, artifacts, packages, AQL and existing bundles.
+// Package bundlev2 creates release bundle v2 versions: it resolves a
+// request's sources into files, builds and signs the version's statement,
+// records the version and copies its files into the storing repository. It
+// also verifies a signed statement.
 //
 // # Role
 //
@@ -7,14 +9,85 @@
 //
 // # Inputs
 //
-// None yet. Planned: release bundle v2 creation requests from builds,
-// artifacts, packages, AQL queries and existing bundles (plan P24, task 1).
+//   - NewStatement takes a version (core/model.Version), its files in
+//     subject order, its sources and its filters. ParseStatement takes the
+//     payload of an envelope.
+//   - Signer reads key pairs through access/api.Keys and creates the
+//     default pair, default-lifecycle-key, through access/api.KeypairEnsurer.
+//     Its InTx is the store's own probe for a transaction, which the ports
+//     cannot give.
+//   - Verify takes the bytes of an envelope and access/api.TrustedKeys.
+//   - Service takes a CreateRequest: the version's key and project, the
+//     key pair's name, a tag, the source items and the request's fail_fast,
+//     conflict resolution, dry_run and wait. It reads sources through
+//     artifacts/api.BundleSources as the caller, finds or creates the
+//     storing repository through artifacts/api.ReleaseBundleRepositories,
+//     writes through artifacts/api.BundleItems and the store, and queues the
+//     copy on the work queue. A source is named artifacts, an AQL query,
+//     runs of builds, package versions or other release bundle versions;
+//     a registry manifest among the files of any of them brings the files
+//     it links, unless a named, AQL or build source says to take it alone.
+//   - Snapshotter takes a version's key, from the work queue (Handle) or
+//     from a create that waits (Run).
 //
 // # Outputs
 //
-// None yet. Planned: immutable, signed v2 releases with snapshots and
-// collision handling, which deleting their sources cannot corrupt (plan P24,
-// task 1 and exit criteria).
+//   - Statement: the in-toto Statement v1 with the release bundle
+//     predicate, as research 47 captured it. Encode writes it compactly with
+//     its members in the captured order, so two instances write equal bytes
+//     for equal input; ParseStatement reads it back field for field.
+//     Documents lists the build-info documents its BUILDS sources name, at
+//     builds/<build repository>/<name>/<number>-<started millis>.json: the
+//     statement is the only durable list of them.
+//   - Signer.Resolve: the name of the pair that would sign, after checking
+//     that it can; it creates nothing. Signer.Prepare: the same, creating
+//     the default pair (GPG, an RSA 2048 key) on first use; it refuses a context that
+//     carries a transaction. Signer.Seal: the DSSE envelope stored as
+//     release-bundle.json.evd, one signature over the pre-authentication
+//     encoding of the statement, RSASSA-PKCS1-v1_5 with SHA-256 for an RSA
+//     pair and an ASCII-armoured detached OpenPGP signature for a GPG one;
+//     keyid is the pair's name. It reads the pair and creates none.
+//   - Refusals, as httpkit/apierror errors: 404 "Key-pair <name> not found";
+//     400 for a pair that is neither RSA nor GPG, for an expired GPG key and
+//     for a pair whose stored key does not sign. Each names the pair alone.
+//   - Verify: the key name and the statement of an envelope whose one
+//     signature the trusted key stored under its keyid made; anything else
+//     matches kernel.ErrInvalid.
+//   - Service.Resolve (resolve.go): the files of the sources and the
+//     statement's sources. A file that is missing or unreadable is 404
+//     "Release Bundle source artifact not found: <repo>:<path>", a wrong
+//     SHA-256 400 "Invalid source artifact: <repo>/<path>; mismatched
+//     checksums", and no file at all 404 "Source artifacts not found". Two
+//     files with one package type and path collide: the one deployed later
+//     is kept, or with manual resolution the request is refused with 400.
+//     With fail_fast false every refusal is collected and joined.
+//   - Service.Create (create.go): the version, STARTED with its files, its
+//     signed statement stored at release-bundle.json.evd and the copy
+//     queued, all in one transaction; COMPLETED when the request waited. A
+//     name and version that exist are 409 whatever their status. A refusal
+//     of the sources leaves a FAILED version with the refusal as its
+//     message, except on a dry run, which writes nothing. Service.Version
+//     reads one version for the status read.
+//   - Snapshotter (snapshot.go): each file copied by its SHA-256 to
+//     <name>/<version>/artifacts/<package type>/<path> with its properties,
+//     in batches under the version's lock, then the version COMPLETED. A
+//     file whose content is no longer stored fails the version and removes
+//     its folder. A run that is interrupted resumes; a copy already made is
+//     made again to the same bytes.
+//
+// # Invariants
+//
+//   - No private key, passphrase or error text of a signing library leaves
+//     Signer, in a value, an error or a log line.
+//   - Verify lets the trusted key decide the algorithm; keyid only finds
+//     the key. A trusted key of no known type verifies nothing.
+//   - The storing repository and the default key pair are made before the
+//     record's transaction opens: neither creation may join a caller's
+//     transaction. A request that is then refused leaves them behind, as
+//     the first use of either does on JFrog.
+//   - A version is COMPLETED only after every file was copied, and a file
+//     is listed in the statement exactly as it is recorded: both are
+//     written from the one resolved list.
 //
 // # References
 //
@@ -22,14 +95,49 @@
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
 //     tree".
 //   - Plan: docs/implementation/plan.md#p24-lifecycle-and-release-bundles-v2.
+//   - Research 47: docs/research/47-release-lifecycle.md, "What a version
+//     is" and "Signing"; its "Artifactweave choices" hold what was not
+//     captured.
 //   - Context map: the releases row, restated in the module root's doc.go;
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the
 //     map.
 //   - Decision 0044:
-//     docs/research/decisions/0044-modular-monolith-migration.md,
-//     "Placeholders".
+//     docs/research/decisions/0044-modular-monolith-migration.md.
+//   - Decision 0046: docs/research/decisions/0046-release-bundles-v2-and-lifecycle.md.
 //
 // # Status
 //
-// Placeholder: implemented by P24.
+// P24 RB-01 (#2839): the statement, Signer and Verify; DST-02a (#2850) is
+// the first caller of Verify. RB-02 (#2840): Service, with the sources
+// ARTIFACTS and AQL, and Snapshotter. RB-03 (#2841): the sources BUILDS,
+// PACKAGES and RELEASE_BUNDLES, several sources in one request, the files
+// a registry manifest links, and the copy of each build's document, which
+// Snapshotter reads out of the stored statement
+// (TestUnitBundleV2ResolveBuilds, TestUnitBundleV2ResolveBundles,
+// TestUnitBundleV2ResolvePackages, TestUnitBundleV2ResolveManifests and
+// TestUnitBundleV2SnapshotDocuments). Drafts are RB-05's.
+//
+// # Testing
+//
+// statement_test.go: TestUnitBundleV2StatementMatchesCapture holds the
+// encoded bytes to testdata/statement-artifacts.json, which is the example
+// of research 47 with three substitutions, and to
+// testdata/statement-builds.json; TestUnitBundleV2StatementRoundTrip and
+// TestUnitBundleV2StatementDocuments. signer_test.go, over the access
+// module's own key pairs in memory: TestUnitBundleV2SealRSAVerifies,
+// TestUnitBundleV2SealGPGVerifies, TestUnitBundleV2SealWithDefaultPair and
+// TestUnitBundleV2SealRefusals, which scans every refusal and the log for
+// key material. verify_test.go: TestUnitBundleV2VerifyEnvelope.
+// internal/app's TestAccDefaultLifecycleKeyCreatedOnce runs two concurrent
+// first uses on SQLite and PostgreSQL. create_test.go, over the module's
+// in-memory store with fakes of the artifacts ports:
+// TestUnitBundleV2CreateRecords, TestUnitBundleV2CreateOrder,
+// TestUnitBundleV2CreateFaults, which fails each store call in turn,
+// TestUnitBundleV2CreateDryRun, TestUnitBundleV2CreateNamedRepository,
+// TestUnitBundleV2Resolve and TestUnitBundleV2ResolveCollisions.
+// snapshot_test.go: TestUnitBundleV2SnapshotResumes,
+// TestUnitBundleV2SnapshotContentGone and
+// TestUnitBundleV2SnapshotFinalAttempt. The TestAccBundleV2Create suites of
+// test/server/releases run the create through the router over the
+// in-memory store, SQLite and PostgreSQL.
 package bundlev2

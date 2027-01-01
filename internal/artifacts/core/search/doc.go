@@ -113,12 +113,18 @@
 // and P9 (the upstream search, #213), as the server root's search handlers.
 // Added in P9d, which cut the logic out of the handlers into this package.
 // P15 RB-02 (#2082) moved the AQL find path here (AQLFind) and added
-// BundleQuery; the endpoint's answers did not change.
+// BundleQuery; the endpoint's answers did not change. P24 RB-02 (#2840)
+// adds BundleQuery.Sources and File (bundle_sources.go), which return each
+// file with its repository's configuration for a release bundle v2 source,
+// and CanBeSource, the repositories a named source file may come from.
+// RB-03 (#2841) adds BundleQuery.Stored, the same for a file another read
+// already found (TestUnitBundleQueryStored).
 //
 // # Testing
 //
 // TestAccUnder checks the path narrowing of the layout searches. The
-// TestUnitBundleQuery*, TestUnitAQLFind* and TestUnitReadableHits tests run
+// TestUnitBundleQuery* (TestUnitBundleQuerySources and
+// TestUnitBundleQueryFile among them), TestUnitAQLFind* and TestUnitReadableHits tests run
 // the find path and bundle queries over the in-memory store: administrator,
 // permitted, denied, patterns, folders, properties, cap, timeout, refused
 // forms, anonymous and each step's failure. TestAccBundleQueriesMatchAQL

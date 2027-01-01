@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"io"
 )
 
 // ErrNoContent is a BundleItems.Put whose SHA-256 names content the blob
@@ -65,6 +66,11 @@ type BundleItems interface {
 	// format's refusal (a repository's blackout or include and exclude
 	// patterns) is returned as the format made it.
 	Put(ctx context.Context, p BundlePut) error
+	// Open opens the content of the file at path of the repository: how the
+	// releases module reads back the signed statement it stored.
+	// kernel.ErrNotFound when the repository does not exist, and for nothing
+	// or a folder at the path.
+	Open(ctx context.Context, repository, path string) (io.ReadCloser, error)
 	// Delete removes the file at path of the repository, into the trash
 	// can when it is on. Nothing at path is not an error; a folder at path
 	// is kernel.ErrConflict.

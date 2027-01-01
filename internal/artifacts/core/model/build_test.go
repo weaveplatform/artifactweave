@@ -91,3 +91,25 @@ func TestUnitBuildRun(t *testing.T) {
 		t.Fatalf("Run() = %+v, want %+v", got, want)
 	}
 }
+
+// TestUnitBuildDocumentPathMatchesDocumentItem: artifacts/api's
+// BuildDocumentPath, which a module outside artifacts names a document by,
+// is the path DocumentItem stores it at, for names with white space, a slash
+// beside a space and each character AQL treats specially.
+func TestUnitBuildDocumentPathMatchesDocumentItem(t *testing.T) {
+	started := time.Date(2026, 12, 30, 19, 20, 0, 987_000_000, time.UTC)
+	names := []string{
+		"app", "two  words", "a\tb\nc", "a / b", "x /y", "x/ y", `a\b`, "a|b", "a*b", "a?b", "it's", "a:b", "a;b", "a%b",
+	}
+	for _, name := range names {
+		for _, number := range names {
+			_, want := Build{ProjectKey: "proj", Name: name, Number: number, Started: started}.DocumentItem()
+			if got := artapi.BuildDocumentPath(name, number, started); got != want {
+				t.Errorf("BuildDocumentPath(%q, %q) = %q, DocumentItem gives %q", name, number, got, want)
+			}
+			if want != EncodeBuildInfoSegment(name)+"/"+EncodeBuildInfoSegment(number)+"-1798658400987.json" {
+				t.Errorf("DocumentItem(%q, %q) = %q", name, number, want)
+			}
+		}
+	}
+}

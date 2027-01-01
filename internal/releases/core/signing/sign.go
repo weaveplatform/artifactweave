@@ -54,14 +54,41 @@ func fromAccess(err error) error {
 // kernel.ErrInvalid and nothing is signed; that a wrong passphrase is a 400
 // is artifactweave's own [I].
 func Sign(canonical []byte, key accessapi.BundleSigningKey, passphrase string) ([]byte, error) {
-	signer, err := unlock(key, passphrase)
+	passphrase, err := choose(key, passphrase)
+	if err != nil {
+		return nil, err
+	}
+	return SignArmoured(canonical, key.PrivateKey, passphrase)
+}
+
+// choose returns the passphrase that unlocks key for a request that sent
+// passphrase: the request's when it sent one, else the stored one. A key
+// without a private half signs nothing.
+func choose(key accessapi.BundleSigningKey, passphrase string) (string, error) {
+	if key.PrivateKey == "" {
+		return "", invalid(reasonNoPrivateKey)
+	}
+	if passphrase == "" {
+		passphrase = key.Passphrase
+	}
+	return passphrase, nil
+}
+
+// SignArmoured writes a detached, armoured OpenPGP signature over message
+// with the armoured private key privateKey, unlocked with passphrase when it
+// is encrypted. It is the signing both release bundle versions share: v1's
+// Sign chooses the passphrase first, and v2 passes a key pair's own. A key
+// that does not parse and a passphrase that does not unlock it match
+// kernel.ErrInvalid, with a fixed text.
+func SignArmoured(message []byte, privateKey, passphrase string) ([]byte, error) {
+	signer, err := unlock(privateKey, passphrase)
 	if err != nil {
 		return nil, err
 	}
 	var signature bytes.Buffer
 	// SHA-256 named rather than left to the library's default, which a
 	// later go-crypto may change under signatures edges already verify.
-	if err := openpgp.ArmoredDetachSign(&signature, signer, bytes.NewReader(canonical),
+	if err := openpgp.ArmoredDetachSign(&signature, signer, bytes.NewReader(message),
 		&packet.Config{DefaultHash: crypto.SHA256}); err != nil {
 		// The library's text names the algorithm or the hash, never the key.
 		return nil, fmt.Errorf("signing: sign the manifest: %w", err)
@@ -69,20 +96,14 @@ func Sign(canonical []byte, key accessapi.BundleSigningKey, passphrase string) (
 	return signature.Bytes(), nil
 }
 
-// unlock reads key's private half and decrypts it with the chosen
+// unlock reads the private half of an armoured key and decrypts it with
 // passphrase. The library's parse and decrypt errors are dropped rather than
 // wrapped: they are not secrets, but nothing about the key's packets helps a
 // caller, and a fixed reason is easy to keep free of key material.
-func unlock(key accessapi.BundleSigningKey, passphrase string) (*openpgp.Entity, error) {
-	if key.PrivateKey == "" {
-		return nil, invalid(reasonNoPrivateKey)
-	}
-	ring, err := openpgp.ReadArmoredKeyRing(strings.NewReader(key.PrivateKey))
+func unlock(privateKey, passphrase string) (*openpgp.Entity, error) {
+	ring, err := openpgp.ReadArmoredKeyRing(strings.NewReader(privateKey))
 	if err != nil || len(ring) == 0 || ring[0].PrivateKey == nil {
 		return nil, invalid(reasonKeyUnreadable)
-	}
-	if passphrase == "" {
-		passphrase = key.Passphrase
 	}
 	signer := ring[0]
 	if signer.PrivateKey.Encrypted {

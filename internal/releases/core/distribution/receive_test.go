@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -74,6 +75,11 @@ func (f *fakeItems) Put(ctx context.Context, p artifactsapi.BundlePut) error {
 		f.placed().Put(p.Repository+"/"+p.Path, p)
 		return nil
 	})
+}
+
+// Open is not part of receiving: nothing an edge does reads a file back.
+func (f *fakeItems) Open(context.Context, string, string) (io.ReadCloser, error) {
+	return nil, kernel.ErrNotFound
 }
 
 // Delete removes the placed file; a path in fail answers that error.
