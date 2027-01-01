@@ -14,9 +14,11 @@ import (
 )
 
 // projectSourceReaders grants what the cached-file tests read beside
-// newProjectSourceWorldOn's own grants: bob reads and fills beta's package
-// remotes, carol reads beta-npm but for each package's version 2.0.0, and
-// alice reads alpha's repositories and nothing of beta's.
+// newProjectSourceWorldOn's own grants: bob and carol read and fill beta's
+// package remotes, carol beta-npm alone and there not each package's version
+// 2.0.0, and alice reads alpha's repositories and nothing of beta's. Who may
+// not fill a remote is given none of its metadata, which is cached for each
+// caller apart.
 func projectSourceReaders(t *testing.T, st harness.Store) {
 	t.Helper()
 	for _, p := range []struct {
@@ -25,7 +27,7 @@ func projectSourceReaders(t *testing.T, st harness.Store) {
 		targets    map[string]accesstest.Target
 	}{
 		{"beta-packages", "bob", api.ActionRead | api.ActionWrite, map[string]accesstest.Target{"beta-npm": {}, "beta-maven": {}}},
-		{"beta-first-versions", "carol", api.ActionRead, map[string]accesstest.Target{"beta-npm": {Exclude: []string{"*/-/*-2.0.0.tgz"}}}},
+		{"beta-first-versions", "carol", api.ActionRead | api.ActionWrite, map[string]accesstest.Target{"beta-npm": {Exclude: []string{"*/-/*-2.0.0.tgz"}}}},
 		{"alpha-readers", "alice", api.ActionRead, map[string]accesstest.Target{"alpha-generic": {}, "alpha-npm": {}, "alpha-maven": {}}},
 	} {
 		if err := st.Permissions().Create(t.Context(), accesstest.Permission{
@@ -180,7 +182,9 @@ func (c cachedPackage) stored() []storedRead {
 		{name: "storage list", path: storage + c.folder + "?list&deep=1", status: 200, holds: c.name},
 		{name: "storage properties", path: storage + c.path() + "?properties", status: 200, holds: "held"},
 		{name: "storage statistics", path: storage + c.path() + "?stats", status: 200, holds: "downloadCount"},
-		{name: "storage last modified", path: storage + c.folder + "?lastModified", status: 200, holds: c.name},
+		{name: "storage last modified", path: storage + c.path() + "?lastModified", status: 200, holds: c.name},
+		// The answer names the newest item, which may be the folder itself.
+		{name: "storage last modified of the folder", path: storage + c.folder + "?lastModified", status: 200, holds: `"lastModified"`},
 		{name: "virtual's storage info", path: "/artifactory/api/storage/" + c.virtual() + "/" + c.path(), status: 200, holds: c.name},
 		{name: "virtual's storage list", path: "/artifactory/api/storage/" + c.virtual() + "/" + c.folder + "?list", status: 200, holds: c.name},
 
@@ -483,7 +487,10 @@ func TestAccProjectScopedRemoteForgetsARecreatedSource(t *testing.T) {
 				`{"rclass":"local","packageType":"`+c.typ+`","projectKey":"alpha"}`, 200)
 		},
 		"owning project": func(w *projectSourceWorld, c, gone cachedPackage) {
+			// The shares stay with the repository, as a detach leaves them
+			// (testProjectScopedRemoteRevoked reads through such a one).
 			w.anotherProject("alpha", c.producer())
+			w.unshare(c.producer())
 			w.drop(c, gone)
 		},
 		"reading project": func(w *projectSourceWorld, c, gone cachedPackage) {

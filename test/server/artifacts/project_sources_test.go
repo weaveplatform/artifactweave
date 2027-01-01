@@ -281,9 +281,9 @@ func TestAccProjectScopedRemoteReadsThroughTheShare(t *testing.T) {
 // read of the remote's own path is served from its warm copy: HEAD, a
 // range, a conditional request and a checksum file are refused as the GET
 // is. And the shared repository's project deleted and created again is
-// another project: its share is gone with it, and once the repository is
-// attached and shared again the copy cached under the old one is not
-// served.
+// another project. The repository keeps its shares, as when it is detached,
+// but connects no remote while it has no project. Once it is attached to the
+// new one, the copy cached under the old one is not served.
 func TestAccProjectScopedRemoteRefusesEveryReadOnceRevoked(t *testing.T) {
 	for _, backend := range []string{"sqlite", "postgres"} {
 		t.Run(backend, func(t *testing.T) { testProjectScopedRemoteRevoked(t, backend) })
@@ -337,7 +337,6 @@ func testProjectScopedRemoteRevoked(t *testing.T, backend string) {
 	w.want("POST", "/access/api/v1/projects", "admin", `{"project_key":"alpha","display_name":"Another alpha"}`, 201)
 	w.want("PUT", "/access/api/v1/projects/_/attach/repositories/alpha-generic/alpha", "admin", "", 204)
 	w.want("PUT", "/artifactory/alpha-generic/dir/file.txt", "admin", "bytes of the new project", 201)
-	w.share("alpha-generic", "READ_ONLY_PROXIED")
 	if body := w.want("GET", file, "bob", "", 200); body != "bytes of the new project" {
 		t.Fatalf("read through the new project's share: %q", body)
 	}
