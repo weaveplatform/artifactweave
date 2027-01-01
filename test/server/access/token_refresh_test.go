@@ -40,7 +40,7 @@ func checkRefreshCredentials(t *testing.T, db userStore, h http.Handler) {
 	storeUser(t, h, "ann")
 	// issuer's tokens last an hour, from the time its clock shows: two hours
 	// back, they have expired and are still within the refresh grace.
-	issuer := func(ago time.Duration) func(user string) token.Issued {
+	issuer := func(ago time.Duration) (*token.Service, func(user string) token.Issued) {
 		svc, err := token.New(t.Context(), db, token.Options{
 			KeyBits: 1024, Now: func() time.Time { return time.Now().Add(-ago) },
 		})
@@ -48,7 +48,7 @@ func checkRefreshCredentials(t *testing.T, db userStore, h http.Handler) {
 			t.Fatal(err)
 		}
 		hour := time.Hour
-		return func(user string) token.Issued {
+		return svc, func(user string) token.Issued {
 			t.Helper()
 			out, err := svc.Issue(t.Context(), token.Request{
 				Username: user, Refreshable: true, ExpiresIn: &hour, ByAdmin: true,
@@ -59,12 +59,15 @@ func checkRefreshCredentials(t *testing.T, db userStore, h http.Handler) {
 			return out
 		}
 	}
-	live, past := issuer(0), issuer(2*time.Hour)
+	_, live := issuer(0)
+	earlier, past := issuer(2 * time.Hour)
 	own, spare, admins := live("ann"), live("ann"), live("admin")
 	expired, expiredToo, expiredAdmins := past("ann"), past("ann"), past("admin")
 	revoked, legacyLive := past("ann"), live("ann")
-	mustStatus(t, do(t, h, http.MethodDelete, access+"/"+revoked.Record.ID,
-		bearerAuth(admins.AccessToken), ""), http.StatusOK, "revoke a token")
+	// Revoked while it was valid: the API finds no expired token to revoke.
+	if err := earlier.Revoke(t.Context(), revoked.Record.ID); err != nil {
+		t.Fatal(err)
+	}
 
 	// grant is the form of a refresh of tok, with accessToken beside it
 	// unless it is empty.

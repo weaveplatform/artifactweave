@@ -766,8 +766,10 @@ func TestAccTransientSelfMint(t *testing.T) {
 		`{"refreshable":true}`,
 	)
 	mustStatus(t, rec, http.StatusOK, "refreshable from a refreshable token")
-	refresh, _ := decodeObject(t, rec.Body.String())["refresh_token"].(string)
-	rec = do(t, h, http.MethodPost, access, jsonAs(nil),
+	minted := decodeObject(t, rec.Body.String())
+	refresh, _ := minted["refresh_token"].(string)
+	replaced, _ := minted["access_token"].(string)
+	rec = do(t, h, http.MethodPost, access, jsonAs(bearerAuth(replaced)),
 		`{"grant_type":"refresh_token","refresh_token":"`+refresh+`"}`)
 	mustStatus(t, rec, http.StatusOK, "refresh the user's token")
 	next, _ := decodeObject(t, rec.Body.String())["access_token"].(string)
