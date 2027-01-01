@@ -299,8 +299,11 @@ source first; Debian, RPM and Alpine do for a file the cache does not hold; CRAN
 fetch through their overlays; every other type asks the upstream once the cache lookup
 has not found the file, so a copy the cache holds, an overlay's answer and a format's own
 refusal keep their answers: a Nix remote's generic download (400), a Hugging Face Xet
-record, a Conda shard. A `-cache` key reads the cache alone (R8), and so does a path the
-format builds itself, such as Helm's `index.yaml` or RubyGems' `specs.4.8.gz`, which answers
+record, a Conda shard. Helm's `index.yaml` and RubyGems' index files other than `names` are
+read from the upstream too, as metadata that goes stale with the retrieval cache period, so
+a client given `/artifactory/<remote>` works on a cold cache, as captured on JFrog 7.184.0;
+a body that is no such index answers 502, where JFrog serves it. A `-cache` key reads the
+cache alone (R8), and so does any other path the format builds itself, which answers
 a miss without asking the upstream [I]. A cold file an offline remote lacks (R9), or one its
 upstream does not have, answers 404 as on a generic remote, with 7.161.26's download text
 and the path `DownloadServiceImpl.respondResourceNotFound` appends (#1572): an offline
