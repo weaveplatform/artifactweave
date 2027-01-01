@@ -544,6 +544,11 @@ func parseSyncKey(k string) (peer, key string, ok bool) {
 // know, and its next save of the configuration as read would be refused.
 // Members receive the derived member list instead, and the sender, which
 // owns the topology, keeps it in step with the sites.
+//
+// A repository without a project sends no environments. It has none
+// (repos.CheckEnvironments), and its missing projectKey leaves a member's
+// own project as it is, so the empty list a read gives would leave the
+// member's repository in its project without an environment.
 func Payload(c repo.Config, selfBase string) (map[string]any, error) {
 	c.GridTopologyID = ""
 	view := repo.Masked(repo.Full(c))
@@ -555,6 +560,9 @@ func Payload(c repo.Config, selfBase string) (map[string]any, error) {
 	var out map[string]any
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, fmt.Errorf("encode federated repository configuration: %w", err)
+	}
+	if c.ProjectKey == "" {
+		delete(out, "environments")
 	}
 	return out, nil
 }

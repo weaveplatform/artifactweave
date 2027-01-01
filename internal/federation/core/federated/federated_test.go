@@ -538,6 +538,40 @@ func TestUnitReceiverApply(t *testing.T) {
 	}
 }
 
+// A member whose repository is in no project, as after its project was
+// deleted there, says nothing of a project: the repository keeps the project
+// and the environments it has here. One in a project sends both.
+func TestUnitReceiverKeepsProjectOfUnassignedSender(t *testing.T) {
+	s := newStore(t)
+	here := fed("fed", bBase+"/fedb")
+	here.ProjectKey, here.Environments = "team", []string{"DEV"}
+	repos := newRepositories(here)
+	rcv := federated.Receiver{Membership: membership(s), Repositories: repos}
+	there := fed("fedb", bBase+"/fedb", selfBase+"/artifactory/fed")
+	for _, c := range []struct {
+		project            string
+		environments, want []string
+	}{
+		{"", nil, []string{"DEV"}},
+		{"team", []string{"PROD"}, []string{"PROD"}},
+	} {
+		there.ProjectKey, there.Environments = c.project, c.environments
+		there.Description = "project " + c.project
+		body, err := federated.Payload(there, "https://b.example")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := apply(rcv, t.Context(), caller(model.UseFederatedRepo), "fed", body); err != nil {
+			t.Fatal(err)
+		}
+		got := repos.values["fed"]
+		if got.Description != there.Description || got.ProjectKey != "team" || !slices.Equal(got.Environments, c.want) {
+			t.Errorf("from project %q: %q in %q with %v, want %v",
+				c.project, got.Description, got.ProjectKey, got.Environments, c.want)
+		}
+	}
+}
+
 func TestUnitReceiverRefusals(t *testing.T) {
 	s := newStore(t)
 	repos := newRepositories(repo.Config{Key: "local", Class: repo.Local, PackageType: repo.Generic})
