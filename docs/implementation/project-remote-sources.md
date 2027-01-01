@@ -227,7 +227,7 @@ repository and producer; it never presents the fetch as an administrator's read.
 | Conflicting HTTP/internal settings | Accept a URL and HTTP credentials, proxy, headers or certificate sent with an internal source and clear them in the same save (owner decision 4, #487) [I]; converting back requires `projectScopedReadUpstream: false` and a URL. |
 | Source class | Initially local or remote, matching the sharing API's documented classes. A virtual/federated source must remain an explicit #487/P19a contract question, not an accidental consequence of recursive lookup. |
 | Self-reference or cycle | Refuse before commit, including a cycle introduced by a batch update. Runtime resolution also checks the visited-incarnation chain and a bounded depth, so stale/imported graphs cannot recurse indefinitely. |
-| Consumer project change | As implemented, the connection is checked when it is made or its `upstreamRepoKey` or package type changes; a later project change, unshare or source deletion leaves the remote saved and every read of it refused with 403 until it is repaired [I]. Existing cache/grants cannot move implicitly with the key. |
+| Consumer project change | As implemented, the connection is checked when it is made or its `upstreamRepoKey` or package type changes; a later project change or the loss of its project (a detach or the project's deletion), unshare or source deletion leaves the remote saved and editable, with every read of it refused with 403 until it is repaired [I]. Existing cache/grants cannot move implicitly with the key. |
 
 P19a extends the assignment model with a repository-wide sharing mode (`Direct` or
 `ProjectAware`, on the wire the direct `READ_WRITE`/`READ_ONLY` and the proxied

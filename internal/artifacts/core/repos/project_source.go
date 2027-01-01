@@ -50,13 +50,15 @@ func Connectable(producer repo.Config, project string, t repo.PackageType, share
 //   - A remote that is not project-scoped keeps no connection, only that it
 //     once had one, and a repository of another class none of the three
 //     fields.
-//   - A project-scoped remote belongs to a project; All Projects cannot
-//     connect (share-repositories-across-multiple-projects.md).
+//   - A project-scoped remote is connected for a project; All Projects
+//     cannot connect (share-repositories-across-multiple-projects.md).
 //   - Its upstreamRepoKey must be connectable for its project
 //     (createrepository.md), checked when the connection is made or
 //     changed. A later unshare, owner change or deletion of the shared
 //     repository leaves the remote saved and its reads refused
-//     (unshare-repositories-across-projects.md).
+//     (unshare-repositories-across-projects.md), and so does a change or
+//     the loss of the remote's own project: a project is deleted, or its
+//     repository detached, whatever the repository reads.
 //   - An upstreamProjectKey that names another project than the shared
 //     repository's owner is refused; it is derived on every read and never
 //     stored (owner decision 3, #487) [I].
@@ -84,7 +86,9 @@ func (r repositories) prepareProjectSource(ctx context.Context, c *repo.Config, 
 		}
 		return nil
 	}
-	if c.ProjectKey == "" {
+	changed := stored == nil || !stored.ProjectScoped() || stored.UpstreamRepoKey != c.UpstreamRepoKey ||
+		stored.PackageType != c.PackageType
+	if changed && c.ProjectKey == "" {
 		return badRequestf("A project-scoped remote repository must belong to a project; '%s' belongs to none", c.Key)
 	}
 	if strings.EqualFold(c.UpstreamRepoKey, c.Key) {
@@ -92,13 +96,14 @@ func (r repositories) prepareProjectSource(ctx context.Context, c *repo.Config, 
 	}
 	producer, err := r.st.Repos().Get(ctx, c.UpstreamRepoKey)
 	switch {
+	case errors.Is(err, kernel.ErrNotFound) && !changed:
+		// Deleted since: the remote keeps naming it.
+		producer = repo.Config{Key: c.UpstreamRepoKey}
 	case errors.Is(err, kernel.ErrNotFound):
 		return notConnectable(c)
 	case err != nil:
 		return fmt.Errorf("read upstream repository %q: %w", c.UpstreamRepoKey, err)
 	}
-	changed := stored == nil || !stored.ProjectScoped() || stored.UpstreamRepoKey != c.UpstreamRepoKey ||
-		stored.PackageType != c.PackageType
 	if changed {
 		if err := r.checkConnectable(ctx, c, producer); err != nil {
 			return err

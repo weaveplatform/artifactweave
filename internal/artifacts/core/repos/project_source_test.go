@@ -127,6 +127,46 @@ func TestUnitProjectScopedRemoteCreateRules(t *testing.T) {
 	}
 }
 
+// TestUnitProjectScopedRemoteOutlivesWhatItConnects: a saved remote is
+// updated, which is how a project's deletion and a detach take its project
+// away and an attach gives it one, whatever has become of its project and of
+// the repository it reads. Only a new connection needs both.
+func TestUnitProjectScopedRemoteOutlivesWhatItConnects(t *testing.T) {
+	ctx := context.Background()
+	db, projects := sourceWorld(t)
+	r := NewRepositories(db, testKeys, projects)
+	if err := r.Create(ctx, scopedRemote("beta-npm", "beta", "alpha-npm", repo.NPM)); err != nil {
+		t.Fatal(err)
+	}
+	update := func(name, project string) repo.Config {
+		t.Helper()
+		c, err := db.Repos().Get(ctx, "beta-npm")
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.ProjectKey, c.Description = project, name
+		if err := r.Update(ctx, c); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got, err := db.Repos().Get(ctx, "beta-npm")
+		if err != nil || got.ProjectKey != project || got.Description != name || !got.ProjectScoped() || got.UpstreamRepoKey != "alpha-npm" {
+			t.Fatalf("%s: stored %+v, %v", name, got, err)
+		}
+		return got
+	}
+	detached := update("detached", "")
+	detached.UpstreamRepoKey = "alpha-direct"
+	badRequest(t, r.Update(ctx, detached), "must belong to a project")
+	update("attached again", "beta")
+	if err := db.Repos().Delete(ctx, "alpha-npm"); err != nil {
+		t.Fatal(err)
+	}
+	gone := update("the shared repository deleted", "beta")
+	update("detached after that", "")
+	gone.UpstreamProjectKey = "alpha"
+	badRequest(t, r.Update(ctx, gone), "is not the project of repository 'alpha-npm'")
+}
+
 // TestUnitRemoteLeavingItsProjectSourceOwesItsCache: the update that gives a
 // project-scoped remote a URL queues the emptying of its cache in its own
 // transaction, and no other update does. A remote that never was
