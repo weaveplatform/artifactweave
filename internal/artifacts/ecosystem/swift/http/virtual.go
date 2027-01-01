@@ -231,7 +231,10 @@ func (h handler) virtualArchive(w http.ResponseWriter, r *http.Request, p swiftf
 // default deployment repository, on whose path the caller needs Write, as
 // JFrog's Swift Repositories page has SwiftPM publish to the URL of a
 // virtual repository (decision 0008, R6). Without a local deployment
-// repository the answer is 7.x's 405 with Allow: GET.
+// repository the answer is 7.x's 405 with Allow: GET. The virtual
+// repository's own patterns refuse a release whose archive they reject, as
+// 7.184.0 refuses it, where the deployment repository would otherwise take a
+// release that no read through the virtual repository could deliver.
 func (h handler) virtualPublish(w http.ResponseWriter, r *http.Request, p swiftfmt.Package) {
 	v := pkgroute.RequestFrom(r).Repo
 	target, err := virtual.DeployTarget(r.Context(), h.k.DB().Repos(), v)
@@ -246,6 +249,15 @@ func (h handler) virtualPublish(w http.ResponseWriter, r *http.Request, p swiftf
 	mr, err := h.k.MemberRequest(r, target)
 	if err != nil {
 		h.k.Error(w, r, err)
+		return
+	}
+	path := p.ArchivePath()
+	if !h.k.Require(w, mr, path, api.ActionWrite) {
+		return
+	}
+	if !repo.PatternsOf(v).Accepts(path, false) {
+		h.k.Error(w, r, bad(http.StatusNotFound, "The path "+path+" is not valid in the virtual repository "+
+			v.Key+" , check the include and exclude pattern"))
 		return
 	}
 	h.localPublish(w, mr, p)

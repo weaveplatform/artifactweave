@@ -322,7 +322,7 @@ over the members' documents that `pkgroute.Collect` reads in the package handler
 | Puppet | release pages and module record, union of releases highest first, each from the first member that lists it whose patterns do not refuse its archive (R5); a release or module record no member lists from the first remote member whose upstream holds it; built on every request **[I]** (R8) |
 | Conda | `repodata.json` and its CEP-16 shards per subdir, union of files, each from the first member that lists it; a remote member's part kept for the virtual's period, local and federated members read on every request (R8); a member that answers 404 for the shard index makes the virtual's shard index answer 404 (JFrog's Conda page), the one exception to R3 |
 | Composer | `p2` metadata, union of releases, each version and its dist from the first member that lists it, kept for the virtual's period (R8); the order 7.x gives a merged list is **[I]** ([RTFACT-30366](https://jfrog.atlassian.net/browse/RTFACT-30366)) |
-| Swift | release list, union of versions; release metadata, `Package.swift` and the archive from the first member that has the release; a publish lands in the default deployment repository (R6) |
+| Swift | release list, union of versions; release metadata, `Package.swift` and the archive from the first member that has the release; a publish lands in the default deployment repository (R6), and is refused with 404 when the virtual repository's own patterns reject the archive's path, as captured on 7.184.0 |
 | NuGet | registration pages, flat-container version lists and search results |
 | Helm | `index.yaml` entries union, chart URLs rewritten; Helm and Helm OCI cannot share a virtual |
 | Go | `@v/list` union; remote Go members are only reachable this way |
