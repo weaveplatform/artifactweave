@@ -55,8 +55,8 @@ func (g *Registry) registerBlobs() {
 // signed URL when the repository's download redirect says so (decision
 // 0029). A HEAD gets the headers the GET sends, ETag and X-Checksum-* among
 // them, as 7.x sends them since RTFACT-29977, and is never redirected. Both
-// answer with the whole blob whatever Range asks for, and ignore If-Match
-// and If-Unmodified-Since (pullRequest), and name it as the Docker API does
+// ignore If-Match and If-Unmodified-Since, and a GET answers the part Range
+// asks for (pullRequest); both name the blob as the Docker API does
 // (setFileHeaders): the download keeps a Content-Disposition already set.
 func (g *Registry) getBlob(w http.ResponseWriter, r *http.Request, q Request) {
 	if err := q.Require(r, q.Name+"/", api.ActionRead); err != nil {

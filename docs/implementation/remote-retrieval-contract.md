@@ -302,7 +302,8 @@ refusal keep their answers: a Nix remote's generic download (400), a Hugging Fac
 record, a Conda shard. Helm's `index.yaml` and RubyGems' index files other than `names` are
 read from the upstream too, as metadata that goes stale with the retrieval cache period, so
 a client given `/artifactory/<remote>` works on a cold cache, as captured on JFrog 7.184.0;
-a body that is no such index answers 502, where JFrog serves it. A `-cache` key reads the
+a body that is no such index answers 502, where JFrog serves it. Such a cold index is the
+upstream's own file and holds the upstream's own URLs; the native route's is rewritten. A `-cache` key reads the
 cache alone (R8), and so does any other path the format builds itself, which answers
 a miss without asking the upstream [I]. A cold file an offline remote lacks (R9), or one its
 upstream does not have, answers 404 as on a generic remote, with 7.161.26's download text

@@ -321,17 +321,23 @@ func rangeCasesAndMismatch(sha1 string) [][]string {
 // A blob or manifest GET through the Docker API answers Range with 206 and
 // the part, or 416 past the end, as captured on JFrog 7.184.0; an If-Range
 // that names another file gets the whole. A HEAD answers 200 with the whole
-// length (#1338). Only the part that starts the file is counted, as on the
-// item route, so a split download counts once.
+// length (#1338), and a virtual repository answers as its local member. Only
+// the part that starts the file is counted, as on the item route, so a split
+// download counts once.
 func TestAccRegistryAnswersRange(t *testing.T) {
 	const layer = "a layer asked for in part"
 	body := registryManifest("range")
 	w := dockerLocalWorld(t, layer, body)
+	if err := w.db.Repos().Create(t.Context(), *repo.Defaults(&repo.Config{
+		Key: "docker-virtual", Class: repo.Virtual, PackageType: repo.Docker, Repositories: []string{"docker-local"},
+	})); err != nil {
+		t.Fatal(err)
+	}
 	sum := sumsOf(layer)
 	digest := "sha256:" + sum.sha256
 	msum := sumsOf(body)
 	mdigest := "sha256:" + msum.sha256
-	for _, key := range []string{"docker-local", "docker-redirect"} {
+	for _, key := range []string{"docker-local", "docker-redirect", "docker-virtual"} {
 		for _, base := range []string{"/v2/" + key + "/app/", "/artifactory/api/docker/" + key + "/v2/app/"} {
 			for _, c := range []struct{ path, body, sha1 string }{
 				{base + "blobs/" + digest, layer, sum.sha1},

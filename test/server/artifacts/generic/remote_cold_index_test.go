@@ -2,8 +2,10 @@ package generic_test
 
 import (
 	"net/http"
+	"strconv"
 	"testing"
 
+	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream/fakeupstream"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/gems"
 )
@@ -66,6 +68,51 @@ func TestAccRemoteColdIndexByStoragePath(t *testing.T) {
 			w.up.Set("/"+tc.path, declaring([]byte("<html>sign in</html>"), false))
 			remoteStatus(t, w.request(http.MethodGet, "/artifactory/remote/"+tc.path, "reader", ""),
 				http.StatusBadGateway)
+		})
+	}
+}
+
+// A HEAD of a cold index answers its GET's length and fills the cache as on
+// any stored remote; an offline remote misses without asking the upstream;
+// and an upstream that cannot be reached is hardFail's 500 or a 502.
+func TestAccRemoteColdIndexHeadOfflineAndHardFail(t *testing.T) {
+	const (
+		url   = "/artifactory/remote/index.yaml"
+		index = "apiVersion: v1\nentries: {}\n"
+	)
+	t.Run("head", func(t *testing.T) {
+		w := newRemoteWorld(t)
+		remoteOfType(t, w, repo.Helm, nil)
+		w.up.Set("/index.yaml", declaring([]byte(index), false))
+		head := w.request(http.MethodHead, url, "reader", "")
+		remoteStatus(t, head, http.StatusOK)
+		if head.Body.Len() != 0 || head.Header().Get("Content-Length") != strconv.Itoa(len(index)) {
+			t.Fatalf("HEAD: %d bytes, Content-Length %q", head.Body.Len(), head.Header().Get("Content-Length"))
+		}
+		get := w.request(http.MethodGet, url, "reader", "")
+		remoteStatus(t, get, http.StatusOK)
+		if get.Body.String() != index || w.up.Count(http.MethodGet, "/index.yaml") != 1 {
+			t.Fatalf("GET after the HEAD: %q, upstream %v", get.Body, w.up.Requests())
+		}
+	})
+	t.Run("offline", func(t *testing.T) {
+		w := newRemoteWorld(t)
+		remoteOfType(t, w, repo.Helm, func(c *repo.Config) { c.Offline = new(true) })
+		w.up.Set("/index.yaml", declaring([]byte(index), false))
+		for _, method := range []string{http.MethodGet, http.MethodHead} {
+			wantError(t, method, w.request(method, url, "reader", ""), http.StatusNotFound,
+				"remote: is offline, 'remote:index.yaml' is not found at 'index.yaml'.; Path: 'remote:index.yaml'")
+		}
+		if n := len(w.up.Requests()); n != 0 {
+			t.Fatal("an offline remote asked its upstream", w.up.Requests())
+		}
+	})
+	for hard, want := range map[bool]int{true: http.StatusInternalServerError, false: http.StatusBadGateway} {
+		t.Run("hardFail="+strconv.FormatBool(hard), func(t *testing.T) {
+			w := newRemoteWorld(t)
+			remoteOfType(t, w, repo.Helm, func(c *repo.Config) { c.HardFail = new(hard) })
+			w.up.Set("/index.yaml", fakeupstream.Resource{Fault: fakeupstream.Fault{DropConnection: true}})
+			remoteStatus(t, w.request(http.MethodGet, url, "reader", ""), want)
 		})
 	}
 }

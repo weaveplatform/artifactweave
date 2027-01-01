@@ -50,9 +50,9 @@ func (g *Registry) registerManifests() {
 // the media type it was pushed with. A GET goes through the download
 // redirect policy as a blob GET does (decision 0029); a HEAD is always
 // answered here, since containerd and oras resolve a tag with it and a URL
-// signed for GET refuses a HEAD. Both answer with the whole manifest
-// whatever Range asks for, and ignore If-Match and If-Unmodified-Since, as
-// a blob does (pullRequest). If-None-Match and If-Modified-Since are
+// signed for GET refuses a HEAD. A GET answers the part Range asks for, and
+// both ignore If-Match and If-Unmodified-Since, as a blob does
+// (pullRequest). If-None-Match and If-Modified-Since are
 // decided as 7.x's download decides them, before the redirect
 // (notModified).
 func (g *Registry) getManifest(w http.ResponseWriter, r *http.Request, q Request) {
