@@ -111,21 +111,32 @@ func providerSuppliers(parts []virtual.Part[[]tf.ProviderVersion[virtualProvider
 // captured answering. A download of each platform finds its own holder. An
 // upstream may leave platforms out, and the row then leaves them out too,
 // since a partial list would deny what a download serves.
-func unionPlatforms(suppliers []virtualProviderVersion) remoteProviderVersion {
-	row := suppliers[0].wire
+//
+// used are the members the row is made from. Only they are fenced before
+// delivery: one that adds nothing cannot fail the listing.
+func unionPlatforms(suppliers []virtualProviderVersion) (row remoteProviderVersion, used []virtualProviderVersion) {
+	first := suppliers[0]
+	row, used = first.wire, []virtualProviderVersion{first}
 	row.Platforms = slices.Clone(row.Platforms)
-	for _, s := range suppliers {
+	if len(row.Platforms) == 0 {
+		return row, used
+	}
+	for _, s := range suppliers[1:] {
 		if len(s.wire.Platforms) == 0 {
 			row.Platforms = s.wire.Platforms
-			return row
+			return row, []virtualProviderVersion{first, s}
 		}
+		held := len(row.Platforms)
 		for _, p := range s.wire.Platforms {
 			if !slices.Contains(row.Platforms, p) {
 				row.Platforms = append(row.Platforms, p)
 			}
 		}
+		if len(row.Platforms) > held {
+			used = append(used, s)
+		}
 	}
-	return row
+	return row, used
 }
 
 func (h handler) virtualProviderList(w http.ResponseWriter, r *http.Request, q providerOp, parts []virtual.Part[[]tf.ProviderVersion[virtualProviderVersion]]) {
@@ -143,7 +154,12 @@ func (h handler) virtualProviderList(w http.ResponseWriter, r *http.Request, q p
 		rows := []remoteProviderVersion{}
 		mirror := map[string]any{}
 		for _, v := range versions {
-			rows = append(rows, unionPlatforms(suppliers[v.Version]))
+			row, used := unionPlatforms(suppliers[v.Version])
+			if q.isMirror {
+				// A mirror's index names the version alone.
+				used = used[:1]
+			}
+			rows, suppliers[v.Version] = append(rows, row), used
 			mirror[v.Version] = struct{}{}
 		}
 		var doc any = map[string]any{"versions": rows}

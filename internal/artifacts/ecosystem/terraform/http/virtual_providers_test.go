@@ -17,7 +17,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
-
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
@@ -724,13 +723,17 @@ func TestUnitUnionPlatformsWithoutHints(t *testing.T) {
 		"first": {row("6.0", nil), row("5.0", linux)},
 		"later": {row("6.0", linux), row("5.0", nil)},
 	} {
-		got := unionPlatforms(suppliers)
+		got, _ := unionPlatforms(suppliers)
 		if len(got.Platforms) != 0 || !slices.Equal(got.Protocols, []string{"6.0"}) {
 			t.Errorf("%s: %+v", name, got)
 		}
 	}
 	both := []virtualProviderVersion{row("6.0", linux), row("5.0", linux)}
-	if got := unionPlatforms(both); !slices.Equal(got.Platforms, linux) {
-		t.Errorf("a platform both hold: %+v", got)
+	if got, used := unionPlatforms(both); !slices.Equal(got.Platforms, linux) || len(used) != 1 {
+		t.Errorf("a platform both hold: %+v from %d members", got, len(used))
+	}
+	both = append(both, row("5.0", []remotePlatform{{OS: "darwin", Arch: "arm64"}}))
+	if got, used := unionPlatforms(both); len(got.Platforms) != 2 || len(used) != 2 {
+		t.Errorf("a platform only the third holds: %+v from %d members", got, len(used))
 	}
 }

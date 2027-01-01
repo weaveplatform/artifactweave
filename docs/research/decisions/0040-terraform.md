@@ -765,7 +765,9 @@ of them all (amended 2027-01-01): captured on JFrog 7.184.0 for the registry's
 `versions` and for the mirror's version JSON. Its protocols are the first eligible
 member's **[I]**, and a member that gives no platforms leaves the row without them
 **[I]**, since the others' alone would deny what it serves. A platform two members
-hold is the first one's. Registry exact downloads select the first member with the
+hold is the first one's. A member that adds no platform to a version, and to the mirror's
+index any but the first holder of the version, is not checked again before delivery, so a
+fault of its stored copy cannot fail the answer. Registry exact downloads select the first member with the
 requested version and platform. All archive, SHA256SUMS, signature, filename and
 signing-key metadata of a platform come from that selected member. Raw mirror hash lists remain unchanged; a hashless mirror gets the
 existing computed `h1:` fallback without an invented signer.

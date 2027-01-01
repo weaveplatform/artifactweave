@@ -184,6 +184,49 @@ func TestAccVirtualProviderOnlyRetainedSourcesFenceListing(t *testing.T) {
 	}
 }
 
+// The mirror documents too are made without a member that adds nothing, so a
+// fault of its stored copy cannot fail them.
+func TestAccVirtualProviderMirrorIgnoresUnusedSourceFault(t *testing.T) {
+	for _, document := range []string{"index.json", "2.0.0.json"} {
+		t.Run(document, func(t *testing.T) {
+			f, _ := virtualProviderFixture(t)
+			f.json(
+				"/registry/providers/hashicorp/null/versions",
+				map[string]any{"versions": []remoteProviderVersion{{Version: "2.0.0", Protocols: []string{"5.0"}, Platforms: []remotePlatform{{OS: "linux", Arch: "amd64"}}}}},
+			)
+			backend := f.svc.HTTP
+			reads := 0
+			f.svc.HTTP = providerRotationBackend(func(ctx context.Context, q source.Request, p source.Permit) (source.Result, error) {
+				result, err := backend.Read(ctx, q, p)
+				if err != nil || !strings.HasSuffix(q.Resource.Path, "/versions") {
+					return result, err
+				}
+				reads++
+				previous, calls := result.Revalidate, 0
+				result.Revalidate = func(ctx context.Context) error {
+					if calls++; calls > 1 {
+						return errors.Join(format.ErrStorageFault, errors.New("late metadata storage fault"))
+					}
+					if previous != nil {
+						return previous(ctx)
+					}
+					return nil
+				}
+				return result, nil
+			})
+			host, err := url.Parse(f.up.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			response := f.get("admin", prefix+"virtual/providers/"+host.Host+"/hashicorp/null/"+document)
+			expect(t, response, 200)
+			if reads == 0 {
+				t.Fatal("the remote member was never asked")
+			}
+		})
+	}
+}
+
 func TestAccVirtualProviderManifestVisibilityKeepsMetadataConsistent(t *testing.T) {
 	for _, scope := range []string{"virtual", "provider"} {
 		t.Run(scope, func(t *testing.T) {

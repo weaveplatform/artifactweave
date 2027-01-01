@@ -4,11 +4,29 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
+
+// adds reports whether v may hold a platform that have lacks; one whose
+// upstream names no platforms may.
+func (v virtualProviderVersion) adds(have map[string]remoteMirrorArchive) bool {
+	if v.upstreamMirror {
+		for platform := range v.mirror {
+			if _, ok := have[platform]; !ok {
+				return true
+			}
+		}
+		return false
+	}
+	return len(v.wire.Platforms) == 0 || slices.ContainsFunc(v.wire.Platforms, func(p remotePlatform) bool {
+		_, ok := have[p.OS+"_"+p.Arch]
+		return !ok
+	})
+}
 
 // virtualMirrorVersion is one member's archives of a version, without the
 // platforms an earlier member already supplied (have). The platforms a later
@@ -21,6 +39,11 @@ func (h handler) virtualMirrorVersion(
 	v virtualProviderVersion,
 	have map[string]remoteMirrorArchive,
 ) (map[string]remoteMirrorArchive, []source.Result, []disclosed, error) {
+	// A member that adds no platform is not fenced, so it cannot fail the
+	// answer the earlier members give.
+	if !v.adds(have) {
+		return nil, nil, nil, missing()
+	}
 	if err := h.virtualProviderVersionFence(r, v); err != nil {
 		return nil, nil, nil, err
 	}
