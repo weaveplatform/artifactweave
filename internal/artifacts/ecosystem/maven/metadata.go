@@ -231,7 +231,8 @@ func Versions(
 
 // writePackageMetadata rebuilds package name's maven-metadata.xml files in
 // c from the package index: the artifact-level file in the package's
-// folder, each snapshot folder's, and its group's plugin metadata. Since
+// folder, each snapshot folder's, and its group's plugin metadata; under
+// deployer the first alone. Since
 // 7.10.1 Artifactory recalculates plugin metadata only for a deployed or
 // deleted plugin file (RTFACT-20623). Rebuilding it on every run stores the
 // same result, because writePluginMetadata writes only a changed file. A
@@ -267,11 +268,14 @@ func writePackageMetadata(
 	}
 	// Under deployer a snapshot folder's metadata is the client's alone:
 	// JFrog 7.184.0 was captured writing none there, after a deploy or a
-	// delete.
-	if c.SnapshotVersionBehavior != repo.Deployer {
-		if err := writeSnapshotLevel(ctx, env, c, dir, g, a, files, now); err != nil {
-			return err
-		}
+	// delete. The group's is left to KindPlugins: this run is owed by one
+	// package, which a client's write of the group's file cannot name
+	// (Settles).
+	if c.SnapshotVersionBehavior == repo.Deployer {
+		return nil
+	}
+	if err := writeSnapshotLevel(ctx, env, c, dir, g, a, files, now); err != nil {
+		return err
 	}
 	return writePluginMetadata(ctx, env, c, r, g)
 }

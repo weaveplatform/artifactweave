@@ -41,11 +41,15 @@ func TestAccMavenDeployerListsVersions(t *testing.T) {
 	list("<latest>1.2-SNAPSHOT</latest>", "<release>1.1</release>", "<version>1.0</version>")
 	wantStatus(t, w.do("GET", dir+"1.2-SNAPSHOT/maven-metadata.xml", "reader", ""), http.StatusNotFound)
 
-	// A client's own file stands until a version changes.
+	// A client's own file stands until a version changes, also when it
+	// follows a POM whose work has not run.
+	wantStatus(t, w.do("PUT", dir+"1.1.1/app-1.1.1.pom", "admin", "<project/>"), http.StatusCreated)
 	wantStatus(t, w.do("PUT", dir+"maven-metadata.xml", "admin", "<metadata/>"), http.StatusCreated)
 	if got := w.do("GET", dir+"maven-metadata.xml", "reader", "").Body.String(); got != "<metadata/>" {
 		t.Errorf("the client's metadata: %s", got)
 	}
+	wantStatus(t, w.do("DELETE", dir+"1.1.1", "admin", ""), http.StatusNoContent)
+	list("<release>1.1</release>")
 	wantStatus(t, w.do("DELETE", dir+"1.1", "admin", ""), http.StatusNoContent)
 	list("<latest>1.2-SNAPSHOT</latest>", "<release>1.0</release>")
 	wantStatus(t, w.do("GET", dir+"1.2-SNAPSHOT/maven-metadata.xml", "reader", ""), http.StatusNotFound)

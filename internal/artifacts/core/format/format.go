@@ -421,6 +421,15 @@ type Worker interface {
 	Owed(c repo.Config, cached bool, path string) []WorkRef
 }
 
+// Settler is a Worker that also keeps a client's own copy of a file it
+// derives, such as Maven's metadata under the deployer snapshot behaviour.
+type Settler interface {
+	// Settles names the work that must run before a client's file is stored
+	// at path in c. Left owed, it would replace that file although nothing
+	// changed after it.
+	Settles(c repo.Config, cached bool, path string) []WorkRef
+}
+
 // Class says what kind of content an item is, for cache expiry (P9),
 // replication (P11) and federation (P13).
 type Class int

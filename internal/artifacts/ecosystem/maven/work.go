@@ -89,6 +89,17 @@ func (Handler) Owed(c repo.Config, cached bool, p string) []format.WorkRef {
 	return append(out, format.WorkRef{Kind: KindPlugins, Key: workKey(c.Key, layout.Org(dir))})
 }
 
+// Settles names the work a client's own metadata waits for under deployer,
+// where it stands until a version next changes: work still owed for an
+// earlier change would replace it. Elsewhere the server's file replaces the
+// client's anyway.
+func (h Handler) Settles(c repo.Config, cached bool, p string) []format.WorkRef {
+	if c.SnapshotVersionBehavior != repo.Deployer || IsSnapshotMetadata(p) {
+		return nil
+	}
+	return h.Owed(c, cached, p)
+}
+
 func workKey(repoKey, name string) string { return repoKey + "/" + name }
 
 // packageOf names the package whose artifact-level metadata a folder holds:

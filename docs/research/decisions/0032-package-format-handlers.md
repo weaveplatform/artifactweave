@@ -62,6 +62,7 @@ its method; the Go interfaces are `Inspector`, `Admitter`, `Resolver`, `Annotato
 | `Reindexer` | On a JFrog reindex operation, and for maintenance | Rebuilds the format's index for a repository from the item tree | Docker (adopting `docker.Reindex`), npm, Maven, P8 |
 | `Classifier` | When asked | Says whether a path is a unique binary, metadata, or a derived item | P9 cache expiry, P11 replication, P13 federation |
 | `Work` | From the work queue, and before a download that `Owed` says waits for it | Runs the derived work the format queued, outside any transaction | Maven (#279) |
+| `Settles` | Before a deploy is stored, outside its transaction | Names the owed work that would otherwise replace the client's file | Maven, under `deployer` |
 | `Sidecars` | On a delete, copy, move or trash restore of a file | Names the sidecars that go with the file, which the item service then carries | Helm's `.prov` (#533) |
 
 `Annotated` was added after the research: Artifactory's npm metadata follows property
@@ -775,9 +776,10 @@ RTFACT-19925, RTFACT-29572 and RTFACT-24940. So:
 - Chef's records name the highest version the caller may read even when the patterns reject
   its archive, and its `latest/download` is refused rather than falling back to an older
   version [I].
-- Only Maven's version tokens skip a rejected version (R14).
+- Maven's version tokens skip a rejected version (R14), and local NuGet and Alpine lists
+  leave one out.
 
-Two formats differ, as captured on JFrog 7.184.0. A local NuGet repository leaves a version
+NuGet and Alpine differ from the rule, as captured on JFrog 7.184.0. A local NuGet repository leaves a version
 whose `.nupkg` the patterns reject out of its version list, registration, v2 feeds and
 searches. A federated repository is taken to answer as a local one, and a virtual one to merge
 what its local members then list [I]. A local or federated Alpine repository's index is built

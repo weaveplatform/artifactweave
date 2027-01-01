@@ -95,9 +95,12 @@ does without `p2` (research 27 section 1.3). Snapshot renaming, sidecar mapping 
   will not be generated when selecting the Deployer option" (`local-repositories`), but
   7.184.0 was captured deriving that level after a deploy, so `latest`, `release` and a
   version range resolve there without a client's own file. A client's file is stored and
-  stands until a version next changes. A snapshot folder's metadata is the client's alone:
-  7.184.0 writes none after a deploy or a delete. The group's plugin metadata is written by
-  the package's run [I], and a delete of a plugin POM queues it. JFrog's Evgeny Karasik
+  stands until a version next changes: the work still owed for earlier changes runs before
+  the file is stored (`format.Settler`). On another member of a federation the file arrives
+  inside the stream's transaction, where no work can run, so work that member still owes may
+  replace it there. A snapshot folder's metadata is the client's alone:
+  7.184.0 writes none after a deploy or a delete. A deploy of a POM, or a delete of a plugin's,
+  queues the group's plugin metadata [I], in a run of its own. JFrog's Evgeny Karasik
   states the delete side on [RTFACT-26651](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-26651):
   "If the file is not deleted, but only the other files (jars,etc.), the re-calculation
   should be done properly on our end", and 7.27.3 fixed that recalculation emptying the file

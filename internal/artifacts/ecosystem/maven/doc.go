@@ -81,7 +81,8 @@
 //   - maven-metadata.xml is derived from the package index through the
 //     work queue, never on the write's path, and a read of it waits for the
 //     work it is owed (Owed); under deployer the artifact level is derived
-//     as well, a client's own file stands until a version next changes, and
+//     as well, a client's own file stands until a version next changes (the
+//     work owed for earlier changes runs before it is stored, Settles), and
 //     a snapshot folder's file is the client's alone.
 //   - Snapshot renaming, checksum sidecar mapping and -SNAPSHOT resolution
 //     apply only under a layout equal to maven-2-default (IsMavenLayout).

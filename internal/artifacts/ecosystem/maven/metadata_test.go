@@ -415,7 +415,7 @@ func TestUnitDeployerMetadata(t *testing.T) {
 	w.deploy(dir+"2.0-SNAPSHOT/app-2.0-20261017.090000-1.pom", nil)
 	w.deploy(dir+"2.0-SNAPSHOT/app-2.0-20261017.090000-1.jar", nil)
 	w.deploy(dir+"2.0-SNAPSHOT/maven-metadata.xml", nil, "client snapshot")
-	if got := w.queued(); got[maven.KindMetadata] != 1 || len(got) != 1 {
+	if got := w.queued(); got[maven.KindMetadata] != 1 || got[maven.KindPlugins] != 1 || len(got) != 2 {
 		t.Fatalf("a deploy queued %v", got)
 	}
 	derived, by, _ := w.get(dir + "maven-metadata.xml")
@@ -465,6 +465,34 @@ func TestUnitDeployerMetadata(t *testing.T) {
 	// The run found no plugin, and keeps a group file it did not write.
 	if body, _, _ := w.get("com/acme/maven-metadata.xml"); body != "client plugins" {
 		t.Errorf("plugin level after the deletes: %q", body)
+	}
+}
+
+// A client's own artifact-level or group-level metadata stands under
+// deployer when it follows a POM whose work has not run: that work runs
+// before the file is stored, and the next version replaces both.
+func TestUnitDeployerMetadataAfterUnreadDeploy(t *testing.T) {
+	w := newMetaWorld(t, func(c *repo.Config) { c.SnapshotVersionBehavior = repo.Deployer })
+	const g, dir = "com.acme", "com/acme/"
+	pom := func(v string) {
+		w.deploy(dir+"foo-maven-plugin/"+v+"/foo-maven-plugin-"+v+".pom", nil,
+			pomOf(g, "foo-maven-plugin", v, "maven-plugin", "Foo"))
+	}
+	pom("1.0")
+	paths := []string{dir + "foo-maven-plugin/maven-metadata.xml", dir + "maven-metadata.xml"}
+	for _, p := range paths {
+		w.deploy(p, nil, "client")
+	}
+	for _, p := range paths {
+		if body, _, _ := w.get(p); body != "client" {
+			t.Errorf("%s: %q", p, body)
+		}
+	}
+	pom("2.0")
+	for p, want := range map[string]string{paths[0]: "<latest>2.0</latest>", paths[1]: "<prefix>foo</prefix>"} {
+		if body, it, _ := w.get(p); it.ModifiedBy != maven.Deriver || !strings.Contains(body, want) {
+			t.Errorf("%s after the next version: %q", p, body)
+		}
 	}
 }
 
