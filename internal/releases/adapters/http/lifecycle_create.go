@@ -420,8 +420,9 @@ var createBooleans = []string{"async", "fail_fast", "dry_run"}
 // before any handler of this package runs: a body that is not the JSON the
 // operation takes, and a boolean query parameter that is not one. Both get
 // the text research 47 captured or its form. A tag set whose body is not
-// that JSON gets the same text as the create's. Every other request, and a
-// body that is too large or too slow, goes to next unchanged.
+// that JSON gets the same text as the create's, and so does a delete of a
+// version, which has an async and may carry a body. Every other request,
+// and a body that is too large or too slow, goes to next unchanged.
 func CreateBindingError(next func(http.ResponseWriter, *http.Request, error)) func(http.ResponseWriter, *http.Request, error) {
 	return func(w http.ResponseWriter, r *http.Request, err error) {
 		path := strings.TrimSuffix(r.URL.Path, "/")
@@ -433,9 +434,20 @@ func CreateBindingError(next func(http.ResponseWriter, *http.Request, error)) fu
 			err = createBindingError(err)
 		case r.Method == http.MethodPut && strings.Contains(path, "/api/v2/release_bundle/records/") && strings.HasSuffix(path, "/tag"):
 			err = bodyBindingError(err)
+		case r.Method == http.MethodDelete && versionRecord(path):
+			err = createBindingError(err)
 		}
 		next(w, r, err)
 	}
+}
+
+// versionRecord reports whether path is the record of one version,
+// …/api/v2/release_bundle/records/<name>/<version>, and nothing below it:
+// the removal of a tag is a DELETE two segments further down and binds
+// nothing.
+func versionRecord(path string) bool {
+	_, rest, ok := strings.Cut(path, "/api/v2/release_bundle/records/")
+	return ok && strings.Count(rest, "/") == 1
 }
 
 // bodyBindingError is the answer for a body the generated server could not

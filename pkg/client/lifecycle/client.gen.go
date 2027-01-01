@@ -3070,7 +3070,7 @@ type ClientInterface interface {
 
 	// GetDeletedBundles List deleted versions
 	//
-	// Lists the deleted versions that can still be restored, leaving out those the caller may not read. Not implemented; answers 501.
+	// Lists the deleted versions that can still be restored, the newest deletion first, leaving out those the caller may not read.
 	//
 	// Corresponds with GET /api/v2/release_bundle/records/deleted (the `GetDeletedBundles` operationId).
 	GetDeletedBundles(ctx context.Context, params *GetDeletedBundlesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3091,7 +3091,7 @@ type ClientInterface interface {
 
 	// DeleteBundleVersionWithBody Delete a release bundle version
 	//
-	// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -3100,7 +3100,7 @@ type ClientInterface interface {
 
 	// DeleteBundleVersion Delete a release bundle version
 	//
-	// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3116,7 +3116,7 @@ type ClientInterface interface {
 
 	// RestoreBundleVersion Restore a deleted version
 	//
-	// Brings a deleted version back with its original creation time. Needs Create on the release bundle. Not implemented; answers 501.
+	// Brings a deleted version back with its original creation time, signed statement, files and properties, unassigned to any stage and without its tag. Needs Create on the release bundle.
 	//
 	// Corresponds with POST /api/v2/release_bundle/records/{name}/{version}/restore (the `RestoreBundleVersion` operationId).
 	RestoreBundleVersion(ctx context.Context, name string, version string, params *RestoreBundleVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3834,7 +3834,7 @@ func (c *Client) GetReceivedBundleVersionStatus(ctx context.Context, releaseBund
 
 // GetDeletedBundles List deleted versions
 //
-// Lists the deleted versions that can still be restored, leaving out those the caller may not read. Not implemented; answers 501.
+// Lists the deleted versions that can still be restored, the newest deletion first, leaving out those the caller may not read.
 //
 // Corresponds with GET /api/v2/release_bundle/records/deleted (the `GetDeletedBundles` operationId).
 func (c *Client) GetDeletedBundles(ctx context.Context, params *GetDeletedBundlesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3885,7 +3885,7 @@ func (c *Client) GetBundleVersionLatest(ctx context.Context, name string, params
 
 // DeleteBundleVersionWithBody Delete a release bundle version
 //
-// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3904,7 +3904,7 @@ func (c *Client) DeleteBundleVersionWithBody(ctx context.Context, name string, v
 
 // DeleteBundleVersion Delete a release bundle version
 //
-// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3940,7 +3940,7 @@ func (c *Client) GetBundleVersion(ctx context.Context, name string, version stri
 
 // RestoreBundleVersion Restore a deleted version
 //
-// Brings a deleted version back with its original creation time. Needs Create on the release bundle. Not implemented; answers 501.
+// Brings a deleted version back with its original creation time, signed statement, files and properties, unassigned to any stage and without its tag. Needs Create on the release bundle.
 //
 // Corresponds with POST /api/v2/release_bundle/records/{name}/{version}/restore (the `RestoreBundleVersion` operationId).
 func (c *Client) RestoreBundleVersion(ctx context.Context, name string, version string, params *RestoreBundleVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8787,7 +8787,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetDeletedBundlesWithResponse List deleted versions
 	//
-	// Lists the deleted versions that can still be restored, leaving out those the caller may not read. Not implemented; answers 501.
+	// Lists the deleted versions that can still be restored, the newest deletion first, leaving out those the caller may not read.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8814,7 +8814,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteBundleVersionWithBodyWithResponse Delete a release bundle version
 	//
-	// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8823,7 +8823,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteBundleVersionWithResponse Delete a release bundle version
 	//
-	// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8841,7 +8841,7 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreBundleVersionWithResponse Restore a deleted version
 	//
-	// Brings a deleted version back with its original creation time. Needs Create on the release bundle. Not implemented; answers 501.
+	// Brings a deleted version back with its original creation time, signed statement, files and properties, unassigned to any stage and without its tag. Needs Create on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -12039,8 +12039,6 @@ type GetDeletedBundlesResponse struct {
 	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -12072,11 +12070,6 @@ func (r GetDeletedBundlesResponse) GetJSON403() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetDeletedBundlesResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetDeletedBundlesResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -12340,10 +12333,10 @@ type DeleteBundleVersionResponse struct {
 	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -12372,14 +12365,14 @@ func (r DeleteBundleVersionResponse) GetJSON404() *ErrorResponse {
 	return r.JSON404
 }
 
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeleteBundleVersionResponse) GetJSON409() *ErrorResponse {
+	return r.JSON409
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r DeleteBundleVersionResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r DeleteBundleVersionResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -12548,8 +12541,6 @@ type RestoreBundleVersionResponse struct {
 	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -12591,11 +12582,6 @@ func (r RestoreBundleVersionResponse) GetJSON409() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r RestoreBundleVersionResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r RestoreBundleVersionResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -13788,7 +13774,7 @@ func (c *ClientWithResponses) GetReceivedBundleVersionStatusWithResponse(ctx con
 
 // GetDeletedBundlesWithResponse List deleted versions
 //
-// Lists the deleted versions that can still be restored, leaving out those the caller may not read. Not implemented; answers 501.
+// Lists the deleted versions that can still be restored, the newest deletion first, leaving out those the caller may not read.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13833,7 +13819,7 @@ func (c *ClientWithResponses) GetBundleVersionLatestWithResponse(ctx context.Con
 
 // DeleteBundleVersionWithBodyWithResponse Delete a release bundle version
 //
-// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13848,7 +13834,7 @@ func (c *ClientWithResponses) DeleteBundleVersionWithBodyWithResponse(ctx contex
 
 // DeleteBundleVersionWithResponse Delete a release bundle version
 //
-// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13878,7 +13864,7 @@ func (c *ClientWithResponses) GetBundleVersionWithResponse(ctx context.Context, 
 
 // RestoreBundleVersionWithResponse Restore a deleted version
 //
-// Brings a deleted version back with its original creation time. Needs Create on the release bundle. Not implemented; answers 501.
+// Brings a deleted version back with its original creation time, signed statement, files and properties, unassigned to any stage and without its tag. Needs Create on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -17703,13 +17689,6 @@ func ParseGetDeletedBundlesResponse(rsp *http.Response) (*GetDeletedBundlesRespo
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -18062,19 +18041,19 @@ func ParseDeleteBundleVersionResponse(rsp *http.Response) (*DeleteBundleVersionR
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -18320,13 +18299,6 @@ func ParseRestoreBundleVersionResponse(rsp *http.Response) (*RestoreBundleVersio
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

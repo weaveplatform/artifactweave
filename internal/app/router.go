@@ -659,10 +659,38 @@ func repositoryLifecycle(cfg RouterConfig) artifactsapi.RepositoryLifecycle {
 	if cfg.Store != nil {
 		all = append(all, configuration.RepositoryLifecycle(cfg.Store))
 	}
+	if cfg.Releases != nil {
+		// A deleted storing repository takes its release bundle v2 records
+		// with it.
+		all = append(all, cfg.Releases.RepositoryLifecycle())
+	}
 	if len(all) == 0 {
 		return nil
 	}
 	return all
+}
+
+// lateRepositoryLifecycle forwards to a consumer that is built after the
+// artifacts module, which takes its lifecycles at construction: the
+// releases module, whose ports are the artifacts module's. Until to is
+// set it does nothing, which loses nothing: no storing repository holds a
+// version before the releases module exists.
+type lateRepositoryLifecycle struct {
+	to artifactsapi.RepositoryLifecycle
+}
+
+func (l *lateRepositoryLifecycle) ResetRepository(ctx context.Context, key string) error {
+	if l.to == nil {
+		return nil
+	}
+	return l.to.ResetRepository(ctx, key) //nolint:wrapcheck // the consumer names what failed
+}
+
+func (l *lateRepositoryLifecycle) RefreshRepository(ctx context.Context, key string) error {
+	if l.to == nil {
+		return nil
+	}
+	return l.to.RefreshRepository(ctx, key) //nolint:wrapcheck // the consumer names what failed
 }
 
 // repositoryLifecycles runs each consumer's lifecycle in turn, inside the

@@ -109,6 +109,14 @@ type Deps struct {
 	// 409 (bundlev2.Service.UpdateWait): bundlev2.DefaultUpdateWait when
 	// zero, as in production. A test shortens it.
 	UpdateWait time.Duration
+	// StoragePolicies gives the trash can's retention, which is how long a
+	// deleted release bundle v2 version stays restorable. Without it
+	// deleted versions are never purged.
+	StoragePolicies artifactsapi.StoragePolicies
+	// Now is the clock a release bundle v2 deletion and its purge read;
+	// time.Now when nil, as in production. A test moves it past the
+	// retention.
+	Now func() time.Time
 	// Blobs is the blob store an export reads artifact content from and
 	// an import writes it to. ExportDir is where exports are written;
 	// ImportDir, distribution.import_dir, the only place an import reads
@@ -362,8 +370,11 @@ func (m *Module) bundles() *bundlev1.Service {
 // version (bundlev2.SnapshotKind), when the module can receive the completion of
 // received distribution jobs (distribution.ReceiveKind), and when it can
 // export and import those (bundlev1.ExportKind, bundlev1.ImportKind),
-// before the application starts the queue. It leases no work and starts
-// no goroutine.
+// before the application starts the queue. It also registers the handler
+// of a release bundle v2 delete (bundlev2.DeleteKind) and, with
+// Deps.StoragePolicies, the hourly purge of deleted versions
+// (bundlev2.PurgeKind), whose one item it queues. It leases no work and
+// starts no goroutine.
 func (m *Module) RegisterWork(queue *work.Queue) error {
 	if queue == nil || m.deps.BundleItems == nil {
 		return fmt.Errorf("release bundle storing needs a work queue and BundleItems: %w", kernel.ErrStore)
@@ -374,6 +385,9 @@ func (m *Module) RegisterWork(queue *work.Queue) error {
 	}
 	if err := queue.Handle(bundlev2.SnapshotKind, m.snapshotter().Handle); err != nil {
 		return fmt.Errorf("register release bundle v2 snapshots: %w", err)
+	}
+	if err := m.registerDeleteWork(queue); err != nil {
+		return err
 	}
 	if r := m.receiver(); r != nil {
 		if err := queue.Handle(distribution.ReceiveKind, r.Run); err != nil {

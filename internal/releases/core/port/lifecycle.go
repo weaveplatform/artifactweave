@@ -113,6 +113,10 @@ type VersionStore interface {
 	// Delete removes the version with its files, promotions and promoted
 	// files.
 	Delete(ctx context.Context, k model.VersionKey) error
+	// ForgetRepository removes every version of repository with its files,
+	// promotions and promoted files: what is left of a storing repository
+	// that is deleted. A repository without versions is no error.
+	ForgetRepository(ctx context.Context, repository string) error
 	// List returns one window of the versions q selects, in q's order, and
 	// how many q selects in all; kernel.ErrInvalid for a query Normalize
 	// refuses.
@@ -253,4 +257,11 @@ type DeletedVersionStore interface {
 	List(ctx context.Context, repository, orderBy string, asc bool, w Window) ([]model.DeletedVersion, int, error)
 	// Remove forgets the deleted version of a key.
 	Remove(ctx context.Context, k model.VersionKey) error
+	// Before returns at most limit deleted versions of any repository that
+	// were deleted at or before t, the oldest first, then by repository,
+	// name and version: what a purge takes next.
+	Before(ctx context.Context, t time.Time, limit int) ([]model.DeletedVersion, error)
+	// ForgetRepository forgets every deleted version of repository. A
+	// repository without any is no error.
+	ForgetRepository(ctx context.Context, repository string) error
 }

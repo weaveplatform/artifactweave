@@ -35,6 +35,7 @@ func runLifecycle(t *testing.T, newStore Factory) {
 			"DeleteVersionCascades":       testV2DeleteVersionCascades,
 			"DeletePromotionKeepsVersion": testV2DeletePromotionKeepsVersion,
 			"DeletedVersions":             testV2DeletedVersions,
+			"ForgetRepository":            testV2ForgetRepository,
 			"Transactions":                testV2Transactions,
 		} {
 			t.Run(name, func(t *testing.T) { test(t, newStore(t)) })
@@ -930,7 +931,10 @@ func testV2DeletedVersions(t *testing.T, s port.Store) {
 		v.CurrentStage, v.CurrentPromotion, v.ReleaseStatus = "PROD", storekit.At(i+2), model.Released
 		d := model.DeletedVersion{
 			Version: v, DeletedBy: "alice", DeletedAt: storekit.At(10 + i),
-			Files: []model.VersionFile{fxFile("generic", "b.bin", "bb", 0), fxFile("generic", "a.bin", "aa", 1)},
+			Files:              []model.VersionFile{fxFile("generic", "b.bin", "bb", 0), fxFile("generic", "a.bin", "aa", 1)},
+			ManifestProperties: []model.Property{{Key: "team", Values: []string{"core", "web"}}, {Key: "env", Values: []string{"prod"}}},
+			// One entry for each hold: content two files share is there twice.
+			Held: []string{"bb", "aa", "aa", "ee"},
 		}
 		storekit.Must(t, ds.Put(ctx, d))
 		return d.Normal()
@@ -998,9 +1002,36 @@ func testV2DeletedVersions(t *testing.T, s port.Store) {
 	_, _, err = ds.List(ctx, repo, "", false, port.Window{})
 	storekit.WantErr(t, err, kernel.ErrInvalid)
 
+	// Before: every repository's entries deleted at or before the time, the
+	// oldest first and then by key.
+	alpha := storekit.Get[model.DeletedVersion](t)(ds.Get(ctx, v2Key("alpha-release-bundles-v2", "app", "1.0")))
+	for _, tc := range []struct {
+		what  string
+		at    time.Time
+		limit int
+		want  []model.DeletedVersion
+	}{
+		{"before the first delete", storekit.At(10), 10, nil},
+		{"at a delete's own millisecond", storekit.At(12), 10, []model.DeletedVersion{a2, b0, b1}},
+		{"a limit", storekit.At(12), 2, []model.DeletedVersion{a2, b0}},
+		{"after every delete", storekit.At(30), 10, []model.DeletedVersion{a2, b0, b1, a1, alpha}},
+	} {
+		got, err := ds.Before(ctx, tc.at, tc.limit)
+		storekit.Must(t, err)
+		if len(got) != len(tc.want) {
+			t.Fatalf("Before, %s: %d entries, want %d", tc.what, len(got), len(tc.want))
+		}
+		if len(tc.want) > 0 {
+			sameV2(t, "Before, "+tc.what, tc.want, got)
+		}
+	}
+	_, err = ds.Before(ctx, storekit.At(30), 0)
+	storekit.WantErr(t, err, kernel.ErrInvalid)
+
 	// Put replaces an older entry of the key.
 	again := a1
 	again.Version.Tag, again.Files, again.DeletedBy, again.DeletedAt = "second", nil, "bob", model.Millis(storekit.At(40))
+	again.ManifestProperties, again.Held = nil, nil
 	storekit.Must(t, ds.Put(ctx, again))
 	sameV2(t, "Get after a second Put", again, storekit.Get[model.DeletedVersion](t)(ds.Get(ctx, a1.Version.Key)))
 	if _, total = list("", false, everything); total != 4 {
@@ -1016,6 +1047,84 @@ func testV2DeletedVersions(t *testing.T, s port.Store) {
 	}
 	_, err = ds.Get(ctx, v2Key(repo, "App", "1.0"))
 	storekit.WantErr(t, err, kernel.ErrNotFound)
+}
+
+// ForgetRepository removes everything of one repository, live and deleted,
+// and nothing of another; a repository that has nothing is no error.
+func testV2ForgetRepository(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	const repo, other = "release-bundles-v2", "alpha-release-bundles-v2"
+	file := fxFile("generic", "a.bin", "aa", 0)
+	target := model.PromotedFile{Repository: "generic-qa", Path: "a.bin", SHA256: "aa", PackageType: "generic", Placed: true}
+	keys := []model.VersionKey{v2Key(repo, "app", "1.0"), v2Key(repo, "base", "2.0"), v2Key(other, "app", "1.0")}
+	for i, k := range keys {
+		storekit.Must(t, s.Versions().Create(ctx, fxVersion(k, i)))
+		storekit.Must(t, s.VersionFiles().Add(ctx, k, []model.VersionFile{file}))
+		p := fxPromotion(k, "QA", 1)
+		storekit.Must(t, s.Promotions().Create(ctx, p))
+		storekit.Must(t, s.Promotions().AddFiles(ctx, k, p.Created, []model.PromotedFile{target}))
+		gone := v2Key(k.Repository, k.Name, "0.1")
+		storekit.Must(t, s.DeletedVersions().Put(ctx, model.DeletedVersion{
+			Version: fxVersion(gone, i), Files: []model.VersionFile{file}, DeletedAt: storekit.At(20 + i), Held: []string{"aa"},
+		}))
+	}
+
+	storekit.Must(t, s.Versions().ForgetRepository(ctx, repo))
+	storekit.Must(t, s.DeletedVersions().ForgetRepository(ctx, repo))
+
+	for _, k := range keys[:2] {
+		_, err := s.Versions().Get(ctx, k)
+		storekit.WantErr(t, err, kernel.ErrNotFound)
+		_, _, err = s.VersionFiles().List(ctx, k, everything)
+		storekit.WantErr(t, err, kernel.ErrNotFound)
+		_, err = s.Promotions().Get(ctx, k, storekit.At(1))
+		storekit.WantErr(t, err, kernel.ErrNotFound)
+		_, _, err = s.Promotions().Files(ctx, k, storekit.At(1), everything)
+		storekit.WantErr(t, err, kernel.ErrNotFound)
+		_, err = s.DeletedVersions().Get(ctx, v2Key(k.Repository, k.Name, "0.1"))
+		storekit.WantErr(t, err, kernel.ErrNotFound)
+	}
+	versions, total, err := s.Versions().List(ctx, port.VersionQuery{Repository: repo, Window: everything})
+	storekit.Must(t, err)
+	if len(versions) != 0 || total != 0 {
+		t.Fatalf("versions left in the repository: %v", versionKeys(versions))
+	}
+	deleted, total, err := s.DeletedVersions().List(ctx, repo, "", false, everything)
+	storekit.Must(t, err)
+	if len(deleted) != 0 || total != 0 {
+		t.Fatalf("deleted versions left in the repository: %d", total)
+	}
+	// Only the other repository's promotion still protects the target.
+	sameV2(t, "the promotions protecting the target", []string{"app/1.0@1m0s"},
+		promotionIDs(storekit.Get[[]model.Promotion](t)(s.Promotions().Protecting(ctx, "generic-qa", "a.bin"))))
+	if got := storekit.Get[[]model.VersionKey](t)(s.VersionFiles().Containing(ctx, repo, "aa", "", "")); len(got) != 0 {
+		t.Fatalf("versions of the repository still contain the file: %v", got)
+	}
+
+	// The other repository is whole.
+	kept := keys[2]
+	sameV2(t, "the other repository's version", fxVersion(kept, 2).Normal(), storekit.Get[model.Version](t)(s.Versions().Get(ctx, kept)))
+	files, _, err := s.VersionFiles().List(ctx, kept, everything)
+	storekit.Must(t, err)
+	sameV2(t, "the other repository's files", []model.VersionFile{file}, files)
+	promoted, _, err := s.Promotions().Files(ctx, kept, storekit.At(1), everything)
+	storekit.Must(t, err)
+	sameV2(t, "the other repository's promoted files", []model.PromotedFile{target}, promoted)
+	sameV2(t, "the holds of the other repository's deleted version", []string{"aa"},
+		storekit.Get[model.DeletedVersion](t)(s.DeletedVersions().Get(ctx, v2Key(other, "app", "0.1"))).Held)
+
+	// Again, and for a repository that never had anything.
+	storekit.Must(t, s.Versions().ForgetRepository(ctx, repo))
+	storekit.Must(t, s.DeletedVersions().ForgetRepository(ctx, repo))
+	storekit.Must(t, s.Versions().ForgetRepository(ctx, "none"))
+	storekit.Must(t, s.DeletedVersions().ForgetRepository(ctx, "none"))
+	// The key starts empty.
+	storekit.Must(t, s.Versions().Create(ctx, fxVersion(keys[0], 5)))
+	files, n, err := s.VersionFiles().List(ctx, keys[0], everything)
+	storekit.Must(t, err)
+	if len(files) != 0 || n != 0 {
+		t.Fatalf("a version created in a forgotten repository has files %v", files)
+	}
 }
 
 // Every v2 store joins the transaction in ctx: what a failed transaction

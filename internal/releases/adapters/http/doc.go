@@ -183,5 +183,10 @@
 // ("Reads"). RB-05 (#2843) serves the update and the finalize of a draft
 // (lifecycle_draft.go), filters on a create and the body of a create's dry
 // run (TestUnitLifecycleDraft and TestUnitLifecycleDraftForm; the suites
-// of draft_test.go in test/server/releases).
+// of draft_test.go in test/server/releases). RB-06 (#2844) serves the
+// delete of a version, the list of deleted versions and the restore
+// (lifecycle_delete.go; TestUnitLifecycleDelete and
+// TestUnitLifecycleDeleteForm; the suites of delete_test.go in
+// test/server/releases). The delete reads no body: the delete from edges
+// that a body with distribution_rules asks for is DST-03's (#2852).
 package releaseshttp

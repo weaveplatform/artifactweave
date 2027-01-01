@@ -186,6 +186,13 @@ type DeletedVersion struct {
 	Files     []VersionFile
 	DeletedBy string
 	DeletedAt time.Time
+	// ManifestProperties are the properties the version's signed statement
+	// carried in the storing repository, which no other record holds.
+	ManifestProperties []Property
+	// Held is the SHA-256 of every hold taken on the version's content, one
+	// entry for each hold, so content two files share is listed twice.
+	// Whoever removes the entry releases each.
+	Held []string
 }
 
 // VersionGroup is one bundle name of a storing repository with a summary of

@@ -160,6 +160,7 @@ func statusTable() []statusCase {
 		lifecycleStatusRows(),
 		lifecycleReadStatusRows(),
 		lifecycleDraftStatusRows(),
+		lifecycleDeleteStatusRows(),
 		partStatusRows(),
 	)
 }

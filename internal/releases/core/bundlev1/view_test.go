@@ -48,6 +48,10 @@ func (*fakeItems) Open(context.Context, string, string) (io.ReadCloser, error) {
 	return nil, kernel.ErrNotFound
 }
 
+func (*fakeItems) Properties(context.Context, string, string) (map[string][]string, error) {
+	return nil, kernel.ErrNotFound
+}
+
 func (*fakeItems) Delete(context.Context, string, string) error { return nil }
 
 func (*fakeItems) Hold(context.Context, artifactsapi.BundleContent) error { return nil }

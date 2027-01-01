@@ -182,6 +182,7 @@
       "httpsso_status_test.go",
       "keyed_test.go",
       "ldap_status_test.go",
+      "lifecycle_deletes_test.go",
       "lifecycle_drafts_test.go",
       "lifecycle_reads_test.go",
       "lifecycle_routes_test.go",
@@ -438,6 +439,7 @@
       "export_test.go",
       "keys_test.go",
       "lifecycle_create_test.go",
+      "lifecycle_delete_test.go",
       "lifecycle_draft_test.go",
       "lifecycle_read_test.go",
       "lifecycle_signature_test.go",
@@ -714,6 +716,7 @@
     "test/server/releases": [
       "annotate_test.go",
       "create_test.go",
+      "delete_test.go",
       "draft_test.go",
       "foundation_test.go",
       "read_test.go",

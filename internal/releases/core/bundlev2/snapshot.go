@@ -146,6 +146,9 @@ func (s Snapshotter) Run(ctx context.Context, k model.VersionKey) error {
 		if cur.Draft() {
 			return nil
 		}
+		if err := s.restored(ctx, cur); err != nil {
+			return err
+		}
 		cur.Status, cur.Updated = model.VersionCompleted, s.now()
 		return s.Store.Versions().Update(ctx, cur) //nolint:wrapcheck // named below
 	})
@@ -155,6 +158,36 @@ func (s Snapshotter) Run(ctx context.Context, k model.VersionKey) error {
 		return s.collected(ctx, k, gone)
 	case err != nil:
 		return fmt.Errorf("complete release bundle %s: %w", k, err)
+	}
+	return nil
+}
+
+// restored ends the keeping of a deleted version once the version v, which
+// a restore made of it, has every file in place again: the holds that kept
+// its content are released and the deleted entry is removed, in the
+// transaction that completes v. Until then the holds are what the copy
+// reads, so they must outlive it.
+//
+// An entry is v's own only when it has v's signed statement and creation
+// time: a version created anew beside a deleted one of its name and version
+// has neither, and that entry stays, restorable until the new version is
+// deleted in turn. For a version that was never deleted, and for a repeated
+// run, there is no entry and nothing is done.
+func (s Snapshotter) restored(ctx context.Context, v model.Version) error {
+	entry, err := s.Store.DeletedVersions().Get(ctx, v.Key)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return nil
+	case err != nil:
+		return fmt.Errorf("read the deleted release bundle %s: %w", v.Key, err)
+	case entry.Version.ManifestSHA256 != v.ManifestSHA256 || !entry.Version.Created.Equal(v.Created):
+		return nil
+	}
+	if err := release(ctx, s.Items, entry); err != nil {
+		return err
+	}
+	if err := s.Store.DeletedVersions().Remove(ctx, v.Key); err != nil {
+		return fmt.Errorf("forget the deleted release bundle %s: %w", v.Key, err)
 	}
 	return nil
 }
@@ -220,33 +253,41 @@ func (s Snapshotter) documents(ctx context.Context, k model.VersionKey, draft bo
 
 // statement reads back the statement the version k was signed with.
 func (s Snapshotter) statement(ctx context.Context, k model.VersionKey) (Statement, error) {
-	r, err := s.Items.Open(ctx, k.Repository, k.ManifestPath())
+	st, _, err := storedStatement(ctx, s.Items, k)
+	return st, err
+}
+
+// storedStatement reads back the statement the version k was signed with
+// and the number of bytes of the envelope that holds it, which no record
+// keeps. A version without the file is errNoStatement.
+func storedStatement(ctx context.Context, items artifactsapi.BundleItems, k model.VersionKey) (Statement, int64, error) {
+	r, err := items.Open(ctx, k.Repository, k.ManifestPath())
 	if errors.Is(err, kernel.ErrNotFound) {
-		return Statement{}, fmt.Errorf("release bundle %s: %w", k, errNoStatement)
+		return Statement{}, 0, fmt.Errorf("release bundle %s: %w", k, errNoStatement)
 	}
 	if err != nil {
-		return Statement{}, fmt.Errorf("open the statement of release bundle %s: %w", k, err)
+		return Statement{}, 0, fmt.Errorf("open the statement of release bundle %s: %w", k, err)
 	}
 	raw, err := io.ReadAll(r)
 	if cerr := r.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
-		return Statement{}, fmt.Errorf("read the statement of release bundle %s: %w", k, err)
+		return Statement{}, 0, fmt.Errorf("read the statement of release bundle %s: %w", k, err)
 	}
 	var env envelope
 	if err := json.Unmarshal(raw, &env); err != nil {
-		return Statement{}, fmt.Errorf("the stored statement of release bundle %s is no envelope: %w", k, err)
+		return Statement{}, 0, fmt.Errorf("the stored statement of release bundle %s is no envelope: %w", k, err)
 	}
 	payload, err := base64.StdEncoding.DecodeString(env.Payload)
 	if err != nil {
-		return Statement{}, fmt.Errorf("the stored statement of release bundle %s: %w", k, err)
+		return Statement{}, 0, fmt.Errorf("the stored statement of release bundle %s: %w", k, err)
 	}
 	st, err := ParseStatement(payload)
 	if err != nil {
-		return Statement{}, fmt.Errorf("the stored statement of release bundle %s: %w", k, err)
+		return Statement{}, 0, fmt.Errorf("the stored statement of release bundle %s: %w", k, err)
 	}
-	return st, nil
+	return st, int64(len(raw)), nil
 }
 
 // put copies one file with its source's properties.

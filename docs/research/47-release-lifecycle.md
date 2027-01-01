@@ -393,13 +393,38 @@ ignored).
 
 **Captured.**
 
-- `DELETE …/records/{name}/{version}?async=false` answers 204, the default 200. Again: 404
-  `Record not found, …`. Files that its promotions placed are removed.
+- `DELETE …/records/{name}/{version}?async=false` answers 204, the default 200 with an empty
+  body. Again: 404 `Record not found, …`. Files that its promotions placed are removed.
+- After a delete that did not wait, the status read answers no status and the version is
+  out of the version list: the trial showed no `DELETING` version, which JFrog documents.
+- A `FAILED` version and a draft are deleted with 204 and are not listed as deleted; a
+  restore of either is the 404 below. A draft's `release-bundle.json.draft` goes with its
+  folder.
 - A bundle created from the deleted version keeps its own copy of the files.
 - `records/deleted` lists `repository_key`, `release_bundle_name`, `release_bundle_version`,
-  `deleted_by`, `deleted_at`; `limit` 10.
-- `POST …/records/{name}/{version}/restore` answers 201 with the original `created`.
-  Creating the same version afterwards answers 409.
+  `deleted_by`, `deleted_at`; `limit` 10. An unknown `order_by` answers 400
+  ``Bad request: [`Supported values for the 'order_by' parameter include {deleted_at, name, version}`]``;
+  `limit` and `offset` are refused as on the other lists ("Reads").
+- `POST …/records/{name}/{version}/restore` answers 201 `{"repository_key", "release_bundle_name",
+  "release_bundle_version", "created"}` with the original `created`. The restored version is
+  `COMPLETED` and `PRE_RELEASE` with no `current_stage`; its `release-bundle.json.evd` is the
+  same bytes, and the properties set on that file are kept. Its tag is lost.
+- JFrog adds the property `trash.originalRepository` to the restored
+  `release-bundle.json.evd`. Artifactweave does not: its restore does not go through the
+  trash can, and the property would name a repository the file never left.
+- A restore beside a live version of the name and version answers 409
+  `Release Bundle version already exists: release-bundles-v2/<name>/<version>`, whether or
+  not a deleted one exists. With no deleted version it answers 404
+  `No deleted Release Bundle to restore: release-bundles-v2/<name>/<version>`.
+- Creating a version beside a deleted one of its name and version answers 201, and the
+  deleted one stays listed. Deleting the new version replaces the entry, and a restore
+  then brings back the newer version. Creating the same version after a restore answers
+  409.
+
+**Documented.** The deleted list takes `order_by` `deleted_at`, `name` or `version` with
+`order_asc`, and holds the versions the caller may read ("Permissions"). A restore needs
+Create on the bundle. A restored version is unassigned, and its promotions do not come
+back.
 
 ## Promotion
 
@@ -900,7 +925,7 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Limits on stages | Stages and environments are one record in the existing `environments` table, and the existing limits on environments stay. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
 | Edge on peer protocol 1.3 | v2 distribution entries need peer protocol minor 1.4. An edge on 1.3 is not a valid v2 target: its tracker site fails with a clear message. | [I] | [DST-02b](https://github.com/weaveplatform/artifactweave/issues/2851) |
 | Version delete with distribution rules | A `DELETE /lifecycle/api/v2/release_bundle/records/{name}/{version}` that carries a `distribution_rules` body removes the version from the matching edges, keeps the source's version and answers 200 (decision 80). | [I] | [DST-03](https://github.com/weaveplatform/artifactweave/issues/2852) |
-| Retention of a deleted version | A deleted version is kept for the trash can's retention period (`TrashRetentionDays`, default 14), whether or not the trash can is enabled, then purged (decision 81). | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Retention of a deleted version | A deleted version is kept for the trash can's retention period (`TrashRetentionDays`, default 14), whether or not the trash can is enabled, then purged (decision 81). A pass every hour purges what is due, so a version goes within an hour of its retention running out, and a retention of zero purges at the next pass. A purged version answers the captured 404 to a restore, and its content is collected when nothing else refers to it. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
 | Known path, method it does not take | A known `/lifecycle` path sent a method it does not take answers the 404 `404 page not found` an unknown path does ("Reads"), not 405. | [I] | [FND-01](https://github.com/weaveplatform/artifactweave/issues/2833) |
 | Project of a `repository_key` | A request's project is its `project` parameter. It is never derived from `repository_key`, since a project key may hold a hyphen; a handler that needs the repository's project reads it from the repository. | [I] | [FND-01](https://github.com/weaveplatform/artifactweave/issues/2833) |
 | Permission to promote | Promoting, rolling a promotion back and deleting one need Read and the permission to create the bundle on its storing repository; the service adds Write on each target path. JFrog's createpromotion page names a "Promote" permission that no permission target or role has, so the owner decided it (decision 79). | [I] | [FND-02](https://github.com/weaveplatform/artifactweave/issues/2834) |
@@ -957,3 +982,11 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Caller of an update or a finalize | Both need Read and Write on the bundle, as a create does, asked before anything is looked up, so the refusal is the same for a draft and for a version that does not exist. An update's sources are read as the caller: one the caller may not read answers as one that is not there. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
 | Held file against a new one with no order | When a held file and a new one of the same content were created at the same instant, the new one is kept, as among a create's own sources. A held file that came from a release bundle source has no creation time and loses to a repository's file. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
 | Draft in a dry run of a create | A dry run whose source is a draft answers the captured 400 and records nothing, as every refused dry run. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Delete of a version that is being copied or deleted | A delete of a `STARTED` or a `DELETING` version answers 409 `Release Bundle <repository>/<name>/<version> cannot be deleted in status <STATUS>`, with or without `async`. Neither status lasts: the copy ends a `STARTED` version as `COMPLETED` or `FAILED`, and the queue removes a `DELETING` one. JFrog documents no 409 for the operation. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Version during a delete that is not waited for | The version reads `DELETING`, the documented status, with its files in place, until the queue has removed it; it is listed as deleted only then. The trial's delete had finished by the next request, so its status read answered no status and the trial showed no `DELETING` version. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Form of a delete | An `async` that is not `true` or `false` answers 400 ``Bad request: [`The 'async' must be true or false`]`` and a body that is not JSON 400 `An error has occurred while attempting to parse the sent JSON`, as a create's do. A body is otherwise not acted on, and neither is `is_remote_delete_by_distribution`: until DST-03 serves the delete from edges (decision 80), a delete that carries `distribution_rules` deletes the version on this instance. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| What is kept of a deleted version | A `COMPLETED` version is kept whole: its record, its file rows, the properties of its signed statement, and a hold on the content of each file, of the statement and of each build-info document, so that garbage collection keeps the content with no file left. Only the newest deleted version of a name and version is kept, as captured; the content that only an older one held is released when it is replaced. A `COMPLETED` version whose signed statement is no longer in its folder is deleted without being kept, since nothing could be restored from it. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Caller of the deleted list | The list needs a signed-in user and answers the deleted versions that user may read, as documented, with `total` counting those alone. A user who may read none gets an empty list and not 403, although the reference lists 403 for the operation. A parameter's form is checked before the caller. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Caller of a delete and of a restore | Delete, and Create for a restore, are asked on the bundle before anything is looked up, and again inside the transaction, so a caller without the permission is refused with 403 for a version that is there and for one that is not alike. Both also need Read, as every operation on a bundle does. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Restore that is interrupted | A restore records the version `STARTED`, puts its statement and documents back, copies its files as a create does and answers when the version is `COMPLETED`. The deleted version and its holds go in the transaction that completes it. If the request ends before that, the queue finishes the copy, and until then the version reads `STARTED` and is still listed as deleted. Content that was lost all the same fails the version as it fails a create. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Deleted storing repository | Deleting a storing repository forgets, in the same transaction, its versions with their files, promotions and promoted-file rows and its deleted versions, whose holds are released. A file one of its promotions placed in another repository stays there, unprotected (ruling R38). A storing repository made again under the key starts empty. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |

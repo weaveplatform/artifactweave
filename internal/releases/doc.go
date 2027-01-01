@@ -110,7 +110,16 @@
 // manifest links. RB-04 (#2842): the reads, lists and tags of versions, and
 // bind_manifest_annotations.go, which lets the artifacts module ask whether
 // a caller may set properties on a version's signed statement
-// (TestUnitManifestAnnotationsBinding).
+// (TestUnitManifestAnnotationsBinding). RB-06 (#2844): the delete of a
+// version, the list of deleted versions and the restore, with two work
+// kinds that bind_bundles_v2_delete.go registers:
+// releases.delete-bundle-v2, the delete a request did not wait for, and
+// releases.purge-deleted-bundles-v2, hourly, which forgets the deleted
+// versions older than the trash can's retention (Deps.StoragePolicies; it
+// is registered only with that port). RepositoryLifecycle is the module's
+// artifacts/api.RepositoryLifecycle: a storing repository that is deleted
+// takes its versions and deleted versions with it
+// (TestUnitBundlesV2DeleteBinding).
 //
 // P37 CLONE-01 (#2395): PrepareClone fails every source job that was not final
 // with GeneralCloned, "Instance was cloned" [I], through Distributor.Received

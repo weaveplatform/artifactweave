@@ -1,0 +1,138 @@
+package app
+
+import (
+	"log/slog"
+	"net/http"
+	"testing"
+
+	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
+)
+
+const (
+	bundleV2Delete      = "DELETE " + bundleV2Records + "/{name}/{version}"
+	bundleV2Restore     = "POST " + bundleV2Records + "/{name}/{version}/restore"
+	bundleV2Deleted     = "GET " + bundleV2Records + "/deleted"
+	bundleV2DeletedPath = bundleV2Records + "/deleted"
+)
+
+// lifecycleDeleteStatusRows: the delete, the deleted list and the restore
+// (RB-06). The fixture stores no release bundle v2 version, so the
+// administrator's delete is the 404 of a version that is not recorded and
+// the restore the 404 of nothing to restore. Delete, and Create for a
+// restore, are asked before anything is looked up, so the user is refused
+// for any name. The deleted list needs a user and narrows to what that user
+// may read, so it refuses nobody who is signed in; a parameter's form is
+// checked before that.
+func lifecycleDeleteStatusRows() []statusCase {
+	const (
+		record  = bundleV2Records + "/st-app/1.0.0"
+		restore = record + "/restore"
+	)
+	return []statusCase{
+		{bundleV2Delete, record, "admin", "", 404},
+		{bundleV2Delete, record + "?async=false", "admin", "", 404},
+		{bundleV2Delete, record + "?async=perhaps", "admin", "", 400},
+		{bundleV2Delete, record, "user", "", 403},
+		{bundleV2Delete, record, "", "", 401},
+		{bundleV2Delete, record, "anonymous", "", 401},
+		{bundleV2Deleted, bundleV2DeletedPath, "admin", "", 200},
+		{bundleV2Deleted, bundleV2DeletedPath + "?order_by=size", "user", "", 400},
+		{bundleV2Deleted, bundleV2DeletedPath + "?limit=0", "admin", "", 400},
+		{bundleV2Deleted, bundleV2DeletedPath, "user", "", 200},
+		{bundleV2Deleted, bundleV2DeletedPath, "", "", 401},
+		{bundleV2Deleted, bundleV2DeletedPath, "anonymous", "", 401},
+		{bundleV2Restore, restore, "admin", "", 404},
+		{bundleV2Restore, restore, "user", "", 403},
+		{bundleV2Restore, restore, "", "", 401},
+		{bundleV2Restore, restore, "anonymous", "", 401},
+	}
+}
+
+// lifecycleDeleteMatrixRows: a delete needs Delete on the bundle and a
+// restore Read and Write, as a create does, in the release bundle section
+// of the permissions, where no principal of the matrix holds anything, so
+// the rule is the administrators' (lifecycleMatrixRows). The deleted list
+// answers every signed-in caller with the entries that caller may read.
+// TestAccBundleV2DeleteRights has the holders of each.
+func lifecycleDeleteMatrixRows() []matrixRow {
+	return []matrixRow{
+		row(bundleV2Delete, bundleV2Records+"/m-{p}/1", "", administrators, http.StatusNotFound),
+		row(bundleV2Deleted, bundleV2DeletedPath, "", signedIn, http.StatusOK),
+		row(bundleV2Restore, bundleV2Records+"/m-{p}/1/restore", "", administrators, http.StatusNotFound),
+	}
+}
+
+// TestAccBundleV2StoringRepositoryDeletedInApp: in an application built as
+// serve builds it, deleting a storing repository through the artifacts
+// module leaves no version and no deleted version of it. The artifacts
+// module is built before the releases module and takes its lifecycles
+// then, so this is the forwarding that modules.go sets afterwards; a
+// forwarder that was never set does nothing.
+func TestAccBundleV2StoringRepositoryDeletedInApp(t *testing.T) {
+	for _, backend := range []string{"sqlite", "postgres"} {
+		t.Run(backend, func(t *testing.T) {
+			const password = "rb-v2-password"
+			rt, h := releaseSigningRuntime(t, backend, password, slog.New(slog.DiscardHandler))
+			ctx := t.Context()
+			admin := basic("admin", password)
+			adminJSON := map[string]string{"Authorization": admin["Authorization"], "Content-Type": "application/json"}
+			wantStatus(t, do(t, h, http.MethodPut, "/artifactory/api/repositories/rb6-local", adminJSON,
+				`{"rclass":"local","packageType":"generic"}`), http.StatusOK)
+			wantStatus(t, do(t, h, http.MethodPut, "/artifactory/rb6-local/app/a.txt", admin, "alpha"), http.StatusCreated)
+			for _, version := range []string{"0.9.0", "1.0.0"} {
+				wantStatus(t, do(t, h, http.MethodPost, bundleV2CreatePath+"?async=false", adminJSON,
+					`{"release_bundle_name":"app","release_bundle_version":"`+version+`","source_type":"artifacts",`+
+						`"source":{"artifacts":[{"path":"rb6-local/app/a.txt"}]}}`), http.StatusCreated)
+			}
+			wantStatus(t, do(t, h, http.MethodDelete, bundleV2Records+"/app/0.9.0?async=false", admin, ""), http.StatusNoContent)
+			live := model.VersionKey{Repository: model.DefaultRepository, Name: "app", Version: "1.0.0"}
+			if _, err := rt.Store.Versions().Get(ctx, live); err != nil {
+				t.Fatalf("the version before the repository is deleted: %v", err)
+			}
+			kept := func() (versions, deleted int) {
+				t.Helper()
+				_, versions, err := rt.Store.Versions().List(ctx, port.VersionQuery{
+					Repository: model.DefaultRepository, Window: port.Window{Limit: 10},
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, deleted, err = rt.Store.DeletedVersions().List(ctx, model.DefaultRepository, "", false, port.Window{Limit: 10})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return versions, deleted
+			}
+			if versions, deleted := kept(); versions != 1 || deleted != 1 {
+				t.Fatalf("before the repository is deleted it has %d versions and %d deleted ones", versions, deleted)
+			}
+
+			unset := &lateRepositoryLifecycle{}
+			if err := unset.ResetRepository(ctx, model.DefaultRepository); err != nil {
+				t.Fatal(err)
+			}
+			if err := unset.RefreshRepository(ctx, model.DefaultRepository); err != nil {
+				t.Fatal(err)
+			}
+			if versions, deleted := kept(); versions != 1 || deleted != 1 {
+				t.Fatalf("a forwarder that was never set left %d versions and %d deleted ones", versions, deleted)
+			}
+			set := &lateRepositoryLifecycle{to: rt.modules.releases.RepositoryLifecycle()}
+			if err := set.RefreshRepository(ctx, model.DefaultRepository); err != nil {
+				t.Fatal(err)
+			}
+			if versions, deleted := kept(); versions != 1 || deleted != 1 {
+				t.Fatalf("a refresh left %d versions and %d deleted ones", versions, deleted)
+			}
+
+			if _, found, err := rt.modules.artifacts.API().Repositories.Remove(ctx, model.DefaultRepository, "admin"); err != nil || !found {
+				t.Fatalf("delete the storing repository: %v, %v", found, err)
+			}
+			if versions, deleted := kept(); versions != 0 || deleted != 0 {
+				t.Fatalf("the deleted repository left %d versions and %d deleted ones", versions, deleted)
+			}
+			wantStatus(t, do(t, h, http.MethodGet, bundleV2StatusPath+"/app/1.0.0", admin, ""), http.StatusNotFound)
+		})
+	}
+}

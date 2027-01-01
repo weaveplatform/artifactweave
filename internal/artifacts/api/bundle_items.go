@@ -71,6 +71,13 @@ type BundleItems interface {
 	// kernel.ErrNotFound when the repository does not exist, and for nothing
 	// or a folder at the path.
 	Open(ctx context.Context, repository, path string) (io.ReadCloser, error)
+	// Properties returns every property of the file at path of the
+	// repository, none as an empty map: how the releases module keeps the
+	// properties of a version's signed statement across a delete and a
+	// restore, since no record of its own holds them. kernel.ErrNotFound
+	// when the repository does not exist, and for nothing or a folder at
+	// the path.
+	Properties(ctx context.Context, repository, path string) (map[string][]string, error)
 	// Delete removes the file at path of the repository, into the trash
 	// can when it is on. Nothing at path is not an error; a folder at path
 	// is kernel.ErrConflict.

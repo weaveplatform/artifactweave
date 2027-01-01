@@ -1470,17 +1470,33 @@ func apiReviewPersistence(path string) (string, string, []string) {
 			"internal/app/release_bundle_signing_test.go: TestAccReleaseBundleSigningOverStores",
 		}
 	}
-	// Only the reads and the tag: create, status, signature, drafts, delete
-	// and restore under the same prefix keep their own family.
+	// The deleted list and the restore. The list is named apart from the
+	// reads because it pages over another table.
+	if rest, ok := strings.CutPrefix(path, "/lifecycle/api/v2/release_bundle/records/"); ok &&
+		(rest == "deleted" || strings.HasSuffix(rest, "/restore")) {
+		return "release-bundle-v2-deleted", "deleted list: one storing repository's deleted versions read in order in store windows of 500, the caller's permissions then deciding the window and the total; restore: one transaction that rechecks the caller, locks the key and records the version, then its files put back a transaction at a time as a create's copy does, the deleted version and its holds going in the transaction that completes it", []string{
+			"internal/releases/adapters/http/lifecycle_delete.go",
+			"internal/releases/core/bundlev2/delete.go",
+			"internal/releases/core/bundlev2/snapshot.go",
+			"internal/releases/adapters/sql/lifecycle.go",
+			"internal/releases/adapters/storetest/lifecycle.go",
+			"test/server/releases/delete_test.go",
+		}
+	}
+	// Only the reads, the tag and the delete of one version, which shares
+	// the record's path: create, status, signature and drafts under the
+	// same prefix keep their own family.
 	if rest, ok := strings.CutPrefix(path, "/lifecycle/api/v2/release_bundle/"); ok &&
 		!strings.HasPrefix(rest, "records/deleted") && !strings.HasSuffix(rest, "/restore") &&
 		(strings.HasPrefix(rest, "records/") || strings.HasPrefix(rest, "existence/") ||
 			rest == "names" || rest == "groups" || rest == "search-by-artifact") {
-		return "release-bundle-v2-reads", "version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version", []string{
+		return "release-bundle-v2-reads", "version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own", []string{
 			"internal/releases/adapters/http/lifecycle_read.go",
 			"internal/releases/adapters/http/lifecycle_list.go",
 			"internal/releases/adapters/http/lifecycle_tag.go",
+			"internal/releases/adapters/http/lifecycle_delete.go",
 			"internal/releases/core/bundlev2/read.go",
+			"internal/releases/core/bundlev2/delete.go",
 			"internal/releases/adapters/sql/lifecycle.go",
 			"internal/releases/adapters/storetest/lifecycle.go",
 		}

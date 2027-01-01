@@ -41,7 +41,7 @@ func (m *Module) bundlesV2() *bundlev2.Service {
 	svc := &bundlev2.Service{
 		Store: d.Store, Authority: m.authority(), Signer: m.signer(),
 		Sources: d.BundleSources, Items: d.BundleItems, Storing: d.BundleRepositories,
-		Work: d.Work, Snapshot: m.snapshotter(), InstanceID: d.InstanceID,
+		Work: d.Work, Snapshot: m.snapshotter(), Deleter: m.deleter(), InstanceID: d.InstanceID,
 		UpdateWait: d.UpdateWait,
 	}
 	// Set only when present: a nil Repositories in the interface field

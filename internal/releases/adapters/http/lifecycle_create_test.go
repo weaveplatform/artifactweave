@@ -3,10 +3,13 @@ package releaseshttp
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -45,17 +48,52 @@ type bundlePorts struct {
 	// more is the SHA-256 of each further source file, by
 	// "<repository>/<path>".
 	more map[string]string
+	// stored is every content that was put with its bytes, by SHA-256: a
+	// later put by that SHA-256 reads back the same bytes, as the blob
+	// store gives them. held counts the holds on each SHA-256.
+	stored map[string][]byte
+	held   map[string]int
 }
 
 func (p *bundlePorts) Put(_ context.Context, in artifactsapi.BundlePut) error {
 	p.put = append(p.put, in.Repository+"/"+in.Path)
+	if p.content == nil {
+		p.content, p.stored = map[string][]byte{}, map[string][]byte{}
+	}
 	if in.Content != nil {
-		if p.content == nil {
-			p.content = map[string][]byte{}
-		}
+		sum := sha256.Sum256(in.Content)
+		p.stored[hex.EncodeToString(sum[:])] = in.Content
 		p.content[in.Repository+"/"+in.Path] = in.Content
+	} else if kept, ok := p.stored[in.SHA256]; ok {
+		p.content[in.Repository+"/"+in.Path] = kept
 	}
 	return nil
+}
+
+// DeleteFolder removes what was put with its bytes below the folder.
+func (p *bundlePorts) DeleteFolder(_ context.Context, repository, path string) error {
+	maps.DeleteFunc(p.content, func(key string, _ []byte) bool { return strings.HasPrefix(key, repository+"/"+path+"/") })
+	return nil
+}
+
+func (p *bundlePorts) Hold(_ context.Context, c artifactsapi.BundleContent) error {
+	if p.held == nil {
+		p.held = map[string]int{}
+	}
+	p.held[c.SHA256]++
+	return nil
+}
+
+func (p *bundlePorts) Release(_ context.Context, sha256 string) error {
+	if p.held[sha256]--; p.held[sha256] == 0 {
+		delete(p.held, sha256)
+	}
+	return nil
+}
+
+// Properties knows no property of any file.
+func (p *bundlePorts) Properties(context.Context, string, string) (map[string][]string, error) {
+	return map[string][]string{}, nil
 }
 
 func (p *bundlePorts) Open(_ context.Context, repository, path string) (io.ReadCloser, error) {
@@ -134,13 +172,15 @@ func newBundles(t *testing.T) (LifecycleAPI, port.Store, *bundlePorts) {
 			return &accessapitest.Decider{Admin: true}, nil
 		}},
 	}
+	now := func() time.Time { return time.Date(2026, 12, 30, 19, 24, 33, 91_000_000, time.UTC) }
 	return LifecycleAPI{Authority: current, Bundles: &bundlev2.Service{
 		Store: store, Authority: current,
 		Signer:  bundlev2.Signer{Keys: access.Keys, Ensurer: access.KeypairEnsurer},
 		Sources: ports, Items: ports, Storing: ports, Work: ports,
 		Snapshot:   bundlev2.Snapshotter{Store: store, Items: ports},
+		Deleter:    bundlev2.Deleter{Store: store, Items: ports, Work: ports, Now: now},
 		InstanceID: "jfrt@unit",
-		Now:        func() time.Time { return time.Date(2026, 12, 30, 19, 24, 33, 91_000_000, time.UTC) },
+		Now:        now,
 	}}, store, ports
 }
 

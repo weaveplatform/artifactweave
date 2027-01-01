@@ -1,7 +1,8 @@
 // Package bundlev2 creates release bundle v2 versions: it resolves a
 // request's sources into files, builds and signs the version's statement,
 // records the version and copies its files into the storing repository. It
-// also verifies a signed statement.
+// also verifies a signed statement, and deletes, keeps, restores and purges
+// versions.
 //
 // # Role
 //
@@ -29,6 +30,9 @@
 //     it links, unless a named, AQL or build source says to take it alone.
 //   - Snapshotter takes a version's key, from the work queue (Handle) or
 //     from a create that waits (Run).
+//   - Deleter takes a version's key and who deletes it, from a request that
+//     waits or a cleanup policy (Delete) or from the work queue (Run).
+//     Purger reads the retention through artifacts/api.StoragePolicies.
 //
 // # Outputs
 //
@@ -91,6 +95,27 @@
 //     file whose content is no longer stored fails the version and removes
 //     its folder. A run that is interrupted resumes; a copy already made is
 //     made again to the same bytes.
+//   - Deleter (delete.go): a version's folder, record, files and
+//     promotions removed in one transaction. A version that was COMPLETED
+//     is kept as a core/model.DeletedVersion first, with a hold
+//     (artifacts/api.BundleItems.Hold) on the content of each file, of its
+//     signed statement and of each build-info document, so that garbage
+//     collection keeps it with no file left; a FAILED version and a draft
+//     are removed outright. A delete that is not waited for marks the
+//     version DELETING and queues DeleteKind. A version that is STARTED or
+//     DELETING is refused with 409.
+//   - Service.Restore (delete.go): the deleted version recorded again with
+//     the signed statement it had, byte for byte and with that file's
+//     properties, its files and its documents, each put by the SHA-256 its
+//     hold kept; unassigned and without its tag. Snapshotter completes it
+//     and, in that transaction, releases the holds and removes the deleted
+//     entry. A live version of the key is 409 and no deleted one 404 "No
+//     deleted Release Bundle to restore: <repository>/<name>/<version>".
+//     Service.Deleted lists the deleted versions the caller may read.
+//   - Purger (purge.go): each deleted version older than the retention
+//     forgotten and its holds released, a transaction for each.
+//     ForgetRepository does the same at once for every deleted version of a
+//     storing repository that is deleted, and drops its versions.
 //
 // # Invariants
 //
@@ -107,6 +132,10 @@
 //   - A version is COMPLETED only after every file was copied, and a file
 //     is listed in the statement exactly as it is recorded: both are
 //     written from the one resolved list.
+//   - A deleted version's holds and its entry are written, replaced and
+//     removed together, in one transaction: a hold without an entry would
+//     never be released, and an entry without its holds could not be
+//     restored. A key has at most one deleted version, the newest.
 //
 // # References
 //
@@ -139,7 +168,10 @@
 // narrowed to what the caller may read (TestUnitBundleV2Reads,
 // TestUnitBundleV2Project, TestUnitBundleV2SetTag and
 // TestUnitBundleV2ReadFaults). RB-05 (#2843): drafts, their update and
-// finalize, filters, and Preview.
+// finalize, filters, and Preview. RB-06 (#2844): Deleter, Service.Restore,
+// Service.Deleted, Purger and ForgetRepository. PromotionRemover is the
+// hook PRO-02 (#2846) binds to remove what a version's promotions placed;
+// until then Deleter.Promotions is nil.
 //
 // # Testing
 //
@@ -168,7 +200,13 @@
 // TestUnitBundleV2UpdateWait, TestUnitBundleV2Finalize,
 // TestUnitBundleV2FinalizeFaults and TestUnitBundleV2SnapshotDraft; the
 // draft suites of test/server/releases run the three operations through
-// the router. The TestAccBundleV2Create suites of
+// the router. delete_test.go, over the same world with holds counted by
+// the fake: TestUnitBundleV2DeleterDelete, TestUnitBundleV2DeleteResumes,
+// which fails each step of a delete in turn and runs it again,
+// TestUnitBundleV2Restore, TestUnitBundleV2Deleted, TestUnitBundleV2Purge
+// and TestUnitBundleV2ForgetRepository; the delete suites of
+// test/server/releases run them through the router against real content
+// and garbage collection. The TestAccBundleV2Create suites of
 // test/server/releases run the create through the router over the
 // in-memory store, SQLite and PostgreSQL.
 package bundlev2

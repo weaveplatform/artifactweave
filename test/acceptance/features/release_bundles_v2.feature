@@ -339,3 +339,54 @@ Feature: Release bundle v2 versions
       """
     Then the response status is 403
     And the JSON field "errors.0.message" equals "Only draft Release Bundles can be finalized"
+
+  Scenario: jf release-bundle-delete-local deletes a version, which the deleted list shows and a restore brings back
+    Given a file "gone-spec.json" with content:
+      """
+      {"files": [{"pattern": "rb2-local/app/a.txt"}]}
+      """
+    When I run jf "release-bundle-create gone 1.0.0 --spec {dir}/gone-spec.json --signing-key rb2-signer --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    # With --sync the CLI sends async=false and accepts only 204.
+    When I run jf "release-bundle-delete-local gone 1.0.0 --quiet --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 204 to DELETE "/lifecycle/api/v2/release_bundle/records/gone/1.0.0" since the last command
+    And the server answered no request with 500 since the last command
+    When I GET "/lifecycle/api/v2/release_bundle/statuses/gone/1.0.0" as admin
+    Then the response status is 404
+    And the JSON field "errors.0.message" equals "Record not found, repository: release-bundles-v2, name: gone, version: 1.0.0"
+    When I GET "/artifactory/release-bundles-v2/gone/1.0.0/artifacts/generic/app/a.txt" as admin
+    Then the response status is 404
+    When I GET "/lifecycle/api/v2/release_bundle/records/deleted" as admin
+    Then the response status is 200
+    And the JSON field "release_bundles" has 1 entries
+    And the JSON field "release_bundles.0.release_bundle_name" equals "gone"
+    And the JSON field "release_bundles.0.release_bundle_version" equals "1.0.0"
+    And the JSON field "release_bundles.0.deleted_by" equals "admin"
+    # A second delete finds nothing, and the CLI reports it.
+    When I run jf "release-bundle-delete-local gone 1.0.0 --quiet --sync=true --url {platform} --user admin --password {password}"
+    Then the command fails
+    And the server answered 404 to DELETE "/lifecycle/api/v2/release_bundle/records/gone/1.0.0" since the last command
+    # The CLI has no restore: the operation is asked for directly.
+    When I POST "/lifecycle/api/v2/release_bundle/records/gone/1.0.0/restore" as admin with body:
+      """
+      {}
+      """
+    Then the response status is 201
+    And the JSON field "release_bundle_name" equals "gone"
+    When I GET "/lifecycle/api/v2/release_bundle/statuses/gone/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "status" equals "COMPLETED"
+    And the signed statement of release bundle "gone" version "1.0.0" verifies against the key pair "rb2-signer"
+    When I GET "/artifactory/release-bundles-v2/gone/1.0.0/artifacts/generic/app/a.txt" as admin
+    Then the response status is 200
+    And the response body is "a"
+    When I GET "/lifecycle/api/v2/release_bundle/records/deleted" as admin
+    Then the response status is 200
+    And the JSON field "release_bundles" has 0 entries
+    # Without --sync=true the CLI accepts the 200 of a delete that is not waited for.
+    When I run jf "release-bundle-delete-local gone 1.0.0 --quiet --sync=false --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 200 to DELETE "/lifecycle/api/v2/release_bundle/records/gone/1.0.0" since the last command
+    When I GET "/lifecycle/api/v2/release_bundle/statuses/gone/1.0.0" as admin until the response status is 404
+    Then the response status is 404

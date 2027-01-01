@@ -3,9 +3,12 @@ package bundlev2
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -38,6 +41,11 @@ type faultyStore struct {
 	calls map[string]int
 	// onLock, when set, runs before each read for update.
 	onLock func()
+	// onCreate, when set, runs before each create of a version, in its
+	// transaction: what another request does in between. onLockIn is the
+	// same before each read for update.
+	onCreate func(ctx context.Context)
+	onLockIn func(ctx context.Context)
 }
 
 func (s *faultyStore) hit(method string) error {
@@ -59,6 +67,61 @@ func (s *faultyStore) VersionFiles() port.VersionFileStore {
 	return faultyFiles{VersionFileStore: s.Store.VersionFiles(), s: s}
 }
 
+func (s *faultyStore) DeletedVersions() port.DeletedVersionStore {
+	return faultyDeleted{DeletedVersionStore: s.Store.DeletedVersions(), s: s}
+}
+
+// faultyDeleted fails the armed calls of the deleted versions' store, each
+// under its method's name after "Deleted".
+type faultyDeleted struct {
+	port.DeletedVersionStore
+	s *faultyStore
+}
+
+func (d faultyDeleted) Put(ctx context.Context, x model.DeletedVersion) error {
+	if err := d.s.hit("DeletedPut"); err != nil {
+		return err
+	}
+	return d.DeletedVersionStore.Put(ctx, x) //nolint:wrapcheck // the store's own error
+}
+
+func (d faultyDeleted) Get(ctx context.Context, k model.VersionKey) (model.DeletedVersion, error) {
+	if err := d.s.hit("DeletedGet"); err != nil {
+		return model.DeletedVersion{}, err
+	}
+	return d.DeletedVersionStore.Get(ctx, k) //nolint:wrapcheck // the store's own error
+}
+
+func (d faultyDeleted) List(
+	ctx context.Context, repository, orderBy string, asc bool, w port.Window,
+) ([]model.DeletedVersion, int, error) {
+	if err := d.s.hit("DeletedList"); err != nil {
+		return nil, 0, err
+	}
+	return d.DeletedVersionStore.List(ctx, repository, orderBy, asc, w) //nolint:wrapcheck // the store's own error
+}
+
+func (d faultyDeleted) Remove(ctx context.Context, k model.VersionKey) error {
+	if err := d.s.hit("DeletedRemove"); err != nil {
+		return err
+	}
+	return d.DeletedVersionStore.Remove(ctx, k) //nolint:wrapcheck // the store's own error
+}
+
+func (d faultyDeleted) Before(ctx context.Context, t time.Time, limit int) ([]model.DeletedVersion, error) {
+	if err := d.s.hit("DeletedBefore"); err != nil {
+		return nil, err
+	}
+	return d.DeletedVersionStore.Before(ctx, t, limit) //nolint:wrapcheck // the store's own error
+}
+
+func (d faultyDeleted) ForgetRepository(ctx context.Context, repository string) error {
+	if err := d.s.hit("DeletedForget"); err != nil {
+		return err
+	}
+	return d.DeletedVersionStore.ForgetRepository(ctx, repository) //nolint:wrapcheck // the store's own error
+}
+
 type faultyVersions struct {
 	port.VersionStore
 	s *faultyStore
@@ -68,7 +131,24 @@ func (v faultyVersions) Create(ctx context.Context, x model.Version) error {
 	if err := v.s.hit("Create"); err != nil {
 		return err
 	}
+	if v.s.onCreate != nil {
+		v.s.onCreate(ctx)
+	}
 	return v.VersionStore.Create(ctx, x) //nolint:wrapcheck // the store's own error
+}
+
+func (v faultyVersions) Delete(ctx context.Context, k model.VersionKey) error {
+	if err := v.s.hit("Delete"); err != nil {
+		return err
+	}
+	return v.VersionStore.Delete(ctx, k) //nolint:wrapcheck // the store's own error
+}
+
+func (v faultyVersions) ForgetRepository(ctx context.Context, repository string) error {
+	if err := v.s.hit("Forget"); err != nil {
+		return err
+	}
+	return v.VersionStore.ForgetRepository(ctx, repository) //nolint:wrapcheck // the store's own error
 }
 
 func (v faultyVersions) Get(ctx context.Context, k model.VersionKey) (model.Version, error) {
@@ -84,6 +164,9 @@ func (v faultyVersions) GetForUpdate(ctx context.Context, k model.VersionKey) (m
 	}
 	if v.s.onLock != nil {
 		v.s.onLock()
+	}
+	if v.s.onLockIn != nil {
+		v.s.onLockIn(ctx)
 	}
 	return v.VersionStore.GetForUpdate(ctx, k) //nolint:wrapcheck // the store's own error
 }
@@ -124,20 +207,37 @@ func (f faultyFiles) List(ctx context.Context, k model.VersionKey, w port.Window
 // fakeItems records what is put into the storing repository and the
 // folders removed from it. It refuses content in gone as collected, every
 // put from the failAt-th on, and every folder removal when folderErr is set.
+//
+// Content put as bytes is kept under its SHA-256, so that a later put by
+// that SHA-256 reads back the same bytes, as the blob store gives them.
+// Other content, which only a source ever held, reads back as its SHA-256.
+// It joins no transaction: a test that fails one midway puts the fake back
+// itself (snapshot), as the port's own writes would have been.
 type fakeItems struct {
-	put       map[string]artifactsapi.BundlePut
-	order     []string
-	removed   []string
-	gone      map[string]bool
-	failAt    int
-	calls     int
-	folderErr error
+	// content is the bytes of what was put as bytes, by SHA-256.
+	content map[string][]byte
+	// held counts the holds on each SHA-256, and sizes is the size the last
+	// hold of each gave. The holdAt-th hold fails, and every release when
+	// releaseErr is set; propsErr fails every read of properties.
+	held                 map[string]int
+	sizes                map[string]int64
+	holdAt, holds        int
+	releaseErr, propsErr error
+	put                  map[string]artifactsapi.BundlePut
+	order                []string
+	removed              []string
+	gone                 map[string]bool
+	failAt               int
+	calls                int
+	folderErr            error
 	// deleted lists the files removed; deleteErr fails every removal.
 	deleted   []string
 	deleteErr error
-	// openErr fails every Open; reader, when set, is what Open answers.
-	openErr error
-	reader  io.ReadCloser
+	// openErr fails every Open and the openAt-th one fails; reader, when
+	// set, is what Open answers.
+	openErr       error
+	openAt, opens int
+	reader        io.ReadCloser
 	// onPut runs after each recorded put, in its transaction.
 	onPut func(ctx context.Context, calls int)
 }
@@ -153,6 +253,13 @@ func (f *fakeItems) Put(ctx context.Context, p artifactsapi.BundlePut) error {
 	if f.put == nil {
 		f.put = map[string]artifactsapi.BundlePut{}
 	}
+	if p.Content != nil {
+		if f.content == nil {
+			f.content = map[string][]byte{}
+		}
+		sum := sha256.Sum256(p.Content)
+		f.content[hex.EncodeToString(sum[:])] = p.Content
+	}
 	key := p.Repository + "/" + p.Path
 	f.put[key] = p
 	f.order = append(f.order, key)
@@ -162,18 +269,50 @@ func (f *fakeItems) Put(ctx context.Context, p artifactsapi.BundlePut) error {
 	return nil
 }
 
-// Open reads back what was put with its content, as the statement is.
+// Open reads back what was put: its bytes, the bytes that were once put
+// under its SHA-256, or for content only a source held the SHA-256 itself.
 func (f *fakeItems) Open(_ context.Context, repository, path string) (io.ReadCloser, error) {
 	p, ok := f.put[repository+"/"+path]
+	f.opens++
 	switch {
 	case f.openErr != nil:
 		return nil, f.openErr
-	case !ok || p.Content == nil:
+	case f.openAt > 0 && f.opens == f.openAt:
+		return nil, errFault
+	case !ok:
 		return nil, kernel.ErrNotFound
 	case f.reader != nil:
 		return f.reader, nil
+	case p.Content != nil:
+		return io.NopCloser(bytes.NewReader(p.Content)), nil
 	}
-	return io.NopCloser(bytes.NewReader(p.Content)), nil
+	if kept, ok := f.content[p.SHA256]; ok {
+		return io.NopCloser(bytes.NewReader(kept)), nil
+	}
+	return io.NopCloser(strings.NewReader(p.SHA256)), nil
+}
+
+// Properties is the property set a file was put with; none is an empty map.
+func (f *fakeItems) Properties(_ context.Context, repository, path string) (map[string][]string, error) {
+	p, ok := f.put[repository+"/"+path]
+	switch {
+	case f.propsErr != nil:
+		return nil, f.propsErr
+	case !ok:
+		return nil, kernel.ErrNotFound
+	}
+	out := make(map[string][]string, len(p.Properties))
+	for k, values := range p.Properties {
+		out[k] = slices.Clone(values)
+	}
+	return out, nil
+}
+
+// snapshot returns what puts the fake back as it is now: what the
+// transaction of a failed write does to the real port's writes.
+func (f *fakeItems) snapshot() func() {
+	put, held, removed := maps.Clone(f.put), maps.Clone(f.held), slices.Clone(f.removed)
+	return func() { f.put, f.held, f.removed = put, held, removed }
 }
 
 // Delete removes a file that was put; nothing at the path is no error, as
@@ -191,15 +330,43 @@ func (f *fakeItems) DeleteFolder(_ context.Context, repository, path string) err
 	if f.folderErr != nil {
 		return f.folderErr
 	}
-	f.removed = append(f.removed, repository+"/"+path)
+	folder := repository + "/" + path
+	f.removed = append(f.removed, folder)
+	maps.DeleteFunc(f.put, func(key string, _ artifactsapi.BundlePut) bool {
+		return strings.HasPrefix(key, folder+"/")
+	})
 	return nil
 }
 
 func (f *fakeItems) PruneFolder(context.Context, string, string) error { return nil }
 
-func (f *fakeItems) Hold(context.Context, artifactsapi.BundleContent) error { return nil }
+// Hold takes one reference on content, which it refuses without a SHA-256
+// and when the content is gone, as the port does.
+func (f *fakeItems) Hold(_ context.Context, c artifactsapi.BundleContent) error {
+	f.holds++
+	switch {
+	case f.holdAt > 0 && f.holds == f.holdAt:
+		return errFault
+	case c.SHA256 == "" || f.gone[c.SHA256]:
+		return fmt.Errorf("hold %q: %w", c.SHA256, kernel.ErrInvalid)
+	}
+	if f.held == nil {
+		f.held, f.sizes = map[string]int{}, map[string]int64{}
+	}
+	f.held[c.SHA256]++
+	f.sizes[c.SHA256] = c.Size
+	return nil
+}
 
-func (f *fakeItems) Release(context.Context, string) error { return nil }
+func (f *fakeItems) Release(_ context.Context, sha256 string) error {
+	if f.releaseErr != nil {
+		return f.releaseErr
+	}
+	if f.held[sha256]--; f.held[sha256] == 0 {
+		delete(f.held, sha256)
+	}
+	return nil
+}
 
 // fakeSources answers the source reads from what a test lists: files by
 // "<repository>/<path>", queries by their text, builds by
@@ -372,7 +539,11 @@ type createWorld struct {
 	access  world
 }
 
-var createdAt = time.Date(2026, 12, 30, 19, 24, 33, 91_000_000, time.UTC)
+var (
+	createdAt = time.Date(2026, 12, 30, 19, 24, 33, 91_000_000, time.UTC)
+	// deletedAt is the world's clock for a delete.
+	deletedAt = createdAt.Add(48 * time.Hour)
+)
 
 func newCreateWorld(t *testing.T) *createWorld {
 	t.Helper()
@@ -406,6 +577,7 @@ func newCreateWorld(t *testing.T) *createWorld {
 		Signer:  w.access.signer,
 		Sources: w.sources, Items: w.items, Storing: w.storing, Work: w.work,
 		Snapshot:   Snapshotter{Store: w.store, Items: w.items},
+		Deleter:    Deleter{Store: w.store, Items: w.items, Work: w.work, Now: func() time.Time { return deletedAt }},
 		InstanceID: "jfrt@unit",
 		Now:        func() time.Time { return createdAt },
 	}

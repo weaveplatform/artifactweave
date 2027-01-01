@@ -144,6 +144,17 @@ func (v versionStore) Delete(ctx context.Context, k model.VersionKey) error {
 	})
 }
 
+func (v versionStore) ForgetRepository(ctx context.Context, repository string) error {
+	return v.s.Do(ctx, func() error {
+		v.s.v2Versions().DeleteWhere(func(k model.VersionKey, _ model.Version) bool { return k.Repository == repository })
+		v.s.v2Files().DeleteWhere(func(k model.VersionKey, _ []model.VersionFile) bool { return k.Repository == repository })
+		of := func(p promotionKey) bool { return p.Version.Repository == repository }
+		v.s.v2Promotions().DeleteWhere(func(p promotionKey, _ model.Promotion) bool { return of(p) })
+		v.s.v2PromotedFiles().DeleteWhere(func(p promotionKey, _ []model.PromotedFile) bool { return of(p) })
+		return nil
+	})
+}
+
 // compareVersions orders a version list as the SQL stores' versionOrder
 // does: by the query's field in its direction, then by name and version.
 func compareVersions(orderBy string, asc bool) func(a, b model.Version) int {
@@ -653,6 +664,34 @@ func (d deletedVersionStore) Remove(ctx context.Context, k model.VersionKey) err
 		if !d.s.v2Deleted().Del(k) {
 			return memtx.NotFound("deleted release bundle v2 version", k)
 		}
+		return nil
+	})
+}
+
+func (d deletedVersionStore) Before(ctx context.Context, t time.Time, limit int) ([]model.DeletedVersion, error) {
+	if limit <= 0 {
+		return nil, fmt.Errorf("deleted version limit %d: %w", limit, kernel.ErrInvalid)
+	}
+	var out []model.DeletedVersion
+	err := d.s.Do(ctx, func() error {
+		// The SQL stores' order: the deletion time, then the key.
+		out = d.s.v2Deleted().Sorted(func(_ model.VersionKey, dv model.DeletedVersion) bool {
+			return !dv.DeletedAt.After(model.Millis(t))
+		}, func(a, b model.DeletedVersion) int {
+			return cmp.Or(a.DeletedAt.Compare(b.DeletedAt), strings.Compare(a.Version.Key.Repository, b.Version.Key.Repository),
+				strings.Compare(a.Version.Key.Name, b.Version.Key.Name), strings.Compare(a.Version.Key.Version, b.Version.Key.Version))
+		})
+		if len(out) > limit {
+			out = out[:limit]
+		}
+		return nil
+	})
+	return out, err
+}
+
+func (d deletedVersionStore) ForgetRepository(ctx context.Context, repository string) error {
+	return d.s.Do(ctx, func() error {
+		d.s.v2Deleted().DeleteWhere(func(k model.VersionKey, _ model.DeletedVersion) bool { return k.Repository == repository })
 		return nil
 	})
 }

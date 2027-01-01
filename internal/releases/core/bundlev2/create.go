@@ -51,6 +51,8 @@ type Service struct {
 	Work         Enqueuer
 	// Snapshot copies a version's files when a create asks to wait for it.
 	Snapshot Snapshotter
+	// Deleter removes a version for DeleteVersion.
+	Deleter Deleter
 	// UpdateWait is how long an update or a finalize of a draft waits for
 	// the draft's lock before it answers 409; DefaultUpdateWait when zero.
 	UpdateWait time.Duration

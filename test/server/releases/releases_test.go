@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
@@ -61,7 +62,12 @@ type world struct {
 	access    accessapi.API
 	artifacts artifactsapi.API
 	module    *releases.Module
+	// clock is the time the module deletes and purges at. It stands still
+	// unless a test moves it, so a deletion's time is the test's.
+	clock time.Time
 }
+
+func (w *world) now() time.Time { return w.clock }
 
 // worldDeps is the releases module's dependencies in this world: the ports
 // the release bundle v2 operations use, over the world's store. The tickets
@@ -72,7 +78,9 @@ func worldDeps(w *world) releases.Deps {
 		BundleItems: w.artifacts.BundleItems, BundleSources: w.artifacts.BundleSources,
 		BundleRepositories: w.artifacts.ReleaseBundleRepositories,
 		Repositories:       w.artifacts.Repositories,
+		StoragePolicies:    w.artifacts.StoragePolicies,
 		Work:               w.queue, InstanceID: instanceID,
+		Now: w.now,
 	}
 }
 
@@ -105,7 +113,7 @@ func newWorld(t *testing.T, st harness.Store, tune ...func(*releases.Deps)) *wor
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &world{t: t, store: st, blobs: blobs}
+	w := &world{t: t, store: st, blobs: blobs, clock: time.Date(2027, 1, 10, 9, 0, 0, 0, time.UTC)}
 	var ok bool
 	if w.rel, ok = st.(releases.Store); !ok {
 		t.Fatal("the composite store is not the releases module's")

@@ -161,6 +161,14 @@ func (v versionStore) Delete(ctx context.Context, k model.VersionKey) error {
 		"DELETE FROM release_bundle_v2_versions WHERE "+keyWhere, keyArgs(k)...)
 }
 
+func (v versionStore) ForgetRepository(ctx context.Context, repository string) error {
+	// As Delete: the files, the promotions and their promoted files go with
+	// each row.
+	_, err := v.s.Exec(ctx, "forget the release bundle v2 versions of "+repository,
+		"DELETE FROM release_bundle_v2_versions WHERE repository = ?", repository)
+	return err
+}
+
 // versionOrder is the ORDER BY of each order of a version list; %s takes
 // the direction. The in-memory store sorts the same way.
 var versionOrder = map[string]string{
@@ -794,6 +802,10 @@ type deletedSnapshot struct {
 	CurrentPromotionMS int64          `json:"current_promotion_ms,omitempty"`
 	ReleaseStatus      string         `json:"release_status,omitempty"`
 	Files              []snapshotFile `json:"files,omitempty"`
+	// ManifestProperties and Held were added with the delete (RB-06): a
+	// snapshot stored before has neither, and reads as none.
+	ManifestProperties []snapshotProperty `json:"manifest_properties,omitempty"`
+	Held               []string           `json:"held,omitempty"`
 }
 
 // snapshotFile is one file of a deleted version's snapshot.
@@ -826,7 +838,10 @@ func snapshotOf(dv model.DeletedVersion) deletedSnapshot {
 		ServiceID: v.ServiceID, CreatedBy: v.CreatedBy,
 		CreatedMS: millis(v.Created), UpdatedMS: millis(v.Updated), ArtifactCount: v.ArtifactCount,
 		CurrentStage: v.CurrentStage, CurrentPromotionMS: millis(v.CurrentPromotion),
-		ReleaseStatus: string(v.ReleaseStatus),
+		ReleaseStatus: string(v.ReleaseStatus), Held: dv.Held,
+	}
+	for _, p := range dv.ManifestProperties {
+		out.ManifestProperties = append(out.ManifestProperties, snapshotProperty{p.Key, p.Values})
 	}
 	for _, f := range dv.Files {
 		file := snapshotFile{
@@ -852,6 +867,10 @@ func (s deletedSnapshot) restore(d *model.DeletedVersion) {
 		Created: fromMillis(s.CreatedMS), Updated: fromMillis(s.UpdatedMS), ArtifactCount: s.ArtifactCount,
 		CurrentStage: s.CurrentStage, CurrentPromotion: fromMillis(s.CurrentPromotionMS),
 		ReleaseStatus: model.ReleaseStatus(s.ReleaseStatus),
+	}
+	d.Held = s.Held
+	for _, p := range s.ManifestProperties {
+		d.ManifestProperties = append(d.ManifestProperties, model.Property{Key: p.Key, Values: p.Values})
 	}
 	for _, f := range s.Files {
 		file := model.VersionFile{
@@ -949,4 +968,27 @@ func (d deletedVersionStore) List(
 func (d deletedVersionStore) Remove(ctx context.Context, k model.VersionKey) error {
 	return d.s.ExecOne(ctx, "forget deleted release bundle v2 version "+k.String(),
 		"DELETE FROM release_bundle_v2_deleted WHERE "+keyWhere, keyArgs(k)...)
+}
+
+func (d deletedVersionStore) Before(ctx context.Context, t time.Time, limit int) ([]model.DeletedVersion, error) {
+	if limit <= 0 {
+		return nil, fmt.Errorf("deleted version limit %d: %w", limit, kernel.ErrInvalid)
+	}
+	var out []model.DeletedVersion
+	err := d.s.Rows(ctx, "list deleted release bundle v2 versions to purge",
+		"SELECT "+deletedCols+" FROM release_bundle_v2_deleted WHERE deleted_ms <= ?"+
+			" ORDER BY deleted_ms, repository, name, version LIMIT ?",
+		[]any{millis(t), limit},
+		func(r *sql.Rows) error {
+			row, err := scanDeleted(r)
+			out = append(out, row)
+			return err
+		})
+	return out, err
+}
+
+func (d deletedVersionStore) ForgetRepository(ctx context.Context, repository string) error {
+	_, err := d.s.Exec(ctx, "forget the deleted release bundle v2 versions of "+repository,
+		"DELETE FROM release_bundle_v2_deleted WHERE repository = ?", repository)
+	return err
 }
