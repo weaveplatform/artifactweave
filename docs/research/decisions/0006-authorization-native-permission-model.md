@@ -35,8 +35,8 @@ token scopes, which can only remove actions. `anonymous` is an ordinary principa
 grants only apply when anonymous access is enabled.
 
 Action mapping between formats is a fixed table in the research. Repository listing and
-configuration reads honour the `repo:<key>:r` and `system:info:r` scopes as Artifactory
-does; non-admin readers receive the partial configuration.
+configuration reads honour the `repo:<key>:r` scope, and for an administrator's token
+`system:info:r`, as Artifactory does; non-admin readers receive the partial configuration.
 
 ## Rationale
 
@@ -210,7 +210,8 @@ These are choices made where no source documents Artifactory's behaviour:
 - **Repository visibility** (listings and configuration reads):
   - an administrator sees every repository;
   - a token scope with `repo:` entries sees exactly those repositories;
-  - anyone else sees the repositories they may read anywhere in, and every repository under `system:info:r`.
+  - anyone else sees the repositories they may read anywhere in;
+  - a `system:info:r` token of an administrator sees every repository **[I]**. The same token of a user who is no administrator sees none, as captured on 7.184.0 (`GET /api/repositories` answered 200 with an empty list). It still reads the system's information.
 - **The `?permissions` storage view** reports grants whose target patterns admit the item's path.
 - **Known approximations:**
   - A recursive property edit checks annotate at the folder, not at each item below it.

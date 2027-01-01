@@ -525,8 +525,14 @@ func TestUnitRepoVisibleAndGroups(t *testing.T) {
 		{"repo:libs-local:r", false, libs, true},
 		{"repo:libs-local:r", false, ext, false},
 		{"applied-permissions/user repo:*:r", false, ext, true},
-		// system:info:r lists every repository.
-		{"system:info:r", false, ext, true},
+		// system:info:r lists every repository for an administrator's token,
+		// and none for anyone else's, whatever its user may read.
+		{"system:info:r", true, ext, true},
+		{"system:info:r", false, ext, false},
+		{"system:info:r", false, libs, false},
+		{"system:*:r", false, ext, false},
+		{"applied-permissions/user system:info:r", false, libs, true},
+		{"applied-permissions/user system:info:r", false, ext, false},
 		// an artifact scope sees what it may read.
 		{"artifact:libs-local:r", false, libs, true},
 		{"artifact:libs-local:r", false, ext, false},
@@ -535,6 +541,9 @@ func TestUnitRepoVisibleAndGroups(t *testing.T) {
 			t.Errorf("scope %q admin %v: RepoVisible(%s) = %v, want %v",
 				c.scope, c.admin, c.repo.Key, got, c.visible)
 		}
+	}
+	if !mk("system:info:r", false, "devs", "admins").IsRepoVisible(ext) {
+		t.Error("a system:info:r token of an administrator through a group lists no repository")
 	}
 	if got := mk(
 		"",

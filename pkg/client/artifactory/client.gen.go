@@ -12104,7 +12104,7 @@ type ClientInterface interface {
 
 	// GetRepositoriesByTypeAndProject List repositories
 	//
-	// Returns minimal details for every repository the caller may see, optionally filtered by class, package type and project. Admins, and tokens scoped artifact:*:r or system:info:r, see every repository; other callers see the repositories they can read. The type value is lower case here but upper case in the response. Remote caches are never listed. The list is ordered by key. limit and offset page it; without limit the whole list comes back with no paging headers.
+	// Returns minimal details for every repository the caller may see, optionally filtered by class, package type and project. Admins, their tokens scoped system:info:r, and tokens scoped artifact:*:r see every repository; other callers see the repositories they can read. The type value is lower case here but upper case in the response. Remote caches are never listed. The list is ordered by key. limit and offset page it; without limit the whole list comes back with no paging headers.
 	//
 	// Corresponds with GET /api/repositories (the `GetRepositoriesByTypeAndProject` operationId).
 	GetRepositoriesByTypeAndProject(ctx context.Context, params *GetRepositoriesByTypeAndProjectParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -18428,7 +18428,7 @@ func (c *Client) SetRepositoryReplicationConfiguration(ctx context.Context, repo
 
 // GetRepositoriesByTypeAndProject List repositories
 //
-// Returns minimal details for every repository the caller may see, optionally filtered by class, package type and project. Admins, and tokens scoped artifact:*:r or system:info:r, see every repository; other callers see the repositories they can read. The type value is lower case here but upper case in the response. Remote caches are never listed. The list is ordered by key. limit and offset page it; without limit the whole list comes back with no paging headers.
+// Returns minimal details for every repository the caller may see, optionally filtered by class, package type and project. Admins, their tokens scoped system:info:r, and tokens scoped artifact:*:r see every repository; other callers see the repositories they can read. The type value is lower case here but upper case in the response. Remote caches are never listed. The list is ordered by key. limit and offset page it; without limit the whole list comes back with no paging headers.
 //
 // Corresponds with GET /api/repositories (the `GetRepositoriesByTypeAndProject` operationId).
 func (c *Client) GetRepositoriesByTypeAndProject(ctx context.Context, params *GetRepositoriesByTypeAndProjectParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -43220,7 +43220,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetRepositoriesByTypeAndProjectWithResponse List repositories
 	//
-	// Returns minimal details for every repository the caller may see, optionally filtered by class, package type and project. Admins, and tokens scoped artifact:*:r or system:info:r, see every repository; other callers see the repositories they can read. The type value is lower case here but upper case in the response. Remote caches are never listed. The list is ordered by key. limit and offset page it; without limit the whole list comes back with no paging headers.
+	// Returns minimal details for every repository the caller may see, optionally filtered by class, package type and project. Admins, their tokens scoped system:info:r, and tokens scoped artifact:*:r see every repository; other callers see the repositories they can read. The type value is lower case here but upper case in the response. Remote caches are never listed. The list is ordered by key. limit and offset page it; without limit the whole list comes back with no paging headers.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -87227,7 +87227,7 @@ func (c *ClientWithResponses) SetRepositoryReplicationConfigurationWithResponse(
 
 // GetRepositoriesByTypeAndProjectWithResponse List repositories
 //
-// Returns minimal details for every repository the caller may see, optionally filtered by class, package type and project. Admins, and tokens scoped artifact:*:r or system:info:r, see every repository; other callers see the repositories they can read. The type value is lower case here but upper case in the response. Remote caches are never listed. The list is ordered by key. limit and offset page it; without limit the whole list comes back with no paging headers.
+// Returns minimal details for every repository the caller may see, optionally filtered by class, package type and project. Admins, their tokens scoped system:info:r, and tokens scoped artifact:*:r see every repository; other callers see the repositories they can read. The type value is lower case here but upper case in the response. Remote caches are never listed. The list is ordered by key. limit and offset page it; without limit the whole list comes back with no paging headers.
 //
 // Returns a wrapper object for the known response body format(s).
 //
