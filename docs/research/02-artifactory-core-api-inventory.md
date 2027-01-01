@@ -169,7 +169,7 @@ Captured on JFrog 7.184.0 and matched here ([#2883](https://github.com/weaveplat
 - **The caller has no Delete on what the item lands on.** 403, naming the item in the message above. A folder that lands on an existing one is such an item, whatever either holds, and nothing below it is written; each existing folder further down is asked for too. Each is judged at its own path: a right on something deeper does not count for the folder above it, and the pattern `f/**` covers `f` while `f/*` does not. So with Delete on `f` but not on `f/sub`, `f/one.txt` lands and the message names `f/sub`. A folder that does not exist yet needs no Delete, and identical content is no exception.
 - When a request meets both statuses, the last refusal gives the status **[I]** (from two mixed runs).
 - A folder whose whole content was refused is not created. One that is empty at the source is.
-- `failFast=1` stops at the first refusal and keeps what was written before it.
+- `failFast=1` stops at the first refusal and keeps what was written before it. In each captured run the files directly in the source folder went before those in its folders, as they do here. Among the items of one folder JFrog's order is not by name; here it is, on every store, so which of them went before the refusal can differ.
 - Delete is asked on a file alone, not on a checksum file beside it.
 
 Here the following differ or are inferred:

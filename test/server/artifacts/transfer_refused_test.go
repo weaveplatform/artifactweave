@@ -141,11 +141,13 @@ var refusedTransfers = []refusedTransfer{
 		there:    []string{"f/", "f/c.txt"}, left: []string{"f/", "f/a.txt", "f/b/", "f/b/x.txt"},
 	},
 	{
+		// What a folder holds itself goes before what its folders hold, and
+		// each of those by name, whichever store the server runs on.
 		name: "failFast keeps what went before", from: "f", to: "f", failFast: true,
-		source: []string{"f/a/one.txt", "f/b/x.txt", "f/c/x.txt", "f/d.txt"}, exclude: "**/x.txt",
+		source: []string{"f/a/one.txt", "f/b/x.txt", "f/b/y.txt", "f/c/two.txt", "f/d.txt"}, exclude: "**/x.txt",
 		status: 403, messages: []string{rejectedByTarget("f/b/x.txt")},
-		there: []string{"f/", "f/a/", "f/a/one.txt"},
-		left:  []string{"f/", "f/b/", "f/b/x.txt", "f/c/", "f/c/x.txt", "f/d.txt"},
+		there: []string{"f/", "f/a/", "f/a/one.txt", "f/d.txt"},
+		left:  []string{"f/", "f/b/", "f/b/x.txt", "f/b/y.txt", "f/c/", "f/c/two.txt"},
 	},
 	{
 		name: "a whole repository", from: "", to: "all",
