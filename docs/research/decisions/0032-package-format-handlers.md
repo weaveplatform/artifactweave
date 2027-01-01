@@ -777,8 +777,8 @@ RTFACT-19925, RTFACT-29572 and RTFACT-24940. So:
 - Chef's records name the highest version the caller may read even when the patterns reject
   its archive, and its `latest/download` is refused rather than falling back to an older
   version [I].
-- Maven's version tokens skip a rejected version (R14), and local NuGet and Alpine lists
-  leave one out.
+- Maven's version tokens are refused when the newest version is rejected (R14). Only local
+  NuGet and Alpine lists leave a rejected version out.
 
 NuGet and Alpine differ from the rule, as captured on JFrog 7.184.0. A local NuGet repository leaves a version
 whose `.nupkg` the patterns reject out of its version list, registration, v2 feeds and
@@ -935,10 +935,12 @@ checking every path.
 
 ### R14. Maven
 
-`[RELEASE]` and `[INTEGRATION]` skip a version whose file the patterns reject, as `-SNAPSHOT`
-resolution already did, and a remote repository's `maven-metadata.xml` that its own policy
-refuses counts as absent when it would resolve a path (6.20
-`RemoteLatestMavenVersionResolver`). Decision [0036](0036-maven.md) has both [I].
+`[RELEASE]` and `[INTEGRATION]` name the newest version whatever the patterns say, and the
+download is refused when they reject its file (captured on JFrog 7.184.0 for `[RELEASE]`, [I]
+for `[INTEGRATION]`). `-SNAPSHOT` still resolves among the files the patterns accept. A remote
+repository's `maven-metadata.xml` that its own policy refuses counts as absent when it would
+resolve a path (6.20 `RemoteLatestMavenVersionResolver`, [I]). See decision
+[0036](0036-maven.md).
 
 ### By protocol
 
@@ -975,7 +977,7 @@ repository's (R3).
 | VCS | a remote repository's refs at `<owner>/<name>/gitrefs` | none | Read permission stays on the project folder. `downloadCommit` reads no refs. |
 | Puppet | a remote repository's `.puppet/<m>/releases.json` [I] | `v3/releases`, with or without `module`; `v3/releases/<slug>`; `v3/modules/<m>`; `v3/modules` without `query` | Module search (`v3/modules?query=`) kept (R2b). The lists of every release and module keep a release whose archive the patterns reject (R3); 7.x writes Puppet's listings as stored documents, an `all.json` among them (RTFACT-26143). A remote's module record, which it reads from its upstream's `v3/modules/<m>` (#1326), is checked with the release pages, at `.puppet/<m>/releases.json` for `v3/modules/<m>` and for the blackout alone for the search [I]. So is the upstream's `v3/releases/<slug>` record a remote reads for a release its pages leave out (#1344), at `.puppet/<m>/releases.json` after Read on the module folder [I]. Archive at `<m>/<m>-<v>.tar.gz`. Read on the repository comes before the lists' answers, as JFrog's fix of CVE-2026-66379 (7.146.35, 7.161.16: "An authenticated user may view private Puppet module metadata without repository read access") treats the other way as a defect. JFrog support says a remote serves the whole-repository lists (RTFACT-15072); the current REST reference (2026-12-01) drops the old note that they "work only on local and remote repositories", and a remote keeps its 400 (owner decision, #1286). |
 | Vagrant | none | the box catalog `<box>`, to a caller who could see one of its boxes | Other callers get "Vagrant box not found" as before. The catalog leaves out an entry whose box the patterns reject until P19 [I]. A box file is checked at its own `<path>.box` (#1259). |
-| Maven | `maven-metadata.xml` and files, through the item routes | none | Version tokens skip rejected releases; a remote's refused `maven-metadata.xml` counts as absent [I]. `.index/` files take the blackout alone. |
+| Maven | `maven-metadata.xml` and files, through the item routes | none | A `[RELEASE]` or `[INTEGRATION]` whose newest file the patterns reject is refused, never an older one served; a remote's refused `maven-metadata.xml` counts as absent [I]. `.index/` files take the blackout alone. |
 | Docker, OCI, Helm OCI | `<image>/<tag>/manifest.json`, `<image>/sha256:<hex>/manifest.json`, `<image>/_uploads/sha256__<hex>` [I] | `tags/list`, referrers (`<image>`) | `_catalog` leaves out rejected images; a local repository's tags lists keep rejected tags. |
 | p2 | composites and files, through the item routes, a virtual's member files at `<member key>/<path>` and its composite's children from `p2Urls` (#1257); a remote repository over a `site.zip!/` URL at the entry's path | none | `p2.index` takes the blackout alone. A virtual leaves a blacked-out member out. A query or matrix parameters are taken as on any other file's GET once read permission is settled (#1350); before, they answered 404 ahead of the read check. |
 | Debian | `Packages*`, `Sources*`, by-hash, `Release`, `InRelease`, `Release.gpg`; a snapshot's `snapshots/<tag>/<path>` | none | A remote repository's installer `Packages` index, any by-hash file and a `.lzma` index answer the same since the remote asks its upstream for them (#1273); before, it answered a bare 404 without asking. A query or matrix parameters on an index, a virtual repository's metadata or a virtual package are taken as on any other file's GET once read permission is settled (#1330); before, they answered 404 ahead of the read check, and 403 on a virtual repository, an administrator included. A remote repository's index and Release take a query as any remote file does, passed to its upstream only under Propagate Query Params (#1349); before, an index answered 404 and a Release 400. A remote index, and a virtual Sources index over it, asks the upstream with matrix parameters after the path, as 7.x appends them to the upstream URL (RTFACT-26349), and a copy the cache holds is matched first (#1371); before, they answered 404 after the read check. |
