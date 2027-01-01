@@ -185,6 +185,10 @@ func TestUnitCheckPolicy(t *testing.T) {
 	if err := file.CheckExcludes(repo.Config{Key: "up", Class: repo.Remote, ExcludesPattern: new("a/**")}); err != nil {
 		t.Errorf("a blackout-only check applied the excludes: %v", err)
 	}
+	if got := file.JudgedPaths(); got != nil {
+		t.Errorf("a blackout-only read judged at %q", got)
+	}
+	file.BlackoutOnly = false
 	if got := file.JudgedPaths(); !slices.Equal(got, []string{"a.1.0.0.nupkg", "A.1.0.0.nupkg", "a/1.0.0/a.1.0.0.nupkg"}) {
 		t.Errorf("judged at %q", got)
 	}
@@ -192,8 +196,8 @@ func TestUnitCheckPolicy(t *testing.T) {
 	if got := file.JudgedPaths(); !slices.Equal(got, file.ExcludePaths) {
 		t.Errorf("judged without a policy path at %q", got)
 	}
-	if got := (source.Resource{PolicyPath: "a"}).JudgedPaths(); got != nil {
-		t.Errorf("one path recorded: %q", got)
+	if got := (source.Resource{PolicyPath: "a"}).JudgedPaths(); !slices.Equal(got, []string{"a"}) {
+		t.Errorf("judged by one path at %q", got)
 	}
 }
 

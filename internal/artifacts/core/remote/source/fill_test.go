@@ -81,9 +81,11 @@ func TestUnitAuthorizeFillAsksDeployOnTheCachePath(t *testing.T) {
 		if !want && (!errors.As(err, &denied) || denied.Path != "a.1.0.0.nupkg") {
 			t.Errorf("refusal names %q", denied.Path)
 		}
-		// Any other file's Deploy is asked at the policy path alone.
+		// A file with no further path, as a PyPI file of a host other than
+		// pypi.org's, is asked at the policy path and its own.
 		q.Resource.ExcludePaths = nil
-		if err = source.AuthorizeFill(q); (err == nil) != (granted == "a.1.0.0.nupkg") {
+		want = want && granted != "A.1.0.0.nupkg"
+		if err = source.AuthorizeFill(q); (err == nil) != want {
 			t.Errorf("Deploy at %s without other paths: %v", granted, err)
 		}
 	}

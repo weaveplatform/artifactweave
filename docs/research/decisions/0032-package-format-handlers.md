@@ -788,7 +788,8 @@ RTFACT-19925, RTFACT-29572 and RTFACT-24940. So:
   NuGet archive below `<id>/<v>/`, pypi.org's files with `packages/`, and a VCS archive or a
   file within one below `refs/`. Patterns were judged there before 7.184.0's paths were
   captured, and an exclude must not stop refusing without a word. An include is judged at
-  7.x's path alone. Deploy at any of the paths fills the cache [I]. The routes that read the
+  7.x's path alone. Deploy at any of the paths fills the cache, as it does at artifactweave's
+  own path for a file of any format [I]. The routes that read the
   cache by path (the item route, a virtual repository's walk, a folder archive) take the
   excludes at the same paths: those recorded with the copy, and for an older copy those its
   path, its package id and its upstream URL give (`itemkit.CheckCached`) (DV-230).

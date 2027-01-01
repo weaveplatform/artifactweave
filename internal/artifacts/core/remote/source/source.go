@@ -946,11 +946,13 @@ func (r Resource) CheckExcludes(c repo.Config) error {
 	return nil
 }
 
-// JudgedPaths are the paths other than its own that r's file is judged by,
-// kept with the copy when it has ExcludePaths: only then does another route
-// reach the copy by a path its patterns were not asked at.
+// JudgedPaths are the paths, PolicyPath and ExcludePaths, that the patterns
+// judge r's file by in place of its permission path. They are kept with the
+// copy, since a route that reaches it by its path cannot derive them: the
+// URL a redirect ended at does not give the one the package's index names.
+// A BlackoutOnly read asks no pattern and has none.
 func (r Resource) JudgedPaths() []string {
-	if len(r.ExcludePaths) == 0 {
+	if r.BlackoutOnly {
 		return nil
 	}
 	if r.PolicyPath == "" {

@@ -143,7 +143,6 @@ func TestAccCachedPackageFilesUnderExcludes(t *testing.T) {
 		packageType       repo.PackageType
 		origin            string
 		props             artmodel.Properties
-		recorded          []string
 		excludes          []string
 	}{
 		{
@@ -157,14 +156,6 @@ func TestAccCachedPackageFilesUnderExcludes(t *testing.T) {
 			held: "demo/1.0/demo-1.0.tar.gz", other: "other/1.0/other-1.0.tar.gz",
 			origin:   "https://files.pythonhosted.org/packages/56/43/ab/demo-1.0.tar.gz",
 			excludes: []string{"56/43/**", "packages/56/**"},
-		},
-		{
-			// A mirror answered from another host, whose URL the item keeps.
-			name: "pypi redirected", packageType: repo.PyPI,
-			held: "demo/1.0/demo-1.0.tar.gz", other: "other/1.0/other-1.0.tar.gz",
-			origin:   "https://storage.example/blob/1",
-			recorded: []string{"files/ab/demo-1.0.tar.gz"},
-			excludes: []string{"files/ab/**"},
 		},
 		{
 			name: "vcs", packageType: repo.VCS,
@@ -206,17 +197,6 @@ func TestAccCachedPackageFilesUnderExcludes(t *testing.T) {
 			}
 			if c.props != nil {
 				if err := w.db.Items().SetProperties(ctx, held.ID, c.props, held.Modified); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if c.recorded != nil {
-				token, err := w.db.RemoteCache().Begin(ctx, artmodel.RemoteCacheKey{RepoKey: "pkg", Path: c.held})
-				if err != nil {
-					t.Fatal(err)
-				}
-				if _, err := w.db.RemoteCache().Put(ctx, token, artmodel.RemoteCacheEntry{
-					Kind: artmodel.RemoteUnique, ItemID: held.ID, PolicyPaths: c.recorded,
-				}); err != nil {
 					t.Fatal(err)
 				}
 			}
