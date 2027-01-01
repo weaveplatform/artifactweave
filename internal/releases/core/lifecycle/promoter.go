@@ -165,53 +165,72 @@ func (p Promoter) run(ctx context.Context, k model.VersionKey, created time.Time
 	if batch <= 0 {
 		batch = DefaultBatch
 	}
-	for done := false; !done; {
-		err := p.Store.Tx(ctx, func(ctx context.Context) error {
-			done = false
-			cur, err := p.Store.Versions().GetForUpdate(ctx, k)
-			switch {
-			case errors.Is(err, kernel.ErrNotFound):
-				return errSettled
-			case err != nil:
-				return fmt.Errorf("read release bundle %s: %w", k, err)
-			case cur.Status != model.VersionCompleted:
-				return &failure{message: notPromotable(cur.Status).Error()}
+	prepared := false
+	for {
+		done, err := p.step(ctx, k, created, placements, batch, baseURL)
+		switch {
+		case errors.Is(err, bundlev2.ErrNoPair) && !prepared:
+			// The pair was deleted after it was prepared. Once is enough:
+			// a pair that goes again is deleted on purpose.
+			prepared = true
+			if err := p.Evidence.Prepare(ctx, rec.KeyName); err != nil {
+				return err //nolint:wrapcheck // the signer names the pair
 			}
-			rec, err := p.started(ctx, k, created)
-			if err != nil {
-				return err
-			}
-			// Each placement gives one row, in a fixed order, so the rows
-			// recorded say where an earlier run stopped.
-			_, n, err := p.Store.Promotions().Files(ctx, k, created, port.Window{Limit: 1})
-			if err != nil {
-				return fmt.Errorf("files of the promotion of release bundle %s: %w", k, err)
-			}
-			end := min(n+batch, len(placements))
-			if n < end {
-				rows := make([]model.PromotedFile, 0, end-n)
-				for _, pl := range placements[n:end] {
-					row, err := p.put(ctx, cur, rec, pl)
-					if err != nil {
-						return err
-					}
-					rows = append(rows, row)
-				}
-				if err := p.Store.Promotions().AddFiles(ctx, k, created, rows); err != nil {
-					return fmt.Errorf("record the files of the promotion of release bundle %s: %w", k, err)
-				}
-			}
-			if end < len(placements) {
-				return nil
-			}
-			done = true
-			return p.finish(ctx, cur, rec, baseURL)
-		})
-		if err != nil {
-			return err //nolint:wrapcheck // the callback names its failures
+		case err != nil || done:
+			return err
 		}
 	}
-	return nil
+}
+
+// step runs one transaction of the promotion k created at created: the next
+// batch of placements, and with the last one what ends the promotion. It
+// reports whether that was the last.
+func (p Promoter) step(
+	ctx context.Context, k model.VersionKey, created time.Time, placements []placement, batch int, baseURL string,
+) (bool, error) {
+	done := false
+	err := p.Store.Tx(ctx, func(ctx context.Context) error {
+		done = false
+		cur, err := p.Store.Versions().GetForUpdate(ctx, k)
+		switch {
+		case errors.Is(err, kernel.ErrNotFound):
+			return errSettled
+		case err != nil:
+			return fmt.Errorf("read release bundle %s: %w", k, err)
+		case cur.Status != model.VersionCompleted:
+			return &failure{message: notPromotable(cur.Status).Error()}
+		}
+		rec, err := p.started(ctx, k, created)
+		if err != nil {
+			return err
+		}
+		// Each placement gives one row, in a fixed order, so the rows
+		// recorded say where an earlier run stopped.
+		_, n, err := p.Store.Promotions().Files(ctx, k, created, port.Window{Limit: 1})
+		if err != nil {
+			return fmt.Errorf("files of the promotion of release bundle %s: %w", k, err)
+		}
+		end := min(n+batch, len(placements))
+		if n < end {
+			rows := make([]model.PromotedFile, 0, end-n)
+			for _, pl := range placements[n:end] {
+				row, err := p.put(ctx, cur, rec, pl)
+				if err != nil {
+					return err
+				}
+				rows = append(rows, row)
+			}
+			if err := p.Store.Promotions().AddFiles(ctx, k, created, rows); err != nil {
+				return fmt.Errorf("record the files of the promotion of release bundle %s: %w", k, err)
+			}
+		}
+		if end < len(placements) {
+			return nil
+		}
+		done = true
+		return p.finish(ctx, cur, rec, baseURL)
+	})
+	return done, err //nolint:wrapcheck // the callback names its failures
 }
 
 // started reads the promotion while it is STARTED; errSettled when it is

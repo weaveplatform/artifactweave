@@ -19,6 +19,11 @@ import (
 // captured.
 const evidenceProvider = "jfrog"
 
+// ErrNoPair is what Write answers, beside the signer's refusal, when
+// neither the pair named nor the default one is stored. A caller that
+// prepares again, outside its transaction, can repeat the write.
+var ErrNoPair = errors.New("no key pair to sign with")
+
 // EvidenceWriter writes the evidence the server makes about a version. With
 // a nil Recorder, a server without the evidence module, it writes, removes
 // and prepares nothing, and none of that is an error.
@@ -80,7 +85,8 @@ func (w EvidenceWriter) Prepare(ctx context.Context, keyName string) error {
 
 // Write signs e's predicate as a statement about the signed statement of k
 // and stores it under e.Name, in the transaction in ctx. A key pair that is
-// gone since is replaced by the default one [I]. An error wrapping
+// gone since is replaced by the default one [I]; without that one either
+// the error wraps ErrNoPair. An error wrapping
 // kernel.ErrConflict means that the version has evidence of that name
 // already: nothing was stored and the transaction is still usable, so a
 // caller that repeats a write can take it as done.
@@ -108,6 +114,9 @@ func (w EvidenceWriter) Write(ctx context.Context, k model.VersionKey, e Generat
 	envelope, keyID, err := w.Signer.SealPayload(ctx, e.KeyName, signed)
 	if e.KeyName != "" && noPair(err) {
 		envelope, keyID, err = w.Signer.SealPayload(ctx, "", signed)
+	}
+	if noPair(err) {
+		err = fmt.Errorf("%w: %w", ErrNoPair, err)
 	}
 	if err != nil {
 		return fmt.Errorf("sign the evidence %s of release bundle %s: %w", e.Name, k, err)

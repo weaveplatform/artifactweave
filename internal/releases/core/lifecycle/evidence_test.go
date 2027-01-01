@@ -164,3 +164,56 @@ func TestUnitPromotionEvidenceFaults(t *testing.T) {
 		t.Fatalf("a promotion whose evidence cannot be signed is %s with the evidence %q", got.Status, rec.names())
 	}
 }
+
+// ensuredKeys creates a pair in the world's keys, and counts the pairs it
+// made.
+type ensuredKeys struct {
+	fakeKeys
+	made int
+}
+
+func (k *ensuredKeys) EnsureKeypair(_ context.Context, pair accessapi.Keypair) (accessapi.Keypair, error) {
+	k.made++
+	k.pairs[pair.Name] = pair
+	return pair, nil
+}
+
+// TestUnitPromotionEvidencePairGone: a pair that is deleted after the work
+// prepared it, where no default pair exists yet, costs the promotion
+// nothing: the default pair is made between two transactions and signs. A
+// pair that goes a second time fails the promotion.
+func TestUnitPromotionEvidencePairGone(t *testing.T) {
+	for name, tc := range map[string]struct {
+		deletions int
+		want      model.PromotionStatus
+		made      int
+	}{
+		"once":  {1, model.PromotionCompleted, 1},
+		"twice": {2, model.PromotionFailed, 1},
+	} {
+		w := newWorld(t)
+		rec := w.recording()
+		w.keys.pairs["release-rsa"] = w.keys.pairs[model.DefaultKeyName]
+		delete(w.keys.pairs, model.DefaultKeyName)
+		keys := &ensuredKeys{fakeKeys: w.keys}
+		w.svc.Promoter.Evidence.Signer.Ensurer = keys
+		r := w.to("DEV")
+		r.Sync, r.KeyName = false, "release-rsa"
+		_, err := w.svc.Promote(w.ctx(), r)
+		must(t, err)
+		w.store.onLock = func(context.Context) {
+			if keys.made < tc.deletions {
+				clear(w.keys.pairs)
+			}
+		}
+		must(t, w.svc.Promoter.Handle(t.Context(), work.WorkItem{Kind: PromoteKind, Key: w.work.keys[len(w.work.keys)-1]}))
+		w.store.onLock = nil
+		got := w.promotions(w.key)[0]
+		if got.Status != tc.want || keys.made != tc.made {
+			t.Fatalf("%s: the promotion is %s (%v), %d pairs made; want %s, %d", name, got.Status, got.Messages, keys.made, tc.want, tc.made)
+		}
+		if tc.want == model.PromotionCompleted && rec.held[evidenceName(got.Created)].KeyAlias != model.DefaultKeyName {
+			t.Fatalf("%s: the evidence is %+v", name, rec.held)
+		}
+	}
+}

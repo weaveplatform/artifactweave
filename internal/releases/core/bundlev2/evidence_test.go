@@ -97,8 +97,10 @@ func TestUnitReleaseBundleEvidence(t *testing.T) {
 		t.Fatalf("a prepare for a pair that is there left %d pairs", len(got))
 	}
 	// Nothing creates the default pair inside the caller's transaction.
-	if err := e.Write(ctx, k, generated("gone")); err == nil || len(w.pairs(t)) != 1 {
-		t.Fatalf("a write without the default pair = %v, %d pairs", err, len(w.pairs(t)))
+	for _, named := range []string{"gone", ""} {
+		if err := e.Write(ctx, k, generated(named)); !errors.Is(err, ErrNoPair) || len(w.pairs(t)) != 1 {
+			t.Fatalf("a write for %q without the default pair = %v, %d pairs", named, err, len(w.pairs(t)))
+		}
 	}
 	must(t, e.Prepare(ctx, "gone"))
 	if got := w.pairs(t); len(got) != 2 {

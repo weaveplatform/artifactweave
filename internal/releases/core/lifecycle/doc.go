@@ -119,7 +119,8 @@
 // of promoted files, deleting a promotion and rollback (PRO-02, #2846).
 // PRO-03 (#2847): evidence.go, the signed record of a completed promotion,
 // written with its last transaction and removed with it
-// (TestUnitPromotionEvidence and TestUnitPromotionEvidenceFaults).
+// (TestUnitPromotionEvidence, TestUnitPromotionEvidenceFaults and
+// TestUnitPromotionEvidencePairGone).
 // PRO-04 (#2848): the release_bundle_v2_promotion events, staged with the
 // record and with its end (TestUnitReleaseBundleV2PromotionEvents).
 package lifecycle
