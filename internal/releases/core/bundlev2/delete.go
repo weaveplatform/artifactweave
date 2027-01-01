@@ -480,7 +480,10 @@ func (s Service) Restore(ctx context.Context, k model.VersionKey) (model.Version
 		case err != nil:
 			return fmt.Errorf("read the deleted release bundle %s: %w", k, err)
 		}
-		v := entry.Version
+		v, err := s.inProject(ctx, entry.Version)
+		if err != nil {
+			return err
+		}
 		v.Status, v.Messages, v.Tag, v.Updated = model.VersionStarted, nil, "", s.now()
 		v.CurrentStage, v.CurrentPromotion, v.ReleaseStatus = "", time.Time{}, model.PreRelease
 		switch err := s.Store.Versions().Create(ctx, v); {

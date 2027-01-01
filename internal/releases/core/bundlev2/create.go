@@ -295,6 +295,10 @@ func (s Service) fail(ctx context.Context, v model.Version, failure *SourceFailu
 		if err := s.Authority.AllowCurrent(ctx, v.Key, authority.Create); err != nil {
 			return err //nolint:wrapcheck // a typed refusal, or the authority's own fault
 		}
+		v, err := s.inProject(ctx, v)
+		if err != nil {
+			return err
+		}
 		if err := s.Store.Versions().Create(ctx, v); err != nil {
 			exists = errors.Is(err, kernel.ErrConflict)
 			return err //nolint:wrapcheck // named below
@@ -342,6 +346,10 @@ func (s Service) record(ctx context.Context, v model.Version, files []model.Vers
 	err := s.Store.Tx(ctx, func(ctx context.Context) error {
 		if err := s.Authority.AllowCurrent(ctx, v.Key, authority.Create); err != nil {
 			return err //nolint:wrapcheck // a typed refusal, or the authority's own fault
+		}
+		v, err := s.inProject(ctx, v)
+		if err != nil {
+			return err
 		}
 		if err := s.Store.Versions().Create(ctx, v); err != nil {
 			exists = errors.Is(err, kernel.ErrConflict)

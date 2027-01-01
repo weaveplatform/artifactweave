@@ -113,6 +113,10 @@ type VersionStore interface {
 	// Delete removes the version with its files, promotions and promoted
 	// files.
 	Delete(ctx context.Context, k model.VersionKey) error
+	// SetProject makes project the one every version of repository belongs
+	// to, and changes nothing else of them, their update time included. A
+	// repository without versions is no error.
+	SetProject(ctx context.Context, repository, project string) error
 	// ForgetRepository removes every version of repository with its files,
 	// promotions and promoted files: what is left of a storing repository
 	// that is deleted. A repository without versions is no error.

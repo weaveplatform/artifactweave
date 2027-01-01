@@ -120,6 +120,8 @@
 //     forgotten and its holds released, a transaction for each.
 //     ForgetRepository does the same at once for every deleted version of a
 //     storing repository that is deleted, and drops its versions.
+//     FollowProject gives the versions of a storing repository the project
+//     the repository has now.
 //
 // # Invariants
 //
@@ -216,8 +218,9 @@
 // the fake: TestUnitBundleV2DeleterDelete, TestUnitBundleV2DeleteResumes,
 // which fails each step of a delete in turn and runs it again,
 // TestUnitBundleV2DeleteGivenUp, which fails its last attempt,
-// TestUnitBundleV2Restore, TestUnitBundleV2Deleted, TestUnitBundleV2Purge
-// and TestUnitBundleV2ForgetRepository; the delete suites of
+// TestUnitBundleV2Restore, TestUnitBundleV2Deleted, TestUnitBundleV2Purge,
+// TestUnitBundleV2ForgetRepository, TestUnitBundleV2FollowProject and
+// TestUnitBundleV2RecordsCurrentProject; the delete suites of
 // test/server/releases run them through the router against real content
 // and garbage collection. The TestAccBundleV2Create suites of
 // test/server/releases run the create through the router over the

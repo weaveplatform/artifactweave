@@ -162,6 +162,12 @@ func (v versionStore) Delete(ctx context.Context, k model.VersionKey) error {
 		"DELETE FROM release_bundle_v2_versions WHERE "+keyWhere, keyArgs(k)...)
 }
 
+func (v versionStore) SetProject(ctx context.Context, repository, project string) error {
+	_, err := v.s.Exec(ctx, "set the project of the release bundle v2 versions of "+repository,
+		"UPDATE release_bundle_v2_versions SET project_key = ? WHERE repository = ?", project, repository)
+	return err
+}
+
 func (v versionStore) ForgetRepository(ctx context.Context, repository string) error {
 	// As Delete: the files, the promotions and their promoted files go with
 	// each row.

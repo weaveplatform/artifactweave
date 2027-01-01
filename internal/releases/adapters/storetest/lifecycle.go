@@ -38,6 +38,7 @@ func runLifecycle(t *testing.T, newStore Factory) {
 			"DeleteVersionCascades":       testV2DeleteVersionCascades,
 			"DeletePromotionKeepsVersion": testV2DeletePromotionKeepsVersion,
 			"DeletedVersions":             testV2DeletedVersions,
+			"SetProject":                  testV2SetProject,
 			"ForgetRepository":            testV2ForgetRepository,
 			"Transactions":                testV2Transactions,
 		} {
@@ -1296,6 +1297,28 @@ func testV2DeletedVersions(t *testing.T, s port.Store) {
 	}
 	_, err = ds.Get(ctx, v2Key(repo, "App", "1.0"))
 	storekit.WantErr(t, err, kernel.ErrNotFound)
+}
+
+// SetProject moves every version of one repository to a project, or out of
+// any, and changes nothing else.
+func testV2SetProject(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	const repo, other = "alpha-release-bundles-v2", "release-bundles-v2"
+	keys := []model.VersionKey{v2Key(repo, "app", "1.0"), v2Key(repo, "base", "2.0"), v2Key(other, "app", "1.0")}
+	want := make([]model.Version, len(keys))
+	for i, k := range keys {
+		want[i] = fxVersion(k, i).Normal()
+		want[i].ProjectKey = "alpha"
+		storekit.Must(t, s.Versions().Create(ctx, want[i]))
+	}
+	for _, project := range []string{"beta", ""} {
+		storekit.Must(t, s.Versions().SetProject(ctx, repo, project))
+		want[0].ProjectKey, want[1].ProjectKey = project, project
+		for i, k := range keys {
+			sameV2(t, "the version "+k.String(), want[i], storekit.Get[model.Version](t)(s.Versions().Get(ctx, k)))
+		}
+	}
+	storekit.Must(t, s.Versions().SetProject(ctx, "none", "beta"))
 }
 
 // ForgetRepository removes everything of one repository, live and deleted,

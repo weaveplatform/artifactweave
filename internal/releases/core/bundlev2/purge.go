@@ -148,3 +148,41 @@ func ForgetRepository(ctx context.Context, store port.Store, items artifactsapi.
 	}
 	return nil
 }
+
+// FollowProject gives the versions of the storing repository key the
+// project the repository has now, inside the transaction in ctx that
+// changed it: their events go to that project, as the rights on them are
+// already judged by it. A deleted version takes the project when it is
+// restored. A repository that is not there changes nothing.
+func FollowProject(ctx context.Context, store port.Store, repositories RepositoryReader, key string) error {
+	c, err := repositories.Get(ctx, key)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return nil
+	case err != nil:
+		return fmt.Errorf("storing repository %s: %w", key, err)
+	}
+	if err := store.Versions().SetProject(ctx, key, c.ProjectKey); err != nil {
+		return fmt.Errorf("project of the release bundles of %s: %w", key, err)
+	}
+	return nil
+}
+
+// inProject returns v in the project its storing repository has now. A
+// transaction that records a version asks it, since the repository may
+// have moved after the request read it, and the move changed only the
+// versions that were recorded by then.
+func (s Service) inProject(ctx context.Context, v model.Version) (model.Version, error) {
+	if s.Repositories == nil {
+		return v, nil
+	}
+	c, err := s.Repositories.Get(ctx, v.Key.Repository)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return v, nil
+	case err != nil:
+		return v, fmt.Errorf("storing repository %s: %w", v.Key.Repository, err)
+	}
+	v.ProjectKey = c.ProjectKey
+	return v, nil
+}

@@ -75,15 +75,15 @@ func (w *bundleHooks) create(want int, name, source, query string, more ...strin
 			`"source":{"artifacts":[{"path":"`+source+`"}]}`+strings.Join(more, "")+`}`)
 }
 
-// promote posts a promotion of name/1.0.0 to DEV and returns the record's
-// creation time, in both forms.
-func (w *bundleHooks) promote(name string) (created string, millis int64) {
+// promote posts a promotion of name/1.0.0 to DEV, with more of the query,
+// and returns the record's creation time, in both forms.
+func (w *bundleHooks) promote(name string, query ...string) (created string, millis int64) {
 	w.t.Helper()
 	var p struct {
 		Created string `json:"created"`
 		Millis  int64  `json:"created_millis"`
 	}
-	out := w.must(http.StatusCreated, http.MethodPost, bundlePromotions+name+"/1.0.0?async=false", `{"stage":"DEV"}`)
+	out := w.must(http.StatusCreated, http.MethodPost, bundlePromotions+name+"/1.0.0?async=false"+strings.Join(query, ""), `{"stage":"DEV"}`)
 	if err := json.Unmarshal([]byte(out), &p); err != nil || p.Millis == 0 {
 		w.t.Fatalf("the promotion's answer %s: %v", out, err)
 	}
@@ -176,6 +176,30 @@ func versionEvent(kind, repository, name, created string) string {
 		`","release_bundle_version":"1.0.0","created":"` + created + `"}`
 }
 
+// promotionEvents are the two events a promotion of name/1.0.0 to DEV that
+// completes delivers.
+func promotionEvents(repository, name, created string, millis int64) []string {
+	return []string{
+		promotionEvent("started", repository, name, created, millis),
+		promotionEvent("completed", repository, name, created, millis),
+	}
+}
+
+func promotionEvent(kind, repository, name, created string, millis int64) string {
+	return fmt.Sprintf(`release_bundle_v2_promotion_%s {"repository_key":"%s","release_bundle_name":"%s",`+
+		`"release_bundle_version":"1.0.0","environment":"DEV","created":"%s","created_millis":%d}`, kind, repository, name, created, millis)
+}
+
+// project creates the project key, whose lifecycle has the stage DEV and
+// whose repository <key>-wh-dev takes what is promoted there.
+func (w *bundleHooks) project(key string) {
+	w.t.Helper()
+	w.must(http.StatusCreated, http.MethodPost, "/access/api/v1/projects", `{"project_key":"`+key+`","display_name":"`+key+`"}`)
+	w.must(http.StatusOK, http.MethodPatch, "/access/api/v2/lifecycle?project_key="+key, `{"promote_stages":["DEV"]}`)
+	w.must(http.StatusOK, http.MethodPut, "/artifactory/api/repositories/"+key+"-wh-dev",
+		`{"rclass":"local","packageType":"generic","projectKey":"`+key+`","environments":["DEV"]}`)
+}
+
 // TestAccWebhookReleaseBundleV2Created: a version that is created delivers
 // its start and its completion, in that order and with the documented
 // data, to a subscription to any release bundle and to one that lists the
@@ -245,12 +269,8 @@ func TestAccWebhookReleaseBundleV2Promotion(t *testing.T) {
 		w.hook("prod", domain, promotionTypes, `{"selectedEnvironments":["PROD"]}`, "")
 		w.hook("dev", domain, promotionTypes, `{"selectedEnvironments":["PROD","DEV"]}`, "")
 		w.create(http.StatusCreated, "app", "wh-src/app/a.txt", "")
-		event := func(kind, created string, millis int64) string {
-			return fmt.Sprintf(`release_bundle_v2_promotion_%s {"repository_key":"release-bundles-v2","release_bundle_name":"app",`+
-				`"release_bundle_version":"1.0.0","environment":"DEV","created":"%s","created_millis":%d}`, kind, created, millis)
-		}
 		created, millis := w.promote("app")
-		want := []string{event("started", created, millis), event("completed", created, millis)}
+		want := promotionEvents("release-bundles-v2", "app", created, millis)
 		w.equal("the promotion", w.sent("dev", domain, 2), want...)
 
 		w.must(http.StatusBadRequest, http.MethodPost, bundlePromotions+"app/1.0.0?async=false",
@@ -267,7 +287,8 @@ func TestAccWebhookReleaseBundleV2Promotion(t *testing.T) {
 			t.Fatalf("the promotions are %s, %v", out, err)
 		}
 		refused := list.Promotions[0]
-		w.equal("the refused promotion", w.sent("dev", domain, 3), append(want, event("failed", refused.Created, refused.Millis))...)
+		w.equal("the refused promotion", w.sent("dev", domain, 3),
+			append(want, promotionEvent("failed", "release-bundles-v2", "app", refused.Created, refused.Millis))...)
 		for _, r := range w.recv.requests() {
 			if r.path == "/prod" {
 				t.Errorf("a subscription to PROD received %s", r.body)
@@ -296,6 +317,65 @@ func TestAccWebhookReleaseBundleV2ProjectScope(t *testing.T) {
 		w.equal("to every project", w.sent("global", domain, 4), append([]string{
 			versionEvent("started", "release-bundles-v2", "app", ours), versionEvent("completed", "release-bundles-v2", "app", ours),
 		}, want...)...)
+	})
+}
+
+// TestAccWebhookReleaseBundleV2PromotionProjectScope: a project's
+// subscription is sent the promotions of its own storing repository alone,
+// though another has a bundle of the same name that is promoted to the same
+// stage, and a global one the promotions of both.
+func TestAccWebhookReleaseBundleV2PromotionProjectScope(t *testing.T) {
+	overBundleHooks(t, func(t *testing.T, w *bundleHooks) {
+		const (
+			domain = "release_bundle_v2_promotion"
+			dev    = `{"selectedEnvironments":["DEV"]}`
+		)
+		w.project("alpha")
+		w.hook("project", domain, promotionTypes, dev, `"project_key":"alpha",`)
+		w.hook("global", domain, promotionTypes, dev, "")
+		w.create(http.StatusCreated, "app", "wh-src/app/a.txt", "")
+		w.create(http.StatusCreated, "app", "wh-src/app/a.txt", "&project=alpha")
+		created, millis := w.promote("app")
+		ours := promotionEvents("release-bundles-v2", "app", created, millis)
+		created, millis = w.promote("app", "&project=alpha")
+		theirs := promotionEvents("alpha-release-bundles-v2", "app", created, millis)
+		w.equal("to the project", w.sent("project", domain, 2), theirs...)
+		w.equal("to every project", w.sent("global", domain, 4), append(ours, theirs...)...)
+	})
+}
+
+// TestAccWebhookReleaseBundleV2FollowsRepository: once a storing repository
+// is given to another project, by the projects API or by an update of the
+// repository, the events of the versions it holds go to that project's
+// subscriptions and no longer to the first one's.
+func TestAccWebhookReleaseBundleV2FollowsRepository(t *testing.T) {
+	overBundleHooks(t, func(t *testing.T, w *bundleHooks) {
+		const (
+			domain  = "release_bundle_v2_promotion"
+			storing = "alpha-release-bundles-v2"
+		)
+		for _, project := range []string{"alpha", "beta", "gamma"} {
+			w.project(project)
+			w.hook(project, domain, promotionTypes, `{"selectedEnvironments":["DEV"]}`, `"project_key":"`+project+`",`)
+		}
+		for _, name := range []string{"one", "two", "three"} {
+			w.create(http.StatusCreated, name, "wh-src/app/a.txt", "&project=alpha")
+		}
+		want := map[string][]string{}
+		promote := func(project, name string) {
+			t.Helper()
+			created, millis := w.promote(name, "&repository_key="+storing)
+			want[project] = promotionEvents(storing, name, created, millis)
+			w.equal("the promotion in "+project, w.sent(project, domain, 2), want[project]...)
+		}
+		promote("alpha", "one")
+		w.must(http.StatusNoContent, http.MethodPut, "/access/api/v1/projects/_/attach/repositories/"+storing+"/beta?force=true", "")
+		promote("beta", "two")
+		w.must(http.StatusOK, http.MethodPost, "/artifactory/api/repositories/"+storing, `{"projectKey":"gamma"}`)
+		promote("gamma", "three")
+		for project, events := range want {
+			w.equal("to "+project+" in all", w.sent(project, domain, 2), events...)
+		}
 	})
 }
 

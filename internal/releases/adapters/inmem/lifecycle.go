@@ -144,6 +144,18 @@ func (v versionStore) Delete(ctx context.Context, k model.VersionKey) error {
 	})
 }
 
+func (v versionStore) SetProject(ctx context.Context, repository, project string) error {
+	return v.s.Do(ctx, func() error {
+		moved := v.s.v2Versions().Sorted(func(k model.VersionKey, _ model.Version) bool { return k.Repository == repository },
+			func(a, b model.Version) int { return strings.Compare(a.Key.String(), b.Key.String()) })
+		for _, rb := range moved {
+			rb.ProjectKey = project
+			v.s.v2Versions().Put(rb.Key, rb)
+		}
+		return nil
+	})
+}
+
 func (v versionStore) ForgetRepository(ctx context.Context, repository string) error {
 	return v.s.Do(ctx, func() error {
 		v.s.v2Versions().DeleteWhere(func(k model.VersionKey, _ model.Version) bool { return k.Repository == repository })

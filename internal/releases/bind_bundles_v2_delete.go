@@ -101,6 +101,12 @@ func (l storingLifecycle) ResetRepository(ctx context.Context, key string) error
 	return bundlev2.ForgetRepository(ctx, l.m.deps.Store, l.m.deps.BundleItems, key) //nolint:wrapcheck // names what failed
 }
 
-// RefreshRepository does nothing: no record depends on a storing
-// repository's configuration.
-func (storingLifecycle) RefreshRepository(context.Context, string) error { return nil }
+// RefreshRepository gives the versions of a storing repository the project
+// it has now: bundlev2.FollowProject. A module that reads no repositories
+// learns of none.
+func (l storingLifecycle) RefreshRepository(ctx context.Context, key string) error {
+	if l.m.deps.Repositories == nil || !artifactsapi.IsStoringRepositoryKey(key) {
+		return nil
+	}
+	return bundlev2.FollowProject(ctx, l.m.deps.Store, l.m.deps.Repositories, key) //nolint:wrapcheck // names what failed
+}

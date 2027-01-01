@@ -144,6 +144,13 @@ func (v faultyVersions) Delete(ctx context.Context, k model.VersionKey) error {
 	return v.VersionStore.Delete(ctx, k) //nolint:wrapcheck // the store's own error
 }
 
+func (v faultyVersions) SetProject(ctx context.Context, repository, project string) error {
+	if err := v.s.hit("SetProject"); err != nil {
+		return err
+	}
+	return v.VersionStore.SetProject(ctx, repository, project) //nolint:wrapcheck // the store's own error
+}
+
 func (v faultyVersions) ForgetRepository(ctx context.Context, repository string) error {
 	if err := v.s.hit("Forget"); err != nil {
 		return err
