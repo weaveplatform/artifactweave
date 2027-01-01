@@ -204,8 +204,9 @@ never `maven-metadata.xml`.
   layout" (Retrieve Artifact, research 27 section 8).
 - **A token names the newest file whatever the patterns say** (amended 2027-01-01, replacing
   #1251's rule). Captured on JFrog 7.184.0: `[RELEASE]` whose newest release is excluded
-  answers 404 with the pattern refusal naming that release, and never an older one. The
-  resolved path's own check refuses it, for the patterns as for read permission.
+  answers 404 with the pattern refusal naming that release, and never an older one. `Resolve`
+  asks the patterns of the path it resolved, since the route asked them of the token's path;
+  a release the caller may not read is left to the read check, so its name is not told.
   `[INTEGRATION]` follows the same rule [I]. A `-SNAPSHOT` name still resolves only among
   the files the patterns accept; a capture of that case is missing.
 - **A remote repository's `maven-metadata.xml` that its own blackout or patterns refuse

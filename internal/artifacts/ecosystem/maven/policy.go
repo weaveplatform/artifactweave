@@ -7,6 +7,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/generic"
 )
 
 // Resolve resolves a download's version tokens and non-unique snapshot name
@@ -14,6 +15,11 @@ import (
 // release and snapshot policy does, as Artifactory's assertValidPath does
 // for downloads and deploys alike. The policy reads the resolved path: a
 // [RELEASE] that names a release is a release download.
+//
+// The patterns are asked of a resolved path here too, since the route asked
+// them of the token's path, which names no version. A file the caller may
+// not read is left to the route's read check, so that the refusal does not
+// name it.
 func (Handler) Resolve(
 	ctx context.Context,
 	env format.Env,
@@ -24,15 +30,19 @@ func (Handler) Resolve(
 	if err != nil {
 		return "", err
 	}
-	if handles(c.HandleReleases) && handles(c.HandleSnapshots) {
-		return p, nil
+	if !handles(c.HandleReleases) || !handles(c.HandleSnapshots) {
+		r, err := readerOf(ctx, env, c)
+		if err != nil {
+			return "", err
+		}
+		if err := checkPolicy(c, r, p); err != nil {
+			return "", err
+		}
 	}
-	r, err := readerOf(ctx, env, c)
-	if err != nil {
-		return "", err
-	}
-	if err := checkPolicy(c, r, p); err != nil {
-		return "", err
+	if p != d.Path && (d.Readable == nil || d.Readable(p)) {
+		if err := generic.CheckDownload(c, p, false); err != nil {
+			return "", err //nolint:wrapcheck // a RejectionError is the answer
+		}
 	}
 	return p, nil
 }
