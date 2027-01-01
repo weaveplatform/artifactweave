@@ -173,6 +173,11 @@ func (j Judger) claim(ctx context.Context, f artifactsapi.EvidenceFile) (claimed
 	if !register.Placed(c.Subject) || !filed(c) {
 		return claimed{}, fmt.Errorf("%w: its subject is not at the place its type names", kernel.ErrInvalid)
 	}
+	if c.Generated {
+		// As in Reconciler.unjudged, for a claim that changed once it was
+		// queued: judged, it would be a generated record that is verified.
+		return claimed{}, fmt.Errorf("%w: it claims to be evidence a server wrote itself", kernel.ErrInvalid)
+	}
 	if c.Subject.Type == evidenceapi.SubjectEntity && c.Subject.SHA256 != register.EntityDigest(c.Subject.EntityID) {
 		// The folder is named for the placeholder's content, the id.
 		return claimed{}, fmt.Errorf("%w: its folder is not the entity's", kernel.ErrInvalid)

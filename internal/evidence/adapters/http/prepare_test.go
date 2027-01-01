@@ -203,10 +203,10 @@ func TestUnitPrepareRouteRefusals(t *testing.T) {
 			SubjectType: "artifact", RepoPath: httpkit.PtrTo("libs-local/org/app.jar"), SubjectSha256: httpkit.PtrTo(hexSHA("other")),
 		}, 400, "provided subject_sha256 does not match the file's sha256"},
 		{
-			"a release bundle",
+			"a release bundle without its names",
 			evidencegen.SubjectInput{SubjectType: "release_bundle"},
 			400,
-			"Release bundle subjects are not supported yet (planned for P24)",
+			"release_bundle_name and release_bundle_version are required for release_bundle subject type",
 		},
 		// A service without the two ports.
 		{"a package", evidencegen.SubjectInput{

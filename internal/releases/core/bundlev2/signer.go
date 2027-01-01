@@ -212,16 +212,27 @@ func cannotSign(name string) error {
 	return apierror.New(http.StatusBadRequest, "Key-pair "+name+" cannot sign a Release Bundle")
 }
 
-// Seal signs st with the pair keyName ("" for the default) and returns the
-// bytes of release-bundle.json.evd and the envelope's keyid, the pair's
-// name. It reads the pair and creates none, so it may run inside a
-// transaction; a pair that is not stored is 404, the default one included.
-//
-// The signed bytes are the DSSE pre-authentication encoding of the encoded
-// statement. An RSA pair signs them with RSASSA-PKCS1-v1_5 and SHA-256, sig
-// being the base64 of the raw signature; a GPG pair makes an ASCII-armoured
-// detached signature, sig being the base64 of the armour.
+// Seal signs st as SealPayload does: the envelope is the content of
+// release-bundle.json.evd.
 func (s Signer) Seal(ctx context.Context, keyName string, st Statement) ([]byte, string, error) {
+	payload, err := st.Encode()
+	if err != nil {
+		return nil, "", err
+	}
+	return s.SealPayload(ctx, keyName, payload)
+}
+
+// SealPayload signs payload, an encoded in-toto statement, with the pair
+// keyName ("" for the default) and returns the bytes of the DSSE envelope
+// and its keyid, the pair's name. It reads the pair and creates none, so it
+// may run inside a transaction; a pair that is not stored is 404, the
+// default one included.
+//
+// The signed bytes are the DSSE pre-authentication encoding of payload. An
+// RSA pair signs them with RSASSA-PKCS1-v1_5 and SHA-256, sig being the
+// base64 of the raw signature; a GPG pair makes an ASCII-armoured detached
+// signature, sig being the base64 of the armour.
+func (s Signer) SealPayload(ctx context.Context, keyName string, payload []byte) ([]byte, string, error) {
 	name := pairName(keyName)
 	k, err := s.Keys.Keypair(ctx, name)
 	switch {
@@ -231,10 +242,6 @@ func (s Signer) Seal(ctx context.Context, keyName string, st Statement) ([]byte,
 		return nil, "", fmt.Errorf("read the key pair %s: %w", name, err)
 	}
 	if err := s.usable(k); err != nil {
-		return nil, "", err
-	}
-	payload, err := st.Encode()
-	if err != nil {
 		return nil, "", err
 	}
 	message := dsse.PAE(PayloadType, payload)
@@ -259,7 +266,7 @@ func (s Signer) Seal(ctx context.Context, keyName string, st Statement) ([]byte,
 func signRSA(message []byte, k accessapi.Keypair) ([]byte, error) {
 	key, err := keymaterial.RSAPrivateKey(k.PrivateKey, k.Passphrase)
 	if err != nil {
-		return nil, err //nolint:wrapcheck // Seal replaces it with a text that names the pair alone
+		return nil, err //nolint:wrapcheck // SealPayload replaces it with a text that names the pair alone
 	}
 	sum := sha256.Sum256(message)
 	//nolint:wrapcheck // as above

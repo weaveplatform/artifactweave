@@ -8,13 +8,16 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/events"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
@@ -284,18 +287,33 @@ func (s Service) findStoring(ctx context.Context, in CreateRequest) (repo.Config
 }
 
 // fail records the version FAILED with the failure's texts, and returns
-// the failure to answer. A version of the key recorded meanwhile answers
-// 409 instead, and nothing is written.
+// the failure to answer. It announces the start as well as the failure, as
+// captured. A version of the key recorded meanwhile answers 409 instead,
+// and nothing is written.
 func (s Service) fail(ctx context.Context, v model.Version, failure *SourceFailure) error {
+	change := events.VersionChange{At: v.Created, Created: v.Created, Draft: v.Draft()}
 	v.Status, v.Messages = model.VersionFailed, failure.Messages
+	exists := false
 	err := s.Store.Tx(ctx, func(ctx context.Context) error {
 		if err := s.Authority.AllowCurrent(ctx, v.Key, authority.Create); err != nil {
 			return err //nolint:wrapcheck // a typed refusal, or the authority's own fault
 		}
-		return s.Store.Versions().Create(ctx, v) //nolint:wrapcheck // matched below
+		v, err := s.inProject(ctx, v)
+		if err != nil {
+			return err
+		}
+		if err := s.Store.Versions().Create(ctx, v); err != nil {
+			exists = errors.Is(err, kernel.ErrConflict)
+			return err //nolint:wrapcheck // named below
+		}
+		if err := events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Started, v, change); err != nil {
+			return err //nolint:wrapcheck // names the event
+		}
+		change.Message = strings.Join(failure.Messages, "; ")
+		return events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Failed, v, change) //nolint:wrapcheck // as above
 	})
 	switch {
-	case errors.Is(err, kernel.ErrConflict):
+	case exists:
 		return versionExists(v.Key)
 	case err != nil:
 		return fmt.Errorf("record the failed release bundle %s: %w", v.Key, err)
@@ -336,6 +354,10 @@ func (s Service) record(ctx context.Context, v model.Version, files []model.Vers
 		if err := s.Authority.AllowCurrent(ctx, v.Key, authority.Create); err != nil {
 			return err //nolint:wrapcheck // a typed refusal, or the authority's own fault
 		}
+		v, err := s.inProject(ctx, v)
+		if err != nil {
+			return err
+		}
 		if err := s.Store.Versions().Create(ctx, v); err != nil {
 			exists = errors.Is(err, kernel.ErrConflict)
 			return err //nolint:wrapcheck // named below
@@ -347,6 +369,11 @@ func (s Service) record(ctx context.Context, v model.Version, files []model.Vers
 			Repository: v.Key.Repository, Path: path, Content: content,
 		}); err != nil {
 			return fmt.Errorf("statement of release bundle %s: %w", v.Key, err)
+		}
+		if err := events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Started, v, events.VersionChange{
+			At: v.Created, Created: v.Created, Draft: v.Draft(),
+		}); err != nil {
+			return err //nolint:wrapcheck // names the event
 		}
 		return s.Work.Enqueue(ctx, SnapshotKind, v.Key.String(), payload) //nolint:wrapcheck // the queue names the item
 	})

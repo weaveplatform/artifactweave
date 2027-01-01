@@ -297,6 +297,9 @@ func stagesRename(t *testing.T, w *stageWorld) {
 	created := w.stage(w.admin("POST", stagesURL, `{"name":"QA","category":"none"}`, 201))
 	w.repository("alpha-local", "alpha", "QA")
 	w.repository("alpha-tested", "alpha", "alpha-QA")
+	// A repository of no project holds a global stage too, and is renamed
+	// with it.
+	w.repository("loose-local", "", "QA")
 	w.admin("POST", "/access/api/v1/roles",
 		`{"name":"ci","type":"CUSTOM_GLOBAL","actions":["READ_REPOSITORY"],"environments":["QA"]}`, 201)
 	w.admin("POST", "/access/api/v1/projects/alpha/roles",
@@ -308,10 +311,11 @@ func stagesRename(t *testing.T, w *stageWorld) {
 	w.admin("GET", stagesURL+"/QA", "", 404)
 	renamed := w.get("/STAGING")
 	if renamed.Category != "none" || renamed.Created != created.Created || renamed.Modified <= created.Modified ||
-		!slices.Equal(renamed.Repositories, []string{"alpha-local"}) {
+		!slices.Equal(renamed.Repositories, []string{"alpha-local", "loose-local"}) {
 		t.Fatalf("renamed %+v to %+v", created, renamed)
 	}
 	w.contains(w.admin("GET", "/artifactory/api/repositories/alpha-local", "", 200), `"environments":["STAGING"]`)
+	w.contains(w.admin("GET", "/artifactory/api/repositories/loose-local", "", 200), `"environments":["STAGING"]`)
 	w.contains(w.admin("GET", "/access/api/v1/roles/ci", "", 200), `"environments":["STAGING"]`)
 
 	if body := strings.TrimSpace(w.admin("POST", stagesURL+"/alpha-QA/rename?project_key=alpha", `{"new_name":"alpha-UAT"}`, 200).Body.String()); body != `{"name":"alpha-UAT"}` {
@@ -343,6 +347,11 @@ func stagesDelete(t *testing.T, w *stageWorld) {
 	w.refused("DELETE", "/SHARED", "", 409, "CONFLICT", "Stage `SHARED` is assigned to role `tester` and can not be deleted")
 	w.refusedAt("DELETE", v1Envs+"/SHARED", "", 400, "BAD_REQUEST", `environment "SHARED" is assigned to role tester: in use`)
 	w.admin("DELETE", "/access/api/v1/projects/alpha/roles/tester", "", 204)
+	// A repository of no project holds it as well, until it lets go.
+	w.repository("loose-local", "", "SHARED")
+	w.refused("DELETE", "/SHARED", "", 409, "CONFLICT", "Stage `SHARED` is assigned to repository `loose-local` and can not be deleted")
+	w.refusedAt("DELETE", v1Envs+"/SHARED", "", 400, "BAD_REQUEST", `environment "SHARED" is assigned to repository loose-local: in use`)
+	w.admin("POST", "/artifactory/api/repositories/loose-local", `{"environments":[]}`, 200)
 	w.admin("DELETE", stagesURL+"/SHARED", "", 204)
 }
 

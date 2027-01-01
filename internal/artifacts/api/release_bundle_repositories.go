@@ -52,6 +52,10 @@ type ManifestAnnotations interface {
 	AllowAnnotation(ctx context.Context, repository, name, version string) error
 }
 
+// ManifestPath is the path of the signed statement of the version of the
+// bundle name in its storing repository, which ManifestOf splits again.
+func ManifestPath(name, version string) string { return name + "/" + version + "/" + manifestName }
+
 // ManifestOf reports whether path of repository is the signed statement of
 // a release bundle v2 version, and then which: true only for
 // "<name>/<version>/release-bundle.json.evd" in a repository

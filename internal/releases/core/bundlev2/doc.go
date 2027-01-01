@@ -120,6 +120,8 @@
 //     forgotten and its holds released, a transaction for each.
 //     ForgetRepository does the same at once for every deleted version of a
 //     storing repository that is deleted, and drops its versions.
+//     FollowProject gives the versions of a storing repository the project
+//     the repository has now.
 //
 // # Invariants
 //
@@ -176,7 +178,14 @@
 // finalize, filters, and Preview. RB-06 (#2844): Deleter, Service.Restore,
 // Service.Deleted, Purger and ForgetRepository. PromotionRemover is the
 // hook PRO-02 (#2846) binds to remove what a version's promotions placed;
-// until then Deleter.Promotions is nil.
+// until then Deleter.Promotions is nil. PRO-03 (#2847): EvidenceWriter,
+// which signs and records evidence about a version, and its removal with
+// the version (evidence_test.go: TestUnitReleaseBundleEvidence,
+// TestUnitReleaseBundleEvidenceWithoutRecorder and
+// TestUnitBundleV2DeleteTakesEvidence). PRO-04 (#2848): the
+// release_bundle_v2 events, staged with each change of status they report
+// (events_test.go: TestUnitReleaseBundleV2Events and
+// TestUnitReleaseBundleV2WorkFailureEvent).
 //
 // # Testing
 //
@@ -209,8 +218,9 @@
 // the fake: TestUnitBundleV2DeleterDelete, TestUnitBundleV2DeleteResumes,
 // which fails each step of a delete in turn and runs it again,
 // TestUnitBundleV2DeleteGivenUp, which fails its last attempt,
-// TestUnitBundleV2Restore, TestUnitBundleV2Deleted, TestUnitBundleV2Purge
-// and TestUnitBundleV2ForgetRepository; the delete suites of
+// TestUnitBundleV2Restore, TestUnitBundleV2Deleted, TestUnitBundleV2Purge,
+// TestUnitBundleV2ForgetRepository, TestUnitBundleV2FollowProject and
+// TestUnitBundleV2RecordsCurrentProject; the delete suites of
 // test/server/releases run them through the router against real content
 // and garbage collection. The TestAccBundleV2Create suites of
 // test/server/releases run the create through the router over the

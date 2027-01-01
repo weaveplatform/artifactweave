@@ -217,6 +217,36 @@ func TestUnitModuleServesWritesOnlyOverFiles(t *testing.T) {
 	}
 }
 
+// noBundles is release bundle versions that cannot be asked.
+type noBundles struct{ evidenceapi.BundleVersions }
+
+// TestUnitModuleBundlesAndRecorder: the module publishes a recorder over
+// its evidence files and hands the registered release bundles to its
+// service; a module without files has neither, and the registration is no
+// fault.
+func TestUnitModuleBundlesAndRecorder(t *testing.T) {
+	deps := Deps{Store: nothingStore{}, Repositories: nothingRepositories{}}
+	m, err := New(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.RegisterBundleVersions(noBundles{})
+	if m.API().Recorder != nil || m.HTTP().Service != nil {
+		t.Fatalf("a module without files publishes %+v", m.API())
+	}
+	deps.Files = nothingFiles{}
+	if m, err = New(deps); err != nil {
+		t.Fatal(err)
+	}
+	if m.API().Recorder == nil || m.HTTP().Service.Bundles != nil {
+		t.Fatalf("a module over files publishes %+v", m.API())
+	}
+	m.RegisterBundleVersions(noBundles{})
+	if m.HTTP().Service.Bundles != (noBundles{}) {
+		t.Fatal("the registered release bundles are not the service's")
+	}
+}
+
 // heardBus records the subscriptions it is asked for.
 type heardBus struct {
 	subscribed []string

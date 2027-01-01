@@ -47,7 +47,7 @@ func TestUnitLifecycleQueries(t *testing.T) {
 		}
 	}
 
-	for _, orderBy := range []string{"", OrderCreated, OrderCreatedBy, OrderEnvironment} {
+	for _, orderBy := range []string{"", OrderCreated, OrderCreatedBy, OrderEnvironment, OrderVersion} {
 		q, err := PromotionQuery{Repository: "r", Name: "app", Version: "1.0", OrderBy: orderBy, Window: one}.Normalize()
 		want := orderBy
 		if want == "" {
@@ -61,7 +61,7 @@ func TestUnitLifecycleQueries(t *testing.T) {
 		"no repository":    {Name: "app", Window: one},
 		"no name":          {Repository: "r", Window: one},
 		"an unknown order": {Repository: "r", Name: "app", OrderBy: "stage", Window: one},
-		"a version order":  {Repository: "r", Name: "app", OrderBy: OrderVersion, Window: one},
+		"a name order":     {Repository: "r", Name: "app", OrderBy: OrderName, Window: one},
 		"no window":        {Repository: "r", Name: "app"},
 	} {
 		if _, err := q.Normalize(); !errors.Is(err, kernel.ErrInvalid) {

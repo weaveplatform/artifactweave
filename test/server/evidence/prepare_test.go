@@ -443,17 +443,15 @@ func TestAccPrepareErrors(t *testing.T) {
 	})
 }
 
-// TestAccPrepareRefusesLaterPhases: a release bundle and an application
-// version are refused 400 by name (P23 ruling R5), whatever the caller
-// holds and whatever else the request carries; a request that also lacks a
-// member is answered about the member first.
+// TestAccPrepareRefusesLaterPhases: an application version is refused 400
+// by name (P23 ruling R5), whatever the caller holds and whatever else the
+// request carries; a request that also lacks a member is answered about
+// the member first.
 func TestAccPrepareRefusesLaterPhases(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		w := newFileWorld(t, st)
 		before := w.state()
 		for subject, text := range map[string]string{
-			`{"subject_type":"release_bundle","release_bundle_name":"rb","release_bundle_version":"1"}`: "Release bundle subjects are not supported yet (planned for P24)",
-			`{"subject_type":"release_bundle"}`: "Release bundle subjects are not supported yet (planned for P24)",
 			`{"subject_type":"application_version","application_key":"shop","application_version":"1.0"}`: "Application version subjects are not supported yet (planned for P25)",
 			`{"subject_type":"application_version","repo_path":"libs-local/` + appPath + `"}`:             "Application version subjects are not supported yet (planned for P25)",
 		} {
@@ -461,8 +459,8 @@ func TestAccPrepareRefusesLaterPhases(t *testing.T) {
 				refused(t, user+" prepares "+subject, w.prepare(user, "?include_pae=true", prepareBody(subject, `,"project_key":"p1"`)), 400, text)
 			}
 		}
-		refused(t, "a release bundle without a predicate",
-			w.prepare("alice", "", `{"predicate_type":"`+slsaType+`","subject":{"subject_type":"release_bundle"}}`), 400,
+		refused(t, "an application version without a predicate",
+			w.prepare("alice", "", `{"predicate_type":"`+slsaType+`","subject":{"subject_type":"application_version"}}`), 400,
 			"Key: 'IntotoStatementGenerateRequest.Predicate' Error:Field validation for 'Predicate' failed on the 'required' tag")
 		if after := w.state(); !reflect.DeepEqual(after, before) {
 			t.Fatalf("the refusals left\n%+v, want\n%+v", after, before)

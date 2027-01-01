@@ -57,7 +57,7 @@ func placeholderChanged(repository, p string) error {
 // for; a reserved type names a stored file instead.
 func (e Entity) free() bool {
 	switch e.Type {
-	case register.TypeArtifact, register.TypePackageVersion, register.TypeBuildVersion:
+	case register.TypeArtifact, register.TypePackageVersion, register.TypeBuildVersion, register.TypeReleaseBundleVersion:
 		return false
 	}
 	return true
@@ -73,10 +73,10 @@ func (e Entity) check() error {
 		}
 	}
 	switch {
-	case e.Type == register.TypeReleaseBundleVersion:
-		return errReleaseBundle
 	case e.Type == register.TypeApplicationVersion:
 		return errApplicationVersion
+	case e.Type == register.TypeReleaseBundleVersion && (e.Repository != "" || e.Application != ""):
+		return errBundleScope
 	case scopes > 1:
 		return errEntityScope
 	// PostgreSQL would answer one in a parameter as a fault.
@@ -102,6 +102,10 @@ func (e Entity) check() error {
 		if _, _, _, ok := register.BuildVersion(e.ID); !ok {
 			return errBuildID
 		}
+	case register.TypeReleaseBundleVersion:
+		if _, _, ok := register.ReleaseBundleVersion(e.ID); !ok {
+			return errBundleID
+		}
 	default:
 		if !register.FreeType(e.Type) {
 			return errFreeType
@@ -125,7 +129,8 @@ func (e Entity) repositoryKey() string {
 // placeholder returns the subject of a free entity: the file its
 // placeholder is, stored or not, and how the caller's permissions see it.
 // Nothing is created: a repository that does not exist is the 404 for its
-// key (P23 ruling R2), and one that is not local or federated holds none.
+// key (P23 ruling R2), and one that is not local or federated holds none,
+// nor does a storing repository.
 func (s *Service) placeholder(ctx context.Context, e Entity) (resolved, error) {
 	key := e.repositoryKey()
 	c, err := s.repository(ctx, key)
@@ -134,6 +139,9 @@ func (s *Service) placeholder(ctx context.Context, e Entity) (resolved, error) {
 	}
 	if c.Class != repo.Local && c.Class != repo.Federated {
 		return resolved{}, badRequestf("repository %s is %s, and entities are kept in a local or federated one", key, c.Class)
+	}
+	if c.StoresBundlesV2() {
+		return resolved{}, errBundleFile
 	}
 	p := register.EntityPath(e.Type, e.ID)
 	return resolved{
@@ -199,9 +207,15 @@ func (s *Service) CreateForEntity(ctx context.Context, e Entity, req CreateReque
 			found resolved
 			err   error
 		)
-		if e.free() {
+		switch {
+		case e.free():
 			found, err = s.placeholder(ctx, e)
-		} else if found, err = s.named(ctx, e); absent(err) {
+		case e.Type == register.TypeReleaseBundleVersion:
+			found, err = s.bundle(ctx, p, e, authority.Create)
+		default:
+			found, err = s.named(ctx, e)
+		}
+		if !e.free() && absent(err) {
 			err = errSubjectNotFound
 		}
 		if err != nil {
@@ -217,7 +231,8 @@ func (s *Service) CreateForEntity(ctx context.Context, e Entity, req CreateReque
 // ByEntity returns the evidence of an entity, newest first, as BySubject
 // does of a file. An entity without evidence, one whose placeholder does
 // not hold its id, and a package version or a build that has no file the
-// caller may read, are an empty list.
+// caller may read, are an empty list. So are a release bundle version that
+// does not exist and a draft, to a caller who may read the bundle.
 func (s *Service) ByEntity(ctx context.Context, e Entity, q SubjectQuery) ([]evidenceapi.Evidence, error) {
 	p, ok := kernel.FromContext(ctx)
 	if !ok {
@@ -230,8 +245,16 @@ func (s *Service) ByEntity(ctx context.Context, e Entity, q SubjectQuery) ([]evi
 		return s.BySubject(ctx, e.Repository, e.ID, q)
 	}
 	if !e.free() {
-		found, err := s.named(ctx, e)
-		if absent(err) {
+		var (
+			found resolved
+			err   error
+		)
+		if e.Type == register.TypeReleaseBundleVersion {
+			found, err = s.bundle(ctx, p, e, authority.Read)
+		} else {
+			found, err = s.named(ctx, e)
+		}
+		if absent(err) || errors.Is(err, errDraft) {
 			return nil, nil
 		}
 		if err != nil {
@@ -257,8 +280,16 @@ func (s *Service) RevokeForEntity(ctx context.Context, e Entity, name string) er
 		if err := e.check(); err != nil {
 			return "", "", t, err
 		}
-		if e.Type == register.TypeArtifact {
+		switch e.Type {
+		case register.TypeArtifact:
 			return s.revokeSubject(ctx, p, e.Repository, trimPath(e.ID))
+		case register.TypeReleaseBundleVersion:
+			// As for a file: whether the version exists is not asked.
+			repository, subject = e.bundleAddress()
+			if t = bundleTarget(repository); !s.allow(ctx, t, subject, authority.Revoke) {
+				return "", "", t, denied(p)
+			}
+			return repository, subject, t, nil
 		}
 		var found resolved
 		if e.free() {
@@ -281,7 +312,8 @@ func (s *Service) RevokeForEntity(ctx context.Context, e Entity, name string) er
 //
 // A file below the entities folder is an entity's placeholder, whichever
 // route it was reached by; the scope is known only to the entity route.
-// Any other is a build's document or an artifact.
+// Any other is a build's document, a release bundle's statement or an
+// artifact.
 func describe(found resolved) (evidenceapi.Subject, error) {
 	out := evidenceapi.Subject{
 		Type: subjectType(found.target), Repository: found.subject.Repository,
@@ -308,7 +340,7 @@ func describe(found resolved) (evidenceapi.Subject, error) {
 // index of their files: such a lead is known only when the request named
 // the version itself.
 func (s *Service) leadOf(ctx context.Context, found resolved) (name, version string, err error) {
-	if subjectType(found.target) == evidenceapi.SubjectBuild || register.InEntities(found.subject.Path) {
+	if subjectType(found.target) != evidenceapi.SubjectArtifact || register.InEntities(found.subject.Path) {
 		return "", "", nil
 	}
 	if s.Packages == nil || s.Leads == nil {

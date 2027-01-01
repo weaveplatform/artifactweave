@@ -52,6 +52,14 @@ func (*fakeItems) Properties(context.Context, string, string) (map[string][]stri
 	return nil, kernel.ErrNotFound
 }
 
+func (*fakeItems) SHA256(context.Context, string, string) (string, error) {
+	return "", kernel.ErrNotFound
+}
+
+func (*fakeItems) SetProperties(context.Context, string, string, map[string][]string) error {
+	return kernel.ErrNotFound
+}
+
 func (*fakeItems) Delete(context.Context, string, string) error { return nil }
 
 func (*fakeItems) Hold(context.Context, artifactsapi.BundleContent) error { return nil }

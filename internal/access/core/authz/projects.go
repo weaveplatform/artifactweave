@@ -176,8 +176,16 @@ func (d *Decider) sharedProject(ctx context.Context, src Sources, projectKey str
 				d.sharedReadOnly[r.Key] = true
 			}
 		}
+		// A repository of no project can hold global environments, which
+		// say where a release bundle of no project is promoted to and give
+		// no role anything: shared, it is matched as one without any, which
+		// is how it was matched while it could hold none.
+		environments := r.Environments
+		if r.ProjectKey == "" {
+			environments = nil
+		}
 		for _, role := range roles {
-			if !roleEnvironment(role.Environments, r.Environments) {
+			if !roleEnvironment(role.Environments, environments) {
 				continue
 			}
 			actions := model.RoleActions(role.Actions, accessapi.ResourceArtifact)

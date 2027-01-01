@@ -259,6 +259,47 @@ func (s *Service) BundleProperties(ctx context.Context, c repo.Config, p string)
 	return out, nil
 }
 
+// BundleSHA256 returns the SHA-256 of the file at p of c
+// (artapi.BundleItems.SHA256). Nothing at the path and a folder there are
+// kernel.ErrNotFound. It checks no caller, as the rest of the bundle port.
+func (s *Service) BundleSHA256(ctx context.Context, c repo.Config, p string) (string, error) {
+	full := strings.Trim(p, "/")
+	it, err := s.Store.Items().Get(ctx, c.Key, inCache(c), full)
+	switch {
+	case err != nil:
+		return "", fmt.Errorf("item: get %s:%s: %w", c.Key, full, err)
+	case it.Folder:
+		return "", fmt.Errorf("item: %s:%s is a folder: %w", c.Key, full, kernel.ErrNotFound)
+	}
+	return it.Actual.SHA256, nil
+}
+
+// SetBundleProperties makes props the whole property set of the file at p
+// of c (artapi.BundleItems.SetProperties), in ctx's transaction or one of
+// its own, under the bundle-write marker. The change goes through annotate,
+// so the format's Annotated hook, the property events and the item feed
+// follow as they do for a client's change; a set that is the file's already
+// changes nothing. The format is not asked to admit it, as it is not asked
+// for the properties PutBundle sets. Nothing at the path and a folder there
+// are kernel.ErrNotFound.
+func (s *Service) SetBundleProperties(ctx context.Context, c repo.Config, p string, props map[string][]string) error {
+	if err := bundleRepository(c); err != nil {
+		return err
+	}
+	full := strings.Trim(p, "/")
+	ctx = artifactevents.WithBundleWrite(ctx)
+	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the callback names its failures
+		it, err := s.Store.Items().Get(ctx, c.Key, false, full)
+		switch {
+		case err != nil:
+			return fmt.Errorf("item: get %s:%s: %w", c.Key, full, err)
+		case it.Folder:
+			return fmt.Errorf("item: %s:%s is a folder: %w", c.Key, full, kernel.ErrNotFound)
+		}
+		return s.applyProperties(ctx, Target{Repo: c, Path: full}, it, props)
+	})
+}
+
 // OpenBundle opens the content of the file at p of c
 // (artapi.BundleItems.Open). Nothing at the path, a folder there and a file
 // whose content the blob store no longer holds are kernel.ErrNotFound. It

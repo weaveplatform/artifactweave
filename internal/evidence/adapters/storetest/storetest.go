@@ -59,6 +59,7 @@ func full(id string) evidenceapi.Evidence {
 			TrustRootDigest: "ee55", Reason: evidenceapi.ReasonSignerNotTrusted, DecidedAt: storekit.At(2),
 		},
 		RevokedAt: storekit.At(3), RevokedBy: "bob",
+		Generated: true,
 	}
 }
 

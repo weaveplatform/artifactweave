@@ -103,13 +103,17 @@
 // LIFE-02 (#2784): Deps.Work and Module.RegisterWork, a federated member's
 // evidence judged here.
 // EVD-06 (#2774): entities, and the Reader's reserved entity types.
+// P24 PRO-03 (#2847): release bundle versions as subjects, over the
+// versions RegisterBundleVersions is given, and API.Recorder, by which the
+// releases module records a promotion as evidence.
 //
 // # Testing
 //
 // module_test.go: TestUnitNewRefusesMissingDepsAndDoesNoIO,
 // TestUnitModuleBindsItsStoreAndAccess,
 // TestUnitModuleServesWritesOnlyOverFiles,
-// TestUnitModuleSubscribesOnlyOverFiles and
+// TestUnitModuleSubscribesOnlyOverFiles,
+// TestUnitModuleBundlesAndRecorder and
 // TestUnitModuleRegistersTheJudgement. test/server/evidence runs the
 // module over both databases with the real access and artifacts modules.
 package evidence

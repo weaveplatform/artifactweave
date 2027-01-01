@@ -280,14 +280,14 @@ type EventFilter struct {
 	// Criteria Optional within this object. Resource conditions for the domain. Required for every domain except artifact_lifecycle, user and curation.
 	Criteria *EventFilterCriteria `json:"criteria,omitempty"`
 
-	// Domain Required within this object. One of artifact, artifact_property, docker, build, user, release_bundle, distribution, artifactory_release_bundle, destination, release_bundle_v2, release_bundle_v2_promotion, artifact_lifecycle, xray_scan_status, app_trust or curation. Subscriptions are accepted for every domain, but events are emitted only for artifact, artifact_property, docker, build and user. Project admins may only use artifact, artifact_property, docker and build.
+	// Domain Required within this object. One of artifact, artifact_property, docker, build, user, release_bundle, distribution, artifactory_release_bundle, destination, release_bundle_v2, release_bundle_v2_promotion, artifact_lifecycle, xray_scan_status, app_trust or curation. Subscriptions are accepted for every domain, and events are sent for all of them except artifact_lifecycle, xray_scan_status, app_trust and curation, whose events this server does not produce yet. Project admins may only use artifact, artifact_property, docker and build.
 	Domain string `json:"domain"`
 
 	// EventTypes Required within this object. Events of the domain that trigger the subscription, at least one, spelled exactly as listed here. artifact: deployed, deleted, moved, copied, cached. artifact_property: added, deleted. docker: pushed, deleted, promoted. build: uploaded, deleted, promoted. user: locked. release_bundle: created, signed, deleted. distribution: distribute_started, distribute_completed, distribute_aborted, distribute_failed, delete_started, delete_completed, delete_failed. artifactory_release_bundle and destination: received, delete_started, delete_completed, delete_failed. release_bundle_v2: release_bundle_v2_started, release_bundle_v2_failed, release_bundle_v2_completed. release_bundle_v2_promotion: release_bundle_v2_promotion_started, release_bundle_v2_promotion_failed, release_bundle_v2_promotion_completed. artifact_lifecycle: archive, restore. An event type that does not belong to the domain is rejected with 400.
 	EventTypes []string `json:"event_types"`
 }
 
-// EventFilterCriteria Resource conditions for the domain. Which fields apply depends on the domain: artifact, artifact_property, docker use anyLocal, anyRemote, anyFederated, repoKeys and the patterns; build uses anyBuild, selectedBuilds and the patterns; release_bundle, distribution, artifactory_release_bundle and destination use anyReleaseBundle and registeredReleaseBundlesNames; release_bundle_v2 uses anyReleaseBundle and selectedReleaseBundles; release_bundle_v2_promotion uses selectedEnvironments; app_trust uses applicationKeys and stages; artifact_lifecycle, user and curation require no criteria. Fields that do not apply to the domain are stored and echoed but have no effect. Unknown fields are kept as given.
+// EventFilterCriteria Resource conditions for the domain. Which fields apply depends on the domain: artifact, artifact_property, docker use anyLocal, anyRemote, anyFederated, repoKeys and the patterns; build uses anyBuild, selectedBuilds and the patterns; release_bundle, distribution, artifactory_release_bundle and destination use anyReleaseBundle and registeredReleaseBundlesNames; release_bundle_v2 uses anyReleaseBundle, selectedReleaseBundles and the patterns; release_bundle_v2_promotion uses selectedEnvironments; app_trust uses applicationKeys and stages; artifact_lifecycle, user and curation require no criteria. Fields that do not apply to the domain are stored and echoed but have no effect. Unknown fields are kept as given.
 type EventFilterCriteria struct {
 	// AnyBuild Optional within this object. Build domain: match every build.
 	AnyBuild *bool `json:"anyBuild,omitempty"`
@@ -307,10 +307,10 @@ type EventFilterCriteria struct {
 	// ApplicationKeys Optional within this object. app_trust: application keys whose events match.
 	ApplicationKeys *[]string `json:"applicationKeys,omitempty"`
 
-	// ExcludePatterns Optional within this object. Repository and build domains: Ant patterns that exclude an otherwise matching path or build name.
+	// ExcludePatterns Optional within this object. Repository, build and release_bundle_v2 domains: Ant patterns that exclude an otherwise matching path, build name or release bundle name.
 	ExcludePatterns *[]string `json:"excludePatterns,omitempty"`
 
-	// IncludePatterns Optional within this object. Repository and build domains: Ant patterns an artifact path (or build name) must match. Empty means everything.
+	// IncludePatterns Optional within this object. Repository, build and release_bundle_v2 domains: Ant patterns an artifact path, build name or release bundle name must match. Empty means everything.
 	IncludePatterns *[]string `json:"includePatterns,omitempty"`
 
 	// RegisteredReleaseBundlesNames Optional within this object. release_bundle, distribution, artifactory_release_bundle and destination: release bundle names that match.
@@ -322,10 +322,10 @@ type EventFilterCriteria struct {
 	// SelectedBuilds Optional within this object. Build domain: build names that match, in addition to anyBuild.
 	SelectedBuilds *[]string `json:"selectedBuilds,omitempty"`
 
-	// SelectedEnvironments Optional within this object. release_bundle_v2_promotion: target environments whose promotions match.
+	// SelectedEnvironments Optional within this object. release_bundle_v2_promotion: the stages whose promotions match, compared with regard to case. That domain requires at least one and no null, and answers 400 without.
 	SelectedEnvironments *[]string `json:"selectedEnvironments,omitempty"`
 
-	// SelectedReleaseBundles Optional within this object. release_bundle_v2: map from release bundle name to the versions that match; an empty list matches every version of that bundle.
+	// SelectedReleaseBundles Optional within this object. release_bundle_v2: map from the release bundle repository key to the bundle names that match, such as {"release-bundles-v2": ["app"]}. An empty list of names matches none. That domain requires an entry here or anyReleaseBundle true, and answers 400 without either.
 	SelectedReleaseBundles *map[string][]string `json:"selectedReleaseBundles,omitempty"`
 
 	// Stages Optional within this object. app_trust: lifecycle stages whose events match.

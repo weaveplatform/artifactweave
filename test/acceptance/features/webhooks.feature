@@ -212,3 +212,93 @@ Feature: Webhook delivery
     And the response body contains "answered 404"
     And after 3 seconds the webhook receiver still has 1 request on "/refused"
     And subscription "probe" has no troubleshooting record
+
+  # The two domains of release bundles v2 (PRO-04, #2848).
+  Scenario: Creating a release bundle version delivers its start and its completion
+    When I POST "/event/api/v1/subscriptions" as admin with body:
+      """
+      {"key":"rbv2","enabled":true,
+       "event_filter":{"domain":"release_bundle_v2",
+         "event_types":["release_bundle_v2_started","release_bundle_v2_completed","release_bundle_v2_failed"],
+         "criteria":{"anyReleaseBundle":false,"selectedReleaseBundles":{"release-bundles-v2":["wh-app"]}}},
+       "handlers":[{"handler_type":"webhook","url":"{receiver}/rbv2","secret":"bundle-secret","use_secret_for_signing":true}]}
+      """
+    Then the response status is 201
+    When I PUT "/artifactory/wh-local/app/a.txt" as admin with body:
+      """
+      the application
+      """
+    Then the response status is 201
+    When I POST "/lifecycle/api/v2/release_bundle?async=false" as admin with body:
+      """
+      {"release_bundle_name": "wh-other", "release_bundle_version": "1.0.0", "source_type": "artifacts",
+       "source": {"artifacts": [{"path": "wh-local/app/a.txt"}]}}
+      """
+    Then the response status is 201
+    When I POST "/lifecycle/api/v2/release_bundle?async=false" as admin with body:
+      """
+      {"release_bundle_name": "wh-app", "release_bundle_version": "1.0.0", "source_type": "artifacts",
+       "source": {"artifacts": [{"path": "wh-local/app/a.txt"}]}}
+      """
+    Then the response status is 201
+    Then within 30 seconds the webhook receiver has 2 requests on "/rbv2"
+    When I read webhook request 1 on "/rbv2"
+    Then the webhook request is an "release_bundle_v2" "release_bundle_v2_started" event of the documented shape
+    And the webhook request is signed with the secret "bundle-secret"
+    And the JSON field "data.repository_key" equals "release-bundles-v2"
+    And the JSON field "data.release_bundle_name" equals "wh-app"
+    And the JSON field "data.release_bundle_version" equals "1.0.0"
+    When I read webhook request 2 on "/rbv2"
+    Then the webhook request is an "release_bundle_v2" "release_bundle_v2_completed" event of the documented shape
+    And the JSON field "data.release_bundle_name" equals "wh-app"
+    And after 2 seconds the webhook receiver still has 2 requests on "/rbv2"
+
+  Scenario: Promoting a release bundle version delivers the promotion to its stage's subscription
+    When I PUT "/artifactory/api/repositories/wh-dev" as admin with body:
+      """
+      {"rclass":"local","packageType":"generic","environments":["DEV"]}
+      """
+    Then the response status is 200
+    When I POST "/event/api/v1/subscriptions" as admin with body:
+      """
+      {"key":"to-dev","enabled":true,
+       "event_filter":{"domain":"release_bundle_v2_promotion",
+         "event_types":["release_bundle_v2_promotion_started","release_bundle_v2_promotion_completed","release_bundle_v2_promotion_failed"],
+         "criteria":{"selectedEnvironments":["DEV"]}},
+       "handlers":[{"handler_type":"webhook","url":"{receiver}/to-dev"}]}
+      """
+    Then the response status is 201
+    When I POST "/event/api/v1/subscriptions" as admin with body:
+      """
+      {"key":"to-prod","enabled":true,
+       "event_filter":{"domain":"release_bundle_v2_promotion",
+         "event_types":["release_bundle_v2_promotion_started","release_bundle_v2_promotion_completed","release_bundle_v2_promotion_failed"],
+         "criteria":{"selectedEnvironments":["PROD"]}},
+       "handlers":[{"handler_type":"webhook","url":"{receiver}/to-prod"}]}
+      """
+    Then the response status is 201
+    When I PUT "/artifactory/wh-local/app/b.txt" as admin with body:
+      """
+      the application
+      """
+    Then the response status is 201
+    When I POST "/lifecycle/api/v2/release_bundle?async=false" as admin with body:
+      """
+      {"release_bundle_name": "wh-promoted", "release_bundle_version": "1.0.0", "source_type": "artifacts",
+       "source": {"artifacts": [{"path": "wh-local/app/b.txt"}]}}
+      """
+    Then the response status is 201
+    When I POST "/lifecycle/api/v2/promotion/records/wh-promoted/1.0.0?async=false" as admin with body:
+      """
+      {"stage": "DEV", "included_repository_keys": ["wh-dev"]}
+      """
+    Then the response status is 201
+    Then within 30 seconds the webhook receiver has 2 requests on "/to-dev"
+    When I read webhook request 1 on "/to-dev"
+    Then the webhook request is an "release_bundle_v2_promotion" "release_bundle_v2_promotion_started" event of the documented shape
+    And the JSON field "data.release_bundle_name" equals "wh-promoted"
+    And the JSON field "data.environment" equals "DEV"
+    When I read webhook request 2 on "/to-dev"
+    Then the webhook request is an "release_bundle_v2_promotion" "release_bundle_v2_promotion_completed" event of the documented shape
+    And the JSON field "data.repository_key" equals "release-bundles-v2"
+    And after 2 seconds the webhook receiver still has 0 requests on "/to-prod"

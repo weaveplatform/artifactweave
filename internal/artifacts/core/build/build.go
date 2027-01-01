@@ -80,6 +80,10 @@ type Service struct {
 	// BEFORE_BUILD_INFO_SAVE. Nil proceeds. Only a publish is a save:
 	// Append, rename, promotion, deletion and retention ask nothing [I].
 	Gate artapi.Gate
+	// Protector is item.Service.Protector, for the files a build promotion
+	// moves or replaces and a build-info purge removes. Nil protects
+	// nothing.
+	Protector artapi.ItemProtector
 }
 
 // checkDuplicates refuses modules that list one file twice, unless the
@@ -117,6 +121,7 @@ func (s *Service) now() time.Time {
 func (s *Service) items() *item.Service {
 	return &item.Service{
 		Store: s.Store, Blobs: s.Blobs, Now: s.Now, Formats: s.Formats, Work: s.Work,
+		Protector: s.Protector,
 	}
 }
 

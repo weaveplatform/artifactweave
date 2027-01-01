@@ -65,8 +65,11 @@
 // (FND-02, #2762); the filters by folder, file name, entity, document,
 // predicate, creator, provider, stage, verdict and time, Order, Match,
 // Document and Reader.Documents (EVD-04, #2772); the reason of an unjudged
-// bundle removed (SIG-04, #2768). The subject types release_bundle and application_version
-// arrive with P24 and P25. Planned: the module's events (LIFE-01, #2780).
+// bundle removed (SIG-04, #2768). P24 PRO-03 (#2847): the subject type
+// release_bundle, bundles.go with BundleVersions, which the releases module
+// answers, and Recorder, and Evidence.Generated. The subject type
+// application_version arrives with P25. Planned: the module's events
+// (LIFE-01, #2780).
 //
 // # Testing
 //

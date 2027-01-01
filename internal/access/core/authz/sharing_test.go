@@ -94,3 +94,48 @@ func TestUnitProjectBoundAdministratorCannotWidenReadOnlyShare(t *testing.T) {
 		t.Fatal("project-bound administrator widened a consumer's read-only share")
 	}
 }
+
+// TestUnitSharedRepositoryOutsideAProjectGainsNoReaderFromItsEnvironments:
+// a repository of no project that is shared with a project is matched by
+// the consumer's roles as one without environments, whatever global
+// environments it holds: a role for DEV reaches it, as it did while such a
+// repository could hold none, and a role for PROD alone does not, although
+// the repository names PROD.
+func TestUnitSharedRepositoryOutsideAProjectGainsNoReaderFromItsEnvironments(t *testing.T) {
+	db, src := projectWorld(t)
+	ctx := t.Context()
+	for name, stage := range map[string]string{"AtDev": "DEV", "AtProd": "PROD"} {
+		if err := db.Projects().PutRole(ctx, model.Role{
+			ProjectKey: "alpha", Name: name, Type: model.RoleCustom, Actions: []string{"READ_REPOSITORY"}, Environments: []string{stage},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	projectMember(t, db, model.PrincipalUser, "alice", "AtDev")
+	if err := db.Users().Create(ctx, model.User{Name: "bob"}); err != nil {
+		t.Fatal(err)
+	}
+	projectMember(t, db, model.PrincipalUser, "bob", "AtProd")
+	src.Repositories = sharedProjectReader{ProjectRepositoryReader: src.Repositories, lookup: db.Repos().ProjectRepository}
+	for key, environments := range map[string][]string{"loose-none": nil, "loose-prod": {"PROD"}} {
+		if err := db.Repos().Create(ctx, *repo.Defaults(&repo.Config{
+			Key: key, Class: repo.Local, PackageType: repo.Generic, Environments: environments,
+		})); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Projects().PutAssignment(ctx, model.RepositoryAssignment{RepoKey: key, SharedWith: []string{"alpha"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	alice := projectDecider(t, src, accessapi.Subject{Name: "alice"})
+	bob := projectDecider(t, src, accessapi.Subject{Name: "bob"})
+	for _, key := range []string{"loose-none", "loose-prod"} {
+		target := accessapi.Repo{Key: key, Class: "local"}
+		if !alice.Allows(accessapi.ResourceArtifact, target, "item", accessapi.ActionRead) {
+			t.Errorf("%s: the role for DEV does not read it", key)
+		}
+		if bob.Allows(accessapi.ResourceArtifact, target, "item", accessapi.ActionRead) {
+			t.Errorf("%s: the role for PROD alone reads it", key)
+		}
+	}
+}

@@ -295,7 +295,22 @@ func (r repositories) CheckKeypairs(ctx context.Context, c repo.Config) error {
 	return CheckKeypairs(ctx, r.keys, c)
 }
 
+// CheckEnvironments applies the rule to c, after LeaveProject when c takes
+// the stored repository of its key out of its project: a caller of the
+// port has no stored configuration to hand over, and every one of them
+// (the attach and the detach of a project, the descriptor) names an
+// existing repository by its key.
 func (r repositories) CheckEnvironments(ctx context.Context, c *repo.Config) error {
+	stored, err := r.st.Repos().Get(ctx, c.Key)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+	case err != nil:
+		return fmt.Errorf("repos: repository %s: %w", c.Key, err)
+	default:
+		if err := LeaveProject(ctx, r.projects, stored, c); err != nil {
+			return err
+		}
+	}
 	return CheckEnvironments(ctx, r.projects, c)
 }
 

@@ -15,6 +15,9 @@ func TestUnitManifestOf(t *testing.T) {
 			t.Errorf("ManifestOf(%q, %q) = %q, %q, %t", repository, manifest, name, version, ok)
 		}
 	}
+	if got := artifactsapi.ManifestPath("app", "1.0.0"); got != manifest {
+		t.Errorf("ManifestPath = %q, want %q", got, manifest)
+	}
 	for what, c := range map[string][2]string{
 		"a repository that stores no bundles":   {"libs-local", manifest},
 		"the v1 repository":                     {"release-bundles", manifest},

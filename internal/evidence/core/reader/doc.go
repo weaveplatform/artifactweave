@@ -82,6 +82,8 @@
 // Implemented P23: Reader (FND-02, #2762); the current-content rule, a
 // cursor for each match, the subject's name and version by id, and
 // Documents (EVD-04, #2772); the reserved entity types (EVD-06, #2774).
+// P24 PRO-03 (#2847): release bundle subjects, read by the right on the
+// bundle and named by their version.
 //
 // # Testing
 //
