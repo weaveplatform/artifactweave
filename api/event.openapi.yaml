@@ -726,7 +726,7 @@ components:
       type: object
     EventFilterCriteria:
       additionalProperties: true
-      description: 'Resource conditions for the domain. Which fields apply depends on the domain: artifact, artifact_property, docker use anyLocal, anyRemote, anyFederated, repoKeys and the patterns; build uses anyBuild, selectedBuilds and the patterns; release_bundle, distribution, artifactory_release_bundle and destination use anyReleaseBundle and registeredReleaseBundlesNames; release_bundle_v2 uses anyReleaseBundle selectedReleaseBundles and the patterns; release_bundle_v2_promotion uses selectedEnvironments; app_trust uses applicationKeys and stages; artifact_lifecycle, user and curation require no criteria. Fields that do not apply to the domain are stored and echoed but have no effect. Unknown fields are kept as given.'
+      description: 'Resource conditions for the domain. Which fields apply depends on the domain: artifact, artifact_property, docker use anyLocal, anyRemote, anyFederated, repoKeys and the patterns; build uses anyBuild, selectedBuilds and the patterns; release_bundle, distribution, artifactory_release_bundle and destination use anyReleaseBundle and registeredReleaseBundlesNames; release_bundle_v2 uses anyReleaseBundle, selectedReleaseBundles and the patterns; release_bundle_v2_promotion uses selectedEnvironments; app_trust uses applicationKeys and stages; artifact_lifecycle, user and curation require no criteria. Fields that do not apply to the domain are stored and echoed but have no effect. Unknown fields are kept as given.'
       properties:
         anyBuild:
           description: 'Optional within this object. Build domain: match every build.'
