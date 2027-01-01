@@ -4,7 +4,7 @@ info:
   title: Access REST API
   version: 0.1.0
   description: >-
-    The identity, token and project surface served under /access. It takes a token as Authorization: Bearer, or a reference token as X-JFrog-Art-Api, and no HTTP Basic: the right user name and password are answered 401 `Unsupported authentication method Basic`. createToken names the one exception.
+    The identity, token and project surface served under /access. It takes a token as Authorization: Bearer, or a reference token as `X-JFrog-Art-Api`, and no HTTP Basic: the right user name and password are answered 401 `Unsupported authentication method Basic`. createToken names the one exception.
 servers:
   - url: /access
     description: The /access prefix on the server's single listener.
@@ -8084,7 +8084,7 @@ paths:
       x-cost: expensive
   /api/v2/users/{username}/password:
     put:
-      description: Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through Artifactory's changePassword operation, because this API takes no password as a credential. Answers 204 with no body.
+      description: Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through `POST /artifactory/api/security/users/authorization/changePassword`, because this API takes no password as a credential. Answers 204 with no body.
       operationId: changeUserPassword
       parameters:
         - $ref: '#/components/parameters/username'

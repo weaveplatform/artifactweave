@@ -5681,7 +5681,7 @@ type ClientInterface interface {
 
 	// ChangeUserPasswordWithBody Set a user's password
 	//
-	// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through Artifactory's changePassword operation, because this API takes no password as a credential. Answers 204 with no body.
+	// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through `POST /artifactory/api/security/users/authorization/changePassword`, because this API takes no password as a credential. Answers 204 with no body.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5690,7 +5690,7 @@ type ClientInterface interface {
 
 	// ChangeUserPassword Set a user's password
 	//
-	// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through Artifactory's changePassword operation, because this API takes no password as a credential. Answers 204 with no body.
+	// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through `POST /artifactory/api/security/users/authorization/changePassword`, because this API takes no password as a credential. Answers 204 with no body.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9782,7 +9782,7 @@ func (c *Client) UpdateUserGroups(ctx context.Context, username Username, body U
 
 // ChangeUserPasswordWithBody Set a user's password
 //
-// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through Artifactory's changePassword operation, because this API takes no password as a credential. Answers 204 with no body.
+// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through `POST /artifactory/api/security/users/authorization/changePassword`, because this API takes no password as a credential. Answers 204 with no body.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9801,7 +9801,7 @@ func (c *Client) ChangeUserPasswordWithBody(ctx context.Context, username Userna
 
 // ChangeUserPassword Set a user's password
 //
-// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through Artifactory's changePassword operation, because this API takes no password as a credential. Answers 204 with no body.
+// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through `POST /artifactory/api/security/users/authorization/changePassword`, because this API takes no password as a credential. Answers 204 with no body.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18969,7 +18969,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeUserPasswordWithBodyWithResponse Set a user's password
 	//
-	// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through Artifactory's changePassword operation, because this API takes no password as a credential. Answers 204 with no body.
+	// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through `POST /artifactory/api/security/users/authorization/changePassword`, because this API takes no password as a credential. Answers 204 with no body.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18978,7 +18978,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeUserPasswordWithResponse Set a user's password
 	//
-	// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through Artifactory's changePassword operation, because this API takes no password as a credential. Answers 204 with no body.
+	// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through `POST /artifactory/api/security/users/authorization/changePassword`, because this API takes no password as a credential. Answers 204 with no body.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -37321,7 +37321,7 @@ func (c *ClientWithResponses) UpdateUserGroupsWithResponse(ctx context.Context, 
 
 // ChangeUserPasswordWithBodyWithResponse Set a user's password
 //
-// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through Artifactory's changePassword operation, because this API takes no password as a credential. Answers 204 with no body.
+// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through `POST /artifactory/api/security/users/authorization/changePassword`, because this API takes no password as a credential. Answers 204 with no body.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37336,7 +37336,7 @@ func (c *ClientWithResponses) ChangeUserPasswordWithBodyWithResponse(ctx context
 
 // ChangeUserPasswordWithResponse Set a user's password
 //
-// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through Artifactory's changePassword operation, because this API takes no password as a credential. Answers 204 with no body.
+// Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through `POST /artifactory/api/security/users/authorization/changePassword`, because this API takes no password as a credential. Answers 204 with no body.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

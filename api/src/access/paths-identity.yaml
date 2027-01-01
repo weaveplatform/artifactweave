@@ -3197,8 +3197,9 @@ paths:
     put:
       description: Replaces the user's internal password. A platform admin may set any user's password; any user
         may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ
-        from the current one. An expired password is replaced through Artifactory's changePassword operation,
-        because this API takes no password as a credential. Answers 204 with no body.
+        from the current one. An expired password is replaced through
+        `POST /artifactory/api/security/users/authorization/changePassword`, because this API takes no password as a
+        credential. Answers 204 with no body.
       operationId: changeUserPassword
       parameters:
       - $ref: '#/components/parameters/username'
