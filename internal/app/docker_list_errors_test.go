@@ -78,7 +78,8 @@ func TestAccDockerListsAnswerRegistryErrors(t *testing.T) {
 		{"listDockerRepositories", catalog("docker-local"), "admin", 500, "INTERNAL_ERROR", "get:docker-local"},
 		{"listDockerTags", tags("docker-local", "BAD"), "admin", 400, "NAME_INVALID", ""},
 		{"listDockerTags", tags("docker-local", "app"), "", 401, "UNAUTHORIZED", ""},
-		{"listDockerTags", tags("docker-local", "app"), "user", 403, "UNAUTHORIZED", ""},
+		// Without Read on any tag the image is unknown, as 7.184.0 answers.
+		{"listDockerTags", tags("docker-local", "app"), "user", 404, "NAME_UNKNOWN", ""},
 		{"listDockerTags", tags("docker-local", "app"), "reader", 403, "DENIED", ""},
 		{"listDockerTags", tags("docker-local", "app"), "admin", 404, "NAME_UNKNOWN", ""},
 		{"listDockerTags", tags("missing", "app"), "admin", 404, "NAME_UNKNOWN", ""},

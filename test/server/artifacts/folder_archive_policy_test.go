@@ -135,7 +135,8 @@ func TestAccFolderArchiveUnderPatterns(t *testing.T) {
 // caches it at, or by its package route's own, and refuses it on the routes
 // that read the cache by path too: the cache's own, a virtual repository's
 // walk and a folder archive. A caller without Read keeps the 403, and the
-// next file, which the pattern does not name, is served.
+// next file, which the pattern does not name, is served. A pattern that names
+// the archived folder itself refuses the archive whole, as any folder's.
 func TestAccCachedPackageFilesUnderExcludes(t *testing.T) {
 	const commit = "0123456789abcdef0123456789abcdef01234567"
 	for _, c := range []struct {
@@ -219,6 +220,12 @@ func TestAccCachedPackageFilesUnderExcludes(t *testing.T) {
 					wantStatus(t, w.do(http.MethodGet, "/artifactory/"+key+"/"+c.other, "admin", ""), http.StatusOK)
 				}
 				wantStatus(t, w.do(http.MethodGet, "/artifactory/pkg-cache/"+c.held, "user", ""), http.StatusForbidden)
+				if exclude == folder+"/**" {
+					wantRefusal(t, w, http.MethodGet, archiveDownload+"pkg-cache/"+folder+"?archiveType=zip", "admin",
+						"The repository 'pkg' rejected the artifact 'pkg:"+folder+
+							"' due to its include/exclude pattern settings.")
+					continue
+				}
 				for _, name := range archiveNames(t, w, "pkg-cache/"+folder) {
 					if strings.HasSuffix(c.held, "/"+name) {
 						t.Errorf("%s: the archive holds %s", exclude, name)

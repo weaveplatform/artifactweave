@@ -608,8 +608,10 @@ func TestAccRegistryPullPolicyThroughServer(t *testing.T) {
 // Through the whole server, a blacked-out repository refuses an image's
 // tags list and referrers with the policy's 404 in Artifactory's envelope,
 // naming the image as a blacked-out remote's refusal does. The read
-// permission is checked first: a caller who may not read the image is
-// refused as before, 403 or 401.
+// permission is checked first, and its answer names no blackout: a caller who
+// may read no tag is told that the image is unknown, as 7.184.0 tells them
+// whatever the repository's settings, and is refused its referrers with 403;
+// an anonymous caller is challenged with 401.
 func TestAccRegistryBlackedOutListings(t *testing.T) {
 	w := newItemWorld(t, false)
 	ctx := context.Background()
@@ -649,7 +651,15 @@ func TestAccRegistryBlackedOutListings(t *testing.T) {
 					rec.Body, want)
 			}
 		}
-		wantStatus(t, w.do(http.MethodGet, target, "user", ""), http.StatusForbidden)
+		status, code := http.StatusNotFound, dockerhttp.CodeNameUnknown
+		if strings.Contains(target, "/referrers/") {
+			status, code = http.StatusForbidden, dockerhttp.CodeUnauthorized
+		}
+		rec := w.do(http.MethodGet, target, "user", "")
+		wantStatus(t, rec, status)
+		if body := rec.Body.String(); !strings.Contains(body, `"`+code+`"`) || strings.Contains(body, "blacked out") {
+			t.Errorf("%s without Read: %s, want %s alone", target, body, code)
+		}
 		wantStatus(t, w.do(http.MethodGet, target, "", ""), http.StatusUnauthorized)
 	}
 }
@@ -1365,6 +1375,8 @@ func TestAccPromotionAsksTheTagFolder(t *testing.T) {
 	if err := w.db.Repos().Create(ctx, c); err != nil {
 		t.Fatal(err)
 	}
+	wantStatus(t, w.do(http.MethodPost, "/v2/images/app/blobs/uploads/?digest="+sha256Digest("registry layer"),
+		"admin", "registry layer"), http.StatusCreated)
 	for _, tag := range []string{"1.0", "2.0"} {
 		pushImage(t, w.db, w.blobs, c, "app", tag, registryManifest(tag))
 	}

@@ -408,10 +408,11 @@ func TestUnitExplodeChecksumsAndConflicts(t *testing.T) {
 	}}); err != nil {
 		t.Fatalf("matching checksums: %v", err)
 	}
-	// Overwriting needs the right, and the refusal names the entry in the
-	// way; a folder in the way is a conflict.
+	// Overwriting needs the right at the entry's own path, and the refusal
+	// names the entry in the way; a folder in the way is a conflict.
 	_, err = w.svc.Explode(ctx, Explode{Deploy: Deploy{
 		Target: Target{Repo: w.loc, Path: "x.zip"}, Body: bytes.NewReader(body), By: "bob",
+		CanOverwritePath: func(p string) bool { return p != "a.txt" },
 	}})
 	var denied *OverwriteDeniedError
 	if !errors.As(err, &denied) ||
