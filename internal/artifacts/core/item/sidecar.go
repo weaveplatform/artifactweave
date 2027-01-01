@@ -181,7 +181,10 @@ func (s *Service) planSidecars(
 			return nil, err
 		}
 		for _, sc := range followers {
-			res.withhold(t, sc.src, sc.dst)
+			// The file alone was asked for: one that stays because the
+			// caller may not replace its target keeps its sidecars out.
+			sc.kept = st.kept
+			res.withhold(t, sc)
 		}
 	}
 	out := make([]step, 0, len(steps))
@@ -200,7 +203,7 @@ func (s *Service) planSidecars(
 		}
 		out = out[:len(out)-1]
 		for _, sc := range append(followers, st) {
-			res.withhold(t, sc.src, sc.dst)
+			res.withhold(t, sc)
 		}
 		res.Failed += 2
 		res.Messages = append(res.Messages, Message{LevelError, problem}, Message{
@@ -263,7 +266,7 @@ func holdPairs(k format.SidecarKeeper, t Transfer, res *TransferResult, sources 
 			continue
 		}
 		res.fail(t, st, t.apart(st, why))
-		res.withhold(t, st.src, st.dst)
+		res.withhold(t, st)
 	}
 	return out
 }

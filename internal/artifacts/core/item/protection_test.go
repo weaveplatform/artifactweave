@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
@@ -589,10 +590,13 @@ func (patterned) Admit(_ context.Context, _ format.Env, c repo.Config, w format.
 	return w, &format.RejectionError{Status: http.StatusConflict, Message: "rejected", Policy: true, Patterns: true}
 }
 
-// TestUnitProtectedFileRefusedOtherwise proves that a promoted file refuses
-// the whole request whatever else refuses that file, or the folder above
-// it, in the copy and move API: the target's patterns or a missing delete
-// right. Without the promotion the same request gives that other refusal.
+// TestUnitProtectedFileRefusedOtherwise proves what a promoted file does to
+// a copy or move through the API in which something else is refused as well,
+// by the target's patterns or a missing delete right. A promoted source
+// refuses a move whole, and so does a promoted target that the caller may
+// replace. One the caller may not replace, or that lies below a folder they
+// may not, is refused as it would be without the promotion: the others go,
+// and nothing tells the caller of the promotion.
 func TestUnitProtectedFileRefusedOtherwise(t *testing.T) {
 	type transferCase struct {
 		name      string
@@ -603,6 +607,7 @@ func TestUnitProtectedFileRefusedOtherwise(t *testing.T) {
 		exclude   string
 		keep      []string // no delete right here in the target
 		failFast  bool
+		ordinary  bool   // the promotion changes nothing
 		text      string // what the refusal says before the sentence
 	}
 	both := []bool{false, true}
@@ -628,9 +633,9 @@ func TestUnitProtectedFileRefusedOtherwise(t *testing.T) {
 			from: "a", to: "", into: true, keep: []string{"a"}, text: "Failed to VERB from src=libs/a to target=/other/: ",
 		},
 		{
-			name: "target file, not replaced", protected: "other/a/x.txt", move: both,
-			from: "a/x.txt", to: "a/x.txt", keep: []string{"a/x.txt"},
-			text: "Failed to VERB from src=libs/a/x.txt to target=/other/a/x.txt: ",
+			name: "sidecar of a source file, not replaced", protected: "libs/a/b.bin.sig", move: []bool{true},
+			from: "a/b.bin", to: "a/b.bin", keep: []string{"a/b.bin"},
+			text: "Failed to VERB from src=libs/a/b.bin to target=/other/a/b.bin: ",
 		},
 		{
 			name: "target file, rejected", protected: "other/a/x.txt", move: both,
@@ -638,17 +643,13 @@ func TestUnitProtectedFileRefusedOtherwise(t *testing.T) {
 			text: "Failed to VERB from src=libs/a/x.txt to target=/other/a/x.txt: ",
 		},
 		{
-			name: "file in a target folder, not replaced", protected: "other/a/x.txt", move: both,
-			from: "a", to: "", into: true, keep: []string{"a/x.txt"},
-			text: "Failed to VERB from src=libs/a to target=/other/: ",
-		},
-		{
-			name: "target folder, not replaced", protected: "other/a/x.txt", move: both,
-			from: "a", to: "", into: true, keep: []string{"a"}, text: "Failed to VERB from src=libs/a to target=/other/: ",
-		},
-		{
 			name: "target folder, rejected", protected: "other/a/x.txt", move: both,
 			from: "a", to: "", into: true, exclude: "a", text: "Failed to VERB from src=libs/a to target=/other/: ",
+		},
+		{
+			name: "target file beside one not replaced", protected: "other/a/x.txt", move: both,
+			from: "a", to: "", into: true, keep: []string{"a/b.bin"},
+			text: "Failed to VERB from src=libs/a to target=/other/: ",
 		},
 		{
 			name: "after the refusal that ends the plan", protected: "other/a/x.txt", move: both,
@@ -656,16 +657,85 @@ func TestUnitProtectedFileRefusedOtherwise(t *testing.T) {
 			text: "Failed to VERB from src=libs/a to target=/other/: ",
 		},
 		{
-			name: "sidecar of a file that is not replaced", protected: "other/a/b.bin.sig", move: both,
-			from: "a/b.bin", to: "a/b.bin", keep: []string{"a/b.bin"},
-			text: "Failed to VERB from src=libs/a/b.bin to target=/other/a/b.bin: ",
+			name: "file held back with its sidecar", protected: "other/a/b.bin", move: both,
+			from: "a", to: "", into: true, keep: []string{"a/b.bin.sig"},
+			text: "Failed to VERB from src=libs/a to target=/other/: ",
 		},
 		{
-			name: "sidecar that is not replaced", protected: "other/a/b.bin.sig", move: both,
+			name: "target file, not replaced", protected: "other/a/x.txt", move: both, ordinary: true,
+			from: "a/x.txt", to: "a/x.txt", keep: []string{"a/x.txt"},
+		},
+		{
+			name: "target file, rejected and not replaced", protected: "other/a/x.txt", move: both, ordinary: true,
+			from: "a/x.txt", to: "a/x.txt", exclude: "**/x.txt", keep: []string{"a/x.txt"},
+		},
+		{
+			name: "file in a target folder, not replaced", protected: "other/a/x.txt", move: both, ordinary: true,
+			from: "a", to: "", into: true, keep: []string{"a/x.txt"},
+		},
+		{
+			name: "target folder, not replaced", protected: "other/a/x.txt", move: both, ordinary: true,
+			from: "a", to: "", into: true, keep: []string{"a"},
+		},
+		{
+			name: "target folder, rejected and not replaced", protected: "other/a/x.txt", move: both, ordinary: true,
+			from: "a", to: "", into: true, exclude: "a", keep: []string{"a"},
+		},
+		{
+			name: "folder not replaced, after the end of the plan", protected: "other/a/x.txt", move: both, ordinary: true,
+			from: "a", to: "", into: true, keep: []string{"a"}, failFast: true,
+		},
+		{
+			name: "sidecar of a file that is not replaced", protected: "other/a/b.bin.sig", move: both, ordinary: true,
+			from: "a/b.bin", to: "a/b.bin", keep: []string{"a/b.bin"},
+		},
+		{
+			name: "sidecar that is not replaced", protected: "other/a/b.bin.sig", move: both, ordinary: true,
 			from: "a/b.bin", to: "a/b.bin", keep: []string{"a/b.bin.sig"},
-			text: "Failed to VERB from src=libs/a/b.bin to target=/other/a/b.bin: ",
 		},
 	} {
+		// run makes the request in a world of its own, and returns its
+		// result and what both repositories and the protected file hold.
+		run := func(t *testing.T, move, dry, promoted bool) (res TransferResult, err error, source, target []string) {
+			t.Helper()
+			w := newWorld(t)
+			w.svc.Formats = func(repo.PackageType) format.Handler { return patterned{} }
+			other := w.addRepo(repo.Config{Key: "other", Class: repo.Local})
+			for _, p := range []string{"a/b.bin", "a/b.bin.sig", "a/x.txt"} {
+				w.must(p, "new "+p)
+				if _, err := w.svc.Deploy(t.Context(), Deploy{
+					Target: Target{Repo: other, Path: p}, Body: strings.NewReader("old " + p),
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			other.ExcludesPattern = &c.exclude
+			if promoted {
+				w.svc.Protector = &fakeProtector{paths: []string{c.protected}}
+			}
+			res, err = w.svc.Transfer(t.Context(), Transfer{
+				From: Target{Repo: w.loc, Path: c.from}, To: Target{Repo: other, Path: c.to},
+				IntoFolder: c.into, Move: move, Dry: dry, FailFast: c.failFast,
+				CanOverwritePath: func(p string) bool { return !slices.Contains(c.keep, p) },
+			})
+			held := func(key repo.Config) []string {
+				var out []string
+				for _, p := range []string{"a/b.bin", "a/b.bin.sig", "a/x.txt"} {
+					if it, ok := w.get(key, p); ok {
+						out = append(out, p+" "+it.Actual.SHA256)
+					}
+				}
+				return out
+			}
+			return res, err, held(w.loc), held(other)
+		}
+		content := func(age string) []string {
+			var out []string
+			for _, p := range []string{"a/b.bin", "a/b.bin.sig", "a/x.txt"} {
+				out = append(out, p+" "+sums(age+" "+p).SHA256)
+			}
+			return out
+		}
 		for _, move := range c.move {
 			for _, dry := range both {
 				verb := "copy"
@@ -673,43 +743,67 @@ func TestUnitProtectedFileRefusedOtherwise(t *testing.T) {
 					verb = "move"
 				}
 				t.Run(strings.Join([]string{c.name, verb, map[bool]string{true: "dry", false: "real"}[dry]}, "/"), func(t *testing.T) {
-					w := newWorld(t)
-					w.svc.Formats = func(repo.PackageType) format.Handler { return patterned{} }
-					other := w.addRepo(repo.Config{Key: "other", Class: repo.Local})
-					for _, p := range []string{"a/b.bin", "a/b.bin.sig", "a/x.txt"} {
-						w.must(p, "new "+p)
-						if _, err := w.svc.Deploy(t.Context(), Deploy{
-							Target: Target{Repo: other, Path: p}, Body: strings.NewReader("old " + p),
-						}); err != nil {
-							t.Fatal(err)
+					plain, err, plainSource, plainTarget := run(t, move, dry, false)
+					if err != nil || plain.Failed == 0 {
+						t.Fatalf("without the promotion nothing refuses it: %+v, %v", plain, err)
+					}
+					res, err, source, target := run(t, move, dry, true)
+					if c.ordinary {
+						if err != nil || res.Refused != plain.Refused || res.Files != plain.Files || !slices.Equal(res.Messages, plain.Messages) {
+							t.Errorf("%+v, %v, want as without the promotion: %+v", res, err, plain)
 						}
+						if !slices.Equal(source, plainSource) || !slices.Equal(target, plainTarget) {
+							t.Errorf("source %v, target %v, want %v and %v", source, target, plainSource, plainTarget)
+						}
+						return
 					}
-					source, target := w.tree(w.loc), w.tree(other)
-					other.ExcludesPattern = &c.exclude
-					tr := Transfer{
-						From: Target{Repo: w.loc, Path: c.from}, To: Target{Repo: other, Path: c.to},
-						IntoFolder: c.into, Move: move, Dry: dry, FailFast: c.failFast,
-						CanOverwritePath: func(p string) bool { return !slices.Contains(c.keep, p) },
-					}
-					w.svc.Protector = &fakeProtector{paths: []string{c.protected}}
-					_, err := w.svc.Transfer(t.Context(), tr)
 					wantProtected(t, c.name, err, strings.Replace(c.text, "VERB", verb, 1)+protectedText(c.protected))
-					if got := w.tree(w.loc); !slices.Equal(got, source) {
-						t.Errorf("source %v, want %v", got, source)
-					}
-					if got := w.tree(other); !slices.Equal(got, target) {
-						t.Errorf("target %v, want %v", got, target)
-					}
-					if it, _ := w.get(other, "a/x.txt"); it.Actual.SHA256 != sums("old a/x.txt").SHA256 {
-						t.Error("the target's file was replaced")
-					}
-
-					w.svc.Protector = nil
-					if res := w.transfer(tr); res.Failed == 0 {
-						t.Errorf("without the promotion nothing refuses it: %+v", res)
+					if !slices.Equal(source, content("new")) || !slices.Equal(target, content("old")) {
+						t.Errorf("a whole refusal changed something: source %v, target %v", source, target)
 					}
 				})
 			}
 		}
+	}
+}
+
+// The right to replace a file is asked before its promotion inside the
+// transaction too, where a caller may have lost it since the plan. Whether
+// the file goes or something else refuses it, they learn nothing of the
+// promotion.
+func TestUnitProtectedFileRightLostSincePlan(t *testing.T) {
+	for name, exclude := range map[string]string{"a file that goes": "", "a file the patterns reject": "**/x.txt"} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.svc.Formats = func(repo.PackageType) format.Handler { return patterned{} }
+			other := w.addRepo(repo.Config{Key: "other", Class: repo.Local})
+			w.must("a/x.txt", "new")
+			if _, err := w.svc.Deploy(t.Context(), Deploy{
+				Target: Target{Repo: other, Path: "a/x.txt"}, Body: strings.NewReader("old"),
+			}); err != nil {
+				t.Fatal(err)
+			}
+			other.ExcludesPattern = &exclude
+			w.svc.Protector = &fakeProtector{paths: []string{"other/a/x.txt"}}
+			_, err := w.svc.Transfer(t.Context(), Transfer{
+				From: Target{Repo: w.loc, Path: "a/x.txt"},
+				To: Target{Repo: other, Path: "a/x.txt", CheckCurrent: func(
+					_ context.Context, _ string, _ bool, want accessapi.Actions,
+				) error {
+					if want.Has(accessapi.ActionDelete) {
+						return kernel.ErrForbidden
+					}
+					return nil
+				}},
+				CanOverwritePath: func(string) bool { return true },
+			})
+			var protected *artapi.ProtectedError
+			if !errors.Is(err, kernel.ErrForbidden) || errors.As(err, &protected) {
+				t.Fatalf("%v, want the missing right alone", err)
+			}
+			if it, _ := w.get(other, "a/x.txt"); it.Actual.SHA256 != sums("old").SHA256 {
+				t.Error("the target's file was replaced")
+			}
+		})
 	}
 }

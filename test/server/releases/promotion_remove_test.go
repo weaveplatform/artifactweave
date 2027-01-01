@@ -81,6 +81,13 @@ func (w *world) transfer(verb, from, to string) *httptest.ResponseRecorder {
 // with text as its one message, an error.
 func (w *world) transferRefused(step string, rec *httptest.ResponseRecorder, text string) {
 	w.t.Helper()
+	w.transferErrors(step, rec, http.StatusConflict, text)
+}
+
+// transferErrors fails unless rec is status in the shape of a copy or move,
+// with texts as its messages, all errors.
+func (w *world) transferErrors(step string, rec *httptest.ResponseRecorder, status int, texts ...string) {
+	w.t.Helper()
 	var doc struct {
 		Messages []struct {
 			Level   string `json:"level"`
@@ -90,8 +97,15 @@ func (w *world) transferRefused(step string, rec *httptest.ResponseRecorder, tex
 	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
 		w.t.Fatalf("%s: %d %s is no transfer answer: %v", step, rec.Code, rec.Body, err)
 	}
-	if rec.Code != http.StatusConflict || len(doc.Messages) != 1 || doc.Messages[0].Level != "ERROR" || doc.Messages[0].Message != text {
-		w.t.Fatalf("%s: %d %s, want 409 with the error %q", step, rec.Code, rec.Body, text)
+	var got []string
+	for _, m := range doc.Messages {
+		got = append(got, m.Message)
+		if m.Level != "ERROR" {
+			w.t.Errorf("%s: the message %q is %s", step, m.Message, m.Level)
+		}
+	}
+	if rec.Code != status || !slices.Equal(got, texts) {
+		w.t.Fatalf("%s: %d %s, want %d with the errors %q", step, rec.Code, rec.Body, status, texts)
 	}
 }
 
@@ -262,6 +276,98 @@ func TestAccProtectedFileTransfer(t *testing.T) {
 		// What landed beside it is nobody's promotion's, and moves away.
 		w.must(w.transfer("move", "dev-local/app/c.txt", "other-local/back/c.txt"), http.StatusOK)
 		w.wantTree("a move of the file beside it", "dev-local", "app/a.txt", "a", "app/same.txt", "a")
+	})
+}
+
+// TestAccProtectedFileTransferRights: whether a copy or move onto a promoted
+// file says so depends on the caller, as captured on JFrog 7.184.0. Without
+// Delete on the file, or on the folder above it, it is an ordinary refusal:
+// 403, the promotion is not named and the other files go. With Delete it is
+// 409, alone among the other refusals. Nothing is written then, where JFrog
+// keeps what it wrote before it, and dry=1 answers the same, where JFrog
+// answers 200. A promoted source refuses a move before the target's patterns
+// do; a caller who may not delete it is refused for that, where JFrog names
+// the promotion.
+func TestAccProtectedFileTransferRights(t *testing.T) {
+	overStores(t, func(t *testing.T, st harness.Store) {
+		w := newWorld(t, st).stages()
+		w.staged("picky-local", "generic", "", "QA")
+		w.must(w.send(http.MethodPost, "/artifactory/api/repositories/picky-local", "admin", `{"includesPattern":"other/**"}`), http.StatusOK)
+		w.put("libs-local/f/b.txt", "held")
+		k := w.version("app", "1.0.0", "libs-local/f/b.txt")
+		w.promoted("the promotion", w.promote("admin", k, "async=false", `{"stage":"DEV","included_repository_keys":["dev-local"]}`),
+			http.StatusCreated, k, "DEV", "", "dev-local")
+		for user, mayDelete := range map[string][]string{
+			"none": nil, "folder": {"f"}, "others": {"f", "f/c.txt"}, "one": {"f", "f/b.txt"}, "all": {"**"},
+		} {
+			w.user(user)
+			w.grant(user+"-source", accessapi.ResourceArtifact, "libs-local", "**", user,
+				accessapi.ActionRead|accessapi.ActionWrite|accessapi.ActionDelete)
+			for _, target := range []string{"dev-local", "qa-local", "picky-local"} {
+				w.grant(user+"-"+target, accessapi.ResourceArtifact, target, "**", user, accessapi.ActionRead|accessapi.ActionWrite)
+			}
+			for i, include := range mayDelete {
+				w.grant(user+"-delete-"+strconv.Itoa(i), accessapi.ResourceArtifact, "dev-local", include, user, accessapi.ActionDelete)
+			}
+		}
+		denied := func(path string) string {
+			return "User doesn't have permissions to override 'dev-local:" + path + "'. Needs delete permissions."
+		}
+		const file, folder = "libs-local/f/b.txt?to=/dev-local/f/b.txt", "libs-local/f?to=/dev-local/"
+		cancelled := func(verb, from, to string) string {
+			return "Failed to " + verb + " from src=" + from + " to target=/" + to + ": " + protectedBy("dev-local/f/b.txt", k)
+		}
+		for _, row := range []struct {
+			name, user, request string
+			texts               []string // of a 403; none is the 409
+			lands               bool     // f/c.txt
+		}{
+			{"onto the file, without delete", "none", file, []string{denied("f/b.txt")}, false},
+			{"onto the file, with delete", "all", file, nil, false},
+			{"onto the folder, with delete on it and the other file", "others", folder, []string{denied("f/b.txt")}, true},
+			{"onto the folder, without delete", "none", folder, []string{denied("f")}, false},
+			{"onto the folder, with delete on it alone", "folder", folder, []string{denied("f/b.txt"), denied("f/c.txt")}, false},
+			{"onto the folder, with delete on it and the promoted file", "one", folder, nil, false},
+			{"onto the folder, with delete", "all", folder, nil, false},
+		} {
+			for _, verb := range []string{"copy", "move"} {
+				for _, dry := range []string{"&dry=1", ""} {
+					step := verb + " " + row.name + dry
+					w.put("libs-local/f/b.txt", "new b")
+					w.put("libs-local/f/c.txt", "new c")
+					w.put("dev-local/f/c.txt", "old c")
+					rec := w.send(http.MethodPost, "/artifactory/api/"+verb+"/"+row.request+dry, row.user, "")
+					switch {
+					case row.texts != nil:
+						w.transferErrors(step, rec, http.StatusForbidden, row.texts...)
+					case row.request == file:
+						w.transferRefused(step, rec, cancelled(verb, "libs-local/f/b.txt", "dev-local/f/b.txt"))
+					default:
+						w.transferRefused(step, rec, cancelled(verb, "libs-local/f", "dev-local/"))
+					}
+					source, c := []string{"f/b.txt", "new b", "f/c.txt", "new c"}, "old c"
+					if row.lands && dry == "" {
+						c = "new c"
+						if verb == "move" {
+							source = source[:2]
+						}
+					}
+					w.wantTree(step, "libs-local", source...)
+					w.wantTree(step, "dev-local", "f/b.txt", "held", "f/c.txt", c)
+				}
+			}
+		}
+
+		for _, target := range []string{"qa-local", "picky-local"} {
+			for _, dry := range []string{"&dry=1", ""} {
+				step := "move of the file to " + target + dry
+				request := "/artifactory/api/move/dev-local/f/b.txt?to=/" + target + "/f/b.txt" + dry
+				w.transferRefused(step, w.send(http.MethodPost, request, "all", ""), protectedBy("dev-local/f/b.txt", k))
+				w.refused(step+", without delete", w.send(http.MethodPost, request, "none", ""), http.StatusForbidden, "Forbidden")
+				w.wantTree(step, target)
+				w.wantFile(step, "dev-local/f/b.txt", "held")
+			}
+		}
 	})
 }
 

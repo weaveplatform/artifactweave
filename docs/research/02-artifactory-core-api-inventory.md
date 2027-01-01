@@ -171,14 +171,17 @@ Captured on JFrog 7.184.0 and matched here ([#2883](https://github.com/weaveplat
 - A folder whose whole content was refused is not created. One that is empty at the source is.
 - `failFast=1` stops at the first refusal and keeps what was written before it. In each captured run the files directly in the source folder went before those in its folders, as they do here. Among the items of one folder JFrog's order is not by name; here it is, on every store, so which of them went before the refusal can differ.
 - Delete is asked on a file alone, not on a checksum file beside it.
+- **A promoted file at the target** that the caller may not replace, for want of Delete on it or on an existing folder above it, is such a refusal too: 403 with the message above, which does not name the promotion, and the other files are written. One the caller may replace ends the request with 409 and one message, without those of the other refusals ([research 47](47-release-lifecycle.md#protection-of-promoted-files)).
+- **A promoted source of a move** answers 409 before the target's patterns are asked.
 
 Here the following differ or are inferred:
 
+- A 409 for a promoted target writes nothing, whatever the order of the files. JFrog keeps what it wrote before it reached the promoted file, in an order of its own. That holds also for a promoted file that the patterns reject or that `failFast=1` did not reach, if the caller may replace it **[I]**. `dry=1` answers 409 too, where JFrog answers 200.
+- A move of a promoted file by a caller without Delete on it answers 403. JFrog answers 409, which names the promotion to a caller who could not delete the file anyway.
 - `dry=1` answers as the real request would, with its status. JFrog answers 200 to a dry run of a folder when it would refuse only files or folders below it, and a dry run exists to show that.
 - An item that fails for another reason, such as a format's own rule, a worker, or a file where a folder must go, is reported with 200 **[I]**, and so is a Helm chart whose `.prov` may not be replaced **[I]** ([decision 0039](decisions/0039-helm.md)).
 - With `suppressLayouts=0` and two different layouts, each file lands where its own path translates to, and folders are not copied as items. So the patterns and Delete are asked for the files alone, and a folder is neither rejected nor asked for **[I]**.
 - A Helm chart and its `.prov` go together or stay together, also in a folder's copy **[I]** ([decision 0039](decisions/0039-helm.md)).
-- A copy or move that would take or replace a promoted file is refused whole, with 409 and nothing written. That holds also when the patterns or a missing Delete would refuse that file, or the folder above it, and for `dry=1`. Which of the two JFrog answers then is not captured **[I]**.
 - The rights on the target are asked twice: when the request is planned, and again in the transaction that writes, on what is there at that moment. An item that another request put there in between refuses the whole request when the caller may not replace it.
 - Build promotion, a registry's promotion and retention, and a format's own moves keep their reports.
 

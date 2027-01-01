@@ -102,6 +102,9 @@ type TransferResult struct {
 	// held are the files that do not go, each with the path it would have
 	// landed at (withhold).
 	held []step
+	// closed are the target's folders that do not go and that the caller may
+	// not replace, so nothing below one is replaced either.
+	closed map[string]bool
 	// refused are the sources whose folders are not created for them alone
 	// (withoutHollow).
 	refused []model.Item
@@ -112,6 +115,9 @@ type TransferResult struct {
 // as the target's format admitted them, and what that format inspected.
 type step struct {
 	existed bool
+	// kept says of an item that does not go that the caller may not replace
+	// what its target holds (withhold).
+	kept bool
 	// refused is set beside the problem planning a step returns.
 	refused    TransferRefusal
 	src        model.Item
@@ -147,7 +153,10 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 	}
 	if t.Dry {
 		// A dry run reports what the transfer would answer.
-		if err := s.protectTransfer(ctx, t, steps, res.held); err != nil {
+		if err := s.protectSource(ctx, t, steps, res.held); err != nil {
+			return TransferResult{}, err
+		}
+		if err := s.protectTarget(ctx, t, steps, res.held); err != nil {
 			return TransferResult{}, err
 		}
 	}
@@ -165,18 +174,22 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 					return err
 				}
 			}
-			// Before the rights on the target: a promoted file refuses
-			// the request whatever right is missing too.
-			if err := s.protectTransfer(ctx, t, steps, res.held); err != nil {
+			// A promoted source refuses a move before the rights on the
+			// target are asked, a promoted target only a caller who may
+			// replace it, as captured on JFrog 7.184.0.
+			if err := s.protectSource(ctx, t, steps, res.held); err != nil {
 				return err
-			}
-			if len(steps) == 0 {
-				return nil
 			}
 			for i := range steps {
 				if err := s.admitCurrent(ctx, t, &steps[i]); err != nil {
 					return err
 				}
+			}
+			if err := s.protectTarget(ctx, t, steps, res.held); err != nil {
+				return err
+			}
+			if len(steps) == 0 {
+				return nil
 			}
 			return s.withTransferWork(ctx, func(ctx context.Context) error {
 				return s.apply(ctx, t, steps, &res)
@@ -396,7 +409,7 @@ func (s *Service) planItems(
 		dst, problem, warning := planned(tr, full, srcFull, dstRoot)
 		if below(skipped, full) {
 			res.Failed++
-			res.withhold(t, src, dst)
+			res.withhold(t, step{src: src, dst: dst})
 			continue
 		}
 		var st step
@@ -418,7 +431,7 @@ func (s *Service) planItems(
 		}
 		if problem != "" {
 			res.fail(t, st, problem)
-			res.withhold(t, src, cmp.Or(st.dst, dst))
+			res.withhold(t, step{src: src, dst: cmp.Or(st.dst, dst)})
 			if src.Folder {
 				skipped[full] = true
 			}
@@ -432,8 +445,11 @@ func (s *Service) planItems(
 			}
 			if t.FailFast {
 				for _, rest := range sources[i+1:] {
+					if tr != nil && rest.Folder {
+						continue
+					}
 					to, _, _ := planned(tr, rest.FullPath(), srcFull, dstRoot)
-					res.withhold(t, rest, to)
+					res.withhold(t, step{src: rest, dst: to})
 				}
 				break
 			}
