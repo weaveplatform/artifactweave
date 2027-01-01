@@ -112,7 +112,7 @@
   "test/acceptance/features/nuget_publish.feature": "fc8139226dfaa62dd5e3e720c61a258c1803d179a42f099e29b4894acdf88a77",
   "test/acceptance/features/nuget_remote.feature": "c0deebdbff349c104a0c68c2c2d9eaba93688be33901b98203489b7bface296c",
   "test/acceptance/features/nuget_v3.feature": "1abcb87a5fa48a1addc608e433991c129a894f9b9dcf9805129cab1be96ec5f5",
-  "test/acceptance/features/nuget_virtual.feature": "590b63f80b41096653083916145f5455d712268fcbc0f4c5899e0a7313a545a6",
+  "test/acceptance/features/nuget_virtual.feature": "6efc6c931a5ef20bb6cdd86a844309a34fea428dc192495ce1aa4dffddd75a11",
   "test/acceptance/features/opkg.feature": "4f7a24da4142c2684cf21ba1b7f193bd71a07e7657e5172eecd9e526382d7489",
   "test/acceptance/features/proxy_redirects.feature": "b97b8b8a3ccb2a531398b36aa07d16df3599511385c398966ee1fed55bd08751",
   "test/acceptance/features/pub.feature": "773542f014a39fc6e6e3f92fc53d11d1a1f5222c12c49263808ec2a219b030db",
