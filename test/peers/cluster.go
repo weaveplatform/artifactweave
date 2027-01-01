@@ -666,6 +666,9 @@ type Instance struct {
 	// request's admission past its 500ms budget, and it answered 503.
 	storeMu sync.Mutex
 	store   *appsql.Store
+	// bearer is adminBearer's token.
+	bearerMu sync.Mutex
+	bearer   string
 }
 
 // Do sends a request to the instance as its administrator and returns the
@@ -678,11 +681,36 @@ func (in *Instance) Do(t testing.TB, method, path, body string) (int, string) {
 // DoAs is Do as user with password, or anonymously when user is empty.
 func (in *Instance) DoAs(t testing.TB, user, password, method, path, body string) (int, string) {
 	t.Helper()
-	status, data, err := in.cluster.send(in.cluster.client, in.URL, user, password, "", method, path, body)
-	if err != nil {
-		t.Fatalf("%s %s on %s: %v", method, path, in.Name, err)
-	}
+	status, _, data := in.sendAs(t, user, password, http.Header{}, method, path, body)
 	return status, data
+}
+
+// sendAs sends the request as user with password, or anonymously when user
+// is empty. The Access API takes no password, so the administrator reaches it
+// with adminBearer's token, unless header carries a credential.
+func (in *Instance) sendAs(
+	t testing.TB, user, password string, header http.Header, method, path, body string,
+) (int, http.Header, string) {
+	t.Helper()
+	send := func(header http.Header) (int, http.Header, string) {
+		status, got, data, err := in.cluster.sendHeader(in.cluster.client, in.URL, user, password, header, method, path, body)
+		if err != nil {
+			t.Fatalf("%s %s on %s: %v", method, path, in.Name, err)
+		}
+		return status, got, data
+	}
+	if user != AdminUser || !strings.HasPrefix(path, "/access/") || header.Get("Authorization") != "" {
+		return send(header)
+	}
+	signed := header.Clone()
+	signed.Set("Authorization", "Bearer "+in.adminBearer(t, false))
+	status, got, data := send(signed)
+	if status == http.StatusUnauthorized {
+		// A restore can take the database back to before the token.
+		signed.Set("Authorization", "Bearer "+in.adminBearer(t, true))
+		return send(signed)
+	}
+	return status, got, data
 }
 
 // Identity reads the instance's identity, its private key included, from
@@ -854,11 +882,7 @@ func (in *Instance) LogPath() string { return in.logPath }
 // or a registry client's Accept, returning the answer's headers too.
 func (in *Instance) DoHeader(t testing.TB, method, path, body string, header http.Header) (int, http.Header, string) {
 	t.Helper()
-	status, got, data, err := in.cluster.sendHeader(in.cluster.client, in.URL, AdminUser, in.AdminPassword, header, method, path, body)
-	if err != nil {
-		t.Fatalf("%s %s on %s: %v", method, path, in.Name, err)
-	}
-	return status, got, data
+	return in.sendAs(t, AdminUser, in.AdminPassword, header, method, path, body)
 }
 
 // send sends a request through client to base, as user unless user is

@@ -22,6 +22,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/workers/adapters/sandbox/host"
 	wmodel "github.com/weaveplatform/artifactweave/internal/workers/core/model"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/runctx"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // helperEnv makes this test binary a worker-host helper when the pool
@@ -148,6 +149,7 @@ func workerContextServer(t *testing.T, backend, password string, enableHistory b
 			req.Header.Set("Authorization", auth)
 		} else if auth != "" {
 			req.SetBasicAuth(auth, password)
+			support.SignInOver(http.DefaultClient, req)
 		}
 		if strings.HasPrefix(body, "{") {
 			req.Header.Set("Content-Type", "application/json")

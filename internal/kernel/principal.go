@@ -48,9 +48,8 @@ type Principal struct {
 	// The middleware lets it through only to change its own password.
 	PasswordExpired bool
 	// Password marks a principal that a user name and password
-	// authenticated, which the Access token API refuses while
-	// token.allow_basic_auth is off (#385). An empty TokenID cannot stand
-	// for it: anonymous and hand-built principals have none either.
+	// authenticated, which npm's login asks for. An empty TokenID cannot
+	// stand for it: anonymous and hand-built principals have none either.
 	Password bool
 	// PasswordRevision fences a long request against a password change
 	// without retaining the credential itself: the SHA-256 digest of the

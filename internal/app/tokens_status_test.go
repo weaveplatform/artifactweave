@@ -165,9 +165,9 @@ func tokenStatusRows() []statusCase {
 		{create, tokens, "transient", `{"username":"admin"}`, 403},
 		{create, tokens, "transient", `{"scope":"applied-permissions/groups:readers"}`, 403},
 		{create, tokens, "admin-token", `{"scope":"nonsense"}`, 400},
-		{create, tokens, "admin", `{"grant_type":"password"}`, 400},
-		{create, tokens, "admin", `{"grant_type":"refresh_token"}`, 400},
-		{create, tokens, "admin", `{"grant_type":"refresh_token","refresh_token":"unknown"}`, 400},
+		{create, tokens, "admin-token", `{"grant_type":"password"}`, 400},
+		{create, tokens, "admin-token", `{"grant_type":"refresh_token"}`, 400},
+		{create, tokens, "admin-token", `{"grant_type":"refresh_token","refresh_token":"unknown"}`, 400},
 		{create, tokens, "anonymous", `{}`, 401},
 		{create, tokens, "", `{}`, 401},
 		// An expired access token reaches only a refresh of itself; revoked
@@ -178,7 +178,7 @@ func tokenStatusRows() []statusCase {
 		{
 			create,
 			tokens,
-			"admin",
+			"admin-token",
 			`{"grant_type":"refresh_token","refresh_token":"{user-refresh}"}`,
 			403,
 		},
@@ -192,7 +192,7 @@ func tokenStatusRows() []statusCase {
 		{
 			create,
 			tokens,
-			"user",
+			"user-token",
 			`{"grant_type":"refresh_token","refresh_token":"{user-2-refresh}"}`,
 			200,
 		},

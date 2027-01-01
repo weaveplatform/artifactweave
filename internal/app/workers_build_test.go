@@ -23,6 +23,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/workers/core/afteraction"
 	wmodel "github.com/weaveplatform/artifactweave/internal/workers/core/model"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // TestAccWorkersBuildInfoOverStores runs the build-info workers (HOOK-07)
@@ -104,6 +105,7 @@ func testWorkersBuildInfoOverStores(t *testing.T, backend string) {
 			t.Fatal(err)
 		}
 		req.SetBasicAuth(user, pass)
+		support.SignInOver(http.DefaultClient, req)
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")
 		}

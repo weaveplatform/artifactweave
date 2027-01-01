@@ -152,15 +152,6 @@ func tokenRefused(err error) error {
 // project guard. Credential insertion joins this same metadata transaction.
 func (t tokenAPI) mintCurrent(ctx context.Context, svc *token.Service, m mintRequest, p kernel.Principal, decider accessapi.Decider) (token.Issued, error) {
 	var err error
-	// Only the Access route honours token.allow_basic_auth. The legacy route
-	// is Artifactory's own, which in 7.x authenticates the caller itself and
-	// asks Access for the token as a service: jf c add with a password swaps
-	// it for a token there (jfrog-cli-core utils/config/tokenrefresh.go), and
-	// jf rt atc with a password still works where jf atc cannot (jfrog-cli
-	// issue 2547). Refusing it too would break every such configuration.
-	if p.Password && !m.isLegacy && !t.deps.Settings.AllowBasicAuthTokens {
-		return token.Issued{}, errBasicTokenCreation
-	}
 	if m.isLegacy && !p.Admin {
 		if err := legacyNonAdminRefusal(m, p); err != nil {
 			return token.Issued{}, err
@@ -209,22 +200,8 @@ func (t tokenAPI) mintCurrent(ctx context.Context, svc *token.Service, m mintReq
 			return token.Issued{}, unknownUser(username)
 		}
 	}
-	if m.scope != "" {
-		if req.Scope, err = kernel.ParseScope(m.scope); err != nil {
-			return token.Issued{}, httpkit.BadRequestf("%v", err)
-		}
-		if !p.Admin && !onlyUserScope(req.Scope) {
-			allowed, err := t.projectRoleMint(ctx, p, decider, req.Scope, req.ProjectKey)
-			if err != nil {
-				return token.Issued{}, err
-			}
-			if !allowed {
-				return token.Issued{}, apierror.New(
-					http.StatusForbidden,
-					"Only an administrator can create tokens with a scope other than applied-permissions/user",
-				)
-			}
-		}
+	if req.Scope, err = t.mintScope(ctx, m, p, decider); err != nil {
+		return token.Issued{}, err
 	}
 	if selectsProjectRoles(req.Scope) {
 		if hasMintResourceCeiling(p) {
@@ -257,6 +234,32 @@ func (t tokenAPI) mintCurrent(ctx context.Context, svc *token.Service, m mintReq
 		return token.Issued{}, t.issueError(ctx, err)
 	}
 	return issued, nil
+}
+
+// mintScope is the scope m asks for, empty when it names none, once p may
+// mint it.
+func (t tokenAPI) mintScope(ctx context.Context, m mintRequest, p kernel.Principal, decider accessapi.Decider) (kernel.Scope, error) {
+	if m.scope == "" {
+		return kernel.Scope{}, nil
+	}
+	scope, err := kernel.ParseScope(m.scope)
+	if err != nil {
+		return kernel.Scope{}, httpkit.BadRequestf("%v", err)
+	}
+	if p.Admin || onlyUserScope(scope) {
+		return scope, nil
+	}
+	allowed, err := t.projectRoleMint(ctx, p, decider, scope, m.projectKey)
+	if err != nil {
+		return kernel.Scope{}, err
+	}
+	if !allowed {
+		return kernel.Scope{}, apierror.New(
+			http.StatusForbidden,
+			"Only an administrator can create tokens with a scope other than applied-permissions/user",
+		)
+	}
+	return scope, nil
 }
 
 // issueError is the answer to Issue's error.
@@ -644,15 +647,6 @@ var errTransientRefreshable = apierror.New(
 	http.StatusForbidden,
 	"The requested token details are forbidden: a transient user's token can be refreshable only when the token that creates it is",
 )
-
-// errBasicTokenCreation answers a password sent to the Access token API
-// while token.allow_basic_auth is off. The message is the one Access gives
-// Basic credentials it does not accept, with the error code UNAUTHORIZED
-// (JFrog KB, "What causes the error message 'Unsupported authentication
-// method Basic' to appear when using a REST API?"); that this switch answers
-// with it, and with 401, is inferred and listed on #216.
-var errBasicTokenCreation = apierror.New(http.StatusUnauthorized,
-	"Unsupported authentication method Basic")
 
 // narrowedToken reports whether p presented a token whose scope is narrower
 // than its user's identity. Such a token must not mint a broader credential,

@@ -27,6 +27,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // nginxImage renders the generated snippet. It is pinned by digest so
@@ -97,6 +98,7 @@ func callAt(
 	default:
 		req.SetBasicAuth(user, webServerUserPassword)
 	}
+	support.SignInOver(client, req)
 	if strings.HasPrefix(body, "{") {
 		req.Header.Set("Content-Type", "application/json")
 	} else {

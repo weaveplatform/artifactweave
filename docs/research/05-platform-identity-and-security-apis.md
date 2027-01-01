@@ -1490,9 +1490,14 @@ https://docs.jfrog.com/user-management/docs/identity-tokens.
    - No REST API sets it: **[J]**
      [RTFACT-29875](https://jfrog.atlassian.net/browse/RTFACT-29875), still open, asks for one.
      The setting lives in the UI and in `access.config.patch.yml`.
-   - Access answers Basic credentials it does not take on its APIs with
-     `{"errors":[{"code":"UNAUTHORIZED","message":"Unsupported authentication method Basic"}]}`
-     **[KB]** ([what causes "Unsupported authentication method Basic"](https://jfrog.com/help/r/artifactory-what-causes-the-error-message-unsupported-authentication-method-basic-to-appear-when-using-a-rest-api)).
+   - Access takes no Basic credentials on any of its APIs. Captured on JFrog 7.184.0 for users,
+     groups, SCIM and the ping, a right password answers 401 without a challenge and with
+     `{"errors":[{"code":"UNAUTHORIZED","message":"Unsupported authentication method Basic"}]}`,
+     as the KB says (**[KB]** [what causes "Unsupported authentication method Basic"](https://jfrog.com/help/r/artifactory-what-causes-the-error-message-unsupported-authentication-method-basic-to-appear-when-using-a-rest-api)).
+     An access token as the Basic password answers 401 with the message `HTTP 401 Unauthorized`,
+     the detail `Request has failed. Due to incorrect username/password or locked user.` and a
+     Basic challenge (captured). Decision
+     [0005](decisions/0005-authentication-and-tokens.md) follows both.
    - The legacy `POST /artifactory/api/security/token` takes Basic credentials:
      `jf c add` with a password swaps it for a token there (jfrog-cli-core
      `utils/config/tokenrefresh.go`, `createTokensForConfig`), and `jf rt atc` with a password
@@ -1681,10 +1686,9 @@ records.
 
 **Unconfirmed for 7.x**, for the live check on
 [#216](https://github.com/weaveplatform/artifactweave/issues/216):
-- The status and message of `POST /access/api/v1/tokens` with a password while
-  `token.allow-basic-auth` is off. **[I]** 401 with "Unsupported authentication method Basic",
-  from the KB article on Access's answer to Basic credentials it does not take (item 7 of
-  [Authentication](#authentication-accepted-on-every-endpoint)).
+- What the Access API answers a wrong, locked or expired password sent with Basic; a right one
+  is captured (item 7 of [Authentication](#authentication-accepted-on-every-endpoint)). **[I]**
+  The answers of Artifactory's own routes.
 - Whether `token.allow-basic-auth` also governs the legacy `POST /api/security/token`.
   **[I]** It does not: the JFrog CLI's password configurations create their tokens there,
   which would fail on every default instance if it did.

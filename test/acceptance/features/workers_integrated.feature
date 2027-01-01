@@ -180,7 +180,7 @@ Feature: Every produced worker action in one integrated session
     Then the command succeeds
     And I keep the JSON field "token_id" of the output as "session-token-id"
     # jf has no command that revokes a token.
-    When I DELETE "/access/api/v1/tokens/{session-token-id}" as admin
+    When I DELETE "/access/api/v1/tokens/{session-token-id}" with the kept token "admin-token"
     Then the response status is 200
     When I run jf "rt curl -XGET /qua-remote/remote.bin --server-id workers"
     Then the server answered 200 to GET "/artifactory/qua-remote/remote.bin" since the last command
@@ -414,7 +414,7 @@ Feature: Every produced worker action in one integrated session
     And the server answered 403 to POST "/access/api/v1/tokens" since the last command
     And the output contains "BEFORE_CREATE_TOKEN refused by the integrated session"
     # jf has no command that revokes a token.
-    When I DELETE "/access/api/v1/tokens/{kept-token-id}" as admin
+    When I DELETE "/access/api/v1/tokens/{kept-token-id}" with the kept token "admin-token"
     Then the response status is 403
     And the response body contains "BEFORE_REVOKE_TOKEN refused by the integrated session"
     When I run jf "rt curl -XGET /qua-remote/stop/info/x.bin --server-id workers"

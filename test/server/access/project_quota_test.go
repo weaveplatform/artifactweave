@@ -32,9 +32,8 @@ func projectQuotaHTTP(t *testing.T, db harness.Store) {
 	support.Seed(t, db)
 	blobs, err := fs.New(t.TempDir())
 	storekit.Must(t, err)
-	auth, err := authn.NewAuthenticator(db.Users(), db.Settings(), authn.Options{Hash: testHash})
-	storekit.Must(t, err)
-	h := harness.Router(Config{Store: db, Blobs: blobs, Auth: auth, BaseURL: "https://quota.invalid"})
+	auth, tokens := support.Authenticator(t, db, authn.Options{})
+	h := harness.Router(Config{Store: db, Blobs: blobs, Auth: auth, Tokens: tokens, BaseURL: "https://quota.invalid"})
 	request := func(method, path, body string, want int) *httptest.ResponseRecorder {
 		t.Helper()
 		headers := support.Basic("admin", "pw")

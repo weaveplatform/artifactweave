@@ -671,7 +671,7 @@ func (s SecurityAPI) ExpirePasswordForAllUsers(
 // administrator may name anyone, with the current password all the same;
 // anyone else only itself, and not through a narrowed token (narrowedToken),
 // as the Access v2 change refuses one. An expired password reaches here
-// (ownPasswordChange) with its administrator rights intact, so it is held to
+// (legacyPasswordChange) with its administrator rights intact, so it is held to
 // its own name.
 func (s SecurityAPI) ChangePassword(
 	ctx context.Context,

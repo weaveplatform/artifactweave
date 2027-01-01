@@ -1712,11 +1712,9 @@ paths:
         scopes only narrow. A token that acts as its user, one without a scope or with applied-permissions/user,
         needs that user to exist, whoever asks, or the request is refused with 400. A user created after a token
         for its name was issued mints with that token a token with the same scope, which expires no later than the
-        caller's own token and may be refreshable only when that one is, or the request is refused with 403. A user
-        name and password sent with Basic mint a
-        token only while the token.allow_basic_auth setting is on, which it is not by default; an access or
-        reference token, as Bearer or as the Basic password, always may. The response status is 200 and the body
-        always carries token_id.
+        caller's own token and may be refreshable only when that one is, or the request is refused with 403. Basic
+        credentials, which no other route of this API takes, mint a token only while the token.allow_basic_auth
+        setting is on, which it is not by default. The response status is 200 and the body always carries token_id.
       operationId: createToken
       requestBody:
         content:
@@ -1749,8 +1747,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: No valid credentials, or a user name and password sent with Basic while token.allow_basic_auth
-            is off, answered with the message `Unsupported authentication method Basic`.
+          description: No valid credentials, or Basic credentials while token.allow_basic_auth is off. A right
+            password is answered with the message `Unsupported authentication method Basic`.
         '403':
           content:
             application/json:
@@ -3195,7 +3193,8 @@ paths:
     put:
       description: Replaces the user's internal password. A platform admin may set any user's password; any user
         may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ
-        from the current one. Answers 204 with no body.
+        from the current one. An expired password is replaced through Artifactory's changePassword operation,
+        because this API takes no password as a credential. Answers 204 with no body.
       operationId: changeUserPassword
       parameters:
       - $ref: '#/components/parameters/username'

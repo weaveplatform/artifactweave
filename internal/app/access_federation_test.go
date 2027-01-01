@@ -14,6 +14,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // TestAccAccessFederationTargetsOverStores serves the Access Federation
@@ -83,6 +84,7 @@ func testAccessFederationTargets(t *testing.T, backend string) {
 		}
 		if user != "" {
 			req.SetBasicAuth(user, pass)
+			support.SignInOver(server.Client(), req)
 		}
 		if body != "" {
 			req.Header.Set("Content-Type", contentType)

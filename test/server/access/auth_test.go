@@ -35,15 +35,8 @@ func seededHandler(t *testing.T) (http.Handler, *inmem.Store) {
 	t.Helper()
 	db := inmem.New()
 	support.Seed(t, db)
-	a, err := authn.NewAuthenticator(
-		db.Users(),
-		db.Settings(),
-		authn.Options{Hash: support.TestHash},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return harness.Router(harness.Config{CompatVersion: "7.155.0", Store: db, Auth: a}), db
+	a, tokens := support.Authenticator(t, db, authn.Options{})
+	return harness.Router(harness.Config{CompatVersion: "7.155.0", Store: db, Auth: a, Tokens: tokens}), db
 }
 
 func basic(user, password string) map[string]string {
@@ -611,6 +604,105 @@ func TestAccBadCredentialsWording(t *testing.T) {
 				t.Errorf("%s on %s: %d %s, want %d %s", c.name, route.path, rec.Code, rec.Body,
 					c.status, want)
 			}
+		}
+	}
+}
+
+// TestAccAccessAPITakesNoBasic: the Access API answers 401 to Basic
+// credentials on every route, its public ping and SCIM included, and changes
+// nothing, with the bodies captured on JFrog 7.184.0 for a right password and
+// for a token in its place. A fresh installation's administrator gets the
+// first token from the legacy route. Requests go to the router itself,
+// because support.Do swaps a password for a token (support.SignIn).
+func TestAccAccessAPITakesNoBasic(t *testing.T) {
+	const (
+		password = `{"errors":[{"code":"UNAUTHORIZED","message":"Unsupported authentication method Basic"}]}`
+		asToken  = `{"errors":[{"code":"UNAUTHORIZED",` +
+			`"detail":"Request has failed. Due to incorrect username/password or locked user.",` +
+			`"message":"HTTP 401 Unauthorized"}]}`
+		users  = "/access/api/v2/users"
+		tokens = "/access/api/v1/tokens"
+	)
+	var db harness.Store
+	keep := func(c *Config) { db = c.Store }
+	h, secrets := newTokenFixture(t, keep)
+	send := func(h http.Handler, method, path string, headers map[string]string, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+		for k, v := range headers {
+			r.Header.Set(k, v)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		return rec
+	}
+	const made = `{"username":"made","email":"made@example.com","password":"Made-pass1"}`
+	requests := []struct{ method, path, body string }{
+		{http.MethodGet, "/access/api/v1/system/ping", ""},
+		{http.MethodGet, users, ""},
+		{http.MethodPost, users, made},
+		{http.MethodDelete, users + "/user", ""},
+		{http.MethodPut, users + "/admin/password", `{"password":"Other-pass1"}`},
+		{http.MethodGet, "/access/api/v2/groups", ""},
+		{http.MethodGet, "/access/api/v1/projects", ""},
+		{http.MethodGet, scimUsers, ""},
+		{http.MethodPost, scimUsers, scimUserBody("Made", "made@example.com")},
+		{http.MethodGet, tokens, ""},
+		{http.MethodPost, tokens, `{}`},
+	}
+	for _, r := range requests {
+		rec := send(h, r.method, r.path, jsonAs(basic("admin", "pw")), r.body)
+		if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusUnauthorized || got != password {
+			t.Errorf("%s %s with a password: %d %s", r.method, r.path, rec.Code, got)
+		}
+		if got := rec.Header().Get("WWW-Authenticate"); got != "" {
+			t.Errorf("%s %s with a password: challenge %q", r.method, r.path, got)
+		}
+		rec = send(h, r.method, r.path, jsonAs(basic("admin", secrets["short-access"])), r.body)
+		if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusUnauthorized || got != asToken {
+			t.Errorf("%s %s with a token as the password: %d %s", r.method, r.path, rec.Code, got)
+		}
+		if got := rec.Header().Get("WWW-Authenticate"); !strings.HasPrefix(got, "Basic realm=") {
+			t.Errorf("%s %s with a token as the password: challenge %q", r.method, r.path, got)
+		}
+	}
+
+	// A wrong password is the failed login it is on every other route.
+	rec := send(h, http.MethodGet, users, basic("user", "wrong"), "")
+	if rec.Code != http.StatusUnauthorized || strings.TrimSpace(rec.Body.String()) == password {
+		t.Errorf("a wrong password: %d %s", rec.Code, rec.Body)
+	}
+	if u, err := db.Users().Get(t.Context(), "user"); err != nil || u.FailedLogins != 1 {
+		t.Errorf("a wrong password counted %d failed logins, want 1: %v", u.FailedLogins, err)
+	}
+
+	// Nothing above created, deleted or changed a user.
+	if rec := send(h, http.MethodGet, secUsers+"/made", basic("admin", "pw"), ""); rec.Code != http.StatusNotFound {
+		t.Errorf("a refused creation: %d %s", rec.Code, rec.Body)
+	}
+	if rec := send(h, http.MethodGet, secUsers+"/user", basic("admin", "pw"), ""); rec.Code != http.StatusOK {
+		t.Errorf("a refused deletion: %d %s", rec.Code, rec.Body)
+	}
+
+	// The way in: a token from the legacy route, as Bearer.
+	rec = send(h, http.MethodPost, support.LegacyTokenRoute, formAs(basic("admin", "pw")), "username=admin")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("the first token: %d %s", rec.Code, rec.Body)
+	}
+	first, _ := decodeObject(t, rec.Body.String())["access_token"].(string)
+	if rec := send(h, http.MethodPost, users, jsonAs(bearerAuth(first)), made); rec.Code != http.StatusCreated {
+		t.Errorf("the first token as Bearer: %d %s", rec.Code, rec.Body)
+	}
+
+	// token.allow_basic_auth opens POST tokens, and no other route.
+	on, _ := newTokenFixture(t, allowBasicTokens)
+	for _, r := range requests {
+		want := http.StatusUnauthorized
+		if r.method == http.MethodPost && r.path == tokens {
+			want = http.StatusOK
+		}
+		if rec := send(on, r.method, r.path, jsonAs(basic("admin", "pw")), r.body); rec.Code != want {
+			t.Errorf("%s %s with token.allow_basic_auth on: %d, want %d: %s", r.method, r.path, rec.Code, want, rec.Body)
 		}
 	}
 }

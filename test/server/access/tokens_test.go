@@ -237,11 +237,11 @@ func TestAccTokenRefreshAndRevokeByValue(t *testing.T) {
 	}
 }
 
-// TestAccAccessTokenWithPassword: a password creates no token through the
-// Access API until token.allow_basic_auth is on (#385), and is answered as
-// Access answers Basic credentials it does not take. A token, even sent as
-// the Basic password, and the legacy route are not affected, and neither is
-// a refresh, whose credential is its refresh token.
+// TestAccAccessTokenWithPassword: a password creates and refreshes no token
+// through the Access API until token.allow_basic_auth is on (#385), and is
+// answered as Access answers Basic credentials it does not take
+// (TestAccAccessAPITakesNoBasic). The legacy route, a Bearer token and a
+// refresh without other credentials are not affected.
 func TestAccAccessTokenWithPassword(t *testing.T) {
 	const legacy = "/artifactory/api/security/token"
 	off := tokenFixture(t)
@@ -263,21 +263,27 @@ func TestAccAccessTokenWithPassword(t *testing.T) {
 	issued := decodeObject(t, rec.Body.String())
 	access, _ := issued["access_token"].(string)
 	refresh, _ := issued["refresh_token"].(string)
-	for name, headers := range map[string]map[string]string{
-		"Bearer":             bearerAuth(access),
-		"the Basic password": basic("user", access),
-	} {
-		if rec := create(off, headers, `{}`); rec.Code != http.StatusOK {
-			t.Fatalf("a token as %s: %d %s", name, rec.Code, rec.Body)
-		}
+	if rec := create(off, bearerAuth(access), `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("a Bearer token: %d %s", rec.Code, rec.Body)
+	}
+	if rec := create(off, basic("user", access), `{}`); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("a token as the Basic password: %d %s", rec.Code, rec.Body)
 	}
 	grant := `{"grant_type":"refresh_token","refresh_token":"` + refresh + `"}`
-	if rec := create(off, password, grant); rec.Code != http.StatusOK {
+	if rec := create(off, password, grant); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("a refresh beside a password: %d %s", rec.Code, rec.Body)
 	}
+	if rec := create(off, nil, grant); rec.Code != http.StatusOK {
+		t.Fatalf("a refresh without credentials: %d %s", rec.Code, rec.Body)
+	}
 	on := tokenFixture(t, allowBasicTokens)
-	if rec := create(on, password, `{}`); rec.Code != http.StatusOK {
+	rec = create(on, password, `{}`)
+	if rec.Code != http.StatusOK {
 		t.Fatalf("a password with token.allow_basic_auth on: %d %s", rec.Code, rec.Body)
+	}
+	own, _ := decodeObject(t, rec.Body.String())["access_token"].(string)
+	if rec := create(on, basic("user", own), `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("a token as the Basic password with token.allow_basic_auth on: %d %s", rec.Code, rec.Body)
 	}
 }
 
@@ -877,7 +883,7 @@ func TestAccLegacyTokenRefreshAndEncryptedPassword(t *testing.T) {
 // TestAccTokenAPIWithoutService: a router built without a token service answers
 // the token API 501, as for an operation not built.
 func TestAccTokenAPIWithoutService(t *testing.T) {
-	h := tokenFixture(t, func(c *Config) { c.Tokens = nil })
+	h, secrets := newTokenFixture(t, func(c *Config) { c.Tokens = nil })
 	for _, r := range []struct{ method, path, body string }{
 		{http.MethodPost, "/access/api/v1/tokens", `{}`},
 		{http.MethodGet, "/access/api/v1/tokens", ""},
@@ -887,14 +893,11 @@ func TestAccTokenAPIWithoutService(t *testing.T) {
 		{http.MethodPost, "/artifactory/api/security/token/revoke", ""},
 		{http.MethodGet, "/artifactory/api/security/encryptedPassword", ""},
 	} {
-		if rec := do(
-			t,
-			h,
-			r.method,
-			r.path,
-			jsonAs(basic("admin", "pw")),
-			r.body,
-		); rec.Code != http.StatusNotImplemented {
+		creds := basic("admin", "pw")
+		if strings.HasPrefix(r.path, "/access/") {
+			creds = bearerAuth(secrets["short-access"])
+		}
+		if rec := do(t, h, r.method, r.path, jsonAs(creds), r.body); rec.Code != http.StatusNotImplemented {
 			t.Errorf("%s %s: %d, want 501", r.method, r.path, rec.Code)
 		}
 	}
@@ -978,7 +981,7 @@ func TestAccEncryptedPasswordFollowsThePassword(t *testing.T) {
 			t,
 			h,
 			http.MethodGet,
-			"/access/api/v1/tokens",
+			"/artifactory/api/repositories",
 			map[string]string{"X-JFrog-Art-Api": enc},
 			"",
 		)
@@ -986,7 +989,7 @@ func TestAccEncryptedPasswordFollowsThePassword(t *testing.T) {
 			t,
 			h,
 			http.MethodGet,
-			"/access/api/v1/tokens",
+			"/artifactory/api/repositories",
 			basic("user", enc),
 			"",
 		)

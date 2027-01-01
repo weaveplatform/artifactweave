@@ -294,8 +294,8 @@ func TestAccBasicAuthenticationSwitch(t *testing.T) {
 	if enabled() {
 		t.Fatal("still reported on")
 	}
-	// A token is no internal password: as the Basic password it works and
-	// leaves the switch off.
+	// A token is no internal password: as the Basic password it works where
+	// Basic credentials are taken, and leaves the switch off.
 	issued, err := w.tokens.Issue(
 		context.Background(),
 		token.Request{Username: "admin", ByAdmin: true},
@@ -303,7 +303,7 @@ func TestAccBasicAuthenticationSwitch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.call(t, http.MethodGet, sw, basic("admin", issued.AccessToken), "", http.StatusOK, nil)
+	w.call(t, http.MethodGet, secUsers, basic("admin", issued.AccessToken), "", http.StatusOK, nil)
 	if enabled() {
 		t.Fatal("a token login turned the switch on")
 	}
@@ -389,7 +389,8 @@ func TestAccPasswordPolicy(t *testing.T) {
 }
 
 // TestAccExpiredPasswordChangesItself checks a user whose password expired can
-// set a new one with it, and do nothing else.
+// set a new one with it, and do nothing else. The change is the legacy
+// route's: the Access API takes no password, expired or not.
 func TestAccExpiredPasswordChangesItself(t *testing.T) {
 	w := newIdentityWorld(t)
 	w.call(
@@ -430,17 +431,21 @@ func TestAccExpiredPasswordChangesItself(t *testing.T) {
 		http.StatusForbidden,
 		nil,
 	)
-	w.call(t, http.MethodPut, "/access/api/v2/users/fay/password", basic("fay", "wrong"),
-		`{"password":"New-pass1"}`, http.StatusUnauthorized, nil)
 	w.call(
 		t,
 		http.MethodPut,
 		"/access/api/v2/users/fay/password",
 		old,
 		`{"password":"New-pass1"}`,
-		http.StatusNoContent,
+		http.StatusForbidden,
 		nil,
 	)
+	w.call(t, http.MethodPost, secChangePw, basic("fay", "wrong"),
+		changeBody("fay", "wrong", "New-pass1"), http.StatusUnauthorized, nil)
+	rec := do(t, w.h, http.MethodPost, secChangePw, jsonAs(old), changeBody("fay", "Old-pass1", "New-pass1"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("the change with the expired password: %d %s", rec.Code, rec.Body)
+	}
 	w.call(
 		t,
 		http.MethodGet,

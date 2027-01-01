@@ -21,6 +21,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/apilimit"
 	"github.com/weaveplatform/artifactweave/internal/platform/observe/observetest"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 const (
@@ -103,6 +104,7 @@ func (c loadClient) send(ctx context.Context, method, path, user, body string) l
 	}
 	if user != "" {
 		req.SetBasicAuth(user, c.password)
+		support.SignInOver(http.DefaultClient, req)
 	}
 	if path == loadAQL {
 		req.Header.Set("Content-Type", "text/plain")

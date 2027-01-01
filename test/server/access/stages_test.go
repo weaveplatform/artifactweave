@@ -70,11 +70,10 @@ func newStageWorld(t *testing.T, db harness.Store) *stageWorld {
 	}
 	blobs, err := fs.New(t.TempDir())
 	storekit.Must(t, err)
-	auth, err := authn.NewAuthenticator(db.Users(), db.Settings(), authn.Options{Hash: testHash})
-	storekit.Must(t, err)
+	auth, tokens := support.Authenticator(t, db, authn.Options{})
 	w := &stageWorld{
 		t: t, db: db,
-		h: harness.Router(Config{Store: db, Blobs: blobs, Auth: auth, BaseURL: "https://stages.invalid"}),
+		h: harness.Router(Config{Store: db, Blobs: blobs, Auth: auth, Tokens: tokens, BaseURL: "https://stages.invalid"}),
 	}
 	w.admin("POST", "/access/api/v1/projects", `{"project_key":"alpha","display_name":"Alpha"}`, 201)
 	w.admin("POST", "/access/api/v1/projects", `{"project_key":"beta","display_name":"Beta"}`, 201)

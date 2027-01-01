@@ -11,7 +11,6 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authz"
-	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
@@ -36,9 +35,29 @@ var accessPublicRoutes = map[string]bool{
 // refreshRoute is the one route an expired access token reaches.
 const refreshRoute = "POST /access/api/v1/tokens"
 
+// accessAPI prefixes the Access API, which takes no Basic credentials
+// (accessBasic).
+const accessAPI = "/access/"
+
+// errAccessBasic answers Basic credentials whose password is right on the
+// Access API, and errAccessBasicToken a token sent as the password there,
+// both as captured on JFrog 7.184.0. The first carries no challenge: no
+// Basic credentials would do better.
+var (
+	errAccessBasic = &apierror.Error{
+		Status: http.StatusUnauthorized, Code: "UNAUTHORIZED",
+		Message: "Unsupported authentication method Basic", NoChallenge: true,
+	}
+	errAccessBasicToken = &apierror.Error{
+		Status: http.StatusUnauthorized, Code: "UNAUTHORIZED", Message: "HTTP 401 Unauthorized",
+		Detail: "Request has failed. Due to incorrect username/password or locked user.",
+	}
+)
+
 // AuthnOptions are the values Authenticate takes from the modules, which
-// the router composes. Credential parsing (credentials) is not among them:
-// every credential form is accepted the same way on every route.
+// the router composes. Credential parsing (credentials) is not among them
+// but for Basic on the Access API: every other credential form is accepted
+// the same way on every route.
 // RegistryPath and ChallengeAnonymous must be set, because Authenticate calls
 // them without a nil check; the maps and lists may be empty.
 type AuthnOptions struct {
@@ -68,6 +87,9 @@ type AuthnOptions struct {
 	// PublicRoutes holds "METHOD path" of the routes that answer without
 	// credentials while anonymous access is off.
 	PublicRoutes map[string]bool
+	// AllowBasicAuthTokens is token.allow_basic_auth: Basic credentials
+	// reach the Access token route, and no other route of that API.
+	AllowBasicAuthTokens bool
 	// Asserted reports the principal a trusted reverse proxy asserted for
 	// the request, without credentials (httpsso.Trust.Asserted, HSSO-02):
 	// asserted false when none did, and an error for a refused assertion.
@@ -96,9 +118,10 @@ type AuthnOptions struct {
 //     on its first call. A refused API key (refusedAPIKey) and a NuGet
 //     client's refused password (refusedNuGetPassword) answer 403 instead,
 //     and so do a locked account, an expired password and a suspended
-//     login, each with the challenge (entryPoint). An expired password may
-//     still change itself (ownPasswordChange), and a registry token is good
-//     for the registry alone (decision 0005).
+//     login, each with the challenge (entryPoint). Basic credentials that
+//     do verify answer 401 on the Access API (accessBasic). An expired
+//     password may still change itself (legacyPasswordChange), and a
+//     registry token is good for the registry alone (decision 0005).
 //  4. The exception is an expired Bearer access token on refreshRoute
 //     (expiredRefresh).
 //  5. A principal that verified is authorised once (authn.Authorize): its
@@ -140,8 +163,9 @@ func Authenticate(o AuthnOptions) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			if p, presented, err := credentials(ctx, o.Auth, r); presented {
-				if errors.Is(err, kernel.ErrPasswordExpired) && ownPasswordChange(r, p.Name) {
+			if p, presented, err := credentials(ctx, o, r); presented {
+				if errors.Is(err, kernel.ErrPasswordExpired) && p.Name != "" &&
+					r.Method+" "+r.URL.Path == legacyPasswordChange {
 					err = nil
 				}
 				if err == nil && p.Registry != nil && !o.RegistryPath(r.URL.Path) {
@@ -216,6 +240,11 @@ func serveVerified(
 	if err == nil {
 		p, d, err = authorize(ctx, o, p, p.Anonymous)
 	}
+	if errors.Is(err, errAccessBasic) || errors.Is(err, errAccessBasicToken) {
+		// SCIM's routes answer it in Access's envelope too, as captured.
+		apierror.Write(w, apierror.ProfileAccess, err)
+		return
+	}
 	if err != nil {
 		httpkit.WriteErr(w, r, entryPoint(r, err))
 		return
@@ -228,29 +257,45 @@ func serveVerified(
 	next.ServeHTTP(w, r.WithContext(accessapi.WithCaller(kept, p, d)))
 }
 
-// legacyPasswordChange is the legacy security API's password change. It
-// names its user in the body, which the middleware does not read, so the
-// handler holds an expired password to its own name (ChangePassword).
+// legacyPasswordChange is the legacy security API's password change, the
+// one request an expired password may still make: without it, a user whose
+// password expired could not choose a new one. It names its user in the
+// body, which the middleware does not read, so the handler holds an expired
+// password to its own name (ChangePassword).
 const legacyPasswordChange = "POST " + securityUsers + "authorization/changePassword"
 
-// ownPasswordChange reports whether r sets user's own password, through
-// Access v2 or the legacy change, the requests an expired password may still
-// make: without them, a user whose password expired could not choose a new
-// one.
-func ownPasswordChange(r *http.Request, user string) bool {
-	if r.Method+" "+r.URL.Path == legacyPasswordChange {
-		return user != ""
+// takesBasic reports whether r's route takes Basic credentials: every one
+// but the Access API's, whose token route takes them while the setting is
+// on.
+func (o AuthnOptions) takesBasic(r *http.Request) bool {
+	return !strings.HasPrefix(r.URL.Path, accessAPI) ||
+		o.AllowBasicAuthTokens && r.Method+" "+r.URL.Path == refreshRoute
+}
+
+// accessBasic is the Access API's refusal of Basic credentials, captured on
+// JFrog 7.184.0 for every route, its public ping included. A password is
+// verified first, so that a wrong one counts as the failed login it is, and
+// a locked or expired account answers as it does everywhere; JFrog's answer
+// to those there was not captured. The legacy token route, which is
+// Artifactory's own, takes a password still: jf c add swaps one for a token
+// there (jfrog-cli-core utils/config/tokenrefresh.go), and a fresh
+// installation's first token comes from it.
+func accessBasic(ctx context.Context, a *authn.Authenticator, user, secret string) error {
+	if accessapi.LooksLikeToken(secret) {
+		return errAccessBasicToken
 	}
-	rest, ok := strings.CutPrefix(r.URL.Path, "/access/api/v2/users/")
-	name, ok2 := strings.CutSuffix(rest, "/password")
-	return r.Method == http.MethodPut && ok && ok2 && user != "" && model.SameUsername(name, user)
+	if _, err := a.Basic(ctx, user, secret); err != nil {
+		return err //nolint:wrapcheck // apierror values, rendered by status
+	}
+	return errAccessBasic
 }
 
 // credentials verifies whatever credential the request presents, reporting
 // presented false when there is none. Every form decision 0005 accepts:
 // an API key header with a reference token (API keys are retired);
 // Basic with a password, or with an access or reference token as the
-// password (the user name must be the token's subject); Bearer with either
+// password (the user name must be the token's subject), except on the
+// Access API (accessBasic); Bearer with either
 // token; and on the NuGet routes alone, X-NuGet-ApiKey (nugetAPIKey). A
 // credential that does not verify answers 401 rather than quietly becoming
 // anonymous, and so does a Basic value 7.x reads but cannot decode, but for
@@ -275,9 +320,10 @@ func ownPasswordChange(r *http.Request, user string) bool {
 // RubyGems' bare tokens are read on their own paths.
 func credentials(
 	ctx context.Context,
-	a *authn.Authenticator,
+	o AuthnOptions,
 	r *http.Request,
 ) (p kernel.Principal, presented bool, err error) {
+	a := o.Auth
 	if key, ok := accessapi.APIKey(r.Header); ok {
 		p, err = apiKeyCredentials(ctx, a, key)
 		return p, true, refusedAPIKey(r, err)
@@ -299,6 +345,9 @@ func credentials(
 		declined, err := declinedBasic(ctx, a, user)
 		if err != nil {
 			return kernel.Principal{}, true, err
+		}
+		if !declined && !o.takesBasic(r) {
+			return kernel.Principal{}, true, accessBasic(ctx, a, user, password)
 		}
 		if !declined {
 			p, err = basicCredentials(ctx, a, user, password)

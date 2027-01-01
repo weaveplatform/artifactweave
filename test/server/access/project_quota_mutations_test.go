@@ -29,9 +29,8 @@ import (
 
 func quotaMutationRouter(t *testing.T, db harness.Store, blobs blob.Store) http.Handler {
 	t.Helper()
-	auth, err := authn.NewAuthenticator(db.Users(), db.Settings(), authn.Options{Hash: testHash})
-	storekit.Must(t, err)
-	return harness.Router(Config{Store: db, Blobs: blobs, Auth: auth, BaseURL: "https://quota.invalid"})
+	auth, tokens := support.Authenticator(t, db, authn.Options{})
+	return harness.Router(Config{Store: db, Blobs: blobs, Auth: auth, Tokens: tokens, BaseURL: "https://quota.invalid"})
 }
 
 func quotaMutationCall(t *testing.T, h http.Handler, method, path, body string, want int) *httptest.ResponseRecorder {

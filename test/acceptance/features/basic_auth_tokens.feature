@@ -1,8 +1,8 @@
 Feature: Creating tokens with a password
-  A password sent with Basic creates no token through the Access token API
-  until an administrator sets token.allow_basic_auth, as Artifactory 7.x ships
-  "Enable Token Generation via API" (token.allow-basic-auth) off. Every other
-  feature runs with it on (steps_test.go, start); these run with the default.
+  The Access API takes no password, and its token route takes one only once an
+  administrator sets token.allow_basic_auth, as Artifactory 7.x ships "Enable
+  Token Generation via API" (token.allow-basic-auth) off. Every other feature
+  runs with it on (steps_test.go, start); these run with the default.
 
   Scenario: With the default, a password reaches only the legacy route, and its token reaches the Access route
     Given the registry is running with environment "ARTIFACTWEAVE_TOKEN_ALLOW_BASIC_AUTH=false"

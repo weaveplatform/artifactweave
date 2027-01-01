@@ -342,7 +342,7 @@ func newIdentityWorld(t *testing.T) identityWorld {
 		t.Fatal(err)
 	}
 	h := NewRouter(
-		RouterConfig{CompatVersion: "7.155.0", Store: db, Auth: a, PasswordHash: testHash},
+		RouterConfig{CompatVersion: "7.155.0", Store: db, Auth: a, Tokens: tokens, PasswordHash: testHash},
 	)
 	return identityWorld{h: h, db: db, tokens: tokens}
 }

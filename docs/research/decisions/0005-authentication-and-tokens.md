@@ -49,9 +49,23 @@ no credential, as in 7.x, and neither do Basic credentials naming `anonymous` wh
 access is off. They count as no `Authorization` header and no failed login
 ([research 05](../05-platform-identity-and-security-apis.md#authentication-accepted-on-every-endpoint),
 item 8; [#1451](https://github.com/weaveplatform/artifactweave/issues/1451)). Basic auth can be
-disabled platform-wide through the Access configuration endpoint. A password does not create
-tokens through the Access token API unless `token.allow_basic_auth` is on (**Token API**
-below).
+disabled platform-wide through the Access configuration endpoint.
+
+**The Access API takes no Basic credentials**, on any route under `/access/`, its public ping
+and SCIM included, as captured on JFrog 7.184.0. Bearer tokens, and a reference token in an API
+key header, stay good there.
+
+- A right password answers 401 with the code `UNAUTHORIZED`, the message `Unsupported
+  authentication method Basic` and no challenge.
+- A token sent as the Basic password answers 401 with the message `HTTP 401 Unauthorized`, the
+  detail `Request has failed. Due to incorrect username/password or locked user.` and a Basic
+  challenge. JFrog's challenge names the realm `JFrog`; ours keeps `Artifactory Realm`.
+- The password is verified first. So a wrong one counts as a failed login, and it, a locked
+  account, an expired password and a suspended login answer as they do on every other route
+  **[I]**.
+- `token.allow_basic_auth` opens `POST /access/api/v1/tokens` alone (**Token API** below).
+- A fresh installation's first token comes from the legacy `POST /api/security/token`, which is
+  Artifactory's own route and takes a password.
 
 **Access tokens** are JWTs signed with a per-instance RS256 key. Subject
 `jfac@<service-id>/users/<name>`, the scope string as issued, `token_id` persisted for
@@ -158,16 +172,16 @@ issue tokens from the same service, under these rules:
 - The refresh grant is authenticated by the refresh token itself, so both create routes let a
   request through without other credentials, and the handlers require a user for every other
   grant.
-- *Token creation with a password (#385):* a user name and password sent with Basic create
-  tokens through `POST /access/api/v1/tokens` only while the application setting
-  `token.allow_basic_auth` is on. It is off by default, as 7.x ships `token.allow-basic-auth`
+- *Token creation with a password (#385):* Basic credentials reach `POST /access/api/v1/tokens`
+  only while the application setting `token.allow_basic_auth` is on. It is off by default, as
+  7.x ships `token.allow-basic-auth`
   ("Enable Token Generation via API";
   [research 05](../05-platform-identity-and-security-apis.md#authentication-accepted-on-every-endpoint),
   item 7). It is configuration only, because 7.x has no REST API for it either.
-  - A refused request answers 401 with `Unsupported authentication method Basic`, the code and
-    message Access gives Basic credentials it does not take **[I]**.
-  - An access or reference token, as Bearer or as the Basic password, is not a password and is
-    not refused; nor is a refresh grant, whose credential is its refresh token.
+  - While it is off, the route answers Basic credentials as the rest of the Access API does,
+    a token in the password's place and a refresh grant sent beside them included.
+  - A Bearer token is not affected, and neither is a refresh grant sent without other
+    credentials, whose credential is its refresh token.
   - The legacy `POST /api/security/token` takes a password whatever the setting says **[I]**.
     In 7.x it is Artifactory's own route, where `jf c add` with a password swaps it for a token
     and `jf rt atc` creates one, so refusing it would break every such configuration.
@@ -484,8 +498,8 @@ decodes them; string spellings such as `"true"` and `"60"` are accepted on write
   JFrog 7.184.0 for one user and **[I]** for several and for all. The Access forms ask no
   policy, as their documentation has it, and a password expired earlier stays expired when
   the policy is turned off. An expired password answers
-  403 with "Password has expired" on every route but the user's own
-  password change. That is the answer of Artifactory's entry point to an expired password,
+  403 with "Password has expired" on every route but the legacy password change, where it
+  may replace itself. That is the answer of Artifactory's entry point to an expired password,
   the status it gives a locked account too, with another message: 7.161.26's
   `AccessAuthProviderUtils` turns Access's `PASSWORD_EXPIRED` into a
   `CredentialsExpiredException("Password has expired")`, which
@@ -526,11 +540,11 @@ decodes them; string spellings such as `"true"` and `"60"` are accepted on write
     (#2495). Which providers Access counts is closed **[I]**. A directory list that
     cannot be read writes nothing.
 - **An expired password may set its own replacement.** The middleware lets a correct but
-  expired password through for two requests: `PUT /access/api/v2/users/{own name}/password`
-  and the legacy `POST /artifactory/api/security/users/authorization/changePassword`. The
-  legacy change names its user in the body, so its handler holds an expired password to its
-  own name, administrator or not. Without these requests, a user whose password expired could
-  not choose a new one.
+  expired password through for one request, the legacy
+  `POST /artifactory/api/security/users/authorization/changePassword`. It names its user in the
+  body, so its handler holds an expired password to its own name, administrator or not. Without
+  it, a user whose password expired could not choose a new one. The Access v2 change
+  (`PUT /access/api/v2/users/{username}/password`) takes no password, expired or not.
 - **The legacy password change** proves itself with the current password, which must verify
   for every caller, an administrator included; an expired one verifies. A wrong one counts
   against the lock policy as a wrong login does, since the request is already authenticated
@@ -739,9 +753,8 @@ their own one-hour defaults.
   [supported Access configurations](https://docs.jfrog.com/installation/docs/supported-access-configurations),
   [security configuration](https://docs.jfrog.com/administration/docs/security-configuration)).
   artifactweave matches it with `token.allow_basic_auth`, off by default (**Token API** above,
-  [#385](https://github.com/weaveplatform/artifactweave/issues/385)). The 401 it answers and
-  the legacy route staying open are inferred, and on
-  [#216](https://github.com/weaveplatform/artifactweave/issues/216).
+  [#385](https://github.com/weaveplatform/artifactweave/issues/385)). Captured on JFrog
+  7.184.0, the whole Access API refuses Basic credentials.
 - A token an administrator mints for a user that does not exist authenticates as a transient
   user, and a groups-scoped one acts with its groups' permissions
   ([access tokens](https://docs.jfrog.com/administration/docs/access-tokens), "Support
@@ -887,6 +900,9 @@ source states are inferred and listed on
   transient principals; and `oidc.feature`, where `jf atc` is refused with an exchanged token
   and mints once its user is stored.
 - The legacy admin scope: `TestAccLegacyAdminScopeNamesThisInstance`.
+- The Access API and Basic credentials: `TestAccAccessAPITakesNoBasic` for the captured
+  answers, the unchanged store, the failed login a wrong password counts and the first token,
+  `TestAccAccessTokenWithPassword` for the setting, and `TestAccExpiredPasswordChangesItself`.
 - A locked account (#475): `TestUnitLockoutThroughBasic`, `TestUnitLockBeforeSuspensionAndPassword`,
   `TestAccLockout`, and the status table's `locked` rows before and after the unlock.
 - The wording of credentials that do not verify (#1486): 401 "Bad Credentials", the exact

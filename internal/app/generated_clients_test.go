@@ -26,6 +26,7 @@ import (
 	onemodelclient "github.com/weaveplatform/artifactweave/pkg/client/onemodel"
 	pfedclient "github.com/weaveplatform/artifactweave/pkg/client/pfed"
 	workerclient "github.com/weaveplatform/artifactweave/pkg/client/worker"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // specOperation is one operation of a bundled spec: the document's server
@@ -437,6 +438,7 @@ func flatClients(t *testing.T, server *httptest.Server) map[string]any {
 	t.Helper()
 	admin := func(_ context.Context, req *http.Request) error {
 		req.SetBasicAuth("admin", "pw")
+		support.SignInOver(server.Client(), req)
 		return nil
 	}
 	hc := server.Client()
