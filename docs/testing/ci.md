@@ -786,7 +786,10 @@ coverage. A narrowed format run merges its native acceptance artifact, three
 unit artifacts when selected, the package acceptance artifact when selected, and
 the native Terraform artifact when its clients are selected.
 
-Each unit-test binary has an explicit 15-minute timeout. The growing server route
+Each unit-test binary has an explicit 30-minute timeout. It was 15 minutes until
+2027-01-01, when `internal/artifacts/ecosystem/maven` reached it with its tests still
+passing: that package takes about 500 s on a normal hosted runner, and every package
+of that job took about twice as long. The growing server route
 and permission matrices exhausted Go's default 10-minute package deadline on
 Windows with race detection and full-module coverage enabled, while individual
 tests continued making progress
@@ -816,6 +819,11 @@ inside normal runner variance: run
 was cancelled at 40 minutes with all 137 packages passing, at about 1.36 times
 main's package time, and a Dependabot base-image run passed at exactly 40
 minutes ([#2030](https://github.com/weaveplatform/artifactweave/issues/2030)).
+
+Some scenarios of this job start a second server process, whose output goes to a file
+of its own. When the job fails, it uploads those files as `accept-go-process-logs`.
+The scenarios of `test/server/federation` give that process a minute to stop, for the
+same slow runners.
 
 Each of the two full Linux native-client acceptance jobs has a **110-minute** deadline,
 including setup, client images, native scenarios and coverage upload. Client

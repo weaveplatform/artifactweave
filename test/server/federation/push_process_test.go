@@ -104,7 +104,7 @@ func TestAccSinglePushTargetProcess(t *testing.T) {
 		t.Fatal("publish owned target address")
 	}
 	_, _ = io.Copy(io.Discard, os.Stdin)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), pushTargetDrain)
 	defer cancel()
 	if err := server.Shutdown(ctx); err != nil {
 		t.Error("drain target server")
@@ -119,6 +119,15 @@ func TestAccSinglePushTargetProcess(t *testing.T) {
 // another process, so its owner cannot call the evidence files port, and
 // no client request writes that folder.
 const pushEvidenceFixture = "/fixture/evidence/"
+
+// The target drains its requests for pushTargetDrain, then closes its runtime
+// and writes its coverage counters; its owner kills it after pushTargetExit.
+// Both are far above what a stop takes, because a hosted runner can be more
+// than twice as slow as usual and a killed target fails its scenario.
+const (
+	pushTargetDrain = 30 * time.Second
+	pushTargetExit  = time.Minute
+)
 
 // pushTargetRouter is the target's production router, with the fixture's
 // evidence route beside it. The production router sees every other request
@@ -188,6 +197,9 @@ func startPushTarget(t *testing.T, cfg config.Config) string {
 	logDir := os.Getenv("ARTIFACTWEAVE_TEST_PROCESS_LOG_DIR")
 	if logDir == "" {
 		logDir = t.TempDir()
+	} else if err := os.MkdirAll(logDir, 0o700); err != nil {
+		cancel()
+		t.Fatal(err)
 	}
 	log, err := os.CreateTemp(logDir, "push-target-*.log")
 	if err != nil {
@@ -229,16 +241,18 @@ func startPushTarget(t *testing.T, cfg config.Config) string {
 	}()
 	t.Cleanup(func() {
 		_ = input.Close()
+		killed := ""
 		select {
 		case <-done:
-		case <-time.After(15 * time.Second):
+		case <-time.After(pushTargetExit):
+			killed = fmt.Sprintf(" (killed after %s)", pushTargetExit)
 			cancel()
 			<-done
 		}
 		cancel()
 		_ = log.Close()
 		if exit != nil {
-			t.Error("target process exited unsuccessfully; inspect its private fixture log")
+			t.Errorf("target process exited unsuccessfully: %v%s; inspect its private fixture log %s", exit, killed, filepath.Base(log.Name()))
 		}
 	})
 	select {
