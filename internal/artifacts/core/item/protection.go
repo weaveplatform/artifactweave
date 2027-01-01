@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
@@ -44,6 +45,12 @@ func (s *Service) protectedFile(ctx context.Context, repository string, cached b
 		return nil, nil //nolint:nilnil // as above
 	}
 	return &artapi.ProtectedError{Protection: p}, nil
+}
+
+// holdsFile is protectedFile as a format asks it.
+func (s *Service) holdsFile(ctx context.Context, c repo.Config, cached bool, path string) (bool, error) {
+	refusal, err := s.protectedFile(ctx, c.Key, cached, path)
+	return refusal != nil, err
 }
 
 // protectWrite refuses a write over the file at path of t's repository

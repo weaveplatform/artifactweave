@@ -13,6 +13,8 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/maven"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nix"
+	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 	"github.com/weaveplatform/artifactweave/test/server/support"
@@ -285,7 +287,10 @@ func TestAccSourceFileNotProtected(t *testing.T) {
 // same refusal. npm cannot unpublish a promoted tarball or publish its
 // version again, and Maven cannot deploy over a promoted POM. A Maven
 // deploy beside a promoted maven-metadata.xml succeeds, and the metadata,
-// which the server then rewrites itself, lists the new version.
+// which the server then rewrites itself, lists the new version. A Nix
+// archive promoted before its narinfo is published stays where the
+// promotion put it when it is, where one that no promotion holds moves to
+// its store path's folder.
 func TestAccProtectedPackageFile(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		w := newWorld(t, st).stages()
@@ -293,6 +298,7 @@ func TestAccProtectedPackageFile(t *testing.T) {
 		for _, c := range []repo.Config{
 			{Key: "npm-src", Class: repo.Local, PackageType: repo.NPM},
 			{Key: "mvn-src", Class: repo.Local, PackageType: repo.Maven},
+			{Key: "nix-src", Class: repo.Local, PackageType: repo.Nix},
 		} {
 			if err := st.Repos().Create(ctx, *repo.Defaults(&c)); err != nil {
 				t.Fatal(err)
@@ -300,6 +306,7 @@ func TestAccProtectedPackageFile(t *testing.T) {
 		}
 		w.staged("npm-dev", "npm", "", "DEV")
 		w.staged("mvn-dev", "maven", "", "DEV")
+		w.staged("nix-dev", "nix", "", "DEV")
 
 		w.sub("npm", func() {
 			const tarball = "pkg/-/pkg-1.0.0.tgz"
@@ -329,6 +336,41 @@ func TestAccProtectedPackageFile(t *testing.T) {
 			if got := w.content("npm-dev", tarball); got != held {
 				w.t.Fatalf("after the refusals the tarball is %q, want %q", got, held)
 			}
+		})
+
+		w.sub("nix", func() {
+			const (
+				hash    = "fyli4q2yj6vh01bs0jxqbvj5hir5zvqc"
+				cache   = "internal/artifacts/ecosystem/nix/testdata/cache/"
+				narinfo = hash + ".narinfo"
+			)
+			meta := repopath.Read(w.t, cache+narinfo)
+			info, err := nix.Parse(meta, narinfo)
+			if err != nil {
+				w.t.Fatal(err)
+			}
+			native := func(repository, path string, body []byte) {
+				w.t.Helper()
+				w.must(w.send(http.MethodPut, "/artifactory/api/nix/"+repository+"/"+path, "admin", string(body)), http.StatusCreated)
+			}
+			native("nix-src", info.URL, repopath.Read(w.t, cache+info.URL))
+			held := w.content("nix-src", info.URL)
+			k := w.version("nar", "1.0.0", "nix-src/"+info.URL)
+			w.promoted("the promotion", w.promote("admin", k, "async=false", `{"stage":"DEV"}`), http.StatusCreated, k, "DEV", "", "nix-dev")
+
+			stored := "binary-cache/" + hash + "/" + strings.TrimPrefix(info.URL, "nar/")
+			for repository, kept := range map[string]string{"nix-dev": held, "nix-src": ""} {
+				native(repository, narinfo, meta)
+				if got := w.content(repository, info.URL); held == "" || got != kept {
+					w.t.Fatalf("after the narinfo %s holds %q at the upload's path, want %q", repository, got, kept)
+				}
+				if got := w.content(repository, stored); got != held {
+					w.t.Fatalf("after the narinfo %s holds %q in the folder, want %q", repository, got, held)
+				}
+				w.must(w.get("admin", "/artifactory/api/nix/"+repository+"/"+narinfo), http.StatusOK)
+			}
+			w.refused("the promoted archive", w.send(http.MethodDelete, "/artifactory/nix-dev/"+info.URL, "admin", ""), http.StatusConflict,
+				protectedBy("nix-dev/"+info.URL, k))
 		})
 
 		w.sub("maven", func() {

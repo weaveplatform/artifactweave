@@ -387,6 +387,12 @@ func TestUnitProtectedFormatEnvironment(t *testing.T) {
 	}
 	env := w.svc.Env()
 
+	for p, want := range map[string]bool{"held.json": true, "snap/a.jar": false} {
+		if held, err := env.Protected(ctx, w.loc, false, p); err != nil || held != want {
+			t.Fatalf("Protected of %s: %v, %v", p, held, err)
+		}
+	}
+
 	if _, err := env.Derive(ctx, format.Derived{
 		Repo: w.loc, Path: "index.json", Body: strings.NewReader("new"), By: "format",
 	}); err != nil {
