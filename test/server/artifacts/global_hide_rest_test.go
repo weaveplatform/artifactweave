@@ -84,8 +84,12 @@ func TestAccGlobalHideRESTSurfaces(t *testing.T) {
 		// The mappers pass a named user's forbidden through.
 		{http.MethodGet, "/artifactory/api/security/users", "user", http.StatusForbidden, errorBody(t, http.StatusForbidden, "Forbidden")},
 		{http.MethodGet, storage + "?lastModified", "user", http.StatusForbidden, errorBody(t, http.StatusForbidden, "Forbidden")},
-		// isForbiddenRootPathDelete never hides.
-		{http.MethodDelete, "/artifactory/a-local/", "user", http.StatusForbidden, errorBody(t, http.StatusForbidden, "Forbidden")},
+		// isForbiddenRootPathDelete never hides. The text names the caller
+		// and the key as the request does, and nothing it does not hold.
+		{http.MethodDelete, "/artifactory/a-local/", "user", http.StatusForbidden, errorBody(t, http.StatusForbidden,
+			"Artifact deletion error: Not enough permissions to delete/overwrite all artifacts under 'a-local' (user: 'user' needs DELETE permission).")},
+		{http.MethodDelete, "/artifactory/up/", "user", http.StatusForbidden, errorBody(t, http.StatusForbidden,
+			"Artifact deletion error: Not enough permissions to delete/overwrite all artifacts under 'up' (user: 'user' needs DELETE permission).")},
 		// Outside the mapped roots, and a package format's endpoint.
 		{http.MethodGet, "/artifactory/api/securityconfig", "", http.StatusUnauthorized, errorBody(t, http.StatusUnauthorized, "Authentication is required")},
 		npmRefusal(t, w, "/artifactory/api/npm/npm-local/pkg"),

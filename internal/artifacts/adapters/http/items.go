@@ -47,6 +47,42 @@ func (s ArtifactoryAPI) RegisterItemRoutes(r chi.Router) {
 	r.Post("/artifactory/api/search/aql", s.searchAQL)
 }
 
+// RootSlash adds the trailing slash to the path of a request for a
+// repository's root that the item routes serve with one: DELETE
+// /artifactory/<key>, and a copy or move of <key>. JFrog 7.184.0 answers
+// both forms of the delete and of the move alike; a copy is [I]. Only these
+// methods are rewritten, because a route of the bare key would answer every
+// other method on it 405 in place of 404. It runs before chi routes the
+// request. A key needs no escape, so one that holds an escape or a matrix
+// parameter names no root.
+func RootSlash(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if namesBareRoot(r.Method, r.URL.EscapedPath()) {
+			r.URL.Path, r.URL.RawPath = r.URL.Path+"/", ""
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func namesBareRoot(method, escaped string) bool {
+	prefixes := []string{"/artifactory/"}
+	switch method {
+	case http.MethodDelete:
+	case http.MethodPost:
+		prefixes = []string{"/artifactory/api/copy/", "/artifactory/api/move/"}
+	default:
+		return false
+	}
+	for _, prefix := range prefixes {
+		key, ok := strings.CutPrefix(escaped, prefix)
+		// No repository has the key "api" (httpkit.NotAPI).
+		if ok && key != "" && key != "api" && !strings.ContainsAny(key, "/;%") {
+			return true
+		}
+	}
+	return false
+}
+
 // PrivateItem reports the paths that only a format's own protocol serves,
 // which the router passes to the item kit (itemkit.Deps.Private): Hugging
 // Face's Xet and Conda's shards, the machine learning formats' private
@@ -490,7 +526,11 @@ func (s ArtifactoryAPI) deleteItem(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
-	if !acc.File(c, req.Path, api.ActionDelete) {
+	if !acc.File(c, req.Path, api.ActionDelete) || req.Path == "" && !p.Admin {
+		if req.Path == "" {
+			httpkit.WriteErr(w, r, rootDeleteRefused(req.Key, p))
+			return
+		}
 		httpkit.WriteErr(w, r, deleteRefused(c, req.Path, p))
 		return
 	}
@@ -504,6 +544,9 @@ func (s ArtifactoryAPI) deleteItem(w http.ResponseWriter, r *http.Request) {
 		ctx = debian.WithSnapshotDelete(ctx)
 	}
 	t := item.Target{Repo: c, Cached: cached || c.Class == repo.Remote, Path: req.Path, CheckCurrent: s.PublicationCheck(c)}
+	if req.Path == "" {
+		t.CheckCurrent = s.rootDeletionCheck(t.CheckCurrent)
+	}
 	svc := s.Items(st)
 	// A file's sidecars go with it, such as a Helm chart's .prov, so the
 	// caller needs Delete on each as on the file (decision 0039).
@@ -525,25 +568,58 @@ func (s ArtifactoryAPI) deleteItem(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// deleteRefused is deleteItem's refusal of a caller without Delete on
-// path, with the answer that hides it. While hideUnauthorizedResources is
-// on, 7.161.26's assertNonRootPathDelete records ARTIFACT_NOT_FOUND in place
+// rootDeletionCheck is check for the deletion of a repository's whole
+// content, which also needs the caller to be an administrator still when
+// the transaction holds the authority guard.
+func (s ArtifactoryAPI) rootDeletionCheck(
+	check func(context.Context, string, bool, api.Actions) error,
+) func(context.Context, string, bool, api.Actions) error {
+	return func(ctx context.Context, path string, folder bool, want api.Actions) error {
+		p, _, err := s.CurrentAccess(ctx)
+		if err != nil {
+			return err //nolint:wrapcheck // PublicationCheck's own error
+		}
+		if !p.Admin {
+			return fmt.Errorf("%w: %w", item.ErrPermissionDenied, httpkit.Denied(p))
+		}
+		return check(ctx, path, folder, want)
+	}
+}
+
+// rootDeleteRefused is deleteItem's refusal of a repository's root, which is
+// for administrators alone: a Delete grant on ** covers each item, and a
+// repository's manager holds every action, yet neither may empty the
+// repository in one request (captured on JFrog 7.184.0). A move of the root
+// needs no administrator there, nor here.
+//
+// hideUnauthorizedResources does not change it, as 7.x's
+// isForbiddenRootPathDelete never hides. The text names key as the request
+// does, so it does not tell a caller without rights that a repository is
+// remote.
+func rootDeleteRefused(key string, p kernel.Principal) error {
+	if p.Anonymous {
+		return httpkit.Denied(p)
+	}
+	return apierror.New(http.StatusForbidden, fmt.Sprintf(
+		"Artifact deletion error: Not enough permissions to delete/overwrite all artifacts under "+
+			"'%s' (user: '%s' needs DELETE permission).", key, p.Name))
+}
+
+// deleteRefused is deleteItem's refusal of a caller without Delete on path,
+// an item's, with the answer that hides it.
+//
+// While hideUnauthorizedResources is on, 7.161.26's
+// assertNonRootPathDelete records ARTIFACT_NOT_FOUND in place
 // of REQUIRES_DELETE_PERMISSION (3428-3444), and DeleteMethod sends it as
 // 404 with its text, which names the path as RepoPath.toPrettyPath does,
-// under the storing repository's key: a remote's cache's. The root is
-// asked of isForbiddenRootPathDelete first, which never hides, and a
-// sidecar's refusal is the requested path's, as 7.x asks Delete of that
-// path alone.
+// under the storing repository's key: a remote's cache's. A sidecar's
+// refusal is the requested path's, as 7.x asks Delete of that path alone.
 func deleteRefused(c repo.Config, path string, p kernel.Principal) error {
-	refusal := httpkit.Denied(p)
-	if path == "" {
-		return refusal
-	}
 	key := c.Key
 	if c.Class == repo.Remote {
 		key += model.CacheSuffix
 	}
-	return apierror.Hide(refusal, apierror.New(http.StatusNotFound, item.ArtifactNotFound(key, path)))
+	return apierror.Hide(httpkit.Denied(p), apierror.New(http.StatusNotFound, item.ArtifactNotFound(key, path)))
 }
 
 // GetUploadsConfig tells the JFrog CLI whether to upload large files in

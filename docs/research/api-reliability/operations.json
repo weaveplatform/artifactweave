@@ -969,7 +969,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "deletePermission",
     "state": "implemented",
-    "contract": "Removes the permission and every grant it carried. Requires a platform admin or a Manage Resources holder. Answers 204 with no body.",
+    "contract": "Removes the permission and every grant it carried. Requires a platform admin. Answers 204 with no body.",
     "handler": "internal/access/adapters/http/permissions.go: AccessService.DeletePermission",
     "direct_calls": [
       "c.admin",
@@ -999,7 +999,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "deletePermissionResource",
     "state": "implemented",
-    "contract": "Removes the section for the resource type; the permission itself stays, even when it ends up with no sections. Requires a platform admin or a Manage Resources holder. Answers 204 with no body.",
+    "contract": "Removes the section for the resource type; the permission itself stays, even when it ends up with no sections. Requires a platform admin. Answers 204 with no body.",
     "handler": "internal/access/adapters/http/permissions.go: AccessService.DeletePermissionResource",
     "direct_calls": [
       "c.admin",
@@ -1919,7 +1919,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "deleteKeyPair",
     "state": "implemented",
-    "contract": "Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef or secondaryKeyPairRef to it in the same change.",
+    "contract": "Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef, secondaryKeyPairRef or keyPair to it in the same change. A virtual repository that signed with it keeps serving its index, unsigned.",
     "handler": "internal/access/adapters/http/keypairs.go: SecurityAPI.DeleteKeyPair",
     "direct_calls": [
       "artgen.DeleteKeyPair200TextResponse",
@@ -1987,7 +1987,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "deletePermissionTarget",
     "state": "implemented",
-    "contract": "Removes the whole target, every section included. Admins and Manage Resources holders only. The seeded `Anything` and `Any Remote` targets can be deleted. Deprecated in favour of `DELETE /access/api/v2/permissions/{name}`.",
+    "contract": "Removes the whole target, every section included. Administrators only. The seeded `Anything` and `Any Remote` targets can be deleted. Deprecated in favour of `DELETE /access/api/v2/permissions/{name}`.",
     "handler": "internal/access/adapters/http/permissions.go: SecurityAPI.DeletePermissionTarget",
     "direct_calls": [
       "artgen.DeletePermissionTarget200TextResponse",
@@ -2508,7 +2508,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "deletePermissionTargetV2",
     "state": "implemented",
-    "contract": "Removes the target and every section. Answers 200 with no body. Admins and Manage Resources holders may call it.",
+    "contract": "Removes the target and every section. Answers 200 with no body. Administrators only.",
     "handler": "internal/access/adapters/http/permissions.go: SecurityAPI.DeletePermissionTargetV2",
     "direct_calls": [
       "c.admin",
@@ -2573,7 +2573,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "deleteItem",
     "state": "partial: native dispatch; supported modes follow the contract",
-    "contract": "Deletes a file or a folder subtree from a local repository or a remote cache and moves it to the trash can when the trash can is enabled. Needs delete permission. Responds 204; a virtual repository key is refused with 405.",
+    "contract": "Deletes a file or a folder subtree from a local repository or a remote cache and moves it to the trash can when the trash can is enabled. Needs delete permission; an empty path, which names everything in the repository, needs an administrator. Responds 204; a virtual repository key answers 404.",
     "handler": "internal/app/router.go: NewRouter -\u003e protocol/handwritten route",
     "review_family": "content-and-configuration",
     "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
@@ -4849,7 +4849,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "getPermissions",
     "state": "implemented",
-    "contract": "Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin, a holder of the Manage Resources role or the system:permissions:r scope.",
+    "contract": "Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin or the system:permissions:r scope.",
     "handler": "internal/access/adapters/http/permissions.go: AccessService.GetPermissions",
     "direct_calls": [
       "baseurl.From",
@@ -4890,7 +4890,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "getPermissionDetails",
     "state": "implemented",
-    "contract": "Returns the full permission document. Requires a platform admin, a Manage Resources holder, the system:permissions:r scope, or MANAGE on every resource of the permission.",
+    "contract": "Returns the full permission document. Requires a platform admin, the system:permissions:r scope, or MANAGE on every resource of the permission.",
     "handler": "internal/access/adapters/http/permissions.go: AccessService.GetPermissionDetails",
     "direct_calls": [
       "c.lookup",
@@ -4921,7 +4921,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "getPermissionResource",
     "state": "implemented",
-    "contract": "Returns the actions and targets of a single resource type within the permission. A permission that has no section for the type answers 404. Requires a platform admin or a Manage Resources holder.",
+    "contract": "Returns the actions and targets of a single resource type within the permission. A permission that has no section for the type answers 404. Requires a platform admin.",
     "handler": "internal/access/adapters/http/permissions.go: AccessService.GetPermissionResource",
     "direct_calls": [
       "accessgen.GetPermissionResource200JSONResponse",
@@ -9718,7 +9718,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getRepositoryConfiguration",
     "state": "implemented",
-    "contract": "Returns the stored configuration with defaults filled in. Admins receive every field of the repository's class, whatever its package type, each a setting of another package type giving its default; other callers that can read the repository receive the public subset (key, rclass, packageType, description, layout and patterns) with secrets omitted. A stored remote password is left out and sensitive headers are masked for everyone. The vendor media type for the repository's class is returned when the client asks for it.",
+    "contract": "Returns the stored configuration with defaults filled in. Admins, and holders of the Manage Resources role for any repository, receive every field of the repository's class, whatever its package type, each a setting of another package type giving its default; other callers that can read the repository receive the public subset (key, rclass, packageType, description, layout and patterns) with secrets omitted. A stored remote password is left out and sensitive headers are masked for everyone. The vendor media type for the repository's class is returned when the client asks for it.",
     "handler": "internal/artifacts/adapters/http/repositories.go: ArtifactoryAPI.GetRepositoryConfiguration",
     "direct_calls": [
       "s.readOne"
@@ -10542,15 +10542,12 @@
     "handler": "internal/access/adapters/http/tokens.go: SecurityAPI.GetUserEncryptedPassword",
     "direct_calls": [
       "artgen.GetUserEncryptedPassword200TextResponse",
-      "errors.Is",
+      "authn.ProvedByInternalPassword",
       "fmt.Errorf",
       "httpkit.BadRequestf",
       "kernel.RequireAuthenticated",
-      "model.FoldUsername",
-      "sha256.Sum256",
       "svc.EncryptedPassword",
       "t.deps.Store.Users",
-      "t.deps.Store.Users().Get",
       "t.internalError",
       "t.service"
     ],
@@ -10845,7 +10842,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getPermissionTargets",
     "state": "implemented",
-    "contract": "Lists every target by name and detail URL, including targets created through the v2 or Access APIs. Admins and Manage Resources holders only. Deprecated in favour of GET /access/api/v2/permissions.",
+    "contract": "Lists every target by name and detail URL, including targets created through the v2 or Access APIs. Administrators only. Deprecated in favour of GET /access/api/v2/permissions.",
     "handler": "internal/access/adapters/http/permissions.go: SecurityAPI.GetPermissionTargets",
     "direct_calls": [
       "baseurl.From",
@@ -10880,7 +10877,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getPermissionTargetDetails",
     "state": "implemented",
-    "contract": "Returns the target projected to the v1 shape: only its repository section, with action names mapped back to the single-letter codes. Admins and Manage Resources holders only. Deprecated in favour of GET /access/api/v2/permissions/{name}.",
+    "contract": "Returns the target projected to the v1 shape: only its repository section, with action names mapped back to the single-letter codes. Administrators only. Deprecated in favour of GET /access/api/v2/permissions/{name}.",
     "handler": "internal/access/adapters/http/permissions.go: SecurityAPI.GetPermissionTargetDetails",
     "direct_calls": [
       "c.admin",
@@ -11344,7 +11341,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getStorageItem",
     "state": "partial: native dispatch; supported modes follow the contract",
-    "contract": "Reads metadata about a file or folder. Without a mode parameter the response is `FileInfo` for a file or `FolderInfo` for a folder. Exactly one of `properties`, `lastModified`, `stats`, `permissions` or `list` selects another view and changes the response shape and media type accordingly. Needs read permission; `list` additionally refuses anonymous callers, `lastModified` needs deploy permission and `permissions` needs admin. Without a mode and with `properties`, `lastModified` and `permissions` a remote repository's item is named under its cache's key, `\u003ckey\u003e-cache`, whichever key the request used; `list` and `stats` keep the key as given. Works on local repositories, remote caches and virtual repositories, and on the trash can under the key `auto-trashcan`, whose root holds a folder per repository with deleted items and below it their original paths. There a file's information adds its `trash.*` properties, `properties` shows the item's own properties and `trash.time` (Unix milliseconds), `trash.deletedBy`, `trash.originalRepository`, `trash.originalRepositoryType` and `trash.originalPath`, `stats` shows no downloads, and `permissions` answers 400. A caller other than an admin sees only what was deleted from repositories where it holds deploy or manage permission, in every view, and is refused at a path where it sees nothing, as at a path it may not read; anonymous is refused there even holding deploy. While the trash can is disabled every view under `auto-trashcan`, its root included, answers 404 to any caller, an admin included; the items it holds are kept and can still be restored, cleaned or emptied.",
+    "contract": "Reads metadata about a file or folder. Without a mode parameter the response is `FileInfo` for a file or `FolderInfo` for a folder. Exactly one of `properties`, `lastModified`, `stats`, `permissions` or `list` selects another view and changes the response shape and media type accordingly. Needs read permission; `list` additionally refuses anonymous callers, `lastModified` needs deploy permission and `permissions` needs admin. Without a mode and with `properties`, `lastModified` and `permissions` a remote repository's item is named under its cache's key, `\u003ckey\u003e-cache`, whichever key the request used; `list` and `stats` keep the key as given. Works on local repositories, remote caches and virtual repositories, and on the trash can under the key `auto-trashcan`, whose root holds a folder per repository with deleted items and below it their original paths. There a file's information adds its `trash.*` properties, `properties` shows the item's own properties and `trash.time` (Unix milliseconds), `trash.deletedBy`, `trash.originalRepository`, `trash.originalRepositoryType` and `trash.originalPath`, `stats` shows no downloads, and `permissions` answers 400. A caller other than an admin sees only what was deleted from repositories where it holds read permission, and deploy or manage permission, in every view, and is refused at a path where it sees nothing, as at a path it may not read; the root opens, empty, to a caller that deploys but may not read. Anonymous is refused there even holding deploy. While the trash can is disabled every view under `auto-trashcan`, its root included, answers 404 to any caller, an admin included; the items it holds are kept and can still be restored, cleaned or emptied.",
     "handler": "internal/app/router.go: NewRouter -\u003e protocol/handwritten route",
     "review_family": "content-and-configuration",
     "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
@@ -12590,7 +12587,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getPermissionTargetsV2",
     "state": "implemented",
-    "contract": "Lists every target by name and detail URL. Admins and holders of the Manage Resources role see all; other users see the targets they hold Manage on.",
+    "contract": "Lists every target by name and detail URL. Admins see all; other users see the targets they hold Manage on.",
     "handler": "internal/access/adapters/http/permissions.go: SecurityAPI.GetPermissionTargetsV2",
     "direct_calls": [
       "baseurl.From",
@@ -12653,7 +12650,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getPermissionTargetsByUserV2",
     "state": "implemented",
-    "contract": "Returns every target in which the user appears directly in any section's actions; grants inherited through groups are not expanded. Admins and Manage Resources holders see every match; other users see the matches they hold Manage on.",
+    "contract": "Returns every target in which the user appears directly in any section's actions; grants inherited through groups are not expanded. Admins see every match; other users see the matches they hold Manage on.",
     "handler": "internal/access/adapters/http/permissions.go: SecurityAPI.GetPermissionTargetsByUserV2",
     "direct_calls": [
       "artgen.GetPermissionTargetsByUserV2200JSONResponse",
@@ -12682,7 +12679,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getPermissionTargetDetailsV2",
     "state": "implemented",
-    "contract": "Returns the target with every section. Admins, Manage Resources holders and holders of Manage on the target may read it.",
+    "contract": "Returns the target with every section. Admins and holders of Manage on the target may read it.",
     "handler": "internal/access/adapters/http/permissions.go: SecurityAPI.GetPermissionTargetDetailsV2",
     "direct_calls": [
       "c.lookup",
@@ -18421,7 +18418,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "updatePermissionResource",
     "state": "implemented",
-    "contract": "Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin or a Manage Resources holder.",
+    "contract": "Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin.",
     "handler": "internal/access/adapters/http/permissions.go: AccessService.UpdatePermissionResource",
     "direct_calls": [
       "accessgen.UpdatePermissionResource200JSONResponse",
@@ -19785,9 +19782,10 @@
     "spec": "access.openapi.yaml",
     "operation_id": "createToken",
     "state": "implemented",
-    "contract": "With grant_type client_credentials (the default) mints a new access token for username, or for the caller when username is omitted. With grant_type refresh_token exchanges refresh_token for a new access token with the same scope and audience. The body may be JSON or form-encoded. A non-admin may only mint identity tokens for themselves (scope applied-permissions/user). Admins may mint any scope that a user already holds; scopes only narrow. A transient user, the subject of a token minted for a name that is no stored user or of an OIDC exchange, mints for itself a token with its own token's scope that resolves to the same transient user. That token expires no later than the caller's own token, and may be refreshable only when the caller's own token is, or the request is refused with 403. A user name and password sent with Basic mint a token only while the token.allow_basic_auth setting is on, which it is not by default; an access or reference token, as Bearer or as the Basic password, always may. The response status is 200 and the body always carries token_id.",
+    "contract": "With grant_type client_credentials (the default) mints a new access token for username, or for the caller when username is omitted. With grant_type refresh_token exchanges refresh_token for a new access token with the same scope and audience. A refresh needs a Bearer token as well, which is either any valid token of the same user or the token being replaced, even when that one has expired. The body may be JSON or form-encoded. A non-admin may only mint identity tokens for themselves (scope applied-permissions/user). Admins may mint any scope that a user already holds; scopes only narrow. A token that acts as its user, one without a scope or with applied-permissions/user, needs that user to exist, whoever asks, or the request is refused with 400. A user created after a token for its name was issued mints with that token a token with the same scope, which expires no later than the caller's own token and may be refreshable only when that one is, or the request is refused with 403. Basic credentials, which no other route of this API takes, mint a token only while the token.allow_basic_auth setting is on, which it is not by default. The response status is 200 and the body always carries token_id.",
     "handler": "internal/access/adapters/http/tokens.go: AccessService.CreateToken",
     "direct_calls": [
+      "errors.As",
       "httpkit.BadRequestf",
       "httpkit.Deref",
       "issued.Record.Scope.String",
@@ -19869,7 +19867,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "createPermission",
     "state": "implemented",
-    "contract": "Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin or a Manage Resources holder. An existing name answers 409.",
+    "contract": "Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin. An existing name answers 409.",
     "handler": "internal/access/adapters/http/permissions.go: AccessService.CreatePermission",
     "direct_calls": [
       "c.admin",
@@ -23708,12 +23706,16 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "createKeyPair",
     "state": "implemented",
-    "contract": "Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.",
+    "contract": "Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.",
     "handler": "internal/access/adapters/http/keypairs.go: SecurityAPI.CreateKeyPair",
     "direct_calls": [
+      "apierror.New",
+      "errors.Is",
+      "fmt.Sprintf",
       "s.adminStore",
       "s.internalError",
-      "st.Keys"
+      "st.Keys",
+      "st.Keys().CreateKeypair"
     ],
     "review_family": "identity",
     "effects": "resource mutation/action; see served contract and handler calls",
@@ -23797,7 +23799,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "createLegacyToken",
     "state": "partial: native dispatch; supported modes follow the contract",
-    "contract": "The form-encoded predecessor of POST /access/api/v1/tokens. Issues the same JWT the Access endpoint issues. Admins may mint tokens for any username and scope; other users only an identity token for themselves. Legacy scope forms member-of-groups:\u003cg\u003e, api:* and jfrt@\u003cid\u003e:admin are translated to their Access equivalents.",
+    "contract": "The form-encoded predecessor of POST /access/api/v1/tokens. Issues the same JWT the Access endpoint issues. Admins may mint tokens for any username and scope; other users only an identity token for themselves. Legacy scope forms member-of-groups:\u003cg\u003e, api:* and jfrt@\u003cid\u003e:admin are translated to their Access equivalents; the id must be this instance's own service id. A token that acts as its user needs that user to exist. Both are refused with 400 otherwise.",
     "handler": "internal/app/router.go: NewRouter -\u003e protocol/handwritten route",
     "review_family": "identity",
     "effects": "token issuance/rotation/revocation; secret response",
@@ -23968,15 +23970,14 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "expirePasswordForMultipleUsers",
     "state": "implemented",
-    "contract": "Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.",
+    "contract": "Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.",
     "handler": "internal/access/adapters/http/security.go: SecurityAPI.ExpirePasswordForMultipleUsers",
     "direct_calls": [
       "httpkit.BadRequestf",
-      "s.adminStore",
-      "s.identity",
-      "s.identity().ExpirePasswords",
+      "s.expiring",
       "s.internalError",
-      "strings.Join"
+      "strings.Join",
+      "svc.ExpirePasswords"
     ],
     "review_family": "identity",
     "effects": "resource mutation/action; see served contract and handler calls",
@@ -23999,16 +24000,15 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "expirePasswordForSingleUser",
     "state": "implemented",
-    "contract": "Forces the user to set a new password, whether or not the password expiration policy is enabled. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.",
+    "contract": "Forces the user to set a new password. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Refused with 400 `Password expiration is not enforced, please enable it first` while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.",
     "handler": "internal/access/adapters/http/security.go: SecurityAPI.ExpirePasswordForSingleUser",
     "direct_calls": [
       "apierror.New",
       "artgen.ExpirePasswordForSingleUser200TextResponse",
       "fmt.Sprintf",
-      "s.adminStore",
-      "s.identity",
-      "s.identity().ExpirePasswords",
-      "s.internalError"
+      "s.expiring",
+      "s.internalError",
+      "svc.ExpirePasswords"
     ],
     "review_family": "identity",
     "effects": "resource mutation/action; see served contract and handler calls",
@@ -24031,14 +24031,13 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "expirePasswordForAllUsers",
     "state": "implemented",
-    "contract": "Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.",
+    "contract": "Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Refused with 400 while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.",
     "handler": "internal/access/adapters/http/security.go: SecurityAPI.ExpirePasswordForAllUsers",
     "direct_calls": [
       "artgen.ExpirePasswordForAllUsers200TextResponse",
-      "s.adminStore",
-      "s.identity",
-      "s.identity().ExpireAllPasswords",
-      "s.internalError"
+      "s.expiring",
+      "s.internalError",
+      "svc.ExpireAllPasswords"
     ],
     "review_family": "identity",
     "effects": "resource mutation/action; see served contract and handler calls",
@@ -24061,15 +24060,14 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "unexpirePasswordForSingleUser",
     "state": "implemented",
-    "contract": "Clears the forced password change for one user. Admin only.",
+    "contract": "Clears the forced password change for one user. Refused with 400 while the password expiration policy is off. Admin only.",
     "handler": "internal/access/adapters/http/security.go: SecurityAPI.UnexpirePasswordForSingleUser",
     "direct_calls": [
       "artgen.UnexpirePasswordForSingleUser200TextResponse",
       "fmt.Sprintf",
-      "s.adminStore",
-      "s.identity",
-      "s.identity().UnexpirePassword",
-      "s.identityErr"
+      "s.expiring",
+      "s.identityErr",
+      "svc.UnexpirePassword"
     ],
     "review_family": "identity",
     "effects": "resource mutation/action; see served contract and handler calls",
@@ -25397,7 +25395,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "createPermissionTargetV2",
     "state": "implemented",
-    "contract": "Creates the target and answers 201 with no body. Create only: an existing name is a 409. Admins and Manage Resources holders may call it. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.",
+    "contract": "Creates the target and answers 201 with no body. Create only: an existing name is a 409. Administrators only. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.",
     "handler": "internal/access/adapters/http/permissions.go: SecurityAPI.CreatePermissionTargetV2",
     "direct_calls": [
       "c.admin",
@@ -28128,7 +28126,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "replacePermissionResource",
     "state": "implemented",
-    "contract": "Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin or a Manage Resources holder.",
+    "contract": "Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin.",
     "handler": "internal/access/adapters/http/permissions.go: AccessService.ReplacePermissionResource",
     "direct_calls": [
       "accessgen.ReplacePermissionResource200JSONResponse",
@@ -28158,7 +28156,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "changeUserPassword",
     "state": "implemented",
-    "contract": "Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. Answers 204 with no body.",
+    "contract": "Replaces the user's internal password. A platform admin may set any user's password; any user may set their own. The new value must satisfy the password policy and, when the policy forbids reuse, differ from the current one. An expired password is replaced through `POST /artifactory/api/security/users/authorization/changePassword`, because this API takes no password as a credential. Answers 204 with no body.",
     "handler": "internal/access/adapters/http/access_identity.go: AccessService.ChangeUserPassword",
     "direct_calls": [
       "httpkit.BadRequestf",
@@ -29856,7 +29854,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "createOrReplacePermissionTarget",
     "state": "implemented",
-    "contract": "Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Admins and Manage Resources holders only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.",
+    "contract": "Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Administrators only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.",
     "handler": "internal/access/adapters/http/permissions.go: SecurityAPI.CreateOrReplacePermissionTarget",
     "direct_calls": [
       "c.admin",
@@ -30198,12 +30196,12 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "createOrReplacePermissionTargetV2",
     "state": "implemented",
-    "contract": "Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins and Manage Resources holders may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is neither may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.",
+    "contract": "Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is no admin may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.",
     "handler": "internal/access/adapters/http/permissions.go: SecurityAPI.CreateOrReplacePermissionTargetV2",
     "direct_calls": [
       "c.admin",
+      "c.dec.IsAdmin",
       "c.manages",
-      "c.managesAll",
       "c.svc.Write",
       "fmt.Errorf",
       "permission.CheckManagerEdit",

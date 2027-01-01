@@ -231,7 +231,8 @@ func TestUnitCopyRoot(t *testing.T) {
 	w.must("a.txt", "a")
 	w.must("d/b.txt", "b")
 	res := w.transfer(Transfer{From: Target{Repo: w.loc}, To: Target{Repo: other, Path: "all"}})
-	if res.Files != 2 {
+	// The folders are d and the root itself.
+	if res.Files != 2 || res.Folders != 2 {
 		t.Fatalf("%+v", res)
 	}
 	for _, p := range []string{"all/a.txt", "all/d/b.txt"} {

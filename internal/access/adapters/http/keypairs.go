@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
-	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -128,10 +127,11 @@ func (s SecurityAPI) GetAllKeyPairs(
 	return out, nil
 }
 
-// CreateKeyPair stores a pair, replacing one of the same name as 7.x does
-// (createkeypair). Repositories refer to a pair by name, so those using a
-// replaced pair sign with the new material from the next request. The
-// Terraform provider requires 201 with an empty object either way.
+// CreateKeyPair stores a pair under a free name; the Terraform provider
+// requires 201 with an empty object. A taken name answers 409 and keeps the
+// stored pair, as captured on JFrog 7.184.0: repositories refer to a pair by
+// name, so replacing it here would change what signs them by a request that
+// only meant to create. UpdateKeyPair is the operation that replaces one.
 func (s SecurityAPI) CreateKeyPair(
 	ctx context.Context,
 	req artgen.CreateKeyPairRequestObject,
@@ -144,27 +144,13 @@ func (s SecurityAPI) CreateKeyPair(
 	if err != nil {
 		return nil, err
 	}
-	if err := putKeypair(ctx, st.Keys(), k); err != nil {
+	switch err := st.Keys().CreateKeypair(ctx, k); {
+	case errors.Is(err, kernel.ErrConflict):
+		return nil, apierror.New(http.StatusConflict, fmt.Sprintf("Key Pair %s already exists", k.Name))
+	case err != nil:
 		return nil, s.internalError(ctx, "create key pair", err)
 	}
 	return artgen.CreateKeyPair201JSONResponse{}, nil
-}
-
-// putKeypair creates k or replaces the pair of its name. A pair deleted
-// between the refused create and the update is created after all, so a
-// concurrent delete cannot fail the request with a 500.
-func putKeypair(ctx context.Context, keys port.KeyStore, k api.Keypair) error {
-	err := keys.CreateKeypair(ctx, k)
-	if errors.Is(err, kernel.ErrConflict) {
-		err = keys.UpdateKeypair(ctx, k)
-		if errors.Is(err, kernel.ErrNotFound) {
-			err = keys.CreateKeypair(ctx, k)
-		}
-	}
-	if err != nil {
-		return fmt.Errorf("put key pair %q: %w", k.Name, err)
-	}
-	return nil
 }
 
 // UpdateKeyPair replaces the pair named in the body; repositories that
@@ -231,12 +217,16 @@ func (s SecurityAPI) GetKeyPair(
 	}
 }
 
-// DeleteKeyPair removes a pair, in use or not: 7.x documents no refusal
-// (deletekeypair answers 200, 401, 403, 404 and 500 alone), and the
-// Terraform provider may destroy a pair before the repositories that name
-// it. Those repositories lose their reference in the same transaction.
+// DeleteKeyPair removes a pair, in use or not, as captured on JFrog 7.184.0;
+// the Terraform provider may destroy a pair before the repositories that
+// name it. Those repositories lose their reference in the same transaction.
 // Left behind, it would name a pair that does not exist, which every later
 // update of the repository would then be refused for (repos.CheckKeypairs).
+//
+// A virtual repository's index is signed as it is served, so after the
+// delete it is served unsigned, or signed with the instance GPG key. JFrog
+// serves the last signature it made instead; keeping one here would mean
+// storing the signature of an index that is stored nowhere.
 func (s SecurityAPI) DeleteKeyPair(
 	ctx context.Context,
 	req artgen.DeleteKeyPairRequestObject,
@@ -270,9 +260,9 @@ func (s SecurityAPI) DeleteKeyPair(
 }
 
 // dropKeypairRefs clears the key pair name from every repository that signs
-// with it, as its primary or secondary pair. Each call takes ctx, so inside
-// DeleteKeyPair's transaction the cleared references commit or roll back
-// with the delete.
+// with it: as its primary or secondary pair, or as a virtual repository's
+// keyPair. Each call takes ctx, so inside DeleteKeyPair's transaction the
+// cleared references commit or roll back with the delete.
 func dropKeypairRefs(ctx context.Context, repos artifactsapi.Repositories, name string) error {
 	using, err := repos.UsingKeypair(ctx, name)
 	if err != nil {
@@ -288,6 +278,9 @@ func dropKeypairRefs(ctx context.Context, repos artifactsapi.Repositories, name 
 		}
 		if c.SecondaryKeyPairRef == name {
 			c.SecondaryKeyPairRef = ""
+		}
+		if c.KeyPair == name {
+			c.KeyPair = ""
 		}
 		if err := repos.Update(ctx, c); err != nil {
 			return fmt.Errorf("repository %s: %w", key, err)

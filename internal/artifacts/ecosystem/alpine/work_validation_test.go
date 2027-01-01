@@ -86,8 +86,12 @@ func TestUnitSigningKeyRejectsUnusablePairs(t *testing.T) {
 		}
 	}
 	virtual := repo.Config{Class: repo.Virtual, KeyPair: "missing", PrimaryKeyPairRef: "gpg"}
-	if _, _, err := SigningKey(ctx, keys, virtual); err == nil {
-		t.Fatal("virtual repository ignored its missing key pair")
+	if name, key, err := SigningKey(ctx, keys, virtual); err != nil || name != "" || key != nil {
+		t.Fatalf("a virtual repository whose key pair was deleted: %q %v %v", name, key, err)
+	}
+	keys.Err = context.Canceled
+	if _, _, err := SigningKey(ctx, keys, virtual); !errors.Is(err, context.Canceled) {
+		t.Fatalf("a virtual repository whose key pair cannot be read: %v", err)
 	}
 }
 

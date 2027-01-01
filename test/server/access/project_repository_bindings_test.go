@@ -24,11 +24,8 @@ func TestAccProjectRepositoryBindingsSharesAndRecreation(t *testing.T) {
 
 func projectRepositoryHandler(t *testing.T, db harness.Store) http.Handler {
 	t.Helper()
-	auth, err := authn.NewAuthenticator(db.Users(), db.Settings(), authn.Options{Hash: testHash, Groups: db.Groups()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return New(Config{Store: db, Auth: auth, PasswordHash: testHash})
+	auth, tokens := support.Authenticator(t, db, authn.Options{Groups: db.Groups()})
+	return New(Config{Store: db, Auth: auth, Tokens: tokens, PasswordHash: testHash})
 }
 
 func projectRepositoryBindings(t *testing.T, db harness.Store) {

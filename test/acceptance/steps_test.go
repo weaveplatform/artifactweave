@@ -35,6 +35,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/cdn/cdntest"
 	"github.com/weaveplatform/artifactweave/pkg/containertest"
 	"github.com/weaveplatform/artifactweave/test/clienttest"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // testMasterKey is a fixed key so scenarios are reproducible; it protects
@@ -905,6 +906,7 @@ func (w *world) sendContext(ctx context.Context, method, path, body string, prep
 	}
 	w.next = nil
 	prepare(req)
+	support.SignInOver(http.DefaultClient, req)
 	client := http.DefaultClient
 	var lost droppedAnswer
 	if w.dropNext {

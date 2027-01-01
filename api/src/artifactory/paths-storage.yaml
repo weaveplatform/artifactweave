@@ -2157,8 +2157,9 @@ paths:
         item's own properties and `trash.time` (Unix milliseconds), `trash.deletedBy`, `trash.originalRepository`,
         `trash.originalRepositoryType` and `trash.originalPath`, `stats` shows no downloads, and `permissions`
         answers 400. A caller other than an admin sees only what was deleted from repositories where it holds
-        deploy or manage permission, in every view, and is refused at a path where it sees nothing, as at a path
-        it may not read; anonymous is refused there even holding deploy.
+        read permission, and deploy or manage permission, in every view, and is refused at a path where it sees
+        nothing, as at a path it may not read; the root opens, empty, to a caller that deploys but may not read.
+        Anonymous is refused there even holding deploy.
         While the trash can is disabled every view under `auto-trashcan`, its root included, answers 404 to any
         caller, an admin included; the items it holds are kept and can still be restored, cleaned or emptied.
       operationId: getStorageItem
@@ -3198,8 +3199,8 @@ paths:
   /{repoKey}/{filePath}:
     delete:
       description: Deletes a file or a folder subtree from a local repository or a remote cache and moves it to
-        the trash can when the trash can is enabled. Needs delete permission. Responds 204; a virtual repository
-        key is refused with 405.
+        the trash can when the trash can is enabled. Needs delete permission; an empty path, which names everything
+        in the repository, needs an administrator. Responds 204; a virtual repository key answers 404.
       operationId: deleteItem
       parameters:
       - description: Required path parameter. Key of the repository. A remote repository's cache is addressed as

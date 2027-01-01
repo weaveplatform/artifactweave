@@ -17,6 +17,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/notifications/core/delivery/deliverytest"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // webhookServer is one run of the real server over cfg's store.
@@ -69,6 +70,7 @@ func (s *webhookServer) must(want int, method, path, body string) string {
 	if strings.HasPrefix(body, "{") {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	support.SignInOver(http.DefaultClient, req)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		s.t.Fatal(err)

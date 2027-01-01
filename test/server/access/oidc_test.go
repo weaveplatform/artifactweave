@@ -254,12 +254,12 @@ func TestAccOIDCExchange(t *testing.T) {
 
 func basicToken(user, tok string) map[string]string { return basic(user, tok) }
 
-// TestAccOIDCSelfMint: a transient user from an exchange mints a token for
-// itself, as jf atc does with the exchanged token configured. The token
-// carries the exchanged token's scope and transient identity, so it reads
-// what the exchanged token reads and no more, and it expires with the
-// exchanged token. A synthetic subject's groups-only token mints nothing
-// (#456).
+// TestAccOIDCSelfMint: a transient user from an exchange mints no token
+// while no user of its name is stored. Once one is, the exchanged token
+// mints for it, as jf atc does: the token carries the exchanged token's
+// scope and transient identity, so it reads what the exchanged token reads
+// and no more, and it expires with the exchanged token. A synthetic
+// subject's groups-only token mints nothing (#456).
 func TestAccOIDCSelfMint(t *testing.T) {
 	w := newOIDCWorld(t)
 	admin := jsonAs(basic("admin", "pw"))
@@ -287,6 +287,13 @@ func TestAccOIDCSelfMint(t *testing.T) {
 	} {
 		got := w.exchange(t, exchangeBody(w.mint(t, "jfrog", time.Hour, c.claims),
 			`,"identity_mapping_name":"`+c.mapping+`"`), http.StatusOK)
+		user := got.Username
+		if body := w.call(t, http.MethodPost, "/access/api/v1/tokens", jsonAs(bearerAuth(got.AccessToken)),
+			`{"expires_in":86400}`, http.StatusBadRequest); !strings.Contains(body, "User "+user+" does not exist.") {
+			t.Fatalf("%s: %s", name, body)
+		}
+		w.call(t, http.MethodPut, "/artifactory/api/security/users/"+user, admin,
+			`{"email":"ci@example.com","password":"Stored-pass-1"}`, http.StatusCreated)
 		body := w.call(t, http.MethodPost, "/access/api/v1/tokens",
 			jsonAs(bearerAuth(got.AccessToken)), `{"expires_in":86400}`, http.StatusOK)
 		var mine exchangeResult
@@ -309,7 +316,9 @@ func TestAccOIDCSelfMint(t *testing.T) {
 	synthetic := w.exchange(t, exchangeBody(w.mint(t, "jfrog", time.Hour,
 		map[string]any{"repository": "octo-org/app"}), ""), http.StatusOK)
 	w.call(t, http.MethodPost, "/access/api/v1/tokens", jsonAs(bearerAuth(synthetic.AccessToken)),
-		`{}`, http.StatusForbidden)
+		`{}`, http.StatusBadRequest)
+	w.call(t, http.MethodPost, "/access/api/v1/tokens", jsonAs(bearerAuth(synthetic.AccessToken)),
+		`{"scope":"applied-permissions/groups:ci-team"}`, http.StatusForbidden)
 }
 
 // TestAccOIDCDynamicMappings follows exchanged tokens to what they may read: a

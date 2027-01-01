@@ -33,17 +33,19 @@ type trashRestoreAuthority struct {
 
 // trashRestoreRefusal names what a restore needs of an item, at the path a
 // refusal reports.
-const trashRestoreRefusal = "Delete permission, and deploy or manage permission, on everything " +
+const trashRestoreRefusal = "Read and delete permission, and deploy or manage permission, on everything " +
 	"trashed at '%s', and delete permission where it is restored, are required"
 
 // permit is the restore's rule for a caller who is not an administrator, as
 // 7.161.26's flat move applies it to each item (TrashServiceImpl.restoreBulk,
 // RepositoryServiceImpl.moveFlat): the caller sees the item in the trash
-// can, which is deploy or manage at its original path
-// (AuthorizationServiceBase.canRestoreFromTrashcan), and holds delete there
-// (AuthorizationMoveValidator) and delete where it lands
+// can, which is the read the move asks of its source, and holds delete at
+// its original path (AuthorizationMoveValidator) and where it lands
 // (AuthorizationMoveCopyValidator, whose target item the flat move always
-// sets, so it never falls back to deploy). What the origin needs is also
+// sets, so it never falls back to deploy). That seeing it takes read at the
+// original path, as the views captured on 7.184.0 do, is inferred here: a
+// restore elsewhere would otherwise hand over content the caller may not
+// read. What the origin needs is also
 // asked at from before the trash is read, so a refusal there never tells
 // the caller whether anything is trashed.
 func (a *trashRestoreAuthority) permit(
@@ -62,7 +64,7 @@ func (a *trashRestoreAuthority) permit(
 	}
 	if !restores(acc, origin, fromPath, false) {
 		return nil, trashRefusalf(p,
-			"Delete permission, and deploy or manage permission, on '%s' are required",
+			"Read and delete permission, and deploy or manage permission, on '%s' are required",
 			strings.Trim(a.from, "/"))
 	}
 	// An exclude pattern, or an include that admits from but not what lies

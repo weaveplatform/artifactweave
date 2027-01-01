@@ -191,6 +191,12 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 			return TransferResult{}, err //nolint:wrapcheck // the transaction returns ours
 		}
 	}
+	if strings.Trim(t.From.Path, "/") == "" && !t.TranslateLayouts && len(steps) > 0 {
+		// JFrog 7.184.0 counts the repository's root, which has no step,
+		// among the folders a move of it moved; that a copy does too is
+		// [I]. Counted here because apply counts the steps afresh.
+		res.Folders++
+	}
 	res.Messages = append(res.Messages, summary(t, res))
 	return res, nil
 }

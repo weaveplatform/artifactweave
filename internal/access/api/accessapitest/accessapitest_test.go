@@ -370,7 +370,7 @@ func TestUnitTokens(t *testing.T) {
 	for range 2 {
 		if pw, err := tk.EncryptedPassword(
 			ctx,
-			"ann",
+			kernel.Principal{Name: "ann"},
 		); pw != "encrypted-password-ann" ||
 			err != nil {
 			t.Errorf("EncryptedPassword = %q, %v; want encrypted-password-ann", pw, err)
@@ -430,7 +430,7 @@ func TestUnitTokens(t *testing.T) {
 		return accessapi.IssuedToken{TokenID: "registry"}, errBoom
 	}
 	scripted.RevokeValueFunc = func(context.Context, string) error { return errBoom }
-	scripted.EncryptedPasswordFunc = func(context.Context, string) (string, error) { return "pw", errBoom }
+	scripted.EncryptedPasswordFunc = func(context.Context, kernel.Principal) (string, error) { return "pw", errBoom }
 	scripted.DeleteExpiredFunc = func(context.Context, time.Time) (int64, error) { return 7, errBoom }
 	scripted.RefreshFunc = func(context.Context, accessapi.RefreshRequest) (accessapi.IssuedToken, error) {
 		return accessapi.IssuedToken{TokenID: "refreshed"}, errBoom
@@ -443,7 +443,7 @@ func TestUnitTokens(t *testing.T) {
 	issued, err1 := scripted.Issue(ctx, accessapi.TokenRequest{Username: "ann"})
 	registry, err2 := scripted.IssueRegistry(ctx, accessapi.RegistryTokenRequest{Username: "ann"})
 	err3 := scripted.RevokeValue(ctx, "raw")
-	pw, err4 := scripted.EncryptedPassword(ctx, "ann")
+	pw, err4 := scripted.EncryptedPassword(ctx, kernel.Principal{Name: "ann"})
 	n, err5 := scripted.DeleteExpired(ctx, cutoff)
 	refreshed, err6 := scripted.Refresh(ctx, accessapi.RefreshRequest{})
 	listed, err7 := scripted.List(ctx, "d")

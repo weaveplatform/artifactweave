@@ -256,8 +256,9 @@ func TestUnitUploadStaysBoundToWorkspaceRecord(t *testing.T) {
 	})
 }
 
-// encryptStates applies to later writes; every state reads in the form it
-// was written in.
+// A write follows encryptStates at once and leaves the earlier states to
+// the queued work (Encrypt, Decrypt); every state reads in the form it is
+// stored in.
 func TestUnitEncryptStatesMayChange(t *testing.T) {
 	eachStore(t, func(t *testing.T, w *world) {
 		plainRepo := w.repo("tf-plain", func(c *repo.Config) { c.EncryptStates = new(bool) })

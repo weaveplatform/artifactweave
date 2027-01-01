@@ -54,9 +54,9 @@
 //     File, FileOf and ParseFile; Version, Created and Row; Meta, Encode and
 //     DecodeMeta; Parse, MD5 and SHA256; ErrInvalidName, ErrNotState and
 //     ErrNoKeyring.
-//   - The encryptStates rules: Encrypts, and OwesDecrypt, which names the
-//     repository update that owes the KindDecrypt work the state service
-//     runs.
+//   - The encryptStates rules: Encrypts, and Owes, which names the work
+//     (KindDecrypt or KindEncrypt) a repository update owes and the state
+//     service runs.
 //
 // # Invariants
 //

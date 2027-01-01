@@ -2,6 +2,7 @@ package docker_test
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -828,9 +829,9 @@ func seedMatrixManifests(t *testing.T, f *matrixFixture) {
 	pushImage(t, f.db, f.items.Blobs, c, "work/app", "v1", registryManifest("v1"))
 }
 
-// registryManifestMatrix: pulls need Read on the image and pushes Deploy;
+// registryManifestMatrix: pulls need Read on the image and pushes Read and Deploy;
 // a push over a tag that holds another manifest needs Delete too (DV-035),
-// while repeating the push it holds needs no more than Deploy. Anonymous
+// while repeating the push it holds needs no Delete. Anonymous
 // is challenged whatever it holds.
 func registryManifestMatrix() []matrixRow {
 	const base = "/v2/" + dockerA + "/work/app/manifests/"
@@ -841,11 +842,11 @@ func registryManifestMatrix() []matrixRow {
 			holds(dockerA, "work/app/", read), 200),
 		// A new tag of the principal's own.
 		row(putManifest, base+"{p}", manifestBody(registryManifest("v1")),
-			holds(dockerA, "work/app/", write), 201),
+			holds(dockerA, "work/app/", read|write), 201),
 		row(putManifest, base+"v1", manifestBody(registryManifest("v1")),
-			holds(dockerA, "work/app/", write), 201),
+			holds(dockerA, "work/app/", read|write), 201),
 		row(putManifest, base+"v1", manifestBody(registryManifest("other")),
-			holds(dockerA, "work/app/v1/", write|del), 201).alone(),
+			holds(dockerA, "work/app/v1/", read|write|del), 201).alone(),
 	}
 }
 
@@ -1309,5 +1310,31 @@ func TestAccMultiArchDeleteStoreFailures(t *testing.T) {
 				t.Fatalf("%d %s", rec.Code, rec.Body)
 			}
 		})
+	}
+}
+
+// TestAccDockerAuthEntryKeepsThePasswordOut: the config.json entry a caller
+// gets for its password carries the encrypted password, which logs in to
+// the registry, and never the password (captured on JFrog 7.184.0).
+func TestAccDockerAuthEntryKeepsThePasswordOut(t *testing.T) {
+	h := statusFixture(t, false)
+	for _, path := range []string{"v2/auth", "v1/auth"} {
+		rec := do(t, h, http.MethodGet, "/artifactory/api/docker/libs-local/"+path, basic("admin", "pw"), "")
+		var entries map[string]struct {
+			Auth string `json:"auth"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &entries); err != nil || rec.Code != http.StatusOK || len(entries) != 1 {
+			t.Fatalf("%s: %d %s (%v)", path, rec.Code, rec.Body, err)
+		}
+		for _, e := range entries {
+			raw, err := base64.StdEncoding.DecodeString(e.Auth)
+			user, secret, _ := strings.Cut(string(raw), ":")
+			if err != nil || user != "admin" || secret == "" || secret == "pw" {
+				t.Fatalf("%s: the entry holds %q (%v)", path, raw, err)
+			}
+			if rec := do(t, h, http.MethodGet, "/v2/", basic(user, secret), ""); rec.Code != http.StatusOK {
+				t.Fatalf("%s: the entry does not log in: %d %s", path, rec.Code, rec.Body)
+			}
+		}
 	}
 }

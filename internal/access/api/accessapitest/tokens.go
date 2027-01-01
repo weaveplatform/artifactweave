@@ -8,6 +8,7 @@ import (
 	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
 var _ accessapi.Tokens = (*Tokens)(nil)
@@ -55,7 +56,7 @@ type Tokens struct {
 	// RevokeValueFunc answers RevokeValue.
 	RevokeValueFunc func(ctx context.Context, raw string) error
 	// EncryptedPasswordFunc answers EncryptedPassword.
-	EncryptedPasswordFunc func(ctx context.Context, user string) (string, error)
+	EncryptedPasswordFunc func(ctx context.Context, p kernel.Principal) (string, error)
 	// DeleteExpiredFunc answers DeleteExpired.
 	DeleteExpiredFunc func(ctx context.Context, before time.Time) (int64, error)
 	// RefreshFunc answers Refresh.
@@ -144,16 +145,16 @@ func (t *Tokens) RevokeValue(ctx context.Context, raw string) error {
 	return t.RevokeValueFunc(ctx, raw)
 }
 
-// EncryptedPassword records user and answers with EncryptedPasswordFunc, or
-// "encrypted-password-" and user when it is nil.
-func (t *Tokens) EncryptedPassword(ctx context.Context, user string) (string, error) {
+// EncryptedPassword records p's name and answers with EncryptedPasswordFunc,
+// or "encrypted-password-" and the name when it is nil.
+func (t *Tokens) EncryptedPassword(ctx context.Context, p kernel.Principal) (string, error) {
 	t.mu.Lock()
-	t.calls.EncryptedPassword = append(t.calls.EncryptedPassword, user)
+	t.calls.EncryptedPassword = append(t.calls.EncryptedPassword, p.Name)
 	t.mu.Unlock()
 	if t.EncryptedPasswordFunc == nil {
-		return "encrypted-password-" + user, nil
+		return "encrypted-password-" + p.Name, nil
 	}
-	return t.EncryptedPasswordFunc(ctx, user)
+	return t.EncryptedPasswordFunc(ctx, p)
 }
 
 // DeleteExpired records before and answers with DeleteExpiredFunc, or 0 when

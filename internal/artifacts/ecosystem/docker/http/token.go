@@ -37,6 +37,9 @@ type TokenIssuer interface {
 		ctx context.Context,
 		r accessapi.RegistryTokenRequest,
 	) (accessapi.IssuedToken, error)
+	// EncryptedPassword is what a config.json entry carries for a caller
+	// that sent its password (writeAuth).
+	EncryptedPassword(ctx context.Context, p kernel.Principal) (string, error)
 }
 
 // registerToken registers the token endpoint, GET on the realm

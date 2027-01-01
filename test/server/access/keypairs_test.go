@@ -228,10 +228,11 @@ func TestAccKeypairVaultKeyRefused(t *testing.T) {
 	}
 }
 
-// TestAccKeypairCreateReplaces: creating a pair under a name in use replaces
-// it, as 7.x does (createkeypair), and the repository that refers to the
-// pair by name signs with the new material.
-func TestAccKeypairCreateReplaces(t *testing.T) {
+// TestAccKeypairCreateKeepsATakenName: creating a pair under a name in use
+// answers 409 and keeps the stored pair and what the repository that refers
+// to it publishes, as captured on JFrog 7.184.0. An update still replaces
+// the pair, and the repository then signs with the new material.
+func TestAccKeypairCreateKeepsATakenName(t *testing.T) {
 	var db harness.Store
 	h := statusFixture(t, false, func(c *Config) { db = c.Store })
 	admin := basic("admin", "pw")
@@ -244,9 +245,25 @@ func TestAccKeypairCreateReplaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	const kp = "/artifactory/api/security/keypair"
+	before, err := db.Keys().Keypair(context.Background(), "kp-used")
+	if err != nil {
+		t.Fatal(err)
+	}
 	rec := do(t, h, http.MethodPost, kp, admin, string(body))
-	if rec.Code != http.StatusCreated || strings.TrimSpace(rec.Body.String()) != "{}" {
+	if rec.Code != http.StatusConflict ||
+		!strings.Contains(rec.Body.String(), `"message":"Key Pair kp-used already exists"`) {
 		t.Fatalf("create over kp-used: %d %s", rec.Code, rec.Body)
+	}
+	if after, err := db.Keys().Keypair(context.Background(), "kp-used"); err != nil || after != before {
+		t.Fatalf("the refused create changed the stored pair, %v", err)
+	}
+	rec = do(t, h, http.MethodGet, kp+"/public/repositories/signed-local", admin, "")
+	if rec.Code != http.StatusOK || rec.Body.String() != before.PublicKey {
+		t.Fatalf("signed-local's public key after the refusal: %d %s", rec.Code, rec.Body)
+	}
+	rec = do(t, h, http.MethodPut, kp, admin, string(body))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update kp-used: %d %s", rec.Code, rec.Body)
 	}
 	got := decodeJSON[map[string]any](
 		t, do(t, h, http.MethodGet, kp+"/kp-used", admin, "").Body.String(),

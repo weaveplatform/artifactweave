@@ -115,7 +115,7 @@ Feature: OIDC token exchange
     And the server answered no request with 500 since the last command
     And the server answered 400 to POST "/access/api/v1/oidc/token"
 
-  Scenario: A transient user from an exchange mints its own token with jf atc, which downloads as the exchanged token does
+  Scenario: A user stored under the name of an exchanged token mints its own token with jf atc, which downloads as the exchanged token does
     When I POST "/access/api/v1/oidc/ci/identity_mappings" as admin with body:
       """
       {"name":"named","priority":1,"claims":{"repository":"named-org/*"},
@@ -132,6 +132,15 @@ Feature: OIDC token exchange
     And the server answered no request with 500 since the last command
     And the output contains "ci-named"
     And I keep the JSON field "AccessToken" of the output as "named-token"
+    When I run jf "atc --url {platform}/ --access-token {named-token}"
+    Then the command fails
+    And the server answered no request with 500 since the last command
+    And the server answered 400 to POST "/access/api/v1/tokens"
+    When I PUT "/artifactory/api/security/users/ci-named" as admin with body:
+      """
+      {"email":"ci-named@example.com","password":"Service-pass-1"}
+      """
+    Then the response status is 201
     When I run jf "atc --url {platform}/ --access-token {named-token}"
     Then the command succeeds
     And the server answered no request with 500 since the last command

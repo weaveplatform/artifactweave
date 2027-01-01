@@ -102,6 +102,7 @@ func (w *RemoteWorld) Request(
 	for i := 0; i < len(headers); i += 2 {
 		r.Header.Set(headers[i], headers[i+1])
 	}
+	support.SignIn(w.H, r)
 	rec := httptest.NewRecorder()
 	w.H.ServeHTTP(rec, r)
 	return rec

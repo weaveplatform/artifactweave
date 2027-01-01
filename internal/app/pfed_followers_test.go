@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // TestAccPfedFollowersOverStores serves pfed's follower JPDs over a runtime
@@ -89,6 +90,7 @@ func testPfedFollowers(t *testing.T, backend string) {
 		}
 		if user != "" {
 			req.SetBasicAuth(user, pass)
+			support.SignInOver(server.Client(), req)
 		}
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")

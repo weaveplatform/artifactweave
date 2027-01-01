@@ -448,11 +448,16 @@ These go to the live-capture list ([#216](https://github.com/weaveplatform/artif
 7. Whether the timestamp in `state.<epoch-ms>.json` is the state's creation time or the time
    it was superseded.
 8. Whether 7.x refuses a state write from a user other than the lock holder, and a write
-   while the workspace is unlocked (`-lock=false`).
-9. Whether a user may unlock by deleting `locked.by`, and which permission lock, unlock and
-   force-unlock need.
-10. Which permissions each operation needs on 7.x: Read for `plan` (which locks), Deploy for
-    state writes, Delete for workspace delete.
+   while the workspace is unlocked (`-lock=false`). Answered on JFrog 7.184.0: other writers
+   can change a locked state there, and an unlocked one is written. artifactweave refuses the
+   first (DV-227).
+9. Which permission lock, unlock and force-unlock need. Answered on JFrog 7.184.0: all three need Read, Deploy and Annotate and
+   answer anyone else 404 `Not Found`. Other writers can change the lock's properties there;
+   artifactweave refuses it (DV-227).
+10. Which permissions each operation needs on 7.x. Answered on JFrog 7.184.0: reading a
+    state needs Read; creating a workspace and writing a state need Read, Deploy and
+    Annotate; deleting a workspace needs Delete. A `plan` locks, so a reader needs
+    `-lock=false`.
 11. What a deploy, copy or move into a `terraformbackend` repository through the item routes
     answers, and what deleting `state.latest.json` through REST does to the workspace.
 
@@ -460,9 +465,9 @@ These go to the live-capture list ([#216](https://github.com/weaveplatform/artif
 12. The algorithm and mode `encryptStates` uses; what a download of an encrypted state
     through `/artifactory/<repo>/...` answers; the checksums the item shows.
 13. Whether 7.x decrypts at once or in the background when `encryptStates` is turned off,
-    and what it does with a state that will not open (section 3.5); what turning it on does
-    to states already stored, which the knowledge base's re-encryption check suggests but
-    does not state; and whether a REST update may change it.
+    and what it does with a state that will not open (section 3.5). Answered on JFrog
+    7.184.0: a REST update may change it, turning it off decrypts the states already stored,
+    earlier versions included, and turning it on encrypts them.
 14. Whether 7.x limits a state's size after the 7.68.11 fix, and the status above a limit.
 
 **Repository fields and cleanup**

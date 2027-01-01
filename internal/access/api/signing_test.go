@@ -96,6 +96,27 @@ func TestUnitMetadataSigningPair(t *testing.T) {
 	if _, _, err := api.MetadataSigningPair(ctx, &accessapitest.Keys{}, "absent"); !errors.Is(err, kernel.ErrNotFound) {
 		t.Errorf("a missing named pair: %v", err)
 	}
+	// A virtual repository counts such a pair as none named, and no other
+	// failure.
+	for name, c := range map[string]struct {
+		keys  api.Keys
+		ref   string
+		signs bool
+		name  string
+	}{
+		"own pair":              {instance(complete), "own", true, "own"},
+		"deleted pair":          {&accessapitest.Keys{}, "absent", false, ""},
+		"deleted, instance set": {instance(complete), "absent", true, api.DefaultGPGKey},
+		"none named":            {&accessapitest.Keys{}, "", false, ""},
+	} {
+		k, signs, err := api.VirtualSigningPair(ctx, c.keys, c.ref)
+		if err != nil || signs != c.signs || k.Name != c.name {
+			t.Errorf("virtual, %s: got %q %v %v, want %q %v", name, k.Name, signs, err, c.name, c.signs)
+		}
+	}
+	if _, _, err := api.VirtualSigningPair(ctx, &accessapitest.Keys{Err: errors.New("down")}, "own"); err == nil {
+		t.Error("a virtual repository was unsigned because the store could not be read")
+	}
 	if _, _, err := api.MetadataSigningPair(ctx, nil, "own"); err == nil {
 		t.Error("a named pair without a key store signed")
 	}

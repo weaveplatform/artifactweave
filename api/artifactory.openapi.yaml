@@ -12338,7 +12338,7 @@ paths:
       # 7.161.26's read models (LocalRepositoryConfigurationImpl, HttpRepositoryConfigurationImpl,
       # VirtualRepositoryConfigurationImpl) hold every field of their class whatever the package type,
       # as the v1 reads of RTFACT-29415, RTFACT-30672 and RTFACT-31100 show.
-      description: Returns the stored configuration with defaults filled in. Admins receive every field of the repository's class, whatever its package type, each a setting of another package type giving its default; other callers that can read the repository receive the public subset (key, rclass, packageType, description, layout and patterns) with secrets omitted. A stored remote password is left out and sensitive headers are masked for everyone. The vendor media type for the repository's class is returned when the client asks for it.
+      description: Returns the stored configuration with defaults filled in. Admins, and holders of the Manage Resources role for any repository, receive every field of the repository's class, whatever its package type, each a setting of another package type giving its default; other callers that can read the repository receive the public subset (key, rclass, packageType, description, layout and patterns) with secrets omitted. A stored remote password is left out and sensitive headers are masked for everyone. The vendor media type for the repository's class is returned when the client asks for it.
       operationId: getRepositoryConfiguration
       parameters:
         - $ref: '#/components/parameters/repoKey'
@@ -14631,7 +14631,7 @@ paths:
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+      description: Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
       operationId: createKeyPair
       requestBody:
         content:
@@ -14654,6 +14654,8 @@ paths:
           $ref: '#/components/responses/SecurityUnauthorized'
         '403':
           $ref: '#/components/responses/SecurityForbidden'
+        '409':
+          $ref: '#/components/responses/SecurityConflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -14793,7 +14795,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/verifykeypair.md
   /api/security/keypair/{keyPairName}:
     delete:
-      description: Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef or secondaryKeyPairRef to it in the same change.
+      description: Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef, secondaryKeyPairRef or keyPair to it in the same change. A virtual repository that signed with it keeps serving its index, unsigned.
       operationId: deleteKeyPair
       parameters:
         - description: Required path parameter. The pair name.
@@ -15058,7 +15060,7 @@ paths:
   /api/security/permissions:
     get:
       deprecated: true
-      description: Lists every target by name and detail URL, including targets created through the v2 or Access APIs. Admins and Manage Resources holders only. Deprecated in favour of GET /access/api/v2/permissions.
+      description: Lists every target by name and detail URL, including targets created through the v2 or Access APIs. Administrators only. Deprecated in favour of GET /access/api/v2/permissions.
       operationId: getPermissionTargets
       responses:
         '200':
@@ -15097,7 +15099,7 @@ paths:
   /api/security/permissions/{permissionTargetName}:
     delete:
       deprecated: true
-      description: Removes the whole target, every section included. Admins and Manage Resources holders only. The seeded `Anything` and `Any Remote` targets can be deleted. Deprecated in favour of `DELETE /access/api/v2/permissions/{name}`.
+      description: Removes the whole target, every section included. Administrators only. The seeded `Anything` and `Any Remote` targets can be deleted. Deprecated in favour of `DELETE /access/api/v2/permissions/{name}`.
       operationId: deletePermissionTarget
       parameters:
         - description: Required path parameter. The target name. A `+` in the path stands for a space; `%2B` is a plus sign.
@@ -15137,7 +15139,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/deletepermissiontarget.md
     get:
       deprecated: true
-      description: 'Returns the target projected to the v1 shape: only its repository section, with action names mapped back to the single-letter codes. Admins and Manage Resources holders only. Deprecated in favour of GET /access/api/v2/permissions/{name}.'
+      description: 'Returns the target projected to the v1 shape: only its repository section, with action names mapped back to the single-letter codes. Administrators only. Deprecated in favour of GET /access/api/v2/permissions/{name}.'
       operationId: getPermissionTargetDetails
       parameters:
         - description: Required path parameter. The target name. A `+` in the path stands for a space; `%2B` is a plus sign.
@@ -15177,7 +15179,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/getpermissiontargetdetails.md
     put:
       deprecated: true
-      description: Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Admins and Manage Resources holders only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
+      description: Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Administrators only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
       operationId: createOrReplacePermissionTarget
       parameters:
         - description: Required path parameter. The target name; wins over name in the body. A `+` in the path stands for a space; `%2B` is a plus sign.
@@ -15255,7 +15257,7 @@ paths:
       x-pagination-next: none
     post:
       deprecated: true
-      description: The form-encoded predecessor of POST /access/api/v1/tokens. Issues the same JWT the Access endpoint issues. Admins may mint tokens for any username and scope; other users only an identity token for themselves. Legacy scope forms member-of-groups:<g>, api:* and jfrt@<id>:admin are translated to their Access equivalents.
+      description: The form-encoded predecessor of POST /access/api/v1/tokens. Issues the same JWT the Access endpoint issues. Admins may mint tokens for any username and scope; other users only an identity token for themselves. Legacy scope forms member-of-groups:<g>, api:* and jfrt@<id>:admin are translated to their Access equivalents; the id must be this instance's own service id. A token that acts as its user needs that user to exist. Both are refused with 400 otherwise.
       operationId: createLegacyToken
       requestBody:
         content:
@@ -15264,7 +15266,7 @@ paths:
               description: The legacy token request.
               properties:
                 access_token:
-                  description: Optional within this object. The expiring access token; required with grant_type refresh_token.
+                  description: Optional within this object. The access token that the refresh token was issued with, expired or not; required with grant_type refresh_token, which takes the pair in place of other credentials and is answered 401 without either.
                   type: string
                 audience:
                   description: Optional within this object. Audience pattern, default "*@*".
@@ -15630,7 +15632,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/integrations/docs/deprecated-jfrog-apis.md
   /api/security/users/authorization/expirePassword:
     post:
-      description: Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+      description: Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
       operationId: expirePasswordForMultipleUsers
       requestBody:
         content:
@@ -15655,7 +15657,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'The body names no user. [I]'
+          description: 'The password expiration policy is off, answered with the message `Password expiration is not enforced, please enable it first`, or the body names no user. [I]'
         '401':
           $ref: '#/components/responses/SecurityUnauthorized'
         '403':
@@ -15677,7 +15679,7 @@ paths:
   /api/security/users/authorization/expirePassword/{userName}:
     post:
       deprecated: true
-      description: Forces the user to set a new password, whether or not the password expiration policy is enabled. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
+      description: Forces the user to set a new password. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Refused with 400 `Password expiration is not enforced, please enable it first` while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
       operationId: expirePasswordForSingleUser
       parameters:
         - description: Required path parameter. The user name. A `+` in the path stands for a space; `%2B` is a plus sign.
@@ -15695,6 +15697,8 @@ paths:
                 description: Confirmation text.
                 type: string
           description: The password has expired.
+        '400':
+          $ref: '#/components/responses/SecurityBadRequest'
         '401':
           $ref: '#/components/responses/SecurityUnauthorized'
         '403':
@@ -15718,7 +15722,7 @@ paths:
   /api/security/users/authorization/expirePasswordForAllUsers:
     post:
       deprecated: true
-      description: Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
+      description: Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Refused with 400 while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
       operationId: expirePasswordForAllUsers
       responses:
         '200':
@@ -15728,6 +15732,8 @@ paths:
                 description: Confirmation text.
                 type: string
           description: Every internal password has expired.
+        '400':
+          $ref: '#/components/responses/SecurityBadRequest'
         '401':
           $ref: '#/components/responses/SecurityUnauthorized'
         '403':
@@ -15749,7 +15755,7 @@ paths:
   /api/security/users/authorization/unexpirePassword/{userName}:
     post:
       deprecated: true
-      description: Clears the forced password change for one user. Admin only.
+      description: Clears the forced password change for one user. Refused with 400 while the password expiration policy is off. Admin only.
       operationId: unexpirePasswordForSingleUser
       parameters:
         - description: Required path parameter. The user name. A `+` in the path stands for a space; `%2B` is a plus sign.
@@ -15767,6 +15773,8 @@ paths:
                 description: Confirmation text.
                 type: string
           description: The password is no longer expired.
+        '400':
+          $ref: '#/components/responses/SecurityBadRequest'
         '401':
           $ref: '#/components/responses/SecurityUnauthorized'
         '403':
@@ -16155,7 +16163,7 @@ paths:
         - path:itemPath
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/deleteitemproperties.md
     get:
-      description: Reads metadata about a file or folder. Without a mode parameter the response is `FileInfo` for a file or `FolderInfo` for a folder. Exactly one of `properties`, `lastModified`, `stats`, `permissions` or `list` selects another view and changes the response shape and media type accordingly. Needs read permission; `list` additionally refuses anonymous callers, `lastModified` needs deploy permission and `permissions` needs admin. Without a mode and with `properties`, `lastModified` and `permissions` a remote repository's item is named under its cache's key, `<key>-cache`, whichever key the request used; `list` and `stats` keep the key as given. Works on local repositories, remote caches and virtual repositories, and on the trash can under the key `auto-trashcan`, whose root holds a folder per repository with deleted items and below it their original paths. There a file's information adds its `trash.*` properties, `properties` shows the item's own properties and `trash.time` (Unix milliseconds), `trash.deletedBy`, `trash.originalRepository`, `trash.originalRepositoryType` and `trash.originalPath`, `stats` shows no downloads, and `permissions` answers 400. A caller other than an admin sees only what was deleted from repositories where it holds deploy or manage permission, in every view, and is refused at a path where it sees nothing, as at a path it may not read; anonymous is refused there even holding deploy. While the trash can is disabled every view under `auto-trashcan`, its root included, answers 404 to any caller, an admin included; the items it holds are kept and can still be restored, cleaned or emptied.
+      description: Reads metadata about a file or folder. Without a mode parameter the response is `FileInfo` for a file or `FolderInfo` for a folder. Exactly one of `properties`, `lastModified`, `stats`, `permissions` or `list` selects another view and changes the response shape and media type accordingly. Needs read permission; `list` additionally refuses anonymous callers, `lastModified` needs deploy permission and `permissions` needs admin. Without a mode and with `properties`, `lastModified` and `permissions` a remote repository's item is named under its cache's key, `<key>-cache`, whichever key the request used; `list` and `stats` keep the key as given. Works on local repositories, remote caches and virtual repositories, and on the trash can under the key `auto-trashcan`, whose root holds a folder per repository with deleted items and below it their original paths. There a file's information adds its `trash.*` properties, `properties` shows the item's own properties and `trash.time` (Unix milliseconds), `trash.deletedBy`, `trash.originalRepository`, `trash.originalRepositoryType` and `trash.originalPath`, `stats` shows no downloads, and `permissions` answers 400. A caller other than an admin sees only what was deleted from repositories where it holds read permission, and deploy or manage permission, in every view, and is refused at a path where it sees nothing, as at a path it may not read; the root opens, empty, to a caller that deploys but may not read. Anonymous is refused there even holding deploy. While the trash can is disabled every view under `auto-trashcan`, its root included, answers 404 to any caller, an admin included; the items it holds are kept and can still be restored, cleaned or emptied.
       operationId: getStorageItem
       parameters:
         - description: Required path parameter. Key of the repository. A remote repository's cache is addressed as `<key>-cache` and a virtual repository resolves through its members.
@@ -20929,7 +20937,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/deleterepositorykey.md
   /api/v2/security/permissions:
     get:
-      description: Lists every target by name and detail URL. Admins and holders of the Manage Resources role see all; other users see the targets they hold Manage on.
+      description: Lists every target by name and detail URL. Admins see all; other users see the targets they hold Manage on.
       operationId: getPermissionTargetsV2
       responses:
         '200':
@@ -21007,7 +21015,7 @@ paths:
       x-pagination-next: none
   /api/v2/security/permissions/users/{userName}:
     get:
-      description: Returns every target in which the user appears directly in any section's actions; grants inherited through groups are not expanded. Admins and Manage Resources holders see every match; other users see the matches they hold Manage on.
+      description: Returns every target in which the user appears directly in any section's actions; grants inherited through groups are not expanded. Admins see every match; other users see the matches they hold Manage on.
       operationId: getPermissionTargetsByUserV2
       parameters:
         - description: Required path parameter. The user name. A `+` in the path stands for a space; `%2B` is a plus sign.
@@ -21047,7 +21055,7 @@ paths:
       x-pagination-next: none
   /api/v2/security/permissions/{permissionTargetName}:
     delete:
-      description: Removes the target and every section. Answers 200 with no body. Admins and Manage Resources holders may call it.
+      description: Removes the target and every section. Answers 200 with no body. Administrators only.
       operationId: deletePermissionTargetV2
       parameters:
         - description: Required path parameter. The target name. A `+` in the path stands for a space; `%2B` is a plus sign.
@@ -21081,7 +21089,7 @@ paths:
         - path:permissionTargetName
       x-oracle-source: https://docs.jfrog.com/administration/reference/deletepermissiontargetv2.md
     get:
-      description: Returns the target with every section. Admins, Manage Resources holders and holders of Manage on the target may read it.
+      description: Returns the target with every section. Admins and holders of Manage on the target may read it.
       operationId: getPermissionTargetDetailsV2
       parameters:
         - description: Required path parameter. The target name. A `+` in the path stands for a space; `%2B` is a plus sign.
@@ -21152,7 +21160,7 @@ paths:
       x-idempotency: safe
       x-oracle-source: https://docs.jfrog.com/administration/reference/permissiontargetexistencecheckv2.md
     post:
-      description: 'Creates the target and answers 201 with no body. Create only: an existing name is a 409. Admins and Manage Resources holders may call it. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.'
+      description: 'Creates the target and answers 201 with no body. Create only: an existing name is a 409. Administrators only. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.'
       operationId: createPermissionTargetV2
       parameters:
         - description: Required path parameter. The target name; wins over name in the body. A `+` in the path stands for a space; `%2B` is a plus sign.
@@ -21202,7 +21210,7 @@ paths:
         - path:permissionTargetName
       x-oracle-source: https://docs.jfrog.com/administration/reference/createpermissiontargetv2.md
     put:
-      description: 'Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins and Manage Resources holders may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is neither may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.'
+      description: 'Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is no admin may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.'
       operationId: createOrReplacePermissionTargetV2
       parameters:
         - description: Required path parameter. The target name; wins over name in the body. A `+` in the path stands for a space; `%2B` is a plus sign.
@@ -23929,7 +23937,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/archiveentrydownload.md
   /{repoKey}/{filePath}:
     delete:
-      description: Deletes a file or a folder subtree from a local repository or a remote cache and moves it to the trash can when the trash can is enabled. Needs delete permission. Responds 204; a virtual repository key is refused with 405.
+      description: Deletes a file or a folder subtree from a local repository or a remote cache and moves it to the trash can when the trash can is enabled. Needs delete permission; an empty path, which names everything in the repository, needs an administrator. Responds 204; a virtual repository key answers 404.
       operationId: deleteItem
       parameters:
         - description: Required path parameter. Key of the repository. A remote repository's cache is addressed as `<key>-cache` and a virtual repository resolves through its members.
@@ -24792,6 +24800,12 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
       description: The request body or parameters are invalid.
+    SecurityConflict:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+      description: The name is taken. Nothing was changed.
     SecurityForbidden:
       content:
         application/json:
@@ -28632,7 +28646,7 @@ components:
           description: Optional within this object. A legacy package type flag, not stored. A create that sends no packageType takes the type of the first such flag sent true, in the order NuGet, Gems, npm, Bower, CocoaPods, Debian, Distribution, PyPI, Puppet, Docker, Vagrant, GitLFS, Composer, Conan, Chef, else generic. The v1 read gives it true for a vagrant repository and false for any other, whatever was sent; the v2 read and the configurations list leave it out.
           type: boolean
         encryptStates:
-          description: Optional within this object. For a terraformbackend repository, whether each Terraform state written while it is true is sealed under the master key before it is stored; a stored state keeps the form it was written in, so a change applies to later writes, and the item download serves a sealed state as stored. Defaults to true on a local repository of any package type. The v1 read gives a terraformbackend repository what it set and any other true whatever was sent; the v2 read leaves it out but for a terraformbackend repository.
+          description: Optional within this object. For a terraformbackend repository, whether each Terraform state written while it is true is sealed under the master key before it is stored; a change applies to later writes at once, and queued work then seals or opens the states already stored. The item download serves a sealed state as stored. Defaults to true on a local repository of any package type. The v1 read gives a terraformbackend repository what it set and any other true whatever was sent; the v2 read leaves it out but for a terraformbackend repository.
           type: boolean
         environments:
           description: Optional within this object. Environments the repository belongs to, for example DEV or PROD. A repository of a project may name the global environments and the project's own, and gets DEV when it names none. A repository of no project may name the global environments only, and has none when it names none (decision 0013). A repository may belong to several environments. An administrator's read lists none as an empty array rather than leaving the field out.

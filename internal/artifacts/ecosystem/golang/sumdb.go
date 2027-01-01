@@ -95,9 +95,10 @@ func (s SumDB) Serves(path string) bool {
 // database's own host, because a module proxy need not serve its database
 // (proxy.golang.org answers 404 for sum.golang.org). The host gets none of
 // the remote's credentials unless it is the remote's own origin, and its
-// failures leave the remote's availability alone. The content is public and
-// signed, so Read alone fills the cache (NoCacheFile), and only the
-// repository's blackout refuses it (BlackoutOnly).
+// failures leave the remote's availability alone. Only the repository's
+// blackout refuses it (BlackoutOnly). Like any other remote file it enters
+// the cache only for a caller with Deploy/Cache, as captured on JFrog
+// 7.184.0.
 //
 // A path the proxy does not relay answers ErrSumDBPath, and a method other
 // than GET and HEAD source.ErrInvalidRequest.
@@ -129,7 +130,6 @@ func (s SumDB) Resource(path, method string) (source.Resource, error) {
 		NoCrossOriginAuth: true,
 		SeparateHost:      true,
 		BlackoutOnly:      true,
-		NoCacheFile:       true,
 		GoneIsMissing:     true,
 		Variant:           "gosumdb-v1",
 		Validate: func(ctx context.Context, body io.ReadSeeker, size int64) error {

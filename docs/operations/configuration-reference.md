@@ -155,7 +155,7 @@ artifactweave has three configuration layers (decision
 | `aql_timeout.streamed` | | `ARTIFACTWEAVE_AQL_TIMEOUT_STREAMED` | `2h` | The same for a query sent with a `stream: true` header, as Artifactory's `artifactory.aql.streamed.query.timeout`, 7,200 seconds by default |
 | `search.user_query_limit` | | `ARTIFACTWEAVE_SEARCH_USER_QUERY_LIMIT` | `1000` | Most results a GET search (quick, property, checksum, usage, dates, creation and GAVC) returns to an anonymous caller, and to every non-admin when `search.limit_anonymous_users_only` is `false`; extra results are dropped silently. `0` removes the limit. Artifactory's `artifactory.search.userQueryLimit` (decision [0012](../research/decisions/0012-search-and-aql.md)) |
 | `search.limit_anonymous_users_only` | | `ARTIFACTWEAVE_SEARCH_LIMIT_ANONYMOUS_USERS_ONLY` | `true` | Whether `search.user_query_limit` spares signed-in users; administrators are never limited. Artifactory's `artifactory.search.limitAnonymousUsersOnly` |
-| `token.allow_basic_auth` | | `ARTIFACTWEAVE_TOKEN_ALLOW_BASIC_AUTH` | `false` | Lets a user name and password sent with Basic create tokens through `POST /access/api/v1/tokens`. Off, the request answers 401 `Unsupported authentication method Basic`, and a token must create the first token: an access or reference token, as Bearer or as the Basic password, always may. The legacy `POST /artifactory/api/security/token`, where `jf c add` with a password swaps it for a token, takes a password either way. Artifactory's `token.allow-basic-auth`, "Enable Token Generation via API" (decision [0005](../research/decisions/0005-authentication-and-tokens.md)) |
+| `token.allow_basic_auth` | | `ARTIFACTWEAVE_TOKEN_ALLOW_BASIC_AUTH` | `false` | Lets Basic credentials, a password or a token in its place, create tokens through `POST /access/api/v1/tokens`. Off, that route takes a token as `Authorization: Bearer` alone, as every other `/access` route does whatever this setting says, and answers a password 401 `Unsupported authentication method Basic`. The legacy `POST /artifactory/api/security/token`, where `jf c add` with a password swaps it for a token, takes a password either way. Artifactory's `token.allow-basic-auth`, "Enable Token Generation via API" (decision [0005](../research/decisions/0005-authentication-and-tokens.md)) |
 | `mfa.enabled` | | `ARTIFACTWEAVE_MFA_ENABLED` | `false` | Requires a TOTP code (RFC 6238: SHA-1, six digits, 30 seconds) at every browser sign-in on the native-login approval page by an internal, LDAP or Crowd user, who enrols an authenticator app at `/ui/mfa` first. While on, those users' passwords are refused with 403 `When multi-factor authentication is enabled only bearer token is accepted` on Basic, as an encrypted password and for token creation; tokens are unaffected. SAML, OAuth and HTTP SSO sign-ins rely on their identity provider's MFA. An administrator resets a user with `DELETE /access/api/v1/auth/mfa/{username}/status`. Turning it off deletes every enrolment at the next start. Instance-local. Artifactory's `security.multi-factor-authentication` (research [44](../research/44-external-identity-sessions-mfa.md), XR-17 to XR-24) |
 | `environments.global_limit` | | `ARTIFACTWEAVE_ENVIRONMENTS_GLOBAL_LIMIT` | `10` | Most global environments that may exist, the built-in `DEV` and `PROD` among them; `POST /access/api/v1/environments` answers 400 once that many exist. At least `1`. Access's `environments.global-limit` (decision [0013](../research/decisions/0013-projects-and-environments.md)) |
 | `build.block_duplicate_entries` | | `ARTIFACTWEAVE_BUILD_BLOCK_DUPLICATE_ENTRIES` | `true` | Refuses, with 400, a build-info publish or append whose module lists one file twice: two artifacts with the same name, path and checksums, or two dependencies with the same id and checksums. `false` accepts them. Artifactory's `artifactory.build.block.duplicate.entries` (decision [0014](../research/decisions/0014-build-info.md)) |
@@ -348,19 +348,23 @@ permission of its own on the repositories it should read.
 
 Requests authenticate with HTTP Basic, using a password or an access or reference token as
 the password; with `Authorization: Bearer` and an access or reference token; or with
-`X-JFrog-Art-Api` and a reference token (API keys are retired). NuGet routes additionally
+`X-JFrog-Art-Api` and a reference token (API keys are retired). The `/access` API takes no
+HTTP Basic, as JFrog's takes none: a correct password answers `401`
+"Unsupported authentication method Basic" there, and so does a token sent as the password, with
+another message. Send a token as Bearer. NuGet routes additionally
 accept `X-NuGet-ApiKey` as `<user>:<password or token>`. Wrong credentials answer
 `401` wherever the shared authentication middleware runs, including public probe routes.
 Where shared authentication runs, a correct password that has expired answers `403`
-"Password has expired", except on the user's own password change. From the second wrong password in a row for one user name, Basic
+"Password has expired", except on the user's own password change through the legacy
+`POST /artifactory/api/security/users/authorization/changePassword`. From the second wrong password in a row for one user name, Basic
 logins with that name answer `403` for a second, the right password included, and the
 delay doubles with each further failure up to a minute; tokens are not affected. Each node
 keeps this state in memory. The Access user lock policy
 (`/access/api/v1/config/security/user_lock_policy`) tunes it with
 `clientLoginSuspensionEnabled`, `maxLoginDelayIncorrectAttempts`, `baseLoginDelayMillis`
-and `maxLoginDelayMillis`. A password creates no token through `POST /access/api/v1/tokens`
-until `token.allow_basic_auth` is on; the legacy `POST /artifactory/api/security/token`
-takes one, so the admin's first token can come from there.
+and `maxLoginDelayMillis`. The legacy `POST /artifactory/api/security/token` takes a password,
+so the admin's first token comes from there; `token.allow_basic_auth` lets
+`POST /access/api/v1/tokens` take one too.
 Without credentials, probes (`system/ping`, readiness, liveness, router health), the Access
 version and usage sinks answer even with anonymous access off. Protocol-specific entry
 points also exist: Terraform discovery and backend ping are public, OIDC exchange accepts

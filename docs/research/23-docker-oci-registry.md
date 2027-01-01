@@ -485,12 +485,14 @@ does.
   their SHA2 hash", first in first out. Removing a tag through Max Unique Tags removes its
   retained versions. Retention removes a list manifest with its platform manifests as one
   unit, for tags pushed through the current upload service. Removed tags go to the trash
-  can when it is on.
+  can when it is on. At the default of 1 the overwritten manifest goes there too, at
+  `<image>/<tag>/manifest.json`, and the replaced image's layers do not (captured on
+  JFrog 7.184.0), which artifactweave follows.
 - **[D]** Overwriting a list manifest with a list overwrites only the list, "(default
-  behavior)", unless `artifactory.docker.complete.manifest.override.enabled` is set
+  behavior)" (on JFrog 7.184.0 every platform folder stayed), unless `artifactory.docker.complete.manifest.override.enabled` is set
   ([additional-docker-information](https://docs.jfrog.com/artifactory/docs/additional-docker-information.md), "Tag Retention Logic"). From
   [7.125.4](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71254-self-managed) (SaaS 7.125.3) the Package Settings
-  option "Complete list manifest image overwrite" does the same. It is global, the
+  option "Complete list manifest image overwrite" does the same. The setting is global, the
   descriptor's `<repositoriesGeneralConfig><docker><completeListManifestOverwrite>`, false by
   default: "Once saved, this setting will apply to all Docker, OCI, and Helm OCI
   local/federated repositories"

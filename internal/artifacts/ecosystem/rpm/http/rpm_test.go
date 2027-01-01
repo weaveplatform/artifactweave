@@ -227,7 +227,10 @@ func TestAccRPMVirtualMemberGraphPassesOverCyclesAndWrongTypes(t *testing.T) {
 	}
 }
 
-func TestAccRPMVirtualSigningRejectsMissingAndInvalidKeys(t *testing.T) {
+// A pair that no longer exists counts as none named, as captured on JFrog
+// 7.184.0, and leaves the metadata unsigned. One that exists and cannot sign
+// is an error.
+func TestAccRPMVirtualSigningRejectsInvalidKeys(t *testing.T) {
 	w := newItemWorld(t)
 	for _, pair := range []api.Keypair{
 		{Name: "rpm-rsa", Type: api.KeypairRSA},
@@ -244,7 +247,7 @@ func TestAccRPMVirtualSigningRejectsMissingAndInvalidKeys(t *testing.T) {
 		expected error
 	}{
 		{"", nil},
-		{"rpm-absent", kernel.ErrNotFound},
+		{"rpm-absent", nil},
 		{"rpm-rsa", errRPMVirtualKey},
 		{"rpm-invalid-gpg", nil},
 	} {
@@ -258,6 +261,9 @@ func TestAccRPMVirtualSigningRejectsMissingAndInvalidKeys(t *testing.T) {
 		}
 		if !errors.Is(err, tc.expected) {
 			t.Errorf("key %q: %v, want %v", tc.key, err, tc.expected)
+		}
+		if len(files) != 1 {
+			t.Errorf("key %q added a signature: %d files", tc.key, len(files))
 		}
 	}
 }

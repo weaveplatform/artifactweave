@@ -16,6 +16,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artmodel "github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
@@ -1457,6 +1458,39 @@ func TestAccRepositoriesWithoutStore(t *testing.T) {
 	}
 	if _, err := svc.GetAllRepositoryConfigurations(ctx, artgenAllConfigs()); err == nil {
 		t.Fatal("configurations without a store")
+	}
+}
+
+// A holder of the Manage Resources role reads the whole configuration of a
+// repository it may not see; a role that cannot be read fails the request
+// rather than answer as if it were not held.
+func TestAccRepositoryReadAsksForTheRole(t *testing.T) {
+	db := inmem.New()
+	c := *repo.Defaults(&repo.Config{Key: "lib", Class: repo.Local, Notes: "private"})
+	if err := db.Repos().Create(context.Background(), c); err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		held bool
+		err  error
+		ok   bool
+	}{
+		"held": {held: true, ok: true}, "not held": {}, "unreadable": {held: true, err: errBoom},
+	} {
+		svc := newArtifactoryAPI(Config{Store: db, Access: api.API{Authorizer: &accessapitest.Authorizer{
+			ManagesResourcesFunc: func(context.Context, api.Decider) (bool, error) { return tc.held, tc.err },
+		}}})
+		ctx := api.WithCaller(context.Background(), kernel.Principal{Name: "rita"}, &accessapitest.Decider{})
+		res, err := svc.GetRepositoryConfiguration(ctx, artgen.GetRepositoryConfigurationRequestObject{RepoKey: "lib"})
+		if (err == nil) != tc.ok {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if tc.err != nil && errors.Is(err, kernel.ErrForbidden) {
+			t.Errorf("%s: refused as if the role were not held", name)
+		}
+		if got, ok := res.(artgen.GetRepositoryConfiguration200JSONResponse); tc.ok && (!ok || got.Notes != "private") {
+			t.Errorf("%s: %#v", name, res)
+		}
 	}
 }
 

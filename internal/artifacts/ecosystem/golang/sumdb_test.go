@@ -66,7 +66,7 @@ func TestUnitSumDBResource(t *testing.T) {
 				t.Errorf("%s: target parses to %v, %v", path, u, err)
 			}
 			if r.Kind != kind || r.Path != path || r.Method != http.MethodGet || !r.NoCrossOriginAuth ||
-				!r.SeparateHost || !r.BlackoutOnly || !r.NoCacheFile || !r.GoneIsMissing {
+				!r.SeparateHost || !r.BlackoutOnly || r.NoCacheFile || !r.GoneIsMissing {
 				t.Errorf("%s: resource %+v", path, r)
 			}
 			if !(SumDB{}).Serves(path) || (SumDB{Disabled: true}).Serves(path) {

@@ -35,16 +35,13 @@ type policyWorld struct {
 func newWorld(t *testing.T, db harness.Store) policyWorld {
 	t.Helper()
 	support.Seed(t, db)
-	auth, err := authn.NewAuthenticator(db.Users(), db.Settings(), authn.Options{Hash: support.TestHash, Groups: db.Groups()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	auth, tokens := support.Authenticator(t, db, authn.Options{Groups: db.Groups()})
 	for _, name := range []string{"cleanup-owner", "cleanup-user"} {
 		if err := db.Users().Create(t.Context(), accesstest.User{Name: name, PasswordHash: support.CheapHash}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	w := policyWorld{t: t, store: db, h: harness.Router(harness.Config{Store: db, Auth: auth, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})}
+	w := policyWorld{t: t, store: db, h: harness.Router(harness.Config{Store: db, Auth: auth, Tokens: tokens, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})}
 	for _, key := range []string{"alpha", "beta"} {
 		w.request("POST", "/access/api/v1/projects", "admin", `{"project_key":"`+key+`","display_name":"`+key+`"}`, 201)
 		w.request("PUT", "/artifactory/api/repositories/"+key+"-npm", "admin", `{"rclass":"local","packageType":"npm","projectKey":"`+key+`"}`, 200)

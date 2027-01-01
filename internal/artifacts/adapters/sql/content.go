@@ -323,19 +323,31 @@ func (r repos) Including(ctx context.Context, key string) ([]string, error) {
 	)
 }
 
+// UsingKeypair reads a virtual repository's keyPair from its document, which
+// repository_keypairs does not mirror: a mirror added now would miss the
+// repositories stored before it, and only deleting a pair asks.
 func (r repos) UsingKeypair(ctx context.Context, name string) ([]string, error) {
+	if name == "" {
+		return nil, nil
+	}
+	keyPair := "json_extract(doc, '$.keyPair')"
+	if r.s.Dialect().Name == "postgres" {
+		keyPair = "doc::jsonb ->> 'keyPair'"
+	}
 	return r.keys(
 		ctx,
 		"repositories using key pair "+name,
-		"SELECT DISTINCT repo_key FROM repository_keypairs WHERE keypair_name = ? ORDER BY repo_key",
-		name,
+		"SELECT repo_key FROM repository_keypairs WHERE keypair_name = ?"+
+			" UNION SELECT key FROM repositories WHERE rclass = 'virtual' AND "+keyPair+" = ?"+
+			" ORDER BY 1",
+		name, name,
 	)
 }
 
 // keys runs a query returning one key per row.
-func (r repos) keys(ctx context.Context, op, q string, arg string) ([]string, error) {
+func (r repos) keys(ctx context.Context, op, q string, args ...any) ([]string, error) {
 	var out []string
-	err := r.s.Rows(ctx, op, q, []any{arg}, func(rs *sql.Rows) error {
+	err := r.s.Rows(ctx, op, q, args, func(rs *sql.Rows) error {
 		var k string
 		err := rs.Scan(&k)
 		out = append(out, k)

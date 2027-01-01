@@ -112,8 +112,8 @@ func Seal(keys *crypt.Keyring, key, ws string, plain []byte) ([]byte, error) {
 // Open returns the plain state stored as stored in workspace ws of
 // repository key: stored itself unless it is sealed, which no state JSON
 // can be mistaken for, as the envelope starts with a NUL. So a repository
-// whose encryptStates changed reads every state in the form it was written
-// in (decision 0041).
+// whose encryptStates changed reads every state, whether or not the queued
+// work has reached it (decision 0041).
 func Open(keys *crypt.Keyring, key, ws string, stored []byte) ([]byte, error) {
 	if !crypt.IsSealed(stored) {
 		return stored, nil

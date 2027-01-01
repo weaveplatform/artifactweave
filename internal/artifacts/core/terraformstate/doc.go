@@ -19,7 +19,8 @@
 //     locks and uploads); keys rotate, which re-seals stored states
 //     through the composition root (Reseal); and the work queue, which runs
 //     the decryption a repository owes once its encryptStates is turned off
-//     (RegisterWork, Decrypt).
+//     and the encryption it owes once it is turned on (RegisterWork,
+//     Decrypt, Encrypt).
 //   - Driven: the item service (Items), whose store (item.Store) holds the
 //     states and whose formats give the Terraform backend's the same Keys;
 //     the package index; and the master keyring
@@ -32,7 +33,8 @@
 //     (Workspace, Lock), and state versions written and read (State,
 //     StateWrite, LatestVersion), each an item.
 //   - ResealReport: what a re-seal changed; DecryptReport: what a
-//     decryption changed and which states it left sealed (ErrUndecrypted).
+//     decryption changed and which states it left sealed (ErrUndecrypted);
+//     EncryptReport: the same of an encryption (ErrUnencrypted).
 //   - Each state file's terraform.creator and terraform.time.created.
 //   - Errors the API maps onto statuses: ErrNoRepository, ErrInvalidName,
 //     ErrTaken, ErrWritten, ErrWorkspaceChanged, ErrNoKeyring, LockedError,
@@ -76,6 +78,7 @@
 //     re-sealing.
 //   - decrypt_test.go: the creator properties, and the decryption once
 //     encryptStates is off, its failures and its work.
+//   - encrypt_test.go: the same for the encryption once it is on.
 //   - fault_test.go: every store failure surfaces; helpers_test.go builds
 //     the service over a store.
 package terraformstate

@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // errBoom is the error the permission index fails with.
@@ -152,14 +153,11 @@ func newPermFaultWorld(t *testing.T) (http.Handler, *permFault) {
 			t.Fatal(err)
 		}
 	}
-	a, err := authn.NewAuthenticator(db.Users(), db.Settings(), authn.Options{Hash: testHash})
-	if err != nil {
-		t.Fatal(err)
-	}
+	a, tokens := support.Authenticator(t, db, authn.Options{})
 	f := &permFault{}
 	return New(Config{
 		BaseURL: "https://reg.example", CompatVersion: "7.155.0",
-		Store: permFaultStore{Store: db, f: f}, Auth: a,
+		Store: permFaultStore{Store: db, f: f}, Auth: a, Tokens: tokens,
 	}), f
 }
 

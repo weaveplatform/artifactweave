@@ -1,6 +1,7 @@
 package dockerhttp
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -39,9 +40,10 @@ func (g *Registry) serveV1Auth(w http.ResponseWriter, r *http.Request) {
 }
 
 // writeAuth answers the config.json entry for the credential the request
-// authenticated with, its secret as presented: a password, an access or
-// reference token, or a registry token (decision 0005). Anonymous gets
-// 401: it has nothing to put in the entry.
+// authenticated with: an access, reference or registry token as presented,
+// and for a password the caller's encrypted password (DV-004), so the
+// password itself is never written back (captured on JFrog 7.184.0;
+// decision 0005). Anonymous gets 401: it has nothing to put in the entry.
 func (g *Registry) writeAuth(w http.ResponseWriter, r *http.Request, s apierror.Profile) {
 	p, ok := kernel.FromContext(r.Context())
 	secret := presented(r, p.Name)
@@ -49,6 +51,13 @@ func (g *Registry) writeAuth(w http.ResponseWriter, r *http.Request, s apierror.
 		apierror.Write(w, s, Errorf(http.StatusUnauthorized, CodeUnauthorized,
 			"authentication required"))
 		return
+	}
+	if p.TokenID == "" {
+		var err error
+		if secret, err = g.encryptedPassword(r.Context(), p); err != nil {
+			g.authFault(w, r, s, err)
+			return
+		}
 	}
 	var email string
 	if g.identity != nil {
@@ -59,11 +68,7 @@ func (g *Registry) writeAuth(w http.ResponseWriter, r *http.Request, s apierror.
 		case !errors.Is(err, kernel.ErrNotFound):
 			// A user an OIDC token names need not be stored; any other
 			// failure is the store's.
-			err = fmt.Errorf("get user %s: %w", p.Name, err)
-			if g.fault != nil {
-				g.fault(r, err)
-			}
-			httpkit.WriteErrProfile(w, r, s, err)
+			g.authFault(w, r, s, fmt.Errorf("get user %s: %w", p.Name, err))
 			return
 		}
 	}
@@ -72,6 +77,31 @@ func (g *Registry) writeAuth(w http.ResponseWriter, r *http.Request, s apierror.
 		Auth:  base64.StdEncoding.EncodeToString([]byte(p.Name + ":" + secret)),
 		Email: email,
 	}})
+}
+
+// encryptedPassword is p's encrypted password, or 400 for a login a
+// directory proved, whose password has no stand-in.
+func (g *Registry) encryptedPassword(ctx context.Context, p kernel.Principal) (string, error) {
+	if g.tokens == nil {
+		return "", apierror.ErrNotImplemented
+	}
+	secret, err := g.tokens.EncryptedPassword(ctx, p)
+	if errors.Is(err, accessapi.ErrNoInternalPassword) {
+		return "", Errorf(http.StatusBadRequest, CodeUnsupported, "%s", accessapi.NeedsInternalPasswordOrToken)
+	}
+	if err != nil {
+		return "", fmt.Errorf("encrypted password of %s: %w", p.Name, err)
+	}
+	return secret, nil
+}
+
+// authFault answers err, noting it unless it is a refusal.
+func (g *Registry) authFault(w http.ResponseWriter, r *http.Request, s apierror.Profile, err error) {
+	var refused *apierror.Error
+	if g.fault != nil && !errors.As(err, &refused) {
+		g.fault(r, err)
+	}
+	httpkit.WriteErrProfile(w, r, s, err)
 }
 
 // registryURL is the key of the config.json entry: the scheme and host of

@@ -71,8 +71,8 @@ type matrixPrincipal struct {
 	identity kernel.TokenIdentity
 	// admin: acts as an administrator.
 	admin bool
-	// resources: holds the Manage Resources role, which manages every
-	// permission and reaches nothing else (decision 0006).
+	// resources: holds the Manage Resources role, which reads every
+	// repository's configuration and reaches nothing else (decision 0006).
 	resources bool
 	grants    []matrixGrant
 	// excludes are the path suffixes its grants leave out, as a permission
@@ -102,8 +102,8 @@ var matrixPrincipals = []matrixPrincipal{
 	{name: "gadmin", user: "gadmin", admin: true, grants: []matrixGrant{{"*", "", allContent}}},
 	{name: "nobody", user: "nobody"},
 	// Manage Resources holders, through the user's flag and through a
-	// group's: they manage every permission, and hold no content and no
-	// other admin route.
+	// group's: they read every repository's configuration, and hold no
+	// content and no admin route.
 	{name: "resmgr", user: "resmgr", resources: true},
 	{name: "gresmgr", user: "gresmgr", resources: true},
 	// resmgr's token scoped to A, where it holds nothing: a scope of
@@ -227,8 +227,7 @@ var matrixPrincipals = []matrixPrincipal{
 	},
 	// A transient user from an OIDC exchange whose mapping names it and
 	// member's group: it acts through team, as tok-transient does, but its
-	// scope keeps its identity, so it mints tokens that act as it does
-	// (#456).
+	// scope keeps its identity (#456).
 	{
 		name: "tok-transient-user", user: "ci-user", token: true,
 		scope:    "applied-permissions/groups:team applied-permissions/user",
@@ -386,14 +385,16 @@ func systemHolders(area string, want kernel.ScopeActions) rule {
 	}
 }
 
-// permissionManagers: an administrator or a holder of the Manage Resources
-// role, who may "create, edit, and delete permissions on any resource type"
-// and sees every permission target (decision 0006).
-func permissionManagers(p matrixPrincipal) int {
-	if p.resources {
-		return 0
+// readsConfiguration: a caller that sees the repository, or a holder of the
+// Manage Resources role, which JFrog 7.184.0 gives this read alone
+// (decision 0006).
+func readsConfiguration(repoKey string) rule {
+	return func(p matrixPrincipal) int {
+		if p.resources {
+			return 0
+		}
+		return sees(repoKey)(p)
 	}
-	return administrators(p)
 }
 
 // namedRefusal is r for the storage API's item info and statistics, which
@@ -466,12 +467,12 @@ func sees(repoKey string) rule {
 }
 
 // restoring: a caller that may restore an item trashed from work/ in from
-// into the same path in to: deploy or manage and delete where it was, and
-// delete where it lands (TrashServiceImpl.restoreBulk's flat move).
+// into the same path in to: read, deploy or manage, and delete where it was,
+// and delete where it lands (TrashServiceImpl.restoreBulk's flat move).
 func restoring(from, to string) rule {
 	return allOf(
 		holdsEither(from, "work/", api.ActionWrite, api.ActionManage),
-		holds(from, "work/", api.ActionDelete),
+		holds(from, "work/", api.ActionRead|api.ActionDelete),
 		holds(to, "work/", api.ActionDelete),
 	)
 }
@@ -967,10 +968,10 @@ func repositoryMatrix() []matrixRow {
 			"GET "+r+"/{remoteRepoName}/configuration", r+"/remote-shared/configuration", "",
 			anyone, 200,
 		),
-		row("GET "+r+"/{repoKey}", r+"/libs-local", "", sees("libs-local"), 200),
-		row("GET "+r+"/{repoKey}", r+"/libs-b", "", sees("libs-b"), 200),
+		row("GET "+r+"/{repoKey}", r+"/libs-local", "", readsConfiguration("libs-local"), 200),
+		row("GET "+r+"/{repoKey}", r+"/libs-b", "", readsConfiguration("libs-b"), 200),
 		// Covered by the seeded Any Remote alone, which grants no one.
-		row("GET "+r+"/{repoKey}", r+"/remote-private", "", sees("remote-private"), 200),
+		row("GET "+r+"/{repoKey}", r+"/remote-private", "", readsConfiguration("remote-private"), 200),
 		row("PUT "+r+"/{repoKey}", r+"/new-{p}", `{"rclass":"local"}`, administrators, 200),
 		// A virtual repository without members (#394).
 		row("PUT "+r+"/{repoKey}", r+"/nv-{p}", `{"rclass":"virtual"}`, administrators, 200),
@@ -981,7 +982,7 @@ func repositoryMatrix() []matrixRow {
 			administrators, 200,
 		),
 		row("DELETE "+r+"/{repoKey}", r+"/r-{p}", "", administrators, 200),
-		row("GET "+v2+"/{repoKey}", v2+"/libs-local", "", sees("libs-local"), 200),
+		row("GET "+v2+"/{repoKey}", v2+"/libs-local", "", readsConfiguration("libs-local"), 200),
 		row("GET "+v2+"/batch", v2+"/batch?names=libs-local,libs-b", "", anyone, 200),
 		at("PUT "+v2+"/batch", `[{"key":"nb-{p}","rclass":"local"}]`, administrators, 201),
 		at("POST "+v2+"/batch", `[{"key":"libs-local","description":"{p}"}]`, administrators, 200),
@@ -1181,11 +1182,11 @@ func trashMatrix() []matrixRow {
 		list = "GET /artifactory/api/storage/auto-trashcan"
 		tc   = "/artifactory/api/storage/auto-trashcan"
 	)
-	write, manage := api.ActionWrite, api.ActionManage
+	write, manage := api.ActionRead|api.ActionWrite, api.ActionRead|api.ActionManage
 	return []matrixRow{
 		at(list, "", namedRefusal(trashViewer), 200),
-		// What was trashed from A shows to its deploy and manage holders,
-		// and B's to no one but administrators (#439).
+		// What was trashed from A shows to its readers that deploy or
+		// manage, and B's to no one but administrators (#439).
 		row(
 			list, tc+"/libs-local/work", "",
 			namedRefusal(holdsEither("libs-local", "work/", write, manage)), 200,
@@ -1301,8 +1302,9 @@ func keypairMatrix() []matrixRow {
 		at("POST "+kp, keypairBody("kp-new-{p}", "new-{p}", k.public), administrators, 201),
 		at("PUT "+kp, keypairBody("kp-{p}", "renamed-{p}", k.public), administrators, 200),
 		at("POST "+kp+"/verify", keypairBody("kp-{p}", "a-{p}", k.public), administrators, 200),
-		// Creating over a name in use replaces the pair (createkeypair).
-		at("POST "+kp, keypairBody("kp-{p}", "again-{p}", k.public), administrators, 201),
+		// Creating over a name in use is refused, and keeps the pair
+		// (captured on JFrog 7.184.0).
+		at("POST "+kp, keypairBody("kp-{p}", "again-{p}", k.public), administrators, 409),
 		// One pair's public projection, and the public key of a repository
 		// whether or not the caller reads it, answer any caller (getkeypair,
 		// getkeypairpublickeyperrepository).
@@ -1381,9 +1383,9 @@ func roleMatrix() []matrixRow {
 	}
 }
 
-// permissionMatrix covers the three permission APIs. Administrators and
-// the Manage Resources holders manage every permission through each of
-// them. No other principal holds MANAGE, so the v2 views that also answer a
+// permissionMatrix covers the three permission APIs. Administrators alone
+// manage every permission through each of them. No other principal holds
+// MANAGE, so the v2 views that also answer a
 // manager list nothing for the others, and the details refuse them.
 func permissionMatrix() []matrixRow {
 	const (
@@ -1395,22 +1397,22 @@ func permissionMatrix() []matrixRow {
 		section = `{"actions":{"users":{"v-{p}":["READ"]}},"targets":{"perm-local":{}}}`
 	)
 	return []matrixRow{
-		at("GET "+permV1, "", permissionManagers, 200),
+		at("GET "+permV1, "", administrators, 200),
 		row(
 			"GET "+permV1+"/{permissionTargetName}",
 			permV1+"/Anything",
 			"",
-			permissionManagers,
+			administrators,
 			200,
 		),
 		row(
 			"PUT "+permV1+"/{permissionTargetName}", permV1+"/np-{p}",
 			`{"repositories":["perm-local"],"principals":{"users":{"v-{p}":["r"]}}}`,
-			permissionManagers, 200,
+			administrators, 200,
 		),
 		row(
 			"DELETE "+permV1+"/{permissionTargetName}", permV1+"/perm-{p}",
-			"", permissionManagers, 200,
+			"", administrators, 200,
 		),
 
 		at("GET "+permV2, "", signedIn, 200),
@@ -1420,73 +1422,75 @@ func permissionMatrix() []matrixRow {
 			"GET "+permV2+"/{permissionTargetName}",
 			permV2+"/Anything",
 			"",
-			permissionManagers,
+			administrators,
 			200,
 		),
 		row(
 			"HEAD "+permV2+"/{permissionTargetName}",
 			permV2+"/Anything",
 			"",
-			permissionManagers,
+			administrators,
 			200,
 		),
 		row(
 			"POST "+permV2+"/{permissionTargetName}", permV2+"/np-{p}",
-			v2Body, permissionManagers, 201,
+			v2Body, administrators, 201,
 		),
 		row(
-			"PUT "+permV2+"/{permissionTargetName}", permV2+"/perm-{p}", v2Body, permissionManagers,
+			"PUT "+permV2+"/{permissionTargetName}", permV2+"/perm-{p}", v2Body, administrators,
 			200,
 		),
-		// A caller granting itself: an administrator or a holder of the
-		// Manage Resources role may change its own entry, which a holder of
-		// MANAGE may not (decision 0006).
+		// A caller granting itself: an administrator may change its own
+		// entry, which a holder of MANAGE may not (decision 0006).
 		row(
 			"PUT "+permV2+"/{permissionTargetName}", permV2+"/perm-{p}", v2Self,
-			namesSelf(permissionManagers), 200,
+			namesSelf(administrators), 200,
 		),
 		row(
 			"DELETE "+permV2+"/{permissionTargetName}", permV2+"/perm-{p}",
-			"", permissionManagers, 200,
+			"", administrators, 200,
 		),
 
-		at("GET "+permAcc, "", permissionManagers, 200),
-		at("POST "+permAcc, access, permissionManagers, 201),
-		row("GET "+permAcc+"/{permissionName}", permAcc+"/Anything", "", permissionManagers, 200),
+		at("GET "+permAcc, "", administrators, 200),
+		at("POST "+permAcc, access, administrators, 201),
+		row("GET "+permAcc+"/{permissionName}", permAcc+"/Anything", "", administrators, 200),
 		row(
 			"DELETE "+permAcc+"/{permissionName}",
 			permAcc+"/perm-{p}",
 			"",
-			permissionManagers,
+			administrators,
 			204,
 		),
 		row(
 			"GET "+permAcc+"/{permissionName}/{resourceType}", permAcc+"/Anything/artifact", "",
-			permissionManagers, 200,
+			administrators, 200,
 		),
 		row(
 			"PUT "+permAcc+"/{permissionName}/{resourceType}", permAcc+"/perm-{p}/artifact",
-			section, permissionManagers, 200,
+			section, administrators, 200,
 		),
 		row(
 			"PATCH "+permAcc+"/{permissionName}/{resourceType}", permAcc+"/perm-{p}/artifact",
-			section, permissionManagers, 200,
+			section, administrators, 200,
 		),
 		row(
 			"DELETE "+permAcc+"/{permissionName}/{resourceType}", permAcc+"/perm-{p}/artifact", "",
-			permissionManagers, 204,
+			administrators, 204,
 		),
 	}
 }
 
-// refreshableMinter: accessMinter, for a refreshable token. A transient
-// user's token mints one only when it is refreshable itself, which no
-// principal's is, since each refresh would outlast the identity (#456).
-func refreshableMinter(p matrixPrincipal) int {
-	if s := accessMinter(p); s != 0 || p.identity != kernel.IdentityTransient || p.admin {
-		return s
+// forItself is r for a request for a token acting as its caller, which a
+// caller that is no stored user is refused before its scope is read, an
+// administrator by scope included: the token would name a user that does
+// not exist.
+func forItself(r rule) rule {
+	return func(p matrixPrincipal) int {
+		if p.identity == kernel.IdentityTransient && !p.registry {
+			return http.StatusBadRequest
+		}
+		return r(p)
 	}
-	return http.StatusForbidden
 }
 
 // tokenMatrix covers access tokens. The fixture seeded t-{p}, a token record
@@ -1498,8 +1502,8 @@ func tokenMatrix() []matrixRow {
 		legacy = "/artifactory/api/security/token"
 	)
 	return []matrixRow{
-		at("POST "+tokens, `{}`, accessMinter, 200),
-		at("POST "+tokens, `{"refreshable":true}`, refreshableMinter, 200),
+		at("POST "+tokens, `{}`, forItself(accessMinter), 200),
+		at("POST "+tokens, `{"refreshable":true}`, forItself(accessMinter), 200),
 		at("GET "+tokens, "", signedIn, 200),
 		at("DELETE "+tokens+"/revoke", `{"token":"{token}"}`, administrators, 200),
 		row("GET "+tokens+"/{tokenId}", tokens+"/t-{p}", "", signedIn, 200),
@@ -1511,7 +1515,7 @@ func tokenMatrix() []matrixRow {
 		// The legacy list and revoke are admin only, even for the caller's
 		// own token (#382).
 		at("GET "+legacy, "", administrators, 200),
-		at("POST "+legacy, "form:username={u}", wholeIdentity, 200),
+		at("POST "+legacy, "form:username={u}", forItself(wholeIdentity), 200),
 		at("POST "+legacy+"/revoke", "form:token_id=t-{p}", administrators, 200),
 		at("POST "+legacy+"/revoke", "form:token_id=o-{p}", administrators, 200),
 		at("GET /artifactory/api/security/encryptedPassword", "", passwordLogin, 200),
@@ -1556,7 +1560,8 @@ func securityMatrix() []matrixRow {
 		at("GET "+secExpiry, "", administrators, 200),
 		at("GET "+secConfig, "", administrators, 200),
 		at("GET "+oauthPath, "", administrators, 200),
-		at("PUT "+secExpiry, `{"enabled":"false","passwordMaxAge":"30"}`, administrators, 200),
+		// On, as the expiry rows below need.
+		at("PUT "+secExpiry, `{"enabled":"true","passwordMaxAge":"30"}`, administrators, 200),
 		at("POST "+secExpire, `["v-{p}"]`, administrators, 200),
 		row("POST "+secUnexpire+"{userName}", secUnexpire+"v-{p}", "", administrators, 200),
 		row(
@@ -1943,6 +1948,9 @@ func newMatrixFixture(t *testing.T) *matrixFixture {
 		db.Settings().
 			Put(ctx, settings.SettingFolderDownload, artmodel.FolderDownloadSettings{Enabled: true}),
 	)
+	// The legacy expiry operations answer only while the policy is on.
+	must(db.Settings().Put(ctx, settings.SettingPasswordExpirationPolicy,
+		map[string]any{"enabled": true, "max_age_days": 30}))
 	idp := oidc.Service{Store: db}
 	for _, p := range names {
 		name, issuer, mapping, user, scope := "pv-"+p, "https://ci.example", "m-"+p, "ci",

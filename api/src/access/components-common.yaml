@@ -32,6 +32,11 @@ components:
               message:
                 type: string
                 description: Required within this object. Human readable explanation.
+              detail:
+                type: string
+                description: >-
+                  Optional within this object. More about the error, which the refusal of a token sent as the Basic
+                  password carries.
     ServiceTrustMessage:
       type: object
       description: >-

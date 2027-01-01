@@ -606,7 +606,7 @@ func (w *world) nativeTerraformLogin() error {
 	if err := w.backendRequest(
 		"POST",
 		"/access/api/v2/permissions",
-		`{"name":"native-state","resources":{"artifact":{"actions":{"users":{"native-user":["READ","WRITE","DELETE"]}},"targets":{"native-state":{"include_patterns":["**"]}}}}}`,
+		`{"name":"native-state","resources":{"artifact":{"actions":{"users":{"native-user":["READ","WRITE","ANNOTATE","DELETE"]}},"targets":{"native-state":{"include_patterns":["**"]}}}}}`,
 		201,
 	); err != nil {
 		return err
