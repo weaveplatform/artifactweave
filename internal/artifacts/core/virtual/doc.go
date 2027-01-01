@@ -40,9 +40,12 @@
 //     searches and the folder index that judge a member by the route that
 //     reached it.
 //   - traversal.go: traverse, the single recursive member-graph walk behind
-//     Members and Walk. Members supplies global deduplication and nested
+//     Members, Walk and ReadGraph. Members supplies global deduplication and nested
 //     translation/pattern gates; Walk supplies pre-read chain-cycle checks
-//     and route callbacks. Neither policy owns another recursive edge loop.
+//     and route callbacks. No policy owns another recursive edge loop.
+//   - graph.go: Graph, a virtual repository's whole graph with each
+//     configuration read once, which decides for many paths which members
+//     Members would find, for the storage API's file list.
 //   - resolve.go: Resolution and Denial, what a download's walk over the
 //     members found and the first member that refused the caller Read
 //     (R3), and Answer, the item route's 404, 403 or 401 for a walk that
@@ -142,6 +145,9 @@
 // P13 owns cross-peer federation and P35 multi-node cache coordination.
 //
 // # Testing
+//
+// graph_test.go counts the reads of a graph with a million routes and
+// compares Graph.Serves with Members.
 //
 // resolve_test.go is an external test package (virtual_test) over Configs:
 // a table of every Order over the six groups, priority, nesting, diamonds,

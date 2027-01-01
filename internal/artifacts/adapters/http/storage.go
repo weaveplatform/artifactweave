@@ -227,6 +227,9 @@ type storageView struct {
 	repo     repo.Config
 	isCached bool
 	acc      itemkit.Access
+	// members holds a virtual repository's members when the view has read
+	// them already; nil reads them from st.
+	members virtual.Repos
 }
 
 // uri is the storage API URL of p (a full path, "" for the root) under the
@@ -477,9 +480,13 @@ func (v storageView) trees(ctx context.Context) ([]itemkit.Found, error) {
 			{Repo: v.repo, Item: model.Item{RepoKey: v.repo.Key, Cached: cached}},
 		}, nil
 	}
+	rs := v.members
+	if rs == nil {
+		rs = v.st.Repos()
+	}
 	members, err := virtual.Members(
 		ctx,
-		v.st.Repos(),
+		rs,
 		v.repo,
 		virtual.Options{Order: virtual.Stored},
 	)
@@ -1061,14 +1068,21 @@ func (v storageView) list(
 	if err != nil {
 		return nil, err
 	}
+	// A virtual repository's members are read once, for the trees and for
+	// every file's patterns: nested ones can be reached by many routes.
+	var graph *virtual.Graph
+	if v.repo.Class == repo.Virtual {
+		if graph, err = virtual.ReadGraph(ctx, v.st.Repos(), v.repo); err != nil {
+			return nil, fmt.Errorf("members of %s: %w", v.repo.Key, err)
+		}
+		v.members = graph
+	}
 	folder := f.Item.FullPath()
 	walk, err := v.mergedWalk(ctx, folder, l.isDeep)
 	if err != nil {
 		return nil, err
 	}
-	if err := v.listServed(ctx, walk); err != nil {
-		return nil, err
-	}
+	keepServed(walk, graph)
 	walk.self, walk.root = f.Item, l.shouldIncludeRootPath
 	// A constant document, which always splits.
 	env, _ := httpkit.EnvelopeOf(map[string]any{
@@ -1117,48 +1131,18 @@ func (v storageView) mergedWalk(
 	return walk, nil
 }
 
-// listServed keeps walk to the files a download serves: those the tree's own
-// patterns accept and, for a virtual repository, that a route to the member
-// accepts at every virtual repository on it, and none of a blacked-out
-// member. A member can be reached through several nested virtual
-// repositories, and one that rejects a path does not hide it from another,
-// as virtual.Members finds the member through either for a download.
-func (v storageView) listServed(ctx context.Context, walk *fileListWalk) error {
-	routes := map[string][][]repo.RepoPatterns{}
-	if v.repo.Class == repo.Virtual {
-		err := virtual.Walk(ctx, v.st.Repos(), v.repo,
-			func(chain []repo.Config, m repo.Config) error {
-				if m.Class == repo.Virtual {
-					return nil
-				}
-				route := make([]repo.RepoPatterns, len(chain))
-				for n, c := range chain {
-					route[n] = repo.PatternsOf(c)
-				}
-				routes[m.Key] = append(routes[m.Key], route)
-				return nil
-			})
-		if err != nil {
-			return fmt.Errorf("routes to the members of %s: %w", v.repo.Key, err)
-		}
-	}
+// keepServed keeps walk to the files a download serves: those the tree's own
+// patterns accept and, for a virtual repository, whose members graph holds,
+// that it looks for in the member, and none of a blacked-out member.
+func keepServed(walk *fileListWalk, graph *virtual.Graph) {
 	for _, t := range walk.trees {
 		own := repo.PatternsOf(t.t.Repo)
 		isBlackedOut := generic.CheckBlackedOut(t.t.Repo, "") != nil
-		reached := routes[t.t.Repo.Key]
 		t.serves = func(path string) bool {
-			if isBlackedOut || !own.AcceptsRequest(path, false) {
-				return false
-			}
-			return v.repo.Class != repo.Virtual ||
-				slices.ContainsFunc(reached, func(route []repo.RepoPatterns) bool {
-					return !slices.ContainsFunc(route, func(p repo.RepoPatterns) bool {
-						return !p.AcceptsRequest(path, false)
-					})
-				})
+			return !isBlackedOut && own.AcceptsRequest(path, false) &&
+				(graph == nil || graph.Serves(t.t.Repo.Key, path))
 		}
 	}
-	return nil
 }
 
 // fileListEntry is an entry a file list's walk yields: an item below the
