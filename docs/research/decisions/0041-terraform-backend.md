@@ -82,7 +82,7 @@ organisation names; `<ws>` is the workspace folder, `workspaces/<name>`.
 | `GET organizations/<repo>/workspaces/<name>` | Read on `<ws>` | 200; 404 |
 | `DELETE organizations/<repo>/workspaces/<name>` | Delete on `<ws>` | 204; 404; 409 while another user holds the lock |
 | `GET workspaces/<id>`, `DELETE workspaces/<id>` | as the two rows above | as above; served for API callers, Terraform does not call them |
-| `POST workspaces/<id>/actions/lock` | Read, Deploy and Annotate on `<ws>/workspace.json` | 200 the workspace, `locked` true; 409 when locked; 404 `Not Found` without the permissions |
+| `POST workspaces/<id>/actions/lock` | Read, Deploy and Annotate on `<ws>/workspace.json` | 200 the workspace, `locked` true; 409 when locked; 404 `Not Found` without the permissions, as for a workspace that does not exist |
 | `POST workspaces/<id>/actions/unlock` | as lock | 200; 409 when unlocked; 409 when another user holds the lock; 404 as lock |
 | `POST workspaces/<id>/actions/force-unlock` | as lock | 200; 409 when unlocked, where JFrog answers 200; 404 as lock |
 | `GET workspaces/<id>/current-state-version` | Read on `<ws>` | 200 the state version; 404 when there is no state |
@@ -215,6 +215,12 @@ state version answers 404.
   again on the next state write to the repository, which asks for it afresh, and states
   already plain are skipped, so a rerun redoes nothing. No source says what 7.x does here
   **[I]**; the product owner chose this rule (2026-12-17).
+- **States written meanwhile.** A state write moves the current state to its time-stamped
+  name, which a run that listed the states before it does not know. Each run therefore lists
+  them again until a pass finds nothing to change, and fails, for the queue to try again,
+  when five passes were not enough; the reseal of a key rotation does the same. A write
+  whose upload began before `encryptStates` changed stores the state in the old form, and
+  queues the conversion again in its own transaction.
 - **Turning it on encrypts the stored states**, as captured on JFrog 7.184.0. The update
   queues `terraformbackend.encrypt`, which works as the decryption does with the two forms
   exchanged: one state per transaction, a state that fails stays plain and readable and is
@@ -237,17 +243,17 @@ state version answers 404.
   needs `-lock=false`. `lock` answers 409 when the workspace is locked, by anyone.
 - `unlock` releases the caller's own lock. Another user's lock answers 409 naming the holder.
 - `force-unlock` releases any lock and needs no Delete.
-- A state write under another user's lock answers 409. JFrog 7.184.0 accepts it from any user
-  with the three permissions; artifactweave keeps the refusal, because the lock exists to stop
-  two writers from losing each other's state ([DV-227](../../implementation/deviations.md)).
+- A state write under another user's lock answers 409. JFrog 7.184.0 lets other writers change
+  a locked state; artifactweave keeps the refusal, because the lock exists to stop two writers
+  from losing each other's state ([DV-227](../../implementation/deviations.md)).
 - A second `plan` while the workspace is locked gets 409, and Terraform prints "Error
   acquiring the state lock ... workspace already locked (lock ID: "<repo>/<ws>")" with its
   own lock information (research 32 section 1.7). The holder shows as `locked.by` in the
   item's properties and in the 409's detail.
 - The properties API refuses to set or delete `locked.by` and `locked.at` in a
   `terraformbackend` repository, with 400, so the lock has one writer; `force-unlock` is the
-  way to clear it. JFrog 7.184.0 lets Annotate remove `locked.by`, after which any user can
-  release the lock with a plain `unlock`; artifactweave keeps the refusal (DV-227).
+  way to clear it. JFrog 7.184.0 lets other writers change them; artifactweave keeps the
+  refusal (DV-227).
 - Deleting a workspace that another user has locked answers 409.
 
 **`terraform login`.** With native login enabled and a valid configured origin, discovery advertises `login.v1` for the authorization-code flow with PKCE ([decision 0019](0019-human-authentication-tiers.md#native-approval-contract-262)). When the discovery document has `tfe.v2` and no

@@ -176,7 +176,9 @@ func (h handler) error(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, terraformstate.ErrWorkspaceChanged):
 		err = forbidden
 	case errors.Is(err, kernel.ErrNotFound):
-		err = apierror.New(404, err.Error())
+		// One body for all: changeable answers a caller without rights as
+		// if the workspace were missing.
+		err = apierror.New(404, "Not Found")
 	case errors.Is(err, terraformstate.ErrTaken),
 		errors.Is(err, terraformstate.ErrInvalidName),
 		errors.As(err, &invalid):
@@ -259,7 +261,8 @@ func (h handler) repository(r *http.Request) (repo.Config, error) {
 
 // changeable resolves the workspace a lock change or a state write names,
 // for a caller with terraformstate.ChangeActions on the file at names. Any
-// other caller gets JFrog 7.184.0's 404 rather than a 403.
+// other caller gets JFrog 7.184.0's 404 rather than a 403: the answer to a
+// workspace that does not exist.
 func (h handler) changeable(
 	r *http.Request,
 	at func(string) string,
@@ -269,7 +272,7 @@ func (h handler) changeable(
 		return c, ws, fmt.Errorf("terraformbackend: workspace: %w", err)
 	}
 	if !can(r, c, at(ws.Name), terraformstate.ChangeActions, false) {
-		return c, ws, apierror.New(http.StatusNotFound, "Not Found")
+		return c, ws, terraformstate.ErrNoWorkspace
 	}
 	return c, ws, nil
 }

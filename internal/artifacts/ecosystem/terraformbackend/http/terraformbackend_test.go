@@ -333,11 +333,19 @@ func TestAccChangesNeedReadDeployAndAnnotate(t *testing.T) {
 	f := newFixture(t)
 	f.create("app")
 	ws := Prefix + "/workspaces/states__app"
+	// A missing workspace's answer, also to an administrator, is the one a
+	// caller without rights gets for one that exists.
+	missing := f.do("POST", Prefix+"/workspaces/states__none/actions/lock", "admin", "")
+	expect(t, missing, 404)
+	if !strings.Contains(missing.Body.String(), `"detail":"Not Found"`) ||
+		strings.Contains(missing.Body.String(), "terraformstate") {
+		t.Fatal(missing.Body)
+	}
 	refused := func(w *httptest.ResponseRecorder, status int) {
 		t.Helper()
 		expect(t, w, status)
-		if status == 404 && !strings.Contains(w.Body.String(), `"detail":"Not Found"`) {
-			t.Error(w.Body)
+		if status == 404 && w.Body.String() != missing.Body.String() {
+			t.Errorf("%s, want %s", w.Body, missing.Body)
 		}
 	}
 	locked := func(want bool) {
@@ -350,6 +358,8 @@ func TestAccChangesNeedReadDeployAndAnnotate(t *testing.T) {
 		refused(f.do("POST", Prefix+"/organizations/states/workspaces", user,
 			`{"data":{"type":"workspaces","attributes":{"name":"new"}}}`), 403)
 		refused(f.do("POST", ws+"/actions/lock", user, ""), 404)
+		refused(f.do("POST", Prefix+"/workspaces/states__none/actions/lock", user, ""), 404)
+		refused(f.do("POST", Prefix+"/workspaces/none__none/actions/lock", user, ""), 404)
 		refused(f.do("POST", ws+"/state-versions", user, stateCreate(stateBody(1), 1, true)), 404)
 		refused(f.do("POST", ws+"/state-versions", user, stateCreate(stateBody(1), 1, false)), 404)
 		locked(false)

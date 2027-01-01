@@ -189,8 +189,10 @@ func (s *Service) NewState(ctx context.Context, c repo.Config, name, by string) 
 // to its timestamped name, the new one becomes state.latest.json, and the
 // format's hooks index both. The state is sealed under the master key
 // while c's encryptStates is on (or unset, which means on); otherwise it
-// is stored as it is. The new state file carries tfbe.PropCreator, w.By,
-// and tfbe.PropCreated, its version's milliseconds.
+// is stored as it is. When the setting changed since c was read, the write
+// queues the conversion again, since the one the change queued may be over.
+// The new state file carries tfbe.PropCreator, w.By, and tfbe.PropCreated,
+// its version's milliseconds.
 //
 // The state must be a Terraform state whose MD5 and serial are the
 // declared ones, or an *InvalidStateError. Another user's lock refuses it
@@ -314,22 +316,35 @@ func created(by string, ms int64) model.Properties {
 	return props
 }
 
-// reviveConversion asks again for c's encryption or decryption
-// (tfbe.KindEncrypt, tfbe.KindDecrypt), whichever its encryptStates calls
-// for, when the queue parked it after its retries ran out, so a write to
-// the repository gives the states left as they were another run.
+// reviveConversion asks again for the encryption or decryption of c's
+// repository (tfbe.KindEncrypt, tfbe.KindDecrypt), whichever its
+// encryptStates calls for now:
+//   - when the queue parked it after its retries ran out, so a write to the
+//     repository gives the states left as they were another run;
+//   - when the write, whose transaction this is, stores a state in the form
+//     c asked for and the setting has changed since.
+//
+// A plain read is enough to see the setting: the transaction already holds
+// the storage accounting guard, for which a change of the repository waits,
+// and a lock on the repository's row would be taken out of order here.
 func (s *Service) reviveConversion(ctx context.Context, c repo.Config) error {
+	cur, err := s.store().Repos().Get(ctx, c.Key)
+	if err != nil {
+		return fmt.Errorf("terraformstate: repository %s: %w", c.Key, err)
+	}
 	kind := tfbe.KindDecrypt
-	if tfbe.Encrypts(c) {
+	if tfbe.Encrypts(cur) {
 		kind = tfbe.KindEncrypt
 	}
 	q := s.store().WorkQueue()
-	it, err := q.Get(ctx, kind, c.Key)
-	switch {
-	case errors.Is(err, kernel.ErrNotFound) || err == nil && it.State != work.WorkParked:
-		return nil
-	case err != nil:
-		return fmt.Errorf("terraformstate: %s of %s: %w", kind, c.Key, err)
+	if tfbe.Encrypts(cur) == tfbe.Encrypts(c) {
+		it, err := q.Get(ctx, kind, c.Key)
+		switch {
+		case errors.Is(err, kernel.ErrNotFound) || err == nil && it.State != work.WorkParked:
+			return nil
+		case err != nil:
+			return fmt.Errorf("terraformstate: %s of %s: %w", kind, c.Key, err)
+		}
 	}
 	if err := q.Enqueue(ctx, kind, c.Key, nil, s.now()); err != nil {
 		return fmt.Errorf("terraformstate: queue %s of %s: %w", kind, c.Key, err)

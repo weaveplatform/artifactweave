@@ -135,6 +135,39 @@ func (s *Service) Encrypt(ctx context.Context, c repo.Config) (EncryptReport, er
 	return EncryptReport{Encrypted: n, Failed: failed}, err
 }
 
+// maxPasses bounds how often one run lists a repository's states again
+// (settle).
+const maxPasses = 5
+
+// errBusy is a repository whose states changed during every pass of a run.
+var errBusy = errors.New("terraformstate: the states changed during every pass")
+
+// settle runs pass, which lists a repository's states and changes them, until
+// a pass finds nothing left to do. A state write moves the current state to a
+// name that the listing before it does not hold, so one pass may miss it and
+// report success. errBusy when maxPasses were not enough.
+func settle(pass func() (moved bool, err error)) error {
+	for range maxPasses {
+		if moved, err := pass(); err != nil || !moved {
+			return err
+		}
+	}
+	return errBusy
+}
+
+// listed returns the items that hold c's states now.
+func (s *Service) listed(ctx context.Context, c repo.Config) ([]aql.Hit, error) {
+	hits, err := s.store().Items().Search(ctx, &aql.Query{Criteria: aql.And{
+		aql.RepoSet{Refs: []aql.RepoRef{{Key: c.Key}}},
+		&aql.FieldCriterion{Field: aql.FieldType, Op: aql.OpEq, Text: "file"},
+		&aql.FieldCriterion{Field: aql.FieldPath, Op: aql.OpMatch, Text: tfbe.Root + "/*"},
+	}}, aql.Options{})
+	if err != nil {
+		return nil, fmt.Errorf("terraformstate: states of %s: %w", c.Key, err)
+	}
+	return hits, nil
+}
+
 // convert stores every state of c sealed, or plain, and returns how many it
 // changed and those it could not.
 func (s *Service) convert(ctx context.Context, c repo.Config, sealed bool) (int, []string, error) {
@@ -142,14 +175,8 @@ func (s *Service) convert(ctx context.Context, c repo.Config, sealed bool) (int,
 		changed int
 		failed  []string
 	)
-	hits, err := s.store().Items().Search(ctx, &aql.Query{Criteria: aql.And{
-		aql.RepoSet{Refs: []aql.RepoRef{{Key: c.Key}}},
-		&aql.FieldCriterion{Field: aql.FieldType, Op: aql.OpEq, Text: "file"},
-		&aql.FieldCriterion{Field: aql.FieldPath, Op: aql.OpMatch, Text: tfbe.Root + "/*"},
-	}}, aql.Options{})
-	if err != nil {
-		return 0, nil, fmt.Errorf("terraformstate: states of %s: %w", c.Key, err)
-	}
+	// A state that failed is not tried again in this run: the queue does that.
+	gaveUp := map[string]bool{}
 	still := func(ctx context.Context) (bool, error) {
 		cur, err := s.store().Repos().Get(ctx, c.Key)
 		if err != nil {
@@ -157,34 +184,48 @@ func (s *Service) convert(ctx context.Context, c repo.Config, sealed bool) (int,
 		}
 		return tfbe.Encrypts(cur) == sealed, nil
 	}
-	for _, h := range hits {
-		f, ok := tfbe.FileOf(h.Item)
-		if !ok {
-			continue
-		}
-		if ok, err := still(ctx); err != nil || !ok {
-			return changed, failed, err
-		}
-		done, err := s.convertOne(ctx, c, f.Workspace, h.Item, sealed, still)
+	err := settle(func() (bool, error) {
+		hits, err := s.listed(ctx, c)
 		if err != nil {
-			message := "terraform state left sealed after encryptStates was turned off"
-			if sealed {
-				message = "terraform state left plain after encryptStates was turned on"
+			return false, err
+		}
+		moved := false
+		for _, h := range hits {
+			f, ok := tfbe.FileOf(h.Item)
+			known := h.Item.FullPath() + " " + h.Item.Actual.SHA256
+			if !ok || gaveUp[known] {
+				continue
 			}
-			s.log().WarnContext(ctx, message,
-				"repository", c.Key, "path", h.Item.FullPath(), "error", err)
-			failed = append(failed, c.Key+"/"+h.Item.FullPath()+": "+err.Error())
-			continue
+			if ok, err := still(ctx); err != nil || !ok {
+				return false, err
+			}
+			did, err := s.convertOne(ctx, c, f.Workspace, h.Item, sealed, still)
+			if err != nil {
+				message := "terraform state left sealed after encryptStates was turned off"
+				if sealed {
+					message = "terraform state left plain after encryptStates was turned on"
+				}
+				s.log().WarnContext(ctx, message,
+					"repository", c.Key, "path", h.Item.FullPath(), "error", err)
+				gaveUp[known] = true
+				failed = append(failed, c.Key+"/"+h.Item.FullPath()+": "+err.Error())
+				continue
+			}
+			if did == replaced {
+				changed++
+			}
+			moved = moved || did != untouched
 		}
-		if done {
-			changed++
-		}
+		return moved, nil
+	})
+	if errors.Is(err, errBusy) {
+		return changed, append(failed, c.Key+": "+err.Error()), nil
 	}
-	return changed, failed, nil
+	return changed, failed, err
 }
 
 // convertOne stores it, a state of workspace ws, sealed or plain unless it
-// is so already, and reports whether it did.
+// is so already, and reports what it did.
 func (s *Service) convertOne(
 	ctx context.Context,
 	c repo.Config,
@@ -192,13 +233,13 @@ func (s *Service) convertOne(
 	it model.Item,
 	sealed bool,
 	still func(context.Context) (bool, error),
-) (bool, error) {
+) (replacement, error) {
 	stored, err := tfbe.ReadStored(ctx, s.Items.Blobs, it.Actual.SHA256)
 	if err != nil {
-		return false, err //nolint:wrapcheck // the format names it
+		return untouched, err //nolint:wrapcheck // the format names it
 	}
 	if crypt.IsSealed(stored) == sealed {
-		return false, nil
+		return untouched, nil
 	}
 	turn := tfbe.Open
 	if sealed {
@@ -206,7 +247,7 @@ func (s *Service) convertOne(
 	}
 	content, err := turn(s.Keys, c.Key, ws, stored)
 	if err != nil {
-		return false, err //nolint:wrapcheck // the format names it
+		return untouched, err //nolint:wrapcheck // the format names it
 	}
 	return s.replace(ctx, c, ws, it, content, still)
 }
