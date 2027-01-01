@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
@@ -294,7 +293,7 @@ func (h handler) search(w http.ResponseWriter, r *http.Request) {
 	}
 	u := urlsOf(r, hv)
 	answer := searchAnswer{Data: []searchResult{}}
-	if len(q.terms) == 0 && q.packageType == "" && h.k.CanAll(r, "", api.ActionRead) {
+	if len(q.terms) == 0 && q.packageType == "" && h.seesAll(r) {
 		total, err := h.pageAll(r, "", f, at, func(p pkg) error {
 			res, err := h.result(r, u, p)
 			if err == nil {
@@ -430,7 +429,7 @@ func (h handler) autocomplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	prefix := strings.ToLower(params.Get("q"))
-	if h.k.CanAll(r, "", api.ActionRead) {
+	if h.seesAll(r) {
 		total, err := h.pageAll(r, prefix, f, at, func(p pkg) error {
 			answer.Data = append(answer.Data, p.newest().meta.ID)
 			return nil

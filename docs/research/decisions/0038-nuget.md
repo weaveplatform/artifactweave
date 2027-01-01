@@ -747,7 +747,9 @@ Read precedes policy. Virtual and nested patterns filter contributions before
 paging; each member retains its own read/source policy. Unreadable, blacked-out,
 offline and pattern-rejected members are hidden with a final `404` when no
 readable holder remains. Existing direct local/remote responses retain their
-metadata policy. NUG-03 below adds symbols and writes; the remaining deferred
+metadata policy, except that a local repository leaves a version whose `.nupkg`
+its patterns reject out of every answer, as captured on JFrog 7.184.0 (decision
+0032, R3). NUG-03 below adds symbols and writes; the remaining deferred
 operations retain the original virtual `501` before parsing/body admission.
 V2 reads are implemented by NUG-02 below.
 The common forced-auth challenge still runs first.

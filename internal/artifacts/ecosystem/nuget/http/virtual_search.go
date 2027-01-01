@@ -82,7 +82,7 @@ func (h handler) localSearch(r, render *http.Request, autocomplete bool, budget 
 	// pageAll avoids scanning a whole unfiltered catalog. Policy filtering needs
 	// additional candidate windows, but no more than budget hits are admitted.
 	var err error
-	if !autocomplete && len(match.terms) == 0 && match.packageType == "" && h.k.CanAll(r, "", api.ActionRead) || autocomplete && !q.Has("id") && h.k.CanAll(r, "", api.ActionRead) {
+	if !autocomplete && len(match.terms) == 0 && match.packageType == "" && h.seesAll(r) || autocomplete && !q.Has("id") && h.seesAll(r) {
 		prefix := ""
 		if autocomplete {
 			prefix = s.prefix

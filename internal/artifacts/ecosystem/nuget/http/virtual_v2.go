@@ -105,7 +105,7 @@ type localV2Cursor struct {
 }
 
 func (h handler) localV2Cursor(r *http.Request, q v2Query) (nugetfmt.FeedCursor[v2Owner], error) {
-	c := &localV2Cursor{h: h, r: r, q: q, whole: h.k.CanAll(r, "", api.ActionRead), versions: q.selects != v2SelectsLatest && q.selects != v2SelectsAbsoluteLatest}
+	c := &localV2Cursor{h: h, r: r, q: q, whole: h.seesAll(r), versions: q.selects != v2SelectsLatest && q.selects != v2SelectsAbsoluteLatest}
 	if c.whole && q.id == "" {
 		var err error
 		if c.versions {

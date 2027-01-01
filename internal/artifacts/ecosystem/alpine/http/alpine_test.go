@@ -283,11 +283,11 @@ func TestAccAlpineIndexNeedsReadPermissionOnEveryListedPackage(t *testing.T) {
 	}
 }
 
-// TestAccAlpineIndexKeepsAPackageThePatternsReject: a local or remote index
-// is served as it is, listing a package whose file the repository's
-// patterns reject, as 7.x keeps such a package in its indexes
-// (RTFACT-30830, RTFACT-30656); only that file's GET answers the policy's
-// 404, with the path (#1630).
+// TestAccAlpineIndexKeepsAPackageThePatternsReject: a stored local index or
+// a remote's is served as it is, whatever the repository's patterns say of
+// the packages it lists: the index's rebuild leaves them out of a local one
+// (test/server/artifacts). The file's GET answers the policy's 404, with
+// the path (#1630).
 func TestAccAlpineIndexKeepsAPackageThePatternsReject(t *testing.T) {
 	index := apkIndex(t, "hello", "world")
 	w := newItemWorld(t, withSource(upstream(map[string]func() (source.Result, error){

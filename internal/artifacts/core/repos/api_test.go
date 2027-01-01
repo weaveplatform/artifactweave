@@ -488,13 +488,23 @@ func TestUnitRepositoriesOwesReindex(t *testing.T) {
 			PrimaryKeyPairRef: primary, SecondaryKeyPairRef: secondary,
 		}
 	}
+	alpine := func(class repo.Class, include, exclude *string) repo.Config {
+		return repo.Config{
+			Key: "a", Class: class, PackageType: repo.Alpine,
+			IncludesPattern: include, ExcludesPattern: exclude,
+		}
+	}
 	for name, tc := range map[string]struct {
 		stored, updated repo.Config
 		want            bool
 	}{
-		"type given": {untyped, typed, true},
-		"type kept":  {typed, typed, false},
-		"still none": {untyped, untyped, false},
+		"alpine exclude set":     {alpine(repo.Local, nil, nil), alpine(repo.Local, nil, new("a/**")), true},
+		"alpine include changed": {alpine(repo.Federated, nil, nil), alpine(repo.Federated, new("a/**"), nil), true},
+		"alpine patterns kept":   {alpine(repo.Local, nil, nil), alpine(repo.Local, nil, new("")), false},
+		"alpine remote":          {alpine(repo.Remote, nil, nil), alpine(repo.Remote, nil, new("a/**")), false},
+		"type given":             {untyped, typed, true},
+		"type kept":              {typed, typed, false},
+		"still none":             {untyped, untyped, false},
 		// An npm repository signs every version again when its primary
 		// pair changes (decision 0034, "Signatures").
 		"npm primary set":     {npm(repo.Local, "", ""), npm(repo.Local, "k1", ""), true},

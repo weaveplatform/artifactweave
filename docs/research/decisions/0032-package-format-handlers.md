@@ -777,6 +777,14 @@ RTFACT-19925, RTFACT-29572 and RTFACT-24940. So:
   version [I].
 - Only Maven's version tokens skip a rejected version (R14).
 
+Two formats differ, as captured on JFrog 7.184.0. A local NuGet repository leaves a version
+whose `.nupkg` the patterns reject out of its version list, registration, v2 feeds and
+searches. A federated repository is taken to answer as a local one, and a virtual one to merge
+what its local members then list [I]. A local or federated Alpine repository's index is built
+without an excluded `.apk`, and a change of its patterns owes a rebuild; a folder whose every
+package is excluded loses its index, as one whose packages are all deleted does [I]. A virtual
+Alpine repository's own patterns still hide nothing from its index, as captured.
+
 ### R4. Remote repositories and remote members
 
 - **The policy path is apart from the permission path.** A remote read checks read permission

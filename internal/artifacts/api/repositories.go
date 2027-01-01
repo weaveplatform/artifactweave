@@ -179,6 +179,8 @@ type Repositories interface {
 	// OwesReindex reports whether an update of stored to updated owes the
 	// repository a reindex (RequestReindex): one that gives a Terraform
 	// repository the terraformType it lacked, so the files stored before
-	// are indexed as that type says (decision 0040).
+	// are indexed as that type says (decision 0040), or one whose stored
+	// index depends on the setting changed: an npm primary key pair, or an
+	// Alpine repository's patterns.
 	OwesReindex(stored, updated repo.Config) bool
 }

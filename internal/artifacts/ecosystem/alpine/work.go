@@ -20,7 +20,9 @@ const maxIndexEntries = 100000
 
 // Work derives every current architecture index from the stored packages.
 // A single repository work key coalesces bursts of writes and restores, and
-// a rerun reads the committed tree afresh.
+// a rerun reads the committed tree afresh. A package the repository's
+// patterns reject is left out, as captured on JFrog 7.184.0; a change of
+// the patterns owes a reindex, which queues this (repos.OwesReindex).
 func (Handler) Work(ctx context.Context, env format.Env, work work.WorkItem) error {
 	if work.Kind != KindIndex {
 		return nil
@@ -38,6 +40,7 @@ func (Handler) Work(ctx context.Context, env format.Env, work work.WorkItem) err
 	if err != nil {
 		return err
 	}
+	patterns := repo.PatternsOf(c)
 	byFolder := map[string][]Package{}
 	oldIndexes := map[string]bool{}
 	count := 0
@@ -47,7 +50,7 @@ func (Handler) Work(ctx context.Context, env format.Env, work work.WorkItem) err
 			oldIndexes[p] = true
 			continue
 		}
-		if !strings.HasSuffix(p, ".apk") {
+		if !strings.HasSuffix(p, ".apk") || !patterns.Accepts(p, false) {
 			continue
 		}
 		pkg, err := packageFor(ctx, env, it)

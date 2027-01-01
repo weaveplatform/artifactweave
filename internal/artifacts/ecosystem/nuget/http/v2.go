@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
@@ -238,7 +237,7 @@ func (h handler) v2Feed(w http.ResponseWriter, r *http.Request, endpoint string,
 		total   int
 	)
 	if endpoint != "FindPackagesById()" && len(q.match.terms) == 0 &&
-		q.selects != v2SelectsOther && h.k.CanAll(r, "", api.ActionRead) {
+		q.selects != v2SelectsOther && h.seesAll(r) {
 		entries, total, err = h.v2Stored(r, q, count)
 	} else {
 		entries, total, err = h.v2Scan(r, endpoint, q, count)
