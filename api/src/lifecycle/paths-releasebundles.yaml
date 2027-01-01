@@ -1326,7 +1326,7 @@ paths:
           required: false
           schema:
             type: string
-        - description: Optional query parameter. The member to order by.
+        - description: Optional query parameter. The member to order by. `release_bundle_name` is documented and answers 400, as on a 7.x server.
           in: query
           name: order_by
           required: false
@@ -1335,6 +1335,7 @@ paths:
             enum:
               - created
               - created_by
+              - release_bundle_name
               - release_bundle_version
               - release_bundle_semver
               - promotion_created

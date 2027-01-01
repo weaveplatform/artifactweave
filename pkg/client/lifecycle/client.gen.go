@@ -468,6 +468,7 @@ const (
 	GetBundleVersionsParamsOrderByCreated              GetBundleVersionsParamsOrderBy = "created"
 	GetBundleVersionsParamsOrderByCreatedBy            GetBundleVersionsParamsOrderBy = "created_by"
 	GetBundleVersionsParamsOrderByPromotionCreated     GetBundleVersionsParamsOrderBy = "promotion_created"
+	GetBundleVersionsParamsOrderByReleaseBundleName    GetBundleVersionsParamsOrderBy = "release_bundle_name"
 	GetBundleVersionsParamsOrderByReleaseBundleSemver  GetBundleVersionsParamsOrderBy = "release_bundle_semver"
 	GetBundleVersionsParamsOrderByReleaseBundleVersion GetBundleVersionsParamsOrderBy = "release_bundle_version"
 )
@@ -480,6 +481,8 @@ func (e GetBundleVersionsParamsOrderBy) Valid() bool {
 	case GetBundleVersionsParamsOrderByCreatedBy:
 		return true
 	case GetBundleVersionsParamsOrderByPromotionCreated:
+		return true
+	case GetBundleVersionsParamsOrderByReleaseBundleName:
 		return true
 	case GetBundleVersionsParamsOrderByReleaseBundleSemver:
 		return true
@@ -2392,7 +2395,7 @@ type GetBundleVersionsParams struct {
 	// FilterBy Optional query parameter. Keeps only versions whose version or creator starts with this value, with regard to case. A `*` at its end is accepted and adds nothing.
 	FilterBy *string `form:"filter_by,omitempty" json:"filter_by,omitempty"`
 
-	// OrderBy Optional query parameter. The member to order by.
+	// OrderBy Optional query parameter. The member to order by. `release_bundle_name` is documented and answers 400, as on a 7.x server.
 	OrderBy *GetBundleVersionsParamsOrderBy `form:"order_by,omitempty" json:"order_by,omitempty"`
 
 	// OrderAsc Optional query parameter. Whether to order ascending. Defaults to `false`.
