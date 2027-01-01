@@ -254,19 +254,16 @@ profile; registry errors and format policy refusals keep their codes and envelop
   [RTFACT-17259](https://jfrog.atlassian.net/browse/RTFACT-17259), deferred), so neither
   answers 412 **[I]** (amended 2026-11-13, #1314, #1437). A remote repository's blob, on its
   first fetch and from the cache, carries the same `ETag`, checksums and file headers.
-- **`Range`.** A blob `GET` answers `Range` with 200 and the whole blob, still with
-  `Accept-Ranges: bytes`, and `If-Range` changes nothing: 7.71.4 answered a blob `GET` with
-  `Range: bytes=0-250` so ([RTFACT-30157](https://jfrog.atlassian.net/browse/RTFACT-30157),
-  open, no fix version), and [RTFACT-30847](https://jfrog.atlassian.net/browse/RTFACT-30847)
-  (open) still asks for partial pulls. The item route on the same file applies a range, as
-  7.57.0's does ([RTFACT-17182](https://jfrog.atlassian.net/browse/RTFACT-17182)). A ranged
-  `GET` is a whole download, so it is counted and redirected as one. A manifest answers
-  `Range` the same way, and so does a remote repository's blob or manifest, stored or not
-  **[I]**: no capture shows either asked for a range (amended 2026-11-12, #1337). A `HEAD`
-  with `Range` answers 200 with the whole length, on the Docker API and the item route alike,
-  since 6.20's `RequestResponseHelper.sendHeadResponse` never reads `Range` and RFC 9110
-  section 14.2 has a server ignore it on any method but `GET` **[I]** (amended 2026-11-12,
-  #1338).
+- **`Range`.** A `GET` of a local blob, a remote blob or a local manifest answers `Range` with
+  206 and the part, or 416 with `Content-Range: bytes */<size>` past the end, and a remote
+  manifest answers 200 whole. An `If-Range` that does not name the file gets 200 whole. All of
+  it was captured on JFrog 7.184.0, and replaces the rule of 2026-11-12 (#1337) that a pull
+  ignores `Range`, which rested on 7.71.4's answer
+  ([RTFACT-30157](https://jfrog.atlassian.net/browse/RTFACT-30157)). The remote blob was
+  captured from the cache; that its first fetch answers alike is **[I]**. An `If-Range` naming
+  the blob's SHA-1 gets the part, as on the item route **[I]**. A download in parts is counted
+  once, by the part that starts at byte 0, as on the item route **[I]**. A `HEAD` with `Range`
+  answers 200 with the whole length, also captured (#1338).
 - **Uploads.** `POST .../blobs/uploads/` opens a session in `internal/platform/blob/session`
   recorded in the `uploads` store, and answers 202 with an absolute `Location` from the
   base-URL resolver, `Range: 0-0` and `Docker-Upload-UUID`. `OCI-Chunk-Min-Length` is sent

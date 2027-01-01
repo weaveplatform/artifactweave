@@ -12,23 +12,18 @@ import (
 
 // pullRequest is r as the registry serves a blob or a manifest, local or
 // remote, GET or HEAD: without the request headers 7.x's Docker API does
-// not act on (ignoredOnPull), so the answer is the plain request's, or 304
-// when If-None-Match or If-Modified-Since says the client's copy is
-// current. The copy leaves the caller's request as it was sent.
-func pullRequest(r *http.Request) *http.Request {
-	present := false
-	for _, k := range ignoredOnPull {
-		present = present || len(r.Header.Values(k)) > 0
+// not act on, so the answer is the plain request's, or 304 when
+// If-None-Match or If-Modified-Since says the client's copy is current.
+//
+// A GET keeps Range and If-Range where ranged is true: 7.184.0 answers a
+// local manifest and any blob in part, which lets a client resume a layer
+// or read one lazily, and a remote's manifest whole. A HEAD never answers
+// in part there.
+func pullRequest(r *http.Request, ranged bool) *http.Request {
+	if !ranged || r.Method == http.MethodHead {
+		r = pkgroute.WithoutHeaders(r, "Range", "If-Range")
 	}
-	if !present {
-		return r
-	}
-	out := r.WithContext(r.Context())
-	out.Header = r.Header.Clone()
-	for _, k := range ignoredOnPull {
-		out.Header.Del(k)
-	}
-	return out
+	return pkgroute.WithoutHeaders(r, ignoredOnPull...)
 }
 
 // notModified answers a pull of the stored file it, a local manifest or a
@@ -64,17 +59,7 @@ func withoutValidators(r *http.Request) *http.Request {
 	return pkgroute.WithoutHeaders(r, "If-None-Match", "If-Modified-Since")
 }
 
-// ignoredOnPull are the request headers a pull ignores.
-//
-// Range and If-Range: the answer is 200 with the whole content and still
-// Accept-Ranges: bytes. 7.71.4 answered a blob GET through
-// /artifactory/api/docker/<repo>/v2/ with Range: bytes=0-250 that way, all
-// 58 MB of it, and JFrog tracks Range on the Docker API as an open request
-// (RTFACT-30157, open; RTFACT-30847, partial pulls, open). If-Range only
-// ever narrows what Range asks for, so it goes with it. The item route on
-// the same file applies Range (RTFACT-17182's 7.57.0 comment), and still
-// does here. No source shows a manifest or a remote repository's answer to
-// Range; they are taken to be the blob's [I].
+// ignoredOnPull are the request headers every pull ignores.
 //
 // If-Match and If-Unmodified-Since: neither answers 412. 7.x answers a
 // pull's conditional request as its file download answers one: a local
@@ -93,7 +78,7 @@ func withoutValidators(r *http.Request) *http.Request {
 // Registry HTTP API asks a blob GET for caching validators, and the OCI
 // distribution specification names conditional requests only for a
 // client's push of a referrers tag.
-var ignoredOnPull = []string{"Range", "If-Range", "If-Match", "If-Unmodified-Since"}
+var ignoredOnPull = []string{"If-Match", "If-Unmodified-Since"}
 
 // setFileHeaders sets the headers 7.x sends on a blob or manifest of the
 // repository c through the Docker API to name the file:

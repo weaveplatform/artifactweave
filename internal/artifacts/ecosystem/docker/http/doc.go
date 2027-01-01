@@ -142,10 +142,11 @@
 //     and a mount from another repository that would refuse the blob opens
 //     a session.
 //   - A blob or manifest pull, local or remote, GET or HEAD, answers
-//     If-None-Match and If-Modified-Since with 304, and ignores If-Match,
-//     If-Unmodified-Since, Range and If-Range (pullRequest), as 7.x's
-//     download does: it never answers 412 or 206 (#1337, #1437). It decides
-//     them by that download's rule, one If-None-Match line at a time
+//     If-None-Match and If-Modified-Since with 304, and ignores If-Match
+//     and If-Unmodified-Since (pullRequest), as 7.x's download does: it
+//     never answers 412 (#1437). A GET of a blob or of a local manifest
+//     answers Range with 206 or 416; a remote manifest and a HEAD answer
+//     the whole. The 304 is decided by that download's rule, one If-None-Match line at a time
 //     against the file's SHA-1, so "*" and a list on one line never match
 //     (pkgroute.FileNotModified; notModified for a local manifest and a
 //     blob the registry streams itself, #1483), before any redirect.

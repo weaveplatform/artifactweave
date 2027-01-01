@@ -120,7 +120,7 @@ func (g *Registry) serveManifest(w http.ResponseWriter, r *http.Request, q Reque
 	// conditional request is decided on the request as it was sent, before
 	// the redirect, and neither the redirect's own check nor ServeContent,
 	// which would read it by Go's rules, sees it (withoutValidators).
-	pull := pullRequest(r)
+	pull := pullRequest(r, true)
 	w, r = itemkit.BareETag(w, withoutValidators(pull), it.Actual.SHA1)
 	if notModified(w, pull, it) {
 		return
@@ -136,7 +136,7 @@ func (g *Registry) serveManifest(w http.ResponseWriter, r *http.Request, q Reque
 		}
 		defer done()
 	}
-	http.ServeContent(w, r, "", it.Modified, content)
+	http.ServeContent(&pkgroute.RangeRefusalWriter{ResponseWriter: w}, r, "", it.Modified, content)
 }
 
 // findManifest finds the manifest a read names: by tag, the manifest in
