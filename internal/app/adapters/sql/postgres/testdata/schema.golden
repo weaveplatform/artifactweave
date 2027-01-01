@@ -737,6 +737,7 @@ column evidence_records.revoked_at bigint
 column evidence_records.revoked_by text NOT NULL DEFAULT ''::text
 column evidence_records.subject_folder text COLLATE "C" NOT NULL DEFAULT ''::text
 column evidence_records.subject_file text COLLATE "C" NOT NULL DEFAULT ''::text
+column evidence_records.generated boolean NOT NULL DEFAULT false
 constraint evidence_records.evidence_records_pkey PRIMARY KEY (id)
 index evidence_records.evidence_records_created CREATE INDEX evidence_records_created ON evidence_records USING btree (created_at, id)
 index evidence_records.evidence_records_file CREATE INDEX evidence_records_file ON evidence_records USING btree (subject_repo, subject_file)

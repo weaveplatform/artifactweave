@@ -184,6 +184,7 @@
       "ldap_status_test.go",
       "lifecycle_deletes_test.go",
       "lifecycle_drafts_test.go",
+      "lifecycle_promotions_test.go",
       "lifecycle_reads_test.go",
       "lifecycle_routes_test.go",
       "lifecycle_signature_test.go",

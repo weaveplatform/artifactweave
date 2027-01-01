@@ -384,14 +384,16 @@ func TestAccPromoteAnswers(t *testing.T) {
 		if !reflect.DeepEqual(doc, want) {
 			t.Fatalf("the body is %v, want %v", doc, want)
 		}
+		// The answer keeps the order the values were sent in; a stored
+		// property keeps its values sorted.
 		for _, target := range []string{"dev-local", "dev-two"} {
 			w.wantTree("after the promotion that waits", target, "app/a.txt", "a", "app/b.txt", "b")
-			props := map[string][]string{"build.name": {"ci"}, "team": {"release"}, "promoted": {"yes", "twice"}}
+			props := map[string][]string{"build.name": {"ci"}, "team": {"release"}, "promoted": {"twice", "yes"}}
 			if got := w.properties(target, "app/a.txt"); !reflect.DeepEqual(got, props) {
 				t.Fatalf("%s/app/a.txt has the properties %v, want %v", target, got, props)
 			}
 			if got := w.properties(target, "app/b.txt"); !reflect.DeepEqual(got, map[string][]string{
-				"team": {"release"}, "promoted": {"yes", "twice"},
+				"team": {"release"}, "promoted": {"twice", "yes"},
 			}) {
 				t.Fatalf("%s/app/b.txt has the properties %v", target, got)
 			}
@@ -858,6 +860,7 @@ func TestAccPromoteOverwriteStrategies(t *testing.T) {
 		w.refused("another version's file, latest", w.promote("admin", second, "async=false", `{"stage":"PROD","overwrite_strategy":"latest"}`),
 			http.StatusConflict, exists+"prod-local/app/a.txt"+latestAt)
 		w.wantTree("another version's file, refused", "prod-local", "app/a.txt", "a")
+		w.clock = w.clock.Add(time.Minute)
 		later := w.promoted("another version's file, all", w.promote("admin", second, "async=false",
 			`{"stage":"PROD","overwrite_strategy":"all"}`), http.StatusCreated, second, "PROD", "", "prod-local")
 		w.wantTree("another version's file, all", "prod-local", "app/a.txt", "a2")
@@ -965,6 +968,7 @@ func TestAccPromotionReads(t *testing.T) {
 		}
 		w.refused("a promotion that fails", w.promote("admin", k, "async=false", `{"stage":"DEV","overwrite_strategy":"never"}`),
 			http.StatusBadRequest, badStrategy)
+		w.clock = w.clock.Add(time.Minute)
 		_, other := w.promotion("a promotion of the next version", w.promote("admin", next, "async=false", `{"stage":"DEV"}`), http.StatusCreated)
 		records := promotionRoute + "/records/app"
 		list := func(step, path string) (map[string]any, []map[string]any) {

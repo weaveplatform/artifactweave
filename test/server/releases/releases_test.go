@@ -63,6 +63,7 @@ type world struct {
 	h         http.Handler
 	blobs     blob.Store
 	queue     *work.Queue
+	auth      *authn.Authenticator
 	access    accessapi.API
 	artifacts artifactsapi.API
 	// art is the artifacts module behind artifacts, for a test that runs
@@ -121,7 +122,7 @@ func newWorld(t *testing.T, st harness.Store, tune ...func(*releases.Deps)) *wor
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &world{t: t, store: st, blobs: blobs, clock: time.Date(2027, 1, 10, 9, 0, 0, 0, time.UTC)}
+	w := &world{t: t, store: st, blobs: blobs, auth: auth, clock: time.Date(2027, 1, 10, 9, 0, 0, 0, time.UTC)}
 	var ok bool
 	if w.rel, ok = st.(releases.Store); !ok {
 		t.Fatal("the composite store is not the releases module's")

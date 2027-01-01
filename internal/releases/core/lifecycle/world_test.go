@@ -61,11 +61,19 @@ type faultyStore struct {
 	// transaction: what another request does in between. onRead is the
 	// same before each plain read of a version.
 	onLock, onRead func(ctx context.Context)
+	// between, when set, runs once before the next transaction begins:
+	// what another request commits first, which a transaction that fails
+	// does not take back.
+	between func()
 }
 
 func (s *faultyStore) Tx(ctx context.Context, fn func(context.Context) error) error {
 	if s.depth > 0 {
 		return s.Store.Tx(ctx, fn) //nolint:wrapcheck // the callback's own error
+	}
+	if between := s.between; between != nil {
+		s.between = nil
+		between()
 	}
 	undo := s.items.snapshot()
 	s.depth++
@@ -419,22 +427,16 @@ func (fakeKeys) Certificate(context.Context, string) (accessapi.Certificate, err
 }
 
 // fakeFinalizer makes a draft STARTED, as bundlev2.Service.Finalize leaves
-// it, and answers bundlev2.ErrNotDraft for a version that is none. first,
-// when set, runs before the version is read, in the transaction: what
-// another request does in between.
+// it, and answers bundlev2.ErrNotDraft for a version that is none.
 type fakeFinalizer struct {
 	store    port.Store
 	err      error
 	keyNames []string
-	first    func(ctx context.Context)
 }
 
 func (f *fakeFinalizer) Finalize(ctx context.Context, k model.VersionKey, keyName string) (model.Version, error) {
 	if f.err != nil {
 		return model.Version{}, f.err
-	}
-	if f.first != nil {
-		f.first(ctx)
 	}
 	v, err := f.store.Versions().GetForUpdate(ctx, k)
 	if err != nil {

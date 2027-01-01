@@ -12,6 +12,7 @@ import (
 	"time"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/evidence"
 	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
 	"github.com/weaveplatform/artifactweave/internal/evidence/core/facts"
 	evidencelifecycle "github.com/weaveplatform/artifactweave/internal/evidence/core/lifecycle"
@@ -127,6 +128,9 @@ func TestAccPromotionEvidenceRecord(t *testing.T) {
 			t.Fatalf("the promotions are %q, want two that failed", got)
 		}
 		w.wantEvidence("a promotion whose work failed", k)
+		// A promotion that waits leaves its work item behind, which ends
+		// without effect; the run below is the next promotion's alone.
+		w.drainPromotions()
 		away(errors.New("the store is away"))
 		w.promoted("the promotion that runs", w.promote("admin", k, "", `{"stage":"QA"}`), http.StatusOK, k, "QA", "", "qa-local")
 		if n, err := w.queue.RunDue(t.Context(), lifecycle.PromoteKind); err != nil || n != 1 {
@@ -584,14 +588,29 @@ func TestAccPromotionEvidenceFailure(t *testing.T) {
 	})
 }
 
+// withoutRecorder serves the world again from a router that is given an
+// evidence module, which reads what is stored, and so registers no
+// recorder with the releases module.
+func (w *world) withoutRecorder() {
+	w.t.Helper()
+	m, err := evidence.New(evidence.Deps{
+		Store: w.evidenceStore(), Access: w.access, Repositories: w.artifacts.Repositories, Files: w.artifacts.EvidenceFiles,
+	})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	m.RegisterBundleVersions(w.module.BundleVersions())
+	w.module.RegisterRecorder(nil)
+	w.h = harness.Router(harness.Config{Store: w.store, Blobs: w.blobs, Auth: w.auth, Releases: w.module, Evidence: m})
+}
+
 // TestAccPromotionWithoutEvidence: a server without the evidence module
 // completes a promotion, deletes it and deletes the version, and keeps no
 // evidence.
 func TestAccPromotionWithoutEvidence(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		w := newWorld(t, st).stages()
-		// As releases.New leaves it: the router registered one.
-		w.module.RegisterRecorder(nil)
+		w.withoutRecorder()
 		w.put("libs-local/app/a.txt", "a")
 		k := w.version("app", "1.0.0", "libs-local/app/a.txt")
 		dev := w.promoted("to DEV", w.promote("admin", k, "async=false", `{"stage":"DEV"}`), http.StatusCreated, k, "DEV", "", "dev-local", "dev-two")

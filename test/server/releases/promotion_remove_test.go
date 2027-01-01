@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -188,6 +189,7 @@ func TestAccProtectedFileDeploy(t *testing.T) {
 		text := deployCancelled + protectedBy(file, older)
 		w.refused("one promotion, other bytes", w.send(http.MethodPut, "/artifactory/"+file, "admin", "other"), http.StatusConflict, text)
 
+		w.clock = w.clock.Add(time.Minute)
 		w.promoted("the newer promotion", w.promote("admin", newer, "async=false", body), http.StatusCreated, newer, "DEV", "", "dev-local")
 		w.setProperty(file, "kept", "yes")
 		before := w.properties("dev-local", "app/a.txt")
@@ -506,11 +508,13 @@ func TestAccPromotionDelete(t *testing.T) {
 			t.Fatalf("the version still has the promotions %q", got)
 		}
 
-		// The other promotion placed neither file: both were there when it
-		// ran. They stay, and nothing holds them any more.
+		// The other promotion found both files in place. The one in
+		// dev-local was a promotion's, whose place it took, so it goes with
+		// the last promotion that holds it. The one in dev-two was there
+		// before any promotion: it stays, and nothing holds it any more.
 		w.bodiless("the delete of the other promotion", w.deletePromotion("admin", other, at(shared), ""), http.StatusOK)
-		w.wantTree("files the promotion did not place", "dev-local", "app/a.txt", "a")
-		w.remove("dev-local/app/a.txt")
+		w.wantTree("a file only promotions placed", "dev-local")
+		w.wantTree("a file that was there before any promotion", "dev-two", "app/a.txt", "a")
 		w.remove("dev-two/app/a.txt")
 
 		// Two promotions of one path with different content.

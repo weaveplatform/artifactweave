@@ -183,7 +183,8 @@ func (w *world) preparedStatement(step string, rec *httptest.ResponseRecorder) (
 // 200 with the statement of its signed statement's SHA-256 and the route to
 // post it to. The statement carries the version's current stage, and no
 // stage before the first promotion. The subject types artifact and entity
-// name the same file. What is signed and posted to post_url is accepted.
+// name the same file and the same route, as an entity of a reserved type
+// does. What is signed and posted to post_url is accepted.
 func TestAccEvidencePrepareReleaseBundle(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		w := newWorld(t, st).stages()
@@ -200,11 +201,7 @@ func TestAccEvidencePrepareReleaseBundle(t *testing.T) {
 			var signed []byte
 			for kind, subject := range subjects {
 				url, payload, statement := w.preparedStatement(step+", "+kind, w.prepare("releaser", subject, ""))
-				want := onVersion(k)
-				if kind == "entity" {
-					want = asEntity(k)
-				}
-				if url != want {
+				if want := onVersion(k); url != want {
 					t.Fatalf("%s, %s: post_url %q, want %q", step, kind, url, want)
 				}
 				if got, want := statement["subject"], any([]any{map[string]any{"digest": map[string]any{"sha256": w.digest(k)}}}); !reflect.DeepEqual(got, want) {

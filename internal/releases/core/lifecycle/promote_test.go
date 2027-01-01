@@ -789,11 +789,11 @@ func TestUnitPromoteDraft(t *testing.T) {
 
 	// Another request made the draft final, and its copy has ended.
 	w, r = build(t)
-	w.fin.first = func(ctx context.Context) {
-		v, err := w.store.Store.Versions().Get(ctx, draft)
+	w.store.between = func() {
+		v, err := w.store.Store.Versions().Get(t.Context(), draft)
 		must(t, err)
 		v.Status = model.VersionCompleted
-		must(t, w.store.Store.Versions().Update(ctx, v))
+		must(t, w.store.Store.Versions().Update(t.Context(), v))
 	}
 	if p := w.promoted("a draft another request finalized", r); w.snap.runs != 0 || len(w.fin.keyNames) != 0 || !p.FinalizedDraft {
 		t.Fatalf("a draft another request finalized: %+v, %d copies", p, w.snap.runs)
