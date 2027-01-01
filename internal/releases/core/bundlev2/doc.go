@@ -86,8 +86,9 @@
 //     path the draft holds is refused. Service.FinalizeDraft signs the
 //     statement with draft false and the draft's creation time, stores it
 //     at release-bundle.json.evd, removes the document and leaves the
-//     version STARTED for the copy to complete. Both wait at most
-//     UpdateWait for a draft another request holds, then answer 409.
+//     version STARTED for the copy to complete. Both take
+//     the draft twice, to check it and to change it, and wait at most
+//     UpdateWait each time for one another request holds, then answer 409.
 //   - Snapshotter (snapshot.go): each file copied by its SHA-256 to
 //     <name>/<version>/artifacts/<package type>/<path> with its properties,
 //     in batches under the version's lock, then the version COMPLETED; a

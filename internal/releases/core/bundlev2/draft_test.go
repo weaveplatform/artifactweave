@@ -473,8 +473,8 @@ func TestUnitBundleV2Update(t *testing.T) {
 func TestUnitBundleV2UpdateFaults(t *testing.T) {
 	const path = "release-bundles-v2/app/1.0.0/release-bundle.json.draft"
 	for name, arm := range map[string]func(w *createWorld){
-		"the first read fails":          func(w *createWorld) { w.store.fail["Get"] = 1 },
-		"the locked read fails":         func(w *createWorld) { w.store.fail["GetForUpdate"] = 1 },
+		"the first read fails":          func(w *createWorld) { w.store.fail["GetForUpdate"] = 1 },
+		"the locked read fails":         func(w *createWorld) { w.store.fail["GetForUpdate"] = 2 },
 		"the files' read fails":         func(w *createWorld) { w.store.fail["List"] = 1 },
 		"the version's write fails":     func(w *createWorld) { w.store.fail["Update"] = 1 },
 		"the files' write fails":        func(w *createWorld) { w.store.fail["Replace"] = 1 },
@@ -704,8 +704,8 @@ func TestUnitBundleV2FinalizeFaults(t *testing.T) {
 	}
 	const path = "release-bundles-v2/app/1.0.0/release-bundle.json.draft"
 	for name, arm := range map[string]func(w *createWorld){
-		"the first read fails":           func(w *createWorld) { w.store.fail["Get"] = 1 },
-		"the locked read fails":          func(w *createWorld) { w.store.fail["GetForUpdate"] = 1 },
+		"the first read fails":           func(w *createWorld) { w.store.fail["GetForUpdate"] = 1 },
+		"the locked read fails":          func(w *createWorld) { w.store.fail["GetForUpdate"] = 2 },
 		"the files' read fails":          func(w *createWorld) { w.store.fail["List"] = 1 },
 		"the version's write fails":      func(w *createWorld) { w.store.fail["Update"] = 1 },
 		"the document cannot be opened":  func(w *createWorld) { w.items.openErr = errFault },

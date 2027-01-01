@@ -150,24 +150,20 @@ func lockWaited(ctx context.Context, err error) bool {
 
 // draftOf reads the version k for an update or a finalize before anything
 // else is done for it: RecordNotFound when it is not recorded, ErrNotDraft
-// when it is no draft. The read is bounded by the wait: where one
-// connection or one gate serves the whole store, a draft that another
-// request holds keeps this read waiting as it would the lock.
+// when it is no draft. It takes the draft's lock, and gives it up again,
+// for the limit on the wait. A plain read would pass a draft that another
+// request holds wherever readers do not wait for writers, and what the
+// request does next, the reads of its sources or of its key pair, opens
+// transactions of its own: those wait for the instance's storage
+// accounting, which the holder's transaction has, with nothing to end the
+// wait.
 func (s Service) draftOf(ctx context.Context, k model.VersionKey) (model.Version, error) {
-	ctx, cancel := context.WithTimeoutCause(ctx, s.updateWait(), errLockWait)
-	defer cancel()
-	v, err := s.Store.Versions().Get(ctx, k)
-	switch {
-	case errors.Is(err, kernel.ErrNotFound):
-		return model.Version{}, RecordNotFound(k)
-	case lockWaited(ctx, err):
-		return model.Version{}, beingUpdated(k)
-	case err != nil:
-		return model.Version{}, fmt.Errorf("read release bundle %s: %w", k, err)
-	case !v.Draft():
-		return model.Version{}, ErrNotDraft
-	}
-	return v, nil
+	var out model.Version
+	err := s.locked(ctx, k, func(_ context.Context, v model.Version) error {
+		out = v
+		return nil
+	})
+	return out, err
 }
 
 // locked runs fn in a transaction that holds the lock of the draft k, with
