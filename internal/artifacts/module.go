@@ -252,7 +252,7 @@ func New(d Deps) (*Module, error) {
 	// projectsource imports remote, so the root hands remote the share
 	// checks as functions.
 	shares := projectsource.Shares{Projects: d.Access.Projects, Store: d.Store}
-	content := contentStore{Store: d.Store, repositories: projectsource.Repositories(d.Store, d.Access.Projects)}
+	content := contentStore{Store: d.Store, projects: d.Access.Projects}
 	m.authority = &remote.Authority{
 		Access: d.Access, Store: d.Store,
 		Narrow: shares.Narrow, CheckShare: shares.Check,

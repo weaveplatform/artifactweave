@@ -16,12 +16,16 @@ import (
 // files the permission decider then lets no one read (#487). The modules
 // that do the server's own work, and those that look a store's optional
 // contracts up by type, keep the store itself.
+// Repos asks the store on each call, since building the modules and the router
+// does no I/O.
 type contentStore struct {
 	RouterStore
-	repositories port.RepoStore
+	projects accessapi.Projects
 }
 
-func (s contentStore) Repos() port.RepoStore { return s.repositories }
+func (s contentStore) Repos() port.RepoStore {
+	return projectsource.Repositories(s.RouterStore, s.projects)
+}
 
 // newContentStore is st as a contentStore, or nil without a store: the
 // handlers compare theirs with nil.
@@ -29,7 +33,7 @@ func newContentStore(st RouterStore, projects accessapi.Projects) RouterStore {
 	if st == nil {
 		return nil
 	}
-	return contentStore{RouterStore: st, repositories: projectsource.Repositories(st, projects)}
+	return contentStore{RouterStore: st, projects: projects}
 }
 
 // content is cfg's store as a contentStore.
@@ -46,10 +50,13 @@ func decideSharesOnce(next http.Handler) http.Handler {
 // repositoryStore is repos.Store with contentStore's configurations.
 type repositoryStore struct {
 	repos.Store
-	repositories port.RepoStore
+	gate     projectsource.GateStore
+	projects accessapi.Projects
 }
 
-func (s repositoryStore) Repos() port.RepoStore { return s.repositories }
+func (s repositoryStore) Repos() port.RepoStore {
+	return projectsource.Repositories(s.gate, s.projects)
+}
 
 // evidenceRepositories is the evidence module's reader of a subject's
 // repository, which says when its files may be read by no one: the records
@@ -59,6 +66,6 @@ func evidenceRepositories(st interface {
 	projectsource.GateStore
 }, access accessapi.API,
 ) artifactsapi.Repositories {
-	gated := repositoryStore{Store: st, repositories: projectsource.Repositories(st, access.Projects)}
+	gated := repositoryStore{Store: st, gate: st, projects: access.Projects}
 	return repos.NewRepositories(gated, access.Keys, access.Projects)
 }
