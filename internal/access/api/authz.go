@@ -145,6 +145,12 @@ type Authorizer interface {
 	// applying only while anonymousEnabled holds. Its error is the
 	// evaluator's, unwrapped, for the caller to wrap.
 	Decide(ctx context.Context, s Subject, anonymousEnabled bool) (Decider, error)
+	// ManagesResources reports whether the subject d answers for holds the
+	// Manage Resources role under its token scope, which lets it read every
+	// repository's configuration whole (decision 0006). It reads the
+	// subject's user and groups through ctx. An administrator does not hold
+	// the role by being one.
+	ManagesResources(ctx context.Context, d Decider) (bool, error)
 }
 
 // SubjectOf returns p as the permission evaluator starts from it: the user's

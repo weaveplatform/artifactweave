@@ -35,7 +35,7 @@ func TestUnitWriteAuthCancellationClassification(t *testing.T) {
 					cancel()
 				}
 				var cause error
-				ctx = kernel.WithPrincipal(httpkit.WithCause(ctx, &cause), kernel.Principal{Name: "writer"})
+				ctx = kernel.WithPrincipal(httpkit.WithCause(ctx, &cause), kernel.Principal{Name: "writer", TokenID: "private"})
 				r := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth", nil)
 				r.Header.Set("Authorization", "Bearer private-fixture")
 				g := &Registry{identity: cancelledIdentity{}}

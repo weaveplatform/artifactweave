@@ -16,7 +16,7 @@ const (
 	// ProfileArtifactory is {"errors":[{"status":404,"message":"..."}]}.
 	ProfileArtifactory Profile = iota
 	// ProfileAccess is {"errors":[{"code":"NOT_FOUND","message":"..."}]}, used by
-	// /access and the Projects API.
+	// /access and the Projects API, with detail when Detail is a string.
 	ProfileAccess
 	// ProfileOCI is {"errors":[{"code":"BLOB_UNKNOWN","message":"...","detail":...}]}.
 	ProfileOCI
@@ -277,7 +277,11 @@ func pubChallenge(message string) string {
 func envelope(s Profile, e *Error) any {
 	switch s {
 	case ProfileAccess:
-		return map[string]any{"errors": []map[string]any{{"code": e.Code, "message": e.Message}}}
+		item := map[string]any{"code": e.Code, "message": e.Message}
+		if detail, ok := e.Detail.(string); ok {
+			item["detail"] = detail
+		}
+		return map[string]any{"errors": []map[string]any{item}}
 	case ProfileOCI:
 		item := map[string]any{"code": ociCode(e), "message": e.Message}
 		if e.Detail != nil {

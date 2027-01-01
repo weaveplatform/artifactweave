@@ -28,17 +28,26 @@ func Serves(t repo.PackageType) bool { return t == repo.TerraformBackend }
 // service (artifacts/core/terraformstate) runs it.
 const KindDecrypt = "terraformbackend.decrypt"
 
+// KindEncrypt is the kind, keyed as KindDecrypt is, that stores a
+// repository's plain states sealed once its encryptStates is turned on.
+const KindEncrypt = "terraformbackend.encrypt"
+
 // Encrypts reports whether a state written to c now is sealed: encryptStates
 // on, or unset, which means on.
 func Encrypts(c repo.Config) bool { return c.EncryptStates == nil || *c.EncryptStates }
 
-// OwesDecrypt reports whether an update of stored to updated turns a local
-// Terraform backend repository's encryptStates off, which owes it a
-// KindDecrypt. Turning it on owes nothing: states already stored keep their
-// form [I].
-func OwesDecrypt(stored, updated repo.Config) bool {
-	return Serves(updated.PackageType) && updated.Class == repo.Local &&
-		Encrypts(stored) && !Encrypts(updated)
+// Owes returns the work an update of stored to updated owes a local
+// Terraform backend repository: KindDecrypt when it turns encryptStates
+// off and KindEncrypt when it turns it on. JFrog 7.184.0 was captured
+// storing the states it held in the new form both ways.
+func Owes(stored, updated repo.Config) (string, bool) {
+	if !Serves(updated.PackageType) || updated.Class != repo.Local || Encrypts(stored) == Encrypts(updated) {
+		return "", false
+	}
+	if Encrypts(updated) {
+		return KindEncrypt, true
+	}
+	return KindDecrypt, true
 }
 
 // Settings are the format's server-wide options.

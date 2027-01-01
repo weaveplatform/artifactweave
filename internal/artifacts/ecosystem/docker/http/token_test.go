@@ -64,7 +64,9 @@ func newTokenWorld(t *testing.T) *tokenWorld {
 		}
 	}
 	if err := db.Users().
-		Create(ctx, accesstest.User{Name: "writer", Email: "w@example.com"}); err != nil {
+		Create(ctx, accesstest.User{
+			Name: "writer", Email: "w@example.com", PasswordHash: accesstest.HashPassword(t, "pw"),
+		}); err != nil {
 		t.Fatal(err)
 	}
 	// The registry reaches the service and the users through the access
@@ -407,6 +409,10 @@ func TestAccTokenEndpointErrors(t *testing.T) {
 }
 
 type failingIssuer struct{}
+
+func (failingIssuer) EncryptedPassword(context.Context, kernel.Principal) (string, error) {
+	return "", errors.New("database down")
+}
 
 func (failingIssuer) IssueRegistry(
 	context.Context,
@@ -777,7 +783,17 @@ func TestAccGrantsCatalog(t *testing.T) {
 
 func TestAccAuthEndpoints(t *testing.T) {
 	w := newTokenWorld(t)
-	writer := kernel.Principal{Name: "writer"}
+	writer := kernel.Principal{Name: "writer", TokenID: "t"}
+	ghost := kernel.Principal{Name: "ghost", TokenID: "g"}
+	password, err := w.kit.API().Authenticator.Basic(t.Context(), "writer", "pw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	encrypted, err := w.kit.API().Tokens.EncryptedPassword(t.Context(), password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	basic := map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte("writer:pw"))}
 	// The entry is keyed by the registry's URL, as 7.x answers it for
 	// ~/.docker/config.json: here the base URL resolved from the request.
 	entry := func(user, secret, email string) string {
@@ -795,10 +811,15 @@ func TestAccAuthEndpoints(t *testing.T) {
 			status  int
 			body    string
 		}{
-			"password": {
+			// The password itself is never written back (captured on JFrog
+			// 7.184.0).
+			"password": {basic, &password, 200, entry("writer", encrypted, "w@example.com")},
+			// A directory proved this one, so it has no stand-in.
+			"directory password": {basic, &kernel.Principal{Name: "writer", Password: true}, 400, ""},
+			"token as the password": {
 				map[string]string{"Authorization": "Basic " +
-					base64.StdEncoding.EncodeToString([]byte("writer:pw"))},
-				&writer, 200, entry("writer", "pw", "w@example.com"),
+					base64.StdEncoding.EncodeToString([]byte("writer:tok"))},
+				&writer, 200, entry("writer", "tok", "w@example.com"),
 			},
 			"bearer": {
 				map[string]string{"Authorization": "Bearer tok"},
@@ -807,7 +828,7 @@ func TestAccAuthEndpoints(t *testing.T) {
 			},
 			"api key header": {
 				map[string]string{"X-JFrog-Art-Api": "ref"},
-				&kernel.Principal{Name: "ghost"}, 200,
+				&ghost, 200,
 				entry("ghost", "ref", ""),
 			},
 			// The key authenticated the request whatever Authorization
@@ -815,7 +836,7 @@ func TestAccAuthEndpoints(t *testing.T) {
 			// its older name (#1464).
 			"old api key header": {
 				map[string]string{"X-Api-Key": "ref"},
-				&kernel.Principal{Name: "ghost"}, 200,
+				&ghost, 200,
 				entry("ghost", "ref", ""),
 			},
 			"api key beside basic": {
@@ -845,6 +866,9 @@ func TestAccAuthEndpoints(t *testing.T) {
 			w.h.ServeHTTP(rec, req)
 			if rec.Code != c.status || c.body != "" && rec.Body.String() != c.body {
 				t.Errorf("%s %s: %d %s", target, name, rec.Code, rec.Body)
+			}
+			if clear := base64.StdEncoding.EncodeToString([]byte("writer:pw")); strings.Contains(rec.Body.String(), clear) {
+				t.Errorf("%s %s writes the password back: %s", target, name, rec.Body)
 			}
 		}
 	}
@@ -893,6 +917,22 @@ func TestAccAuthEndpoints(t *testing.T) {
 	body, _ := io.ReadAll(rec.Body)
 	if strings.Contains(string(body), "database") {
 		t.Fatalf("leaked: %s", body)
+	}
+	// So does one that hides the encrypted password, and without a token
+	// service a password has no entry; neither names the password.
+	for want, tokens := range map[int]TokenIssuer{
+		http.StatusInternalServerError: failingIssuer{}, http.StatusNotImplemented: nil,
+	} {
+		noted = nil
+		g := New(Options{Store: w.db, Tokens: tokens, Fault: func(_ *http.Request, err error) { noted = err }})
+		req := httptest.NewRequest(http.MethodGet, "/artifactory/api/docker/r/v1/auth", nil)
+		req.Header.Set("Authorization", basic["Authorization"])
+		rec := httptest.NewRecorder()
+		router(g).ServeHTTP(rec, req.WithContext(kernel.WithPrincipal(req.Context(), password)))
+		if rec.Code != want || (noted != nil) != (want == http.StatusInternalServerError) ||
+			strings.Contains(rec.Body.String(), "database") {
+			t.Errorf("want %d: %d %s, noted %v", want, rec.Code, rec.Body, noted)
+		}
 	}
 }
 

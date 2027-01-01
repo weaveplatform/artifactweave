@@ -93,7 +93,8 @@ func (Handler) Work(ctx context.Context, env format.Env, work work.WorkItem) err
 // through keys. Virtual repositories use keyPair; local and federated
 // repositories use the primary keypair shared with Artifactory's public-key
 // download endpoint. A repository that names no pair is unsigned: SigningKey
-// returns "", nil, nil without reading keys.
+// returns "", nil, nil without reading keys. So is a virtual repository
+// whose pair was deleted (accessapi.VirtualSigningPair gives the reason).
 func SigningKey(
 	ctx context.Context,
 	keys accessapi.Keys,
@@ -107,6 +108,9 @@ func SigningKey(
 		return "", nil, nil
 	}
 	pair, err := keys.Keypair(ctx, ref)
+	if c.Class == repo.Virtual && errors.Is(err, kernel.ErrNotFound) {
+		return "", nil, nil
+	}
 	if err != nil {
 		return "", nil, fmt.Errorf("alpine: signing key %s: %w", ref, err)
 	}

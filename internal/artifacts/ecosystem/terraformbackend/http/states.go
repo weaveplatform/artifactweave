@@ -115,12 +115,7 @@ type stateInput struct {
 }
 
 func (h handler) createState(w http.ResponseWriter, r *http.Request) (result, error) {
-	// A writer need not have Read: the table grants Deploy on the latest
-	// state. The client normally also needs Read for init and locking.
-	c, ws, err := h.states.ResolveWorkspace(r.Context(), parameter(r, "id"))
-	if err == nil {
-		err = require(r, c, tfbe.LatestPath(ws.Name), api.ActionWrite, false)
-	}
+	c, ws, err := h.changeable(r, tfbe.LatestPath)
 	if err != nil {
 		return result{}, err //nolint:wrapcheck // storage errors retain their typed API status
 	}

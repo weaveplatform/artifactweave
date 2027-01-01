@@ -13,6 +13,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/notifications/core/delivery/deliverytest"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // The image a producer test pushes: an OCI manifest of one config and one
@@ -76,6 +77,7 @@ func testWebhookProducersOverServer(t *testing.T, backend string) {
 			user, password = auth[0], auth[1]
 		}
 		req.SetBasicAuth(user, password)
+		support.SignInOver(http.DefaultClient, req)
 		if contentType != "" {
 			req.Header.Set("Content-Type", contentType)
 		}

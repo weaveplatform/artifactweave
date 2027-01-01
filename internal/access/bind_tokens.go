@@ -51,9 +51,16 @@ func (b tokens) RevokeValue(ctx context.Context, raw string) error {
 	return b.svc.RevokeValue(ctx, raw) //nolint:wrapcheck // the service's errors are the contract's
 }
 
-func (b tokens) EncryptedPassword(ctx context.Context, user string) (string, error) {
+func (b tokens) EncryptedPassword(ctx context.Context, p kernel.Principal) (string, error) {
+	proved, err := authn.ProvedByInternalPassword(ctx, b.st.Users(), p)
+	if err != nil {
+		return "", fmt.Errorf("encrypted password user: %w", err)
+	}
+	if !proved {
+		return "", accessapi.ErrNoInternalPassword
+	}
 	//nolint:wrapcheck // the service's errors are the contract's
-	return b.svc.EncryptedPassword(ctx, user)
+	return b.svc.EncryptedPassword(ctx, p.Name)
 }
 
 // DeleteExpired reads the store directly, as the garbage collector does: the

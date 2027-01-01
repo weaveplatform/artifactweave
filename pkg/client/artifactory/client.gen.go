@@ -7331,6 +7331,9 @@ type RegistryTooManyRequests = RegistryErrorResponse
 // SecurityBadRequest The error envelope used by every /artifactory response.
 type SecurityBadRequest = ErrorResponse
 
+// SecurityConflict The error envelope used by every /artifactory response.
+type SecurityConflict = ErrorResponse
+
 // SecurityForbidden The error envelope used by every /artifactory response.
 type SecurityForbidden = ErrorResponse
 
@@ -12138,7 +12141,7 @@ type ClientInterface interface {
 
 	// GetRepositoryConfiguration Read a repository configuration
 	//
-	// Returns the stored configuration with defaults filled in. Admins receive every field of the repository's class, whatever its package type, each a setting of another package type giving its default; other callers that can read the repository receive the public subset (key, rclass, packageType, description, layout and patterns) with secrets omitted. A stored remote password is left out and sensitive headers are masked for everyone. The vendor media type for the repository's class is returned when the client asks for it.
+	// Returns the stored configuration with defaults filled in. Admins, and holders of the Manage Resources role for any repository, receive every field of the repository's class, whatever its package type, each a setting of another package type giving its default; other callers that can read the repository receive the public subset (key, rclass, packageType, description, layout and patterns) with secrets omitted. A stored remote password is left out and sensitive headers are masked for everyone. The vendor media type for the repository's class is returned when the client asks for it.
 	//
 	// Corresponds with GET /api/repositories/{repoKey} (the `GetRepositoryConfiguration` operationId).
 	GetRepositoryConfiguration(ctx context.Context, repoKey RepoKey, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12697,7 +12700,7 @@ type ClientInterface interface {
 
 	// CreateKeyPairWithBody Create a key pair
 	//
-	// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+	// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12706,7 +12709,7 @@ type ClientInterface interface {
 
 	// CreateKeyPair Create a key pair
 	//
-	// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+	// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12758,7 +12761,7 @@ type ClientInterface interface {
 
 	// DeleteKeyPair Delete a key pair
 	//
-	// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef or secondaryKeyPairRef to it in the same change.
+	// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef, secondaryKeyPairRef or keyPair to it in the same change. A virtual repository that signed with it keeps serving its index, unsigned.
 	//
 	// Corresponds with DELETE /api/security/keypair/{keyPairName} (the `DeleteKeyPair` operationId).
 	DeleteKeyPair(ctx context.Context, keyPairName string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12818,7 +12821,7 @@ type ClientInterface interface {
 
 	// GetPermissionTargets List permission targets (v1)
 	//
-	// Lists every target by name and detail URL, including targets created through the v2 or Access APIs. Admins and Manage Resources holders only. Deprecated in favour of GET /access/api/v2/permissions.
+	// Lists every target by name and detail URL, including targets created through the v2 or Access APIs. Administrators only. Deprecated in favour of GET /access/api/v2/permissions.
 	//
 	// Corresponds with GET /api/security/permissions (the `GetPermissionTargets` operationId).
 	//
@@ -12827,7 +12830,7 @@ type ClientInterface interface {
 
 	// DeletePermissionTarget Delete a permission target (v1)
 	//
-	// Removes the whole target, every section included. Admins and Manage Resources holders only. The seeded `Anything` and `Any Remote` targets can be deleted. Deprecated in favour of `DELETE /access/api/v2/permissions/{name}`.
+	// Removes the whole target, every section included. Administrators only. The seeded `Anything` and `Any Remote` targets can be deleted. Deprecated in favour of `DELETE /access/api/v2/permissions/{name}`.
 	//
 	// Corresponds with DELETE /api/security/permissions/{permissionTargetName} (the `DeletePermissionTarget` operationId).
 	//
@@ -12836,7 +12839,7 @@ type ClientInterface interface {
 
 	// GetPermissionTargetDetails Get a permission target (v1)
 	//
-	// Returns the target projected to the v1 shape: only its repository section, with action names mapped back to the single-letter codes. Admins and Manage Resources holders only. Deprecated in favour of GET /access/api/v2/permissions/{name}.
+	// Returns the target projected to the v1 shape: only its repository section, with action names mapped back to the single-letter codes. Administrators only. Deprecated in favour of GET /access/api/v2/permissions/{name}.
 	//
 	// Corresponds with GET /api/security/permissions/{permissionTargetName} (the `GetPermissionTargetDetails` operationId).
 	//
@@ -12845,7 +12848,7 @@ type ClientInterface interface {
 
 	// CreateOrReplacePermissionTargetWithBody Create or replace a permission target (v1)
 	//
-	// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Admins and Manage Resources holders only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
+	// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Administrators only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12856,7 +12859,7 @@ type ClientInterface interface {
 
 	// CreateOrReplacePermissionTarget Create or replace a permission target (v1)
 	//
-	// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Admins and Manage Resources holders only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
+	// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Administrators only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12867,7 +12870,7 @@ type ClientInterface interface {
 
 	// CreateOrReplacePermissionTargetWithApplicationVndOrgJfrogArtifactorySecurityPermissionTargetPlusJSONBody Create or replace a permission target (v1)
 	//
-	// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Admins and Manage Resources holders only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
+	// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Administrators only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
 	//
 	// Takes a body of the `application/vnd.org.jfrog.artifactory.security.PermissionTarget+json` content type.
 	//
@@ -12977,7 +12980,7 @@ type ClientInterface interface {
 
 	// ExpirePasswordForMultipleUsersWithBody Expire passwords
 	//
-	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12986,7 +12989,7 @@ type ClientInterface interface {
 
 	// ExpirePasswordForMultipleUsers Expire passwords
 	//
-	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12995,7 +12998,7 @@ type ClientInterface interface {
 
 	// ExpirePasswordForSingleUser Expire one user's password (legacy)
 	//
-	// Forces the user to set a new password, whether or not the password expiration policy is enabled. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
+	// Forces the user to set a new password. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Refused with 400 `Password expiration is not enforced, please enable it first` while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
 	//
 	// Corresponds with POST /api/security/users/authorization/expirePassword/{userName} (the `ExpirePasswordForSingleUser` operationId).
 	//
@@ -13004,7 +13007,7 @@ type ClientInterface interface {
 
 	// ExpirePasswordForAllUsers Expire every password (legacy)
 	//
-	// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
+	// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Refused with 400 while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
 	//
 	// Corresponds with POST /api/security/users/authorization/expirePasswordForAllUsers (the `ExpirePasswordForAllUsers` operationId).
 	//
@@ -13013,7 +13016,7 @@ type ClientInterface interface {
 
 	// UnexpirePasswordForSingleUser Unexpire a password
 	//
-	// Clears the forced password change for one user. Admin only.
+	// Clears the forced password change for one user. Refused with 400 while the password expiration policy is off. Admin only.
 	//
 	// Corresponds with POST /api/security/users/authorization/unexpirePassword/{userName} (the `UnexpirePasswordForSingleUser` operationId).
 	//
@@ -13957,7 +13960,7 @@ type ClientInterface interface {
 
 	// GetPermissionTargetsV2 List permission targets (v2)
 	//
-	// Lists every target by name and detail URL. Admins and holders of the Manage Resources role see all; other users see the targets they hold Manage on.
+	// Lists every target by name and detail URL. Admins see all; other users see the targets they hold Manage on.
 	//
 	// Corresponds with GET /api/v2/security/permissions (the `GetPermissionTargetsV2` operationId).
 	GetPermissionTargetsV2(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13971,21 +13974,21 @@ type ClientInterface interface {
 
 	// GetPermissionTargetsByUserV2 List targets granting a user
 	//
-	// Returns every target in which the user appears directly in any section's actions; grants inherited through groups are not expanded. Admins and Manage Resources holders see every match; other users see the matches they hold Manage on.
+	// Returns every target in which the user appears directly in any section's actions; grants inherited through groups are not expanded. Admins see every match; other users see the matches they hold Manage on.
 	//
 	// Corresponds with GET /api/v2/security/permissions/users/{userName} (the `GetPermissionTargetsByUserV2` operationId).
 	GetPermissionTargetsByUserV2(ctx context.Context, userName string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeletePermissionTargetV2 Delete a permission target (v2)
 	//
-	// Removes the target and every section. Answers 200 with no body. Admins and Manage Resources holders may call it.
+	// Removes the target and every section. Answers 200 with no body. Administrators only.
 	//
 	// Corresponds with DELETE /api/v2/security/permissions/{permissionTargetName} (the `DeletePermissionTargetV2` operationId).
 	DeletePermissionTargetV2(ctx context.Context, permissionTargetName string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPermissionTargetDetailsV2 Get a permission target (v2)
 	//
-	// Returns the target with every section. Admins, Manage Resources holders and holders of Manage on the target may read it.
+	// Returns the target with every section. Admins and holders of Manage on the target may read it.
 	//
 	// Corresponds with GET /api/v2/security/permissions/{permissionTargetName} (the `GetPermissionTargetDetailsV2` operationId).
 	GetPermissionTargetDetailsV2(ctx context.Context, permissionTargetName string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13999,7 +14002,7 @@ type ClientInterface interface {
 
 	// CreatePermissionTargetV2WithBody Create a permission target (v2)
 	//
-	// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Admins and Manage Resources holders may call it. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
+	// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Administrators only. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14008,7 +14011,7 @@ type ClientInterface interface {
 
 	// CreatePermissionTargetV2 Create a permission target (v2)
 	//
-	// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Admins and Manage Resources holders may call it. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
+	// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Administrators only. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14017,7 +14020,7 @@ type ClientInterface interface {
 
 	// CreatePermissionTargetV2WithApplicationVndOrgJfrogArtifactorySecurityPermissionTargetV2PlusJSONBody Create a permission target (v2)
 	//
-	// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Admins and Manage Resources holders may call it. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
+	// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Administrators only. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
 	//
 	// Takes a body of the `application/vnd.org.jfrog.artifactory.security.PermissionTargetV2+json` content type.
 	//
@@ -14026,7 +14029,7 @@ type ClientInterface interface {
 
 	// CreateOrReplacePermissionTargetV2WithBody Create or replace a permission target (v2)
 	//
-	// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins and Manage Resources holders may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is neither may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
+	// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is no admin may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14035,7 +14038,7 @@ type ClientInterface interface {
 
 	// CreateOrReplacePermissionTargetV2 Create or replace a permission target (v2)
 	//
-	// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins and Manage Resources holders may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is neither may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
+	// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is no admin may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14044,7 +14047,7 @@ type ClientInterface interface {
 
 	// CreateOrReplacePermissionTargetV2WithApplicationVndOrgJfrogArtifactorySecurityPermissionTargetV2PlusJSONBody Create or replace a permission target (v2)
 	//
-	// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins and Manage Resources holders may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is neither may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
+	// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is no admin may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
 	//
 	// Takes a body of the `application/vnd.org.jfrog.artifactory.security.PermissionTargetV2+json` content type.
 	//
@@ -18511,7 +18514,7 @@ func (c *Client) DeleteRepository(ctx context.Context, repoKey RepoKey, reqEdito
 
 // GetRepositoryConfiguration Read a repository configuration
 //
-// Returns the stored configuration with defaults filled in. Admins receive every field of the repository's class, whatever its package type, each a setting of another package type giving its default; other callers that can read the repository receive the public subset (key, rclass, packageType, description, layout and patterns) with secrets omitted. A stored remote password is left out and sensitive headers are masked for everyone. The vendor media type for the repository's class is returned when the client asks for it.
+// Returns the stored configuration with defaults filled in. Admins, and holders of the Manage Resources role for any repository, receive every field of the repository's class, whatever its package type, each a setting of another package type giving its default; other callers that can read the repository receive the public subset (key, rclass, packageType, description, layout and patterns) with secrets omitted. A stored remote password is left out and sensitive headers are masked for everyone. The vendor media type for the repository's class is returned when the client asks for it.
 //
 // Corresponds with GET /api/repositories/{repoKey} (the `GetRepositoryConfiguration` operationId).
 func (c *Client) GetRepositoryConfiguration(ctx context.Context, repoKey RepoKey, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -19752,7 +19755,7 @@ func (c *Client) GetAllKeyPairs(ctx context.Context, reqEditors ...RequestEditor
 
 // CreateKeyPairWithBody Create a key pair
 //
-// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19771,7 +19774,7 @@ func (c *Client) CreateKeyPairWithBody(ctx context.Context, contentType string, 
 
 // CreateKeyPair Create a key pair
 //
-// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -19883,7 +19886,7 @@ func (c *Client) VerifyKeyPair(ctx context.Context, body VerifyKeyPairJSONReques
 
 // DeleteKeyPair Delete a key pair
 //
-// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef or secondaryKeyPairRef to it in the same change.
+// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef, secondaryKeyPairRef or keyPair to it in the same change. A virtual repository that signed with it keeps serving its index, unsigned.
 //
 // Corresponds with DELETE /api/security/keypair/{keyPairName} (the `DeleteKeyPair` operationId).
 func (c *Client) DeleteKeyPair(ctx context.Context, keyPairName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -20023,7 +20026,7 @@ func (c *Client) GetLockedOutUsers(ctx context.Context, reqEditors ...RequestEdi
 
 // GetPermissionTargets List permission targets (v1)
 //
-// Lists every target by name and detail URL, including targets created through the v2 or Access APIs. Admins and Manage Resources holders only. Deprecated in favour of GET /access/api/v2/permissions.
+// Lists every target by name and detail URL, including targets created through the v2 or Access APIs. Administrators only. Deprecated in favour of GET /access/api/v2/permissions.
 //
 // Corresponds with GET /api/security/permissions (the `GetPermissionTargets` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -20041,7 +20044,7 @@ func (c *Client) GetPermissionTargets(ctx context.Context, reqEditors ...Request
 
 // DeletePermissionTarget Delete a permission target (v1)
 //
-// Removes the whole target, every section included. Admins and Manage Resources holders only. The seeded `Anything` and `Any Remote` targets can be deleted. Deprecated in favour of `DELETE /access/api/v2/permissions/{name}`.
+// Removes the whole target, every section included. Administrators only. The seeded `Anything` and `Any Remote` targets can be deleted. Deprecated in favour of `DELETE /access/api/v2/permissions/{name}`.
 //
 // Corresponds with DELETE /api/security/permissions/{permissionTargetName} (the `DeletePermissionTarget` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -20059,7 +20062,7 @@ func (c *Client) DeletePermissionTarget(ctx context.Context, permissionTargetNam
 
 // GetPermissionTargetDetails Get a permission target (v1)
 //
-// Returns the target projected to the v1 shape: only its repository section, with action names mapped back to the single-letter codes. Admins and Manage Resources holders only. Deprecated in favour of GET /access/api/v2/permissions/{name}.
+// Returns the target projected to the v1 shape: only its repository section, with action names mapped back to the single-letter codes. Administrators only. Deprecated in favour of GET /access/api/v2/permissions/{name}.
 //
 // Corresponds with GET /api/security/permissions/{permissionTargetName} (the `GetPermissionTargetDetails` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -20077,7 +20080,7 @@ func (c *Client) GetPermissionTargetDetails(ctx context.Context, permissionTarge
 
 // CreateOrReplacePermissionTargetWithBody Create or replace a permission target (v1)
 //
-// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Admins and Manage Resources holders only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
+// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Administrators only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
 //
 // Takes any type of body and a specified content type.
 //
@@ -20097,7 +20100,7 @@ func (c *Client) CreateOrReplacePermissionTargetWithBody(ctx context.Context, pe
 
 // CreateOrReplacePermissionTarget Create or replace a permission target (v1)
 //
-// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Admins and Manage Resources holders only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
+// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Administrators only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -20117,7 +20120,7 @@ func (c *Client) CreateOrReplacePermissionTarget(ctx context.Context, permission
 
 // CreateOrReplacePermissionTargetWithApplicationVndOrgJfrogArtifactorySecurityPermissionTargetPlusJSONBody Create or replace a permission target (v1)
 //
-// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Admins and Manage Resources holders only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
+// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Administrators only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
 //
 // Takes a body of the `application/vnd.org.jfrog.artifactory.security.PermissionTarget+json` content type.
 //
@@ -20341,7 +20344,7 @@ func (c *Client) ChangePassword(ctx context.Context, body ChangePasswordJSONRequ
 
 // ExpirePasswordForMultipleUsersWithBody Expire passwords
 //
-// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 //
 // Takes any type of body and a specified content type.
 //
@@ -20360,7 +20363,7 @@ func (c *Client) ExpirePasswordForMultipleUsersWithBody(ctx context.Context, con
 
 // ExpirePasswordForMultipleUsers Expire passwords
 //
-// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -20379,7 +20382,7 @@ func (c *Client) ExpirePasswordForMultipleUsers(ctx context.Context, body Expire
 
 // ExpirePasswordForSingleUser Expire one user's password (legacy)
 //
-// Forces the user to set a new password, whether or not the password expiration policy is enabled. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
+// Forces the user to set a new password. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Refused with 400 `Password expiration is not enforced, please enable it first` while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
 //
 // Corresponds with POST /api/security/users/authorization/expirePassword/{userName} (the `ExpirePasswordForSingleUser` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -20397,7 +20400,7 @@ func (c *Client) ExpirePasswordForSingleUser(ctx context.Context, userName strin
 
 // ExpirePasswordForAllUsers Expire every password (legacy)
 //
-// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
+// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Refused with 400 while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
 //
 // Corresponds with POST /api/security/users/authorization/expirePasswordForAllUsers (the `ExpirePasswordForAllUsers` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -20415,7 +20418,7 @@ func (c *Client) ExpirePasswordForAllUsers(ctx context.Context, reqEditors ...Re
 
 // UnexpirePasswordForSingleUser Unexpire a password
 //
-// Clears the forced password change for one user. Admin only.
+// Clears the forced password change for one user. Refused with 400 while the password expiration policy is off. Admin only.
 //
 // Corresponds with POST /api/security/users/authorization/unexpirePassword/{userName} (the `UnexpirePasswordForSingleUser` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -22528,7 +22531,7 @@ func (c *Client) DeleteRepositoryKey(ctx context.Context, repoName string, keyNa
 
 // GetPermissionTargetsV2 List permission targets (v2)
 //
-// Lists every target by name and detail URL. Admins and holders of the Manage Resources role see all; other users see the targets they hold Manage on.
+// Lists every target by name and detail URL. Admins see all; other users see the targets they hold Manage on.
 //
 // Corresponds with GET /api/v2/security/permissions (the `GetPermissionTargetsV2` operationId).
 func (c *Client) GetPermissionTargetsV2(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -22562,7 +22565,7 @@ func (c *Client) GetPermissionTargetsByGroupV2(ctx context.Context, groupName st
 
 // GetPermissionTargetsByUserV2 List targets granting a user
 //
-// Returns every target in which the user appears directly in any section's actions; grants inherited through groups are not expanded. Admins and Manage Resources holders see every match; other users see the matches they hold Manage on.
+// Returns every target in which the user appears directly in any section's actions; grants inherited through groups are not expanded. Admins see every match; other users see the matches they hold Manage on.
 //
 // Corresponds with GET /api/v2/security/permissions/users/{userName} (the `GetPermissionTargetsByUserV2` operationId).
 func (c *Client) GetPermissionTargetsByUserV2(ctx context.Context, userName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -22579,7 +22582,7 @@ func (c *Client) GetPermissionTargetsByUserV2(ctx context.Context, userName stri
 
 // DeletePermissionTargetV2 Delete a permission target (v2)
 //
-// Removes the target and every section. Answers 200 with no body. Admins and Manage Resources holders may call it.
+// Removes the target and every section. Answers 200 with no body. Administrators only.
 //
 // Corresponds with DELETE /api/v2/security/permissions/{permissionTargetName} (the `DeletePermissionTargetV2` operationId).
 func (c *Client) DeletePermissionTargetV2(ctx context.Context, permissionTargetName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -22596,7 +22599,7 @@ func (c *Client) DeletePermissionTargetV2(ctx context.Context, permissionTargetN
 
 // GetPermissionTargetDetailsV2 Get a permission target (v2)
 //
-// Returns the target with every section. Admins, Manage Resources holders and holders of Manage on the target may read it.
+// Returns the target with every section. Admins and holders of Manage on the target may read it.
 //
 // Corresponds with GET /api/v2/security/permissions/{permissionTargetName} (the `GetPermissionTargetDetailsV2` operationId).
 func (c *Client) GetPermissionTargetDetailsV2(ctx context.Context, permissionTargetName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -22630,7 +22633,7 @@ func (c *Client) PermissionTargetExistenceCheckV2(ctx context.Context, permissio
 
 // CreatePermissionTargetV2WithBody Create a permission target (v2)
 //
-// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Admins and Manage Resources holders may call it. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
+// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Administrators only. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
 //
 // Takes any type of body and a specified content type.
 //
@@ -22649,7 +22652,7 @@ func (c *Client) CreatePermissionTargetV2WithBody(ctx context.Context, permissio
 
 // CreatePermissionTargetV2 Create a permission target (v2)
 //
-// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Admins and Manage Resources holders may call it. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
+// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Administrators only. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -22668,7 +22671,7 @@ func (c *Client) CreatePermissionTargetV2(ctx context.Context, permissionTargetN
 
 // CreatePermissionTargetV2WithApplicationVndOrgJfrogArtifactorySecurityPermissionTargetV2PlusJSONBody Create a permission target (v2)
 //
-// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Admins and Manage Resources holders may call it. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
+// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Administrators only. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
 //
 // Takes a body of the `application/vnd.org.jfrog.artifactory.security.PermissionTargetV2+json` content type.
 //
@@ -22687,7 +22690,7 @@ func (c *Client) CreatePermissionTargetV2WithApplicationVndOrgJfrogArtifactorySe
 
 // CreateOrReplacePermissionTargetV2WithBody Create or replace a permission target (v2)
 //
-// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins and Manage Resources holders may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is neither may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
+// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is no admin may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
 //
 // Takes any type of body and a specified content type.
 //
@@ -22706,7 +22709,7 @@ func (c *Client) CreateOrReplacePermissionTargetV2WithBody(ctx context.Context, 
 
 // CreateOrReplacePermissionTargetV2 Create or replace a permission target (v2)
 //
-// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins and Manage Resources holders may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is neither may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
+// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is no admin may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -22725,7 +22728,7 @@ func (c *Client) CreateOrReplacePermissionTargetV2(ctx context.Context, permissi
 
 // CreateOrReplacePermissionTargetV2WithApplicationVndOrgJfrogArtifactorySecurityPermissionTargetV2PlusJSONBody Create or replace a permission target (v2)
 //
-// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins and Manage Resources holders may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is neither may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
+// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is no admin may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
 //
 // Takes a body of the `application/vnd.org.jfrog.artifactory.security.PermissionTargetV2+json` content type.
 //
@@ -43264,7 +43267,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetRepositoryConfigurationWithResponse Read a repository configuration
 	//
-	// Returns the stored configuration with defaults filled in. Admins receive every field of the repository's class, whatever its package type, each a setting of another package type giving its default; other callers that can read the repository receive the public subset (key, rclass, packageType, description, layout and patterns) with secrets omitted. A stored remote password is left out and sensitive headers are masked for everyone. The vendor media type for the repository's class is returned when the client asks for it.
+	// Returns the stored configuration with defaults filled in. Admins, and holders of the Manage Resources role for any repository, receive every field of the repository's class, whatever its package type, each a setting of another package type giving its default; other callers that can read the repository receive the public subset (key, rclass, packageType, description, layout and patterns) with secrets omitted. A stored remote password is left out and sensitive headers are masked for everyone. The vendor media type for the repository's class is returned when the client asks for it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -43895,7 +43898,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateKeyPairWithBodyWithResponse Create a key pair
 	//
-	// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+	// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43904,7 +43907,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateKeyPairWithResponse Create a key pair
 	//
-	// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+	// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43958,7 +43961,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteKeyPairWithResponse Delete a key pair
 	//
-	// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef or secondaryKeyPairRef to it in the same change.
+	// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef, secondaryKeyPairRef or keyPair to it in the same change. A virtual repository that signed with it keeps serving its index, unsigned.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44030,7 +44033,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPermissionTargetsWithResponse List permission targets (v1)
 	//
-	// Lists every target by name and detail URL, including targets created through the v2 or Access APIs. Admins and Manage Resources holders only. Deprecated in favour of GET /access/api/v2/permissions.
+	// Lists every target by name and detail URL, including targets created through the v2 or Access APIs. Administrators only. Deprecated in favour of GET /access/api/v2/permissions.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44041,7 +44044,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeletePermissionTargetWithResponse Delete a permission target (v1)
 	//
-	// Removes the whole target, every section included. Admins and Manage Resources holders only. The seeded `Anything` and `Any Remote` targets can be deleted. Deprecated in favour of `DELETE /access/api/v2/permissions/{name}`.
+	// Removes the whole target, every section included. Administrators only. The seeded `Anything` and `Any Remote` targets can be deleted. Deprecated in favour of `DELETE /access/api/v2/permissions/{name}`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44052,7 +44055,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPermissionTargetDetailsWithResponse Get a permission target (v1)
 	//
-	// Returns the target projected to the v1 shape: only its repository section, with action names mapped back to the single-letter codes. Admins and Manage Resources holders only. Deprecated in favour of GET /access/api/v2/permissions/{name}.
+	// Returns the target projected to the v1 shape: only its repository section, with action names mapped back to the single-letter codes. Administrators only. Deprecated in favour of GET /access/api/v2/permissions/{name}.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44063,7 +44066,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateOrReplacePermissionTargetWithBodyWithResponse Create or replace a permission target (v1)
 	//
-	// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Admins and Manage Resources holders only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
+	// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Administrators only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44074,7 +44077,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateOrReplacePermissionTargetWithResponse Create or replace a permission target (v1)
 	//
-	// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Admins and Manage Resources holders only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
+	// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Administrators only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44085,7 +44088,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateOrReplacePermissionTargetWithApplicationVndOrgJfrogArtifactorySecurityPermissionTargetPlusJSONBodyWithResponse Create or replace a permission target (v1)
 	//
-	// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Admins and Manage Resources holders only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
+	// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Administrators only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
 	//
 	// Takes a body of the `application/vnd.org.jfrog.artifactory.security.PermissionTarget+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44205,7 +44208,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExpirePasswordForMultipleUsersWithBodyWithResponse Expire passwords
 	//
-	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44214,7 +44217,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExpirePasswordForMultipleUsersWithResponse Expire passwords
 	//
-	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44223,7 +44226,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExpirePasswordForSingleUserWithResponse Expire one user's password (legacy)
 	//
-	// Forces the user to set a new password, whether or not the password expiration policy is enabled. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
+	// Forces the user to set a new password. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Refused with 400 `Password expiration is not enforced, please enable it first` while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44234,7 +44237,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExpirePasswordForAllUsersWithResponse Expire every password (legacy)
 	//
-	// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
+	// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Refused with 400 while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44245,7 +44248,7 @@ type ClientWithResponsesInterface interface {
 
 	// UnexpirePasswordForSingleUserWithResponse Unexpire a password
 	//
-	// Clears the forced password change for one user. Admin only.
+	// Clears the forced password change for one user. Refused with 400 while the password expiration policy is off. Admin only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -45315,7 +45318,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPermissionTargetsV2WithResponse List permission targets (v2)
 	//
-	// Lists every target by name and detail URL. Admins and holders of the Manage Resources role see all; other users see the targets they hold Manage on.
+	// Lists every target by name and detail URL. Admins see all; other users see the targets they hold Manage on.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -45333,7 +45336,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPermissionTargetsByUserV2WithResponse List targets granting a user
 	//
-	// Returns every target in which the user appears directly in any section's actions; grants inherited through groups are not expanded. Admins and Manage Resources holders see every match; other users see the matches they hold Manage on.
+	// Returns every target in which the user appears directly in any section's actions; grants inherited through groups are not expanded. Admins see every match; other users see the matches they hold Manage on.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -45342,7 +45345,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeletePermissionTargetV2WithResponse Delete a permission target (v2)
 	//
-	// Removes the target and every section. Answers 200 with no body. Admins and Manage Resources holders may call it.
+	// Removes the target and every section. Answers 200 with no body. Administrators only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -45351,7 +45354,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPermissionTargetDetailsV2WithResponse Get a permission target (v2)
 	//
-	// Returns the target with every section. Admins, Manage Resources holders and holders of Manage on the target may read it.
+	// Returns the target with every section. Admins and holders of Manage on the target may read it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -45369,7 +45372,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePermissionTargetV2WithBodyWithResponse Create a permission target (v2)
 	//
-	// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Admins and Manage Resources holders may call it. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
+	// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Administrators only. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -45378,7 +45381,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePermissionTargetV2WithResponse Create a permission target (v2)
 	//
-	// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Admins and Manage Resources holders may call it. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
+	// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Administrators only. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -45387,7 +45390,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePermissionTargetV2WithApplicationVndOrgJfrogArtifactorySecurityPermissionTargetV2PlusJSONBodyWithResponse Create a permission target (v2)
 	//
-	// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Admins and Manage Resources holders may call it. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
+	// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Administrators only. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
 	//
 	// Takes a body of the `application/vnd.org.jfrog.artifactory.security.PermissionTargetV2+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -45396,7 +45399,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateOrReplacePermissionTargetV2WithBodyWithResponse Create or replace a permission target (v2)
 	//
-	// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins and Manage Resources holders may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is neither may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
+	// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is no admin may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -45405,7 +45408,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateOrReplacePermissionTargetV2WithResponse Create or replace a permission target (v2)
 	//
-	// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins and Manage Resources holders may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is neither may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
+	// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is no admin may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -45414,7 +45417,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateOrReplacePermissionTargetV2WithApplicationVndOrgJfrogArtifactorySecurityPermissionTargetV2PlusJSONBodyWithResponse Create or replace a permission target (v2)
 	//
-	// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins and Manage Resources holders may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is neither may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
+	// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is no admin may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
 	//
 	// Takes a body of the `application/vnd.org.jfrog.artifactory.security.PermissionTargetV2+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -70058,6 +70061,8 @@ type CreateKeyPairResponse struct {
 	JSON401 *SecurityUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *SecurityForbidden
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *SecurityConflict
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
@@ -70088,6 +70093,11 @@ func (r CreateKeyPairResponse) GetJSON401() *SecurityUnauthorized {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r CreateKeyPairResponse) GetJSON403() *SecurityForbidden {
 	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateKeyPairResponse) GetJSON409() *SecurityConflict {
+	return r.JSON409
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -72404,6 +72414,8 @@ type ExpirePasswordForSingleUserResponse503Headers struct {
 type ExpirePasswordForSingleUserResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *SecurityBadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *SecurityUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -72420,6 +72432,11 @@ type ExpirePasswordForSingleUserResponse struct {
 	Headers429 *ExpirePasswordForSingleUserResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *ExpirePasswordForSingleUserResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ExpirePasswordForSingleUserResponse) GetJSON400() *SecurityBadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -72498,6 +72515,8 @@ type ExpirePasswordForAllUsersResponse503Headers struct {
 type ExpirePasswordForAllUsersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *SecurityBadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *SecurityUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -72512,6 +72531,11 @@ type ExpirePasswordForAllUsersResponse struct {
 	Headers429 *ExpirePasswordForAllUsersResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *ExpirePasswordForAllUsersResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ExpirePasswordForAllUsersResponse) GetJSON400() *SecurityBadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -72585,6 +72609,8 @@ type UnexpirePasswordForSingleUserResponse503Headers struct {
 type UnexpirePasswordForSingleUserResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *SecurityBadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *SecurityUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -72601,6 +72627,11 @@ type UnexpirePasswordForSingleUserResponse struct {
 	Headers429 *UnexpirePasswordForSingleUserResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *UnexpirePasswordForSingleUserResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UnexpirePasswordForSingleUserResponse) GetJSON400() *SecurityBadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -87273,7 +87304,7 @@ func (c *ClientWithResponses) DeleteRepositoryWithResponse(ctx context.Context, 
 
 // GetRepositoryConfigurationWithResponse Read a repository configuration
 //
-// Returns the stored configuration with defaults filled in. Admins receive every field of the repository's class, whatever its package type, each a setting of another package type giving its default; other callers that can read the repository receive the public subset (key, rclass, packageType, description, layout and patterns) with secrets omitted. A stored remote password is left out and sensitive headers are masked for everyone. The vendor media type for the repository's class is returned when the client asks for it.
+// Returns the stored configuration with defaults filled in. Admins, and holders of the Manage Resources role for any repository, receive every field of the repository's class, whatever its package type, each a setting of another package type giving its default; other callers that can read the repository receive the public subset (key, rclass, packageType, description, layout and patterns) with secrets omitted. A stored remote password is left out and sensitive headers are masked for everyone. The vendor media type for the repository's class is returned when the client asks for it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -88319,7 +88350,7 @@ func (c *ClientWithResponses) GetAllKeyPairsWithResponse(ctx context.Context, re
 
 // CreateKeyPairWithBodyWithResponse Create a key pair
 //
-// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -88334,7 +88365,7 @@ func (c *ClientWithResponses) CreateKeyPairWithBodyWithResponse(ctx context.Cont
 
 // CreateKeyPairWithResponse Create a key pair
 //
-// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -88424,7 +88455,7 @@ func (c *ClientWithResponses) VerifyKeyPairWithResponse(ctx context.Context, bod
 
 // DeleteKeyPairWithResponse Delete a key pair
 //
-// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef or secondaryKeyPairRef to it in the same change.
+// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef, secondaryKeyPairRef or keyPair to it in the same change. A virtual repository that signed with it keeps serving its index, unsigned.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -88544,7 +88575,7 @@ func (c *ClientWithResponses) GetLockedOutUsersWithResponse(ctx context.Context,
 
 // GetPermissionTargetsWithResponse List permission targets (v1)
 //
-// Lists every target by name and detail URL, including targets created through the v2 or Access APIs. Admins and Manage Resources holders only. Deprecated in favour of GET /access/api/v2/permissions.
+// Lists every target by name and detail URL, including targets created through the v2 or Access APIs. Administrators only. Deprecated in favour of GET /access/api/v2/permissions.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -88561,7 +88592,7 @@ func (c *ClientWithResponses) GetPermissionTargetsWithResponse(ctx context.Conte
 
 // DeletePermissionTargetWithResponse Delete a permission target (v1)
 //
-// Removes the whole target, every section included. Admins and Manage Resources holders only. The seeded `Anything` and `Any Remote` targets can be deleted. Deprecated in favour of `DELETE /access/api/v2/permissions/{name}`.
+// Removes the whole target, every section included. Administrators only. The seeded `Anything` and `Any Remote` targets can be deleted. Deprecated in favour of `DELETE /access/api/v2/permissions/{name}`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -88578,7 +88609,7 @@ func (c *ClientWithResponses) DeletePermissionTargetWithResponse(ctx context.Con
 
 // GetPermissionTargetDetailsWithResponse Get a permission target (v1)
 //
-// Returns the target projected to the v1 shape: only its repository section, with action names mapped back to the single-letter codes. Admins and Manage Resources holders only. Deprecated in favour of GET /access/api/v2/permissions/{name}.
+// Returns the target projected to the v1 shape: only its repository section, with action names mapped back to the single-letter codes. Administrators only. Deprecated in favour of GET /access/api/v2/permissions/{name}.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -88595,7 +88626,7 @@ func (c *ClientWithResponses) GetPermissionTargetDetailsWithResponse(ctx context
 
 // CreateOrReplacePermissionTargetWithBodyWithResponse Create or replace a permission target (v1)
 //
-// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Admins and Manage Resources holders only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
+// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Administrators only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -88612,7 +88643,7 @@ func (c *ClientWithResponses) CreateOrReplacePermissionTargetWithBodyWithRespons
 
 // CreateOrReplacePermissionTargetWithResponse Create or replace a permission target (v1)
 //
-// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Admins and Manage Resources holders only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
+// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Administrators only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -88628,7 +88659,7 @@ func (c *ClientWithResponses) CreateOrReplacePermissionTargetWithResponse(ctx co
 
 // CreateOrReplacePermissionTargetWithApplicationVndOrgJfrogArtifactorySecurityPermissionTargetPlusJSONBodyWithResponse Create or replace a permission target (v1)
 //
-// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Admins and Manage Resources holders only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
+// Creates the target or replaces its repository section; build and release bundle sections set through v2 are left untouched. Administrators only. Unknown users, groups or repositories and virtual repositories are a 400. Answers 200 with a confirmation message. Deprecated in favour of POST /access/api/v2/permissions.
 //
 // Takes a body of the `application/vnd.org.jfrog.artifactory.security.PermissionTarget+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -88818,7 +88849,7 @@ func (c *ClientWithResponses) ChangePasswordWithResponse(ctx context.Context, bo
 
 // ExpirePasswordForMultipleUsersWithBodyWithResponse Expire passwords
 //
-// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -88833,7 +88864,7 @@ func (c *ClientWithResponses) ExpirePasswordForMultipleUsersWithBodyWithResponse
 
 // ExpirePasswordForMultipleUsersWithResponse Expire passwords
 //
-// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -88848,7 +88879,7 @@ func (c *ClientWithResponses) ExpirePasswordForMultipleUsersWithResponse(ctx con
 
 // ExpirePasswordForSingleUserWithResponse Expire one user's password (legacy)
 //
-// Forces the user to set a new password, whether or not the password expiration policy is enabled. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
+// Forces the user to set a new password. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Refused with 400 `Password expiration is not enforced, please enable it first` while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -88865,7 +88896,7 @@ func (c *ClientWithResponses) ExpirePasswordForSingleUserWithResponse(ctx contex
 
 // ExpirePasswordForAllUsersWithResponse Expire every password (legacy)
 //
-// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
+// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Refused with 400 while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -88882,7 +88913,7 @@ func (c *ClientWithResponses) ExpirePasswordForAllUsersWithResponse(ctx context.
 
 // UnexpirePasswordForSingleUserWithResponse Unexpire a password
 //
-// Clears the forced password change for one user. Admin only.
+// Clears the forced password change for one user. Refused with 400 while the password expiration policy is off. Admin only.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -90656,7 +90687,7 @@ func (c *ClientWithResponses) DeleteRepositoryKeyWithResponse(ctx context.Contex
 
 // GetPermissionTargetsV2WithResponse List permission targets (v2)
 //
-// Lists every target by name and detail URL. Admins and holders of the Manage Resources role see all; other users see the targets they hold Manage on.
+// Lists every target by name and detail URL. Admins see all; other users see the targets they hold Manage on.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -90686,7 +90717,7 @@ func (c *ClientWithResponses) GetPermissionTargetsByGroupV2WithResponse(ctx cont
 
 // GetPermissionTargetsByUserV2WithResponse List targets granting a user
 //
-// Returns every target in which the user appears directly in any section's actions; grants inherited through groups are not expanded. Admins and Manage Resources holders see every match; other users see the matches they hold Manage on.
+// Returns every target in which the user appears directly in any section's actions; grants inherited through groups are not expanded. Admins see every match; other users see the matches they hold Manage on.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -90701,7 +90732,7 @@ func (c *ClientWithResponses) GetPermissionTargetsByUserV2WithResponse(ctx conte
 
 // DeletePermissionTargetV2WithResponse Delete a permission target (v2)
 //
-// Removes the target and every section. Answers 200 with no body. Admins and Manage Resources holders may call it.
+// Removes the target and every section. Answers 200 with no body. Administrators only.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -90716,7 +90747,7 @@ func (c *ClientWithResponses) DeletePermissionTargetV2WithResponse(ctx context.C
 
 // GetPermissionTargetDetailsV2WithResponse Get a permission target (v2)
 //
-// Returns the target with every section. Admins, Manage Resources holders and holders of Manage on the target may read it.
+// Returns the target with every section. Admins and holders of Manage on the target may read it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -90746,7 +90777,7 @@ func (c *ClientWithResponses) PermissionTargetExistenceCheckV2WithResponse(ctx c
 
 // CreatePermissionTargetV2WithBodyWithResponse Create a permission target (v2)
 //
-// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Admins and Manage Resources holders may call it. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
+// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Administrators only. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -90761,7 +90792,7 @@ func (c *ClientWithResponses) CreatePermissionTargetV2WithBodyWithResponse(ctx c
 
 // CreatePermissionTargetV2WithResponse Create a permission target (v2)
 //
-// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Admins and Manage Resources holders may call it. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
+// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Administrators only. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -90776,7 +90807,7 @@ func (c *ClientWithResponses) CreatePermissionTargetV2WithResponse(ctx context.C
 
 // CreatePermissionTargetV2WithApplicationVndOrgJfrogArtifactorySecurityPermissionTargetV2PlusJSONBodyWithResponse Create a permission target (v2)
 //
-// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Admins and Manage Resources holders may call it. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
+// Creates the target and answers 201 with no body. Create only: an existing name is a 409. Administrators only. Unknown users, groups or repositories, a build section whose repositories is not `artifactory-build-info`, a virtual repository target or a name over 64 characters are a 400.
 //
 // Takes a body of the `application/vnd.org.jfrog.artifactory.security.PermissionTargetV2+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -90791,7 +90822,7 @@ func (c *ClientWithResponses) CreatePermissionTargetV2WithApplicationVndOrgJfrog
 
 // CreateOrReplacePermissionTargetV2WithBodyWithResponse Create or replace a permission target (v2)
 //
-// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins and Manage Resources holders may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is neither may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
+// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is no admin may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -90806,7 +90837,7 @@ func (c *ClientWithResponses) CreateOrReplacePermissionTargetV2WithBodyWithRespo
 
 // CreateOrReplacePermissionTargetV2WithResponse Create or replace a permission target (v2)
 //
-// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins and Manage Resources holders may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is neither may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
+// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is no admin may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -90821,7 +90852,7 @@ func (c *ClientWithResponses) CreateOrReplacePermissionTargetV2WithResponse(ctx 
 
 // CreateOrReplacePermissionTargetV2WithApplicationVndOrgJfrogArtifactorySecurityPermissionTargetV2PlusJSONBodyWithResponse Create or replace a permission target (v2)
 //
-// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins and Manage Resources holders may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is neither may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
+// Creates the target or replaces it whole: a section omitted from the body is deleted, not kept. Answers 200 with no body in both cases. Admins may create or change anything; holders of Manage on an existing target may call it too. A holder of Manage who is no admin may change only actions: in each section where it holds Manage, it may grant or revoke the actions it holds there, except Manage itself. It may not change its own user entry or the entry of a group it belongs to. Any other change answers 403. Validation is the same as for create.
 //
 // Takes a body of the `application/vnd.org.jfrog.artifactory.security.PermissionTargetV2+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119945,6 +119976,13 @@ func ParseCreateKeyPairResponse(rsp *http.Response) (*CreateKeyPairResponse, err
 		}
 		response.JSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest SecurityConflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -122712,6 +122750,13 @@ func ParseExpirePasswordForSingleUserResponse(rsp *http.Response) (*ExpirePasswo
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest SecurityBadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest SecurityUnauthorized
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -122824,6 +122869,13 @@ func ParseExpirePasswordForAllUsersResponse(rsp *http.Response) (*ExpirePassword
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest SecurityBadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest SecurityUnauthorized
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -122929,6 +122981,13 @@ func ParseUnexpirePasswordForSingleUserResponse(rsp *http.Response) (*UnexpirePa
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest SecurityBadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest SecurityUnauthorized
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {

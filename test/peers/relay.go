@@ -53,6 +53,8 @@ type relay struct {
 
 	mu     sync.Mutex
 	closed bool
+	// target is the address of the instance an ingress leads to.
+	target string
 	// cut holds the instances an egress refuses to carry connections to.
 	cut   map[int]bool
 	conns map[net.Conn]int
@@ -92,17 +94,31 @@ func (r *relay) serve(handle func(net.Conn)) {
 }
 
 // serveIngress forwards every connection, byte for byte, to the instance
-// listening at target. The instance therefore sees the Host its base URL
-// names.
+// listening at target, or at the address a later lead names. The instance
+// therefore sees the Host its base URL names.
 func (r *relay) serveIngress(target string) {
+	r.lead(target)
 	r.serve(func(conn net.Conn) {
-		upstream, ok := r.dial(conn, target, unrouted)
+		upstream, ok := r.dial(conn, r.leadsTo(), unrouted)
 		if !ok {
 			return
 		}
 		defer r.untrack(upstream)
 		pipe(conn, conn, upstream)
 	})
+}
+
+// lead makes an ingress carry its new connections to target.
+func (r *relay) lead(target string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.target = target
+}
+
+func (r *relay) leadsTo() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.target
 }
 
 // serveEgress is an HTTP forward proxy that reaches only the addresses

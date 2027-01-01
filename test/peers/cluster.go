@@ -400,7 +400,7 @@ func (c *Cluster) copyData(in *Instance, source string) string {
 	return dir
 }
 
-// Restart starts a stopped instance with its original address, identity and
+// Restart starts a stopped instance with its original base URL, identity and
 // data. It reports the previous exit before another child can overwrite it.
 func (c *Cluster) Restart(i int) {
 	c.t.Helper()
@@ -413,17 +413,16 @@ func (c *Cluster) Restart(i int) {
 	if in.exit != nil {
 		c.t.Fatalf("peers: %s exited unsuccessfully: %v", in.Name, in.exit)
 	}
-	log, err := in.openLog()
-	if err != nil {
-		c.t.Fatal(err)
+	err := in.launch()
+	if errors.Is(err, errPortTaken) {
+		// Another process bound the port while the instance was stopped, and
+		// may keep it for the rest of its scenario. Only the ingress knows
+		// the port, so the instance can take another one.
+		if err = in.start(in.origins); err == nil {
+			in.ingress.lead(in.addr)
+		}
 	}
-	done := make(chan struct{})
-	stdin, kill, err := startProcess(log, in.instanceTest, in.config, done, &in.exit)
 	if err != nil {
-		c.t.Fatal(err)
-	}
-	in.stdin, in.done, in.kill = stdin, done, kill
-	if err := in.awaitReady(); err != nil {
 		c.t.Fatal(err)
 	}
 }
@@ -666,6 +665,9 @@ type Instance struct {
 	// request's admission past its 500ms budget, and it answered 503.
 	storeMu sync.Mutex
 	store   *appsql.Store
+	// bearer is adminBearer's token.
+	bearerMu sync.Mutex
+	bearer   string
 }
 
 // Do sends a request to the instance as its administrator and returns the
@@ -678,11 +680,36 @@ func (in *Instance) Do(t testing.TB, method, path, body string) (int, string) {
 // DoAs is Do as user with password, or anonymously when user is empty.
 func (in *Instance) DoAs(t testing.TB, user, password, method, path, body string) (int, string) {
 	t.Helper()
-	status, data, err := in.cluster.send(in.cluster.client, in.URL, user, password, "", method, path, body)
-	if err != nil {
-		t.Fatalf("%s %s on %s: %v", method, path, in.Name, err)
-	}
+	status, _, data := in.sendAs(t, user, password, http.Header{}, method, path, body)
 	return status, data
+}
+
+// sendAs sends the request as user with password, or anonymously when user
+// is empty. The Access API takes no password, so the administrator reaches it
+// with adminBearer's token, unless header carries a credential.
+func (in *Instance) sendAs(
+	t testing.TB, user, password string, header http.Header, method, path, body string,
+) (int, http.Header, string) {
+	t.Helper()
+	send := func(header http.Header) (int, http.Header, string) {
+		status, got, data, err := in.cluster.sendHeader(in.cluster.client, in.URL, user, password, header, method, path, body)
+		if err != nil {
+			t.Fatalf("%s %s on %s: %v", method, path, in.Name, err)
+		}
+		return status, got, data
+	}
+	if user != AdminUser || !strings.HasPrefix(path, "/access/") || header.Get("Authorization") != "" {
+		return send(header)
+	}
+	signed := header.Clone()
+	signed.Set("Authorization", "Bearer "+in.adminBearer(t, false))
+	status, got, data := send(signed)
+	if status == http.StatusUnauthorized {
+		// A restore can take the database back to before the token.
+		signed.Set("Authorization", "Bearer "+in.adminBearer(t, true))
+		return send(signed)
+	}
+	return status, got, data
 }
 
 // Identity reads the instance's identity, its private key included, from
@@ -854,11 +881,7 @@ func (in *Instance) LogPath() string { return in.logPath }
 // or a registry client's Accept, returning the answer's headers too.
 func (in *Instance) DoHeader(t testing.TB, method, path, body string, header http.Header) (int, http.Header, string) {
 	t.Helper()
-	status, got, data, err := in.cluster.sendHeader(in.cluster.client, in.URL, AdminUser, in.AdminPassword, header, method, path, body)
-	if err != nil {
-		t.Fatalf("%s %s on %s: %v", method, path, in.Name, err)
-	}
-	return status, got, data
+	return in.sendAs(t, AdminUser, in.AdminPassword, header, method, path, body)
 }
 
 // send sends a request through client to base, as user unless user is
@@ -938,13 +961,19 @@ func (in *Instance) startOnce(origins []string) error {
 	if err := in.writeConfig(); err != nil {
 		return err
 	}
-	path := in.config
+	return in.launch()
+}
+
+// launch starts the instance's process over its current configuration and
+// waits until it is ready. It reports errPortTaken when another process holds
+// the port the configuration names.
+func (in *Instance) launch() error {
 	log, err := in.openLog()
 	if err != nil {
 		return err
 	}
 	done := make(chan struct{})
-	stdin, kill, err := startProcess(log, in.instanceTest, path, done, &in.exit)
+	stdin, kill, err := startProcess(log, in.instanceTest, in.config, done, &in.exit)
 	if err != nil {
 		return fmt.Errorf("%s: %w", in.Name, err)
 	}

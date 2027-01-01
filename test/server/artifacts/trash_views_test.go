@@ -384,7 +384,7 @@ func TestAccTrashStorageLastModified(t *testing.T) {
 
 // TestAccTrashStorageViewsFiltered: in every view, a caller that is not an
 // administrator sees only what was trashed from repositories where it holds
-// deploy or manage, at each item's original path (#455, #439).
+// read, and deploy or manage, at each item's original path (#455, #439).
 func TestAccTrashStorageViewsFiltered(t *testing.T) {
 	w := newItemWorld(t, false)
 	ctx := context.Background()
@@ -396,7 +396,9 @@ func TestAccTrashStorageViewsFiltered(t *testing.T) {
 	if err := w.db.Permissions().Create(ctx, accesstest.Permission{
 		Name: "deploy-a",
 		Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
-			Actions: accesstest.Grants{Users: map[string]api.Actions{"user": api.ActionWrite}},
+			Actions: accesstest.Grants{Users: map[string]api.Actions{
+				"user": api.ActionRead | api.ActionWrite,
+			}},
 			Targets: map[string]accesstest.Target{
 				"libs-local": {Include: []string{"a/**"}, Exclude: []string{"a/secret/**"}},
 			},

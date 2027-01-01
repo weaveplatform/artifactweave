@@ -1052,6 +1052,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		middleware.NormalizeContentType(keepContentType),
 		middleware.CollectionSlash(slashes),
 		accesshttp.PlusAsSpace,
+		artifactshttp.RootSlash,
 		// After the path rewrites above, whose result it routes, and ahead
 		// of everything that reads the method.
 		head.Enter,
@@ -1087,7 +1088,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			// challenged whether anonymous access is on or off.
 			kit.ForceAuthentication,
 			accesshttp.Authenticate(
-				newAuthnOptions(cfg.Auth, cfg.Store, cfg.Access.Authorizer, cfg.HTTPSSO, skipsAuthentication(mounted), nativeLogin.Public),
+				newAuthnOptions(cfg, skipsAuthentication(mounted), nativeLogin.Public),
 			),
 		)
 	}
@@ -1473,10 +1474,7 @@ func redactLoggedPath(path string) string {
 // it, do, and so does Evidence's version read, which 7.x answers without
 // credentials.
 func newAuthnOptions(
-	a *authn.Authenticator,
-	st accesshttp.Store,
-	authorizer accessapi.Authorizer,
-	httpSSO *accesshttpsso.Trust,
+	cfg RouterConfig,
 	skip ...func(*http.Request) bool,
 ) accesshttp.AuthnOptions {
 	public := accesshttp.PublicRoutes()
@@ -1484,9 +1482,9 @@ func newAuthnOptions(
 	maps.Copy(public, operationshttp.HealthPublicRoutes())
 	maps.Copy(public, releaseshttp.PublicRoutes())
 	return accesshttp.AuthnOptions{
-		Auth:              a,
-		Store:             st,
-		Authorizer:        authorizer,
+		Auth:              cfg.Auth,
+		Store:             cfg.Store,
+		Authorizer:        cfg.Access.Authorizer,
 		SelfAuthenticated: artifactshttp.SelfAuthenticated(),
 		Skip: append(
 			[]func(*http.Request) bool{npmhttp.NPMUserRequest, workershttp.ProbeRequest, evidencehttp.VersionRequest},
@@ -1499,7 +1497,8 @@ func newAuthnOptions(
 		},
 		PublicRoutes: public,
 		// A proxied user (HSSO-02), asked only without credentials.
-		Asserted: httpSSO.Asserted,
+		Asserted:             cfg.HTTPSSO.Asserted,
+		AllowBasicAuthTokens: cfg.AllowBasicAuthTokens,
 	}
 }
 

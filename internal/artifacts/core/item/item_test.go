@@ -762,6 +762,72 @@ func TestUnitPurge(t *testing.T) {
 	}
 }
 
+// TestUnitPurgeReplaced keeps the file that names a replaced folder in the
+// trash can, when a delete would, and releases the rest of the folder.
+func TestUnitPurgeReplaced(t *testing.T) {
+	ctx := context.Background()
+	for name, tc := range map[string]struct {
+		setting any
+		cached  bool
+		trashed []string
+		fails   bool
+	}{
+		"trash can on":       {setting: model.TrashcanSettings{Enabled: true}, trashed: []string{"d/lead"}},
+		"trash can off":      {setting: model.TrashcanSettings{}},
+		"remote cache":       {setting: model.TrashcanSettings{Enabled: true}, cached: true},
+		"unreadable setting": {setting: "not an object", fails: true},
+	} {
+		w := newWorld(t)
+		var lead model.Item
+		for _, p := range []string{"d/rest", "d/lead"} {
+			var err error
+			if lead, err = w.svc.Deploy(ctx, Deploy{
+				Target: Target{Repo: w.loc, Path: p, Cached: tc.cached}, Body: strings.NewReader(p),
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := w.db.Settings().Put(ctx, settings.SettingTrashcan, tc.setting); err != nil {
+			t.Fatal(err)
+		}
+		tgt := Target{Repo: w.loc, Path: "d", Cached: tc.cached}
+		if err := w.svc.PurgeReplaced(ctx, tgt, lead, "alice"); (err != nil) != tc.fails {
+			t.Fatalf("%s: %v", name, err)
+		}
+		_, getErr := w.db.Items().Get(ctx, w.loc.Key, tc.cached, "d/rest")
+		if gone := errors.Is(getErr, kernel.ErrNotFound); gone == tc.fails {
+			t.Errorf("%s: the folder's other file: %v", name, getErr)
+		}
+		entries, _, err := w.db.Trash().List(ctx, "", "", kernel.Page{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var trashed []string
+		for _, e := range entries {
+			trashed = append(trashed, e.Record.Item.FullPath())
+			if e.DeletedBy != "alice" {
+				t.Errorf("%s: %s deleted by %q", name, e.Record.Item.FullPath(), e.DeletedBy)
+			}
+		}
+		if !slices.Equal(trashed, tc.trashed) {
+			t.Errorf("%s: trash %v, want %v", name, trashed, tc.trashed)
+		}
+	}
+
+	// A lead that is not there fails the removal and leaves the folder.
+	w := newWorld(t)
+	if _, err := w.deploy("d/rest", "rest", kernel.Checksums{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.svc.PurgeReplaced(ctx, Target{Repo: w.loc, Path: "d"},
+		model.Item{Path: "d", Name: "lead"}, "alice"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("missing lead: %v", err)
+	}
+	if _, err := w.db.Items().Get(ctx, w.loc.Key, false, "d/rest"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestUnitDeleteRoot(t *testing.T) {
 	w := newWorld(t)
 	ctx := context.Background()

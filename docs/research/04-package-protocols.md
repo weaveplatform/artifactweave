@@ -67,7 +67,8 @@ The client then requests the realm with `?service=...&scope=repository:<image>:p
 and basic credentials and receives `{"token":"<jwt>","expires_in":3600}`, which it sends
 as `Authorization: Bearer`. Basic authentication is also accepted directly, with an
 identity or reference token as the password. `GET <base>/api/docker/<repo>/v2/auth`
-(and the legacy `/v1/auth`) returns a `config.json` entry `{"auth":base64(user:pass),"email"}`.
+(and the legacy `/v1/auth`) returns a `config.json` entry `{"auth":base64(user:secret),"email"}`,
+the secret being the token the caller sent or, for a password, the encrypted password.
 Anonymous pulls work when anonymous access is enabled. The first anonymous 401 is logged
 by Artifactory as a denied login by design.
 

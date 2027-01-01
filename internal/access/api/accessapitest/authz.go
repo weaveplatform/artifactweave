@@ -27,6 +27,9 @@ type Authorizer struct {
 	) (accessapi.Decider, error)
 	// AnonymousEnabled is the anonymous access setting that For reads.
 	AnonymousEnabled bool
+	// ManagesResourcesFunc answers ManagesResources. Nil says that no
+	// subject holds the Manage Resources role.
+	ManagesResourcesFunc func(ctx context.Context, d accessapi.Decider) (bool, error)
 }
 
 // Authorize evaluates p and returns it with Admin and Groups set from the
@@ -65,6 +68,14 @@ func (a *Authorizer) Decide(
 	anonymousEnabled bool,
 ) (accessapi.Decider, error) {
 	return a.decide(ctx, s, anonymousEnabled)
+}
+
+// ManagesResources is ManagesResourcesFunc's answer, its error unwrapped.
+func (a *Authorizer) ManagesResources(ctx context.Context, d accessapi.Decider) (bool, error) {
+	if a.ManagesResourcesFunc == nil {
+		return false, nil
+	}
+	return a.ManagesResourcesFunc(ctx, d)
 }
 
 // decide asks DecideFunc and drops the Decider that came with an error, so

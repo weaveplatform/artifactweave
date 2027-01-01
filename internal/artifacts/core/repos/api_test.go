@@ -185,8 +185,9 @@ func TestUnitRepositoriesUpdate(t *testing.T) {
 }
 
 // Turning a Terraform backend repository's encryptStates off queues the
-// decryption of its stored states in the update's transaction (#2513);
-// turning it on, leaving it off, or any other repository's update does not.
+// decryption of its stored states in the update's transaction (#2513), and
+// turning it on queues their encryption; leaving it as it is, or any other
+// repository's update, queues neither.
 func TestUnitRepositoriesUpdateQueuesTheDecryption(t *testing.T) {
 	ctx := context.Background()
 	db := world(t)
@@ -200,14 +201,15 @@ func TestUnitRepositoriesUpdateQueuesTheDecryption(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	queued := func(key string) bool {
+	queuedAs := func(kind, key string) bool {
 		t.Helper()
-		_, err := db.WorkQueue().Get(ctx, tfbe.KindDecrypt, key)
+		_, err := db.WorkQueue().Get(ctx, kind, key)
 		if err != nil && !errors.Is(err, kernel.ErrNotFound) {
 			t.Fatal(err)
 		}
 		return err == nil
 	}
+	queued := func(key string) bool { return queuedAs(tfbe.KindDecrypt, key) }
 	update := func(key string, encrypt *bool) {
 		t.Helper()
 		c, err := db.Repos().Get(ctx, key)
@@ -239,14 +241,23 @@ func TestUnitRepositoriesUpdateQueuesTheDecryption(t *testing.T) {
 	}
 	update("tf", &on)
 	update("tf-plain", &off)
-	update("tf-plain", &on)
 	update("libs", &off)
+	update("libs", &on)
+	for _, key := range []string{"tf", "tf-plain", "libs"} {
+		if queuedAs(tfbe.KindEncrypt, key) {
+			t.Fatalf("an update of %s that does not turn encryptStates on queued the encryption", key)
+		}
+	}
+	update("tf-plain", &on)
+	if !queuedAs(tfbe.KindEncrypt, "tf-plain") {
+		t.Fatal("turning encryptStates on queued no encryption")
+	}
 	if queued("tf") || queued("tf-plain") || queued("libs") {
 		t.Fatal("an update that does not turn encryptStates off queued the decryption")
 	}
 	update("tf", &off)
-	if !queued("tf") {
-		t.Fatal("turning encryptStates off queued no decryption")
+	if !queued("tf") || queuedAs(tfbe.KindEncrypt, "tf") {
+		t.Fatal("turning encryptStates off queued no decryption, or an encryption")
 	}
 
 	// A queue that refuses the work refuses the update, which rolls back.

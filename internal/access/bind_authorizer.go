@@ -94,6 +94,15 @@ func (b authorizer) For(ctx context.Context, p kernel.Principal) (accessapi.Deci
 	return authz.AsAPI(d), nil
 }
 
+func (b authorizer) ManagesResources(ctx context.Context, d accessapi.Decider) (bool, error) {
+	dec, ok := authz.FromAPI(d)
+	if !ok {
+		return false, nil
+	}
+	//nolint:wrapcheck // the evaluator names the read that failed
+	return dec.ManagesResources(ctx, b.st.Users(), b.st.Groups())
+}
+
 func (b authorizer) Decide(
 	ctx context.Context,
 	s accessapi.Subject,

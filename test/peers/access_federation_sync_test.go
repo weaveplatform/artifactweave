@@ -247,7 +247,7 @@ func testAccessFederationSync(t *testing.T, driver peers.Driver) {
 	if got := status(t, w.b, "/access/api/v2/groups/b-local"); got != http.StatusOK {
 		t.Errorf("B's own group after force_override: %d", got)
 	}
-	if got, _ := w.b.DoAs(t, peers.AdminUser, w.b.AdminPassword, http.MethodGet, "/access/api/v2/users/admin", ""); got != http.StatusOK {
+	if got, _ := w.b.DoAs(t, peers.AdminUser, w.b.AdminPassword, http.MethodGet, "/artifactory/api/security/users/admin", ""); got != http.StatusOK {
 		t.Errorf("B's administrator signing in with B's password after force_override: %d", got)
 	}
 	for _, in := range []*peers.Instance{w.b, w.x} {

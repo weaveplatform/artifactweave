@@ -1044,6 +1044,9 @@ var envelopeExempt = map[envelopeKey]string{
 	// The legacy token route refuses as TokenRequestException does, with an
 	// OAuth error body: [S] TokenResponseErrorModel.
 	{"POST /artifactory/api/security/token", 400}: "OAuth error of TokenRequestException [S]",
+	// The Access route answers a user that does not exist the same way,
+	// captured on JFrog 7.184.0.
+	{"POST /access/api/v1/tokens", 400}: "OAuth error of an unknown user (captured)",
 	// The OAuth endpoints answer RFC 6749 section 5.2 errors, which the
 	// Terraform CLI's login and the native login read [D].
 	{"POST /artifactory/api/oauth2/token", 400}: "RFC 6749 error [D]",

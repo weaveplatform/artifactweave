@@ -4,6 +4,11 @@ Feature: Access tokens
     Given the registry is running
 
   Scenario: Create a scoped token and list it over HTTP
+    When I PUT "/artifactory/api/security/users/svc" as admin with body:
+      """
+      {"email":"svc@example.com","password":"Service-pass-1"}
+      """
+    Then the response status is 201
     When I POST "/access/api/v1/tokens" as admin with body:
       """
       {"username":"svc","scope":"applied-permissions/user","expires_in":86400,"description":"ci"}

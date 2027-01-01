@@ -70,7 +70,8 @@ type Repositories interface {
 	// unpaged, as Artifactory lists repositories.
 	List(ctx context.Context, f RepoFilter) ([]repo.Config, error)
 	// UsingKeypair returns the keys of the repositories whose primary or
-	// secondary key pair reference is name, ordered.
+	// secondary key pair reference is name, and of the virtual repositories
+	// whose keyPair is, ordered.
 	UsingKeypair(ctx context.Context, name string) ([]string, error)
 	// Create stores c as it is: the caller applies PrepareCreate and the
 	// checks first. kernel.ErrConflict when the key exists.

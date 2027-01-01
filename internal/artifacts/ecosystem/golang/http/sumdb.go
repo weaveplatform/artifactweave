@@ -22,9 +22,29 @@ import (
 // alone, so every repository that cannot serve the database, or that the
 // caller may not read, answers the 404 of a missing one: any other answer
 // would fail the build, and a 401 or 403 would tell which keys are remotes.
+// The one exception is a caller who may read the remote and whose cache fill
+// is refused (sumDBSource).
 type sumDB struct {
 	k      *pkgroute.Kit
 	config goformat.SumDB
+}
+
+// sumDBSource words the refused cache fill of a checksum database path as
+// JFrog 7.184.0 answers it: 403, where the other Go reads answer their own
+// miss. It does so here because pkgroute.SourceError keeps only the miss.
+type sumDBSource struct{ goformat.GoSource }
+
+// Read reads q from the remote repository.
+func (s sumDBSource) Read(ctx context.Context, q source.Request) (source.Result, error) {
+	result, err := s.GoSource.Read(ctx, q)
+	var denied *source.CacheFillDenied
+	if !strings.HasPrefix(q.Resource.Path, goformat.SumDBPrefix) || !errors.As(err, &denied) {
+		return result, err //nolint:wrapcheck // the source's own error, read by errors.Is
+	}
+	if p, ok := kernel.FromContext(ctx); !ok || p.Anonymous {
+		return result, apierror.New(http.StatusUnauthorized, http.StatusText(http.StatusUnauthorized))
+	}
+	return result, apierror.New(http.StatusForbidden, "Rejected artifact download request: "+denied.Message())
 }
 
 // serve answers GET and HEAD.

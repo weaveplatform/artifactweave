@@ -14,6 +14,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/notifications/core/delivery/deliverytest"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // webhookEventsConfig is a server whose receivers are on loopback, over
@@ -191,6 +192,7 @@ func sendAs(t *testing.T, s *webhookServer, user, password, method, path, body s
 	for i := 0; i+1 < len(headers); i += 2 {
 		req.Header.Set(headers[i], headers[i+1])
 	}
+	support.SignInOver(http.DefaultClient, req)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

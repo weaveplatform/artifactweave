@@ -51,12 +51,10 @@ func TestAccRPMVirtualMetadataUsesConfiguredGPGKey(t *testing.T) {
 	); err != nil {
 		t.Fatalf("dnf-compatible virtual metadata signature failed verification: %v", err)
 	}
-	if res := w.do(
-		http.MethodGet,
-		"/artifactory/rpm-missing-key/repodata/repomd.xml",
-		"admin",
-		"",
-	); res.Code != http.StatusInternalServerError {
-		t.Errorf("virtual metadata with a missing signing key returned %d", res.Code)
+	// A reference to a pair that is gone leaves the metadata unsigned.
+	for file, want := range map[string]int{"repomd.xml": http.StatusOK, "repomd.xml.asc": http.StatusNotFound} {
+		if res := w.do(http.MethodGet, "/artifactory/rpm-missing-key/repodata/"+file, "admin", ""); res.Code != want {
+			t.Errorf("%s with a missing signing key returned %d, want %d", file, res.Code, want)
+		}
 	}
 }

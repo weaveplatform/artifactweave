@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 )
 
 // Access is the access module over the instance's database, with its token
@@ -15,6 +16,25 @@ import (
 func (in *Instance) Access(t testing.TB) *accesstest.Kit {
 	t.Helper()
 	return accesstest.Over(t, in.openStore(t), accesstest.WithTokens())
+}
+
+// adminBearer is the administrator's token for the instance's Access API,
+// which takes no password. It is issued once, or again when renew is set,
+// and through the scenario's own store handle: that write bypasses the
+// server's feed, so the token never counts among the changes the instance's
+// access stream carries.
+func (in *Instance) adminBearer(t testing.TB, renew bool) string {
+	t.Helper()
+	in.bearerMu.Lock()
+	defer in.bearerMu.Unlock()
+	if in.bearer == "" || renew {
+		issued, err := in.Access(t).API().Tokens.Issue(t.Context(), accessapi.TokenRequest{Username: AdminUser})
+		if err != nil {
+			t.Fatalf("peers: %s issues its administrator a token: %v", in.Name, err)
+		}
+		in.bearer = issued.AccessToken
+	}
+	return in.bearer
 }
 
 // SigningKeys reads every signing key row the instance holds, private keys

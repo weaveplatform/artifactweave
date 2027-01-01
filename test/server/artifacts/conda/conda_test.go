@@ -1217,9 +1217,19 @@ func TestAccCondaShardTrashRestorePreservesNativeBoundary(t *testing.T) {
 			if selection == "shard" {
 				original += "/" + from
 			}
+			// The folder holds the package, which the user may not read and so
+			// does not see in the trash can: a restore of it is refused whole.
+			restorer := "user"
+			if selection == "folder" {
+				wantStatus(t, w.do("POST", endpoint+"?to="+original+"&transaction-size=1", "user", ""), 400)
+				if after := trashed(); after != before {
+					t.Fatalf("refusal lost trash: %d -> %d", before, after)
+				}
+				restorer = "admin"
+			}
 			wantStatus(
 				t,
-				w.do("POST", endpoint+"?to="+original+"&transaction-size=1", "user", ""),
+				w.do("POST", endpoint+"?to="+original+"&transaction-size=1", restorer, ""),
 				202,
 			)
 			if trashed() != 0 {
@@ -1237,18 +1247,26 @@ func TestAccCondaShardTrashRestorePreservesNativeBoundary(t *testing.T) {
 			if err != nil || len(view.Shards) != 0 {
 				t.Fatalf("restored shard leaked packages: %+v %v", view, err)
 			}
-			// Ordinary package restores still support a different repository.
+			// Ordinary package restores still support a different repository,
+			// for a user who may read the package where it was.
 			wantStatus(t, w.do("DELETE", "/artifactory/"+c.Key+"/noarch/"+name, "admin", ""), 204)
-			wantStatus(
-				t,
-				w.do(
-					"POST",
-					"/artifactory/api/trash/restore/"+c.Key+"/noarch/"+name+"?to=other-local/package.bin",
-					"user",
-					"",
-				),
-				202,
-			)
+			before = trashed()
+			elsewhere := "/artifactory/api/trash/restore/" + c.Key + "/noarch/" + name + "?to=other-local/package.bin"
+			wantStatus(t, w.do("POST", elsewhere, "user", ""), 400)
+			wantStatus(t, w.do("GET", "/artifactory/other-local/package.bin", "admin", ""), 404)
+			if after := trashed(); after != before {
+				t.Fatalf("refusal lost trash: %d -> %d", before, after)
+			}
+			if err := w.db.Permissions().Create(t.Context(), accesstest.Permission{
+				Name: "restore-package-read",
+				Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
+					Actions: accesstest.Grants{Users: map[string]api.Actions{"user": api.ActionRead}},
+					Targets: map[string]accesstest.Target{c.Key: {Include: []string{"**"}}},
+				}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			wantStatus(t, w.do("POST", elsewhere, "user", ""), 202)
 			wantStatus(t, w.do("GET", "/artifactory/other-local/package.bin", "user", ""), 200)
 		})
 	}

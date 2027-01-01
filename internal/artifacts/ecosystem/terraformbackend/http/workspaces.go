@@ -115,7 +115,7 @@ func (h handler) createWorkspace(w http.ResponseWriter, r *http.Request) (result
 	if err := tfbe.CheckName(a.Name); err != nil {
 		return result{}, err //nolint:wrapcheck // storage errors retain their typed API status
 	}
-	if err := require(r, c, tfbe.RecordPath(a.Name), api.ActionWrite, false); err != nil {
+	if err := require(r, c, tfbe.RecordPath(a.Name), terraformstate.ChangeActions, false); err != nil {
 		return result{}, err //nolint:wrapcheck // storage errors retain their typed API status
 	}
 	ws, err := h.states.CreateWorkspace(r.Context(), c, a.Name, a.Version, caller(r))
@@ -136,7 +136,7 @@ func (h handler) deleteWorkspace(_ http.ResponseWriter, r *http.Request) (result
 }
 
 func (h handler) lock(_ http.ResponseWriter, r *http.Request) (result, error) {
-	c, ws, err := h.resolveWorkspace(r, api.ActionRead)
+	c, ws, err := h.changeable(r, tfbe.RecordPath)
 	if err == nil {
 		ws, err = h.states.Lock(r.Context(), c, ws.Name, caller(r))
 	}
@@ -144,7 +144,7 @@ func (h handler) lock(_ http.ResponseWriter, r *http.Request) (result, error) {
 }
 
 func (h handler) unlock(_ http.ResponseWriter, r *http.Request) (result, error) {
-	c, ws, err := h.resolveWorkspace(r, api.ActionRead)
+	c, ws, err := h.changeable(r, tfbe.RecordPath)
 	if err == nil {
 		ws, err = h.states.Unlock(r.Context(), c, ws.Name, caller(r))
 	}
@@ -152,7 +152,7 @@ func (h handler) unlock(_ http.ResponseWriter, r *http.Request) (result, error) 
 }
 
 func (h handler) forceUnlock(_ http.ResponseWriter, r *http.Request) (result, error) {
-	c, ws, err := h.resolveWorkspace(r, api.ActionDelete)
+	c, ws, err := h.changeable(r, tfbe.RecordPath)
 	if err == nil {
 		ws, err = h.states.ForceUnlock(r.Context(), c, ws.Name)
 	}

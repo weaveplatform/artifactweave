@@ -57,7 +57,7 @@ func openSmartArchiveRunFixture(t *testing.T, backend string) smartArchiveRunFix
 	rt.stopLoops()
 	rt.loops.Wait()
 	router := NewRouter(RouterConfig{
-		Store: rt.Store, Blobs: rt.Blobs, ColdBlobs: rt.coldBlobs, Auth: rt.Auth,
+		Store: rt.Store, Blobs: rt.Blobs, ColdBlobs: rt.coldBlobs, Auth: rt.Auth, Tokens: rt.Tokens,
 		Access: rt.modules.access.API(), Retention: rt.modules.retention,
 	})
 	headers := basic("admin", password)

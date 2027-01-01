@@ -19,6 +19,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/downloadadmission"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/registry"
 	layout "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/docker"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -269,6 +270,11 @@ func (g *Registry) putManifest(w http.ResponseWriter, r *http.Request, q Request
 		}
 		folders = append([]string{layout.DigestFolder(hexSum)}, tags...)
 	}
+	d, _ := api.DeciderFrom(r.Context())
+	if err := q.pushReads(d, m, folders[0]); err != nil {
+		Write(w, err)
+		return
+	}
 	o := g.owner(r, q)
 	for _, f := range overwritten(m, folders, hexSum) {
 		replaces, err := g.uploads.Replaces(r.Context(), o, f.Tag, f.Hex)
@@ -290,6 +296,15 @@ func (g *Registry) putManifest(w http.ResponseWriter, r *http.Request, q Request
 	err = g.uploads.PutManifest(r.Context(), registry.Push{
 		Owner: o, Manifest: m, Body: body, Folders: folders,
 		CheckCurrent: func(ctx context.Context) error {
+			if g.currentAccess != nil {
+				_, d, err := g.currentAccess(ctx)
+				if err != nil {
+					return err
+				}
+				if err := q.pushReads(d, m, folders[0]); err != nil {
+					return err
+				}
+			}
 			for _, f := range overwritten(m, folders, hexSum) {
 				replaces, err := g.uploads.Replaces(ctx, o, f.Tag, f.Hex)
 				if err != nil {
@@ -322,6 +337,26 @@ func (g *Registry) putManifest(w http.ResponseWriter, r *http.Request, q Request
 	}
 	h.Set("Content-Length", "0")
 	w.WriteHeader(http.StatusCreated)
+}
+
+// pushReads refuses a manifest push by a caller d gives no Read on the
+// image. JFrog 7.184.0 accepts such a caller's blob uploads and fails at the
+// manifest, whose blobs it copies to the tag's folder as the caller, so the
+// answer names the first of them. An index, which has no blobs, is refused
+// by the first manifest it lists [I]. The permission alone is asked, not a
+// registry token's grant: a client may ask for a token with push only.
+func (q Request) pushReads(d api.Decider, m layout.Manifest, folder string) error {
+	if d == nil || d.Allows(api.ResourceArtifact, port.Target(q.Repo), q.Name+"/", api.ActionRead) {
+		return nil
+	}
+	digest := m.Digest
+	for _, listed := range append(m.BlobDescriptors(), m.Manifests...) {
+		if hex, ok := layout.SHA256Hex(listed.Digest); ok {
+			digest = hex
+			break
+		}
+	}
+	return manifestInvalidf("Failed to copy blob %s to %s/%s/sha256__%s", digest, q.Name, folder, digest)
 }
 
 // overwritten lists every folder a push of m, whose SHA-256 is hex, writes

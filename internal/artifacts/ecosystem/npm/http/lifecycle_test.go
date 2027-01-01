@@ -22,17 +22,19 @@ import (
 
 // grantLifecycle gives the fixture the users the dist-tag, deprecate and
 // unpublish tests act as:
-//   - tagger reads and annotates all of npm-local;
-//   - blind annotates all of npm-local and reads nothing;
-//   - tagone reads and annotates only rich's 1.x tarballs;
+//   - tagger reads, deploys to and annotates all of npm-local;
+//   - annotator reads and annotates all of npm-local;
+//   - blind deploys to and annotates all of npm-local and reads nothing;
+//   - tagone reads, deploys to and annotates only rich's 1.x tarballs;
 //   - pruner reads and deletes only rich's 1.x tarballs;
 //   - tidier reads and deletes rich's tarballs and no other file of its
 //     folder.
 func grantLifecycle(grant func(user, include string, actions api.Actions)) {
-	read, annotate := api.ActionRead, api.ActionAnnotate
-	grant("tagger", "**", read|annotate)
-	grant("blind", "**", annotate)
-	grant("tagone", "rich/-/rich-1.*", read|annotate)
+	read, annotate, write := api.ActionRead, api.ActionAnnotate, api.ActionWrite
+	grant("tagger", "**", read|annotate|write)
+	grant("annotator", "**", read|annotate)
+	grant("blind", "**", annotate|write)
+	grant("tagone", "rich/-/rich-1.*", read|annotate|write)
 	grant("pruner", "rich/-/rich-1.*", read|api.ActionDelete)
 	grant("tidier", "rich/-/**", read|api.ActionDelete)
 }
@@ -118,7 +120,8 @@ func TestAccDistTags(t *testing.T) {
 	}
 }
 
-// A dist-tag change needs Annotate on the package's folder before anything
+// A dist-tag change needs Deploy and Annotate, as captured on JFrog
+// 7.184.0, on the package's folder before anything
 // is read, then on each tarball that gains or loses the tag; a tag npm
 // would read as a version range, an unknown package, version or tag, and
 // paths no operation serves are refused.
@@ -132,6 +135,10 @@ func TestAccDistTagRefusals(t *testing.T) {
 	}{
 		{"PUT", "rich/dist-tags/qa", "writer", `"1.0.0"`, http.StatusForbidden, ""},
 		{"PUT", "rich/dist-tags/qa", "reader", `"1.0.0"`, http.StatusForbidden, ""},
+		{"PUT", "rich/dist-tags/qa", "annotator", `"1.0.0"`, http.StatusForbidden, ""},
+		{"PUT", "rich/dist-tags/latest", "annotator", `"1.0.0"`, http.StatusForbidden, ""},
+		{"DELETE", "rich/dist-tags/beta", "annotator", "", http.StatusForbidden, ""},
+		{"DELETE", "rich/dist-tags/beta", "writer", "", http.StatusForbidden, ""},
 		{"PUT", "rich/dist-tags/qa", kernel.AnonymousUser, `"1.0.0"`, http.StatusUnauthorized, ""},
 		{"DELETE", "rich/dist-tags/beta", "nobody", "", http.StatusForbidden, ""},
 		// tagone may annotate 1.x, but beta is on 2.0.0-beta.1.

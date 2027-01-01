@@ -186,10 +186,10 @@ func NotFoundRepo(key string) error {
 }
 
 // View is the configuration a reader receives: everything but secrets, with
-// the fields 7.x's read model derives (repo.Full), for an admin, and the
-// public subset for anyone else.
-func View(p kernel.Principal, c repo.Config) repo.Config {
-	if p.Admin {
+// the fields 7.x's read model derives (repo.Full), when whole, as an
+// administrator reads it, and the public subset otherwise.
+func View(whole bool, c repo.Config) repo.Config {
+	if whole {
 		return repo.Full(c)
 	}
 	return repo.Public(c)

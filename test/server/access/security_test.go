@@ -457,10 +457,53 @@ func TestAccLoginSuspension(t *testing.T) {
 	}
 }
 
+// enforceExpiry turns the password expiration policy on, which the legacy
+// expiry operations need.
+func enforceExpiry(t *testing.T, h http.Handler) {
+	t.Helper()
+	mustStatus(t, do(t, h, http.MethodPut, secExpiry, jsonHeaders(basic("admin", "pw")),
+		`{"enabled":true,"passwordMaxAge":90}`), http.StatusOK, "turn the expiration policy on")
+}
+
+// TestAccExpiryNeedsThePolicy: while the password expiration policy is off,
+// the legacy operations expire and unexpire nothing, whoever they name
+// (captured on JFrog 7.184.0).
+func TestAccExpiryNeedsThePolicy(t *testing.T) {
+	h := statusFixture(t, false)
+	admin := jsonHeaders(basic("admin", "pw"))
+	refused := func() {
+		t.Helper()
+		for path, body := range map[string]string{
+			secExpire + "/user": "", secExpire + "/ghost": "", secExpire: `["user"]`,
+			secExpire + "ForAllUsers": "", secUnexpire + "user": "", secUnexpire + "ghost": "",
+		} {
+			rec := do(t, h, http.MethodPost, path, admin, body)
+			if rec.Code != http.StatusBadRequest ||
+				!strings.Contains(rec.Body.String(), `"Password expiration is not enforced, please enable it first"`) {
+				t.Fatalf("%s: %d %s", path, rec.Code, rec.Body)
+			}
+		}
+		mustStatus(t, do(t, h, http.MethodPost, secExpire+"/user", basic("user", "pw"), ""),
+			http.StatusForbidden, "a user's own request")
+	}
+	refused()
+	mustStatus(t, do(t, h, http.MethodGet, secAPIKey, basic("user", "pw"), ""),
+		http.StatusNotFound, "the password after the refusals")
+	enforceExpiry(t, h)
+	mustStatus(t, do(t, h, http.MethodPost, secExpire+"/user", admin, ""), http.StatusOK, "expire")
+	mustStatus(t, do(t, h, http.MethodPut, secExpiry, admin, `{"enabled":false,"passwordMaxAge":90}`),
+		http.StatusOK, "turn the policy off")
+	// The flag set while the policy was on stays, unexpiring refused.
+	mustStatus(t, do(t, h, http.MethodPost, secUnexpire+"user", admin, ""), http.StatusBadRequest, "unexpire")
+	mustStatus(t, do(t, h, http.MethodGet, secAPIKey, basic("user", "pw"), ""),
+		http.StatusForbidden, "the password expired before")
+}
+
 // TestAccPasswordExpiry checks an expired password is refused with its own
 // message, after the password verifies, and unexpiring restores access.
 func TestAccPasswordExpiry(t *testing.T) {
 	h := statusFixture(t, false)
+	enforceExpiry(t, h)
 	admin := jsonHeaders(basic("admin", "pw"))
 	if rec := do(
 		t,
@@ -592,6 +635,7 @@ func TestAccLegacyChangePassword(t *testing.T) {
 	admin := jsonHeaders(basic("admin", "pw"))
 	mustStatus(t, do(t, h, http.MethodPut, secUsers+"/dora", admin,
 		`{"name":"dora","email":"d@example.com","password":"Dora-pass1"}`), 201, "create dora")
+	enforceExpiry(t, h)
 	rec := do(t, h, http.MethodPost, secExpire+"/dora", basic("admin", "pw"), "")
 	if rec.Code != http.StatusOK || rec.Body.String() != "dora's credentials have been expired" {
 		t.Fatalf("expire dora: %d %q", rec.Code, rec.Body)
@@ -646,6 +690,7 @@ func TestAccLegacyChangePassword(t *testing.T) {
 // do nothing else, not even with its administrator rights.
 func TestAccLegacyExpireEveryPassword(t *testing.T) {
 	h := statusFixture(t, false)
+	enforceExpiry(t, h)
 	rec := do(t, h, http.MethodPost, secExpire+"ForAllUsers", basic("admin", "pw"), "")
 	if rec.Code != http.StatusOK ||
 		rec.Body.String() != "Credentials have been successfully expired for all users" {
@@ -727,6 +772,7 @@ func TestAccPlusInSecurityNames(t *testing.T) {
 			t.Fatalf("%s: %s", path, rec.Body)
 		}
 	}
+	enforceExpiry(t, h)
 	mustStatus(t, do(t, h, http.MethodPost, secExpire+"/ann+lee", basic("admin", "pw"), ""),
 		200, "expire ann lee")
 	mustStatus(t, do(t, h, http.MethodGet, secAPIKey, basic("ann lee", "Ann-pass1"), ""),

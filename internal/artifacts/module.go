@@ -420,8 +420,9 @@ func (m *Module) MavenEager() *maven.MavenEager { return m.mavenEager }
 // 0033); the cache maintenance writes its schedule, so it cannot run in New.
 // It also creates the garbage collector's Quartz schedule at Artifactory's
 // default when no descriptor has set one; an existing schedule is kept, so
-// a restart adds none. It registers the Terraform backend's decryption
-// (terraformbackend.KindDecrypt) too. The errors are the item service's, the
+// a restart adds none. It registers the Terraform backend's decryption and
+// encryption (terraformbackend.KindDecrypt and KindEncrypt) too. The errors
+// are the item service's, the
 // state service's and the collector's, unwrapped.
 func (m *Module) RegisterWork(ctx context.Context) error {
 	if err := m.items.RegisterWork(m.work); err != nil {

@@ -690,11 +690,12 @@ func TestAccAlpineVirtualIndexSkipsMembersWithoutAReadableIndex(t *testing.T) {
 
 // TestAccAlpineVirtualIndexFailsClosed: a virtual index is never built
 // from part of its member graph for a fault of this server, nor left
-// unsigned when a key is named. A member that cannot be looked up or whose
-// stored index is malformed, and a signing key that is absent or whose
-// name apk cannot use, each answer 500. A cycle, a member of another type
-// and a remote member that fails are passed over instead
-// (alpine_virtual_test.go).
+// unsigned while a key it names exists. A member that cannot be looked up or
+// whose stored index is malformed, and a signing key whose name apk cannot
+// use, each answer 500. A cycle, a member of another type and a remote
+// member that fails are passed over instead (alpine_virtual_test.go), and a
+// deleted key pair leaves the index unsigned
+// (TestAccVirtualIndexesOutliveTheirKeyPair).
 func TestAccAlpineVirtualIndexFailsClosed(t *testing.T) {
 	signedBy := func(pair string) repo.Config {
 		c := alpineRepo(alpineVirtual, repo.Virtual)
@@ -721,7 +722,6 @@ func TestAccAlpineVirtualIndexFailsClosed(t *testing.T) {
 				w.put(alpineLocal, apkIndexPath, []byte("not an index"))
 			},
 		},
-		{name: "signing key absent", virtual: signedBy("absent")},
 		{
 			name:    "signing key named outside apk's key file names",
 			virtual: signedBy("apk"),
