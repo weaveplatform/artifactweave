@@ -197,7 +197,8 @@ paths:
         the original so content can be restored into another repository; without to, everything goes back
         where it was. Allowed for admins, project admins and callers that hold, at fromPath and at the
         original path of every item restored, Delete permission and Deploy or Manage permission, and
-        Delete permission where each item lands. If any item below fromPath is not covered, nothing is
+        Delete permission where each item lands, and at the root of the destination when a whole
+        repository is restored to it. If any item below fromPath is not covered, nothing is
         restored and the answer is 400. Once the original repository no longer exists, only a permission
         on every repository (ANY) covers its items. The destination must be an existing local or federated
         repository, otherwise the answer is 400; a restore never creates one, so the content of a deleted

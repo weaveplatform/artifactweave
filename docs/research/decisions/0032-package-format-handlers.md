@@ -175,7 +175,9 @@ Where the policy applies:
   path the patterns reject is left out with everything below it, also what they accept there
   (captured too; #2883), and lists nothing when it is asked itself. JFrog then still lists its
   accepted children when the repository is asked directly, and nothing through a virtual
-  repository; here both list nothing. A nested virtual repository's patterns apply to what is
+  repository; here both list nothing. Through a virtual repository JFrog also lists nothing for a
+  folder whose own path a member's includes do not match (`**/*.txt`), where here its accepted
+  files are listed. A nested virtual repository's patterns apply to what is
   found through it [I], and a blacked-out member's folders are listed [I].
 - The read paths of later formats, which find items through the same download lookup or call
   `generic.CheckDownload` themselves (#269).
