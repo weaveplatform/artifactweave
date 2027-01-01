@@ -22,6 +22,7 @@ func TestAccVirtualIndexesOutliveTheirKeyPair(t *testing.T) {
 		t.Fatal(err)
 	}
 	deb := repopath.Read(t, "internal/artifacts/ecosystem/debian/testdata/alpha_1.0_amd64_0.deb")
+	ipk := repopath.Read(t, "internal/artifacts/ecosystem/opkg/testdata/464xlat_13_x86_64.ipk")
 	formats := []struct {
 		kind             repo.PackageType
 		name, pair, file string
@@ -29,6 +30,7 @@ func TestAccVirtualIndexesOutliveTheirKeyPair(t *testing.T) {
 	}{
 		{repo.Debian, "debian", "gpg-used", "dists/stable/Release", "dists/stable/Release.gpg"},
 		{repo.RPM, "rpm", "gpg-used", "repodata/repomd.xml", "repodata/repomd.xml.asc"},
+		{repo.Opkg, "opkg", "gpg-used", "feed/Packages", "feed/Packages.sig"},
 		// An Alpine index carries its signature inside.
 		{repo.Alpine, "alpine", "rsa-used", "v3.20/main/x86_64/APKINDEX.tar.gz", ""},
 	}
@@ -65,6 +67,11 @@ func TestAccVirtualIndexesOutliveTheirKeyPair(t *testing.T) {
 			}
 			reindex(t, w, "/artifactory/api/deb/reindex/debian-local")
 			index(t, q, repo.Debian, "debian-local")
+			if r := w.call(t, "PUT", "/artifactory/opkg-local/feed/464xlat_13_x86_64.ipk", "admin", string(ipk)); r.Code != http.StatusCreated {
+				t.Fatalf("deploy: %d %s", r.Code, r.Body)
+			}
+			reindex(t, w, "/artifactory/api/opkg/reindex/opkg-local")
+			index(t, q, repo.Opkg, "opkg-local")
 			status := func(key, file string, want int) {
 				t.Helper()
 				if r := w.call(t, "GET", "/artifactory/"+key+"/"+file, "admin", ""); r.Code != want {

@@ -345,10 +345,9 @@ undocumented.
   (captured; the v2 form was not asked there and follows the v1 one **[I]**).
 - **What it does not reach.** Every other route. The same capture has the three permission
   APIs refuse a holder with 403 (the v2 listing answers an empty list), and creating or
-  updating a repository, the list of all configurations, users and groups too. Before, the
-  role managed every permission here, which the page's wording was read to mean. The page
-  describes JFrog's UI, which was not tried. A batch read leaves out what the caller does not
-  see, role or not **[I]**.
+  updating a repository, the list of all configurations, users and groups too. The page's
+  wording, "Manage Resources", describes JFrog's UI, which was not tried. A batch read leaves
+  out what the caller does not see, role or not **[I]**.
 - **Under a token.** It follows the identities the token acts as, as a group's admin
   privileges do (`authz.Decider.ManagesResources`): the user's flag under
   `applied-permissions/user` or no scope, a group's while a groups scope names the group, and

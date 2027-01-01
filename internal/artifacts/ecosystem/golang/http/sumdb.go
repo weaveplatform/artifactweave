@@ -22,6 +22,8 @@ import (
 // alone, so every repository that cannot serve the database, or that the
 // caller may not read, answers the 404 of a missing one: any other answer
 // would fail the build, and a 401 or 403 would tell which keys are remotes.
+// The one exception is a caller who may read the remote and whose cache fill
+// is refused (sumDBSource).
 type sumDB struct {
 	k      *pkgroute.Kit
 	config goformat.SumDB

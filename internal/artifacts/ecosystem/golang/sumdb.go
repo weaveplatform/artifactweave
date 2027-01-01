@@ -130,9 +130,8 @@ func (s SumDB) Resource(path, method string) (source.Resource, error) {
 		NoCrossOriginAuth: true,
 		SeparateHost:      true,
 		BlackoutOnly:      true,
-
-		GoneIsMissing: true,
-		Variant:       "gosumdb-v1",
+		GoneIsMissing:     true,
+		Variant:           "gosumdb-v1",
 		Validate: func(ctx context.Context, body io.ReadSeeker, size int64) error {
 			if err := ctx.Err(); err != nil {
 				return fmt.Errorf("validate checksum database response: %w", err)

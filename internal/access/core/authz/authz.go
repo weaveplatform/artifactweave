@@ -489,10 +489,10 @@ func (d *Decider) System(area string, want kernel.ScopeActions) bool {
 // ManagesResources reports whether the subject holds the Manage Resources
 // role (the user's resources_manager, a group's manage_resources), which
 // lets it read every repository's configuration (decision 0006). The role
-// follows the
-// identities the subject acts as, as a group's admin privileges do: the
-// user's own flag needs a scope that keeps the user, a group's a scope that
-// keeps the group, and a scope of resource entries alone keeps neither.
+// follows the identities the subject acts as, as a group's admin privileges
+// do: the user's own flag needs a scope that keeps the user, a group's a
+// scope that keeps the group, and a scope of resource entries alone keeps
+// neither.
 // The flags are read here, not in New, because only the repository
 // configuration reads ask, which is also why accessapi.Decider leaves it
 // out and accessapi.Authorizer answers it.
