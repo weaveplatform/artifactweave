@@ -258,8 +258,8 @@ func TestAccBundleV2FromBuild(t *testing.T) {
 // bundle that names <project>-build-info takes that project's build and
 // records that repository; build_repository wins over ?project=. A caller
 // without Read on the build there, a key that is no build-info repository
-// and a project without the build get the 404 of an unknown build, word
-// for word.
+// and a project without the build get the 404 of an unknown build, which
+// names the repository read.
 func TestAccBundleV2FromBuildOfProject(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		w := newWorld(t, st)
@@ -296,18 +296,21 @@ func TestAccBundleV2FromBuildOfProject(t *testing.T) {
 		}
 
 		// releaser reads libs-local and no build; then the project's builds.
-		const unknown = "Build not found, name: svc, number: 7, repository: alpha-build-info, started: null"
-		w.refused("without Read on the build", w.create("releaser", "dry_run=true", fromBuilds("svc", "x", there)), http.StatusNotFound, unknown)
+		// The text names the repository the request reads, as captured.
+		unknown := func(repository string) string {
+			return "Build not found, name: svc, number: 7, repository: " + repository + ", started: null"
+		}
+		w.refused("without Read on the build", w.create("releaser", "dry_run=true", fromBuilds("svc", "x", there)), http.StatusNotFound, unknown("alpha-build-info"))
 		w.grant("releaser-builds", accessapi.ResourceBuild, "alpha-build-info", "**", "releaser", accessapi.ActionRead)
 		w.created("with Read on the build", w.create("releaser", "async=false", fromBuilds("svc", "read", there)), http.StatusCreated,
 			global("svc", "read"))
-		for name, body := range map[string]string{
-			"the default project, which has no such build": fromBuilds("svc", "x", build("svc", "7")),
-			"a key that is no build-info repository":       fromBuilds("svc", "x", with(build("svc", "7"), "build_repository", "libs-local")),
-			"a key of no repository":                       fromBuilds("svc", "x", with(build("svc", "7"), "build_repository", "beta-build-info")),
-			"the default project by a second name":         fromBuilds("svc", "x", with(build("svc", "7"), "build_repository", "default-build-info")),
+		for name, c := range map[string]struct{ repository, body string }{
+			"the default project, which has no such build": {buildInfo, fromBuilds("svc", "x", build("svc", "7"))},
+			"a key that is no build-info repository":       {"libs-local", fromBuilds("svc", "x", with(build("svc", "7"), "build_repository", "libs-local"))},
+			"a key of no repository":                       {"beta-build-info", fromBuilds("svc", "x", with(build("svc", "7"), "build_repository", "beta-build-info"))},
+			"the default project by a second name":         {"default-build-info", fromBuilds("svc", "x", with(build("svc", "7"), "build_repository", "default-build-info"))},
 		} {
-			w.refused(name, w.create("admin", "dry_run=true", body), http.StatusNotFound, unknown)
+			w.refused(name, w.create("admin", "dry_run=true", c.body), http.StatusNotFound, unknown(c.repository))
 		}
 	})
 }
