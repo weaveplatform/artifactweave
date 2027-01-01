@@ -214,7 +214,9 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 // and asks the caller's rights on that. The plan was made before it: an item
 // may have been put there since, which only a caller with the right may
 // replace and whose content is then released, or taken away, whose content
-// must not be released twice.
+// must not be released twice. The read takes no lock: every root transaction
+// of the server's store holds the project guard until it commits, so what it
+// finds stays until this one writes.
 func (s *Service) admitCurrent(ctx context.Context, t Transfer, st *step) error {
 	st.existed, st.replace = false, model.Item{}
 	existing, err := s.Store.Items().Get(ctx, t.To.Repo.Key, false, st.dst)

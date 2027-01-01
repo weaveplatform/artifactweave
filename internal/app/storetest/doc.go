@@ -16,8 +16,8 @@
 // the SQL composite. Production code never imports it. It imports the
 // composite SQL store and its dialect packages, every module's port and
 // adapters/storetest, the platform's store suite and SQL harness, storekit,
-// and the roles and repository services that
-// RepositoryHeaderEnvironmentRename drives.
+// the roles and repository services that RepositoryHeaderEnvironmentRename
+// drives, and the item service with the file blob store for transfers.go.
 //
 // # Inputs
 //
@@ -43,7 +43,8 @@
 //     modules' stores, and the pagination input every store builds on,
 //     each module's contract and the platform's,
 //     the layout fence that needs the platform's config store and the
-//     artifacts module's remote sources together, and the build row lock.
+//     artifacts module's remote sources together, two copies or moves at
+//     once, and the build row lock.
 //   - Opener, Rotation, RepositoryHeaderEnvironmentRename,
 //     RepositoryHeadersOpen, RemoteLayoutPersistence, ReplayCrash,
 //     ReplayCrashChild, KeyedReplayCrash, KeyedReplayCrashChild and
@@ -96,7 +97,8 @@
 // composite SQL suites and the openers here. P9d's final qualification added
 // the transaction across two modules' stores, which epic STO (issue 939)
 // asks for. P14 AFED-01 (#2003) added the identity feed case
-// (identity_feed.go) and SetIdentityFeed to Store.
+// (identity_feed.go) and SetIdentityFeed to Store. CNF-08 (#2883) added the
+// concurrent transfers (transfers.go) and ItemFeed to Store.
 //
 // # Testing
 //

@@ -9,6 +9,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
 	artstoretest "github.com/weaveplatform/artifactweave/internal/artifacts/adapters/storetest"
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	artport "github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	evstoretest "github.com/weaveplatform/artifactweave/internal/evidence/adapters/storetest"
 	evport "github.com/weaveplatform/artifactweave/internal/evidence/core/port"
@@ -43,6 +44,8 @@ type Store interface {
 	// SetIdentityFeed binds the access module's identity feed, which the
 	// composite's root transactions publish to.
 	SetIdentityFeed(accapi.IdentityFeed)
+	// ItemFeed completes the store of the artifacts module's item service.
+	ItemFeed() artapi.ItemFeed
 }
 
 var (
@@ -73,6 +76,9 @@ func Run(t *testing.T, newStore Factory) {
 	// The access module's cleanup runs inside the artifacts module's
 	// repository delete, so only the composite holds both sides.
 	t.Run("RepositoryPermissions", func(t *testing.T) { testRepositoryPermissions(t, newStore(t)) })
+	// Only the composite's root transactions take the project guard.
+	t.Run("TransfersToOneTarget", func(t *testing.T) { testTransfersToOneTarget(t, newStore) })
+	t.Run("TransfersCrossed", func(t *testing.T) { testTransfersCrossed(t, newStore(t)) })
 	accstoretest.Run(t, func(t *testing.T) accport.Store { return newStore(t) })
 	ntfstoretest.Run(t, func(t *testing.T) ntfport.Store { return newStore(t) })
 	retstoretest.Run(t, func(t *testing.T) retport.Store { return newStore(t) })
