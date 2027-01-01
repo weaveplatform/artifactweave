@@ -257,9 +257,9 @@ func TestAccListingPermissions(t *testing.T) {
 	}
 	list(t, send(as("reader"), http.MethodGet, "/v2/docker-local/team/app/tags/list", "", nil))
 	expect(t, send(as("reader"), http.MethodGet, "/v2/docker-local/other/tags/list", "", nil),
-		http.StatusForbidden, CodeUnauthorized)
+		http.StatusNotFound, CodeNameUnknown)
 	expect(t, send(as(kernel.AnonymousUser), http.MethodGet, "/v2/docker-local/other/tags/list",
-		"", nil), http.StatusForbidden, CodeUnauthorized)
+		"", nil), http.StatusNotFound, CodeNameUnknown)
 }
 
 // A tag delete removes the tag folder; the manifest stays readable by
@@ -326,7 +326,7 @@ func TestAccDeleteUnknownManifests(t *testing.T) {
 	expect(t, w.do(http.MethodGet, base+"v1", "", nil), http.StatusOK, "")
 }
 
-// A delete needs Delete on the image.
+// A delete needs Delete on the folders it removes.
 func TestAccDeletePermissions(t *testing.T) {
 	w := newBlobWorld(t)
 	w.pushTags("app", "layer", "v1", "v2")

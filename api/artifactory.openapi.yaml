@@ -5422,7 +5422,7 @@ paths:
       x-cost: expensive
   /api/docker/{repo-key}/v2/{imageName}/tags/list:
     get:
-      description: Lists the tags of one image in the shape of the registry tags endpoint. The tags are the image's tag folders that hold a manifest; digest folders are not tags. Tags are sorted case-insensitively, with ties broken by byte order. n limits the page and last continues after the given tag; when more tags follow, the response carries a Link header to the next page. An image with stored manifests but no tags answers an empty list, and an unknown image answers 404. Needs Read on the image. Errors are registry errors with OCI codes. Remote and virtual repositories are refused with 405.
+      description: Lists the tags of one image in the shape of the registry tags endpoint. The tags are the image's tag folders that hold a manifest; digest folders are not tags. Tags are sorted case-insensitively, with ties broken by byte order. n limits the page and last continues after the given tag; when more tags follow, the response carries a Link header to the next page. An image with stored manifests but no tags answers an empty list, and an unknown image answers 404. Lists the tags whose folder the caller may Read, and answers 404 when there is none. Errors are registry errors with OCI codes. Remote and virtual repositories are refused with 405.
       operationId: listDockerTags
       parameters:
         - $ref: '#/components/parameters/DockerRepoKey'
@@ -5546,7 +5546,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller lacks Delete on the image; the body carries the error envelope.
+          description: The caller lacks Delete on the tag's folder or on the folder of a platform manifest that would go with it; the body carries the error envelope.
         '404':
           content:
             application/json:

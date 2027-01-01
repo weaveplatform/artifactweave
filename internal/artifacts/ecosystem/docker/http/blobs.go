@@ -58,7 +58,7 @@ func (g *Registry) registerBlobs() {
 // and If-Unmodified-Since (pullRequest), and name it as the Docker API does
 // (setFileHeaders): the download keeps a Content-Disposition already set.
 func (g *Registry) getBlob(w http.ResponseWriter, r *http.Request, q Request) {
-	if err := q.Require(r, q.Name+"/", api.ActionRead); err != nil {
+	if err := q.requirePull(r); err != nil {
 		g.writeErr(w, r, err)
 		return
 	}
@@ -72,7 +72,7 @@ func (g *Registry) getBlob(w http.ResponseWriter, r *http.Request, q Request) {
 	}
 	it, err := g.findBlob(r.Context(), q, hex)
 	if errors.Is(err, kernel.ErrNotFound) {
-		Write(w, blobUnknown(q.Reference))
+		g.writeErr(w, r, q.absent(r))
 		return
 	}
 	if refuse(w, err) {
@@ -93,32 +93,16 @@ func (g *Registry) getBlob(w http.ResponseWriter, r *http.Request, q Request) {
 	g.serveBlob(w, pullRequest(r), q.Repo, it)
 }
 
-// findBlob finds the copy of the blob hex that a pull of q's image serves:
-// the copy layout.FindBlob finds, or when the repository's include and
-// exclude patterns reject it, another copy in the image they accept. A layer
-// that two tags share is a copy in each tag folder, and 7.x serves it to a
-// pull the patterns accept although a copy sits in a folder they exclude
-// (RTFACT-30134, fixed). When the patterns accept no copy, the error is
-// their refusal of the first.
+// findBlob finds the copy of the blob hex that a pull of q's image serves, in
+// any of the image's own folders that the caller may read (readableCopy).
 func (g *Registry) findBlob(ctx context.Context, q Request, hex string) (model.Item, error) {
 	it, err := layout.FindBlob(ctx, g.store.Items(), q.Repo.Key, q.Name, hex)
 	if err != nil {
 		return model.Item{}, err //nolint:wrapcheck // the layout names itself
 	}
-	refused := generic.CheckDownload(q.Repo, it.FullPath(), false)
-	if refused == nil {
-		return it, nil
-	}
-	copies, err := layout.FindBlobs(ctx, g.store.Items(), q.Repo.Key, q.Name, hex)
-	if err != nil {
-		return model.Item{}, err //nolint:wrapcheck // the layout names itself
-	}
-	for _, c := range copies {
-		if generic.CheckDownload(q.Repo, c.FullPath(), false) == nil {
-			return c, nil
-		}
-	}
-	return model.Item{}, refused //nolint:wrapcheck // the RejectionError is the answer
+	return q.readableCopy(ctx, it, func() ([]model.Item, error) {
+		return layout.FindBlobs(ctx, g.store.Items(), q.Repo.Key, q.Name, hex)
+	})
 }
 
 // streamBlob serves a blob's content from the blob store, conditional
@@ -313,6 +297,7 @@ func (g *Registry) lends(ctx context.Context, q Request, src Request, hex string
 func (g *Registry) mountSources(r *http.Request, q Request, from string) []Request {
 	same := Request{
 		RepoKey: q.RepoKey, Repo: q.Repo, Name: from, base: q.base, authenticated: q.authenticated,
+		wholeImage: true,
 	}
 	if q.virtualRepo != nil {
 		same.Repo = *q.virtualRepo
@@ -324,7 +309,7 @@ func (g *Registry) mountSources(r *http.Request, q Request, from string) []Reque
 			if err == nil && found && c.Class != repo.Remote {
 				src := Request{
 					RepoKey: key, Repo: c, Name: name, base: "/v2/" + key,
-					authenticated: q.authenticated,
+					authenticated: q.authenticated, wholeImage: true,
 				}
 				if strings.HasPrefix(q.base, prefix) {
 					src = Request{
@@ -334,6 +319,7 @@ func (g *Registry) mountSources(r *http.Request, q Request, from string) []Reque
 						base:          q.base,
 						scope:         from,
 						authenticated: q.authenticated,
+						wholeImage:    true,
 					}
 				}
 				out = append(out, src)

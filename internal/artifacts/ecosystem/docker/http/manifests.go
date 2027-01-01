@@ -57,7 +57,7 @@ func (g *Registry) registerManifests() {
 // decided as 7.x's download decides them, before the redirect
 // (notModified).
 func (g *Registry) getManifest(w http.ResponseWriter, r *http.Request, q Request) {
-	if err := q.Require(r, q.Name+"/", api.ActionRead); err != nil {
+	if err := q.requirePull(r); err != nil {
 		g.writeErr(w, r, err)
 		return
 	}
@@ -66,7 +66,10 @@ func (g *Registry) getManifest(w http.ResponseWriter, r *http.Request, q Request
 	}
 	it, err := g.findManifest(r, q)
 	if errors.Is(err, kernel.ErrNotFound) {
-		Write(w, manifestUnknown(q))
+		g.writeErr(w, r, q.absent(r))
+		return
+	}
+	if refuse(w, err) {
 		return
 	}
 	if err != nil {
@@ -142,7 +145,7 @@ func (g *Registry) serveManifest(w http.ResponseWriter, r *http.Request, q Reque
 
 // findManifest finds the manifest a read names: by tag, the manifest in
 // the tag folder; by digest, the manifest with that SHA-256 in any of the
-// image's own folders. A reference that is no valid tag or digest, a
+// image's own folders that the caller may read (readableCopy). A reference that is no valid tag or digest, a
 // reserved name and a digest under another algorithm are not found.
 func (g *Registry) findManifest(r *http.Request, q Request) (model.Item, error) {
 	ctx := r.Context()
@@ -152,7 +155,12 @@ func (g *Registry) findManifest(r *http.Request, q Request) (model.Item, error) 
 			return model.Item{}, kernel.ErrNotFound
 		}
 		it, err := layout.FindManifest(ctx, g.store.Items(), q.Repo.Key, q.Name, hex)
-		return it, err //nolint:wrapcheck // the layout names itself
+		if err != nil {
+			return model.Item{}, err //nolint:wrapcheck // the layout names itself
+		}
+		return q.readableCopy(ctx, it, func() ([]model.Item, error) {
+			return layout.FindManifests(ctx, g.store.Items(), q.Repo.Key, q.Name, hex)
+		})
 	}
 	if !layout.ValidTag(q.Reference) || layout.ReservedTag(q.Reference) {
 		return model.Item{}, kernel.ErrNotFound

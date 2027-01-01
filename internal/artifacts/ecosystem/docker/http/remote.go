@@ -35,11 +35,31 @@ func (g *Registry) serveRemote(w http.ResponseWriter, r *http.Request, q Request
 		g.catalog(w, r, q)
 		return
 	}
-	if err := q.Require(r, q.Name+"/", accessapi.ActionRead); err != nil {
+	require := q.requireImage
+	if q.Kind == KindManifest || q.Kind == KindBlob {
+		require = q.requirePull
+	}
+	if err := require(r); err != nil {
+		if q.Kind == KindTags && permissionRefused(err) {
+			err = nameUnknown(q)
+		}
 		g.writeErr(w, r, err)
 		return
 	}
-	result, err := g.readRegistry(r, q, false)
+	holder := ""
+	if _, digest := layout.SHA256Hex(q.Reference); digest && q.Kind != KindReferrers {
+		d, _ := accessapi.DeciderFrom(r.Context())
+		var ok bool
+		var err error
+		if holder, ok, err = g.remoteHolder(r.Context(), q, d); err == nil && !ok {
+			err = q.absent(r)
+		}
+		if err != nil {
+			g.writeErr(w, r, err)
+			return
+		}
+	}
+	result, err := g.readRegistry(r, q, holder, false)
 	if err != nil {
 		g.remoteError(w, r, q, err)
 		return
@@ -47,7 +67,10 @@ func (g *Registry) serveRemote(w http.ResponseWriter, r *http.Request, q Request
 	g.serveRemoteResult(w, r, q, result)
 }
 
-func (g *Registry) readRegistry(r *http.Request, q Request, cached bool) (source.Result, error) {
+// readRegistry reads q from its remote repository, or from its cache alone
+// with cached set. holder is the manifest whose Read admits a digest the
+// caller may not read at its own path (remoteHolder), empty for any other read.
+func (g *Registry) readRegistry(r *http.Request, q Request, holder string, cached bool) (source.Result, error) {
 	op := map[Kind]string{KindManifest: "manifests", KindBlob: "blobs", KindTags: "tags", KindReferrers: "referrers"}[q.Kind]
 	ref := q.Reference
 	if q.Kind == KindTags {
@@ -60,6 +83,7 @@ func (g *Registry) readRegistry(r *http.Request, q Request, cached bool) (source
 	if err != nil {
 		return source.Result{}, Errorf(http.StatusBadRequest, CodeNameInvalid, "invalid registry reference")
 	}
+	resource.HolderPath = holder
 	p, _ := kernel.FromContext(r.Context())
 	d, _ := accessapi.DeciderFrom(r.Context())
 	result, err := g.sources.Read(
@@ -190,6 +214,11 @@ func (g *Registry) remoteListing(
 		tags, ok := g.remoteTagList(stream)
 		if !ok {
 			g.remoteError(w, r, q, source.ErrInvalidResult)
+			return
+		}
+		d, _ := accessapi.DeciderFrom(r.Context())
+		if !readsRemoteTag(d, q.Repo, q.Name, tags) {
+			Write(w, nameUnknown(q))
 			return
 		}
 		page, link := remoteTagsPage(r, tags, func(ctx context.Context, tag string) bool {

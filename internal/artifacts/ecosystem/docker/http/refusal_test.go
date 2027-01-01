@@ -234,8 +234,9 @@ func TestAccRequireAsksPermissionsFirst(t *testing.T) {
 // the permissions refuse answers the registry's 404 for what it does not
 // hold, MANIFEST_UNKNOWN or BLOB_UNKNOWN, in place of the 403 (#2498): the
 // global setting hides it on every repository, and a virtual's own flag
-// hides it through that virtual with the global setting off. A tags list,
-// referrers and a push keep the 403, and so does a pull with hiding off.
+// hides it through that virtual with the global setting off. Referrers and a
+// push keep the 403, and so does a pull with hiding off; a tags list answers
+// NAME_UNKNOWN whatever the setting.
 func TestAccHiddenPullRefusal(t *testing.T) {
 	// A remote is served once the registry has sources; the refusal comes
 	// before any is read.
@@ -266,7 +267,8 @@ func TestAccHiddenPullRefusal(t *testing.T) {
 			"remote manifest", "nobody", http.MethodGet, "/v2/docker-remote/app/manifests/v1", true,
 			http.StatusNotFound, CodeManifestUnknown,
 		},
-		{"tags list", "nobody", http.MethodGet, "/v2/docker-local/app/tags/list", true, http.StatusForbidden, CodeUnauthorized},
+		{"tags list", "nobody", http.MethodGet, "/v2/docker-local/app/tags/list", true, http.StatusNotFound, CodeNameUnknown},
+		{"tags list, hiding off", "nobody", http.MethodGet, "/v2/docker-local/app/tags/list", false, http.StatusNotFound, CodeNameUnknown},
 		{
 			"push", "nobody", http.MethodPost, "/v2/docker-local/app/blobs/uploads/", true,
 			http.StatusForbidden, CodeUnauthorized,

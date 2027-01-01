@@ -293,7 +293,7 @@ func TestAccReferrers(t *testing.T) {
 			}, nil, time.Now()); err != nil {
 			t.Fatal(err)
 		}
-		got, err := w.svc.Referrers(ctx, w.owner("app"), "sha256:"+sum(ps[0]), "")
+		got, err := w.svc.Referrers(ctx, w.owner("app"), "sha256:"+sum(ps[0]), "", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -314,16 +314,53 @@ func TestAccReferrers(t *testing.T) {
 		if diff := cmp.Diff(want, got); diff != "" {
 			t.Fatal(diff)
 		}
+		// One readable folder is enough to list a manifest; none leaves it out.
+		for unreadable, n := range map[string]int{"app/sha256:" + sigDigest: 2, "app/s": 0, "app/sig": 2, "app/sha256:": 1} {
+			got, err = w.svc.Referrers(ctx, w.owner("app"), "sha256:"+sum(ps[0]), "",
+				func(path string) bool { return !strings.HasPrefix(path, unreadable) })
+			if err != nil || len(got) != n {
+				t.Fatalf("without %s: %+v %v", unreadable, got, err)
+			}
+		}
 		got, err = w.svc.Referrers(ctx, w.owner("app"), "sha256:"+sum(ps[0]),
-			"application/vnd.example.sbom")
+			"application/vnd.example.sbom", nil)
 		if err != nil || len(got) != 1 || got[0].Digest != "sha256:"+sbomDigest {
 			t.Fatalf("%+v %v", got, err)
 		}
 		for _, subject := range []string{"sha256:" + sum(ps[2]), "sha512:" + strings.Repeat("a", 128)} {
-			got, err = w.svc.Referrers(ctx, w.owner("app"), subject, "")
+			got, err = w.svc.Referrers(ctx, w.owner("app"), subject, "", nil)
 			if err != nil || got == nil || len(got) != 0 {
 				t.Fatalf("%s: %+v %v", subject, got, err)
 			}
+		}
+	})
+}
+
+// A manifest lists its config and layers, and no other blob; an index lists
+// none.
+func TestAccListsBlob(t *testing.T) {
+	each(t, func(t *testing.T, w *world, _ func() registry.Store) {
+		ctx := t.Context()
+		w.platforms()
+		hits, err := layout.ImageManifestsIn(ctx, w.db.Items(), w.docker.Key, "app", false)
+		if err != nil || len(hits) != 3 {
+			t.Fatalf("%d manifests: %v", len(hits), err)
+		}
+		lists := map[string]int{}
+		for _, h := range hits {
+			for _, blob := range []string{imageConfig, layerA, layerB, "absent"} {
+				ok, err := w.svc.ListsBlob(ctx, h, sum(blob))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if ok {
+					lists[blob]++
+				}
+			}
+		}
+		want := map[string]int{imageConfig: 3, layerA: 2, layerB: 2}
+		if diff := cmp.Diff(want, lists); diff != "" {
+			t.Fatal(diff)
 		}
 	})
 }
@@ -346,7 +383,7 @@ func TestAccReferrersDeployedThroughREST(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		got, err := w.svc.Referrers(ctx, w.owner("app"), "sha256:"+sum("s"), "")
+		got, err := w.svc.Referrers(ctx, w.owner("app"), "sha256:"+sum("s"), "", nil)
 		if err != nil || len(got) != 3 {
 			t.Fatalf("%+v %v", got, err)
 		}
@@ -508,7 +545,7 @@ func TestAccIndexStoreFailures(t *testing.T) {
 		},
 		"find referrers": func(_ *testing.T, f *faulty, ps []string) error {
 			f.st.items.search = errBoom
-			_, err := f.svc.Referrers(ctx, f.owner("app"), "sha256:"+sum(ps[0]), "")
+			_, err := f.svc.Referrers(ctx, f.owner("app"), "sha256:"+sum(ps[0]), "", nil)
 			return err
 		},
 		"read a referrer": func(_ *testing.T, f *faulty, ps []string) error {
@@ -517,7 +554,7 @@ func TestAccIndexStoreFailures(t *testing.T) {
 				return err
 			}
 			f.svc.Blobs = openFailingFor{f.blobs, digest}
-			_, err := f.svc.Referrers(ctx, f.owner("app"), "sha256:"+sum(ps[0]), "")
+			_, err := f.svc.Referrers(ctx, f.owner("app"), "sha256:"+sum(ps[0]), "", nil)
 			return err
 		},
 		"get the list": func(_ *testing.T, f *faulty, _ []string) error {

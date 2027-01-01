@@ -967,7 +967,8 @@ func seedRegistryDeletes(t *testing.T, db harness.Store, blobs blob.Store) {
 
 // registryListingStatusRows: listings and deletes in docker-blobs, where
 // only admin holds anything. A catalog leaves out what the caller cannot
-// read rather than refusing; anonymous is challenged on every registry
+// read rather than refusing, and the tags list of an image of which the
+// caller may read no tag is unknown; anonymous is challenged on every registry
 // path. The multi-architecture delete is a JFrog REST operation and
 // answers as one.
 func registryListingStatusRows() []statusCase {
@@ -988,7 +989,7 @@ func registryListingStatusRows() []statusCase {
 		{tagsRoute, tags + "?n=0", "admin", "", 200},
 		{tagsRoute, "/v2/docker-blobs/none/tags/list", "admin", "", 404},
 		{tagsRoute, "/v2/libs-local/app/tags/list", "admin", "", 404},
-		{tagsRoute, tags, "user", "", 403},
+		{tagsRoute, tags, "user", "", 404},
 		{tagsRoute, tags, "anonymous", "", 401},
 		{tagsRoute, tags, "", "", 401},
 		{catalogRoute, "/v2/_catalog", "admin", "", 200},
@@ -1005,7 +1006,7 @@ func registryListingStatusRows() []statusCase {
 		{jfrogCatalog, prefixed + "_catalog", "user", "", 200},
 		{jfrogCatalog, prefixed + "_catalog", "", "", 401},
 		{jfrogTags, prefixed + "app/tags/list", "admin", "", 200},
-		{jfrogTags, prefixed + "app/tags/list", "user", "", 403},
+		{jfrogTags, prefixed + "app/tags/list", "user", "", 404},
 		{jfrogTags, prefixed + "app/tags/list", "anonymous", "", 401},
 		{delManifest, base + "del-tag", "user", "", 403},
 		{delManifest, base + "del-tag", "anonymous", "", 401},
@@ -1117,9 +1118,9 @@ func taggedFor(t *testing.T, f *matrixFixture, p string) {
 	pushImage(t, f.db, f.items.Blobs, c, "work/app", "t-"+p, registryManifest("v1"))
 }
 
-// registryListingMatrix: a tags list needs Read on the image and a delete
-// Delete; a catalog answers any caller with credentials, leaving out what
-// it cannot read. Anonymous is challenged on every registry path, and
+// registryListingMatrix: a tags list needs Read on a tag of the image, which
+// is unknown without it, and a delete Delete; a catalog answers any caller
+// with credentials, leaving out what it cannot read. Anonymous is challenged on every registry path, and
 // refused the multi-architecture delete as any JFrog operation refuses it.
 // A digest delete removes every principal's tag of it, so each principal
 // has a fixture of its own.
@@ -1131,11 +1132,11 @@ func registryListingMatrix() []matrixRow {
 	)
 	read, del := api.ActionRead, api.ActionDelete
 	return []matrixRow{
-		row(tagsRoute, tags, "", holds(dockerA, "work/app/", read), 200),
+		row(tagsRoute, tags, "", listed(holds(dockerA, "work/app/", read)), 200),
 		at(catalogRoute, "", signedIn, 200),
 		row(repoCatalog, "/v2/"+dockerA+"/_catalog", "", signedIn, 200),
 		row(jfrogCatalog, prefixed+"_catalog", "", signedIn, 200),
-		row(jfrogTags, prefixed+"work/app/tags/list", "", holds(dockerA, "work/app/", read), 200),
+		row(jfrogTags, prefixed+"work/app/tags/list", "", listed(holds(dockerA, "work/app/", read)), 200),
 		row(delManifest, base+"t-{p}", "", holds(dockerA, "work/app/", del), 202).
 			seeding(taggedFor),
 		row(delManifest, base+sha256Digest(registryManifest("v1")), "",
@@ -1160,6 +1161,16 @@ func registryListingMatrix() []matrixRow {
 			holds(dockerA, "work/app/", read),
 			200,
 		).seeding(taggedFor),
+	}
+}
+
+// listed is r for a tags list, which answers 404 where r forbids.
+func listed(r rule) rule {
+	return func(p matrixPrincipal) int {
+		if s := r(p); s != http.StatusForbidden {
+			return s
+		}
+		return http.StatusNotFound
 	}
 }
 

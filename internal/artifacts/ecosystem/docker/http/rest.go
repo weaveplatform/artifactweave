@@ -74,7 +74,7 @@ func (s DockerAPI) DeleteDockerTag(
 		return nil, httpkit.BadRequestf("invalid image name '%s'", name)
 	case !layout.ValidTag(tag):
 		return nil, httpkit.BadRequestf("invalid tag '%s'", tag)
-	case !acc.File(c, name+"/", api.ActionDelete):
+	case !acc.File(c, name+"/"+tag+"/", api.ActionDelete):
 		return nil, httpkit.Denied(p)
 	}
 	missing := apierror.New(http.StatusNotFound,

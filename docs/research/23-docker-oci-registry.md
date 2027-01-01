@@ -325,10 +325,13 @@ behaviour below is documented or seen in its clients; where neither shows it, th
   requires Delete/Overwrite to push an existing name and tag (`additional-docker-information`).
 - **[D]** Promotion "Requires a privileged user", and JFrog's page for the tags list says
   the same; the catalog needs Read.
-- **[I]** The rest follows the item model: pulls, tag lists, referrers and the catalog need
-  Read on the image's folder, pushes need Deploy, deletes need Delete, and a mount needs Read
-  on the source and Deploy on the target. The properties Artifactory sets on a manifest it
-  sets itself, so pushing needs no Annotate.
+- Captured on 7.184.0: a pull needs Read on the tag's own folder, a pull by digest on a
+  folder that holds the manifest or blob, and a tags list shows the tags the caller may read
+  and answers 404 `NAME_UNKNOWN` when there is none (decision 0031, "Permissions").
+- **[I]** The rest follows the item model: referrers need Read in the image, pushes need
+  Deploy, deletes need Delete on the folders they remove, and a mount needs Read on the
+  source and Deploy on the target. The properties Artifactory sets on a manifest it sets
+  itself, so pushing needs no Annotate.
 - **[D]** Anonymous pulls work when anonymous access is on and the anonymous user can read
   (research 04, research 17).
 - **[S]** A pull without Read answers 403, an anonymous caller's included: 7.161.26 sends a

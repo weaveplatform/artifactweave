@@ -98,6 +98,21 @@ func (o Owner) checkCurrent(ctx context.Context, path string, want accessapi.Act
 	return nil
 }
 
+// checkDelete rechecks Delete on each of folders, the image's own tag and
+// digest folders a delete removes, and on the manifest in it: an exclude
+// pattern such as app/2.0/* covers the files of a folder and not the folder.
+func (o Owner) checkDelete(ctx context.Context, folders ...string) error {
+	for _, f := range folders {
+		dir := o.Name + "/" + f
+		for _, path := range []string{dir + "/", dir + "/" + layout.ManifestFile} {
+			if err := o.checkCurrent(ctx, path, accessapi.ActionDelete); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // state is a session's uploads row State; the row's RepoKey holds the
 // repository.
 type state struct {

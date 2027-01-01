@@ -146,14 +146,14 @@ request for repo:path '<repo>:<path>' is forbidden for user: '<user>'.`
 `DENIED` as "pull access denied ... may require 'docker login'", which 7.x keeps for an Xray
 block, "Artifact download request rejected" since 7.29.8
 ([RTFACT-26140](https://jfrog.atlassian.net/browse/RTFACT-26140), RTFACT-30133).
-- A pull names what it reads: `manifest`, and by the same rule `blob`, `tags` and
-  `referrers` **[I]**.
+- A pull names what it reads: `manifest`, and by the same rule `blob` and `referrers`
+  **[I]**. A tags list is not refused: see "Permissions".
 - `<repo>` is a remote's cache, `<key>-cache`, as every capture of a remote names it, and
   any other repository's own key.
 - `<path>` is the file the pull reads in this decision's layout: `<image>/<tag>/manifest.json`
   by tag; by digest `<image>/sha256__<hex>/manifest.json` in a remote's cache (RTFACT-30133)
   and `<image>/sha256:<hex>/manifest.json` in a local repository **[I]**; `<image>/sha256__<hex>`
-  for a blob, and the image for a tags list or referrers **[I]**. 7.x names
+  for a blob, and the image for referrers **[I]**. 7.x names
   `list.manifest.json` for an index (RTFACT-27049), which only a lookup tells; the caller
   may not read the image, so none is made **[I]**.
 - `<user>` is the user's name, `token:<name>` for a token whose user need not be stored, a
@@ -182,7 +182,7 @@ block, "Artifact download request rejected" since 7.29.8
   **[S]**. The 404 is the registry's own for what it does not hold, `MANIFEST_UNKNOWN` or
   `BLOB_UNKNOWN` **[I]**: the envelope 7.x writes is closed code. A blob is hidden as a
   manifest is (owner decision), so a pull answers the same whichever file it reads first.
-  A tags list, referrers, a push and a delete keep the 403: their 7.x handlers are closed
+  Referrers, a push and a delete keep the 403: their 7.x handlers are closed
   code and nothing shows them reading through the download.
 
 A 401, 403 or 429 written with no registry code, by the request limiter or the
@@ -517,17 +517,38 @@ The following operations apply to local and federated repositories. A virtual re
 
 | Operation | Needs |
 |---|---|
-| `HEAD`/`GET` a blob or manifest, tags list, referrers, `parentManifests` | Read on `<name>/` |
+| `HEAD`/`GET` a manifest by tag | Read on the tag's folder, asked at `<name>/<tag>/manifest.json`, the file 7.184.0 names when it refuses |
+| `HEAD`/`GET` a manifest by digest, or a blob | Read on one folder of the image that holds it |
+| Tags list | Read on a tag's folder lists that tag; with none the image is unknown, 404 `NAME_UNKNOWN` |
+| Referrers | Read on anything in the image; a manifest is listed when a folder holding it is readable **[I]** |
+| `parentManifests` | Read on `<name>/` |
 | Catalogs | Read on any path of the repository, which lists all of its images |
 | Upload a blob | Deploy on `<name>/` |
 | Push a manifest by digest or to a new tag | Read and Deploy on `<name>/`. Without Read the blob uploads succeed and the manifest is refused with 400 `MANIFEST_INVALID`, `Failed to copy blob <hex> to <name>/<tag>/sha256__<hex>`, directly and through a virtual repository, as captured on JFrog 7.184.0 |
 | Push a different manifest over an existing tag | Read, Deploy and Delete; the identical manifest needs Read and Deploy only |
-| Mount | Read on the source and Deploy on the target |
-| Delete a tag, a manifest or a multi-architecture tag | Delete |
+| Mount | Read on `<name>/` of the source and Deploy on the target |
+| Delete a tag, a manifest or a multi-architecture tag | Delete on every folder the delete removes, platform manifests included; one that is refused refuses the delete whole **[I]** |
 | Promote | Read on the source (and Delete when moving), Deploy on the target (and Delete when a target tag holds a different manifest, as DV-035 has it for a push) |
 
 The properties the registry sets on manifests need no Annotate. Anonymous callers act as
 the anonymous user.
+
+The reads were captured on JFrog 7.184.0 with a user who has Read on `<name>/1.0/**` alone
+(amended 2027-01-01). Tag `1.0`, its manifest's digest and its blobs answered 200, tag `2.0`
+403 `UNAUTHORIZED`, and the tags list held `1.0` alone, in a local and a virtual repository,
+with Basic credentials and with a registry token. Without Read in the image the tags list
+answered 404 `NAME_UNKNOWN`. The rest follows from that:
+
+- A digest or blob that no readable folder holds answers as one that does not exist: 403,
+  and 404 only to a caller with Read on `<name>/` **[I]**.
+- The tags are filtered before a page is cut, so `n`, `last` and `Link` count readable tags.
+- A platform manifest is read by its own folder. Read on the folder of an index that names
+  it is not enough **[I]**.
+- A remote's cache keeps every layer in `<name>/_uploads/`. A caller without Read there is
+  served a layer when a cached manifest they may read lists it **[I]**. Filling the cache
+  still needs Deploy at the layer's own path.
+- The patterns of a virtual repository judge the path of the copy a digest is served from,
+  as the member's own patterns do.
 
 ### JFrog REST operations
 

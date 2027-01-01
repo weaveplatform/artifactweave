@@ -108,8 +108,8 @@
 //     scopes keep the virtual address. Missing blobs/index children are imported
 //     before the existing manifest validation; virtual deletes are refused.
 //     Timestamp tags choose the newest readable local/federated manifest before
-//     remote steps; digests retain their existing order. Virtual referrers check
-//     image Read first and merge readable local/federated descriptors. Optional
+//     remote steps; digests retain their existing order. Virtual referrers
+//     merge the local/federated descriptors in folders the caller may read. Optional
 //     local foreign-layer fallback uses a current eligible manifest and the
 //     selected remote's sanitized external transport, validation and cache.
 //     Virtual catalog/tag pages merge readable members before pagination;
@@ -117,6 +117,10 @@
 //   - The JFrog operations under the Artifactory prefix (promote,
 //     parentManifests and delete) are no registry paths and keep the
 //     Artifactory envelope.
+//   - Read is asked at the folder of the tag, or at a folder that holds the
+//     digest (reads.go), as 7.184.0 does. A digest that only unreadable
+//     folders hold answers as one that does not exist, so that no answer
+//     tells of it. Mounts, imports and parentManifests ask the whole image.
 //   - Codes, statuses and messages stay byte-identical: docker, crane,
 //     oras, cosign, helm and the JFrog CLI read them.
 //   - A local repository's tags list and a catalog read from the store only
@@ -247,6 +251,8 @@
 //   - manifests_test.go and referrers_test.go: pushes and pulls by tag and
 //     digest, refusals, body limits, permissions and store failures;
 //     indexes and the referrers API.
+//   - reads_test.go: what a caller who may read one tag pulls, lists, mounts
+//     and deletes, beside one who reads the image.
 //   - tags_test.go: tags lists and pagination, catalogs, deletes, their
 //     permissions and failures, and the catalog grant; list_page_test.go:
 //     every page of a listing longer than the buffer, and of the

@@ -79,6 +79,52 @@ func TestUnitPolicyPathSeparatesPolicyFromPermission(t *testing.T) {
 	}
 }
 
+// A read that names a holder asks Read at the holder and the policy at its own
+// path, and only pinned content may name one.
+func TestUnitHolderPathAdmitsPinnedContent(t *testing.T) {
+	svc := policyService()
+	pinned := func(scope string) source.Request {
+		q := request(t, scope)
+		q.Resource.Kind = source.ResourceKindArtifact
+		q.Resource.Path, q.Resource.EscapedPath = "app/_uploads/layer", "app/_uploads/layer"
+		q.Resource.Checksums.SHA256 = strings.Repeat("a", 64)
+		q.Resource.HolderPath = "app/1.0/manifest.json"
+		return q
+	}
+	const one = "applied-permissions/user artifact:up/app/1.0/**:r"
+	result, err := svc.Read(t.Context(), pinned(one))
+	if err != nil {
+		t.Fatalf("a readable holder: %v", err)
+	}
+	_ = result.Stream.Body.Close()
+	q := pinned(one)
+	q.Resource.HolderPath = ""
+	if _, err = svc.Read(t.Context(), q); !errors.Is(err, source.ErrDenied) {
+		t.Fatalf("no holder: %v", err)
+	}
+	q.Resource.HolderPath = "app/2.0/manifest.json"
+	if _, err = svc.Read(t.Context(), q); !errors.Is(err, source.ErrDenied) {
+		t.Fatalf("an unreadable holder: %v", err)
+	}
+	q = pinned(one)
+	q.Repo.ExcludesPattern = new("app/_uploads/**")
+	_, err = svc.Read(t.Context(), q)
+	wantRefused(t, err, "The repository 'up' rejected the artifact 'up:app/_uploads/layer' "+
+		"due to its include/exclude pattern settings.")
+	for name, change := range map[string]func(*source.Resource){
+		"unpinned": func(r *source.Resource) { r.Checksums.SHA256 = "" },
+		"metadata": func(r *source.Resource) { r.Kind = source.ResourceKindMetadata },
+		"absolute": func(r *source.Resource) { r.HolderPath = "/app/1.0/manifest.json" },
+		"escape":   func(r *source.Resource) { r.HolderPath = "app/../1.0/manifest.json" },
+	} {
+		q = pinned(one)
+		change(&q.Resource)
+		if _, err = svc.Read(t.Context(), q); !errors.Is(err, source.ErrInvalidRequest) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 // BlackoutOnly refuses only a blacked-out repository's read: the patterns
 // do not refuse a lookup a download makes on its way to its file.
 func TestUnitPolicyBlackoutOnly(t *testing.T) {
