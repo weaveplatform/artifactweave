@@ -11,6 +11,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	swiftfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/swift"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
 // A virtual repository's release list, release metadata, Package.swift and
@@ -256,8 +257,10 @@ func (h handler) virtualPublish(w http.ResponseWriter, r *http.Request, p swiftf
 		return
 	}
 	if !repo.PatternsOf(v).Accepts(path, false) {
-		h.k.Error(w, r, bad(http.StatusNotFound, "The path "+path+" is not valid in the virtual repository "+
-			v.Key+" , check the include and exclude pattern"))
+		refusal := apierror.New(http.StatusNotFound, "The path "+path+" is not valid in the virtual repository "+
+			v.Key+" , check the include and exclude pattern")
+		refusal.Title = "Invalid path"
+		h.k.Error(w, r, refusal)
 		return
 	}
 	h.localPublish(w, mr, p)

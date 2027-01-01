@@ -346,7 +346,7 @@ func TestUnitSwiftVirtualPublishesToItsDeploymentRepository(t *testing.T) {
 	// the release is stored.
 	for _, c := range [][2]string{{"**", "acme/Widget/**"}, {"other/**", ""}} {
 		f.patch("virtual", func(v *repo.Config) { v.IncludesPattern, v.ExcludesPattern = &c[0], &c[1] })
-		wantProblem(t, release("admin", "5.0.0"), http.StatusNotFound, "The path acme/Widget/Widget-5.0.0.zip is "+
+		wantTitledProblem(t, release("admin", "5.0.0"), http.StatusNotFound, "Invalid path", "The path acme/Widget/Widget-5.0.0.zip is "+
 			"not valid in the virtual repository virtual , check the include and exclude pattern")
 		if rec := release("reader", "5.0.0"); rec.Code != http.StatusForbidden {
 			t.Fatalf("publish without Write under the patterns: %d %s", rec.Code, rec.Body)
