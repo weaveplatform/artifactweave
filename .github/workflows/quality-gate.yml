@@ -344,6 +344,7 @@ jobs:
           ACC_PACKAGES: ${{ needs.impact.outputs.acceptance_packages }}
           ACC_RUN: ${{ needs.impact.outputs.acceptance_run }}
           FORMAT_COVERPKG: ${{ needs.impact.outputs.coverpkg }}
+          ARTIFACTWEAVE_TEST_PROCESS_LOG_DIR: ${{ runner.temp }}/accept-go-process-logs
         shell: bash
         run: |
           make_args=(ACC_RUN="$ACC_RUN")
@@ -407,6 +408,17 @@ jobs:
                  "TestAccArchiveLifecycleOnMinIO/postgres/legacy_lifecycle", "TestAccArchiveLifecycleOnMinIO/postgres/smart_retry",
                  "TestAccContractOnMinIO"][]; . as $test | $passed | index($test) != null)
           ' "$report"
+
+      # A scenario that starts a second server process reports only that the
+      # process failed; why is in these files.
+      - name: Upload test process logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: accept-go-process-logs
+          path: ${{ runner.temp }}/accept-go-process-logs
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload package acceptance coverage
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
