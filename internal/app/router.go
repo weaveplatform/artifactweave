@@ -649,7 +649,7 @@ func withFederation(cfg RouterConfig) RouterConfig {
 		UserQueryLimit: cfg.Search.UserQueryLimit,
 		Lifetimes:      repos.NewRepositoryLifetimes(cfg.Store),
 		Store:          cfg.Store, Access: cfg.Access, Ownership: repos.NewProjectRepositoryLookup(cfg.Store),
-		Repositories: repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects),
+		Repositories: projectRepositories(cfg),
 		BaseURL:      cfg.BaseURL,
 		Distribution: federationapi.DistributionSite{EdgeRole: cfg.EdgeRole},
 	}); err == nil {
@@ -678,12 +678,14 @@ func repositoryLifecycle(cfg RouterConfig) artifactsapi.RepositoryLifecycle {
 	return all
 }
 
-// projectRepositories is the repositories the projects API binds, detaches
-// and, when a project is deleted, unassigns. The release bundles v2 in a
-// storing repository follow its project, so they are told. The federation
-// module is not: it keeps nothing of a repository's project, and its checks
-// of a federated repository's members would refuse to delete a project over
-// a peer that is gone.
+// projectRepositories is the repositories that the projects API binds,
+// detaches and, when a project is deleted, unassigns, and that the
+// federation module writes a configuration from a member to. Both can change
+// the project of a storing repository, which its release bundles v2 follow,
+// so they are told. The federation module is not: it keeps nothing of a
+// repository's project, its checks of a federated repository's members
+// would refuse to delete a project over a peer that is gone, and its own
+// writes already do what its lifecycle does.
 func projectRepositories(cfg RouterConfig) artifactsapi.Repositories {
 	var lifecycles []artifactsapi.RepositoryLifecycle
 	if cfg.Releases != nil {
@@ -693,8 +695,8 @@ func projectRepositories(cfg RouterConfig) artifactsapi.Repositories {
 }
 
 // lateRepositoryLifecycle forwards to a consumer that is built after the
-// artifacts module, which takes its lifecycles at construction: the
-// releases module, whose ports are the artifacts module's. Until to is
+// federation and artifacts modules, which take their lifecycles at
+// construction: the releases module, whose ports are theirs. Until to is
 // set it does nothing, which loses nothing: no storing repository holds a
 // version before the releases module exists.
 type lateRepositoryLifecycle struct {

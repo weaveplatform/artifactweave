@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -10,7 +11,11 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	configapi "github.com/weaveplatform/artifactweave/internal/configuration/api"
+	"github.com/weaveplatform/artifactweave/internal/federation/core/federated"
+	fedmodel "github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/instance"
+	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
@@ -201,6 +206,102 @@ func TestAccBundleV2StoringRepositoryConfigApply(t *testing.T) {
 			}
 			if _, n, err := rt.Store.DeletedVersions().List(ctx, storing, "", false, port.Window{Limit: 10}); err != nil || n != 0 {
 				t.Fatalf("the deleted repository left %d deleted versions, %v", n, err)
+			}
+		})
+	}
+}
+
+// TestAccBundleV2StoringRepositoryFederated: a configuration a federation
+// member sends gives a federated storing repository another project, and
+// the versions stored here follow it. It is received by the federation
+// module serve builds and by the one a router builds for itself, each with
+// its own binding of the repositories.
+func TestAccBundleV2StoringRepositoryFederated(t *testing.T) {
+	for _, backend := range []string{"sqlite", "postgres"} {
+		t.Run(backend, func(t *testing.T) {
+			const (
+				password = "rb-v2-password"
+				storing  = "alpha-release-bundles-v2"
+				self     = "https://self.example"
+				member   = "https://member.example"
+			)
+			ctx := t.Context()
+			cfg := testConfig(t)
+			cfg.Bootstrap.AdminPassword, cfg.BaseURL = password, self
+			if backend == "postgres" {
+				cfg.Database.Driver = backend
+				cfg.Database.DSN = sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
+			}
+			rt, err := OpenRuntime(ctx, cfg, slog.New(slog.DiscardHandler), RuntimeOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := rt.Close(context.Background()); err != nil {
+					t.Error(err)
+				}
+			})
+			routing := RouterConfig{
+				Store: rt.Store, Blobs: rt.Blobs, Auth: rt.Auth, Tokens: rt.Tokens, BaseURL: self,
+				Access: rt.modules.access.API(), Releases: rt.modules.releases, OnClose: t.Cleanup,
+			}
+			h := NewRouter(routing)
+			admin := basic("admin", password)
+			adminJSON := map[string]string{"Authorization": admin["Authorization"], "Content-Type": "application/json"}
+			for _, project := range []string{"alpha", "beta"} {
+				wantStatus(t, do(t, h, http.MethodPost, "/access/api/v1/projects", adminJSON,
+					`{"project_key":"`+project+`","display_name":"`+project+`"}`), http.StatusCreated)
+			}
+			for key, body := range map[string]string{
+				"rb7-local": `{"rclass":"local","packageType":"generic"}`,
+				storing:     `{"rclass":"federated","packageType":"releasebundles","projectKey":"alpha"}`,
+			} {
+				wantStatus(t, do(t, h, http.MethodPut, "/artifactory/api/repositories/"+key, adminJSON, body), http.StatusOK)
+			}
+			wantStatus(t, do(t, h, http.MethodPut, "/artifactory/rb7-local/app/a.txt", admin, "alpha"), http.StatusCreated)
+			wantStatus(t, do(t, h, http.MethodPost, bundleV2CreatePath+"?async=false&project=alpha", adminJSON,
+				`{"release_bundle_name":"app","release_bundle_version":"1.0.0","source_type":"artifacts",`+
+					`"source":{"artifacts":[{"path":"rb7-local/app/a.txt"}]}}`), http.StatusCreated)
+
+			sender := fedmodel.Peer{
+				InstanceID: "jfrt@00000000-0000-4000-8000-0000000000d1", BaseURL: member, PublicKey: make([]byte, 32),
+				ProtocolVersion: instance.ProtocolVersion, Status: fedmodel.PeerOnline, LastSeen: time.Now(),
+				UseCases: []fedmodel.UseCase{fedmodel.UseFederatedRepo},
+			}
+			if err := rt.Store.Peers().Put(ctx, sender); err != nil {
+				t.Fatal(err)
+			}
+			wantProject := func(step, project string) {
+				t.Helper()
+				v, err := rt.Store.Versions().Get(ctx, model.VersionKey{Repository: storing, Name: "app", Version: "1.0.0"})
+				if err != nil || v.ProjectKey != project {
+					t.Fatalf("%s the version is in %q, %v; want %s", step, v.ProjectKey, err, project)
+				}
+			}
+			wantProject("once created", "alpha")
+			for i, c := range []struct {
+				name, project string
+				module        interface {
+					Receiver() (federated.Receiver, error)
+				}
+			}{
+				{"received by the runtime's module,", "beta", rt.modules.federation},
+				{"received by the router's own module,", "alpha", withFederation(routing).Federation},
+			} {
+				receiver, err := c.module.Receiver()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := receiver.Apply(ctx, sender, storing, map[string]any{
+					"key": storing, "rclass": "federated", "packageType": "releasebundles", "projectKey": c.project,
+					"members": []any{
+						map[string]any{"url": self + "/artifactory/" + storing, "enabled": true},
+						map[string]any{"url": member + "/artifactory/" + storing, "enabled": true},
+					},
+				}, fedmodel.ConfigStamp{Counter: int64(i + 100), Origin: sender.InstanceID}, false); err != nil {
+					t.Fatalf("%s %v", c.name, err)
+				}
+				wantProject(c.name, c.project)
 			}
 		})
 	}

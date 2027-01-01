@@ -206,22 +206,27 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		return modules{}, fmt.Errorf("access: %w", err)
 	}
 	accessAPI := acc.API()
+	// The federation and artifacts modules are built before the releases
+	// module, whose ports are theirs, so its repository lifecycle is bound
+	// once it exists.
+	releasesLifecycle := &lateRepositoryLifecycle{}
 	fed, err := federation.New(federation.Deps{
 		UserQueryLimit:    cfg.Search.UserQueryLimit,
 		Lifetimes:         repos.NewRepositoryLifetimes(d.store),
 		CleanupMetadata:   pkgindex.NewCleanupMetadata(d.store, accessAPI.Projects.Guard),
 		CleanupExclusions: d.store.CleanupExclusions,
 		Store:             d.store, Access: accessAPI, Ownership: repos.NewProjectRepositoryLookup(d.store),
-		Repositories: repos.NewRepositories(d.store, accessAPI.Keys, accessAPI.Projects),
+		// A configuration received from a member may give a storing
+		// repository another project, which its release bundles follow.
+		// federation's own lifecycle stays out: these writes already do its
+		// work.
+		Repositories: repos.NewRepositories(d.store, accessAPI.Keys, accessAPI.Projects, releasesLifecycle),
 		BaseURL:      cfg.BaseURL,
 		Distribution: cfg.DistributionSite(),
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("federation: %w", err)
 	}
-	// The releases module is built from this module's ports, so its
-	// repository lifecycle is bound once it exists.
-	releasesLifecycle := &lateRepositoryLifecycle{}
 	art, err := artifacts.New(artifacts.Deps{
 		Revocation: d.revocation,
 		Meters:     d.meters,
