@@ -246,7 +246,9 @@ func TestAccBundleV2ReadVersion(t *testing.T) {
 
 		w.refused("a limit of 0", w.get("releaser", record+"?limit=0"), http.StatusBadRequest, noLimit)
 		w.refused("a limit below 0", w.get("releaser", record+"?limit=-1"), http.StatusBadRequest, noLimit)
-		w.refused("a limit above 1000", w.get("releaser", record+"?limit=1001"), http.StatusBadRequest, overLimit)
+		// The one list whose limit has no upper bound, as captured.
+		want("a limit above 1000", w.get("releaser", record+"?limit=1001"), c, a, b)
+		want("a far larger limit from the second file", w.get("releaser", record+"?limit=2000000000&offset=1"), a, b)
 		w.refused("an offset below 0", w.get("releaser", record+"?offset=-1"), http.StatusBadRequest, noOffset)
 
 		bad := w.failed("app", "bad", 1)
@@ -436,6 +438,10 @@ func TestAccBundleV2ListVersions(t *testing.T) {
 				"Bad request: [`Supported values for the 'order_by' parameter include {created, created_by, release_bundle_version, promotion_created}`]",
 			},
 			{
+				"the order by name, which the groups have", "order_by=release_bundle_name",
+				"Bad request: [`Supported values for the 'order_by' parameter include {created, created_by, release_bundle_version, promotion_created}`]",
+			},
+			{
 				"a release status that is none", "release_status=RELEASED,SHIPPED",
 				"Bad request: [`Supported values for the 'release_status' parameter include {PRE_RELEASE, RELEASED, TRUSTED_RELEASE} (comma-separated values are allowed)`]",
 			},
@@ -500,6 +506,10 @@ func TestAccBundleV2Latest(t *testing.T) {
 		w.refused("an unknown name", w.get("releaser", bundles+"/records/none/latest"), http.StatusNotFound, none("none"))
 		w.refused("a filter that keeps none", w.get("releaser", latest+"?tag=nightly"), http.StatusNotFound, none("app"))
 		w.refused("a limit of 0", w.get("releaser", latest+"?limit=0"), http.StatusBadRequest, noLimit)
+		w.refused("a limit above 1000", w.get("releaser", latest+"?limit=1001"), http.StatusBadRequest, overLimit)
+		w.refused("an offset below 0", w.get("releaser", latest+"?offset=-1"), http.StatusBadRequest, noOffset)
+		w.refused("the order by name", w.get("releaser", latest+"?order_by=release_bundle_name"), http.StatusBadRequest,
+			"Bad request: [`Supported values for the 'order_by' parameter include {created, created_by, release_bundle_version, promotion_created}`]")
 		w.refused("an order the list does not have", w.get("releaser", latest+"?order_by=size"), http.StatusBadRequest,
 			"Bad request: [`Supported values for the 'order_by' parameter include {created, created_by, release_bundle_version, promotion_created}`]")
 	})
@@ -570,6 +580,7 @@ func TestAccBundleV2NamesAndGroups(t *testing.T) {
 			{"the start of a name before a star", "filter_by=ba*", []string{"base", "bad"}, count(2)},
 			{"the start of a name, in another case", "filter_by=BA", []string{}, count(0)},
 			{"text inside a name", "filter_by=pp", []string{}, count(0)},
+			{"a star inside a filter", "filter_by=a*p", []string{}, count(0)},
 			{"an empty filter", "filter_by=", []string{"sketch", "app", "base", "bad"}, four},
 			{"created from a time on", "from=" + at(5), []string{"sketch", "app"}, count(2)},
 			{"created up to a time", "to=" + at(2), []string{"app", "base", "bad"}, count(3)},

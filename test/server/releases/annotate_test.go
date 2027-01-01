@@ -139,7 +139,9 @@ func TestAccBundleV2SearchByArtifact(t *testing.T) {
 			},
 			{"an origin that is none", "origin=here", "Bad request: [`Supported value for the 'origin' parameter is {source, target}`]"},
 			{"a sort that is a direction", "sort=asc", "Invalid order key/value: asc"},
-			{"a sort by another member", "sort=release_bundle_name:asc,created:desc", "Invalid order key/value: created:desc"},
+			{"a sort without a direction", "sort=release_bundle_name", "Invalid order key/value: release_bundle_name"},
+			{"a sort with a direction that is none", "sort=release_bundle_name:up", "Invalid order key/value: release_bundle_name:up"},
+			{"a sort by another member", "sort=release_bundle_name:asc,created:desc", "Invalid filter option: created"},
 		} {
 			w.refused(c.step, w.get("releaser", search+"?artifact_path=x/f.txt&"+c.query), http.StatusBadRequest, c.text)
 		}
@@ -209,6 +211,11 @@ func TestAccBundleV2Tag(t *testing.T) {
 			{
 				"a tag of 129 characters", `{"tag":"` + strings.Repeat("t", 129) + `"}`,
 				"Bad request: [`Release Bundle tag must be less than or equal to 128 characters`]",
+			},
+			{
+				"a tag of 129 characters with a space", `{"tag":"` + strings.Repeat("t", 128) + ` "}`,
+				"Bad request: [`Release Bundle tag must not contain spaces or special characters`, " +
+					"`Release Bundle tag must be less than or equal to 128 characters`]",
 			},
 			{"a body that is no JSON", `{`, "An error has occurred while attempting to parse the sent JSON"},
 		} {

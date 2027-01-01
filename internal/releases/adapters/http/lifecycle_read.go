@@ -2,6 +2,7 @@ package releaseshttp
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"strconv"
 
@@ -128,10 +129,14 @@ func (a LifecycleAPI) GetBundleVersion(
 	repository, _ := a.scope(req.Params.Project, req.Params.RepositoryKey)
 	key := model.VersionKey{Repository: repository, Name: req.Name, Version: req.Version}
 	// Without a limit the window's is 0, which describe reads as every file.
-	w, err := window(req.Params.Offset, req.Params.Limit, 0)
+	// A limit above 1000 is taken here, where every other list refuses it.
+	w, err := windowUpTo(req.Params.Offset, req.Params.Limit, 0, 0)
 	if err != nil {
 		return nil, err
 	}
+	// No version holds as many files, and a store adds the limit to the
+	// offset, which must not overflow.
+	w.Limit = min(w.Limit, math.MaxInt32)
 	if err := a.allow(ctx, key, authority.Read); err != nil {
 		return nil, apiError(ctx, err)
 	}

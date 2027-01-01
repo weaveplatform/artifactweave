@@ -49,8 +49,11 @@ var (
 	errBadSourceType = badRequest("Supported values for 'source_type': {aql, builds, artifacts, release_bundles, packages}")
 	errBadResolution = badRequest("Supported values for 'conflict_resolution': {automatic, manual}")
 	// The two refusals of a tag, as captured, of a create and of a tag set.
-	errBadTag        = badRequest("Release Bundle tag must not contain spaces or special characters")
-	errLongTag       = badRequest("Release Bundle tag must be less than or equal to 128 characters")
+	errBadTag  = badRequest("Release Bundle tag must not contain spaces or special characters")
+	errLongTag = badRequest("Release Bundle tag must be less than or equal to 128 characters")
+	// A tag that breaks both rules is told both in one list, as captured.
+	errBadLongTag = badRequest("Release Bundle tag must not contain spaces or special characters`, " +
+		"`Release Bundle tag must be less than or equal to 128 characters")
 	errMalformedJSON = apierror.New(http.StatusBadRequest, "An error has occurred while attempting to parse the sent JSON")
 	errNoDrafts      = apierror.New(http.StatusNotImplemented, "Draft Release Bundles are not available yet")
 
@@ -67,10 +70,13 @@ func errMissing(member string) error {
 // checkTag is the rule of a version's tag, on create and on the tag
 // operation alike.
 func checkTag(tag string) error {
-	if !bundleTag.MatchString(tag) {
+	bad, long := !bundleTag.MatchString(tag), len(tag) > maxBundleTag
+	switch {
+	case bad && long:
+		return errBadLongTag
+	case bad:
 		return errBadTag
-	}
-	if len(tag) > maxBundleTag {
+	case long:
 		return errLongTag
 	}
 	return nil

@@ -210,12 +210,13 @@ as no limit.
 
 ### Reads
 
-**Captured**, the list rules, refusals, tags and properties on 2026-12-31.
+**Captured**, the list rules, refusals, tags and properties on 2026-12-31 and 2027-01-01.
 
 - `records/{name}/{version}`: `service_id`, `created_by`, `created`, `created_millis`,
   `total_artifacts_count` and `artifacts[]` with `path`, `checksum`, `source_repository_key`,
   `package_type`, `size`, `properties`. With `limit=1&offset=1` the second file is returned and
-  `total_artifacts_count` stays the whole version's. A draft answers 200 with its files. An
+  `total_artifacts_count` stays the whole version's. `limit=1001` answers 200 here, the one
+  list that refuses no large limit. A draft answers 200 with its files. An
   unknown version, and a `FAILED` one: 404
   `Path not found: release-bundles-v2/<name>/<version>/release-bundle.json.evd`.
 - `records/{name}`: `release_bundles[]` newest first, with `status`, `repository_key`,
@@ -225,10 +226,14 @@ as no limit.
   `create`, `promote`, `distribute`, `delete`, `annotate`; `include=messages` adds
   `messages` (`[{"text": …}]`) to a `FAILED` version and nothing to a `COMPLETED` one; an
   unknown `include` is ignored. An unknown name answers 200 with an empty list.
-  - `filter_by` is a prefix, matched with regard to case; a `*` at its end is accepted.
-  - `tag` is matched exactly, with regard to case.
+  - `filter_by` is a prefix of the version or of `created_by`, matched with regard to case;
+    a `*` at its end is accepted.
+  - `tag` is matched with regard to case. It takes several values separated by commas, and
+    a value that ends in `*` matches the tags that start so (`rc-*`).
+  - `release_status` is read without regard to case (`pre_release`).
   - `order_by=release_bundle_semver` is accepted although the refusal below does not name
-    it; `release_bundle_name` was not tried. Versions that are not semantic come last in
+    it; `release_bundle_name`, which the page documents, is refused with that text.
+    Versions that are not semantic come last in
     both directions, ordered as text in the direction asked: descending `1.10.0`, `1.2.0`,
     `1.2.0-rc1`, `1.0.0`, `dr`, `bad`, `abc`, `2`; ascending `1.0.0`, `1.2.0-rc1`, `1.2.0`,
     `1.10.0`, `2`, `abc`, `bad`, `dr`.
@@ -241,11 +246,13 @@ as no limit.
   `Record not found, repository: release-bundles-v2, name: <name>, version: <version>`.
 - `names`: `repository_key`, `release_bundle_name`, `draft`, `project_key` (`default` when
   none), `project_name` (`Default` when none). A name with only `FAILED` versions, or only
-  drafts, is left out; a name with a draft and a completed version shows `draft` `false`.
+  drafts, is left out; a name with a draft and a completed version shows `draft` `false`,
+  whether the draft is its newest version or not.
 - `groups`: adds `release_bundle_version_latest` and `release_bundle_versions_count`;
   `limit` 10. `FAILED` and `DRAFT` versions count, and either can be the latest.
   `filter_by` is a prefix of the name, matched with regard to case, and an empty one filters
-  nothing. `event` is matched with regard to case. `from` and `to` changed nothing, and
+  nothing; a `*` at its end is accepted, and one inside it matched nothing.
+  `event` is matched with regard to case. `from` and `to` changed nothing, and
   `from=x` was accepted; artifactweave applies them ("Artifactweave choices").
 - `existence/{name}/{version}`: `{"exists":true}` for a `COMPLETED` version and a draft,
   `{"exists":false}` for a `FAILED` one and one that is absent. **Client** only; JFrog
@@ -254,14 +261,14 @@ as no limit.
   (`x/f.txt`), matched whole and with regard to case. The path with the repository before
   it, the path in the storing repository, a pattern and the bare file name all answer an
   empty list. `sha256` matches a version holding that content, and a value that is no
-  digest answers an empty list; given both, both must hold. Drafts are returned; a `FAILED`
+  digest answers an empty list; given both, one file must have both. Drafts are returned; a `FAILED`
   version was not tried. Each item has `release_bundle_name`, `release_bundle_version`,
   `draft`, `origin`, `project_key`, `status`, `created_by`, `created`, `release_status`, and
   `current_stage` once promoted; there is no `source_project_key`. The answer has
   `release_bundles`, `limit` (1000 by default) and `offset`, which is the request's offset
-  plus the number of items returned, and no `total`. `origin=both` is accepted. Every value
-  tried for `sort` (`asc`, `created:asc`, and others) was refused, so its valid form is not
-  known.
+  plus the number of items returned, and no `total`. `origin=both` is accepted. Without an
+  order the list is by name, a name's versions downwards. `sort` takes `<member>:asc` or
+  `<member>:desc` for `release_bundle_name` and `release_bundle_version`.
 - Tag: `PUT …/records/{name}/{version}/tag` `{"tag":"x"}` answers 200 with the tag;
   `?tag=x` filters the list; `DELETE …/tag` answers 204, also when the version has no tag.
   A body of `{"tag":""}`, `{"tag":null}` or `{}` answers 200 without `tag` and removes it.
@@ -275,19 +282,22 @@ as no limit.
 
 | Case | Answer |
 |---|---|
-| `limit` of 0 or less, on the version list, the deleted list and the search | 400 ``Bad request: [`The 'limit' parameter must be a positive number`]`` |
-| `limit` above 1000 | 400 ``Bad request: [`The 'limit' parameter must be less than or equal to 1000`]``; it is not cut |
-| `offset=-1` | 400 ``Bad request: [`The 'offset' parameter must be a positive number or zero`]`` |
-| Unknown `order_by` of the version list | 400 ``Bad request: [`Supported values for the 'order_by' parameter include {created, created_by, release_bundle_version, promotion_created}`]`` |
+| `limit` of 0 or less, on the version list, the deleted list, the search, the groups, the record read and the latest version | 400 ``Bad request: [`The 'limit' parameter must be a positive number`]`` |
+| `limit` above 1000, on each of those but the record read | 400 ``Bad request: [`The 'limit' parameter must be less than or equal to 1000`]``; it is not cut |
+| `offset=-1`, on each of those | 400 ``Bad request: [`The 'offset' parameter must be a positive number or zero`]`` |
+| Unknown `order_by` of the version list, and `release_bundle_name` | 400 ``Bad request: [`Supported values for the 'order_by' parameter include {created, created_by, release_bundle_version, promotion_created}`]`` |
 | Unknown `release_status` | 400 ``Bad request: [`Supported values for the 'release_status' parameter include {PRE_RELEASE, RELEASED, TRUSTED_RELEASE} (comma-separated values are allowed)`]`` |
 | `order_by` of the groups other than `release_bundle_name`, `release_bundle_version_latest`, `created` | 400 ``Bad request: [`Supported values for the 'order_by' parameter include {release_bundle_name, release_bundle_version_latest, created}`]`` |
 | Unknown `event` of the groups | 400 ``Bad request: [`Supported values for the 'event' parameter include {CREATED, PROMOTED, DISTRIBUTED, UPDATED, FINALIZED}`]`` |
 | Search with neither `artifact_path` nor `sha256` | 400 `Either artifact_path or sha256 must be provided`, without the `Bad request` form |
 | `order_by` of the search other than `release_bundle_name`, `release_bundle_version` | 400 ``Bad request: [`Supported value for the 'order_by' parameter is {release_bundle_name, release_bundle_version}`]`` |
 | `origin` of the search other than `source`, `target`, `both` | 400 ``Bad request: [`Supported value for the 'origin' parameter is {source, target}`]`` |
-| `sort` of the search | 400 `Invalid order key/value: <value>` for every value tried |
+| `sort` of the search in another form than `<member>:asc` or `<member>:desc` (`asc`, `release_bundle_name`) | 400 `Invalid order key/value: <value>` |
+| `sort` of the search in that form with another member (`created:asc`) | 400 `Invalid filter option: <member>` |
 | Tag with a space or another character outside letters, digits, `_`, `-`, `.` (on a create too) | 400 ``Bad request: [`Release Bundle tag must not contain spaces or special characters`]`` |
 | Tag of 129 characters (on a create too) | 400 ``Bad request: [`Release Bundle tag must be less than or equal to 128 characters`]`` |
+| Tag that breaks both rules | 400 ``Bad request: [`Release Bundle tag must not contain spaces or special characters`, `Release Bundle tag must be less than or equal to 128 characters`]`` |
+| Tag body that is no JSON | 400 `An error has occurred while attempting to parse the sent JSON` |
 | Tag set on an unknown version | 404 `Failed to update tag for Release Bundle, repository: release-bundles-v2, name: <name>, version: <version>` |
 | Tag removed from an unknown version | 404 `Failed to remove tag for Release Bundle release-bundles-v2/<name>/<version>` |
 
@@ -788,15 +798,14 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Manifest resolution | A `manifest.json` or `list.manifest.json` of a docker, oci or helmoci repository, supplied by any source but another release bundle, brings its config and layers and, for a list, each platform manifest with its own, placed right after it under the same `sourceId`. The skip flags are captured ("Create"). A linked file that is missing, or that the caller may not read, answers 404 `Release Bundle source artifact not found: <repository>:<path it would have>`. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
 | Collision with a file of a release bundle source | A release bundle source records no deployment time for its files, so under automatic resolution a file from a repository wins over a release bundle source's file of the same package type and path from another repository, and of two such files of release bundle sources the one named later is kept. The same holds within one repository when the contents differ, as when two versions recorded a file before and after it changed; manual resolution then names that repository twice. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
 | Read by a caller without Read | Each of the nine reads and tag operations asks Read before it tells anything. One that names a bundle answers 403 for a version that exists and one that does not (ruling R41). The names, the groups and the search answer 401 without a user, 403 to a user who may read none of the repository's names, and otherwise leave out what the caller may not read. A group is shown to a caller with Read on its name, and counts every version of it. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
-| Checks of a read's parameters | A refused parameter answers its 400 before the permission is asked, so the answer does not depend on the caller. The captured rules of `limit` and `offset` hold on the groups, the record read and the read of the latest version as well, where they were not tried. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
+| Checks of a read's parameters | A refused parameter answers its 400 before the permission is asked, so the answer does not depend on the caller. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
 | Record read without `limit` | Every file from `offset` on is written, a store page at a time. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
 | Record of a version that is not finished | A `STARTED` or `DELETING` version answers its files as a completed one does; only `FAILED`, unknown and deleted versions answer the captured 404. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
-| Parts of the version list that were not tried | `filter_by` matches the start of the version or of `created_by` (the page documents both; the capture tried the version). `tag` takes several values separated by commas and a `*` at a value's end as a prefix, as documented; the capture tried one whole tag. `release_status` is read without regard to case, and `TRUSTED_RELEASE` matches nothing. `order_by=release_bundle_name` is accepted, as documented. Under `promotion_created` a version never promoted comes last in both directions. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
+| Parts of the version list that were not tried | `release_status=TRUSTED_RELEASE` matches nothing. Under `promotion_created` a version never promoted comes last in both directions. A `*` at a tag value's end never matches a version without a tag. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
 | Filters of the latest version | `tag` and `release_status` narrow the versions the latest is taken from, as documented, where the capture showed them ignored; `filter_by`, `order_by` and `order_asc` do not apply. A `STARTED` version is passed over as a draft is. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
-| `draft` of a name | Always `false`: a name is listed only when it has a version that is no draft and not `FAILED`, and the capture showed `false` for a name holding both a draft and a completed version. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
-| Groups: range, event and order | `from` and `to` (RFC 3339 or epoch milliseconds) keep the groups with a version whose event time is in the range, where the capture showed them ignored; a value that is neither answers 400 ``Bad request: [`Invalid '<parameter>': <value>`]``. `event` picks the time: `CREATED` the creation, `UPDATED` and `FINALIZED` the last update, `PROMOTED` the latest promotion, and `DISTRIBUTED` matches nothing until distribution records a time; without `event` it is the creation. `order_by=release_bundle_version_latest` orders by the latest version as text. A `*` at the end of `filter_by` is dropped, as on the version list. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
-| Search by a file | Given both `artifact_path` and `sha256`, one file of the version must have both. A `FAILED` version is left out. A version is not found by where a promotion placed its files. `sort` takes `<member>:asc` or `<member>:desc` over the members `order_by` takes, the form the page documents, and wins over `order_by` and `order_asc`; the trial accepted no value, so the form is unproved. Without an order the list is by name, a name's versions downwards, the documented default. `origin` of a version created here is `source` and of a received one `target`; `project_key` is the storing repository's project, `default` when none. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
-| Tag: order of the checks and a body that is no JSON | The characters are checked before the length. A body that is not a JSON object answers 400 `An error has occurred while attempting to parse the sent JSON`, the captured answer of a create. Members other than `tag`, as the JFrog CLI's `exist`, are ignored. A tag operation needs Annotate, asked again when the tag is written. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
+| Groups: range, event and order | `from` and `to` (RFC 3339 or epoch milliseconds) keep the groups with a version whose event time is in the range, where the capture showed them ignored; a value that is neither answers 400 ``Bad request: [`Invalid '<parameter>': <value>`]``. `event` picks the time: `CREATED` the creation, `UPDATED` and `FINALIZED` the last update, `PROMOTED` the latest promotion, and `DISTRIBUTED` matches nothing until distribution records a time; without `event` it is the creation. `order_by=release_bundle_version_latest` orders by the latest version as text. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
+| Search by a file | A `FAILED` version is left out. A version is not found by where a promotion placed its files. `sort` wins over `order_by` and `order_asc`, and a value whose direction is neither `asc` nor `desc` gets the refusal of a value in another form. `origin` of a version created here is `source` and of a received one `target`; `project_key` is the storing repository's project, `default` when none. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
+| Tag: members and permission | Members other than `tag`, as the JFrog CLI's `exist`, are ignored. A tag operation needs Annotate, asked again when the tag is written. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
 | Properties of a version's signed statement | The storage API's property set and delete, and the property part of a metadata `PATCH`, are open on `release-bundle.json.evd` of a `COMPLETED` version to a caller with Read and Annotate on the release bundle; the artifact permission on the storing repository is not asked (ruling R10). Without Read the answer is 403 for any version, asked before the file is looked up; an unknown version, a `FAILED` one and a draft are then 404, having no such file, and a version that is `STARTED` or `DELETING` 400 `Properties can be set only on a completed Release Bundle version`. The file's download statistics stay under the artifact permission, and an AQL `properties.update` stays refused. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
 | Protected file in a policy run | Cleanup policies, archive policies and trash operations skip a file a promotion placed and report it: a policy run records it as skipped. | [I] | [CLN-03](https://github.com/weaveplatform/artifactweave/issues/2857) |
 | Deleting a whole repository | Deleting a whole repository is allowed and removes its promoted files. For a storing repository it drops its versions, promotions and protection. | [I] | [CLN-03](https://github.com/weaveplatform/artifactweave/issues/2857), [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |

@@ -468,7 +468,6 @@ const (
 	GetBundleVersionsParamsOrderByCreated              GetBundleVersionsParamsOrderBy = "created"
 	GetBundleVersionsParamsOrderByCreatedBy            GetBundleVersionsParamsOrderBy = "created_by"
 	GetBundleVersionsParamsOrderByPromotionCreated     GetBundleVersionsParamsOrderBy = "promotion_created"
-	GetBundleVersionsParamsOrderByReleaseBundleName    GetBundleVersionsParamsOrderBy = "release_bundle_name"
 	GetBundleVersionsParamsOrderByReleaseBundleSemver  GetBundleVersionsParamsOrderBy = "release_bundle_semver"
 	GetBundleVersionsParamsOrderByReleaseBundleVersion GetBundleVersionsParamsOrderBy = "release_bundle_version"
 )
@@ -481,8 +480,6 @@ func (e GetBundleVersionsParamsOrderBy) Valid() bool {
 	case GetBundleVersionsParamsOrderByCreatedBy:
 		return true
 	case GetBundleVersionsParamsOrderByPromotionCreated:
-		return true
-	case GetBundleVersionsParamsOrderByReleaseBundleName:
 		return true
 	case GetBundleVersionsParamsOrderByReleaseBundleSemver:
 		return true

@@ -1301,7 +1301,6 @@ paths:
             enum:
               - created
               - created_by
-              - release_bundle_name
               - release_bundle_version
               - release_bundle_semver
               - promotion_created

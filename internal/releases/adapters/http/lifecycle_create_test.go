@@ -252,6 +252,13 @@ func TestUnitLifecycleCreateForm(t *testing.T) {
 		"a tag too long": {
 			`{"release_bundle_name":"app","release_bundle_version":"1","tag":"` + long[:129] + `",` + fromArtifact + `}`, params{}, 400, longTag,
 		},
+		"a tag too long with a space": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","tag":"` + long[:128] + ` ",` + fromArtifact + `}`,
+			params{},
+			400,
+			"Bad request: [`Release Bundle tag must not contain spaces or special characters`, " +
+				"`Release Bundle tag must be less than or equal to 128 characters`]",
+		},
 	} {
 		_, err := api.CreateBundleVersion(nobody, createRequest(t, c.body, c.params))
 		var typed *apierror.Error

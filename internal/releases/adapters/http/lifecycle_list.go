@@ -45,13 +45,20 @@ var (
 // below 1 or above 1000 and an offset below 0 are refused, as captured. A
 // request without a limit gets def.
 func window(offset, limit *int, def int) (port.Window, error) {
+	return windowUpTo(offset, limit, def, mostLimit)
+}
+
+// windowUpTo is window with the largest limit it takes; a most of 0 takes
+// any. The record read is the one list that refuses no large limit, as
+// captured.
+func windowUpTo(offset, limit *int, def, most int) (port.Window, error) {
 	w := port.Window{Offset: httpkit.Deref(offset), Limit: def}
 	if limit != nil {
 		w.Limit = *limit
 		switch {
 		case w.Limit <= 0:
 			return w, errLimitLow
-		case w.Limit > mostLimit:
+		case most > 0 && w.Limit > most:
 			return w, errLimitHigh
 		}
 	}
@@ -121,7 +128,8 @@ func prefix(filterBy *string) string {
 // versionFilter reads the parameters that select and order the versions of
 // one name, which the version list and the read of the latest version
 // share. The refusal of an order names four of the orders; the semantic
-// one is taken as well, as captured.
+// one is taken as well, and the name, which the page documents, is
+// refused, both as captured.
 func versionFilter(
 	repository, name string, tag, releaseStatus, filterBy, orderBy *string, asc *bool,
 ) (port.VersionQuery, error) {
@@ -131,8 +139,7 @@ func versionFilter(
 	}
 	switch order := httpkit.Deref(orderBy); order {
 	case "":
-	case port.OrderCreated, port.OrderCreatedBy, port.OrderName, port.OrderVersion,
-		port.OrderSemver, port.OrderPromotionCreated:
+	case port.OrderCreated, port.OrderCreatedBy, port.OrderVersion, port.OrderSemver, port.OrderPromotionCreated:
 		q.OrderBy = order
 	default:
 		return q, errVersionOrder
@@ -340,16 +347,20 @@ func (a LifecycleAPI) GetBundleGroups(
 }
 
 // searchOrder reads the order of a search by artifact. sort is a list of
-// "<member>:asc" and "<member>:desc", the documented form, and anything
-// else in it is refused in the captured words; order_by and order_asc give
-// one member, ascending unless order_asc is false. sort wins over them, and
-// with none of the three the order is the documented default.
+// "<member>:asc" and "<member>:desc". A value of another form, and a value
+// of that form with a member the search does not order by, are refused each
+// in its captured words. order_by and order_asc give one member, ascending
+// unless order_asc is false. sort wins over them, and with none of the
+// three the order is the default.
 func searchOrder(p lifecyclegen.GetBundlesByArtifactParams) ([]bundlev2.Ordering, error) {
 	var order []bundlev2.Ordering
 	for _, part := range listOf(httpkit.Deref(p.Sort)) {
 		member, direction, _ := strings.Cut(part, ":")
-		if member != bundlev2.SortName && member != bundlev2.SortVersion || direction != "asc" && direction != "desc" {
+		if direction != "asc" && direction != "desc" {
 			return nil, apierror.New(http.StatusBadRequest, "Invalid order key/value: "+part)
+		}
+		if member != bundlev2.SortName && member != bundlev2.SortVersion {
+			return nil, apierror.New(http.StatusBadRequest, "Invalid filter option: "+member)
 		}
 		order = append(order, bundlev2.Ordering{By: member, Asc: direction == "asc"})
 	}
