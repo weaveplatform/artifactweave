@@ -287,8 +287,13 @@ func (g *Registry) putManifest(w http.ResponseWriter, r *http.Request, q Request
 	for _, f := range overwritten(m, folders, hexSum) {
 		replaces, err := g.uploads.Replaces(r.Context(), o, f.Tag, f.Hex)
 		if err == nil && replaces {
-			// Strict Tag Overwrite (DV-035).
-			err = q.Require(r, q.Name+"/"+f.Tag+"/", api.ActionDelete)
+			// Strict Tag Overwrite (DV-035), asked where a delete of the tag
+			// is (requireDelete).
+			for _, path := range registry.FolderPaths(q.Name, f.Tag) {
+				if err = q.Require(r, path, api.ActionDelete); err != nil {
+					break
+				}
+			}
 		}
 		if err != nil {
 			g.writeErr(w, r, err)
@@ -318,8 +323,11 @@ func (g *Registry) putManifest(w http.ResponseWriter, r *http.Request, q Request
 				if err != nil {
 					return fmt.Errorf("read current tag replacement: %w", err)
 				}
-				if replaces && o.CheckCurrent != nil {
-					if err := o.CheckCurrent(ctx, q.Name+"/"+f.Tag+"/", api.ActionDelete); err != nil {
+				if !replaces || o.CheckCurrent == nil {
+					continue
+				}
+				for _, path := range registry.FolderPaths(q.Name, f.Tag) {
+					if err := o.CheckCurrent(ctx, path, api.ActionDelete); err != nil {
 						return fmt.Errorf("current tag overwrite authority: %w", err)
 					}
 				}

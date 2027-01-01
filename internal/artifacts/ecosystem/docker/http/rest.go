@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit"
@@ -74,7 +75,7 @@ func (s DockerAPI) DeleteDockerTag(
 		return nil, httpkit.BadRequestf("invalid image name '%s'", name)
 	case !layout.ValidTag(tag):
 		return nil, httpkit.BadRequestf("invalid tag '%s'", tag)
-	case !acc.File(c, name+"/"+tag+"/", api.ActionDelete):
+	case !holdsFolder(acc, c, name, tag, api.ActionDelete):
 		return nil, httpkit.Denied(p)
 	}
 	missing := apierror.New(http.StatusNotFound,
@@ -132,11 +133,11 @@ func (s DockerAPI) PromoteDockerImage(
 			to.PackageType,
 		)
 	}
-	read := api.ActionRead
-	if !args.shouldCopy {
-		read |= api.ActionDelete
-	}
-	if !acc.File(from, args.name+"/", read) || !acc.File(to, args.toName+"/", api.ActionWrite) {
+	// Each tag is asked at its own folder, a named one before it is looked
+	// for, so that a caller who may not read it is not told whether it exists.
+	// Promote asks for the platform folders a multi-architecture tag takes.
+	if !acc.Folder(from, args.name, api.ActionRead) || !acc.File(to, args.toName+"/", api.ActionWrite) ||
+		args.tag != "" && !holdsFolder(acc, from, args.name, args.tag, args.sourceRights()) {
 		return nil, httpkit.Denied(p)
 	}
 	svc := s.registry(st)
@@ -169,6 +170,23 @@ type promotion struct {
 	shouldCopy    bool
 }
 
+// sourceRights are what a promotion asks on each source tag: Read, and Delete
+// when it moves the tag.
+func (a promotion) sourceRights() api.Actions {
+	if a.shouldCopy {
+		return api.ActionRead
+	}
+	return api.ActionRead | api.ActionDelete
+}
+
+// holdsFolder reports whether acc gives want on folder of the image name
+// (registry.FolderPaths).
+func holdsFolder(acc itemkit.Access, c repo.Config, name, folder string, want api.Actions) bool {
+	return !slices.ContainsFunc(registry.FolderPaths(name, folder), func(path string) bool {
+		return !acc.File(c, path, want)
+	})
+}
+
 // promotionArgs validates a promote request's body.
 func promotionArgs(b *artgen.PromoteDockerImageJSONRequestBody) (promotion, error) {
 	if b == nil || b.TargetRepo == "" || b.DockerRepository == "" {
@@ -197,8 +215,10 @@ func promotionArgs(b *artgen.PromoteDockerImageJSONRequestBody) (promotion, erro
 }
 
 // promotionTags lists the tags a promotion takes, each with the tag it
-// lands as, and refuses one that would replace a different manifest at the
-// target without Delete there, which a push over a tag needs too (DV-035).
+// lands as, and refuses one the caller may not take from the source, or that
+// would replace a different manifest at the target without Delete on that tag,
+// which a push over it needs too (DV-035). A promotion of every tag is refused
+// whole when one is [I].
 func (s DockerAPI) promotionTags(
 	ctx context.Context,
 	svc *registry.Service,
@@ -220,6 +240,9 @@ func (s DockerAPI) promotionTags(
 	}
 	renames := make([]registry.Rename, 0, len(tags))
 	for _, t := range tags {
+		if !holdsFolder(acc, pr.From.Repo, pr.From.Name, t, args.sourceRights()) {
+			return nil, httpkit.Denied(p)
+		}
 		r := registry.Rename{From: t, To: orDefault(args.toTag, t)}
 		manifest, err := svc.TagManifest(ctx, pr.From, t)
 		if err != nil {
@@ -229,7 +252,7 @@ func (s DockerAPI) promotionTags(
 		if err != nil {
 			return nil, s.InternalError(ctx, "docker promotion target", err)
 		}
-		if replaces && !acc.File(pr.To.Repo, pr.To.Name+"/", api.ActionDelete) {
+		if replaces && !holdsFolder(acc, pr.To.Repo, pr.To.Name, r.To, api.ActionDelete) {
 			return nil, httpkit.Denied(p)
 		}
 		renames = append(renames, r)

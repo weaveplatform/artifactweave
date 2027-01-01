@@ -304,3 +304,29 @@ func TestAccTokenScopeOfATagReader(t *testing.T) {
 		}
 	}
 }
+
+// A push that replaces a tag asks Delete where deleting the tag does: at its
+// folder and at the manifest in it, which a pattern such as app/2.0/* covers.
+func TestAccOverwriteAsksTheTagFolder(t *testing.T) {
+	w, first, second := tagWorld(t)
+	if err := w.db.Permissions().Create(context.Background(), accesstest.Permission{
+		Name: "push", Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
+			Actions: accesstest.Grants{Users: map[string]api.Actions{"files": api.ActionWrite, "whole": api.ActionWrite}},
+			Targets: map[string]accesstest.Target{"docker-local": {Include: []string{"team/app/**"}}},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	const base = "/v2/docker-local/team/app/manifests/"
+	push := func(who, tag, body string) *httptest.ResponseRecorder {
+		return send(principalAs(t, w.db, w.h, who), http.MethodPut, base+tag, body, ociManifest)
+	}
+	expect(t, push("files", "2.0", first), http.StatusForbidden, CodeUnauthorized)
+	if got := w.do(http.MethodGet, base+"2.0", "", nil); got.Body.String() != second {
+		t.Fatalf("the refused push replaced the tag: %s", got.Body)
+	}
+	// The manifest the tag holds replaces nothing.
+	expect(t, push("files", "2.0", second), http.StatusCreated, "")
+	expect(t, push("files", "1.0", second), http.StatusCreated, "")
+	expect(t, push("whole", "2.0", first), http.StatusCreated, "")
+}

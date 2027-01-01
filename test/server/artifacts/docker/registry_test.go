@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -14,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -1347,5 +1349,59 @@ func TestAccDockerAuthEntryKeepsThePasswordOut(t *testing.T) {
 				t.Fatalf("%s: the entry does not log in: %d %s", path, rec.Code, rec.Body)
 			}
 		}
+	}
+}
+
+// A promotion is decided by the folders of the tags it takes: a caller who
+// reads and deletes every file of the image but one tag's may promote the
+// others, and is refused that tag, a promotion of every tag, and one that
+// replaces that tag.
+func TestAccPromotionAsksTheTagFolder(t *testing.T) {
+	w := newItemWorld(t, false)
+	ctx := t.Context()
+	c := *repo.Defaults(&repo.Config{Key: "images", Class: repo.Local, PackageType: repo.Docker})
+	if err := w.db.Repos().Create(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	for _, tag := range []string{"1.0", "2.0"} {
+		pushImage(t, w.db, w.blobs, c, "app", tag, registryManifest(tag))
+	}
+	if err := w.db.Permissions().Create(ctx, accesstest.Permission{
+		Name: "images", Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
+			Actions: accesstest.Grants{Users: map[string]api.Actions{
+				"user": api.ActionRead | api.ActionWrite | api.ActionDelete,
+			}},
+			Targets: map[string]accesstest.Target{"images": {
+				Include: []string{"app/**", "copied/**"}, Exclude: []string{"app/2.0/*"},
+			}},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	promote := func(tag, image, as string, copies bool) int {
+		body := fmt.Sprintf(`{"targetRepo":"images","dockerRepository":"app","tag":%q,`+
+			`"targetDockerRepository":%q,"targetTag":%q,"copy":%t}`, tag, image, as, copies)
+		return w.do(http.MethodPost, "/artifactory/api/docker/images/v2/promote", "user", body,
+			"Content-Type", "application/json").Code
+	}
+	for _, r := range []struct {
+		tag, image, as string
+		copies         bool
+		want           int
+	}{
+		{"2.0", "copied", "2.0", true, http.StatusForbidden},
+		{"2.0", "copied", "2.0", false, http.StatusForbidden},
+		{"", "copied", "", true, http.StatusForbidden},
+		{"1.0", "app", "2.0", true, http.StatusForbidden},
+		{"1.0", "copied", "1.0", true, http.StatusOK},
+		{"1.0", "copied", "moved", false, http.StatusOK},
+		{"1.0", "copied", "1.0", true, http.StatusNotFound},
+	} {
+		if got := promote(r.tag, r.image, r.as, r.copies); got != r.want {
+			t.Errorf("promote %q to %s:%s, copy %t: %d, want %d", r.tag, r.image, r.as, r.copies, got, r.want)
+		}
+	}
+	if w.item("images", false, "app/2.0/manifest.json").Name == "" {
+		t.Error("the refused tag is gone")
 	}
 }

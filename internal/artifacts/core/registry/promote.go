@@ -85,8 +85,10 @@ func (s *Service) TagManifest(ctx context.Context, o Owner, tag string) (model.I
 }
 
 // Promote lands each of p's tags in p.To through the item service, so the
-// trash can, the package index and events follow as for any copy or move;
-// the caller has checked permissions. A tag folder lands with its blobs
+// trash can, the package index and events follow as for any copy or move.
+// It asks p.From for Read on each tag and platform folder it copies and for
+// Delete on each that a move removes, and p.To for Delete on a tag it
+// replaces; one that is refused refuses the promotion whole. A tag folder lands with its blobs
 // linked, never copied as bytes, and a manifest list takes its platform
 // manifests' digest folders along. A target tag holding another manifest is
 // replaced as a push replaces it, keeping it under Tag Retention, and the
@@ -108,14 +110,14 @@ func (s *Service) Promote(ctx context.Context, p Promotion) error {
 		if !p.Copy {
 			want |= accessapi.ActionDelete
 		}
-		if err := p.From.checkCurrent(ctx, p.From.Name+"/", want); err != nil {
-			return err
-		}
 		if err := p.To.checkCurrent(ctx, p.To.Name+"/", accessapi.ActionWrite); err != nil {
 			return err
 		}
 		var landed, platforms []string
 		for _, r := range p.Tags {
+			if err := p.From.checkFolders(ctx, want, r.From); err != nil {
+				return err
+			}
 			manifest, err := s.TagManifest(ctx, p.From, r.From)
 			if err != nil {
 				return err
@@ -137,6 +139,9 @@ func (s *Service) Promote(ctx context.Context, p Promotion) error {
 		if !p.Copy && len(platforms) > 0 {
 			orphans, err := s.unreferenced(ctx, p.From, nil, platforms)
 			if err != nil {
+				return err
+			}
+			if err := p.From.checkDelete(ctx, orphans...); err != nil {
 				return err
 			}
 			for _, f := range orphans {
@@ -184,6 +189,9 @@ func (s *Service) promoteTag(
 			if derived, err = s.sourcePlatformTags(ctx, p.From, r.From); err != nil {
 				return nil, err
 			}
+			if err := p.From.checkDelete(ctx, derived...); err != nil {
+				return nil, err
+			}
 		}
 	}
 	src, dst := p.From.Name+"/"+r.From, p.To.Name+"/"+r.To
@@ -205,6 +213,9 @@ func (s *Service) promoteTag(
 		}
 	default:
 		if exists {
+			if err := p.To.checkDelete(ctx, r.To); err != nil {
+				return nil, err
+			}
 			if err := s.replace(ctx, items, Push{Owner: p.To}, r.To, list); err != nil {
 				return nil, err
 			}
@@ -264,6 +275,9 @@ func (s *Service) promotePlatforms(
 			return nil, err
 		} else if found {
 			continue
+		}
+		if err := p.From.checkFolders(ctx, accessapi.ActionRead, folder); err != nil {
+			return nil, err
 		}
 		if err := s.landFolder(ctx, items, p.From, p.To, from, to, folder, false); err != nil {
 			return nil, err

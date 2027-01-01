@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/registry"
 	layout "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/docker"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -63,8 +64,7 @@ func (g *Registry) requireDelete(r *http.Request, q Request) error {
 		return q.Require(r, q.Name+"/", api.ActionDelete)
 	}
 	for _, f := range folders {
-		dir := q.Name + "/" + f
-		for _, path := range []string{dir + "/", dir + "/" + layout.ManifestFile} {
+		for _, path := range registry.FolderPaths(q.Name, f) {
 			if err := q.Require(r, path, api.ActionDelete); err != nil {
 				return err
 			}

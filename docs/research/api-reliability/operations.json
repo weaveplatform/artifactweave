@@ -1491,7 +1491,6 @@
     "contract": "Deletes a tag of a Docker, OCI or Helm OCI image, including a multi-architecture tag. The tag folder is removed, and when it holds a manifest list or image index, so are the descriptive `\u003ctag\u003e-\u003cos\u003e-\u003carchitecture\u003e` tags its push added that still hold their platform manifests, and the platform manifests no other tag or index of the image references; manifests and layers another tag still uses stay. A tag holding a single image manifest is removed as the registry's own tag delete removes it. Needs Delete on the image. Removed files go to the trash can when it is on. Errors use the error envelope, as for every REST operation under the Docker API path.",
     "handler": "internal/artifacts/ecosystem/docker/http/rest.go: DockerAPI.DeleteDockerTag",
     "direct_calls": [
-      "acc.File",
       "apierror.New",
       "artgen.DeleteDockerTag200TextResponse",
       "errors.Is",
@@ -21140,10 +21139,12 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "promoteDockerImage",
     "state": "implemented",
-    "contract": "Promotes a Docker or OCI image from a local or federated repository to another local or federated repository of the same package type, either one tag or every tag of the image, optionally under a new image name or tag. The image is moved unless copy is true. Each tag folder is copied with its blobs linked rather than copied as bytes, and a multi-architecture tag takes along each of its platform manifests the target image does not hold yet, while a move removes every platform manifest nothing left in the source image names; no descriptive `\u003ctag\u003e-\u003cos\u003e-\u003carchitecture\u003e` tags are written at the target, and a move removes the source tag's. Helm charts in helmoci repositories are promoted the same way. Answers 200 on success. Needs Read on the source, and Delete there too for a move; Deploy on the target, and Delete there too when the target tag already exists. A move by a caller without Delete on the source answers 403 before anything is copied.",
+    "contract": "Promotes a Docker or OCI image from a local or federated repository to another local or federated repository of the same package type, either one tag or every tag of the image, optionally under a new image name or tag. The image is moved unless copy is true. Each tag folder is copied with its blobs linked rather than copied as bytes, and a multi-architecture tag takes along each of its platform manifests the target image does not hold yet, while a move removes every platform manifest nothing left in the source image names; no descriptive `\u003ctag\u003e-\u003cos\u003e-\u003carchitecture\u003e` tags are written at the target, and a move removes the source tag's. Helm charts in helmoci repositories are promoted the same way. Answers 200 on success. Needs Read on the folder of every tag and platform manifest it copies, and Delete on every one a move removes; Deploy on the target image, and Delete on the folder of a target tag that holds a different manifest. One folder without the right answers 403 and nothing is promoted, which holds for a promotion of every tag too.",
     "handler": "internal/artifacts/ecosystem/docker/http/rest.go: DockerAPI.PromoteDockerImage",
     "direct_calls": [
       "acc.File",
+      "acc.Folder",
+      "args.sourceRights",
       "artgen.PromoteDockerImage200TextResponse",
       "errors.Is",
       "fmt.Sprintf",

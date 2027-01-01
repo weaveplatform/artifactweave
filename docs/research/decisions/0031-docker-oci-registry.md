@@ -525,10 +525,10 @@ The following operations apply to local and federated repositories. A virtual re
 | Catalogs | Read on any path of the repository, which lists all of its images |
 | Upload a blob | Deploy on `<name>/` |
 | Push a manifest by digest or to a new tag | Read and Deploy on `<name>/`. Without Read the blob uploads succeed and the manifest is refused with 400 `MANIFEST_INVALID`, `Failed to copy blob <hex> to <name>/<tag>/sha256__<hex>`, directly and through a virtual repository, as captured on JFrog 7.184.0 |
-| Push a different manifest over an existing tag | Read, Deploy and Delete; the identical manifest needs Read and Deploy only |
+| Push a different manifest over an existing tag | Read and Deploy on `<name>/`, and Delete on the tag's folder and its manifest, as deleting the tag asks; the identical manifest needs Read and Deploy only |
 | Mount | Read on `<name>/` of the source and Deploy on the target |
 | Delete a tag, a manifest or a multi-architecture tag | Delete on every folder the delete removes, platform manifests included; one that is refused refuses the delete whole **[I]** |
-| Promote | Read on the source (and Delete when moving), Deploy on the target (and Delete when a target tag holds a different manifest, as DV-035 has it for a push) |
+| Promote | Read on every tag and platform folder it copies, and Delete on every one a move removes, the list's descriptive tags included; Deploy on `<target>/`, and Delete on a target tag that holds a different manifest, as DV-035 has it for a push. One that is refused refuses the promotion whole, one of every tag included **[I]** |
 
 The properties the registry sets on manifests need no Annotate. Anonymous callers act as
 the anonymous user.
