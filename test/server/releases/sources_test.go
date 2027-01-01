@@ -249,7 +249,7 @@ func TestAccBundleV2FromBuild(t *testing.T) {
 		// A start that no run of the number has.
 		none := with(build("app", "1"), "build_started", strconv.FormatInt(runAt(5).UnixMilli(), 10))
 		w.refused("a start of no run", w.create("admin", "dry_run=true", fromBuilds("app", "none", none)), http.StatusNotFound,
-			"Release Bundle source build not found: app/1")
+			"Build not found, name: app, number: 1, repository: artifactory-build-info, started: "+runAt(5).UTC().Format("2006-01-02T15:04:05.000-0700"))
 	})
 }
 
@@ -258,8 +258,8 @@ func TestAccBundleV2FromBuild(t *testing.T) {
 // bundle that names <project>-build-info takes that project's build and
 // records that repository; build_repository wins over ?project=. A caller
 // without Read on the build there, a key that is no build-info repository
-// and a project without the build get the 404 of an unknown build, word
-// for word.
+// and a project without the build get the 404 of an unknown build, which
+// names the repository read.
 func TestAccBundleV2FromBuildOfProject(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		w := newWorld(t, st)
@@ -296,18 +296,21 @@ func TestAccBundleV2FromBuildOfProject(t *testing.T) {
 		}
 
 		// releaser reads libs-local and no build; then the project's builds.
-		const unknown = "Release Bundle source build not found: svc/7"
-		w.refused("without Read on the build", w.create("releaser", "dry_run=true", fromBuilds("svc", "x", there)), http.StatusNotFound, unknown)
+		// The text names the repository the request reads, as captured.
+		unknown := func(repository string) string {
+			return "Build not found, name: svc, number: 7, repository: " + repository + ", started: null"
+		}
+		w.refused("without Read on the build", w.create("releaser", "dry_run=true", fromBuilds("svc", "x", there)), http.StatusNotFound, unknown("alpha-build-info"))
 		w.grant("releaser-builds", accessapi.ResourceBuild, "alpha-build-info", "**", "releaser", accessapi.ActionRead)
 		w.created("with Read on the build", w.create("releaser", "async=false", fromBuilds("svc", "read", there)), http.StatusCreated,
 			global("svc", "read"))
-		for name, body := range map[string]string{
-			"the default project, which has no such build": fromBuilds("svc", "x", build("svc", "7")),
-			"a key that is no build-info repository":       fromBuilds("svc", "x", with(build("svc", "7"), "build_repository", "libs-local")),
-			"a key of no repository":                       fromBuilds("svc", "x", with(build("svc", "7"), "build_repository", "beta-build-info")),
-			"the default project by a second name":         fromBuilds("svc", "x", with(build("svc", "7"), "build_repository", "default-build-info")),
+		for name, c := range map[string]struct{ repository, body string }{
+			"the default project, which has no such build": {buildInfo, fromBuilds("svc", "x", build("svc", "7"))},
+			"a key that is no build-info repository":       {"libs-local", fromBuilds("svc", "x", with(build("svc", "7"), "build_repository", "libs-local"))},
+			"a key of no repository":                       {"beta-build-info", fromBuilds("svc", "x", with(build("svc", "7"), "build_repository", "beta-build-info"))},
+			"the default project by a second name":         {"default-build-info", fromBuilds("svc", "x", with(build("svc", "7"), "build_repository", "default-build-info"))},
 		} {
-			w.refused(name, w.create("admin", "dry_run=true", body), http.StatusNotFound, unknown)
+			w.refused(name, w.create("admin", "dry_run=true", c.body), http.StatusNotFound, unknown(c.repository))
 		}
 	})
 }
@@ -328,8 +331,8 @@ func TestAccBundleV2FromBuildRefusals(t *testing.T) {
 			text                      string
 			failed                    bool
 		}{
-			{"an unknown build", "admin", "unknown", fromBuilds("rb", "unknown", build("nope", "1")), 404, "Release Bundle source build not found: nope/1", true},
-			{"a build the caller cannot read", "releaser", "unread", fromBuilds("rb", "unread", build("app", "1")), 404, "Release Bundle source build not found: app/1", true},
+			{"an unknown build", "admin", "unknown", fromBuilds("rb", "unknown", build("nope", "1")), 404, "Build not found, name: nope, number: 1, repository: artifactory-build-info, started: null", true},
+			{"a build the caller cannot read", "releaser", "unread", fromBuilds("rb", "unread", build("app", "1")), 404, "Build not found, name: app, number: 1, repository: artifactory-build-info, started: null", true},
 			{
 				"an artifact found nowhere", "admin", "holes", fromBuilds("rb", "holes", build("holes", "1")), 404,
 				"Release Bundle source artifact not found: holes/1:gone.bin", true,
@@ -352,9 +355,10 @@ func TestAccBundleV2FromBuildRefusals(t *testing.T) {
 			}
 		}
 		// Every entry found as no file is named when fail_fast is off.
-		w.refused("without fail_fast", w.create("admin", "fail_fast=false&dry_run=true",
-			fromBuilds("rb", "all", with(build("holes", "1"), "include_dependencies", true))), http.StatusNotFound,
-			"Release Bundle source artifact not found: holes/1:gone.bin; Release Bundle source artifact not found: holes/1:lost")
+		w.refusedEach("without fail_fast", w.create("admin", "fail_fast=false&dry_run=true",
+			fromBuilds("rb", "all", with(build("holes", "1"), "include_dependencies", true))),
+			answer{404, "Release Bundle source artifact not found: holes/1:gone.bin"},
+			answer{404, "Release Bundle source artifact not found: holes/1:lost"})
 		if got := w.tree(storing); len(got) != 0 {
 			t.Fatalf("the refused creates stored %q", got)
 		}
@@ -402,7 +406,7 @@ func TestAccBundleV2FromBundles(t *testing.T) {
 			t.Fatal(err)
 		}
 		w.grant("narrow-bundles", accessapi.ResourceReleaseBundle, storing, "all/**", "narrow", accessapi.ActionRead|accessapi.ActionWrite)
-		const notFound = "Release Bundle source version not found: "
+		const notFound = "Input source not found: "
 		for _, c := range []struct {
 			name, user string
 			source     map[string]any
@@ -608,7 +612,7 @@ func TestAccBundleV2FromPackage(t *testing.T) {
 // types makes one version whose sources are numbered 1 to 5 in the list's
 // order, and a file two sources supply is one file of both. A path two
 // sources supply from two repositories follows decision 78: automatic
-// keeps the file deployed later, where it was named, and manual refuses
+// keeps the file created later, where it was named, and manual refuses
 // with both named.
 func TestAccBundleV2SourcesMixed(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
@@ -620,7 +624,7 @@ func TestAccBundleV2SourcesMixed(t *testing.T) {
 		w.publish("", "app", "1", runAt(0), []entry{{"a.bin", "artifact"}}, nil)
 		w.created("the source bundle", w.create("admin", "async=false", fromArtifacts("base", "1.0.0", named("libs-local/base/c.txt", "libs-local/app/a.txt")...)),
 			http.StatusCreated, global("base", "1.0.0"))
-		// Deployed after other-local's file of the same path, so that the
+		// Created after other-local's file of the same path, so that the
 		// order does not rest on two writes in one millisecond.
 		time.Sleep(50 * time.Millisecond)
 		w.put("libs-local/app/b.txt", "newer")

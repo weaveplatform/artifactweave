@@ -221,7 +221,10 @@
 // (issue #2840) adds BundleSources (TestUnitBundleSourcesFile), and RB-03
 // (issue #2841) its Build, Package and ManifestFiles with
 // ProjectOfBuildRepository (TestUnitProjectOfBuildRepository,
-// TestUnitBundleSourceIsManifest and TestUnitBundleSourceErrors). EvidenceFiles
+// TestUnitBundleSourceIsManifest and TestUnitBundleSourceErrors). RB-04
+// (issue #2842) adds ManifestAnnotations and ManifestOf, by which the
+// releases module decides a property change on a version's signed
+// statement (TestUnitManifestOf). EvidenceFiles
 // implemented P23 (FND-03, issue #2763), its LockSubject by EVD-01 (issue
 // #2767), and LeadFiles P23 (EVD-02, issue #2770). EVD-04 (issue #2772)
 // adds EvidenceFiles.CurrentDigests, PackageIndex.VersionsOfFile and

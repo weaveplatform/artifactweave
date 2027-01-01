@@ -20,7 +20,9 @@
 // repository and nothing on release bundles). Its repositories are two
 // local ones, a federated one and a remote one with a cached file. A test
 // may replace a dependency of the module before it is built, to fail a
-// store write or to hold a request at a chosen point.
+// store write or to hold a request at a chosen point. The module deletes
+// and purges by the world's clock, which stands still until a test moves
+// it, and reads the retention from the artifacts module's storage policy.
 //
 // # Outputs
 //
@@ -29,7 +31,9 @@
 // storing repository and verified, the copies under the version's folder,
 // the storing repository and the default key pair a first create makes, and
 // that a refusal leaves none of them, or exactly the FAILED record research
-// 47 captured.
+// 47 captured. The delete suites also count the references of a version's
+// content in the blob index and run garbage collection passes, to show
+// that a deleted version's holds are what keeps its content.
 //
 // # References
 //
@@ -38,13 +42,20 @@
 //   - Decision 0046: docs/research/decisions/0046-release-bundles-v2-and-lifecycle.md.
 //   - https://github.com/weaveplatform/artifactweave/issues/2840.
 //   - https://github.com/weaveplatform/artifactweave/issues/2841.
+//   - https://github.com/weaveplatform/artifactweave/issues/2842.
+//   - https://github.com/weaveplatform/artifactweave/issues/2843.
+//   - https://github.com/weaveplatform/artifactweave/issues/2844.
 //
 // # Status
 //
 // P24 RB-02 (#2840): the create from artifacts and from an AQL query, and
 // the status read. RB-03 (#2841): the create from builds, packages and
 // release bundles, from a list of sources, and with the files a registry
-// manifest links. RB-04 to RB-06 and PRO-01 add their suites here.
+// manifest links. RB-04 (#2842): the reads, lists and tags of versions and
+// the properties of a version's signed statement. RB-05 (#2843): drafts,
+// their update and finalize, and filters. RB-06 (#2844): the delete, the
+// deleted list, the restore, the purge and a deleted storing repository.
+// PRO-01 adds its suites here.
 //
 // # Testing
 //
@@ -53,15 +64,44 @@
 // create_test.go: TestAccBundleV2CreateFromArtifactsAndAQL,
 // TestAccBundleV2CreateRefusals, TestAccBundleV2CreateFailedVersion,
 // TestAccBundleV2CreateConflict, TestAccBundleV2CreateCollision,
-// TestAccBundleV2CreateFailFastAndDryRun, TestAccBundleV2CreateInProject,
+// TestAccBundleV2CreateFailFastAndDryRun, TestAccBundleV2FailFast,
+// TestAccBundleV2BooleanParameters, TestAccBundleV2CreateInProject,
 // TestAccBundleV2CreateSurvivesSourceDeletion, TestAccBundleV2CreateRights
-// and TestAccBundleV2CreateFirstKeyConcurrent. sources_test.go:
+// and TestAccBundleV2CreateFirstKeyConcurrent. draft_test.go:
+// TestAccBundleV2DraftCreate, TestAccBundleV2UpdateAddsSources,
+// TestAccBundleV2UpdateCollisionFilterAndFailure, TestAccBundleV2Finalize,
+// TestAccBundleV2DraftRefusals, TestAccBundleV2DraftHoldsDeletedSource,
+// TestAccBundleV2UpdateConcurrent, TestAccBundleV2UpdateWaitTimesOut,
+// TestAccBundleV2FinalizeConcurrent, TestAccBundleV2DraftRights,
+// TestAccBundleV2CreateFilters, TestAccBundleV2CreateDryRun,
+// TestAccBundleV2FilterPaths and TestAccBundleV2FiltersBeforeCollisions.
+// delete_test.go: TestAccBundleV2Delete, TestAccBundleV2DeletedList,
+// TestAccBundleV2Restore, TestAccBundleV2RestoreRefusals,
+// TestAccBundleV2DeleteGivenUp, TestAccBundleV2DeleteKeepsDerivedBundle,
+// TestAccBundleV2PurgeDeleted,
+// TestAccBundleV2StoringRepositoryDeleted and TestAccBundleV2DeleteRights.
+// They empty the trash can after a delete: a deleted folder waits there
+// with its content referenced, and the suites show that the version's own
+// holds keep the content, not the trash can.
+// TestAccBundleV2UpdateWaitTimesOut asks the handlers directly for a draft
+// that another transaction holds: over HTTP a request's authentication
+// reads the same store, and on the in-memory store and a one-connection
+// SQLite it would wait for that transaction with nothing to end its wait.
+// sources_test.go:
 // TestAccBundleV2FromBuild, TestAccBundleV2FromBuildOfProject,
 // TestAccBundleV2FromBuildRefusals, TestAccBundleV2FromBundles,
 // TestAccBundleV2FromPackage, TestAccBundleV2SourcesMixed,
 // TestAccBundleV2ManifestResolution and TestAccBundleV2ClientBodies, the
-// last over the bodies in testdata as jf sends them. The wiring of the module in
+// last over the bodies in testdata as jf sends them. foundation_test.go:
+// TestAccBundleV2Foundation, the row and the file of a version in one
+// transaction and neither after a failure in it. read_test.go:
+// TestAccBundleV2ReadVersion, TestAccBundleV2ListVersions,
+// TestAccBundleV2Latest and TestAccBundleV2NamesAndGroups. annotate_test.go:
+// TestAccBundleV2Existence, TestAccBundleV2SearchByArtifact,
+// TestAccBundleV2Tag, TestAccBundleV2Properties and
+// TestAccBundleV2ReadRights. The wiring of the module in
 // internal/app/modules.go is not covered here; internal/app's status and
 // permission tables send the same operations through the application's own
-// modules.
+// modules, and its TestAccBundleV2StoringRepositoryDeletedInApp deletes a
+// storing repository through them.
 package releases

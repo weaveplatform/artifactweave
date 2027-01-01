@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 )
@@ -33,4 +34,35 @@ type ReleaseBundleRepositories interface {
 	Ensure(ctx context.Context, project string) (repo.Config, error)
 	// Find is Ensure without the create: kernel.ErrNotFound when absent.
 	Find(ctx context.Context, project string) (repo.Config, error)
+}
+
+// manifestName is the file that holds a release bundle v2 version's signed
+// statement. It must equal the releases module's model.ManifestName, which
+// this package cannot import; the releases module's tests hold the two
+// together.
+const manifestName = "release-bundle.json.evd"
+
+// ManifestAnnotations decides a client's property change on
+// <name>/<version>/release-bundle.json.evd of a storing repository, the one
+// path of such a repository a client may annotate (decision 0046). The
+// releases module binds it. It is asked inside the transaction that changes
+// the properties, and answers nil, a typed refusal, or kernel.ErrNotFound
+// for a version that is not recorded.
+type ManifestAnnotations interface {
+	AllowAnnotation(ctx context.Context, repository, name, version string) error
+}
+
+// ManifestOf reports whether path of repository is the signed statement of
+// a release bundle v2 version, and then which: true only for
+// "<name>/<version>/release-bundle.json.evd" in a repository
+// IsStoringRepositoryKey accepts.
+func ManifestOf(repository, path string) (name, version string, ok bool) {
+	if !IsStoringRepositoryKey(repository) {
+		return "", "", false
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] != manifestName {
+		return "", "", false
+	}
+	return parts[0], parts[1], true
 }

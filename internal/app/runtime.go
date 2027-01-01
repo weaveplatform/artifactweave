@@ -191,6 +191,12 @@ type RuntimeOptions struct {
 	// a test instance's seam, so a scenario partitions an edge for seconds
 	// rather than the hour production waits. Production passes none.
 	DistributionStuckAfter time.Duration
+	// BundleUpdateWait, when set, is how long an update or a finalize of a
+	// release bundle v2 draft waits for a draft another request is
+	// changing before it answers 409: a test instance's seam, so a test
+	// does not wait the 30 seconds production does. Production passes
+	// none.
+	BundleUpdateWait time.Duration
 	// ScheduleClock, when set, is the clock of the shared scheduler and of
 	// the workers' schedules: a test instance's seam, so a scenario moves
 	// scheduled occurrences on without waiting for them. Production passes
@@ -398,6 +404,7 @@ func openRuntime(
 		httpSSO: httpSSO, httpSSOTrusted: trusted,
 		work: queue, transport: transport, events: eventBus, gc: collector, log: log, logging: logs,
 		stuckAfter: opts.DistributionStuckAfter, scheduleClock: opts.ScheduleClock,
+		bundleUpdateWait: opts.BundleUpdateWait,
 
 		usageSampler: sampler,
 	})

@@ -688,10 +688,13 @@ type BundleByArtifactSummary struct {
 	// CurrentStage Optional within this object. The stage of the version's latest promotion; absent when it has none.
 	CurrentStage *string `json:"current_stage,omitempty"`
 
+	// Draft Optional within this object. Whether the version is a draft, which can still be changed.
+	Draft *bool `json:"draft,omitempty"`
+
 	// Origin Optional within this object. `source` for a version created here, `target` for one received from another instance.
 	Origin *string `json:"origin,omitempty"`
 
-	// ProjectKey Optional within this object. The key of the project that owns the release bundle; `default` when no project does.
+	// ProjectKey Optional within this object. The key of the project that owns the release bundle, `default` when no project does. Present for a version created here.
 	ProjectKey *string `json:"project_key,omitempty"`
 
 	// ReleaseBundleName Optional within this object. The release bundle's name.
@@ -703,7 +706,7 @@ type BundleByArtifactSummary struct {
 	// ReleaseStatus Optional within this object. `RELEASED` while the version's current stage is the lifecycle's release stage, otherwise `PRE_RELEASE`.
 	ReleaseStatus *string `json:"release_status,omitempty"`
 
-	// SourceProjectKey Optional within this object. The key of the project that owned the release bundle on the source; `default` when none did.
+	// SourceProjectKey Optional within this object. The key of the project that owned the release bundle on the source. Present for a received version whose source told it.
 	SourceProjectKey *string `json:"source_project_key,omitempty"`
 
 	// Status Optional within this object. The version's status: `DRAFT`, `STARTED`, `COMPLETED`, `FAILED` or `DELETING`.
@@ -770,6 +773,30 @@ type BundleDescriptorModel struct {
 	TotalArtifactsCount *int `json:"total_artifacts_count,omitempty"`
 }
 
+// BundleDryRunArtifact One file a create would put in the version.
+type BundleDryRunArtifact struct {
+	// PackageType Optional within this object. The package type of the repository the file comes from.
+	PackageType *string `json:"package_type,omitempty"`
+
+	// Path Optional within this object. The file's path, starting with the key of the repository it comes from.
+	Path *string `json:"path,omitempty"`
+
+	// Sha256 Optional within this object. The file's SHA-256.
+	Sha256 *string `json:"sha256,omitempty"`
+
+	// Size Optional within this object. The file's size in bytes.
+	Size *int64 `json:"size,omitempty"`
+}
+
+// BundleDryRunSummary The totals of the files a create would put in the version.
+type BundleDryRunSummary struct {
+	// ArtifactCount Optional within this object. The number of files.
+	ArtifactCount *int `json:"artifact_count,omitempty"`
+
+	// TotalSize Optional within this object. The sum of the files' sizes in bytes.
+	TotalSize *int64 `json:"total_size,omitempty"`
+}
+
 // BundleExistenceResponse Whether a version exists.
 type BundleExistenceResponse struct {
 	// Exists Required within this object. `true` when the storing repository holds the version, whatever its status.
@@ -780,6 +807,9 @@ type BundleExistenceResponse struct {
 type BundleGroup struct {
 	// Created Optional within this object. When the latest version was created, as an ISO 8601 timestamp with milliseconds in UTC.
 	Created *string `json:"created,omitempty"`
+
+	// Draft Optional within this object. Whether the latest version is a draft, which can still be changed.
+	Draft *bool `json:"draft,omitempty"`
 
 	// ProjectKey Optional within this object. The key of the project that owns the release bundle; `default` when no project does.
 	ProjectKey *string `json:"project_key,omitempty"`
@@ -820,7 +850,7 @@ type BundleGroupList struct {
 
 // BundleId One release bundle name and where it is stored.
 type BundleId struct {
-	// Draft Optional within this object. Whether the version is a draft, which can still be changed.
+	// Draft Optional within this object. Always `false`; a name that has only drafts is not listed.
 	Draft *bool `json:"draft,omitempty"`
 
 	// ProjectKey Optional within this object. The key of the project that owns the release bundle; `default` when no project does.
@@ -938,27 +968,27 @@ type BundleSourceConfig struct {
 	ReleaseBundles *[]ReleaseBundleSourceItem `json:"release_bundles,omitempty"`
 }
 
-// BundleSourceFilter One condition a file is tested against. A file matches when it matches every member given.
+// BundleSourceFilter One condition a file is tested against. A file matches when it matches every member given; a member that is absent or empty matches every file, and so does an empty object.
 type BundleSourceFilter struct {
-	// PackageName Optional within this object. A package name the file must belong to.
+	// PackageName Optional within this object. A package name the file must belong to. A file that belongs to no package matches none.
 	PackageName *string `json:"package_name,omitempty"`
 
-	// PackageType Optional within this object. A package type the file must have.
+	// PackageType Optional within this object. A package type the file must have, in lower case.
 	PackageType *string `json:"package_type,omitempty"`
 
 	// PackageVersion Optional within this object. A package version the file must belong to.
 	PackageVersion *string `json:"package_version,omitempty"`
 
-	// Path Optional within this object. A wildcard pattern for the file's path.
+	// Path Optional within this object. An Ant pattern (`?`, `*`, `**`) for the file's path, starting with the key of the repository it comes from, matched whole and with regard to case. For a file taken from another release bundle the path is the one that bundle stores it at, starting with its storing repository.
 	Path *string `json:"path,omitempty"`
 
 	// Sha256 Optional within this object. The file's SHA-256, in lowercase hexadecimal.
 	Sha256 *string `json:"sha256,omitempty"`
 }
 
-// BundleSourceFilters Conditions that narrow the files the sources supply.
+// BundleSourceFilters Conditions that narrow the files the sources supply. They apply to the files the request adds and to no file a draft already holds.
 type BundleSourceFilters struct {
-	// Excluded Optional within this object. A file that matches any of these is left out.
+	// Excluded Optional within this object. A file that matches any of these is left out, whatever `included` says.
 	Excluded *[]BundleSourceFilter `json:"excluded,omitempty"`
 
 	// Included Optional within this object. When given, only a file that matches one of these is kept.
@@ -1002,6 +1032,9 @@ type BundleTag struct {
 
 	// ReleaseBundleVersion Optional within this object. The release bundle version.
 	ReleaseBundleVersion *string `json:"release_bundle_version,omitempty"`
+
+	// RepositoryKey Optional within this object. The storing repository that holds the version: `release-bundles-v2`, or `<project>-release-bundles-v2` for a project.
+	RepositoryKey *string `json:"repository_key,omitempty"`
 
 	// Tag Optional within this object. The version's tag; absent when it has none.
 	Tag *string `json:"tag,omitempty"`
@@ -1090,13 +1123,13 @@ type BundlesByArtifactList struct {
 	// Limit Optional within this object. The largest number of entries this answer could hold.
 	Limit *int `json:"limit,omitempty"`
 
-	// Offset Optional within this object. The number of entries skipped before the first one returned.
+	// Offset Optional within this object. The offset asked for plus the number of versions returned, which is the offset to ask the following ones with.
 	Offset *int `json:"offset,omitempty"`
 
 	// ReleaseBundles Optional within this object. The versions on this page.
 	ReleaseBundles *[]BundleByArtifactSummary `json:"release_bundles,omitempty"`
 
-	// Total Optional within this object. The number of entries that match, across all pages.
+	// Total Optional within this object. Not returned.
 	Total *int `json:"total,omitempty"`
 }
 
@@ -1109,9 +1142,12 @@ type BundlesByEnvironmentList struct {
 	Promotions *[]BundleByEnvironmentSummary `json:"promotions,omitempty"`
 }
 
-// CreateBundleResponse The version a create request made or started.
+// CreateBundleResponse The version a create request made or started, or with `dry_run` the files it would hold.
 type CreateBundleResponse struct {
-	// Created Optional within this object. When it was created, as an ISO 8601 timestamp with milliseconds in UTC.
+	// Artifacts Optional within this object. With `dry_run`, the files the version would hold, after the filters.
+	Artifacts *[]BundleDryRunArtifact `json:"artifacts,omitempty"`
+
+	// Created Optional within this object. When it was created, as an ISO 8601 timestamp with milliseconds in UTC. Absent with `dry_run`, which creates nothing.
 	Created *string `json:"created,omitempty"`
 
 	// Draft Optional within this object. Whether the version is a draft, which can still be changed.
@@ -1126,6 +1162,9 @@ type CreateBundleResponse struct {
 	// RepositoryKey Optional within this object. The storing repository that holds the version: `release-bundles-v2`, or `<project>-release-bundles-v2` for a project.
 	RepositoryKey *string `json:"repository_key,omitempty"`
 
+	// Summary Optional within this object. With `dry_run`, the totals of `artifacts`.
+	Summary *BundleDryRunSummary `json:"summary,omitempty"`
+
 	// Tag Optional within this object. The version's tag; absent when it has none.
 	Tag *string `json:"tag,omitempty"`
 }
@@ -1134,6 +1173,9 @@ type CreateBundleResponse struct {
 type CreateBundleSourceRequest struct {
 	// Draft Optional within this object. Whether to create a draft, which is unsigned and can be changed until it is finalized. A `draft` query parameter is ignored.
 	Draft *bool `json:"draft,omitempty"`
+
+	// Filters Optional within this object. Conditions that narrow the files of all the sources together. A request they leave no file to answers 404.
+	Filters *BundleSourceFilters `json:"filters,omitempty"`
 
 	// ReleaseBundleName Required within this object. The release bundle's name: it starts with a letter, digit or `_` and holds letters, digits, `_`, `.` and `-`, at most 255 characters.
 	ReleaseBundleName string `json:"release_bundle_name"`
@@ -2095,13 +2137,13 @@ type UpdateBundleVersionParams struct {
 	// Async Optional query parameter. When `true`, the default, the request is answered once accepted and the work continues; when `false` it is answered when the work is done.
 	Async *bool `form:"async,omitempty" json:"async,omitempty"`
 
-	// FailFast Optional query parameter. Whether to stop at the first source that fails. Defaults to `true`.
+	// FailFast Optional query parameter. Whether to stop at the first source that fails. When `false`, each source that fails is an entry of the answer's `errors`. Defaults to `true`.
 	FailFast *bool `form:"fail_fast,omitempty" json:"fail_fast,omitempty"`
 
 	// DryRun Optional query parameter. Whether to check the request without storing anything. Defaults to `false`.
 	DryRun *bool `form:"dry_run,omitempty" json:"dry_run,omitempty"`
 
-	// ConflictResolution Optional query parameter. What to do when two sources supply the same path: `automatic` keeps the file deployed later, `manual` refuses with 400.
+	// ConflictResolution Optional query parameter. What to do when two sources supply the same path: `automatic` keeps the file created later, `manual` refuses with 400.
 	ConflictResolution *UpdateBundleVersionParamsConflictResolution `form:"conflict_resolution,omitempty" json:"conflict_resolution,omitempty"`
 
 	// Project Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
@@ -2110,7 +2152,7 @@ type UpdateBundleVersionParams struct {
 	// RepositoryKey Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
 	RepositoryKey *string `form:"repository_key,omitempty" json:"repository_key,omitempty"`
 
-	// XJFrogSigningKeyName Optional header parameter. The name of the key pair that signs. The pair `default-lifecycle-key` signs when omitted. An unknown name answers 404.
+	// XJFrogSigningKeyName Optional header parameter. Ignored by this operation, which signs nothing; the pair is chosen when the draft is created or finalized.
 	XJFrogSigningKeyName *string `json:"X-JFrog-Signing-Key-Name,omitempty"`
 }
 
@@ -2122,10 +2164,10 @@ type CreateBundleVersionParams struct {
 	// Async Optional query parameter. When `true`, the default, the request is answered once accepted and the work continues; when `false` it is answered when the work is done.
 	Async *bool `form:"async,omitempty" json:"async,omitempty"`
 
-	// ConflictResolution Optional query parameter. What to do when two sources supply the same path: `automatic` keeps the file deployed later, `manual` refuses with 400.
+	// ConflictResolution Optional query parameter. What to do when two sources supply the same path: `automatic` keeps the file created later, `manual` refuses with 400.
 	ConflictResolution *CreateBundleVersionParamsConflictResolution `form:"conflict_resolution,omitempty" json:"conflict_resolution,omitempty"`
 
-	// FailFast Optional query parameter. Whether to stop at the first source that fails. Defaults to `true`.
+	// FailFast Optional query parameter. Whether to stop at the first source that fails. When `false`, each source that fails is an entry of the answer's `errors`. Defaults to `true`.
 	FailFast *bool `form:"fail_fast,omitempty" json:"fail_fast,omitempty"`
 
 	// Project Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
@@ -2188,7 +2230,7 @@ type GetBundleGroupsParams struct {
 	// RepositoryKey Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
 	RepositoryKey *string `form:"repository_key,omitempty" json:"repository_key,omitempty"`
 
-	// FilterBy Optional query parameter. Keeps only entries whose text members contain this value.
+	// FilterBy Optional query parameter. Keeps only release bundles whose name starts with this value, with regard to case. A `*` at its end is accepted and adds nothing.
 	FilterBy *string `form:"filter_by,omitempty" json:"filter_by,omitempty"`
 
 	// From Optional query parameter. Keeps only release bundles with an event at or after this time, as an ISO 8601 timestamp.
@@ -2197,7 +2239,7 @@ type GetBundleGroupsParams struct {
 	// To Optional query parameter. Keeps only release bundles with an event at or before this time, as an ISO 8601 timestamp.
 	To *string `form:"to,omitempty" json:"to,omitempty"`
 
-	// Event Optional query parameter. The kind of event `from` and `to` apply to.
+	// Event Optional query parameter. The kind of event `from` and `to` apply to; `CREATED` when they are sent without it. Alone, it keeps the release bundles that have such an event at any time.
 	Event *GetBundleGroupsParamsEvent `form:"event,omitempty" json:"event,omitempty"`
 
 	// OrderBy Optional query parameter. The member to order by.
@@ -2350,10 +2392,10 @@ type GetBundleVersionsParams struct {
 	// Include Optional query parameter. Extra members to return, comma separated: `messages` adds each entry's messages and `permissions` what the caller may do.
 	Include *string `form:"include,omitempty" json:"include,omitempty"`
 
-	// FilterBy Optional query parameter. Keeps only entries whose text members contain this value.
+	// FilterBy Optional query parameter. Keeps only versions whose version or creator starts with this value, with regard to case. A `*` at its end is accepted and adds nothing.
 	FilterBy *string `form:"filter_by,omitempty" json:"filter_by,omitempty"`
 
-	// OrderBy Optional query parameter. The member to order by.
+	// OrderBy Optional query parameter. The member to order by. `release_bundle_name` is documented and answers 400, as on a 7.x server.
 	OrderBy *GetBundleVersionsParamsOrderBy `form:"order_by,omitempty" json:"order_by,omitempty"`
 
 	// OrderAsc Optional query parameter. Whether to order ascending. Defaults to `false`.
@@ -2362,13 +2404,13 @@ type GetBundleVersionsParams struct {
 	// Offset Optional query parameter. The number of entries to skip. Defaults to 0.
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
 
-	// Limit Optional query parameter. The largest number of versions to return. Defaults to 1000.
+	// Limit Optional query parameter. The largest number of versions to return. Defaults to 1000; a value below 1 or above 1000 is refused.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Tag Optional query parameter. Keeps only versions with this tag.
+	// Tag Optional query parameter. Keeps only versions with one of these tags, comma separated. A value that ends in `*` matches every tag that starts with what precedes it.
 	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
 
-	// ReleaseStatus Optional query parameter. Keeps only versions with this release status.
+	// ReleaseStatus Optional query parameter. Keeps only versions with one of these release statuses, comma separated, without regard to case. A value that is not a release status is refused.
 	ReleaseStatus *string `form:"release_status,omitempty" json:"release_status,omitempty"`
 }
 
@@ -2383,10 +2425,10 @@ type GetBundleVersionLatestParams struct {
 	// RepositoryKey Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
 	RepositoryKey *string `form:"repository_key,omitempty" json:"repository_key,omitempty"`
 
-	// Include Optional query parameter. Extra members to return, comma separated: `messages` adds each entry's messages and `permissions` what the caller may do.
+	// Include Optional query parameter. Accepted and without effect: the answer has no member it would add.
 	Include *string `form:"include,omitempty" json:"include,omitempty"`
 
-	// FilterBy Optional query parameter. Keeps only entries whose text members contain this value.
+	// FilterBy Optional query parameter. Keeps only versions whose version or creator starts with this value, with regard to case. A `*` at its end is accepted and adds nothing.
 	FilterBy *string `form:"filter_by,omitempty" json:"filter_by,omitempty"`
 
 	// OrderBy Optional query parameter. The member to order by.
@@ -2401,10 +2443,10 @@ type GetBundleVersionLatestParams struct {
 	// Limit Optional query parameter. The largest number of files to return. Defaults to 1000.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Tag Optional query parameter. Keeps only versions with this tag.
+	// Tag Optional query parameter. Keeps only versions with one of these tags, comma separated. A value that ends in `*` matches every tag that starts with what precedes it.
 	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
 
-	// ReleaseStatus Optional query parameter. Keeps only versions with this release status.
+	// ReleaseStatus Optional query parameter. Keeps only versions with one of these release statuses, comma separated, without regard to case. A value that is not a release status is refused.
 	ReleaseStatus *GetBundleVersionLatestParamsReleaseStatus `form:"release_status,omitempty" json:"release_status,omitempty"`
 }
 
@@ -2476,7 +2518,7 @@ type GetBundlesByArtifactParams struct {
 	// ReleaseBundleName Optional query parameter. Keeps only versions of this release bundle.
 	ReleaseBundleName *string `form:"release_bundle_name,omitempty" json:"release_bundle_name,omitempty"`
 
-	// ArtifactPath Optional query parameter. The file's path, starting with its repository key. One of `artifact_path` and `sha256` is needed.
+	// ArtifactPath Optional query parameter. The file's path inside the repository a version took it from, without that repository's key, matched whole and with regard to case. One of `artifact_path` and `sha256` is needed.
 	ArtifactPath *string `form:"artifact_path,omitempty" json:"artifact_path,omitempty"`
 
 	// Sha256 Optional query parameter. The file's SHA-256, in lowercase hexadecimal.
@@ -2536,7 +2578,10 @@ type FinalizeBundleVersionParams struct {
 	// RepositoryKey Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
 	RepositoryKey *string `form:"repository_key,omitempty" json:"repository_key,omitempty"`
 
-	// XJFrogSigningKeyName Optional header parameter. The name of the key pair that signs. The pair `default-lifecycle-key` signs when omitted. An unknown name answers 404.
+	// Async Optional query parameter. When `true`, the default, the request is answered once the version is signed and its files are copied afterwards; when `false` it is answered when they are copied.
+	Async *bool `form:"async,omitempty" json:"async,omitempty"`
+
+	// XJFrogSigningKeyName Optional header parameter. The name of the key pair that signs. The pair the draft was created with signs when omitted. An unknown name answers 404.
 	XJFrogSigningKeyName *string `json:"X-JFrog-Signing-Key-Name,omitempty"`
 }
 
@@ -2915,7 +2960,7 @@ type ClientInterface interface {
 
 	// UpdateBundleVersionWithBody Add sources to a draft version
 	//
-	// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2924,7 +2969,7 @@ type ClientInterface interface {
 
 	// UpdateBundleVersion Add sources to a draft version
 	//
-	// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2933,7 +2978,7 @@ type ClientInterface interface {
 
 	// CreateBundleVersionWithBody Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2942,7 +2987,7 @@ type ClientInterface interface {
 
 	// CreateBundleVersion Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2951,7 +2996,7 @@ type ClientInterface interface {
 
 	// GetBundleVersionExistence Check whether a release bundle version exists
 	//
-	// Says whether the storing repository holds the version. Needs Read on the release bundle. Not implemented; answers 501.
+	// Says whether the storing repository holds the version; a version whose creation failed is not held. Needs Read on the release bundle.
 	//
 	// Corresponds with GET /api/v2/release_bundle/existence/{name}/{version} (the `GetBundleVersionExistence` operationId).
 	GetBundleVersionExistence(ctx context.Context, name string, version string, params *GetBundleVersionExistenceParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2979,14 +3024,14 @@ type ClientInterface interface {
 
 	// GetBundleGroups List release bundles with their latest version
 	//
-	// Lists release bundle names, each with its latest version and its number of versions, leaving out those the caller may not read. Not implemented; answers 501.
+	// Lists release bundle names, each with its latest version and its number of versions, leaving out those the caller may not read.
 	//
 	// Corresponds with GET /api/v2/release_bundle/groups (the `GetBundleGroups` operationId).
 	GetBundleGroups(ctx context.Context, params *GetBundleGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBundleNames List release bundle names
 	//
-	// Lists the release bundle names in a storing repository, leaving out those the caller may not read. Not implemented; answers 501.
+	// Lists the release bundle names in a storing repository, leaving out those the caller may not read and those that have only drafts or versions whose creation failed.
 	//
 	// Corresponds with GET /api/v2/release_bundle/names (the `GetBundleNames` operationId).
 	GetBundleNames(ctx context.Context, params *GetBundleNamesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3028,28 +3073,28 @@ type ClientInterface interface {
 
 	// GetDeletedBundles List deleted versions
 	//
-	// Lists the deleted versions that can still be restored, leaving out those the caller may not read. Not implemented; answers 501.
+	// Lists the deleted versions that can still be restored, the newest deletion first, leaving out those the caller may not read.
 	//
 	// Corresponds with GET /api/v2/release_bundle/records/deleted (the `GetDeletedBundles` operationId).
 	GetDeletedBundles(ctx context.Context, params *GetDeletedBundlesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBundleVersions List the versions of a release bundle
 	//
-	// Lists the versions under one name, newest first. A name with no version answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.
+	// Lists the versions under one name, newest first. A name with no version answers an empty list. Needs Read on the release bundle.
 	//
 	// Corresponds with GET /api/v2/release_bundle/records/{name} (the `GetBundleVersions` operationId).
 	GetBundleVersions(ctx context.Context, name string, params *GetBundleVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBundleVersionLatest Get the latest version of a release bundle
 	//
-	// Returns the first version the ordering and filters select, with its files; by default the one created last. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns the first completed version the ordering and filters select, with its files; by default the one created last. Needs Read on the release bundle.
 	//
 	// Corresponds with GET /api/v2/release_bundle/records/{name}/latest (the `GetBundleVersionLatest` operationId).
 	GetBundleVersionLatest(ctx context.Context, name string, params *GetBundleVersionLatestParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteBundleVersionWithBody Delete a release bundle version
 	//
-	// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -3058,7 +3103,7 @@ type ClientInterface interface {
 
 	// DeleteBundleVersion Delete a release bundle version
 	//
-	// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3067,28 +3112,28 @@ type ClientInterface interface {
 
 	// GetBundleVersion Get a release bundle version
 	//
-	// Returns a version with the files it holds. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns a version with the files it holds. Needs Read on the release bundle.
 	//
 	// Corresponds with GET /api/v2/release_bundle/records/{name}/{version} (the `GetBundleVersion` operationId).
 	GetBundleVersion(ctx context.Context, name string, version string, params *GetBundleVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RestoreBundleVersion Restore a deleted version
 	//
-	// Brings a deleted version back with its original creation time. Needs Create on the release bundle. Not implemented; answers 501.
+	// Brings a deleted version back with its original creation time, signed statement, files and properties, unassigned to any stage and without its tag. Needs Create on the release bundle.
 	//
 	// Corresponds with POST /api/v2/release_bundle/records/{name}/{version}/restore (the `RestoreBundleVersion` operationId).
 	RestoreBundleVersion(ctx context.Context, name string, version string, params *RestoreBundleVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteBundleTag Remove the tag of a version
 	//
-	// Removes the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.
+	// Removes the version's tag. Needs Annotate on the release bundle.
 	//
 	// Corresponds with DELETE /api/v2/release_bundle/records/{name}/{version}/tag (the `DeleteBundleTag` operationId).
 	DeleteBundleTag(ctx context.Context, name string, version string, params *DeleteBundleTagParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetBundleTagWithBody Set the tag of a version
 	//
-	// Sets or replaces the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.
+	// Sets or replaces the version's tag. Needs Annotate on the release bundle.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -3097,7 +3142,7 @@ type ClientInterface interface {
 
 	// SetBundleTag Set the tag of a version
 	//
-	// Sets or replaces the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.
+	// Sets or replaces the version's tag. Needs Annotate on the release bundle.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3106,7 +3151,7 @@ type ClientInterface interface {
 
 	// GetBundlesByArtifact Find the versions that hold a file
 	//
-	// Lists the versions that hold a file, named by its path or its SHA-256. Needs Read on each release bundle; others are left out. Not implemented; answers 501.
+	// Lists the versions that hold a file, named by its path or its SHA-256, drafts among them. Needs Read on each release bundle; others are left out.
 	//
 	// Corresponds with GET /api/v2/release_bundle/search-by-artifact (the `GetBundlesByArtifact` operationId).
 	GetBundlesByArtifact(ctx context.Context, params *GetBundlesByArtifactParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3127,7 +3172,7 @@ type ClientInterface interface {
 
 	// FinalizeBundleVersion Finalize a draft version
 	//
-	// Signs a draft, after which it cannot change. Needs Read and Create on the release bundle. Not implemented; answers 501.
+	// Signs a draft's statement and removes its unsigned document, after which the version cannot change. A request body is not read. Needs Read and Create on the release bundle.
 	//
 	// Corresponds with POST /api/v2/release_bundle/{name}/{version}/finalize (the `FinalizeBundleVersion` operationId).
 	FinalizeBundleVersion(ctx context.Context, name string, version string, params *FinalizeBundleVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3529,7 +3574,7 @@ func (c *Client) GetPromotionStatus(ctx context.Context, name string, version st
 
 // UpdateBundleVersionWithBody Add sources to a draft version
 //
-// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3548,7 +3593,7 @@ func (c *Client) UpdateBundleVersionWithBody(ctx context.Context, params *Update
 
 // UpdateBundleVersion Add sources to a draft version
 //
-// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3567,7 +3612,7 @@ func (c *Client) UpdateBundleVersion(ctx context.Context, params *UpdateBundleVe
 
 // CreateBundleVersionWithBody Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3586,7 +3631,7 @@ func (c *Client) CreateBundleVersionWithBody(ctx context.Context, params *Create
 
 // CreateBundleVersion Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3605,7 +3650,7 @@ func (c *Client) CreateBundleVersion(ctx context.Context, params *CreateBundleVe
 
 // GetBundleVersionExistence Check whether a release bundle version exists
 //
-// Says whether the storing repository holds the version. Needs Read on the release bundle. Not implemented; answers 501.
+// Says whether the storing repository holds the version; a version whose creation failed is not held. Needs Read on the release bundle.
 //
 // Corresponds with GET /api/v2/release_bundle/existence/{name}/{version} (the `GetBundleVersionExistence` operationId).
 func (c *Client) GetBundleVersionExistence(ctx context.Context, name string, version string, params *GetBundleVersionExistenceParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3673,7 +3718,7 @@ func (c *Client) GetAirGapExportStatus(ctx context.Context, name string, version
 
 // GetBundleGroups List release bundles with their latest version
 //
-// Lists release bundle names, each with its latest version and its number of versions, leaving out those the caller may not read. Not implemented; answers 501.
+// Lists release bundle names, each with its latest version and its number of versions, leaving out those the caller may not read.
 //
 // Corresponds with GET /api/v2/release_bundle/groups (the `GetBundleGroups` operationId).
 func (c *Client) GetBundleGroups(ctx context.Context, params *GetBundleGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3690,7 +3735,7 @@ func (c *Client) GetBundleGroups(ctx context.Context, params *GetBundleGroupsPar
 
 // GetBundleNames List release bundle names
 //
-// Lists the release bundle names in a storing repository, leaving out those the caller may not read. Not implemented; answers 501.
+// Lists the release bundle names in a storing repository, leaving out those the caller may not read and those that have only drafts or versions whose creation failed.
 //
 // Corresponds with GET /api/v2/release_bundle/names (the `GetBundleNames` operationId).
 func (c *Client) GetBundleNames(ctx context.Context, params *GetBundleNamesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3792,7 +3837,7 @@ func (c *Client) GetReceivedBundleVersionStatus(ctx context.Context, releaseBund
 
 // GetDeletedBundles List deleted versions
 //
-// Lists the deleted versions that can still be restored, leaving out those the caller may not read. Not implemented; answers 501.
+// Lists the deleted versions that can still be restored, the newest deletion first, leaving out those the caller may not read.
 //
 // Corresponds with GET /api/v2/release_bundle/records/deleted (the `GetDeletedBundles` operationId).
 func (c *Client) GetDeletedBundles(ctx context.Context, params *GetDeletedBundlesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3809,7 +3854,7 @@ func (c *Client) GetDeletedBundles(ctx context.Context, params *GetDeletedBundle
 
 // GetBundleVersions List the versions of a release bundle
 //
-// Lists the versions under one name, newest first. A name with no version answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.
+// Lists the versions under one name, newest first. A name with no version answers an empty list. Needs Read on the release bundle.
 //
 // Corresponds with GET /api/v2/release_bundle/records/{name} (the `GetBundleVersions` operationId).
 func (c *Client) GetBundleVersions(ctx context.Context, name string, params *GetBundleVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3826,7 +3871,7 @@ func (c *Client) GetBundleVersions(ctx context.Context, name string, params *Get
 
 // GetBundleVersionLatest Get the latest version of a release bundle
 //
-// Returns the first version the ordering and filters select, with its files; by default the one created last. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns the first completed version the ordering and filters select, with its files; by default the one created last. Needs Read on the release bundle.
 //
 // Corresponds with GET /api/v2/release_bundle/records/{name}/latest (the `GetBundleVersionLatest` operationId).
 func (c *Client) GetBundleVersionLatest(ctx context.Context, name string, params *GetBundleVersionLatestParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3843,7 +3888,7 @@ func (c *Client) GetBundleVersionLatest(ctx context.Context, name string, params
 
 // DeleteBundleVersionWithBody Delete a release bundle version
 //
-// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3862,7 +3907,7 @@ func (c *Client) DeleteBundleVersionWithBody(ctx context.Context, name string, v
 
 // DeleteBundleVersion Delete a release bundle version
 //
-// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3881,7 +3926,7 @@ func (c *Client) DeleteBundleVersion(ctx context.Context, name string, version s
 
 // GetBundleVersion Get a release bundle version
 //
-// Returns a version with the files it holds. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns a version with the files it holds. Needs Read on the release bundle.
 //
 // Corresponds with GET /api/v2/release_bundle/records/{name}/{version} (the `GetBundleVersion` operationId).
 func (c *Client) GetBundleVersion(ctx context.Context, name string, version string, params *GetBundleVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3898,7 +3943,7 @@ func (c *Client) GetBundleVersion(ctx context.Context, name string, version stri
 
 // RestoreBundleVersion Restore a deleted version
 //
-// Brings a deleted version back with its original creation time. Needs Create on the release bundle. Not implemented; answers 501.
+// Brings a deleted version back with its original creation time, signed statement, files and properties, unassigned to any stage and without its tag. Needs Create on the release bundle.
 //
 // Corresponds with POST /api/v2/release_bundle/records/{name}/{version}/restore (the `RestoreBundleVersion` operationId).
 func (c *Client) RestoreBundleVersion(ctx context.Context, name string, version string, params *RestoreBundleVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3915,7 +3960,7 @@ func (c *Client) RestoreBundleVersion(ctx context.Context, name string, version 
 
 // DeleteBundleTag Remove the tag of a version
 //
-// Removes the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.
+// Removes the version's tag. Needs Annotate on the release bundle.
 //
 // Corresponds with DELETE /api/v2/release_bundle/records/{name}/{version}/tag (the `DeleteBundleTag` operationId).
 func (c *Client) DeleteBundleTag(ctx context.Context, name string, version string, params *DeleteBundleTagParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3932,7 +3977,7 @@ func (c *Client) DeleteBundleTag(ctx context.Context, name string, version strin
 
 // SetBundleTagWithBody Set the tag of a version
 //
-// Sets or replaces the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.
+// Sets or replaces the version's tag. Needs Annotate on the release bundle.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3951,7 +3996,7 @@ func (c *Client) SetBundleTagWithBody(ctx context.Context, name string, version 
 
 // SetBundleTag Set the tag of a version
 //
-// Sets or replaces the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.
+// Sets or replaces the version's tag. Needs Annotate on the release bundle.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3970,7 +4015,7 @@ func (c *Client) SetBundleTag(ctx context.Context, name string, version string, 
 
 // GetBundlesByArtifact Find the versions that hold a file
 //
-// Lists the versions that hold a file, named by its path or its SHA-256. Needs Read on each release bundle; others are left out. Not implemented; answers 501.
+// Lists the versions that hold a file, named by its path or its SHA-256, drafts among them. Needs Read on each release bundle; others are left out.
 //
 // Corresponds with GET /api/v2/release_bundle/search-by-artifact (the `GetBundlesByArtifact` operationId).
 func (c *Client) GetBundlesByArtifact(ctx context.Context, params *GetBundlesByArtifactParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4021,7 +4066,7 @@ func (c *Client) GetBundleVersionStatus(ctx context.Context, name string, versio
 
 // FinalizeBundleVersion Finalize a draft version
 //
-// Signs a draft, after which it cannot change. Needs Read and Create on the release bundle. Not implemented; answers 501.
+// Signs a draft's statement and removes its unsigned document, after which the version cannot change. A request body is not read. Needs Read and Create on the release bundle.
 //
 // Corresponds with POST /api/v2/release_bundle/{name}/{version}/finalize (the `FinalizeBundleVersion` operationId).
 func (c *Client) FinalizeBundleVersion(ctx context.Context, name string, version string, params *FinalizeBundleVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8325,6 +8370,18 @@ func NewFinalizeBundleVersionRequest(server string, name string, version string,
 
 		}
 
+		if params.Async != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "async", *params.Async, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -8598,7 +8655,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateBundleVersionWithBodyWithResponse Add sources to a draft version
 	//
-	// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8607,7 +8664,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateBundleVersionWithResponse Add sources to a draft version
 	//
-	// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+	// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8616,7 +8673,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateBundleVersionWithBodyWithResponse Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8625,7 +8682,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateBundleVersionWithResponse Create a release bundle version
 	//
-	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+	// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8634,7 +8691,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBundleVersionExistenceWithResponse Check whether a release bundle version exists
 	//
-	// Says whether the storing repository holds the version. Needs Read on the release bundle. Not implemented; answers 501.
+	// Says whether the storing repository holds the version; a version whose creation failed is not held. Needs Read on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8670,7 +8727,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBundleGroupsWithResponse List release bundles with their latest version
 	//
-	// Lists release bundle names, each with its latest version and its number of versions, leaving out those the caller may not read. Not implemented; answers 501.
+	// Lists release bundle names, each with its latest version and its number of versions, leaving out those the caller may not read.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8679,7 +8736,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBundleNamesWithResponse List release bundle names
 	//
-	// Lists the release bundle names in a storing repository, leaving out those the caller may not read. Not implemented; answers 501.
+	// Lists the release bundle names in a storing repository, leaving out those the caller may not read and those that have only drafts or versions whose creation failed.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8733,7 +8790,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetDeletedBundlesWithResponse List deleted versions
 	//
-	// Lists the deleted versions that can still be restored, leaving out those the caller may not read. Not implemented; answers 501.
+	// Lists the deleted versions that can still be restored, the newest deletion first, leaving out those the caller may not read.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8742,7 +8799,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBundleVersionsWithResponse List the versions of a release bundle
 	//
-	// Lists the versions under one name, newest first. A name with no version answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.
+	// Lists the versions under one name, newest first. A name with no version answers an empty list. Needs Read on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8751,7 +8808,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBundleVersionLatestWithResponse Get the latest version of a release bundle
 	//
-	// Returns the first version the ordering and filters select, with its files; by default the one created last. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns the first completed version the ordering and filters select, with its files; by default the one created last. Needs Read on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8760,7 +8817,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteBundleVersionWithBodyWithResponse Delete a release bundle version
 	//
-	// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8769,7 +8826,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteBundleVersionWithResponse Delete a release bundle version
 	//
-	// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8778,7 +8835,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBundleVersionWithResponse Get a release bundle version
 	//
-	// Returns a version with the files it holds. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns a version with the files it holds. Needs Read on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8787,7 +8844,7 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreBundleVersionWithResponse Restore a deleted version
 	//
-	// Brings a deleted version back with its original creation time. Needs Create on the release bundle. Not implemented; answers 501.
+	// Brings a deleted version back with its original creation time, signed statement, files and properties, unassigned to any stage and without its tag. Needs Create on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8796,7 +8853,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteBundleTagWithResponse Remove the tag of a version
 	//
-	// Removes the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.
+	// Removes the version's tag. Needs Annotate on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8805,7 +8862,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetBundleTagWithBodyWithResponse Set the tag of a version
 	//
-	// Sets or replaces the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.
+	// Sets or replaces the version's tag. Needs Annotate on the release bundle.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8814,7 +8871,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetBundleTagWithResponse Set the tag of a version
 	//
-	// Sets or replaces the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.
+	// Sets or replaces the version's tag. Needs Annotate on the release bundle.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8823,7 +8880,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBundlesByArtifactWithResponse Find the versions that hold a file
 	//
-	// Lists the versions that hold a file, named by its path or its SHA-256. Needs Read on each release bundle; others are left out. Not implemented; answers 501.
+	// Lists the versions that hold a file, named by its path or its SHA-256, drafts among them. Needs Read on each release bundle; others are left out.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8850,7 +8907,7 @@ type ClientWithResponsesInterface interface {
 
 	// FinalizeBundleVersionWithResponse Finalize a draft version
 	//
-	// Signs a draft, after which it cannot change. Needs Read and Create on the release bundle. Not implemented; answers 501.
+	// Signs a draft's statement and removes its unsigned document, after which the version cannot change. A request body is not read. Needs Read and Create on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -10651,10 +10708,10 @@ type UpdateBundleVersionResponse struct {
 	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -10688,14 +10745,14 @@ func (r UpdateBundleVersionResponse) GetJSON404() *ErrorResponse {
 	return r.JSON404
 }
 
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r UpdateBundleVersionResponse) GetJSON409() *ErrorResponse {
+	return r.JSON409
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r UpdateBundleVersionResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r UpdateBundleVersionResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -10765,8 +10822,6 @@ type CreateBundleVersionResponse struct {
 	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -10813,11 +10868,6 @@ func (r CreateBundleVersionResponse) GetJSON409() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CreateBundleVersionResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r CreateBundleVersionResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -10879,8 +10929,6 @@ type GetBundleVersionExistenceResponse struct {
 	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -10907,11 +10955,6 @@ func (r GetBundleVersionExistenceResponse) GetJSON403() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetBundleVersionExistenceResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetBundleVersionExistenceResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -11305,10 +11348,14 @@ type GetBundleGroupsResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *BundleGroupList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -11322,14 +11369,24 @@ func (r GetBundleGroupsResponse) GetJSON200() *BundleGroupList {
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetBundleGroupsResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetBundleGroupsResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetBundleGroupsResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetBundleGroupsResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetBundleGroupsResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -11391,8 +11448,6 @@ type GetBundleNamesResponse struct {
 	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -11419,11 +11474,6 @@ func (r GetBundleNamesResponse) GetJSON403() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetBundleNamesResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetBundleNamesResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -11992,8 +12042,6 @@ type GetDeletedBundlesResponse struct {
 	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -12025,11 +12073,6 @@ func (r GetDeletedBundlesResponse) GetJSON403() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetDeletedBundlesResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetDeletedBundlesResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -12085,6 +12128,8 @@ type GetBundleVersionsResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *GetBundlesResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -12093,8 +12138,6 @@ type GetBundleVersionsResponse struct {
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -12106,6 +12149,11 @@ type GetBundleVersionsResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r GetBundleVersionsResponse) GetJSON200() *GetBundlesResponse {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetBundleVersionsResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -12126,11 +12174,6 @@ func (r GetBundleVersionsResponse) GetJSON404() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetBundleVersionsResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetBundleVersionsResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -12196,8 +12239,6 @@ type GetBundleVersionLatestResponse struct {
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -12234,11 +12275,6 @@ func (r GetBundleVersionLatestResponse) GetJSON404() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetBundleVersionLatestResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetBundleVersionLatestResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -12302,8 +12338,6 @@ type DeleteBundleVersionResponse struct {
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -12335,11 +12369,6 @@ func (r DeleteBundleVersionResponse) GetJSON404() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r DeleteBundleVersionResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r DeleteBundleVersionResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -12405,8 +12434,6 @@ type GetBundleVersionResponse struct {
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -12443,11 +12470,6 @@ func (r GetBundleVersionResponse) GetJSON404() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetBundleVersionResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetBundleVersionResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -12515,8 +12537,6 @@ type RestoreBundleVersionResponse struct {
 	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -12558,11 +12578,6 @@ func (r RestoreBundleVersionResponse) GetJSON409() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r RestoreBundleVersionResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r RestoreBundleVersionResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -12624,8 +12639,6 @@ type DeleteBundleTagResponse struct {
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -12652,11 +12665,6 @@ func (r DeleteBundleTagResponse) GetJSON404() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r DeleteBundleTagResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r DeleteBundleTagResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -12712,14 +12720,16 @@ type SetBundleTagResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *BundleTag
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -12731,6 +12741,16 @@ type SetBundleTagResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r SetBundleTagResponse) GetJSON200() *BundleTag {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetBundleTagResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetBundleTagResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
@@ -12746,11 +12766,6 @@ func (r SetBundleTagResponse) GetJSON404() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r SetBundleTagResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r SetBundleTagResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -12814,8 +12829,6 @@ type GetBundlesByArtifactResponse struct {
 	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -12847,11 +12860,6 @@ func (r GetBundlesByArtifactResponse) GetJSON403() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetBundlesByArtifactResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetBundlesByArtifactResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -13133,8 +13141,6 @@ type FinalizeBundleVersionResponse struct {
 	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -13171,11 +13177,6 @@ func (r FinalizeBundleVersionResponse) GetJSON409() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r FinalizeBundleVersionResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r FinalizeBundleVersionResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -13544,7 +13545,7 @@ func (c *ClientWithResponses) GetPromotionStatusWithResponse(ctx context.Context
 
 // UpdateBundleVersionWithBodyWithResponse Add sources to a draft version
 //
-// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13559,7 +13560,7 @@ func (c *ClientWithResponses) UpdateBundleVersionWithBodyWithResponse(ctx contex
 
 // UpdateBundleVersionWithResponse Add sources to a draft version
 //
-// Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.
+// Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13574,7 +13575,7 @@ func (c *ClientWithResponses) UpdateBundleVersionWithResponse(ctx context.Contex
 
 // CreateBundleVersionWithBodyWithResponse Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13589,7 +13590,7 @@ func (c *ClientWithResponses) CreateBundleVersionWithBodyWithResponse(ctx contex
 
 // CreateBundleVersionWithResponse Create a release bundle version
 //
-// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.
+// Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13604,7 +13605,7 @@ func (c *ClientWithResponses) CreateBundleVersionWithResponse(ctx context.Contex
 
 // GetBundleVersionExistenceWithResponse Check whether a release bundle version exists
 //
-// Says whether the storing repository holds the version. Needs Read on the release bundle. Not implemented; answers 501.
+// Says whether the storing repository holds the version; a version whose creation failed is not held. Needs Read on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13664,7 +13665,7 @@ func (c *ClientWithResponses) GetAirGapExportStatusWithResponse(ctx context.Cont
 
 // GetBundleGroupsWithResponse List release bundles with their latest version
 //
-// Lists release bundle names, each with its latest version and its number of versions, leaving out those the caller may not read. Not implemented; answers 501.
+// Lists release bundle names, each with its latest version and its number of versions, leaving out those the caller may not read.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13679,7 +13680,7 @@ func (c *ClientWithResponses) GetBundleGroupsWithResponse(ctx context.Context, p
 
 // GetBundleNamesWithResponse List release bundle names
 //
-// Lists the release bundle names in a storing repository, leaving out those the caller may not read. Not implemented; answers 501.
+// Lists the release bundle names in a storing repository, leaving out those the caller may not read and those that have only drafts or versions whose creation failed.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13769,7 +13770,7 @@ func (c *ClientWithResponses) GetReceivedBundleVersionStatusWithResponse(ctx con
 
 // GetDeletedBundlesWithResponse List deleted versions
 //
-// Lists the deleted versions that can still be restored, leaving out those the caller may not read. Not implemented; answers 501.
+// Lists the deleted versions that can still be restored, the newest deletion first, leaving out those the caller may not read.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13784,7 +13785,7 @@ func (c *ClientWithResponses) GetDeletedBundlesWithResponse(ctx context.Context,
 
 // GetBundleVersionsWithResponse List the versions of a release bundle
 //
-// Lists the versions under one name, newest first. A name with no version answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.
+// Lists the versions under one name, newest first. A name with no version answers an empty list. Needs Read on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13799,7 +13800,7 @@ func (c *ClientWithResponses) GetBundleVersionsWithResponse(ctx context.Context,
 
 // GetBundleVersionLatestWithResponse Get the latest version of a release bundle
 //
-// Returns the first version the ordering and filters select, with its files; by default the one created last. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns the first completed version the ordering and filters select, with its files; by default the one created last. Needs Read on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13814,7 +13815,7 @@ func (c *ClientWithResponses) GetBundleVersionLatestWithResponse(ctx context.Con
 
 // DeleteBundleVersionWithBodyWithResponse Delete a release bundle version
 //
-// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13829,7 +13830,7 @@ func (c *ClientWithResponses) DeleteBundleVersionWithBodyWithResponse(ctx contex
 
 // DeleteBundleVersionWithResponse Delete a release bundle version
 //
-// Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
+// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13844,7 +13845,7 @@ func (c *ClientWithResponses) DeleteBundleVersionWithResponse(ctx context.Contex
 
 // GetBundleVersionWithResponse Get a release bundle version
 //
-// Returns a version with the files it holds. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns a version with the files it holds. Needs Read on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13859,7 +13860,7 @@ func (c *ClientWithResponses) GetBundleVersionWithResponse(ctx context.Context, 
 
 // RestoreBundleVersionWithResponse Restore a deleted version
 //
-// Brings a deleted version back with its original creation time. Needs Create on the release bundle. Not implemented; answers 501.
+// Brings a deleted version back with its original creation time, signed statement, files and properties, unassigned to any stage and without its tag. Needs Create on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13874,7 +13875,7 @@ func (c *ClientWithResponses) RestoreBundleVersionWithResponse(ctx context.Conte
 
 // DeleteBundleTagWithResponse Remove the tag of a version
 //
-// Removes the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.
+// Removes the version's tag. Needs Annotate on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13889,7 +13890,7 @@ func (c *ClientWithResponses) DeleteBundleTagWithResponse(ctx context.Context, n
 
 // SetBundleTagWithBodyWithResponse Set the tag of a version
 //
-// Sets or replaces the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.
+// Sets or replaces the version's tag. Needs Annotate on the release bundle.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13904,7 +13905,7 @@ func (c *ClientWithResponses) SetBundleTagWithBodyWithResponse(ctx context.Conte
 
 // SetBundleTagWithResponse Set the tag of a version
 //
-// Sets or replaces the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.
+// Sets or replaces the version's tag. Needs Annotate on the release bundle.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13919,7 +13920,7 @@ func (c *ClientWithResponses) SetBundleTagWithResponse(ctx context.Context, name
 
 // GetBundlesByArtifactWithResponse Find the versions that hold a file
 //
-// Lists the versions that hold a file, named by its path or its SHA-256. Needs Read on each release bundle; others are left out. Not implemented; answers 501.
+// Lists the versions that hold a file, named by its path or its SHA-256, drafts among them. Needs Read on each release bundle; others are left out.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13964,7 +13965,7 @@ func (c *ClientWithResponses) GetBundleVersionStatusWithResponse(ctx context.Con
 
 // FinalizeBundleVersionWithResponse Finalize a draft version
 //
-// Signs a draft, after which it cannot change. Needs Read and Create on the release bundle. Not implemented; answers 501.
+// Signs a draft's statement and removes its unsigned document, after which the version cannot change. A request body is not read. Needs Read and Create on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -16110,19 +16111,19 @@ func ParseUpdateBundleVersionResponse(rsp *http.Response) (*UpdateBundleVersionR
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -16257,13 +16258,6 @@ func ParseCreateBundleVersionResponse(rsp *http.Response) (*CreateBundleVersionR
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -16368,13 +16362,6 @@ func ParseGetBundleVersionExistenceResponse(rsp *http.Response) (*GetBundleVersi
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -16855,19 +16842,33 @@ func ParseGetBundleGroupsResponse(rsp *http.Response) (*GetBundleGroupsResponse,
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -16973,13 +16974,6 @@ func ParseGetBundleNamesResponse(rsp *http.Response) (*GetBundleNamesResponse, e
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -17691,13 +17685,6 @@ func ParseGetDeletedBundlesResponse(rsp *http.Response) (*GetDeletedBundlesRespo
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -17782,6 +17769,13 @@ func ParseGetBundleVersionsResponse(rsp *http.Response) (*GetBundleVersionsRespo
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -17809,13 +17803,6 @@ func ParseGetBundleVersionsResponse(rsp *http.Response) (*GetBundleVersionsRespo
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -17939,13 +17926,6 @@ func ParseGetBundleVersionLatestResponse(rsp *http.Response) (*GetBundleVersionL
 	case rsp.StatusCode == 500:
 		break // No content-type
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -18063,13 +18043,6 @@ func ParseDeleteBundleVersionResponse(rsp *http.Response) (*DeleteBundleVersionR
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -18189,13 +18162,6 @@ func ParseGetBundleVersionResponse(rsp *http.Response) (*GetBundleVersionRespons
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -18323,13 +18289,6 @@ func ParseRestoreBundleVersionResponse(rsp *http.Response) (*RestoreBundleVersio
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -18438,13 +18397,6 @@ func ParseDeleteBundleTagResponse(rsp *http.Response) (*DeleteBundleTagResponse,
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -18529,6 +18481,20 @@ func ParseSetBundleTagResponse(rsp *http.Response) (*SetBundleTagResponse, error
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
 		var dest ErrorResponse
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -18549,13 +18515,6 @@ func ParseSetBundleTagResponse(rsp *http.Response) (*SetBundleTagResponse, error
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -18671,13 +18630,6 @@ func ParseGetBundlesByArtifactResponse(rsp *http.Response) (*GetBundlesByArtifac
 
 	case rsp.StatusCode == 500:
 		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -19049,13 +19001,6 @@ func ParseFinalizeBundleVersionResponse(rsp *http.Response) (*FinalizeBundleVers
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

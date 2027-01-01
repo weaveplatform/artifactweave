@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -491,3 +492,33 @@ func TestUnitBundleV2SealRefusals(t *testing.T) {
 func second[T any](_ T, err error) error { return err }
 
 func third[A, B any](_ A, _ B, err error) error { return err }
+
+// entry is one entry of a refusal's errors list.
+type entry struct {
+	status int
+	text   string
+}
+
+// wantFailures checks that err is a source failure answered with entries,
+// under the first one's status, and that a failed version would keep
+// message alone.
+func wantFailures(t *testing.T, what string, err error, message string, entries ...entry) {
+	t.Helper()
+	var (
+		failure *SourceFailure
+		typed   *apierror.Error
+	)
+	if !errors.As(err, &failure) || !errors.As(err, &typed) {
+		t.Fatalf("%s = %v, want a source failure", what, err)
+	}
+	got := []entry{{typed.Status, typed.Message}}
+	for _, more := range typed.More {
+		got = append(got, entry{more.Status, more.Message})
+	}
+	if !slices.Equal(got, entries) {
+		t.Fatalf("%s answers %+v, want %+v", what, got, entries)
+	}
+	if !slices.Equal(failure.Messages, []string{message}) {
+		t.Fatalf("%s keeps the messages %q, want %q", what, failure.Messages, message)
+	}
+}

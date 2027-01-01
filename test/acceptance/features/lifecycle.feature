@@ -10,7 +10,7 @@ Feature: Release Lifecycle Management
     Given the registry is running
 
   Scenario: A specified operation answers 501 and an unknown path answers 404
-    When I GET "/lifecycle/api/v2/release_bundle/names" as admin
+    When I GET "/lifecycle/api/v2/release_bundle/received" as admin
     Then the response status is 501
     And the JSON field "errors.0.status" equals "501"
     And the JSON field "errors.0.message" equals "not implemented by artifactweave yet"

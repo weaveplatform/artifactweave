@@ -65,7 +65,8 @@
 // Implemented P9d: the baseline (issue 994). P15: 0002 bundle versions
 // (RB-03), 0005 bundle retention (RET-01) and 0003 bundle receipts, the
 // edge's staging and receipts (DIST-03, #2095). P24: 0009 the five release
-// bundle v2 tables (FND-02, #2834).
+// bundle v2 tables (FND-02, #2834) and 0010 the creation time of a version
+// file's source (RB-05, #2843).
 //
 // # Testing
 //

@@ -8,6 +8,10 @@ const (
 	// ManifestName is the file that holds a version's signed statement, a
 	// DSSE envelope, in the version's folder.
 	ManifestName = "release-bundle.json.evd"
+	// DraftName is the file a draft holds in the place of ManifestName: its
+	// statement and files as unsigned JSON, rewritten by each update and
+	// removed when the draft is finalized and signed.
+	DraftName = "release-bundle.json.draft"
 	// DefaultRepository is the storing repository of a version that belongs
 	// to no project; a project's is "<project>-release-bundles-v2".
 	DefaultRepository = "release-bundles-v2"
@@ -26,6 +30,10 @@ func (k VersionKey) Folder() string { return k.Name + "/" + k.Version }
 // ManifestPath is the path of the version's signed statement in its
 // storing repository, the path its permissions are judged on.
 func (k VersionKey) ManifestPath() string { return k.Folder() + "/" + ManifestName }
+
+// DraftPath is the path of the unsigned document of a draft in its storing
+// repository.
+func (k VersionKey) DraftPath() string { return k.Folder() + "/" + DraftName }
 
 func (k VersionKey) String() string { return k.Repository + "/" + k.Folder() }
 
@@ -107,6 +115,12 @@ type VersionFile struct {
 	// version's files are listed in.
 	Position   int
 	Properties []Property
+	// SourceCreated is when the file was created at its path in
+	// SourceRepository, to the millisecond: what chooses between it and a
+	// file a draft update adds at the same package type and path. Zero for
+	// a file taken from another release bundle, which has no such time and
+	// so loses to a repository's file.
+	SourceCreated time.Time
 }
 
 // SubjectURI is the file's uri in the statement.
@@ -172,6 +186,28 @@ type DeletedVersion struct {
 	Files     []VersionFile
 	DeletedBy string
 	DeletedAt time.Time
+	// ManifestProperties are the properties the version's signed statement
+	// carried in the storing repository, which no other record holds.
+	ManifestProperties []Property
+	// Held is the SHA-256 of every hold taken on the version's content, one
+	// entry for each hold, so content two files share is listed twice.
+	// Whoever removes the entry releases each.
+	Held []string
+}
+
+// VersionGroup is one bundle name of a storing repository with a summary of
+// its versions, in any status. Its latest version is the one created last,
+// and among versions created in the same millisecond the one whose version
+// sorts last.
+type VersionGroup struct {
+	Name string
+	// LatestVersion, Created, Draft and ServiceID are the latest version's.
+	LatestVersion string
+	Created       time.Time
+	Draft         bool
+	ServiceID     string
+	// Versions is how many versions the name has.
+	Versions int
 }
 
 // Permissions are what a caller may do with a version beyond reading it.
@@ -201,9 +237,17 @@ func (p Promotion) Normal() Promotion {
 	return p
 }
 
-// Normal returns d as every store keeps and returns it: with its own time
-// and its version's as Millis gives them.
+// Normal returns d as every store keeps and returns it: with its own time,
+// its version's and its files' as Millis gives them.
 func (d DeletedVersion) Normal() DeletedVersion {
 	d.Version, d.DeletedAt = d.Version.Normal(), Millis(d.DeletedAt)
+	files := make([]VersionFile, len(d.Files))
+	for i, f := range d.Files {
+		f.SourceCreated = Millis(f.SourceCreated)
+		files[i] = f
+	}
+	if d.Files != nil {
+		d.Files = files
+	}
 	return d
 }

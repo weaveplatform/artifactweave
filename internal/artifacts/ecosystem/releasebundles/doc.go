@@ -96,6 +96,11 @@
 // answers. The deploy, file delete, property set and copy out are
 // captured; the folder create and delete, the delete text's path, the
 // property removal and AQL update, the copy in and the moves are [I].
+// P24 RB-04 (#2842): AdmitAnnotation opens one path of a v2 storing
+// repository, the signed statement of a version, to the storage API's
+// property routes, where the releases module decides through
+// format.Env.ManifestAnnotation; the route is captured, who may use it is
+// [I] (research 47, "Artifactweave choices").
 //
 // # Testing
 //
@@ -103,7 +108,9 @@
 //     service with and without the markers, reads unchanged, and the
 //     hooks' answers to a federated delete; the same for a v2 storing
 //     repository under three keys, and a generic repository under such a
-//     key (TestUnitV2ClientWritesAreRefused).
+//     key (TestUnitV2ClientWritesAreRefused); the one open path, asked
+//     of the environment's function and of nothing else
+//     (TestUnitManifestAnnotationAdmitted).
 //   - store_test.go: a bundle's put and delete inside the caller's
 //     transaction on every store, in release-bundles and in a v2 storing
 //     repository.
