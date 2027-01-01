@@ -370,7 +370,7 @@ API](https://jfrog.com/help/r/artifactory-how-to-search-artifacts-under-trash-ca
 Three details are inferred:
 - **[I]** The other views answer as on any repository: `?properties` with the item's own properties and the `trash.*` ones, as 6.20 keeps both on the item in the trash can, `?stats` with zero counts under the download URL, for a file as 6.20 trashes a copy, and for a folder as in any repository, and `?lastModified`. The filter above holds in each.
 - `?permissions` answers 400 to an administrator, where JFrog 7.184.0 answers 200 (captured): no permission target can name the trash can (**[J]** [RTFACT-30167](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-30167), open), so the view has nothing to describe.
-- **[I]** A trashed item's properties change when it is trashed, which `mdTimestamps` reports, and a folder that holds only what was trashed below it has no times or properties.
+- **[I]** A trashed item's properties change when it is trashed, which `mdTimestamps` reports, and a folder that holds only what was trashed below it has no times or properties, except the folder of a deleted repository, which has its root's properties and the `trash.*` ones but no times.
 
 A trashed item carries `trash.time`, `trash.deletedBy`, `trash.originalRepository`,
 `trash.originalRepositoryType` and `trash.originalPath`

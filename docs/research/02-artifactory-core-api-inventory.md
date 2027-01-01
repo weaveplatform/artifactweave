@@ -370,7 +370,8 @@ No 7.x source shows the other views there, so they follow the trash can being a 
 - `?list`, with each trashed item's properties last changed when it was trashed;
 - `?properties`, the item's own properties and the `trash.*` ones, as 6.20 keeps both on the
   item in the trash can (`TrashServiceImpl.buildDeletedItemProperties`). A folder that holds
-  only what was trashed below it has none;
+  only what was trashed below it has none, except the folder of a deleted repository, which has
+  its root's and the `trash.*` ones;
 - `?stats`, zero counts, as 6.20 trashes a copy of the file, which nothing has downloaded, and
   as a folder answers in any repository;
 - `?lastModified`, the newest item below a folder.
