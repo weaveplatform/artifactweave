@@ -169,9 +169,18 @@ issue tokens from the same service, under these rules:
   mint tokens at all, so a narrowed token cannot obtain a broader one. For the same reason it
   may not set its user's password (`PUT /access/api/v2/users/{username}/password`), which would
   turn it into a credential with all of the user's rights (#84).
-- The refresh grant is authenticated by the refresh token itself, so both create routes let a
-  request through without other credentials, and the handlers require a user for every other
-  grant.
+- A refresh token alone refreshes nothing, as captured on JFrog 7.184.0:
+  - `POST /access/api/v1/tokens` also asks for a Bearer token: any valid token of the same
+    user, or the token being replaced, even when it has expired. Without one it answers 401
+    "Authentication required", whatever the body carries.
+  - The legacy `POST /api/security/token` takes the refresh token with the `access_token` it
+    was issued with and no other credentials. Without either it answers 401 "Authentication
+    is required".
+  - 7.184.0's legacy route refuses a pair that the Access route issued, with 400 "Invalid
+    username". artifactweave refreshes it, since `jf c import` files every refresh token as a
+    legacy one ([DV-228](../../implementation/deviations.md)).
+  - Distribution's `POST /distribution/api/v1/security/token` takes the refresh token alone
+    **[I]**: what JFrog asks for there was not captured.
 - *Token creation with a password (#385):* Basic credentials reach `POST /access/api/v1/tokens`
   only while the application setting `token.allow_basic_auth` is on. It is off by default, as
   7.x ships `token.allow-basic-auth`
@@ -180,14 +189,14 @@ issue tokens from the same service, under these rules:
   item 7). It is configuration only, because 7.x has no REST API for it either.
   - While it is off, the route answers Basic credentials as the rest of the Access API does,
     a token in the password's place and a refresh grant sent beside them included.
-  - A Bearer token is not affected, and neither is a refresh grant sent without other
-    credentials, whose credential is its refresh token.
+  - A Bearer token is not affected.
   - The legacy `POST /api/security/token` takes a password whatever the setting says **[I]**.
     In 7.x it is Artifactory's own route, where `jf c add` with a password swaps it for a token
     and `jf rt atc` creates one, so refusing it would break every such configuration.
 - *Refresh statuses (#106):* both create routes answer a refresh grant as follows:
-  - **400** for an unknown, expired, revoked or malformed refresh token. This is inferred, as
-    the analogue of OAuth's `invalid_grant`; Access documents no status for it.
+  - **400** for an unknown, expired, revoked or malformed refresh token, the analogue of
+    OAuth's `invalid_grant`. The Access route of JFrog 7.184.0 answers an unknown or used one
+    404 "Token matching the provided refresh token was not found."
   - **403** when the refresh token belongs to another user than the caller. The documented
     rule is "The authenticated user must match the user of the access token being refreshed
     (identified by the refresh token)", and the operation lists 403 as forbidden
@@ -195,7 +204,6 @@ issue tokens from the same service, under these rules:
     administrator exception.
   - **401** for missing or invalid credentials, including a revoked or forged token presented
     as the token being refreshed.
-  - A refresh with no credentials at all still succeeds on the refresh token alone.
 - *Refresh with an expired token (#106):* the JFrog CLI refreshes with the access token it is
   replacing as its `Authorization: Bearer` credential (jfrog-cli-core
   `utils/config/tokenrefresh.go`; jfrog-client-go `access/services/accesstoken.go`,
@@ -218,10 +226,12 @@ issue tokens from the same service, under these rules:
   `artifactory/services/security.go`, `RefreshToken` and `buildRefreshTokenUrlValues`;
   jfrog-cli-core `utils/config/tokenrefresh.go`, `refreshArtifactoryExpiredToken` with
   `noCredsDetails`). The handler applies the following rules:
-  - `access_token` is required (400 without it);
+  - `access_token` is required: without it, a caller without credentials gets 401, and one
+    with them 400;
   - its signature, key, record, subject and user are verified with expiry ignored (401 if
     any fails);
-  - it must pair with `refresh_token` (same token id), with the statuses above;
+  - it must pair with `refresh_token` (same token id), or the answer is 400, as for an
+    unknown one, whoever's token it is;
   - an authenticated caller must also be its user (403).
 - Every token has a record. Non-revocable tokens (shorter than the revocable threshold and
   neither `force_revocable` nor `refreshable`) are left out of the token lists and refuse
@@ -884,7 +894,8 @@ source states are inferred and listed on
 ## Verification
 
 - Token issue, refresh, revoke and reference-token tests through the Access API
-  (`TestAccScopedTokenLifecycle` and `TestAccTokenRefreshAndRevokeByValue`).
+  (`TestAccScopedTokenLifecycle` and `TestAccTokenRefreshAndRevokeByValue`), and what a
+  refresh asks for on both routes and every store (`TestAccRefreshAsksForTheReplacedToken`).
 - `TestAccProjectAdministratorMintsCurrentOwnProjectRoles` checks current project-role
   delegation.
 - `TestUnitCLIDecodesThePayload` checks that issued JWT payloads decode with

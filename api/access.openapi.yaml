@@ -5965,7 +5965,7 @@ paths:
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: With grant_type client_credentials (the default) mints a new access token for username, or for the caller when username is omitted. With grant_type refresh_token exchanges refresh_token for a new access token with the same scope and audience. The body may be JSON or form-encoded. A non-admin may only mint identity tokens for themselves (scope applied-permissions/user). Admins may mint any scope that a user already holds; scopes only narrow. A token that acts as its user, one without a scope or with applied-permissions/user, needs that user to exist, whoever asks, or the request is refused with 400. A user created after a token for its name was issued mints with that token a token with the same scope, which expires no later than the caller's own token and may be refreshable only when that one is, or the request is refused with 403. Basic credentials, which no other route of this API takes, mint a token only while the token.allow_basic_auth setting is on, which it is not by default. The response status is 200 and the body always carries token_id.
+      description: With grant_type client_credentials (the default) mints a new access token for username, or for the caller when username is omitted. With grant_type refresh_token exchanges refresh_token for a new access token with the same scope and audience. A refresh needs a Bearer token as well, which is either any valid token of the same user or the token being replaced, even when that one has expired. The body may be JSON or form-encoded. A non-admin may only mint identity tokens for themselves (scope applied-permissions/user). Admins may mint any scope that a user already holds; scopes only narrow. A token that acts as its user, one without a scope or with applied-permissions/user, needs that user to exist, whoever asks, or the request is refused with 400. A user created after a token for its name was issued mints with that token a token with the same scope, which expires no later than the caller's own token and may be refreshable only when that one is, or the request is refused with 403. Basic credentials, which no other route of this API takes, mint a token only while the token.allow_basic_auth setting is on, which it is not by default. The response status is 200 and the body always carries token_id.
       operationId: createToken
       requestBody:
         content:
@@ -5995,13 +5995,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: No valid credentials, or Basic credentials while token.allow_basic_auth is off. A right password is answered with the message `Unsupported authentication method Basic`.
+          description: No valid credentials, a refresh without a Bearer token included, or Basic credentials while token.allow_basic_auth is off. A right password is answered with the message `Unsupported authentication method Basic`.
         '403':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'The requested token details are forbidden: the caller may not mint a token with this username or scope, or a non-admin asked for expires_in 0, a token that never expires.'
+          description: 'The requested token details are forbidden: the caller may not mint a token with this username or scope, a non-admin asked for expires_in 0, a token that never expires, or the refresh token belongs to another user.'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':

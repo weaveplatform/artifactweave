@@ -24,8 +24,10 @@ var accessPublicRoutes = map[string]bool{
 	"GET /access/api/v1/system/version":   true,
 	"GET /access/api/v1/system/readiness": true,
 	"GET /access/api/v1/system/liveness":  true,
-	// Token creation, because a refresh grant carries its own credential,
-	// the refresh token; the handlers require a user for every other grant.
+	// Token creation, because a legacy refresh carries its credentials, the
+	// refresh token and the access token it replaces, in the form. The
+	// handlers require a user for everything else, which the Access route
+	// refuses in words of its own (errAccessTokenCaller).
 	"POST /access/api/v1/tokens":           true,
 	"POST /artifactory/api/security/token": true,
 	// The OIDC token exchange, whose subject token is the credential.

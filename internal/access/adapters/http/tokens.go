@@ -77,6 +77,9 @@ func (t tokenAPI) mint(ctx context.Context, m mintRequest) (token.Issued, error)
 	if err != nil {
 		return token.Issued{}, err
 	}
+	if !m.isLegacy && !presentsToken(ctx, m.grant) {
+		return token.Issued{}, errAccessTokenCaller
+	}
 	switch m.grant {
 	case "", grantClient, grantRefresh:
 	default:
@@ -313,20 +316,36 @@ func (t tokenAPI) projectRoleMint(ctx context.Context, p kernel.Principal, decid
 	return true, nil
 }
 
-// refresh exchanges m's refresh token. The refresh token is the credential:
-// a random secret bound to one token, so the routes let a refresh through
-// without others. Who else the request names narrows it:
+// errAccessTokenCaller answers a create or a refresh on the Access route
+// that presents no credentials, in the words captured on JFrog 7.184.0 there.
+var errAccessTokenCaller = apierror.New(http.StatusUnauthorized, "Authentication required")
+
+// presentsToken reports whether a request to the Access route names its
+// caller: a verified user, or, for a refresh alone, the expired token that
+// the refresh replaces.
+func presentsToken(ctx context.Context, grant string) bool {
+	if _, err := kernel.RequireAuthenticated(ctx); err == nil {
+		return true
+	}
+	_, expired := authn.ExpiredTokenFrom(ctx)
+	return expired && grant == grantRefresh
+}
+
+// refresh exchanges m's refresh token, which alone refreshes nothing. As
+// captured on JFrog 7.184.0, the Access route also asks for a Bearer token
+// (mint), and the legacy one for the access_token that the refresh token
+// was issued with. They narrow the refresh:
 //   - an authenticated caller must be the refreshed token's user, or 403
 //     (createtoken.json: "The authenticated user must match the user of the
-//     access token being refreshed");
-//   - the token the request presents as being refreshed (the expired Bearer
-//     token on the Access route, the form's access_token on the legacy one)
-//     must be the refresh token's: another user's is 403 as above, and
-//     another token of the same user answers as an invalid refresh token,
-//     so the pair is never confirmed.
+//     access token being refreshed"), and any token of that user will do;
+//   - an expired Bearer token must be the refresh token's own: another
+//     user's is 403 as above, and another token of the same user answers as
+//     an invalid refresh token, so the pair is never confirmed;
+//   - so must the form's access_token, and any other answers as an invalid
+//     refresh token.
 //
 // An unknown, expired, revoked or malformed refresh token answers 400, the
-// analogue of OAuth's invalid_grant; Access documents no status for it.
+// analogue of OAuth's invalid_grant.
 func (t tokenAPI) refresh(
 	ctx context.Context,
 	svc *token.Service,
@@ -347,6 +366,9 @@ func (t tokenAPI) refresh(
 		// token being refreshed, possibly expired, as access_token
 		// (artifactory/services/security.go, buildRefreshTokenUrlValues).
 		if m.accessToken == "" {
+			if check.Username == "" {
+				return token.Issued{}, kernel.ErrUnauthenticated
+			}
 			return token.Issued{}, httpkit.BadRequestf(
 				"access_token is required with grant_type refresh_token",
 			)
@@ -362,7 +384,10 @@ func (t tokenAPI) refresh(
 		if check.Username != "" && !model.SameUsername(check.Username, of.User) {
 			return token.Issued{}, errRefreshOtherUser
 		}
-		check = token.RefreshCheck{Username: of.User, TokenID: of.TokenID}
+		check.TokenID = of.TokenID
+		if !m.isLegacy {
+			check.Username = of.User
+		}
 	}
 	issued, err := svc.RefreshAs(ctx, m.refreshToken, check)
 	switch {

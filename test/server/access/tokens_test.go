@@ -37,7 +37,7 @@ func storeUser(t *testing.T, h http.Handler, name string) {
 		`{"email":"`+name+`@example.com","password":"Stored-pass-1"}`), http.StatusCreated, "store "+name)
 }
 
-// A refresh token is sufficient authentication for the exchange, so policy
+// The legacy refresh reaches the exchange with no verified user, so policy
 // must also be enforced inside rotation without consuming the credential.
 func TestAccRestrictedTokenRefresh(t *testing.T) {
 	for _, path := range []string{"/access/api/v1/tokens", legacyTokenPath} {
@@ -53,15 +53,19 @@ func TestAccRestrictedTokenRefresh(t *testing.T) {
 				"refresh_token": {refresh},
 				"access_token":  {access},
 			}.Encode()
+			creds := bearerAuth(access)
+			if path == legacyTokenPath {
+				creds = nil
+			}
 			wantStatus(t, do(t, h, http.MethodPut, apiRestrictionPath+"user",
 				jsonAs(basic("admin", "pw")), restrictionBody()), http.StatusOK)
-			wantStatus(t, do(t, h, http.MethodPost, path, formAs(nil), grant), http.StatusForbidden)
+			wantStatus(t, do(t, h, http.MethodPost, path, formAs(creds), grant), http.StatusForbidden)
 			// An unrestricted administrator also cannot mint for the restricted subject.
 			wantStatus(t, do(t, h, http.MethodPost, "/access/api/v1/tokens",
 				jsonAs(basic("admin", "pw")), `{"username":"user"}`), http.StatusForbidden)
 			wantStatus(t, do(t, h, http.MethodDelete, apiRestrictionPath+"user",
 				basic("admin", "pw"), ""), http.StatusNoContent)
-			wantStatus(t, do(t, h, http.MethodPost, path, formAs(nil), grant), http.StatusOK)
+			wantStatus(t, do(t, h, http.MethodPost, path, formAs(creds), grant), http.StatusOK)
 		})
 	}
 }
@@ -176,9 +180,8 @@ func TestAccLegacyTokenListAndRevokeAdminOnly(t *testing.T) {
 		"the token after the admin's revoke")
 }
 
-// TestAccTokenRefreshAndRevokeByValue: a refresh grant needs no credentials but
-// the refresh token, and revokes the token it replaces; revocation by value
-// answers the id and the token stops working.
+// TestAccTokenRefreshAndRevokeByValue: a refresh revokes the token it
+// replaces; revocation by value answers the id and the token stops working.
 func TestAccTokenRefreshAndRevokeByValue(t *testing.T) {
 	h := tokenFixture(t, allowBasicTokens)
 	first := mintAdmin(t, h, `{"refreshable":true,"expires_in":86400}`)
@@ -198,14 +201,14 @@ func TestAccTokenRefreshAndRevokeByValue(t *testing.T) {
 		h,
 		http.MethodPost,
 		"/access/api/v1/tokens",
-		formAs(nil),
+		formAs(bearerAuth(access)),
 		url.Values{
 			"grant_type":    {"refresh_token"},
 			"refresh_token": {first["refresh_token"].(string)},
 		}.Encode(),
 	) //nolint:forcetypeassert // fixture
 	if rec.Code != http.StatusOK {
-		t.Fatalf("refresh without credentials: %d %s", rec.Code, rec.Body)
+		t.Fatalf("refresh: %d %s", rec.Code, rec.Body)
 	}
 	second := decodeObject(t, rec.Body.String())
 	if rec := do(
@@ -240,8 +243,8 @@ func TestAccTokenRefreshAndRevokeByValue(t *testing.T) {
 // TestAccAccessTokenWithPassword: a password creates and refreshes no token
 // through the Access API until token.allow_basic_auth is on (#385), and is
 // answered as Access answers Basic credentials it does not take
-// (TestAccAccessAPITakesNoBasic). The legacy route, a Bearer token and a
-// refresh without other credentials are not affected.
+// (TestAccAccessAPITakesNoBasic). The legacy route and a Bearer token are
+// not affected.
 func TestAccAccessTokenWithPassword(t *testing.T) {
 	const legacy = "/artifactory/api/security/token"
 	off := tokenFixture(t)
@@ -273,8 +276,8 @@ func TestAccAccessTokenWithPassword(t *testing.T) {
 	if rec := create(off, password, grant); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("a refresh beside a password: %d %s", rec.Code, rec.Body)
 	}
-	if rec := create(off, nil, grant); rec.Code != http.StatusOK {
-		t.Fatalf("a refresh without credentials: %d %s", rec.Code, rec.Body)
+	if rec := create(off, bearerAuth(access), grant); rec.Code != http.StatusOK {
+		t.Fatalf("a refresh beside a Bearer token: %d %s", rec.Code, rec.Body)
 	}
 	on := tokenFixture(t, allowBasicTokens)
 	rec = create(on, password, `{}`)
@@ -821,7 +824,7 @@ func TestAccDefaultExpiryApplies(t *testing.T) {
 }
 
 // TestAccLegacyTokenRefreshAndEncryptedPassword: the legacy form refreshes with
-// the refresh token alone; the encrypted password is a reference token that
+// the pair of tokens alone; the encrypted password is a reference token that
 // works as a credential, and a token caller cannot obtain one.
 func TestAccLegacyTokenRefreshAndEncryptedPassword(t *testing.T) {
 	h := tokenFixture(t)

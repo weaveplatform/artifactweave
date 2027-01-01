@@ -2025,8 +2025,9 @@ paths:
               description: The legacy token request.
               properties:
                 access_token:
-                  description: Optional within this object. The expiring access token; required with grant_type
-                    refresh_token.
+                  description: Optional within this object. The access token that the refresh token was issued with,
+                    expired or not; required with grant_type refresh_token, which takes the pair in place of other
+                    credentials and is answered 401 without either.
                   type: string
                 audience:
                   description: Optional within this object. Audience pattern, default "*@*".

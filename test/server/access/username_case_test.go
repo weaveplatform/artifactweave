@@ -41,24 +41,24 @@ type userStore interface {
 func eachUserStore(t *testing.T, test func(t *testing.T, h http.Handler)) {
 	t.Helper()
 	for _, backend := range []string{"inmem", "sqlite", "postgres"} {
-		t.Run(backend, func(t *testing.T) { test(t, userStoreRouter(t, backend)) })
+		t.Run(backend, func(t *testing.T) { test(t, userStoreRouter(t, openUserStore(t, backend))) })
 	}
 }
 
-func userStoreRouter(t *testing.T, backend string) http.Handler {
+// openUserStore opens an empty store of the backend.
+func openUserStore(t *testing.T, backend string) userStore {
 	t.Helper()
 	ctx := t.Context()
-	var db userStore
 	switch backend {
 	case "inmem":
-		db = inmem.New()
+		return inmem.New()
 	case "sqlite":
 		s, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "users.db"), sqlite.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = s.Close() })
-		db = s
+		return s
 	default:
 		s, err := postgres.Open(ctx, platsqltest.PostgresDSN(t), postgres.Options{MaxOpenConns: 8})
 		if err != nil {
@@ -66,8 +66,14 @@ func userStoreRouter(t *testing.T, backend string) http.Handler {
 		}
 		t.Cleanup(func() { _ = s.Close() })
 		appstoretest.Reset(t, s.DB(), pgdrv.Dialect)
-		db = s
+		return s
 	}
+}
+
+// userStoreRouter seeds db and returns the router over it.
+func userStoreRouter(t *testing.T, db userStore) http.Handler {
+	t.Helper()
+	ctx := t.Context()
 	support.Seed(t, db)
 	if err := db.Instance().Init(ctx, instance.InstanceIdentity{
 		InstanceID: "jfrt@01234567-89ab-4cde-8f01-23456789abcd", ProtocolVersion: 1,

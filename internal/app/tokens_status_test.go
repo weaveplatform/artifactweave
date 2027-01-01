@@ -170,6 +170,10 @@ func tokenStatusRows() []statusCase {
 		{create, tokens, "admin-token", `{"grant_type":"refresh_token","refresh_token":"unknown"}`, 400},
 		{create, tokens, "anonymous", `{}`, 401},
 		{create, tokens, "", `{}`, 401},
+		// A refresh token alone refreshes nothing.
+		{create, tokens, "", `{"grant_type":"refresh_token","refresh_token":"{user-refresh}"}`, 401},
+		{create, tokens, "anonymous", `{"grant_type":"refresh_token","refresh_token":"{user-refresh}"}`, 401},
+		{create, tokens, "expired", `{"grant_type":"password"}`, 401},
 		// An expired access token reaches only a refresh of itself; revoked
 		// and forged tokens are refused before the handler.
 		{create, tokens, "expired", `{}`, 401},
@@ -285,11 +289,13 @@ func tokenStatusRows() []statusCase {
 		{lCreate, legacy, "", "form:username=admin", 401},
 		// The legacy refresh, as jf sends it: no credentials, and the token
 		// being refreshed, expired here, as access_token.
-		{lCreate, legacy, "", "form:grant_type=refresh_token&refresh_token={legacy-refresh}", 400},
+		{lCreate, legacy, "", "form:grant_type=refresh_token&refresh_token={legacy-refresh}", 401},
+		{lCreate, legacy, "admin", "form:grant_type=refresh_token&refresh_token={legacy-refresh}", 400},
 		{lCreate, legacy, "", lRefresh("{forged-access}", "{legacy-refresh}"), 401},
 		{lCreate, legacy, "", lRefresh("{legacy-access}", "unknown"), 400},
 		{lCreate, legacy, "", lRefresh("{legacy-access}", "{other-refresh}"), 400},
-		{lCreate, legacy, "", lRefresh("{legacy-access}", "{user-refresh}"), 403},
+		{lCreate, legacy, "", lRefresh("{legacy-access}", "{user-refresh}"), 400},
+		{lCreate, legacy, "admin", lRefresh("{legacy-access}", "{user-refresh}"), 403},
 		{lCreate, legacy, "user", lRefresh("{legacy-access}", "{legacy-refresh}"), 403},
 		{lCreate, legacy, "", lRefresh("{legacy-access}", "{legacy-refresh}"), 200},
 		{lCreate, legacy, "", lRefresh("{legacy-access}", "{legacy-refresh}"), 401},

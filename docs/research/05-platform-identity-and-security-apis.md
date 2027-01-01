@@ -383,7 +383,19 @@ Create request:
 ```
 
 The provider sends `project_key` even when empty (`""`) and never sends `force_revocable`.
-For `grant_type: refresh_token` the body carries `refresh_token`.
+For `grant_type: refresh_token` the body carries `refresh_token`, and the request a Bearer
+token. Captured on JFrog 7.184.0:
+
+| Refresh | Answer |
+|---|---|
+| Access route, no credentials, with or without `access_token` in the body | 401 `UNAUTHORIZED` "Authentication required" |
+| Access route, the token being replaced as Bearer, valid or expired | 200 |
+| Access route, any valid token of the same user as Bearer | 200 |
+| Access route, another user's token as Bearer | 403 `FORBIDDEN` |
+| Access route, an unknown or used `refresh_token` | 404 "Token matching the provided refresh token was not found."; artifactweave answers 400 |
+| Legacy route, no credentials, the pair of tokens in the form | 200 |
+| Legacy route, no credentials and no `access_token` | 401 "Authentication is required" |
+| Legacy route, no credentials, a pair from the Access route | 400 `invalid_request` "Invalid username"; artifactweave answers 200 ([DV-228](../implementation/deviations.md)) |
 
 Response: `{"token_id":"...","access_token":"...","refresh_token":"...","reference_token":"...","expires_in":3600,"scope":"...","token_type":"Bearer"}`.
 The docs omit `token_id` from the response schema but the provider reads it to drive
