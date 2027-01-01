@@ -23,7 +23,8 @@
 //
 // Creation allocates project settings and its server-owned build-info repository
 // together. Deletion removes administration and unassigns repositories while
-// retaining their contents. Environment rename updates role, assignment and
+// retaining their contents. UnassignMissingProjects does the same at start-up for
+// repositories whose project is already gone. Environment rename updates role, assignment and
 // repository references atomically; deletion refuses references still in use.
 // InUseError and LimitError carry what refused a change, which the stage
 // operations (core/stages) word differently.

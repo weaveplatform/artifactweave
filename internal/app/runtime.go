@@ -680,6 +680,9 @@ func applicationSchedules(
 	if _, err := mods.access.ClearMFAWhenOff(ctx); err != nil {
 		return nil, err //nolint:wrapcheck // the module's own context
 	}
+	if err := mods.access.UnassignMissingProjects(ctx); err != nil {
+		return nil, err //nolint:wrapcheck // the module's own context
+	}
 	handlers := mods.retention.ScheduleHandlers()
 	for _, owner := range []map[string]schedule.Handler{
 		mods.federation.ScheduleHandlers(), mods.artifacts.ScheduleHandlers(), mods.releases.ScheduleHandlers(),

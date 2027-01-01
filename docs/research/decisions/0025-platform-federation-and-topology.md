@@ -116,7 +116,9 @@ local), projects (roles, environments and members) and global environments and r
 one entity each. Each instance keeps its own login bookkeeping, a token's last use, a
 project's storage quota and its repository assignments. A project that a change or a full
 broadcast deletes leaves its repositories here unassigned, as a local delete does, so a
-later project of the same key does not own them (**[I]**). An applied entity records its
+later project of the same key does not own them (**[I]**). Each start clears the project
+and environments of a repository whose project does not exist, as a local delete does, and
+logs one line for each. An applied entity records its
 origin peer; a change from a peer never replaces an entity of another origin unless told
 to override, a change naming a missing entity is held (pending) rather than dropped, and
 applied changes are not published again. A global environment rename travels as a delete

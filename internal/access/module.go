@@ -12,6 +12,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/core/federated"
 	"github.com/weaveplatform/artifactweave/internal/access/core/oauth"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
+	"github.com/weaveplatform/artifactweave/internal/access/core/project"
 	"github.com/weaveplatform/artifactweave/internal/access/core/saml"
 	"github.com/weaveplatform/artifactweave/internal/access/core/session"
 	"github.com/weaveplatform/artifactweave/internal/access/core/stages"
@@ -113,6 +114,8 @@ type Module struct {
 	log    *slog.Logger
 	// mfa is the MFA policy over the store, nil without an authenticator.
 	mfa *federated.MFA
+	// projects is the project service over the store and Deps.Repositories.
+	projects project.Service
 }
 
 // New binds every access/api contract over d's store and services. It does
@@ -128,7 +131,7 @@ func New(d Deps) (*Module, error) {
 		d.Log = slog.Default()
 	}
 	m := &Module{
-		tokens: d.Tokens, log: d.Log,
+		tokens: d.Tokens, log: d.Log, projects: project.Service{Store: d.Store, Repositories: d.Repositories},
 		api: accessapi.API{
 			Authorizer:             authorizer{st: d.Store, repositories: d.ProjectRepositories, authenticator: d.Authenticator},
 			Tokens:                 TokensOf(d.Store, d.Tokens),
@@ -257,6 +260,17 @@ func (m *Module) ClearMFAWhenOff(ctx context.Context) (int64, error) {
 		m.log.InfoContext(ctx, "mfa.enabled is off; deleted TOTP enrolments", "count", n)
 	}
 	return n, nil
+}
+
+// UnassignMissingProjects clears the project and environments of every
+// repository whose project does not exist, as a local delete does
+// (project.Service.UnassignMissingProjects). app calls it once at start-up,
+// when Deps.Repositories is bound.
+func (m *Module) UnassignMissingProjects(ctx context.Context) error {
+	if err := m.projects.UnassignMissingProjects(ctx, m.log); err != nil {
+		return fmt.Errorf("access: %w", err)
+	}
+	return nil
 }
 
 // API returns the module's published surface: one binding of each access/api

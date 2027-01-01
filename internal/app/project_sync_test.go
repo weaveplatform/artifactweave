@@ -1,14 +1,18 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"slices"
 	"testing"
+	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
 )
 
 // TestAccSyncedProjectDeleteUnassignsRepositories: a project that another
@@ -97,6 +101,89 @@ func TestAccSyncedProjectDeleteUnassignsRepositories(t *testing.T) {
 				if got := owner("other-local"); got != "other" {
 					t.Errorf("%s: another project's repository belongs to %q", d.name, got)
 				}
+			}
+		})
+	}
+}
+
+// TestAccStartUnassignsRepositoriesOfMissingProjects: a server that starts
+// over repositories whose project does not exist unassigns them, before any
+// request, with the rest of their configuration and their shares kept. A
+// project made afterwards under the key does not own them.
+func TestAccStartUnassignsRepositoriesOfMissingProjects(t *testing.T) {
+	for _, backend := range []string{"sqlite", "postgres"} {
+		t.Run(backend, func(t *testing.T) {
+			cfg := testConfig(t)
+			cfg.Bootstrap.AdminPassword = "project-start-password"
+			if backend == "postgres" {
+				cfg.Database.Driver = "postgres"
+				cfg.Database.DSN = sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
+			}
+			ctx := t.Context()
+			open := func() *Runtime {
+				t.Helper()
+				rt, err := OpenRuntime(ctx, cfg, slog.New(slog.DiscardHandler), RuntimeOptions{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return rt
+			}
+			shut := func(rt *Runtime) {
+				t.Helper()
+				if err := rt.Close(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			project := func(key string) model.Project {
+				return model.Project{Key: key, DisplayName: key, StorageQuotaBytes: -1}
+			}
+			rt := open()
+			repositories := rt.modules.artifacts.API().Repositories
+			for _, key := range []string{"web", "other"} {
+				if err := rt.Store.Projects().Create(ctx, project(key)); err != nil {
+					t.Fatal(err)
+				}
+				c := repo.Config{
+					Key: key + "-local", Class: repo.Local, PackageType: repo.Generic, ProjectKey: key,
+					Environments: []string{"DEV"}, Description: "kept",
+				}
+				if err := repositories.Create(ctx, *repo.Defaults(&c)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// The store's delete alone leaves the repository's configuration.
+			if err := rt.Store.Projects().Delete(ctx, "web"); err != nil {
+				t.Fatal(err)
+			}
+			if err := rt.Store.Projects().PutAssignment(ctx, model.RepositoryAssignment{
+				RepoKey: "web-local", ProjectKey: "web", Environments: []string{"DEV"},
+				SharedWith: []string{"other"}, Updated: time.Now().UTC(),
+			}); err != nil {
+				t.Fatal(err)
+			}
+			shut(rt)
+			for range 2 {
+				rt = open()
+				if err := rt.Store.Projects().Create(ctx, project("web")); err != nil && !errors.Is(err, kernel.ErrConflict) {
+					t.Fatal(err)
+				}
+				for key, want := range map[string]string{"web-local": "", "other-local": "other"} {
+					c, err := rt.modules.artifacts.API().Repositories.Get(ctx, key)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if c.ProjectKey != want || (len(c.Environments) == 0) != (want == "") || c.Description != "kept" {
+						t.Errorf("%s: project %q, environments %v, description %q", key, c.ProjectKey, c.Environments, c.Description)
+					}
+				}
+				a, err := rt.Store.Projects().Assignment(ctx, "web-local")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if a.ProjectKey != "" || !slices.Equal(a.SharedWith, []string{"other"}) {
+					t.Errorf("the binding is %+v", a)
+				}
+				shut(rt)
 			}
 		})
 	}
