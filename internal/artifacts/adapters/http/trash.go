@@ -319,12 +319,19 @@ func removes(a itemkit.Access, c repo.Config, path string) bool {
 	return a.File(c, path, api.ActionDelete) || a.File(c, path, api.ActionManage)
 }
 
-// seesTrash reports whether a sees what was trashed from path in c: deploy
-// or manage there, not read, as 7.x shows the trash can. Manage is accepted
-// on its own because a permission can grant it without deploy.
-func seesTrash(a itemkit.Access, c repo.Config, path string, folder bool) bool {
+// opensTrash reports whether a's rights at path in c open the trash can's
+// root to it: deploy or manage. Manage is accepted on its own because a
+// permission can grant it without deploy.
+func opensTrash(a itemkit.Access, c repo.Config, path string, folder bool) bool {
 	return a.Item(c, path, folder, api.ActionWrite) ||
 		a.Item(c, path, folder, api.ActionManage)
+}
+
+// seesTrash reports whether a sees what was trashed from path in c: read,
+// and deploy or manage, there. A caller that deploys but may not read gets
+// an empty root and is refused below it, as captured on JFrog 7.184.0.
+func seesTrash(a itemkit.Access, c repo.Config, path string, folder bool) bool {
+	return a.Item(c, path, folder, api.ActionRead) && opensTrash(a, c, path, folder)
 }
 
 // cutRepoPath splits "key/some/path" into the key and the path, as given.
@@ -713,9 +720,10 @@ func (v trashView) lastModified(ctx context.Context, n trash.Node) (string, any,
 
 // trashSight decides what a caller sees of the trash can at key/rest, as
 // 7.x filters it from 7.41.4 (decision 0010): what was trashed from the
-// repositories it holds deploy or manage on, judged at each item's original
-// path so exclude patterns hold, and no trash can at all for a caller that
-// holds neither anywhere. A path where it sees nothing is refused before
+// repositories where it holds read, and deploy or manage, judged at each
+// item's original path so exclude patterns hold, and no trash can at all
+// for a caller that holds neither deploy nor manage anywhere. A path below
+// the root where it sees nothing is refused before
 // the trash is read, so a refusal never tells it whether anything is
 // trashed there.
 //
@@ -757,9 +765,12 @@ func (s ArtifactoryAPI) trashSight(
 	allowed := false
 	for _, c := range origins {
 		byKey[c.Key] = c
-		// A folder shows when something below it does, so at the root this
-		// asks whether the caller sees anything in the repository at all.
-		allowed = allowed || seesTrash(acc, c, rest, true)
+		if key == "" {
+			allowed = allowed || opensTrash(acc, c, rest, true)
+			continue
+		}
+		// A folder shows when something below it does.
+		allowed = seesTrash(acc, c, rest, true)
 	}
 	if !allowed {
 		return p, nil, errTrashRefused

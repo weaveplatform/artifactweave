@@ -330,6 +330,8 @@ only those, and one holding neither on any repository does not see the trash can
 ([general settings](https://docs.jfrog.com/installation/docs/general-settings), "Restoring
 Deleted Repositories"; **[J]** [RTFACT-27280](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-27280),
 describing [RTFACT-13242](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-13242), Done).
+Captured on 7.184.0, the items need read as well: a user who deploys without read gets the
+root with no children and 403 at every path below it, and one with read alone 403 throughout.
 artifactweave judges each trashed item at its original path. A signed-in caller that sees
 nothing at a path is refused before the trash is read, and folder listings leave out what it
 does not see, as for an unreadable path elsewhere in the storage API **[I]**. Anonymous is
@@ -374,7 +376,7 @@ No 7.x source shows the other views there, so they follow the trash can being a 
 `?permissions` answers 400 to an administrator, as no permission target can name the trash
 can (**[J]** [RTFACT-30167](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-30167), open)
 **[I]**. Every view applies the filter above: a caller that is not an administrator sees only
-what was trashed from repositories where it holds deploy or manage, and is refused with 403
+what was trashed from repositories where it holds read, and deploy or manage, and is refused with 403
 before the trash is read at a path where it sees nothing.
 
 While the trash can is off, every one of these views, the root included, answers 404 "Could

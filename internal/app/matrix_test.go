@@ -467,12 +467,12 @@ func sees(repoKey string) rule {
 }
 
 // restoring: a caller that may restore an item trashed from work/ in from
-// into the same path in to: deploy or manage and delete where it was, and
-// delete where it lands (TrashServiceImpl.restoreBulk's flat move).
+// into the same path in to: read, deploy or manage, and delete where it was,
+// and delete where it lands (TrashServiceImpl.restoreBulk's flat move).
 func restoring(from, to string) rule {
 	return allOf(
 		holdsEither(from, "work/", api.ActionWrite, api.ActionManage),
-		holds(from, "work/", api.ActionDelete),
+		holds(from, "work/", api.ActionRead|api.ActionDelete),
 		holds(to, "work/", api.ActionDelete),
 	)
 }
@@ -1181,11 +1181,11 @@ func trashMatrix() []matrixRow {
 		list = "GET /artifactory/api/storage/auto-trashcan"
 		tc   = "/artifactory/api/storage/auto-trashcan"
 	)
-	write, manage := api.ActionWrite, api.ActionManage
+	write, manage := api.ActionRead|api.ActionWrite, api.ActionRead|api.ActionManage
 	return []matrixRow{
 		at(list, "", namedRefusal(trashViewer), 200),
-		// What was trashed from A shows to its deploy and manage holders,
-		// and B's to no one but administrators (#439).
+		// What was trashed from A shows to its readers that deploy or
+		// manage, and B's to no one but administrators (#439).
 		row(
 			list, tc+"/libs-local/work", "",
 			namedRefusal(holdsEither("libs-local", "work/", write, manage)), 200,
