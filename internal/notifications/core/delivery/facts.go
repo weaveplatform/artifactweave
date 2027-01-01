@@ -29,11 +29,15 @@ type Facts struct {
 	Path    string `json:"path,omitempty"`
 	// RepoClass is the repository's class when the event was consumed; empty
 	// once the repository is gone, when only repoKeys can select it [I].
-	RepoClass  string       `json:"repo_class,omitempty"`
-	ProjectKey string       `json:"project_key,omitempty"`
-	BuildName  string       `json:"build_name,omitempty"`
-	BundleName string       `json:"bundle_name,omitempty"`
-	Actor      outbox.Actor `json:"actor"`
+	RepoClass  string `json:"repo_class,omitempty"`
+	ProjectKey string `json:"project_key,omitempty"`
+	BuildName  string `json:"build_name,omitempty"`
+	BundleName string `json:"bundle_name,omitempty"`
+	// BundleRepository is a release bundle v2's storing repository, and
+	// Stage the stage it was promoted to.
+	BundleRepository string       `json:"bundle_repository,omitempty"`
+	Stage            string       `json:"stage,omitempty"`
+	Actor            outbox.Actor `json:"actor"`
 	// ActorUser, set for the user domain, names the locked user, whose
 	// identity the documented sample's userContext shows [I].
 	ActorUser string    `json:"actor_user,omitempty"`
@@ -52,8 +56,8 @@ type topic struct {
 }
 
 // topics are every module topic a webhook domain is delivered from. The
-// repository topics have no webhook domain; artifact_lifecycle (P28), RBv2
-// (P24), AppTrust (P25), Xray (P26) and Curation (P27) have no producer.
+// repository topics have no webhook domain; artifact_lifecycle (P28),
+// AppTrust (P25), Xray (P26) and Curation (P27) have no producer.
 // TestUnitEveryTopicDeliversAnAcceptedPair fails when a topic here delivers
 // a pair the model does not accept.
 var topics = map[string]topic{
@@ -93,6 +97,14 @@ var topics = map[string]topic{
 	relapi.DestinationDeleteStarted:   {model.DomainDestination, "delete_started", destinationFacts},
 	relapi.DestinationDeleteCompleted: {model.DomainDestination, "delete_completed", destinationFacts},
 	relapi.DestinationDeleteFailed:    {model.DomainDestination, "delete_failed", destinationFacts},
+
+	relapi.ReleaseBundleV2Started:   {model.DomainReleaseBundleV2, "release_bundle_v2_started", bundleV2Facts},
+	relapi.ReleaseBundleV2Completed: {model.DomainReleaseBundleV2, "release_bundle_v2_completed", bundleV2Facts},
+	relapi.ReleaseBundleV2Failed:    {model.DomainReleaseBundleV2, "release_bundle_v2_failed", bundleV2Facts},
+
+	relapi.ReleaseBundleV2PromotionStarted:   {model.DomainReleaseBundleV2Promotion, "release_bundle_v2_promotion_started", bundleV2Facts},
+	relapi.ReleaseBundleV2PromotionCompleted: {model.DomainReleaseBundleV2Promotion, "release_bundle_v2_promotion_completed", bundleV2Facts},
+	relapi.ReleaseBundleV2PromotionFailed:    {model.DomainReleaseBundleV2Promotion, "release_bundle_v2_promotion_failed", bundleV2Facts},
 }
 
 // Topics lists every module topic webhooks are delivered from.
@@ -430,4 +442,49 @@ func edgeBundleFacts(name string, payload []byte) (Facts, bool, error) {
 	}
 	data := destinationData{Name: e.Bundle.Name, Version: e.Bundle.Version, StatusMessage: destinationStatus(name, e.Error)}
 	return Facts{Data: encode(data), ProjectKey: e.Bundle.ProjectKey, BundleName: e.Bundle.Name, Actor: e.Actor}, true, nil
+}
+
+// bundleV2Created is the layout of a v2 event's created, in UTC: the one
+// the Lifecycle API answers with [I], since the page's sample is cut off
+// inside the value.
+const bundleV2Created = "2006-01-02T15:04:05.000Z"
+
+// bundleV2Data is the release_bundle_v2 domain's data object [D].
+type bundleV2Data struct {
+	RepositoryKey string `json:"repository_key"`
+	Name          string `json:"release_bundle_name"`
+	Version       string `json:"release_bundle_version"`
+	Created       string `json:"created"`
+}
+
+// promotionData is the release_bundle_v2_promotion domain's data object
+// [D]. CreatedMillis is a number [I]: the sample's ":1665405448941" is
+// taken as a misprint.
+type promotionData struct {
+	RepositoryKey string `json:"repository_key"`
+	Name          string `json:"release_bundle_name"`
+	Version       string `json:"release_bundle_version"`
+	Environment   string `json:"environment"`
+	Created       string `json:"created"`
+	CreatedMillis int64  `json:"created_millis"`
+}
+
+// bundleV2Facts delivers a version's creation or a promotion, which is the
+// event that names a stage.
+func bundleV2Facts(name string, payload []byte) (Facts, bool, error) {
+	var e relapi.BundleV2Event
+	if err := decode(name, payload, &e); err != nil {
+		return Facts{}, false, err
+	}
+	created := e.Created.UTC().Format(bundleV2Created)
+	data := encode(bundleV2Data{RepositoryKey: e.RepositoryKey, Name: e.Name, Version: e.ReleaseVersion, Created: created})
+	if e.Stage != "" {
+		data = encode(promotionData{
+			RepositoryKey: e.RepositoryKey, Name: e.Name, Version: e.ReleaseVersion, Environment: e.Stage,
+			Created: created, CreatedMillis: e.Created.UnixMilli(),
+		})
+	}
+	return Facts{
+		Data: data, ProjectKey: e.ProjectKey, BundleName: e.Name, BundleRepository: e.RepositoryKey, Stage: e.Stage, Actor: e.Actor,
+	}, true, nil
 }

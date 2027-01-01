@@ -14,8 +14,10 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev2"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/events"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
@@ -312,6 +314,14 @@ func (s Service) record(
 	}
 	if err := s.Store.Promotions().Create(ctx, p); err != nil {
 		return p, nil, fmt.Errorf("record the promotion of release bundle %s: %w", k, err)
+	}
+	// A promotion the request itself fails never started [I].
+	topic := releasesapi.ReleaseBundleV2PromotionStarted
+	if failure != nil {
+		topic = releasesapi.ReleaseBundleV2PromotionFailed
+	}
+	if err := events.EmitPromotion(ctx, s.Store, topic, p, cur.ProjectKey, p.Created); err != nil {
+		return p, nil, err //nolint:wrapcheck // names the event
 	}
 	if failure != nil {
 		return p, failure, nil

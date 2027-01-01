@@ -1,0 +1,37 @@
+{
+  "source": "https://docs.jfrog.com/integrations/docs/webhook-event-types.md",
+  "updatedAt": "2026-07-22",
+  "domain": "release_bundle_v2_promotion",
+  "event_types": [
+    "release_bundle_v2_promotion_started",
+    "release_bundle_v2_promotion_completed",
+    "release_bundle_v2_promotion_failed"
+  ],
+  "inferred": [
+    "created_millis is a number: the page's sample has the string \":1665405448941\", which is taken as a misprint",
+    "created is the promotion's creation time in UTC with milliseconds and Z, as the Lifecycle API answers it",
+    "no stage member is added beside environment, since none is documented",
+    "source is jfrog/ followed by the instance's jfrt@ service id, as the troubleshooting page's example event shows (webhooks-troubleshooting.md, updatedAt 2026-07-14)",
+    "userContext names _system_ or anonymous with an empty realm when no user caused the event, as Workers events name them (7.161.26 UnifiedEventContextProvider.getUserContext)"
+  ],
+  "payload": {
+    "domain": "release_bundle_v2_promotion",
+    "event_type": "release_bundle_v2_promotion_started",
+    "data": {
+      "repository_key": "release-bundles-v2",
+      "release_bundle_name": "app",
+      "release_bundle_version": "1.0.0",
+      "environment": "DEV",
+      "created": "2026-12-17T10:00:00.000Z",
+      "created_millis": 1797501600000
+    },
+    "subscription_key": "fixture-subscription",
+    "jpd_origin": "https://artifactweave.example",
+    "source": "jfrog/jfrt@00000000-0000-0000-0000-000000000000",
+    "userContext": {
+      "id": "fixture-user",
+      "isToken": false,
+      "realm": "internal"
+    }
+  }
+}

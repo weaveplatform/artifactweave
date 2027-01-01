@@ -14,6 +14,8 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/events"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
@@ -146,11 +148,15 @@ func (s Snapshotter) Run(ctx context.Context, k model.VersionKey) error {
 		if cur.Draft() {
 			return nil
 		}
-		if err := s.restored(ctx, cur); err != nil {
+		restored, err := s.restored(ctx, cur)
+		if err != nil {
 			return err
 		}
 		cur.Status, cur.Updated = model.VersionCompleted, s.now()
-		return s.Store.Versions().Update(ctx, cur) //nolint:wrapcheck // named below
+		if err := s.Store.Versions().Update(ctx, cur); err != nil || restored {
+			return err //nolint:wrapcheck // named below
+		}
+		return events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Completed, cur, cur.Updated) //nolint:wrapcheck // as above
 	})
 	var gone *contentGone
 	switch {
@@ -162,34 +168,43 @@ func (s Snapshotter) Run(ctx context.Context, k model.VersionKey) error {
 	return nil
 }
 
-// restored ends the keeping of a deleted version once the version v, which
-// a restore made of it, has every file in place again: the holds that kept
-// its content are released and the deleted entry is removed, in the
-// transaction that completes v. Until then the holds are what the copy
-// reads, so they must outlive it.
+// restoring returns the deleted entry that the version v is being restored
+// from, and whether there is one.
 //
 // An entry is v's own only when it has v's signed statement and creation
 // time: a version created anew beside a deleted one of its name and version
 // has neither, and that entry stays, restorable until the new version is
 // deleted in turn. For a version that was never deleted, and for a repeated
-// run, there is no entry and nothing is done.
-func (s Snapshotter) restored(ctx context.Context, v model.Version) error {
+// run, there is no entry.
+func (s Snapshotter) restoring(ctx context.Context, v model.Version) (model.DeletedVersion, bool, error) {
 	entry, err := s.Store.DeletedVersions().Get(ctx, v.Key)
 	switch {
 	case errors.Is(err, kernel.ErrNotFound):
-		return nil
+		return model.DeletedVersion{}, false, nil
 	case err != nil:
-		return fmt.Errorf("read the deleted release bundle %s: %w", v.Key, err)
-	case entry.Version.ManifestSHA256 != v.ManifestSHA256 || !entry.Version.Created.Equal(v.Created):
-		return nil
+		return model.DeletedVersion{}, false, fmt.Errorf("read the deleted release bundle %s: %w", v.Key, err)
+	}
+	return entry, entry.Version.ManifestSHA256 == v.ManifestSHA256 && entry.Version.Created.Equal(v.Created), nil
+}
+
+// restored ends the keeping of a deleted version once the version v, which
+// a restore made of it, has every file in place again: the holds that kept
+// its content are released and the deleted entry is removed, in the
+// transaction that completes v. Until then the holds are what the copy
+// reads, so they must outlive it. It reports whether v is a restored
+// version: one that is not has no entry, and nothing is done.
+func (s Snapshotter) restored(ctx context.Context, v model.Version) (bool, error) {
+	entry, found, err := s.restoring(ctx, v)
+	if err != nil || !found {
+		return false, err
 	}
 	if err := release(ctx, s.Items, entry); err != nil {
-		return err
+		return false, err
 	}
 	if err := s.Store.DeletedVersions().Remove(ctx, v.Key); err != nil {
-		return fmt.Errorf("forget the deleted release bundle %s: %w", v.Key, err)
+		return false, fmt.Errorf("forget the deleted release bundle %s: %w", v.Key, err)
 	}
-	return nil
+	return true, nil
 }
 
 // copying reports whether a version in status takes files into its folder:
@@ -339,7 +354,8 @@ func (s Snapshotter) collected(ctx context.Context, k model.VersionKey, gone *co
 
 // markFailed records the version FAILED with one message, unless it is no
 // longer STARTED or a draft (errSettled). Only the status, the messages and
-// the update time change.
+// the update time change. The failure of a draft is not announced, since
+// its creation was not, nor is that of a restore, which creates nothing [I].
 func (s Snapshotter) markFailed(ctx context.Context, k model.VersionKey, message string) error {
 	cur, err := s.Store.Versions().GetForUpdate(ctx, k)
 	switch {
@@ -350,11 +366,18 @@ func (s Snapshotter) markFailed(ctx context.Context, k model.VersionKey, message
 	case !copying(cur.Status):
 		return errSettled
 	}
+	draft := cur.Draft()
 	cur.Status, cur.Messages, cur.Updated = model.VersionFailed, []string{message}, s.now()
 	if err := s.Store.Versions().Update(ctx, cur); err != nil {
 		return fmt.Errorf("fail release bundle %s: %w", k, err)
 	}
-	return nil
+	if draft {
+		return nil
+	}
+	if _, restoring, err := s.restoring(ctx, cur); err != nil || restoring {
+		return err
+	}
+	return events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Failed, cur, cur.Updated) //nolint:wrapcheck // names the event
 }
 
 // Handle is the SnapshotKind handler. The queue parks an item after its

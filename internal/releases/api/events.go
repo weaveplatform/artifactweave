@@ -42,6 +42,19 @@ const (
 	DestinationDeleteFailed    = "destination.delete_failed"
 )
 
+// The topics of the two webhook domains of release bundles v2 (research
+// 47, "Webhooks"). The event types repeat their domain: the names are
+// JFrog's.
+const (
+	ReleaseBundleV2Started   = "release_bundle_v2.release_bundle_v2_started"
+	ReleaseBundleV2Completed = "release_bundle_v2.release_bundle_v2_completed"
+	ReleaseBundleV2Failed    = "release_bundle_v2.release_bundle_v2_failed"
+
+	ReleaseBundleV2PromotionStarted   = "release_bundle_v2_promotion.release_bundle_v2_promotion_started"
+	ReleaseBundleV2PromotionCompleted = "release_bundle_v2_promotion.release_bundle_v2_promotion_completed"
+	ReleaseBundleV2PromotionFailed    = "release_bundle_v2_promotion.release_bundle_v2_promotion_failed"
+)
+
 // EventVersion is the version every payload states in Metadata.Version. A
 // consumer refuses a version it does not know rather than guess at fields.
 const EventVersion = 1
@@ -122,4 +135,19 @@ type ArtifactoryBundleEvent struct {
 	TrackerID int64       `json:"tracker_id"`
 	Source    string      `json:"source"`
 	Error     string      `json:"error,omitempty"`
+}
+
+// BundleV2Event reports the creation of a release bundle v2 version, or one
+// of its promotions. Created is the version's creation time, or the
+// promotion's, which is part of its address; Stage is the stage promoted
+// to, and empty in a version's event. ReleaseVersion is the version's name:
+// Version is the payload's, as in every event.
+type BundleV2Event struct {
+	EventMetadata
+	RepositoryKey  string    `json:"repository_key"`
+	Name           string    `json:"name"`
+	ReleaseVersion string    `json:"release_version"`
+	ProjectKey     string    `json:"project_key,omitempty"`
+	Created        time.Time `json:"created"`
+	Stage          string    `json:"stage,omitempty"`
 }

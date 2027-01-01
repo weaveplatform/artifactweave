@@ -27,6 +27,14 @@ func Matches(w model.WebhookSubscription, f Facts) bool {
 		return (c.AnyBuild || slices.Contains(c.SelectedBuilds, f.BuildName)) && patternsSelect(c, f.BuildName)
 	case model.DomainReleaseBundle, model.DomainDistribution, model.DomainArtifactoryReleaseBundle, model.DomainDestination:
 		return c.AnyReleaseBundle || slices.Contains(c.RegisteredReleaseBundleNames, f.BundleName)
+	case model.DomainReleaseBundleV2:
+		// A repository listed without names selects none of its bundles, and
+		// the patterns apply to the name as they do to a build's [I].
+		return (c.AnyReleaseBundle || slices.Contains(c.SelectedReleaseBundles[f.BundleRepository], f.BundleName)) &&
+			patternsSelect(c, f.BundleName)
+	case model.DomainReleaseBundleV2Promotion:
+		// Without a stage nothing is selected [I].
+		return slices.Contains(c.SelectedEnvironments, f.Stage)
 	case model.DomainUser:
 		// The user domain has no criteria [D].
 		return true

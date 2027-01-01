@@ -19,7 +19,7 @@ func (m *Module) promoter() lifecycle.Promoter {
 	d := m.deps
 	return lifecycle.Promoter{
 		Store: d.Store, Items: d.BundleItems, Stages: d.Access.Stages, Repositories: d.Repositories,
-		Snapshot: m.snapshotter(), Evidence: m.evidence(), BaseURL: d.BaseURL, Log: d.Log,
+		Snapshot: m.snapshotter(), Evidence: m.evidence(), BaseURL: d.BaseURL, Now: d.Now, Log: d.Log,
 	}
 }
 

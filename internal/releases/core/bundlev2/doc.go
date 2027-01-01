@@ -180,7 +180,10 @@
 // which signs and records evidence about a version, and its removal with
 // the version (evidence_test.go: TestUnitReleaseBundleEvidence,
 // TestUnitReleaseBundleEvidenceWithoutRecorder and
-// TestUnitBundleV2DeleteTakesEvidence).
+// TestUnitBundleV2DeleteTakesEvidence). PRO-04 (#2848): the
+// release_bundle_v2 events, staged with each change of status they report
+// (events_test.go: TestUnitReleaseBundleV2Events and
+// TestUnitReleaseBundleV2WorkFailureEvent).
 //
 // # Testing
 //

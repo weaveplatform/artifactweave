@@ -14,7 +14,9 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev2"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/events"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
@@ -58,7 +60,17 @@ type Promoter struct {
 	BaseURL func(context.Context) string
 	// Batch bounds a transaction; DefaultBatch when zero or less.
 	Batch int
-	Log   *slog.Logger
+	// Now is the clock the end of a promotion is announced by; nil means
+	// time.Now.
+	Now func() time.Time
+	Log *slog.Logger
+}
+
+func (p Promoter) now() time.Time {
+	if p.Now != nil {
+		return p.Now()
+	}
+	return time.Now()
 }
 
 func (p Promoter) log() *slog.Logger {
@@ -505,7 +517,10 @@ func (p Promoter) finish(ctx context.Context, v model.Version, rec model.Promoti
 	if err := p.Evidence.Write(ctx, k, evidenceOf(rec, baseURL)); err != nil {
 		return err //nolint:wrapcheck // the writer names the evidence and the version
 	}
-	return stage(ctx, p.Store, p.Stages, v)
+	if err := stage(ctx, p.Store, p.Stages, v); err != nil {
+		return err
+	}
+	return events.EmitPromotion(ctx, p.Store, releasesapi.ReleaseBundleV2PromotionCompleted, rec, v.ProjectKey, p.now()) //nolint:wrapcheck // names the event
 }
 
 // stage writes the stage fields of the version v from its newest COMPLETED
@@ -545,7 +560,8 @@ func (p Promoter) fail(ctx context.Context, k model.VersionKey, created time.Tim
 	p.log().WarnContext(ctx, "a release bundle promotion failed",
 		"repository", k.Repository, "bundle", k.Name, "version", k.Version, "cause", message)
 	err := p.Store.Tx(ctx, func(ctx context.Context) error {
-		if _, err := p.Store.Versions().GetForUpdate(ctx, k); err != nil {
+		v, err := p.Store.Versions().GetForUpdate(ctx, k)
+		if err != nil {
 			if errors.Is(err, kernel.ErrNotFound) {
 				return errSettled
 			}
@@ -569,7 +585,7 @@ func (p Promoter) fail(ctx context.Context, k model.VersionKey, created time.Tim
 		if err := p.Store.Promotions().Update(ctx, rec); err != nil {
 			return fmt.Errorf("fail the promotion of release bundle %s: %w", k, err)
 		}
-		return nil
+		return events.EmitPromotion(ctx, p.Store, releasesapi.ReleaseBundleV2PromotionFailed, rec, v.ProjectKey, p.now()) //nolint:wrapcheck // names the event
 	})
 	if errors.Is(err, errSettled) {
 		return nil

@@ -133,6 +133,8 @@
 // protects what was promoted before. PRO-03 (#2847): bind_evidence.go,
 // which takes the evidence module's Recorder and gives that module the
 // versions as subjects (TestUnitEvidenceBinding and TestUnitBundleVersions).
+// PRO-04 (#2848): the release_bundle_v2 and release_bundle_v2_promotion
+// events, which internal/app's webhooks_bundles_v2_test.go receives.
 //
 // P37 CLONE-01 (#2395): PrepareClone fails every source job that was not final
 // with GeneralCloned, "Instance was cloned" [I], through Distributor.Received

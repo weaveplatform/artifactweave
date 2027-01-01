@@ -14,7 +14,9 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/events"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
@@ -288,14 +290,19 @@ func (s Service) findStoring(ctx context.Context, in CreateRequest) (repo.Config
 // 409 instead, and nothing is written.
 func (s Service) fail(ctx context.Context, v model.Version, failure *SourceFailure) error {
 	v.Status, v.Messages = model.VersionFailed, failure.Messages
+	exists := false
 	err := s.Store.Tx(ctx, func(ctx context.Context) error {
 		if err := s.Authority.AllowCurrent(ctx, v.Key, authority.Create); err != nil {
 			return err //nolint:wrapcheck // a typed refusal, or the authority's own fault
 		}
-		return s.Store.Versions().Create(ctx, v) //nolint:wrapcheck // matched below
+		if err := s.Store.Versions().Create(ctx, v); err != nil {
+			exists = errors.Is(err, kernel.ErrConflict)
+			return err //nolint:wrapcheck // named below
+		}
+		return events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Failed, v, v.Created) //nolint:wrapcheck // names the event
 	})
 	switch {
-	case errors.Is(err, kernel.ErrConflict):
+	case exists:
 		return versionExists(v.Key)
 	case err != nil:
 		return fmt.Errorf("record the failed release bundle %s: %w", v.Key, err)
@@ -347,6 +354,12 @@ func (s Service) record(ctx context.Context, v model.Version, files []model.Vers
 			Repository: v.Key.Repository, Path: path, Content: content,
 		}); err != nil {
 			return fmt.Errorf("statement of release bundle %s: %w", v.Key, err)
+		}
+		// A draft is silent until it is made final (ruling R27).
+		if !v.Draft() {
+			if err := events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Started, v, v.Created); err != nil {
+				return err //nolint:wrapcheck // names the event
+			}
 		}
 		return s.Work.Enqueue(ctx, SnapshotKind, v.Key.String(), payload) //nolint:wrapcheck // the queue names the item
 	})

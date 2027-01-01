@@ -280,6 +280,7 @@
       "tokens_status_test.go",
       "trustedkeys_routes_test.go",
       "vcs_tables_test.go",
+      "webhooks_bundles_v2_test.go",
       "webhooks_delivery_test.go",
       "webhooks_events_test.go",
       "webhooks_matrix_test.go",

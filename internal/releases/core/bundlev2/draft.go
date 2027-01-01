@@ -16,7 +16,9 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/events"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 )
 
@@ -514,6 +516,9 @@ func (s Service) finalize(ctx context.Context, v model.Version, keyName string) 
 	}
 	if err := s.Store.Versions().Update(ctx, v); err != nil {
 		return model.Version{}, fmt.Errorf("update release bundle %s: %w", v.Key, err)
+	}
+	if err := events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Started, v, v.Updated); err != nil {
+		return model.Version{}, err //nolint:wrapcheck // names the event
 	}
 	return v, s.enqueue(ctx, v.Key)
 }

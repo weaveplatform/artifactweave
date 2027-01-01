@@ -120,5 +120,6 @@
 // PRO-03 (#2847): evidence.go, the signed record of a completed promotion,
 // written with its last transaction and removed with it
 // (TestUnitPromotionEvidence and TestUnitPromotionEvidenceFaults).
-// Webhook events are planned (plan P24, task 2).
+// PRO-04 (#2848): the release_bundle_v2_promotion events, staged with the
+// record and with its end (TestUnitReleaseBundleV2PromotionEvents).
 package lifecycle

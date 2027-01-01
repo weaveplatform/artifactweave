@@ -1,0 +1,34 @@
+{
+  "source": "https://docs.jfrog.com/integrations/docs/webhook-event-types.md",
+  "updatedAt": "2026-07-22",
+  "domain": "release_bundle_v2",
+  "event_types": [
+    "release_bundle_v2_started",
+    "release_bundle_v2_completed",
+    "release_bundle_v2_failed"
+  ],
+  "inferred": [
+    "the page's sample is not JSON: it drops the comma after release_bundle_version and leaves the string at created open, so the members are its, in its order, and the repair is ours",
+    "created is the version's creation time in UTC with milliseconds and Z, as the Lifecycle API answers it: the sample ends before a zone",
+    "source is jfrog/ followed by the instance's jfrt@ service id, as the troubleshooting page's example event shows (webhooks-troubleshooting.md, updatedAt 2026-07-14)",
+    "userContext names _system_ or anonymous with an empty realm when no user caused the event, as Workers events name them (7.161.26 UnifiedEventContextProvider.getUserContext)"
+  ],
+  "payload": {
+    "domain": "release_bundle_v2",
+    "event_type": "release_bundle_v2_started",
+    "data": {
+      "repository_key": "release-bundles-v2",
+      "release_bundle_name": "app",
+      "release_bundle_version": "1.0.0",
+      "created": "2026-12-17T10:00:00.000Z"
+    },
+    "subscription_key": "fixture-subscription",
+    "jpd_origin": "https://artifactweave.example",
+    "source": "jfrog/jfrt@00000000-0000-0000-0000-000000000000",
+    "userContext": {
+      "id": "fixture-user",
+      "isToken": false,
+      "realm": "internal"
+    }
+  }
+}
